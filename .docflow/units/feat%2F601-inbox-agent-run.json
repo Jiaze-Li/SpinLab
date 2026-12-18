@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T03:32:32.572Z",
+  "task": {
+    "id": "feat/601-inbox-agent-run",
+    "branch": "feat/601-inbox-agent-run",
+    "title": "feat/601-inbox-agent-run",
+    "task": "Development branch: feat/601-inbox-agent-run",
+    "started": "2026-12-18T11:32:21+08:00",
+    "status": "In progress",
+    "current": "Start the one-step Inbox Agent run that archives and imports a confident batch",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4d773d268d87c339079ac0298e07c26ef3f3ff15",
+        "branch": "feat/601-inbox-agent-run",
+        "timestamp": "2026-12-18T11:32:21+08:00",
+        "message": "Start the one-step Inbox Agent run that archives and imports a confident batch"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
