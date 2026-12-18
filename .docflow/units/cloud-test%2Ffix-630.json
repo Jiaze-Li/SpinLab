@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:59:54.779Z",
+  "updatedAt": "2026-12-18T10:17:23.964Z",
   "task": {
     "id": "cloud-test/fix-630",
     "branch": "cloud-test/fix-630",
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-18T09:59:35Z",
         "text": "cloud-test filter (not for PR)"
+      },
+      {
+        "at": "2026-12-18T10:17:01Z",
+        "text": "cloud-test ALL (not for PR)"
+      },
+      {
+        "at": "2026-12-18T10:17:07Z",
+        "text": "Drop protocol members only the readiness ladder read"
       }
     ],
     "commits": [
@@ -57,6 +65,18 @@
         "sha": "d00b292c8d467423f4811d63fc1e962841951398",
         "branch": "cloud-test/fix-630",
         "timestamp": "2026-12-18T09:59:35Z",
+        "message": "cloud-test ALL (not for PR)"
+      },
+      {
+        "sha": "2698f5f2cdefb63f0e8a76776d737c7611272ee2",
+        "branch": "cloud-test/fix-630",
+        "timestamp": "2026-12-18T10:17:01Z",
+        "message": "Drop protocol members only the readiness ladder read"
+      },
+      {
+        "sha": "d5d891281dd732dc32263c57070aa3e08d00a09a",
+        "branch": "cloud-test/fix-630",
+        "timestamp": "2026-12-18T10:17:07Z",
         "message": "cloud-test ALL (not for PR)"
       }
     ],
