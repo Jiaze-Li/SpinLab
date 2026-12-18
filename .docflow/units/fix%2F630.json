@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T10:21:58.317Z",
+  "updatedAt": "2026-12-18T10:35:57.808Z",
   "task": {
     "id": "fix/630",
     "branch": "fix/630",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/630",
     "started": "2026-12-18T10:21:21Z",
     "status": "In progress",
-    "current": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)",
+    "current": "Merge main into fix/630",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-18T10:35:37Z",
+        "text": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)"
+      }
+    ],
     "commits": [
       {
         "sha": "b5ebe95d31116b62361f2a3b1ff8a3549a6031d3",
         "branch": "fix/630",
         "timestamp": "2026-12-18T10:21:21Z",
         "message": "Tighten the duplicate-implementation baseline (activeChartPNG 5 → 4)"
+      },
+      {
+        "sha": "e9b69a782956ebe0b08b090bd297d8ce45c511ad",
+        "branch": "fix/630",
+        "timestamp": "2026-12-18T10:35:37Z",
+        "message": "Merge main into fix/630"
       }
     ],
     "pr": {
