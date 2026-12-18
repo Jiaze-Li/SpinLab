@@ -3,7 +3,6 @@
 #
 # Usage:
 #   ./scripts/verify_architecture_code_coverage.sh                 # --check-only (default)
-#   ./scripts/verify_architecture_code_coverage.sh --write-index
 #   ./scripts/verify_architecture_code_coverage.sh --force-refresh # recompute live Workbench index
 #   ./scripts/verify_architecture_code_coverage.sh --no-format-check  # debug only
 #
@@ -14,7 +13,6 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ARCH_DIR="$REPO_ROOT/docs/architecture"
-INDEX_FILE="$ARCH_DIR/INDEX.md"
 WORKBENCH_DOC="$ARCH_DIR/workbench/SHELL_BLOCKS.md"
 WORKBENCH_SOURCES_DIRS=(
     "$REPO_ROOT/Sources/SpinLabApp/Workbench/Shell"
@@ -27,7 +25,6 @@ FORMAT_CHECK=1
 for arg in "$@"; do
     case "$arg" in
         --check-only)      MODE="check-only" ;;
-        --write-index)     MODE="write-index" ;;
         --force-refresh)   MODE="force-refresh" ;;
         --no-format-check) FORMAT_CHECK=0 ;;
     esac
@@ -99,14 +96,8 @@ missing_count="$(wc -l < "$MISSING_FILE" | tr -d '[:space:]')"
 format_count="$(wc -l < "$FORMAT_FILE" | tr -d '[:space:]')"
 dup_count="$(wc -l < "$DUP_FILE" | tr -d '[:space:]')"
 
-# ─── step 4: optional refresh / write-back ───────────────────────────────────
-if [[ "$MODE" == "write-index" ]]; then
-    today="$(date +%Y-%m-%d)"
-    _tmp_idx=$(mktemp)
-    sed "s|Code coverage\*\*: [0-9]*/[0-9]* source files mapped\. Last verified: [0-9-]*|Code coverage**: ${mapped_count}/${actual_count} source files mapped. Last verified: ${today}|" "$INDEX_FILE" > "$_tmp_idx" && mv "$_tmp_idx" "$INDEX_FILE"
-    unset _tmp_idx
-    echo "[architecture-coverage][index-updated] workbench=${mapped_count}/${actual_count} @ ${today}"
-elif [[ "$MODE" == "force-refresh" ]]; then
+# ─── step 4: optional refresh report ─────────────────────────────────────────
+if [[ "$MODE" == "force-refresh" ]]; then
     echo "[architecture-coverage][force-refresh] workbench=${mapped_count}/${actual_count}"
 fi
 

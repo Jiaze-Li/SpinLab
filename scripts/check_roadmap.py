@@ -1,12 +1,12 @@
 """Roadmap guard: every open issue is either on the roadmap issue or labelled tech-debt.
 
-AGENTS.md ("Task order") says a new task goes into the pinned roadmap issue.
+AGENTS.md ("Feature and architecture work") says a new task goes into the pinned roadmap issue.
 This script makes that a machine check instead of something to remember:
 
 - an open issue that the roadmap body does not mention (and that is not
   labelled ``tech-debt``, which the roadmap covers through one label link, or
   ``architecture-checkup``, opened automatically by scripts/architecture_checkup.py)
-  gets the ``UNSCHEDULED`` label and, once, a comment explaining why;
+  gets the ``未排期`` (UNSCHEDULED) label and, once, a comment explaining why;
 - an issue that has the label but is now on the roadmap loses it.
 
 Run by .github/workflows/roadmap-guard.yml on issue changes and daily.
