@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T11:57:31.611Z",
+  "updatedAt": "2026-12-18T11:57:37.699Z",
   "task": {
     "id": "fix/636-delivery-entry",
     "branch": "fix/636-delivery-entry",
@@ -19,7 +19,14 @@
         "message": "Plan closing the delivery-evidence gap on the real entry (#636)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 641,
+      "state": "open",
+      "title": "Close the delivery-evidence gap on the real entry (#636)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/641",
+      "merged": false,
+      "updatedAt": "2026-12-18T11:57:21Z"
+    },
     "completed": null,
     "outcome": null
   }
