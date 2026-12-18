@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:32:54.554Z",
+  "updatedAt": "2026-12-18T13:00:35.697Z",
   "task": {
     "id": "feat/638-discard-empty-measurements",
     "branch": "feat/638-discard-empty-measurements",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/638-discard-empty-measurements",
     "started": "2026-12-18T19:54:38+08:00",
     "status": "In progress",
-    "current": "Narrow #638 to the Inbox agent CLI: mark empty measurements and stray logs discard in the preview",
+    "current": "Discard stray logs by their own folder and the slim copy of an empty measurement (#638)",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-18T20:31:57+08:00",
         "text": "Merge main into feat/638-discard-empty-measurements"
+      },
+      {
+        "at": "2026-12-18T20:38:19+08:00",
+        "text": "Narrow #638 to the Inbox agent CLI: mark empty measurements and stray logs discard in the preview"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "feat/638-discard-empty-measurements",
         "timestamp": "2026-12-18T20:31:57+08:00",
         "message": "Narrow #638 to the Inbox agent CLI: mark empty measurements and stray logs discard in the preview"
+      },
+      {
+        "sha": "6cf52f99820d86a0fbacd53639ecf975b8dce9ef",
+        "branch": "feat/638-discard-empty-measurements",
+        "timestamp": "2026-12-18T20:38:19+08:00",
+        "message": "Discard stray logs by their own folder and the slim copy of an empty measurement (#638)"
       }
     ],
     "pr": {
