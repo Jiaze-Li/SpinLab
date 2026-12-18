@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:21:29.634Z",
+  "updatedAt": "2026-12-18T12:23:54.148Z",
   "task": {
     "id": "feat/638-discard-empty-measurements",
     "branch": "feat/638-discard-empty-measurements",
@@ -8,12 +8,20 @@
     "task": "Development branch: feat/638-discard-empty-measurements",
     "started": "2026-12-18T19:54:38+08:00",
     "status": "In progress",
-    "current": "Discard empty measurements and stray logs in Inbox instead of archiving them (#638)",
+    "current": "Merge main into feat/638-discard-empty-measurements",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T20:20:10+08:00",
         "text": "Plan discarding empty measurements and stray logs in Inbox (#638)"
+      },
+      {
+        "at": "2026-12-18T20:23:29+08:00",
+        "text": "Discard empty measurements and stray logs in Inbox instead of archiving them (#638)"
+      },
+      {
+        "at": "2026-12-18T20:23:32+08:00",
+        "text": "Keep the preview service under the size limit with a discarded-file initializer (#638)"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "feat/638-discard-empty-measurements",
         "timestamp": "2026-12-18T20:20:10+08:00",
         "message": "Discard empty measurements and stray logs in Inbox instead of archiving them (#638)"
+      },
+      {
+        "sha": "180c1a3df7cef88be86f3739c6c0cb9b0d382775",
+        "branch": "feat/638-discard-empty-measurements",
+        "timestamp": "2026-12-18T20:23:29+08:00",
+        "message": "Keep the preview service under the size limit with a discarded-file initializer (#638)"
+      },
+      {
+        "sha": "e3bb0b928b74bc575d5b2b573a9924f10005c9ce",
+        "branch": "feat/638-discard-empty-measurements",
+        "timestamp": "2026-12-18T20:23:32+08:00",
+        "message": "Merge main into feat/638-discard-empty-measurements"
       }
     ],
     "pr": {
