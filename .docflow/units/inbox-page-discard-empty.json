@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:47:02.594Z",
+  "updatedAt": "2026-12-18T16:03:43.454Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,15 +8,26 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)",
+    "current": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T00:02:59+08:00",
+        "text": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)"
+      }
+    ],
     "commits": [
       {
         "sha": "ea8211880dcc6c70d373f66e4f00c3abb8f53bf7",
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-18T23:46:34+08:00",
         "message": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)"
+      },
+      {
+        "sha": "1486ffd2cf32df56f7da00246735a22a9d2e3f80",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T00:02:59+08:00",
+        "message": "Inbox page: discard empty measurements and stray logs through the agent CLI's scan (#655)"
       }
     ],
     "pr": {
