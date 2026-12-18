@@ -26,7 +26,7 @@ and the α/β scaling law with an RT curve. Physics and formulas:
 | File kind | sidecar canonical ID (`rt`/`RT` → RT, `3w` → field sweep), else name (`_RT_` or `RT_` prefix → RT) |
 | Field sweep | col 0 H (Oe), col 1 V1ω_X, col 5 Vnω_X, col 9 R_H; `I_rms` = mean(col 1 / col 9) over the first 20 valid rows; temperature from sidecar, else name `T_<value>K`; device from sidecar, else parent folder |
 | RT curve | only from the `rt` slot, via `AnalyzeRTWorkflowUseCase` (LVM: col 0 T, col 9 Rxx; or PPMS `.dat`); an RT file in the main selection is not used and warns |
-| Standard input | `ThreeOmegaStandardReader.read(_:harmonic:)`: columns by meaning only; field canonical T; harmonic n ≥ 2 (1ω always takes part); a row missing any signal is dropped, never interpolated |
+| Standard input | `ThreeOmegaStandardReader.read(_:harmonic:)`: columns by meaning only; field canonical T; harmonic n ≥ 2 (1ω takes part when recorded; a Dataset without 1ω gives the nω curve and leaves every 1ω result missing, with a warning); a row missing any signal is dropped, never interpolated |
 | Units | H Oe → T once at fit entry (`ThreeOmegaFitUseCase.process`); results in SI; display conversion only in the renderer |
 | Output | `ThreeOmegaIngestionResult` (`IngestThreeOmegaSelectionsUseCase`): sweeps sorted by T, `iRmsValues`, `rtResult`, device; several devices → `deviceMode` `angleSweep`, device `angle_sweep` |
 

@@ -35,19 +35,28 @@ struct InboxAgentSROLayeredTests {
 
     /// A test Library; each entry is "<batch> <substrate>".
     private static func makeLibrary(_ entries: [String]) throws -> URL {
+        try makeLibraryWithUIDs(entries).root
+    }
+
+    /// The same, with the sample UID of each entry.
+    private static func makeLibraryWithUIDs(_ entries: [String]) throws -> (root: URL, uids: [String: String]) {
         let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_SRO_\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
+        var uids: [String: String] = [:]
         for entry in entries {
-            let batch = String(entry.prefix(5)), substrate = String(entry.dropFirst(6))
+            let space = try #require(entry.firstIndex(of: " "))
+            let batch = String(entry[..<space]), substrate = String(entry[entry.index(after: space)...])
+            let uid = SampleIdentityRule.makeRandomUID()
             let outcome = NativeSampleCreationService().createSample(
-                draft: CreateNativeSampleDraft(batchId: batch, substrateDescription: substrate, sampleUID: SampleIdentityRule.makeRandomUID()),
+                draft: CreateNativeSampleDraft(batchId: batch, substrateDescription: substrate, sampleUID: uid),
                 rootURL: root, libraryStore: store, settings: .default
             )
             guard case .success = outcome else { throw AppError.state("sample creation failed: \(outcome)") }
+            uids[entry] = uid
         }
-        return root
+        return (root, uids)
     }
 
     private static func makeApplier(_ service: InboxAgentPreviewService) -> InboxAgentApplyService {
@@ -245,6 +254,80 @@ struct InboxAgentSROLayeredTests {
             let m = try #require(plan.measurements.first)
             #expect(m.personalArchive.destination == "3w/PN999 110/0deg")
             #expect(m.files.map(\.archivedAs) == ["3w/PN999 110/0deg/\(Self.csv)"])
+        }
+    }
+
+    // MARK: - A batch ID with a second name reuses the archive folder of either name (#637)
+
+    /// Previews the flat file against a Library holding only `entry`; a sample question, if the matcher leaves one,
+    /// is answered with that sample, so the archive step is what is tested.
+    private static func aliasPreview(entry: String, archiveFolders: [String]) throws -> InboxAgentPreview.Measurement {
+        let input = try tempFolder("input")
+        let archive = try tempFolder("archive")
+        let (library, uids) = try makeLibraryWithUIDs([entry])
+        defer { [input, archive, library].forEach { try? FileManager.default.removeItem(at: $0) } }
+        try write("t,v\n1,2\n", csv, in: input)
+        try write("x", "3w/readme.txt", in: archive)
+        for folder in archiveFolders { try write("x", "3w/\(folder)/0deg/old.csv", in: archive) }
+        let uid = try #require(uids[entry])
+        let service = makeService()
+        var request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: library, archiveRoot: archive, answers: nil, rulesBook: "seeded")
+        var plan = service.preview(request)
+        let sampleQuestions = plan.questions.filter { $0.kind.hasPrefix("sample") }
+        if !sampleQuestions.isEmpty {
+            request.answers = InboxAgentAnswers(answers: sampleQuestions.map { .init(question: $0.id, sampleUID: uid, workflowID: nil, skip: nil) })
+            plan = service.preview(request)
+        }
+        let m = try #require(plan.measurements.first)
+        #expect(m.sample.sampleUID == uid)
+        return m
+    }
+
+    @Test("a batch ID PN999/SRO9 reuses the existing folder PN999 110 without a question")
+    func aliasBatchReusesFolderOfFirstName() throws {
+        try withSeededRulesBook { _, _ in
+            let m = try Self.aliasPreview(entry: "PN999/SRO9 STO(110)", archiveFolders: ["PN999 110", "PN998 110"])
+            #expect(m.personalArchive.destination == "3w/PN999 110/0deg")
+            #expect(m.personalArchive.segments?.sampleFolder.source == "folder")
+            #expect(!m.questionIDs.contains { $0.hasPrefix("archive-sample:") })
+        }
+    }
+
+    @Test("a batch ID PN999/SRO9 also reuses a folder named after its second name")
+    func aliasBatchReusesFolderOfSecondName() throws {
+        try withSeededRulesBook { _, _ in
+            let m = try Self.aliasPreview(entry: "PN999/SRO9 STO(110)", archiveFolders: ["SRO9 110"])
+            #expect(m.personalArchive.destination == "3w/SRO9 110/0deg")
+            #expect(m.personalArchive.segments?.sampleFolder.source == "folder")
+        }
+    }
+
+    @Test("with no folder yet, a batch ID PN999/SRO9 makes the folder from its first name")
+    func aliasBatchMakesFolderFromFirstName() throws {
+        try withSeededRulesBook { _, _ in
+            let m = try Self.aliasPreview(entry: "PN999/SRO9 STO(110)", archiveFolders: ["PN998 110"])
+            #expect(m.personalArchive.destination == "3w/PN999 110/0deg")
+            #expect(m.personalArchive.segments?.sampleFolder.source == "rule")
+        }
+    }
+
+    @Test("folders of both names are a question that lists both")
+    func aliasBatchWithTwoFoldersAsksWithChoices() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("input")
+            let archive = try Self.tempFolder("archive")
+            let (library, _) = try Self.makeLibraryWithUIDs(["PN999/SRO9 STO(110)"])
+            defer { [input, archive, library].forEach { try? FileManager.default.removeItem(at: $0) } }
+            try Self.write("t,v\n1,2\n", Self.csv, in: input)
+            for folder in ["PN999 110", "SRO9 110", "PN998 110"] { try Self.write("x", "3w/\(folder)/0deg/old.csv", in: archive) }
+            let plan = Self.preview(Self.makeService(), input: input, library: library, archive: archive)
+            // When the matcher leaves the sample open, there is no archive question yet; the other tests cover that.
+            guard let question = plan.questions.first(where: { $0.kind == "archiveSampleFolder" }) else {
+                #expect(plan.questions.contains { $0.kind.hasPrefix("sample") })
+                return
+            }
+            #expect(question.why.hasPrefix("Several archive folders"))
+            #expect(Set(question.candidates.map(\.value)) == ["PN999 110", "SRO9 110"])
         }
     }
 
