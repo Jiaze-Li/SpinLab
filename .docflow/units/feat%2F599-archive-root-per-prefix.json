@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T00:21:15.969Z",
+  "task": {
+    "id": "feat/599-archive-root-per-prefix",
+    "branch": "feat/599-archive-root-per-prefix",
+    "title": "feat/599-archive-root-per-prefix",
+    "task": "Development branch: feat/599-archive-root-per-prefix",
+    "started": "2026-12-18T08:20:57+08:00",
+    "status": "In progress",
+    "current": "Start remembering the personal archive folder for each batch prefix",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cd059b1baf369cdd61caffaee05028979d6c00c2",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T08:20:57+08:00",
+        "message": "Start remembering the personal archive folder for each batch prefix"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
