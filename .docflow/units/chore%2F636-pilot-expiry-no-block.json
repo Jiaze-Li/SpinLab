@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T14:12:15.638Z",
+  "updatedAt": "2026-12-18T14:12:20.574Z",
   "task": {
     "id": "chore/636-pilot-expiry-no-block",
     "branch": "chore/636-pilot-expiry-no-block",
@@ -56,7 +56,7 @@
       "title": "Checkup pilot: expire without a Docs Guard block (#636)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/653",
       "merged": false,
-      "updatedAt": "2026-12-18T13:43:29Z"
+      "updatedAt": "2026-12-18T14:12:04Z"
     },
     "completed": null,
     "outcome": null
