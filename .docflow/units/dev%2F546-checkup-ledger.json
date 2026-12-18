@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T02:03:05.697Z",
+  "updatedAt": "2026-12-18T02:11:28.705Z",
   "task": {
     "id": "dev/546-checkup-ledger",
     "branch": "dev/546-checkup-ledger",
     "title": "dev/546-checkup-ledger",
     "task": "Development branch: dev/546-checkup-ledger",
     "started": "2026-12-18T01:43:47Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Checkup ledger: count a batch complete only with a report marker; only #571 maps without a batch marker",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 606,
-      "state": "open",
+      "state": "closed",
       "title": "体检计数按合并顺序分批，能恢复、不重复、可逐批核对",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/606",
-      "merged": false,
-      "updatedAt": "2026-12-18T02:02:48Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T02:11:18Z",
+      "closedAt": "2026-12-18T02:11:18Z",
+      "updatedAt": "2026-12-18T02:11:19Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T02:11:18Z",
+    "outcome": "Merged"
   }
 }
