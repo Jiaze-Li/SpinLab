@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T10:36:03.988Z",
+  "task": {
+    "id": "cloud-test/fix-630-merge",
+    "branch": "cloud-test/fix-630-merge",
+    "title": "cloud-test/fix-630-merge",
+    "task": "Development branch: cloud-test/fix-630-merge",
+    "started": "2026-12-18T10:35:45Z",
+    "status": "In progress",
+    "current": "cloud test ALL",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2ad5f13b94892f2e79dab98ff67c9515bd112684",
+        "branch": "cloud-test/fix-630-merge",
+        "timestamp": "2026-12-18T10:35:45Z",
+        "message": "cloud test ALL"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
