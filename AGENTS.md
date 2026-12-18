@@ -2,6 +2,8 @@
 
 Purpose: make repository-wide engineering constraints automatically discoverable for Claude, Codex, and other agents working in this repository.
 
+**Asked about measurement data** (analyse a batch, what to measure next) rather than about the code: follow [Scientific Operations](docs/SCIENCE_OPERATIONS.md) first.
+
 Start with [CLAUDE.md](CLAUDE.md): one page with SpinLab's structure and key rules, each pointing to the document that owns it (Claude loads it automatically, and it loads this file). This file holds the engineering mechanics: delivery, where code goes, checks, tests, docs and versioning. Product and data requirements belong to the owning specs; task requirements belong to the task's PR or issue.
 
 ## Default delivery
