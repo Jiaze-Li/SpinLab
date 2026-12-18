@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T11:55:00.838Z",
+  "task": {
+    "id": "feat/638-discard-empty-measurements",
+    "branch": "feat/638-discard-empty-measurements",
+    "title": "feat/638-discard-empty-measurements",
+    "task": "Development branch: feat/638-discard-empty-measurements",
+    "started": "2026-12-18T19:54:38+08:00",
+    "status": "In progress",
+    "current": "Plan discarding empty measurements and stray logs in Inbox (#638)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "48f8130dd489a5770b20dff5d813336554ad58e2",
+        "branch": "feat/638-discard-empty-measurements",
+        "timestamp": "2026-12-18T19:54:38+08:00",
+        "message": "Plan discarding empty measurements and stray logs in Inbox (#638)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
