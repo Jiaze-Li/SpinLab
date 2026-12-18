@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:09:34.563Z",
+  "updatedAt": "2026-12-18T07:13:28.452Z",
   "task": {
     "id": "gui-validation/system-window-scope",
     "branch": "gui-validation/system-window-scope",
     "title": "gui-validation/system-window-scope",
     "task": "Development branch: gui-validation/system-window-scope",
     "started": "2026-12-18T07:09:11Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "GUI validation README: automated acceptance covers SpinLab's own UI, not system windows (#605)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 621,
-      "state": "open",
+      "state": "closed",
       "title": "GUI validation: automated acceptance covers SpinLab's own UI, not system windows",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/621",
-      "merged": false,
-      "updatedAt": "2026-12-18T07:09:21Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T07:12:51Z",
+      "closedAt": "2026-12-18T07:12:51Z",
+      "updatedAt": "2026-12-18T07:12:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T07:12:51Z",
+    "outcome": "Merged"
   }
 }
