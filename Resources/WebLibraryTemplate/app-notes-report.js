@@ -214,6 +214,8 @@ function resetNoteState(sampleId, status = "ready") {
 }
 
 function renderNoteSection(sample) {
+  // A Sample with a note is read note-first on a phone (styles.css).
+  const noted = currentSampleNotes(sample).trim() ? " data-noted" : "";
   const lib = state.library;
   const note = state.note;
   const active = note.sampleId === sample.id;
@@ -245,7 +247,7 @@ function renderNoteSection(sample) {
 
   if (!lib || lib.layoutVersion !== 2 || !sample.sampleUID) {
     return `
-      <div class="detail-section note-section">
+      <div class="detail-section note-section"${noted}>
         <div class="detail-section-head">
           <div class="section-title">Note</div>
         </div>
@@ -263,7 +265,7 @@ function renderNoteSection(sample) {
 
   if (!lib.libraryId) {
     return `
-      <div class="detail-section note-section">
+      <div class="detail-section note-section"${noted}>
         <div class="detail-section-head">
           <div class="section-title">Note</div>
         </div>
@@ -308,7 +310,7 @@ function renderNoteSection(sample) {
 
   if (note.editing && active) {
     return `
-      <div class="detail-section note-section">
+      <div class="detail-section note-section"${noted}>
         <div class="detail-section-head">
           <div class="section-title">Note</div>
           <div class="note-actions">
@@ -328,7 +330,7 @@ function renderNoteSection(sample) {
   }
 
   return `
-    <div class="detail-section note-section">
+    <div class="detail-section note-section"${noted}>
       <div class="detail-section-head">
         <div class="section-title">Note</div>
         <div class="note-actions">
