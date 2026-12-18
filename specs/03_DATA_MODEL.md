@@ -3,7 +3,7 @@
 The single authority for the Sample-centred data model: objects, IDs, relationships, the K1–K13 safety rules and storage boundaries. Read it first whenever a task touches these concepts. Do not re-argue them inside a single task; to change them, change this page first and explain it in the same PR.
 
 - Not all current Swift implements every part of this model. Before changing old records or compatibility logic, check the actual Swift model and [Library architecture](../docs/architecture/library/INDEX.md); never quietly reinterpret an existing format as the target model. When the implementation differs, state the difference in the task and implement only the agreed scope.
-- Current Inbox sidecar fields, label normalisation and archive output are in [OUTPUT_CONTRACTS.md](../docs/architecture/inbox/OUTPUT_CONTRACTS.md); import confirmation and archive safety constraints are in [01_PRODUCT_RULES.md](01_PRODUCT_RULES.md).
+- Current V1 sidecar fields and archive output are in [ARCHIVE_STORAGE.md](../docs/architecture/library/ARCHIVE_STORAGE.md#sidecar-v1); import confirmation and archive safety constraints are in [01_PRODUCT_RULES.md](01_PRODUCT_RULES.md).
 
 ## Kinds of Things
 

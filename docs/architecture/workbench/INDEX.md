@@ -85,6 +85,5 @@ Library layer names. Cross-domain contracts live in:
 - `specs/01_PRODUCT_RULES.md` — product promises (core workflow, registration invariants)
 - `specs/03_DATA_MODEL.md` — sample-centred data model (Source/Dataset/Result/Plot)
 - `specs/04_UI_RULES.md` — design tokens consumed by Workbench UI
-- `docs/architecture/inbox/OUTPUT_CONTRACTS.md` — sidecar schema source of truth
-- `docs/architecture/library/SIDECAR_AND_CONDITIONS.md` — sidecar display in Library
+- `docs/architecture/library/ARCHIVE_STORAGE.md` — sidecar file contract (Sidecar (V1) section)
 - `docs/architecture/library/ARTIFACTS_AND_PREVIEWS.md` — Library view of chart/metric artifacts

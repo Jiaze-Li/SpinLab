@@ -8,7 +8,7 @@
 - `SearchWorkflowMeasurementsUseCase` returns two kinds of hit. Legacy hits come from Library sidecars and use sidecar condition names, never invented variable names. Standard (V2) hits come from the Dataset catalog: workflow, conditions, channels and time come from the stored Source context (never a path or file name), identity is the Dataset ID, and only workflows registered in `WorkbenchV2InputRegistry` (`afm`, `ahe`, `3w`, `RT`, `rsm`) receive them.
 - Text matching uses workflow aliases, Sample key, batch, file name, conditions and channels; numeric terms match the Sample's numeric tags within tolerance. Workflow aliases are the normalized workflow ID, display name and canonical ID from the Rule Book definitions, so a Rule Book workflow ID is searchable with no code change; there is no alias table.
 - Condition projection from Rules lives in `WorkbenchFeatureStore` (`SP-002`).
-- Cross-domain contracts: sidecar schema [OUTPUT_CONTRACTS.md](../../inbox/OUTPUT_CONTRACTS.md) (Inbox apply → Workbench read); Library view of the same sidecar [SIDECAR_AND_CONDITIONS.md](../../library/SIDECAR_AND_CONDITIONS.md); sample-key semantics (`SampleKeyNormalizer`, `SampleSemanticDescriptor`; `SP-009`, `SP-012`) change Inbox drawer matching, search and ingestion together.
+- Cross-domain contracts: sidecar file contract [ARCHIVE_STORAGE.md](../../library/ARCHIVE_STORAGE.md#sidecar-v1) (Inbox apply → Workbench read); sample-key semantics (`SampleKeyNormalizer`, `SampleSemanticDescriptor`; `SP-009`, `SP-012`) change Inbox drawer matching, search and ingestion together.
 
 ## Three Representations
 

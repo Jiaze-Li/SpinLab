@@ -2,6 +2,15 @@
 
 > **Source**: `docs/architecture/INDEX.md` routes by region; this file records the Rules region's own rules (boundary risks and tests are in [`../INDEX.md`](../INDEX.md#rules)).
 
+## Files
+
+| File | Scope |
+|---|---|
+| `INDEX.md` | Dispatch entry (this file) |
+| `RULES_AUTHORING.md` | Rules Book files, startup seeding and migration, Rules Panel sections, save and propagation |
+
+Mapping Book contract: [`../spinlab/rules/README.md`](../spinlab/rules/README.md).
+
 ## Area Rules
 
 Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); statuses are verified the same way.

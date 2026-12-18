@@ -1,113 +1,87 @@
-# Inbox Confirm & Apply Workflow
+# Inbox Confirm and Apply
 
-The confirm-and-apply layer covers the period from when a parsed item enters the pending queue to when the user commits it into the Library. It governs user-facing state transitions, draft edits, apply atomicity, and audit logging.
+From a pending item to a committed Library write. The product contract (staged processing, user confirmation as the authority, Apply Selected / Apply All, multi-target atomicity, Clear Imports safety, audit) is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md); this file says how the code does it.
 
----
+## Draft
 
-## Staged Processing Model
+- Parsed workflow, sample, channels and conditions are pre-filled suggestions; the user may change any of them before Apply.
+- File-level sample information may fill a missing channel sample key; one channel never fills another.
+- Edits stay in the item's draft and do not re-route live: **Save Draft** stores them, **Revert Draft** restores the parsed baseline, **Recompute Route** re-reads every pending item with the current rules.
+- Drawer display: a matched sample is shown when exactly one candidate fits; `?` when none or several ([routing](ROUTING_PIPELINE.md#match)).
+- Apply asks for confirmation when required workflow tags are missing (`PendingTagReadiness`).
 
-Inbox follows a staged model: parse → edit → review → manual apply.
+## Which items Apply takes
 
-- Every item starts in pending state after parse. No archiving happens at parse time.
-- Parsed metadata is suggestion-only until the user explicitly confirms. The user may override any field before applying.
-- User confirmation is the authority before archive/apply — `specs/01_PRODUCT_RULES.md` owns this contract.
+`ApplyCoordinator.matchedPending` decides, per layout of the open Library (`LibraryLayoutRouter`):
 
----
+- **V1**: an item is eligible when its routing verdict is `libraryMatched` with at least one target.
+- **V2**: an item is eligible when its draft has explicit `v2Targets`, each non-empty and unique, and every target not yet ingested names an active (not trashed) Sample (`InboxArchiveApplyService.canApplyV2`).
 
-## Draft Confirmation
+Apply Selected takes the selected item if eligible; Apply All takes every eligible item and leaves the rest (review-required items) in the queue. Items are applied one after another; a failure in one never undoes another.
 
-### Metadata Fields
+## V1 apply (`InboxArchiveApplyService.apply`)
 
-- Parsed fields (workflow, sample key, channel bindings, conditions) are pre-populated as suggestions.
-- File-level sample info can fill a missing channel-level sample key — this is the only cross-field completion allowed.
-- Channel-to-channel cross-completion is forbidden — a channel's sample key must come from itself or file-level fallback, never from another channel.
-- Save-gated mapping: field edits do not trigger live re-routing. A deliberate Save action commits the edited draft.
+For each route target of one file:
 
-### Drawer Matching Display
+1. The destination is `<sample drawer>/measurements/<workflow>/<file name>` (`LibraryDestinationSubpath`, `General` without a workflow) with its sidecar `<file name>.spinlab.json` beside it.
+2. Measurement and sidecar both present: the target is skipped as already applied. Only one of them present: apply fails closed (`destinationArtifactMismatch`), nothing is overwritten or deleted.
+3. The copy and the sidecar are staged in one `LibraryWriteTransaction` for all targets of the file and committed together; any failure rolls back every target. An incomplete rollback is reported (`RollbackFailure` inside `CommitFailure`), never swallowed.
 
-- Drawer matching uses token-coverage semantics. Matched drawer shown when exactly one candidate found; `?` shown when zero or multiple.
-- Route unresolved metadata alone does not force Review Required when final drawer mapping is still unique and valid.
+The sidecar is composed at apply time from the confirmed draft (`SidecarCompositionUseCase.composeSidecarV2`): rule snapshot from the parsed hints, draft values that differ from the rule values as `userOverrides`, the final target sample as `sampleKey`, and the measurement timestamp resolved once per file. Its schema is described in [Library storage](../library/ARCHIVE_STORAGE.md#sidecar-v1).
 
----
+## V2 apply (`InboxArchiveApplyService.applyV2`)
 
-## Apply Semantics
+Each target Sample goes through separate stages, recorded in `V2TargetApplyResult`:
 
-### Apply Selected
+1. **Ingest**: `LibraryAssetService.ingestSource` stores the file as a Source of that Sample with a deterministic operation ID and the captured context (values equal to the rule reading are `rule`, edited ones `manual`, unresolved stay unknown). A target already ingested is never re-sent. New devices found in the context are added to the Sample's device table.
+2. **Standardize**: `V2SourceStandardizationCoordinator` makes the Dataset from the stored copy; a refused mapping is reported as "file saved, no dataset made".
+3. **Auto plot**: queued when the workflow's applied preset asks for it.
 
-- Applies a single pending item.
-- Multi-target (one file → multiple samples/drawers): all targets must succeed or the entire apply rolls back.
-
-### Apply All
-
-- Iterates all library-matched items.
-- Skips review-required items silently — they remain in the pending queue.
-- Each file is processed independently; a failure on one file does not roll back already-applied files.
-
-### Per-File Atomicity
-
-For each file apply:
-1. Archive source file to Library drawer.
-2. Generate sidecar with all metadata fields.
-3. Write audit log entry for the archive-apply action.
-4. On any step failure: roll back file + sidecar together before returning error.
-
-### Sidecar Generation
-
-- Sidecar is generated at apply time from the confirmed draft state.
-- Fields written: `version`, `source_file`, `sample_key`, `workflow`, `conditions`, `channel_bindings`, `normalized_tags`, `raw_tags`, `applied_at`.
-- Full field schema: `docs/architecture/inbox/OUTPUT_CONTRACTS.md`.
-
----
+An item stays in the queue until every target has stored its Source and reached a final standardization answer; only the unfinished stages run again.
 
 ## Clear Imports
 
-- Affects only the pending queue and unarchived managed temp files.
-- Must never touch files already archived into Library drawers.
-- Scope is strictly pre-apply state — no destructive effect on completed archives.
+**Clear Imports** empties the pending queue and the per-item interaction state (`PendingCleanupService`); **Clear Selected** removes one item. Neither deletes any file: pending items point at the user's original files, and nothing in a Library is touched.
 
----
+## Audit log
 
-## Audit Logging
+`AuditLogger` appends one JSON line per event to `<Library Root>/Logs/import_audit.log` and to `import_audit.log` under the app's `logs/` folder in Application Support.
 
-Two audit events are logged per confirmed item:
+- V1 writes one `apply_import` event per file and attempt, with result `applied`, `skipped_existing` or `failed` (failures carry the reason and whether rollback was complete).
+- V2 writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
+- A log reaching 1 MB is renamed to `import_audit.log.1` (replacing the previous one) and a new file is started. A failed log write is reported through `AppLogger` and does not fail the apply.
+- Rules Book saves are logged through the same logger to the Application Support log only (`logRuleWriteEvent`).
 
-1. **Edit-confirm**: logged when the user confirms draft edits before apply.
-2. **Archive-apply**: logged when the file is successfully archived into the Library drawer.
+No event is written when a draft is saved or confirmed, although `specs/01_PRODUCT_RULES.md` (Audit and traceability) asks for edit-confirm events too.
 
-Both logs are:
-- Written under Library Root (user-visible) and App Support (structured mirror).
-- Append-only; never modified retroactively.
-- If the log file exists but cannot be read, the write is skipped to prevent overwrite.
+## UI
 
-Full audit invariants: `specs/01_PRODUCT_RULES.md`.
+Inbox fills the app-wide three-column shell: the queue and the operation panel (Import Files, Recompute Route, Clear Imports, Clear Selected) in Primary, the selected item's inspector (route editing, draft, Apply, Apply All) in Detail. Visual rules: [`specs/04_UI_RULES.md`](../../../specs/04_UI_RULES.md).
 
----
+## Tests
 
-## UI Layout (Current State)
-
-Inbox uses a two-column shell:
-- **Left column**: pending queue list + operation panel (Apply, Apply All, Clear Imports, etc.).
-- **Right column**: inspector/output panel — shows detail, plot preview, and route information for the selected pending item.
-
-The right column is no longer blank/reserved — it is actively used for inspector and output display. See `specs/04_UI_RULES.md` App Shell Layout section for the column shell contract.
-
----
+`V230ApplyTests.swift`, `LibraryWriteTransactionRollbackTests.swift`, `V213InboxClosedLoopTests.swift`.
 
 ## Code Map
 
-- `Sources/SpinLabApp/Inbox/State/InboxFeatureStore.swift` — pending queue state; selection; queue lifecycle
-- `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift` — coordinates Apply/Apply All across InboxArchiveApplyService and Library
-- `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — per-file atomic archive: file copy + sidecar write + audit log
-- `Sources/SpinLabApp/Inbox/State/InboxWorkflowService.swift` — workflow-level Inbox service orchestration
+- `Sources/SpinLabApp/Inbox/State/InboxFeatureStore.swift` — pending queue state, selection, import task
+- `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift` — picks eligible items and applies them one by one
+- `Sources/SpinLabApp/Inbox/State/ApplyProgressState.swift` — apply progress model
+- `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — V1 transactional copy + sidecar, V2 staged ingest/standardize, audit events
+- `Sources/SpinLabApp/Inbox/State/InboxDeviceTableSyncService.swift` — adds newly seen devices to a Sample's device table on V2 ingest
+- `Sources/SpinLabApp/Inbox/State/PendingTagReadiness.swift` — missing required tags before Apply
+- `Sources/SpinLabApp/Inbox/State/InboxWorkflowService.swift` — import and recompute orchestration over the queue
 - `Sources/SpinLabApp/Inbox/State/InboxFacade.swift` — App-level Inbox capability facade
-- `Sources/SpinLabApp/Inbox/UI/InboxView.swift` — Inbox two-column root view
-- `Sources/SpinLabApp/Inbox/UI/InboxViewModel.swift` — transient UI state (selection, filter, expansion) + InboxOperationProjection computation from AppState
-- `Sources/SpinLabApp/Inbox/UI/InboxOperationPanel.swift` — Apply / Apply All / Clear Imports button bar
-- `Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift` — right-column inspector/output panel
-- `Sources/SpinLabApp/Inbox/UI/InboxSelectionWorkbenchPanel.swift` — route edit panel for selected pending item
-- `Sources/SpinLabApp/Inbox/UI/InboxProgressOverlays.swift` — progress overlay during apply operations
-- `Sources/SpinLabCore/AuditEvent.swift` — domain model for an auditable archive operation event
-- `Sources/SpinLabCore/AuditLogger.swift` — append-only audit log writer for Library archive operations
-- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — guards against duplicate file imports by tracking known content hashes
-- `Sources/SpinLabApp/Inbox/State/PendingCleanupService.swift` — removes temp files for cancelled or expired pending import items
-- `Sources/SpinLabCore/ServiceOutcome.swift` — result type for service operations (success/skip/failure with reason)
+- `Sources/SpinLabApp/Inbox/State/PendingCleanupService.swift` — Clear Imports
+- `Sources/SpinLabApp/Inbox/Logic/InboxConfirmationDraftBuilder.swift` — builds the confirmation draft from a pending item
+- `Sources/SpinLabApp/Inbox/UI/InboxView.swift` — Inbox root view
+- `Sources/SpinLabApp/Inbox/UI/InboxViewModel.swift` — transient UI state and operation projection
+- `Sources/SpinLabApp/Inbox/UI/InboxOperationPanel.swift` — Import / Recompute Route / Clear buttons
+- `Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift` — Detail-column inspector
+- `Sources/SpinLabApp/Inbox/UI/InboxSelectionWorkbenchPanel.swift` — route and draft editing, V2 targets, Apply / Apply All
+- `Sources/SpinLabApp/Inbox/UI/InboxProgressOverlays.swift` — progress overlay during import and apply
+- `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — staged measurement + sidecar writes with commit and reported rollback (V1)
+- `Sources/SpinLabCore/AuditEvent.swift` — one audit event
+- `Sources/SpinLabCore/AuditLogger.swift` — audit log writer with size rotation
+- `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — injectable audit logging capability
+- `Sources/SpinLabCore/ServiceOutcome.swift` — success / skip / failure result type

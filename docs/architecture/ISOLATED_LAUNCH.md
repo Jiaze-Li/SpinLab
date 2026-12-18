@@ -57,7 +57,7 @@ Ordinary launches (no flags) are unchanged.
 
 ## Synthetic measurement mappings (test only)
 
-Production maps RT only, from the active Rules Book. An isolated launch may replace that from its own
+Production maps RT, AHE and 3ω (`3w`) from the active Rules Book. An isolated launch may replace that from its own
 configuration directory: `synthetic_mappings/enabled_workflows.json` (a JSON list of workflow IDs)
 next to `synthetic_mappings/measurement_mappings.json`. Ordinary launches never read these files
 (`MeasurementMappingConfiguration.resolve`).

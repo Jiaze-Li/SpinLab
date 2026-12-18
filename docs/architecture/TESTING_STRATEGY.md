@@ -87,9 +87,10 @@ When a failure appears, including one that passes on its own or on a rerun, reco
 in the PR at that moment the suite and test, failing assertion lines, HEAD,
 command and concurrent load, run and test durations; local logs disappear with
 their worktree. A failure related to the change, or not shown to be unrelated,
-is fixed and re-verified. A proven separate defect that cannot be fixed here goes
-to the shared Task Board (existing entry first) with impact, evidence, next action
-and trigger; recording it waives no required acceptance or data, safety or
+is fixed and re-verified. A proven separate defect that cannot be fixed here gets
+one GitHub issue (`bug` or `tech-debt`; reuse an existing one first) with impact,
+evidence, next action and trigger, linked from the PR and added to roadmap #323
+(AGENTS.md); recording it waives no required acceptance or data, safety or
 scientific correctness.
 
 A wall-clock deadline on work that has to return to the main actor measures the
@@ -314,7 +315,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - `V515RulesPanelSaveValidationTests`
 - `V515RulesSaveImmediateEffectTests`
 - `V5114SharedSingletonAbsenceTests`
-- `V5115RulesBootstrapperCharacterizationTests`
+- `V515RulesBootstrapperMigrationTests`
 - `V5116RecomputeBannerFalsePositiveTests`
 
 ### Workbench Main Search
@@ -345,6 +346,10 @@ change takes the strictest row. Stricter task or project acceptance still applie
   - an unconfigured Rules state
 - Keep fixture scope as small as possible while still exercising the behavior
   under test.
+- Use sample IDs and file names shaped like the lab's real ones; do not invent
+  sample-ID shapes the user does not use.
+- A test must not depend on files outside the repository unless it explicitly
+  verifies filesystem access.
 
 ## Test storage lifecycle
 
@@ -379,13 +384,11 @@ universal per-task merge gates.
   plus registered Deliver checks on the same converged exact HEAD in Stage 4
   before pushing; if a GUI fix changes HEAD, invalidate the affected evidence
   and rerun what it requires.
-- After pushing a verified Draft candidate, read remote CI once for that exact
-  HEAD. Do not block an ordinary Draft handoff with `gh pr checks --watch`
-  when Deliver permits handing off with CI pending (explicitly marked as not
-  final or mergeable); wait only where CI is the sole required functional proof
-  or a project/user rule requires it. Other independent useful work may proceed
-  in parallel when permitted by Deliver, without launching a second builder or
-  bypassing required pre-handoff review, Ready or merge gates.
+- Read remote CI for a pushed Draft as stage 4 of the Test Selection Rule says;
+  wait only where CI is the sole required functional proof or a project/user
+  rule requires it. Other independent useful work may proceed in parallel when
+  permitted by Deliver, without launching a second builder or bypassing
+  required pre-handoff review, Ready or merge gates.
 - Retain regression coverage, task acceptance criteria and applicable GUI checks,
   especially data correctness, persistence, transactions, recovery and failure
   visibility. Preserve isolation from real user data.
@@ -397,4 +400,4 @@ universal per-task merge gates.
 
 The dated baseline and reproduction method are in
 [test-run-cost-2026-12-04](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/README.md) (Git history).
-Technical-debt lifecycle state lives only in GitHub issue #318.
+Technical-debt lifecycle state lives only in `tech-debt` GitHub issues (AGENTS.md, Technical debt governance).
