@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T00:36:25.125Z",
+  "updatedAt": "2026-12-18T01:43:54.607Z",
   "task": {
     "id": "feat/599-archive-root-per-prefix",
     "branch": "feat/599-archive-root-per-prefix",
@@ -8,12 +8,48 @@
     "task": "Development branch: feat/599-archive-root-per-prefix",
     "started": "2026-12-18T08:20:57+08:00",
     "status": "In progress",
-    "current": "Archive each measurement into the folder set for its batch prefix in Library settings",
+    "current": "GUI flow runner: a stopped file watcher must not fail the run",
     "next": "",
     "history": [
       {
         "at": "2026-12-18T08:35:01+08:00",
         "text": "Start remembering the personal archive folder for each batch prefix"
+      },
+      {
+        "at": "2026-12-18T09:01:19+08:00",
+        "text": "Archive each measurement into the folder set for its batch prefix in Library settings"
+      },
+      {
+        "at": "2026-12-18T09:05:45+08:00",
+        "text": "Let agents manage archive folders from the command line; add the settings screen GUI flow"
+      },
+      {
+        "at": "2026-12-18T09:13:17+08:00",
+        "text": "Archive folders GUI flow: tolerate the modal picker's AXPress and scroll the group into view"
+      },
+      {
+        "at": "2026-12-18T09:18:39+08:00",
+        "text": "Archive folders GUI flow: type into the go-to-folder field, screenshot before scrolling"
+      },
+      {
+        "at": "2026-12-18T09:22:41+08:00",
+        "text": "Archive folders GUI flow: fall back to setValue for the go-to-folder field"
+      },
+      {
+        "at": "2026-12-18T09:26:45+08:00",
+        "text": "Archive folders GUI flow: find the go-to-folder field in a fresh tree, keep a diagnostic picture"
+      },
+      {
+        "at": "2026-12-18T09:30:49+08:00",
+        "text": "Archive folders GUI flow: focus the picker's browser before Cmd+Shift+G, accept the Open button"
+      },
+      {
+        "at": "2026-12-18T09:35:13+08:00",
+        "text": "Archive folders GUI flow: click into the picker's browser before opening the go-to sheet"
+      },
+      {
+        "at": "2026-12-18T09:38:30+08:00",
+        "text": "Archive folders GUI flow: change and add through the command line, remove in the UI"
       }
     ],
     "commits": [
@@ -28,6 +64,60 @@
         "branch": "feat/599-archive-root-per-prefix",
         "timestamp": "2026-12-18T08:35:01+08:00",
         "message": "Archive each measurement into the folder set for its batch prefix in Library settings"
+      },
+      {
+        "sha": "df69b68e0cdd883b7b81d6ca1578dcad8084a928",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:01:19+08:00",
+        "message": "Let agents manage archive folders from the command line; add the settings screen GUI flow"
+      },
+      {
+        "sha": "ef3607c2fac690fe946acdf53b419ea2ecb1213c",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:05:45+08:00",
+        "message": "Archive folders GUI flow: tolerate the modal picker's AXPress and scroll the group into view"
+      },
+      {
+        "sha": "6647c5f303f8d59476fbdd3789c7f0a363b8eef2",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:13:17+08:00",
+        "message": "Archive folders GUI flow: type into the go-to-folder field, screenshot before scrolling"
+      },
+      {
+        "sha": "29d340b661f7ad6209a12ed3629ed9f56c198f15",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:18:39+08:00",
+        "message": "Archive folders GUI flow: fall back to setValue for the go-to-folder field"
+      },
+      {
+        "sha": "6df0b4f8eb5dcd291fcf2e3e62bb71240e241954",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:22:41+08:00",
+        "message": "Archive folders GUI flow: find the go-to-folder field in a fresh tree, keep a diagnostic picture"
+      },
+      {
+        "sha": "6da54ccc217d98e73835c6d22878a9650758a70d",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:26:45+08:00",
+        "message": "Archive folders GUI flow: focus the picker's browser before Cmd+Shift+G, accept the Open button"
+      },
+      {
+        "sha": "6900f4f859be5f95ae9b33c651779c79a46fcba7",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:30:49+08:00",
+        "message": "Archive folders GUI flow: click into the picker's browser before opening the go-to sheet"
+      },
+      {
+        "sha": "9e7dba60ad623158011fe17f594ccb9b3c0c582d",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:35:13+08:00",
+        "message": "Archive folders GUI flow: change and add through the command line, remove in the UI"
+      },
+      {
+        "sha": "371564705be1f5d7737b84eb3690aeae7b43a5dc",
+        "branch": "feat/599-archive-root-per-prefix",
+        "timestamp": "2026-12-18T09:38:30+08:00",
+        "message": "GUI flow runner: a stopped file watcher must not fail the run"
       }
     ],
     "pr": {
