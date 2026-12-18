@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:46:52.599Z",
+  "updatedAt": "2026-12-18T15:47:02.594Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -19,7 +19,14 @@
         "message": "Plan: apply the empty-measurement discard rule on the Inbox page (#655)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 657,
+      "state": "open",
+      "title": "Inbox page: discard empty measurements and stray logs (#655)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/657",
+      "merged": false,
+      "updatedAt": "2026-12-18T15:46:52Z"
+    },
     "completed": null,
     "outcome": null
   }
