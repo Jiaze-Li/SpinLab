@@ -329,7 +329,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         switch state {
         case .pending: return "standardization pending"
         case .standardized: return "standardized, no ready Dataset"
-        case let .notStandardized(code, detail): return "not standardized: \(code) \(detail)"
+        case let .notStandardized(code, detail): return "not standardized (\(StandardizationRefusalText.reason(code))): \(detail)"
         }
     }
 

@@ -179,7 +179,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
         #expect(try input("no-such-dataset").status == "failed")
         #expect(report.inputs.first { $0.sourceID == sourceOnly }?.status == "excluded")
         let badColInput = try #require(report.inputs.first { $0.sourceID == badColSource })
-        #expect(badColInput.status == "failed" && badColInput.reasons.joined().contains("undeclared_columns"))
+        #expect(badColInput.status == "failed" && badColInput.reasons.joined().contains("the file has columns the mapping does not know"))
         // One device left: nothing to compare, and the comparison says it is missing inputs.
         #expect(report.comparisons.allSatisfy { !$0.complete && $0.comparableGroups.isEmpty && $0.noComparisonReason != nil })
         #expect(try snapshot(e.root) == before)
