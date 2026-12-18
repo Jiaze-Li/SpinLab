@@ -367,8 +367,6 @@ class OverdueTests(unittest.TestCase):
                 return json.dumps(list_reviews)
             if args[:3] == ("api", "--paginate", "--slurp") and "issues/432/comments" in args[3]:
                 return json.dumps(paginated_comments)
-            if args[:3] == ("api", "--paginate", "--slurp") and f"labels={checkup.LABEL}" in args[3]:
-                return json.dumps([[]])  # the pilot-expiry check lists the checkups
             raise AssertionError(f"Unexpected gh call: {args}")
 
         now = datetime(2027, 1, 17, 0, 1, tzinfo=timezone.utc)
