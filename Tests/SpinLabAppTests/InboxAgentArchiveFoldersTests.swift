@@ -234,7 +234,28 @@ struct InboxAgentArchiveFoldersTests {
         let refused = try run(["set", "--prefix", "PN", "--folder", library.path])
         #expect(refused.exit == 3 && refused.report["state"] as? String == "refused" && listed(refused.report) == ["SRO=\(folder.path)"])
         #expect(try run(["set", "--prefix", "PN", "--folder", library.appending(path: "none").path]).exit == 3)
-        let removed = try run(["remove", "--prefix", "sro"])
+        // Both edits are valid. Deny the final atomic write to an existing settings file.
+        let url = environment.settingsStore.settingsURL
+        let original = try Data(contentsOf: url)
+        let replace = ["set", "--prefix", "SRO", "--folder", settings.path]
+        let remove = ["remove", "--prefix", "sro"]
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: settings.path)
+        do {
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: settings.path) }
+            for edit in [replace, remove] {
+                let failed = try run(edit)
+                #expect(failed.exit == 3)
+                #expect(failed.report["state"] as? String == "refused")
+                #expect((failed.report["refusal"] as? String)?.hasPrefix("Could not save Library settings: ") == true)
+                #expect(listed(failed.report) == ["SRO=\(folder.path)"])
+                #expect(try Data(contentsOf: url) == original)
+                #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == ["SRO": folder.path])
+            }
+        }
+        let replaced = try run(replace)
+        #expect(replaced.exit == 0 && listed(replaced.report) == ["SRO=\(settings.path)"])
+        #expect(LibrarySettingsStore(settingsURL: url).load().archiveRootsByPrefix == ["SRO": settings.path])
+        let removed = try run(remove)
         #expect(removed.exit == 0 && listed(removed.report).isEmpty)
         #expect(LibrarySettingsStore(settingsURL: environment.settingsStore.settingsURL).load().archiveRootsByPrefix == nil)
     }
