@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T07:09:34.563Z",
+  "task": {
+    "id": "gui-validation/system-window-scope",
+    "branch": "gui-validation/system-window-scope",
+    "title": "gui-validation/system-window-scope",
+    "task": "Development branch: gui-validation/system-window-scope",
+    "started": "2026-12-18T07:09:11Z",
+    "status": "In progress",
+    "current": "GUI validation README: automated acceptance covers SpinLab's own UI, not system windows (#605)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "bfec72fa7e6841c19e346c28b222a6f1ea231263",
+        "branch": "gui-validation/system-window-scope",
+        "timestamp": "2026-12-18T07:09:11Z",
+        "message": "GUI validation README: automated acceptance covers SpinLab's own UI, not system windows (#605)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
