@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:47:21.386Z",
+  "updatedAt": "2026-12-18T09:52:00.947Z",
   "task": {
     "id": "cloud-test/fix-629",
     "branch": "cloud-test/fix-629",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test/fix-629",
     "started": "2026-12-18T09:43:33Z",
     "status": "In progress",
-    "current": "cloud-test: targeted #629 tests",
+    "current": "cloud-test: ALL",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-18T09:47:07Z",
         "text": "Share the audit timestamp format; read routing drafts on the main actor before apply"
+      },
+      {
+        "at": "2026-12-18T09:51:50Z",
+        "text": "cloud-test: targeted #629 tests"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "cloud-test/fix-629",
         "timestamp": "2026-12-18T09:47:07Z",
         "message": "cloud-test: targeted #629 tests"
+      },
+      {
+        "sha": "487cf009a48e3257e2541cfbbe922e388e3b8c77",
+        "branch": "cloud-test/fix-629",
+        "timestamp": "2026-12-18T09:51:50Z",
+        "message": "cloud-test: ALL"
       }
     ],
     "pr": null,
