@@ -19,7 +19,14 @@
         "message": "GUI validation README: automated acceptance covers SpinLab's own UI, not system windows (#605)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 621,
+      "state": "open",
+      "title": "GUI validation: automated acceptance covers SpinLab's own UI, not system windows",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/621",
+      "merged": false,
+      "updatedAt": "2026-12-18T07:09:21Z"
+    },
     "completed": null,
     "outcome": null
   }
