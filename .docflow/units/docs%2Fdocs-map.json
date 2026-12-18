@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T15:52:07.347Z",
+  "updatedAt": "2026-12-18T16:16:06.545Z",
   "task": {
     "id": "docs/docs-map",
     "branch": "docs/docs-map",
     "title": "docs/docs-map",
     "task": "Development branch: docs/docs-map",
     "started": "2026-12-18T15:51:09Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Docs map: every document declares its job, and code changes bring up their docs",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 661,
-      "state": "open",
+      "state": "closed",
       "title": "Docs map: every document declares its job, and code changes bring up their docs",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/661",
-      "merged": false,
-      "updatedAt": "2026-12-18T15:51:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-18T16:15:48Z",
+      "closedAt": "2026-12-18T16:15:48Z",
+      "updatedAt": "2026-12-18T16:15:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-18T16:15:48Z",
+    "outcome": "Merged"
   }
 }
