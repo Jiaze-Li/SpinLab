@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T03:20:18.485Z",
+  "task": {
+    "id": "docs/claude-md-item12",
+    "branch": "docs/claude-md-item12",
+    "title": "docs/claude-md-item12",
+    "task": "Development branch: docs/claude-md-item12",
+    "started": "2026-12-18T03:20:08Z",
+    "status": "In progress",
+    "current": "CLAUDE.md item 12: list formal Library writes and the real Rules Book",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e8e6b286ea8a5cdc125c7807d24d69ade8dfcc59",
+        "branch": "docs/claude-md-item12",
+        "timestamp": "2026-12-18T03:20:08Z",
+        "message": "CLAUDE.md item 12: list formal Library writes and the real Rules Book"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
