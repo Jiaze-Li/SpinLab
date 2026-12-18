@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T02:03:03.077Z",
+  "updatedAt": "2026-12-18T02:03:05.697Z",
   "task": {
     "id": "dev/546-checkup-ledger",
     "branch": "dev/546-checkup-ledger",
@@ -36,7 +36,7 @@
       "title": "体检计数按合并顺序分批，能恢复、不重复、可逐批核对",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/606",
       "merged": false,
-      "updatedAt": "2026-12-18T01:44:35Z"
+      "updatedAt": "2026-12-18T02:02:48Z"
     },
     "completed": null,
     "outcome": null
