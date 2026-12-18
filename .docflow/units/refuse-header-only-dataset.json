@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-18T15:46:53.623Z",
+  "task": {
+    "id": "refuse-header-only-dataset",
+    "branch": "refuse-header-only-dataset",
+    "title": "refuse-header-only-dataset",
+    "task": "Development branch: refuse-header-only-dataset",
+    "started": "2026-12-18T23:46:34+08:00",
+    "status": "In progress",
+    "current": "Plan: refuse header-only files in standardization (#656)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "488b6a3deaacae6ac1b905798f014316c6498de2",
+        "branch": "refuse-header-only-dataset",
+        "timestamp": "2026-12-18T23:46:34+08:00",
+        "message": "Plan: refuse header-only files in standardization (#656)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
