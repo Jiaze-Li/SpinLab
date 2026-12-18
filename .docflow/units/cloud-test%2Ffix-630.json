@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T09:53:43.615Z",
+  "updatedAt": "2026-12-18T09:59:54.779Z",
   "task": {
     "id": "cloud-test/fix-630",
     "branch": "cloud-test/fix-630",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test/fix-630",
     "started": "2026-12-18T09:47:28Z",
     "status": "In progress",
-    "current": "cloud-test filter (not for PR)",
+    "current": "cloud-test ALL (not for PR)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-18T09:53:25Z",
         "text": "Workbench cleanup for #630: 3ω RAHE compute, overlay removal, restore fixes"
+      },
+      {
+        "at": "2026-12-18T09:59:35Z",
+        "text": "cloud-test filter (not for PR)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "cloud-test/fix-630",
         "timestamp": "2026-12-18T09:53:25Z",
         "message": "cloud-test filter (not for PR)"
+      },
+      {
+        "sha": "d00b292c8d467423f4811d63fc1e962841951398",
+        "branch": "cloud-test/fix-630",
+        "timestamp": "2026-12-18T09:59:35Z",
+        "message": "cloud-test ALL (not for PR)"
       }
     ],
     "pr": null,
