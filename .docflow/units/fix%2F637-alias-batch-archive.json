@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T12:05:20.537Z",
+  "updatedAt": "2026-12-18T12:05:38.636Z",
   "task": {
     "id": "fix/637-alias-batch-archive",
     "branch": "fix/637-alias-batch-archive",
@@ -19,7 +19,14 @@
         "message": "Pin threeomega_csv_sr830 version 4"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 643,
+      "state": "open",
+      "title": "Alias batch IDs find their archive folder; 3ω-only CSVs become Datasets",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/643",
+      "merged": false,
+      "updatedAt": "2026-12-18T12:05:21Z"
+    },
     "completed": null,
     "outcome": null
   }
