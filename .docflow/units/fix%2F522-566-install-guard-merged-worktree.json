@@ -19,7 +19,14 @@
         "message": "Start fixing the install guard that refuses main builds after a merged PR worktree is removed"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 617,
+      "state": "open",
+      "title": "Install guard: allow main builds after a merged PR worktree is removed",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/617",
+      "merged": false,
+      "updatedAt": "2026-12-18T04:18:55Z"
+    },
     "completed": null,
     "outcome": null
   }
