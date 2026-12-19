@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:14:00.936Z",
+  "updatedAt": "2026-12-19T15:30:39.573Z",
   "task": {
     "id": "fix/699-docs-preflight-and-costs",
     "branch": "fix/699-docs-preflight-and-costs",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/699-docs-preflight-and-costs",
     "started": "2026-12-19T23:13:14+08:00",
     "status": "In progress",
-    "current": "Plan #699: align PR docs preflight with CI and reuse Deliver summaries",
+    "current": "Check complete PR documentation before Ready and reuse delivery costs in checkups (#699)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T23:22:59+08:00",
+        "text": "Plan #699: align PR docs preflight with CI and reuse Deliver summaries"
+      }
+    ],
     "commits": [
       {
         "sha": "d7b357c783132e341259595eba047f32b290b8fa",
         "branch": "fix/699-docs-preflight-and-costs",
         "timestamp": "2026-12-19T23:13:14+08:00",
         "message": "Plan #699: align PR docs preflight with CI and reuse Deliver summaries"
+      },
+      {
+        "sha": "73dc227470b52372d024eca23f45014de59eb705",
+        "branch": "fix/699-docs-preflight-and-costs",
+        "timestamp": "2026-12-19T23:22:59+08:00",
+        "message": "Check complete PR documentation before Ready and reuse delivery costs in checkups (#699)"
       }
     ],
     "pr": {
