@@ -191,4 +191,20 @@ struct ResearchRecomputeTests {
         #expect(!X.matches(batch(harmonic: 2, devices: ["0deg", "30deg"], datasets: stored), old))
         #expect(!X.matches(batch(harmonic: 3, devices: ["0deg", "60deg"], datasets: stored), old), "the 30° device is not in it")
     }
+
+    @Test("A figure drawn without extractions records no R_AHE or Hc: recomputing with them is not a change, and a report always encodes")
+    func loopsOnlyFigureIsNotChangedByExtractions() throws {
+        func data(view: String, rahe: Double?) -> ThreeOmegaStandardFigureContract.FigureData {
+            .init(figureID: "f", kind: "loopOverlay", view: view, units: [:], curves: [], sweeps: [
+                .init(datasetID: "d", revision: 1, device: "0deg", temperatureK: 30, currentRmsA: 0.002, frequencyHz: 17, raheHFEOhm: rahe, raheWAOhm: rahe, hcT: rahe, warnings: [])
+            ], absent: [], notes: [])
+        }
+        var report = X.Report(state: "unchanged", topicID: "t", updateID: "u", recordedAppVersion: "x", datasets: [])
+        X.compare(data(view: "processed", rahe: nil), data(view: "processed", rahe: 0.002), figureID: "f", basis: "b", into: &report)
+        #expect(report.changes.isEmpty)
+        // A fit figure that stored a number and now has none is a change, with a finite or absent difference that can be written.
+        X.compare(data(view: "fit", rahe: 0.002), data(view: "fit", rahe: nil), figureID: "f", basis: "b", into: &report)
+        #expect(!report.changes.isEmpty)
+        _ = try JSONEncoder().encode(report)
+    }
 }

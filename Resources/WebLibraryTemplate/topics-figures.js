@@ -157,7 +157,7 @@
           : `<p class="rs-error" role="alert">The image path of this figure is not valid.</p>`}
         <figcaption><strong>${esc(figure.caption)}</strong>
           ${topicMode ? `<div class="rs-evidence-line">From update ${updLink(figure._u)}</div>` : ""}
-          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "method ?")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
+          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "loops only")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
           <div class="rs-evidence-line">Datasets ${(figure.datasets || []).map((d) => {
             const m = R.datasetMark(ctx.status, d);
             return `<span class="rs-dataset${m ? ` rs-dataset-${m.kind}` : ""}">${esc(d.id)} r${esc(d.revision)}${m ? ` · ${esc(m.text)}` : ""}</span>`;

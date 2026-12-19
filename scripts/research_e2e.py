@@ -345,33 +345,25 @@ class Agent:
 # -- coverage reconciliation against the synthetic data ------------------------------------------------------------------
 
 def expected_coverage(fx: dict, numbers: list[int]) -> dict[tuple, str]:
-    """Which state every Sample × temperature × harmonic × device must have, derived from the fixture alone."""
+    """Which state every Sample x temperature x harmonic must have, derived from the fixture alone.
+
+    One figure holds every device that recorded the harmonic at that temperature (at least two); a 60° device in the
+    fixture recorded 3ω only. Nothing else is overlaid, so each combination is a figure or a reason."""
     datasets = [d for d in fx["datasets"] if d["n"] in numbers]
     out: dict[tuple, str] = {}
     for n in numbers:
         mine = [d for d in datasets if d["n"] == n]
-        devices = sorted({d["device"] for d in mine if d["device"] != "0deg"})
-        if not devices and mine:
-            # Only the 0° device was measured: each temperature and harmonic is accounted for, as not comparable.
-            for t in sorted({d["temperatureK"] for d in mine}):
-                for h in (1, 2, 3):
-                    out[(fx["samples"][n - 1]["uid"], t, h, "0deg")] = "notComparable"
-            continue
-        temperatures = sorted({d["temperatureK"] for d in mine})
-        for device in devices:
-            for t in temperatures:
-                for h in (1, 2, 3):
-                    has = [d for d in mine if d["device"] == device and d["temperatureK"] == t]
-                    reference = [d for d in mine if d["device"] == "0deg" and d["temperatureK"] == t]
-                    if not has:
-                        state = "notComparable"
-                    elif not reference:
-                        state = "missingReference"
-                    elif device == "60deg" and h in (1, 2):
-                        state = "missingHarmonic"
-                    else:
-                        state = "drawn"
-                    out[(fx["samples"][n - 1]["uid"], t, h, device)] = state
+        for t in sorted({d["temperatureK"] for d in mine}):
+            named = {d["device"] for d in mine if d["temperatureK"] == t}
+            for h in (1, 2, 3):
+                recorded = {d for d in named if not (d == "60deg" and h in (1, 2))}
+                if len(recorded) >= 2:
+                    state = "drawn"
+                elif len(recorded) == 1 and named - recorded:
+                    state = "missingHarmonic"
+                else:
+                    state = "notComparable"
+                out[(fx["samples"][n - 1]["uid"], t, h)] = state
     return out
 
 
@@ -379,23 +371,23 @@ def reconcile(fx: dict, updates: list[dict], numbers: list[int]) -> dict:
     rows: dict[tuple, dict] = {}
     for update in updates:
         for row in update["coverage"]:
-            rows[(row["sampleUID"], row["temperatureK"], row["harmonic"], row["device"])] = row
+            rows[(row["sampleUID"], row["temperatureK"], row["harmonic"])] = row
     figs = {f["id"] for update in updates for f in update["figures"]}
     expected = expected_coverage(fx, numbers)
     names = {s["uid"]: s["name"] for s in fx["samples"]}
     report = []
     problems = []
-    for key in sorted(expected, key=lambda k: (names[k[0]], k[1], k[2], k[3])):
+    for key in sorted(expected, key=lambda k: (names[k[0]], k[1], k[2])):
         row = rows.get(tuple(key))
         if row is None:
-            problems.append(f"no coverage row for {names[key[0]]} {key[1]} K {key[2]}ω {key[3]}")
-            report.append({"sample": names[key[0]], "temperatureK": key[1], "harmonic": key[2], "device": key[3], "expected": expected[key], "state": None})
+            problems.append(f"no coverage row for {names[key[0]]} {key[1]} K {key[2]}ω")
+            report.append({"sample": names[key[0]], "temperatureK": key[1], "harmonic": key[2], "devices": (row or {}).get("devices"), "expected": expected[key], "state": None})
             continue
         has_figure = bool(row["figures"]) and all(f in figs for f in row["figures"])
         ok = row["state"] == expected[key] and (has_figure if row["state"] == "drawn" else bool((row.get("reason") or "").strip()))
         if not ok:
-            problems.append(f"{names[key[0]]} {key[1]} K {key[2]}ω {key[3]}: expected {expected[key]}, got {row['state']} ({row.get('reason')})")
-        report.append({"sample": names[key[0]], "temperatureK": key[1], "harmonic": key[2], "device": key[3], "expected": expected[key],
+            problems.append(f"{names[key[0]]} {key[1]} K {key[2]}ω: expected {expected[key]}, got {row['state']} ({row.get('reason')})")
+        report.append({"sample": names[key[0]], "temperatureK": key[1], "harmonic": key[2], "devices": (row or {}).get("devices"), "expected": expected[key],
                        "state": row["state"], "figures": len(row["figures"]), "reason": row.get("reason")})
     extra = [k for k in rows if k not in expected]
     if extra:
@@ -459,7 +451,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
           and "authorization" in (r["reason"] or "") and rc == 0, str(r and r.get("reason")))
     topic_id = r["topicID"]
     update1 = r["updateID"]
-    check("week 1: coverage counts and every undrawn combination are returned", r["coverage"]["total"] == 66 and len(r["coverage"]["notDrawn"]) == 8
+    check("week 1: coverage counts and every undrawn combination are returned", r["coverage"]["total"] == 60 and len(r["coverage"]["notDrawn"]) == 3
           and all(x["reason"] for x in r["coverage"]["notDrawn"]), json.dumps(r["coverage"]["byState"]))
     check("week 1: 40 Datasets read, none failed", r["inputs"]["selected"] == 40 and r["inputs"]["analyzed"] == 40, json.dumps(r["inputs"]))
     week1_figure_seconds = seconds
@@ -578,9 +570,9 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     updates = [read_update(w.lib, topic_id, update1), read_update(w.lib, topic_id, update2)]
     rec = reconcile(fx, updates, list(range(1, 21)))
     (out / "coverage-reconciliation.json").write_text(json.dumps(rec, indent=2, ensure_ascii=False))
-    lines = ["| Sample | T (K) | ω | device | expected | SpinLab | figures | reason |", "|---|---|---|---|---|---|---|---|"]
+    lines = ["| Sample | T (K) | ω | devices | expected | SpinLab | figures | reason |", "|---|---|---|---|---|---|---|---|"]
     for row in rec["rows"]:
-        lines.append(f"| {row['sample']} | {row['temperatureK']:g} | {row['harmonic']} | {row['device']} | {row['expected']} | {row['state']} | "
+        lines.append(f"| {row['sample']} | {row['temperatureK']:g} | {row['harmonic']} | {', '.join(row.get('devices') or [])} | {row['expected']} | {row['state']} | "
                      f"{row.get('figures', '')} | {(row.get('reason') or '')[:110]} |")
     (out / "coverage-reconciliation.md").write_text("\n".join(lines) + "\n")
     check(f"coverage reconciled against the synthetic data: {rec['expectedCombinations']} combinations, each a figure or a reason",
@@ -588,7 +580,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
 
     sizes = figure_sizes(w, fx, topic_id, [update1, update2])
     (out / "sizes.json").write_text(json.dumps(sizes, indent=2))
-    check("figures are PNG images drawn in this run (not prepared pictures)", sizes["pngSignatureOK"] and sizes["figures"] > 400, str(sizes["figures"]))
+    check("figures are PNG images drawn in this run (not prepared pictures)", sizes["pngSignatureOK"] and sizes["figures"] > 100, str(sizes["figures"]))
 
     # ---- week 1 link unchanged byte for byte, Library records untouched ----------------------------------------------------
     whole2 = w.whole_publish()

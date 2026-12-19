@@ -163,19 +163,20 @@ try {
         states: [...new Set(rows.map((r) => (cell(r, 'State') ?? cell(r, 'Status'))?.innerText ?? ''))] };
     })()`);
     assert.deepEqual(union.names, input.names.map(prefix).sort(), 'the topic home lists Samples 1–20');
-    assert.ok(union.rows >= 66 + 60, `coverage lists every combination of both weeks (${union.rows})`);
+    assert.ok(union.rows >= 60 + 60, `coverage lists every combination of both weeks (${union.rows})`);
     await run(`document.querySelector('#rs-coverage').scrollIntoView()`);
     await shot('03-coverage');
     report.coverageRows = union.rows;
     await quality('coverage');
 
-    // 4. what is missing and why: no 0° device at 70 K (Sample 9); a 60° device that recorded 3ω only (Sample 5)
+    // 4. what is missing and why: one device only at 70 K (Sample 9); a 60° device that recorded 3ω only (Sample 5)
     await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[8]}&t=70&h=3&d=30deg&v=processed#figures`, 'missing-reference');
-    assert.match(await text('#rs-viewer'), /0°[\s\S]*not measured|no other device/i, 'the reason is on the page');
+    assert.match(await text('#rs-viewer'), /only one device[\s\S]*nothing to compare/i, 'the reason is on the page');
     assert.equal(await run(`document.querySelectorAll('#rs-viewer img').length`), 0, 'no figure is invented');
     await shot('04-missing-reference');
-    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[4]}&t=30&h=1&d=60deg&v=processed#figures`, 'missing-harmonic');
-    assert.match(await text('#rs-viewer'), /no 1ω/i);
+    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[4]}&t=30&h=1&d=${encodeURIComponent('0deg + 30deg + 60deg')}&v=processed#figures`, 'missing-harmonic');
+    // The 60° device is drawn in the 3ω figure only; the 1ω figure of the other two says which device has no 1ω.
+    assert.match(await text('#rs-coverage'), /no 1ω/i);
     await quality('missing');
 
     // 5. finding -> figure -> Dataset (week 1)
@@ -220,7 +221,7 @@ try {
     await quality('week 2');
 
     // 7. two temperatures side by side on a computer, stacked on a phone
-    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[0]}&t=30&h=3&d=30deg&v=processed&cmp=temperature&cv=70`, 'compare');
+    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[0]}&t=30&h=3&d=${encodeURIComponent('0deg + 30deg')}&v=processed&cmp=temperature&cv=70`, 'compare');
     const cmp = await run(`(() => { const p = [...document.querySelectorAll('.rs-compare .rs-panel')].map((x) => x.getBoundingClientRect());
       return { n: p.length, sameRow: Math.abs(p[0].top - p[1].top) < 4, leftA: p[0].left, leftB: p[1].left, imgs: document.querySelectorAll('.rs-compare img').length }; })()`);
     assert.equal(cmp.n, 2);

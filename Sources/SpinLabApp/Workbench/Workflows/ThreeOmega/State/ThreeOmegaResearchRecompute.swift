@@ -176,7 +176,7 @@ enum ThreeOmegaResearchRecompute {
                 report.changes.append(Change(
                     location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)", datasetID: datasetID,
                     recorded: value, recomputed: now, recordedText: nil, recomputedText: now == nil ? "does not exist now" : nil,
-                    relativeDifference: change, basis: basis(ids)
+                    relativeDifference: change.isFinite ? change : nil, basis: basis(ids)
                 ))
             }
         }
@@ -240,12 +240,14 @@ enum ThreeOmegaResearchRecompute {
                 ("R_AHE (HFE)", sweep.raheHFEOhm, fresh.raheHFEOhm), ("R_AHE (window average)", sweep.raheWAOhm, fresh.raheWAOhm),
                 ("Hc", sweep.hcT, fresh.hcT), ("temperature", sweep.temperatureK, fresh.temperatureK), ("current", sweep.currentRmsA, fresh.currentRmsA),
             ]
-            for (name, old, new) in pairs {
+            for (index, (name, old, new)) in pairs.enumerated() {
+                // A loop figure drawn without extractions (the default) records no R_AHE or Hc: nothing to compare, not a change.
+                if index < 3, old == nil, stored.view != "fit" { continue }
                 if let relative = difference(recorded: old, recomputed: new) {
                     report.changes.append(Change(
                         location: "figure \(figureID) sweep \(sweep.datasetID)", quantity: name, datasetID: sweep.datasetID,
                         recorded: old, recomputed: new, recordedText: old == nil ? "did not exist" : nil, recomputedText: new == nil ? "does not exist now" : nil,
-                        relativeDifference: relative, basis: basis
+                        relativeDifference: relative.isFinite ? relative : nil, basis: basis
                     ))
                 }
             }

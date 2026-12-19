@@ -75,10 +75,19 @@ def draw_png(path: Path, fig: dict, rng: random.Random) -> dict:
     fig_obj, ax = plt.subplots(figsize=(6.4, 4.4), dpi=100)
     series = []
     if fig["kind"] == "loopOverlay":
-        for label, scale, color in ((fig["referenceDevice"], 1.0, "#6b7280"), (fig["device"], 0.93, "#2563eb")):
+        if fig.get("devices"):
+            # A batch figure: every device of the Sample at this temperature, one colour and one solid line each.
+            palette = ["#6b7280", "#2563eb", "#dc2626", "#16a34a"]
+            drawn = [(label, 1.0 - 0.07 * i, palette[i % len(palette)]) for i, label in enumerate(fig["devices"])]
+        else:
+            drawn = [(fig["referenceDevice"], 1.0, "#6b7280"), (fig["device"], 0.93, "#2563eb")]
+        for label, scale, color in drawn:
             field, up, down = loop(rng, fig["harmonic"], fig["temperatureK"], scale, fig["view"])
-            ax.plot(field, up, color=color, lw=1.6, label=f"{label} up")
-            ax.plot(field, down, color=color, lw=1.6, ls="--", label=f"{label} down")
+            if fig.get("devices"):
+                ax.plot(field + field[::-1], up + down[::-1], color=color, lw=1.6, label=label)
+            else:
+                ax.plot(field, up, color=color, lw=1.6, label=f"{label} up")
+                ax.plot(field, down, color=color, lw=1.6, ls="--", label=f"{label} down")
             series.append({"name": label, "x": [round(v, 4) for v in field[::4]], "y": [round(v, 7) for v in up[::4]]})
         if fig["view"] == "fit":
             field, up, _ = loop(rng, fig["harmonic"], fig["temperatureK"], 0.93, "processed")
@@ -306,18 +315,20 @@ def build(out: Path, images: bool = True) -> None:
     for n in (3, 8):
         for temp in TEMPS:
             fid = f"fig_b1_{n:02d}_{temp}k_h1_processed"
+            # The batch form: one figure with every device of the Sample at this temperature (PN8 also has a 60° device).
+            devices = ["0deg", "30deg"] + (["60deg"] if n == 8 else [])
             fig = {"id": fid, "kind": "loopOverlay", "view": "processed", "sampleUID": sample(n)["uid"], "harmonic": 1, "temperatureK": temp,
-                   "referenceDevice": "0deg", "device": "30deg", "conditions": {"currentRmsA": 0.002, "frequencyHz": 17.0, "method": "WA"},
-                   "datasets": [{"id": dataset_id(n, 1, temp), "revision": 1}], "repeats": 2, "unit": "Ω",
-                   "caption": f"PN{n}-a at {temp} K, first harmonic", "image": f"figures/{fid}.png", "data": f"figures/{fid}.json",
+                   "referenceDevice": None, "device": None, "devices": devices, "conditions": {"currentRmsA": 0.002, "frequencyHz": 17.0, "method": None},
+                   "datasets": [{"id": dataset_id(n, 1, temp), "revision": 1}], "repeats": 2, "unit": "mΩ",
+                   "caption": f"PN{n}-a: R(1ω) of {', '.join(devices)} at {temp} K, centred, linear background removed. Both field directions are drawn.", "image": f"figures/{fid}.png", "data": f"figures/{fid}.json",
                    "width": 640, "height": 440, "featured": temp == 30}
             if images:
                 (folder / fig["data"]).parent.mkdir(parents=True, exist_ok=True)
                 (folder / fig["data"]).write_text(json.dumps(draw_png(folder / fig["image"], {**fig, "sampleName": f"PN{n}-a"}, rng)), encoding="utf-8")
             b.u["figures"].append(fig)
             fig_ids.append(fid)
-            b.u["coverage"].append({"sampleUID": sample(n)["uid"], "temperatureK": temp, "harmonic": 1, "device": "30deg", "referenceDevice": "0deg",
-                                    "state": "drawn", "reason": None, "figures": [fid]})
+            b.u["coverage"].append({"sampleUID": sample(n)["uid"], "temperatureK": temp, "harmonic": 1, "device": None, "referenceDevice": None,
+                                    "devices": devices, "state": "drawn", "reason": None, "figures": [fid]})
             b.u["inputs"]["items"].append({"datasetID": dataset_id(n, 1, temp), "sourceID": f"src_pn{n:02d}", "sampleUID": sample(n)["uid"], "status": "analyzed", "reasons": []})
     b.u["inputs"].update({"selected": 4, "analyzed": 4})
     ev = [b.evidence(n, 1, t, "Hc", hc, "T", method="WA", figures=[f"fig_b1_{n:02d}_{t}k_h1_processed"]) for n, t, hc in
