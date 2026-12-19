@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:52:27.063Z",
+  "updatedAt": "2026-12-19T04:52:39.945Z",
   "task": {
     "id": "research-topic-save-app-open",
     "branch": "research-topic-save-app-open",
@@ -19,7 +19,14 @@
         "message": "Plan: save research topics while SpinLab is open (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 673,
+      "state": "open",
+      "title": "Research topics: save while SpinLab is open (#666)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/673",
+      "merged": false,
+      "updatedAt": "2026-12-19T04:52:14Z"
+    },
     "completed": null,
     "outcome": null
   }
