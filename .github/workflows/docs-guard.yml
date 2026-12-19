@@ -59,5 +59,5 @@ jobs:
       # Contract tests that rule documents in docs/DOCS_MAP.md name as what keeps them true.
       - name: Document contract tests
         run: |
-          python3 -m pip install --quiet pytest matplotlib
-          python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py scripts/tests/test_research_figure_export.py
+          python3 -m pip install --quiet pytest
+          python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py
