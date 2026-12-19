@@ -213,7 +213,7 @@ enum ThreeOmegaReadOnlyAnalysis {
     }
 
     /// One thing to analyse: a catalog Dataset, or an input already settled without reading a table.
-    private struct Plan {
+    struct Plan {
         var entries: [MeasurementCatalogEntry] = []
         var settled: [Input] = []
     }
@@ -261,7 +261,7 @@ enum ThreeOmegaReadOnlyAnalysis {
 
     // MARK: Selection
 
-    private static func plan(selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> Plan {
+    static func plan(selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> Plan {
         // A catalog that cannot be read throws: it is never an empty Library.
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         var plan = Plan()

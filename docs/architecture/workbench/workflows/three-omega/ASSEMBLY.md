@@ -109,6 +109,16 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
   draw the same figures and write only Plots: never Sample Results, never a user-saved Plot, never
   a deleted Plot's data again.
 
+## Standard figure set (headless)
+
+`ThreeOmegaStandardFigureSet` (page-independent) and `ThreeOmegaStandardFigureRun` give a selection of standard Datasets its
+complete figure set without the Workbench ([Agent command line](../../../inbox/AGENT_CLI.md#standard-3ω-figure-set-analyze-figures-spinlabinbox-agentanalyze-figuresv1)).
+It reads with `ThreeOmegaStandardReader` and `ThreeOmegaFitUseCase`, so its numbers are the Workbench's; the processed loop and
+the high-field lines it draws come from `correctedLoop` and `highFieldLines`, which select the points exactly as the HFE value does
+(a test holds `(b⁺ − b⁻)/2` equal to the fit's). The reference is the one device at exactly 0°; with none, or with several, nothing
+stands in and the coverage says so. `ThreeOmegaSampleComparison.Quantity` also compares Hc (`hc1omega`, `hc3omega`) across devices.
+Series may carry a palette slot and a dashed line (`WorkbenchPlotSeries.colorSlot`, `dashed`) so a fixed thing keeps its colour.
+
 ## Pack
 
 `ThreeOmegaPackConfig`: `device`, `geometry`, `fitRanges`, `v3Method`, `rahe1Method`,
