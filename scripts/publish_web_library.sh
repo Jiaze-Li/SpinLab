@@ -148,10 +148,30 @@ if ! git diff --cached --quiet -- . ':(exclude)public'; then
     exit 1
 fi
 
-log "Publishing changes from public/..."
-git add public
+if ! git diff --cached --quiet -- public/research; then
+    log "Refusing to publish because files under public/research are staged in $web_repo; research topics are published on their own."
+    exit 1
+fi
+
+log "Publishing changes from public/ (research topics are published separately and stay out of this commit)..."
+git add -- public ':(exclude)public/research'
 git commit -m "Update SpinLab web snapshot"
-git push
+
+# Research topics are pushed by their own scoped publish, which works in a private clone, so the remote may have moved
+# since this checkout last fetched. Take its new commits in (never a forced push) and push again, a few times at most.
+attempt=1
+until git push; do
+    if [[ $attempt -ge 3 ]]; then
+        log "Push was rejected $attempt times; the snapshot is committed here and will be pushed by the next publish."
+        exit 1
+    fi
+    attempt=$((attempt + 1))
+    log "The remote has new commits (for example a research topic); merging them in and pushing again..."
+    if ! git pull --no-rebase --no-edit; then
+        log "Could not merge the remote's new commits; nothing was forced. Resolve in $web_repo and publish again."
+        exit 1
+    fi
+done
 
 log "Cloudflare Pages will redeploy automatically."
 log "Site: https://spinlab-web-library.pages.dev"
