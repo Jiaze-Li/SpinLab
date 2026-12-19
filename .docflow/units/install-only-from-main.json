@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T03:15:51.579Z",
+  "task": {
+    "id": "install-only-from-main",
+    "branch": "install-only-from-main",
+    "title": "install-only-from-main",
+    "task": "Development branch: install-only-from-main",
+    "started": "2026-12-19T11:15:32+08:00",
+    "status": "In progress",
+    "current": "Plan: development branches build in isolation; install only from main (#566)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "356624632bce8f06b6a9d5bd5dc36f88df65d012",
+        "branch": "install-only-from-main",
+        "timestamp": "2026-12-19T11:15:32+08:00",
+        "message": "Plan: development branches build in isolation; install only from main (#566)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
