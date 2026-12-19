@@ -55,7 +55,7 @@ FLOW_SPECS = {
     "inbox_discard": {
         "phases": ["launch1"],
         "screenshots": {
-            "launch1": ["01_discards_planned.png"],  # 02_after_confirm.png is best-effort
+            "launch1": ["01_discards_planned.png"],  # no UI call after the confirm click
         },
         "max_duration_ms": 180000,
     },
