@@ -186,6 +186,17 @@ enum ThreeOmegaPlotComputation {
         )
     }
 
+    /// The same comparison for any fitted quantity (R_AHE or, #513, Hc) of already fitted sweeps; the figure set and
+    /// the Workbench's comparison share `ThreeOmegaSampleComparison.compute`.
+    static func comparison(
+        _ quantity: ThreeOmegaSampleComparison.Quantity,
+        sweeps: [ThreeOmegaFieldSweepResult],
+        method: ThreeOmegaV3Method = .highField,
+        settings: ThreeOmegaSampleComparison.Settings = ThreeOmegaSampleComparison.Settings()
+    ) -> ThreeOmegaSampleComparison.Result {
+        ThreeOmegaSampleComparison.compute(sweeps: sweeps, quantity: quantity, method: method, settings: settings)
+    }
+
     /// Who took part, repeats and their spread, what is not comparable, and the tolerances.
     static func comparisonNotes(_ plot: Plot, ingestion: ThreeOmegaIngestionResult, methods: Methods = Methods()) -> [String] {
         ThreeOmegaSampleComparison.notes(sampleComparison(plot, ingestion: ingestion, methods: methods), view: methods.comparisonView)
