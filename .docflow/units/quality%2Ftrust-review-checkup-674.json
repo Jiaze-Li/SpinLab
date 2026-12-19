@@ -19,7 +19,14 @@
         "message": "Include trust review in routine fixes and architecture checkups"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 689,
+      "state": "open",
+      "title": "在现有架构体检中加入 Trust 审查和上轮改进复验",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/689",
+      "merged": false,
+      "updatedAt": "2026-12-19T13:41:53Z"
+    },
     "completed": null,
     "outcome": null
   }
