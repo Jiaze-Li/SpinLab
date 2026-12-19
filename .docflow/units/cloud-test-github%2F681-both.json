@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T08:13:38.662Z",
+  "task": {
+    "id": "cloud-test-github/681-both",
+    "branch": "cloud-test-github/681-both",
+    "title": "cloud-test-github/681-both",
+    "task": "Development branch: cloud-test-github/681-both",
+    "started": "2026-12-19T08:12:49Z",
+    "status": "In progress",
+    "current": "cloud test: both",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-19T08:12:50Z",
+        "text": "analyze recompute: recompute a saved research update from its recorded Datasets and list what changed"
+      },
+      {
+        "at": "2026-12-19T08:12:50Z",
+        "text": "recompute: match a curve by its Dataset too"
+      },
+      {
+        "at": "2026-12-19T08:13:24Z",
+        "text": "recompute tests: the helper already says analyze"
+      },
+      {
+        "at": "2026-12-19T08:12:14Z",
+        "text": "SCIENCE_OPERATIONS: recompute before building on an earlier update"
+      },
+      {
+        "at": "2026-12-19T08:12:14Z",
+        "text": "Research Contract v1: golden test of a fixed synthetic example (first run writes the golden)"
+      },
+      {
+        "at": "2026-12-19T08:12:15Z",
+        "text": "Golden test: hand a new golden over in the issue message"
+      },
+      {
+        "at": "2026-12-19T08:12:15Z",
+        "text": "Research Contract v1 golden from the first run, run on every pull request"
+      },
+      {
+        "at": "2026-12-19T08:12:15Z",
+        "text": "Cross-check: the web topic fixture uses only fields SpinLab writes"
+      },
+      {
+        "at": "2026-12-19T08:12:37Z",
+        "text": "Golden: name the repeated 0° Datasets in ID order (their #1/#2 order), compare the golden normalised"
+      },
+      {
+        "at": "2026-12-19T08:13:24Z",
+        "text": "Docs Guard runs the fixture cross-check; TESTING_STRATEGY names both contract checks"
+      },
+      {
+        "at": "2026-12-19T08:13:24Z",
+        "text": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "d6dad253c69f2f8235c3c61523b7048a8a417217",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:49Z",
+        "message": "analyze recompute: recompute a saved research update from its recorded Datasets and list what changed"
+      },
+      {
+        "sha": "204441b321098d245e96a607e83d188fa32d2903",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:50Z",
+        "message": "recompute: match a curve by its Dataset too"
+      },
+      {
+        "sha": "c2ed627758fc4ab1b675093fe713e1fbe44bd6ca",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:50Z",
+        "message": "recompute tests: the helper already says analyze"
+      },
+      {
+        "sha": "5b9fdcadbc04162089d93c23d089a7ab27766eed",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:13:24Z",
+        "message": "SCIENCE_OPERATIONS: recompute before building on an earlier update"
+      },
+      {
+        "sha": "ee8685cce2d7a89f2a92ba34d1ccb3dc3e30c0bc",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:14Z",
+        "message": "Research Contract v1: golden test of a fixed synthetic example (first run writes the golden)"
+      },
+      {
+        "sha": "be3d66d42c5c316b06b5f55568e7eb9d24018afa",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:14Z",
+        "message": "Golden test: hand a new golden over in the issue message"
+      },
+      {
+        "sha": "89868d94bc327ece75a4eb4806f1939bf03975f5",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:15Z",
+        "message": "Research Contract v1 golden from the first run, run on every pull request"
+      },
+      {
+        "sha": "2f6888a2de0f6262b49aa6a5faa2e2f16629e49b",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:15Z",
+        "message": "Cross-check: the web topic fixture uses only fields SpinLab writes"
+      },
+      {
+        "sha": "8f0861c2a9c673eab3b574e495c6c8d88416807a",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:15Z",
+        "message": "Golden: name the repeated 0° Datasets in ID order (their #1/#2 order), compare the golden normalised"
+      },
+      {
+        "sha": "1d17be75251af1092e583c26f495493ddc005620",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:12:37Z",
+        "message": "Docs Guard runs the fixture cross-check; TESTING_STRATEGY names both contract checks"
+      },
+      {
+        "sha": "26d44d49b541d82fc4ab297d7fbcdb89687853ca",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:13:24Z",
+        "message": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      },
+      {
+        "sha": "496e199d1c32d88814b7cc074828b2479a38a267",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:13:24Z",
+        "message": "cloud test: both"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
