@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T06:36:09.134Z",
+  "updatedAt": "2026-12-19T06:36:09.487Z",
   "task": {
     "id": "phone-page-follows-publish",
     "branch": "phone-page-follows-publish",
@@ -19,7 +19,14 @@
         "message": "Phone page keeps checking a saved submission until it is on the page"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 677,
+      "state": "open",
+      "title": "Phone page keeps checking a saved submission until it is on the page (#675)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/677",
+      "merged": false,
+      "updatedAt": "2026-12-19T06:35:53Z"
+    },
     "completed": null,
     "outcome": null
   }
