@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:13:29.821Z",
+  "updatedAt": "2026-12-19T15:14:00.936Z",
   "task": {
     "id": "fix/699-docs-preflight-and-costs",
     "branch": "fix/699-docs-preflight-and-costs",
@@ -19,7 +19,14 @@
         "message": "Plan #699: align PR docs preflight with CI and reuse Deliver summaries"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 701,
+      "state": "open",
+      "title": "Ready 前核对整份 PR 的文档说明，体检复用 Deliver 用量记录",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/701",
+      "merged": false,
+      "updatedAt": "2026-12-19T15:13:26Z"
+    },
     "completed": null,
     "outcome": null
   }
