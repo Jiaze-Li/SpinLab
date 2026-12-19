@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T02:18:05.513Z",
+  "task": {
+    "id": "docs/intended-use-644",
+    "branch": "docs/intended-use-644",
+    "title": "docs/intended-use-644",
+    "task": "Development branch: docs/intended-use-644",
+    "started": "2026-12-19T02:17:49Z",
+    "status": "In progress",
+    "current": "Docs: describe SpinLab's intended use as issue #644 plans it",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f957d45c0568281ab896c51f6c36d933af313743",
+        "branch": "docs/intended-use-644",
+        "timestamp": "2026-12-19T02:17:49Z",
+        "message": "Docs: describe SpinLab's intended use as issue #644 plans it"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
