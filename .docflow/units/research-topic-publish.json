@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:06:50.540Z",
+  "updatedAt": "2026-12-19T07:07:00.532Z",
   "task": {
     "id": "research-topic-publish",
     "branch": "research-topic-publish",
@@ -19,7 +19,14 @@
         "message": "Plan: publish research topics on their own to an authorized site (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 680,
+      "state": "open",
+      "title": "Research topics: scoped, recoverable publish to an authorized site (#666)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/680",
+      "merged": false,
+      "updatedAt": "2026-12-19T07:06:38Z"
+    },
     "completed": null,
     "outcome": null
   }
