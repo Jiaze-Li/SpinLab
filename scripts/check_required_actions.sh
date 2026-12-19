@@ -88,7 +88,12 @@ if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends
 fi
 
 if [[ "$requires_build" == true ]]; then
-  echo "Required: ./scripts/build_desktop_app.sh debug"
+  if [[ "$(./scripts/app_build_state.sh install-checkout)" == yes ]]; then
+    echo "Required: ./scripts/build_desktop_app.sh debug"
+  else
+    # Same command: off a clean main checkout it makes the isolated build and installs nothing (#566).
+    echo "Required: ./scripts/build_desktop_app.sh debug (isolated build only: this is not a clean main checkout, so nothing is installed)"
+  fi
 fi
 
 if [[ "$requires_publish" == true ]]; then

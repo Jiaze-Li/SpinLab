@@ -16,7 +16,7 @@ How the static Web Library is built, published and edited. Which repository owns
 
 - To change Web Library UI, edit `Resources/WebLibraryTemplate/`
 - Do not manually edit `<web_repo>/public/app.js` or `styles.css` as the primary fix
-- Rebuild the desktop app (`./scripts/build_desktop_app.sh debug`) so `SpinLab.app/Contents/Resources/Publish/` carries the updated templates and scripts, or pass explicit paths to `./scripts/publish_web_library.sh`:
+- Rebuild the desktop app from `main` (`./scripts/build_desktop_app.sh debug`; other checkouts build isolated and do not install) so `SpinLab.app/Contents/Resources/Publish/` carries the updated templates and scripts, or pass explicit paths to `./scripts/publish_web_library.sh`:
 
   ```bash
   ./scripts/publish_web_library.sh --library-root <library_path> --web-repo <web_repo_path>

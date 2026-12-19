@@ -21,6 +21,23 @@ fi
 
 cd "${ROOT_DIR}"
 
+# Installing into /Applications is for a clean, up-to-date main checkout only (#566). Any other
+# checkout (a PR worktree, a dirty tree) builds the isolated test bundle instead and never
+# touches the installed app. SPINLAB_INSTALL_GATE_PATH exists for the isolated script tests.
+INSTALL_GATE_PATH="${SPINLAB_INSTALL_GATE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
+if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && "${SPINLAB_FORCE_INSTALL:-}" != "1" ]]; then
+  INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
+  if [[ "${INSTALL_STATE}" != yes ]]; then
+    ISOLATED_DIR="${SPINLAB_ISOLATED_BUILD_DIR:-${ROOT_DIR}/.build/isolated-app}"
+    echo "Not installing into ${APP_BUNDLE_PATH} (${INSTALL_STATE#no: }); only a clean main checkout installs."
+    echo "Building the isolated test bundle instead (see docs/architecture/ISOLATED_LAUNCH.md)..."
+    mkdir -p "${ISOLATED_DIR}"
+    "${ROOT_DIR}/scripts/gui_validation/build_test_bundle.sh" "${ISOLATED_DIR}"
+    echo "Isolated build only; the installed app is unchanged. The controller installs from main after merge."
+    exit 0
+  fi
+fi
+
 APP_VERSION_RAW=""
 if [[ -f "${APP_VERSION_SOURCE}" ]]; then
   APP_VERSION_RAW="$(sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "\([^"]*\)".*/\2/p' "${APP_VERSION_SOURCE}" | head -n 1)"
