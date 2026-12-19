@@ -296,7 +296,8 @@ try {
     await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a` }, sessionId);
     await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'Library opens the linked Sample');
     assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), 'PN3-a');
-    assert.match(await run(`document.getElementById('metadata-body').innerText`), /Research on PN3-a/);
+    // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
+    await until(async () => /Research on PN3-a/.test(await run(`document.getElementById('metadata-body').innerText`)), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('a[href="./topics.html"]')`), true, 'Library links to the research pages');
 
     // 9. text from JSON is escaped; a damaged or missing file is a visible message, never a blank page
