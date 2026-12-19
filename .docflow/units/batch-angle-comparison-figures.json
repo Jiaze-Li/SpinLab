@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T13:58:26.766Z",
+  "updatedAt": "2026-12-19T13:58:32.039Z",
   "task": {
     "id": "batch-angle-comparison-figures",
     "branch": "batch-angle-comparison-figures",
@@ -19,7 +19,14 @@
         "message": "Plan: batch figures comparing device angles at the same temperature (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 690,
+      "state": "open",
+      "title": "Batch figures: all device angles of a Sample at the same temperature, in the style of published papers",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/690",
+      "merged": false,
+      "updatedAt": "2026-12-19T13:58:17Z"
+    },
     "completed": null,
     "outcome": null
   }
