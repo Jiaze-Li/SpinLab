@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T07:45:34.541Z",
+  "task": {
+    "id": "agent/figure-export",
+    "branch": "agent/figure-export",
+    "title": "agent/figure-export",
+    "task": "Development branch: agent/figure-export",
+    "started": "2026-12-19T07:45:15Z",
+    "status": "In progress",
+    "current": "Export each standard figure's data table and a plotting script for finishing by hand",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3b1de675811c9abde5b175a716127eb311743b48",
+        "branch": "agent/figure-export",
+        "timestamp": "2026-12-19T07:45:15Z",
+        "message": "Export each standard figure's data table and a plotting script for finishing by hand"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
