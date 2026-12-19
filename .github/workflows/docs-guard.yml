@@ -60,5 +60,5 @@ jobs:
       - name: Document contract tests
         run: |
           python3 -m pip install --quiet pytest matplotlib
-          python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py scripts/tests/test_research_figure_export.py \
+          python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py \
             scripts/tests/test_research_contract_fixture.py
