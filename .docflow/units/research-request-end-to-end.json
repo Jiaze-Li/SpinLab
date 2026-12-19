@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:17:26.148Z",
+  "updatedAt": "2026-12-19T09:17:25.765Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
@@ -19,7 +19,14 @@
         "message": "Plan: one entry from a research request to its private page (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 687,
+      "state": "open",
+      "title": "Research requests: one entry from Datasets to a published topic update (#666)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/687",
+      "merged": false,
+      "updatedAt": "2026-12-19T09:17:12Z"
+    },
     "completed": null,
     "outcome": null
   }
