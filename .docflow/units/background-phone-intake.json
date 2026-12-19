@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T05:19:54.832Z",
+  "task": {
+    "id": "background-phone-intake",
+    "branch": "background-phone-intake",
+    "title": "background-phone-intake",
+    "task": "Development branch: background-phone-intake",
+    "started": "2026-12-19T05:19:40Z",
+    "status": "In progress",
+    "current": "Docs: lease holder wait and the shared publish entry",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f1448cc579a7617c8db2dbb51b297091d14e536c",
+        "branch": "background-phone-intake",
+        "timestamp": "2026-12-19T05:19:40Z",
+        "message": "Docs: lease holder wait and the shared publish entry"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
