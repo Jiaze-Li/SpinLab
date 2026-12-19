@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T12:44:00.088Z",
+  "updatedAt": "2026-12-19T13:51:45.929Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-request-end-to-end",
     "started": "2026-12-19T17:17:08+08:00",
     "status": "In progress",
-    "current": "Standard figures: draw a 0 degree only Sample alone, and shift raw overlays whose offsets differ",
+    "current": "Tighten two e2e checks: judgement-only result and whole-run byte identity of storage and assets",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-19T20:43:36+08:00",
         "text": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data"
+      },
+      {
+        "at": "2026-12-19T21:39:16+08:00",
+        "text": "Standard figures: draw a 0 degree only Sample alone, and shift raw overlays whose offsets differ"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "research-request-end-to-end",
         "timestamp": "2026-12-19T20:43:36+08:00",
         "message": "Standard figures: draw a 0 degree only Sample alone, and shift raw overlays whose offsets differ"
+      },
+      {
+        "sha": "5d73db103caa03cfc3e22841f841338ee91fa58d",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T21:39:16+08:00",
+        "message": "Tighten two e2e checks: judgement-only result and whole-run byte identity of storage and assets"
       }
     ],
     "pr": {
