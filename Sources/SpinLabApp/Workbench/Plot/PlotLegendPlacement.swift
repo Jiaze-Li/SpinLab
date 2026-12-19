@@ -20,6 +20,13 @@ enum PlotLegendPlacement {
     /// Largest headroom fraction accepted; a longer legend falls back to the least-covered corner.
     static let maxClearance = 0.45
 
+    /// One drawn series in plot-area pixel space; `line` is true when its segments are drawn.
+    struct Curve {
+        let points: [CGPoint?]
+        let line: Bool
+    }
+
+    /// Single-axis (Cartesian) plot: maps the payload series through `bounds`.
     static func resolve(
         payload: WorkbenchPlotPayload,
         options: WorkbenchChartRenderer.Options,
@@ -33,26 +40,50 @@ enum PlotLegendPlacement {
         guard plotRect.width > 0, plotRect.height > 0 else { return fallback }
         let xSpan = bounds.xMax - bounds.xMin, ySpan = bounds.yMax - bounds.yMin
         guard xSpan > 0, ySpan > 0 else { return fallback }
-
-        func screen(_ x: Double, _ y: Double) -> CGPoint {
-            CGPoint(x: plotRect.minX + CGFloat((x - bounds.xMin) / xSpan) * plotRect.width,
-                    y: plotRect.minY + CGFloat((y - bounds.yMin) / ySpan) * plotRect.height)
-        }
-
         let shown = payload.series + payload.seriesOverlays.map { $0.displaySeries ?? $0.series }
-        let margin = markerRadius + 2
-        let drawn: [(points: [CGPoint?], line: Bool, dots: Bool)] = shown.compactMap { s in
-            guard s.x.count == s.y.count, !s.x.isEmpty else { return nil }
-            let pts: [CGPoint?] = zip(s.x, s.y).map { x, y in
-                WorkbenchChartRenderer.isFinitePoint(x, y) ? screen(x, y) : nil
-            }
-            return (pts, s.renderMode != .scatter, s.renderMode != .line)
+        let curves: [Curve] = shown.compactMap { s in
+            curve(x: s.x, y: s.y, line: s.renderMode != .scatter, plotRect: plotRect,
+                  xRange: (bounds.xMin, bounds.xMax), yRange: (bounds.yMin, bounds.yMax))
         }
+        return resolve(
+            curves: curves, plotRect: plotRect, markerRadius: markerRadius,
+            edgeInset: legendStyle.edgeInset, canAddHeadroom: options.fixedYMax == nil, legendBox: legendBox
+        )
+    }
+
+    /// Maps data to plot-area pixels for one axis pair; nil for an empty or ragged series.
+    static func curve(
+        x: [Double], y: [Double], line: Bool, plotRect: CGRect,
+        xRange: (min: Double, max: Double), yRange: (min: Double, max: Double)
+    ) -> Curve? {
+        guard x.count == y.count, !x.isEmpty else { return nil }
+        let xSpan = xRange.max - xRange.min, ySpan = yRange.max - yRange.min
+        guard xSpan > 0, ySpan > 0 else { return nil }
+        let pts: [CGPoint?] = zip(x, y).map { px, py in
+            guard WorkbenchChartRenderer.isFinitePoint(px, py) else { return nil }
+            return CGPoint(x: plotRect.minX + CGFloat((px - xRange.min) / xSpan) * plotRect.width,
+                           y: plotRect.minY + CGFloat((py - yRange.min) / ySpan) * plotRect.height)
+        }
+        return Curve(points: pts, line: line)
+    }
+
+    /// The rule itself, on curves already in pixel space (shared by single- and dual-axis plots).
+    static func resolve(
+        curves: [Curve],
+        plotRect: CGRect,
+        markerRadius: CGFloat,
+        edgeInset: CGFloat,
+        canAddHeadroom: Bool,
+        legendBox: (_ anchor: String, _ plotRect: CGRect) -> CGRect?
+    ) -> Decision {
+        let fallback = Decision(anchor: anchors[0], topClearance: 0)
+        guard plotRect.width > 0, plotRect.height > 0 else { return fallback }
+        let margin = markerRadius + 2
 
         func hits(_ box: CGRect) -> Int {
             let r = box.insetBy(dx: -margin, dy: -margin)
             var n = 0
-            for s in drawn {
+            for s in curves {
                 var prev: CGPoint?
                 for p in s.points {
                     if let p {
@@ -75,8 +106,8 @@ enum PlotLegendPlacement {
         }
 
         // Every corner is blocked: make room above the data (automatic upper bound only).
-        if options.fixedYMax == nil, let box = legendBox("top-right", plotRect) {
-            let clearance = Double((box.height + legendStyle.edgeInset + margin + 2) / plotRect.height)
+        if canAddHeadroom, let box = legendBox("top-right", plotRect) {
+            let clearance = Double((box.height + edgeInset + margin + 2) / plotRect.height)
             if clearance <= maxClearance { return Decision(anchor: "top-right", topClearance: clearance) }
         }
         return Decision(anchor: best?.anchor ?? anchors[0], topClearance: 0)

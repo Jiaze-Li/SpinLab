@@ -17,7 +17,7 @@ Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatm
 - Where a title is drawn (the Workbench draws none, specs/06 CS-9; saved Plots keep theirs), it is not bold by default (`WorkbenchChartStyle.titleBold`).
 - Axis titles are centered on the plot drawing area, not the full image.
 - Font sizes are shared global plot defaults, not workflow physics.
-- `[HARD][must]` **The default legend position does not hide data.** With no dragged position and no chosen anchor, the legend takes the first corner (top-right, top-left, bottom-right, bottom-left) whose box touches no point or line. If every corner is blocked, it stays top-right and the y range gets headroom above the data (automatic upper bound only; a fixed bound is never changed). A position the user chose is never moved, and saved Plot images are not rewritten. The one rule is `PlotLegendPlacement`, used by the live Plot, saved Plots, automatic plots and figure sets.
+- `[HARD][must]` **The default legend position does not hide data.** With no dragged position and no chosen anchor, the legend takes the first corner (top-right, top-left, bottom-right, bottom-left) whose box touches no point or line. If every corner is blocked, it stays top-right and the y range gets headroom above the data (automatic upper bound only; a fixed bound is never changed). A position the user chose is never moved, and saved Plot images are not rewritten. The one rule is `PlotLegendPlacement`, used by the live Plot, saved Plots, automatic plots and figure sets, on single-axis and dual-axis plots alike (a dual-axis plot checks the curves of both axes).
 - Tick targets are approximate targets, not guaranteed exact counts.
 
 ## Axis Labels and Units

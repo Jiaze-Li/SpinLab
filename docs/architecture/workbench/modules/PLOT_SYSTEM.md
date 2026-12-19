@@ -123,8 +123,9 @@ shared settings `showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `lege
   DualAxis. `buildPipelineInput` applies it; the 3ω DualAxis adapter passes the tab's
   `legendPoint` explicitly. Heatmap has no legend drag.
 - Default legend position (no `legendPoint`, empty `legendAnchor`) is decided by `PlotLegendPlacement`
-  from `WorkbenchPlotLayout.compute`: a clear corner, else top headroom via
-  `PlotAxisBounds.resolve(topClearance:)`. Chosen positions bypass it (rule in specs/05).
+  from `WorkbenchPlotLayout.compute` and `DualAxisPlotLayout.compute` (the only two legend
+  drawers; Heatmap has no legend): a clear corner, else top headroom via
+  `PlotAxisBounds.resolve(topClearance:)` (DualAxis lifts both automatic upper bounds). Chosen positions bypass it (rule in specs/05).
 - Legend drag: `PlotLegendDragGeometry` / `PlotLegendDragEngine` own geometry and clamping,
   the canvas owns detection and preview, `TabRenderManager` owns `legendPoint`.
 - Plot-control changes never reset search or selection; overrides never read `tabOutputs`.

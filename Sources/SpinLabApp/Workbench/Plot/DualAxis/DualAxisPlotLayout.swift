@@ -141,21 +141,55 @@ struct DualAxisPlotLayout: Sendable {
         let autoRightY = dataRange(from: validRightSeries.flatMap(\.y))
         let rangeOverride = displayState.axisRangeOverride
 
-        let (xMin, xMax) = applyRangeOverride(
-            auto: autoX,
-            manualMin: rangeOverride?.xMin,
-            manualMax: rangeOverride?.xMax
-        )
-        let (leftYMin, leftYMax) = applyRangeOverride(
-            auto: autoLeftY,
-            manualMin: rangeOverride?.leftYMin,
-            manualMax: rangeOverride?.leftYMax
-        )
-        let (rightYMin, rightYMax) = applyRangeOverride(
-            auto: autoRightY,
-            manualMin: rangeOverride?.rightYMin,
-            manualMax: rangeOverride?.rightYMax
-        )
+        // Axis ranges; `topClearance` (default-legend headroom, `PlotLegendPlacement`) lifts an
+        // automatic upper bound only, so a fixed bound is never changed.
+        func ranges(topClearance: Double) -> (x: (Double, Double), left: (Double, Double), right: (Double, Double)) {
+            func headroom(_ r: (min: Double, max: Double), auto: (min: Double, max: Double), manualMax: Double?)
+                -> (min: Double, max: Double) {
+                guard topClearance > 0, topClearance < 1, manualMax?.isFinite != true else { return r }
+                return (r.min, max(r.max, r.min + (auto.max - r.min) / (1 - topClearance)))
+            }
+            let x = applyRangeOverride(auto: autoX, manualMin: rangeOverride?.xMin, manualMax: rangeOverride?.xMax)
+            let l = applyRangeOverride(auto: autoLeftY, manualMin: rangeOverride?.leftYMin, manualMax: rangeOverride?.leftYMax)
+            let r = applyRangeOverride(auto: autoRightY, manualMin: rangeOverride?.rightYMin, manualMax: rangeOverride?.rightYMax)
+            return (x, headroom(l, auto: autoLeftY, manualMax: rangeOverride?.leftYMax),
+                    headroom(r, auto: autoRightY, manualMax: rangeOverride?.rightYMax))
+        }
+
+        var legendAnchor = "top-right"
+        var topClearance = 0.0
+        let hasChosenAnchor = !(payload.styleParams["legendAnchor"] ?? "").isEmpty
+        if legendPoint == nil, !hasChosenAnchor, !(validLeftSeries + validRightSeries).isEmpty {
+            // Default legend position: keep it clear of the data (specs/05, `PlotLegendPlacement`).
+            let r0 = ranges(topClearance: 0)
+            let rect0 = plotArea(
+                options: options, style: style, effectivePaddingTop: effectivePaddingTop, ranges: r0
+            )
+            func curves(_ series: [DualAxisPlotSeries], y: (Double, Double)) -> [PlotLegendPlacement.Curve] {
+                series.compactMap {
+                    PlotLegendPlacement.curve(
+                        x: $0.x, y: $0.y, line: $0.renderMode != .scatter, plotRect: rect0,
+                        xRange: r0.x, yRange: y
+                    )
+                }
+            }
+            let all = curves(validLeftSeries, y: r0.left) + curves(validRightSeries, y: r0.right)
+            let decision = PlotLegendPlacement.resolve(
+                curves: all, plotRect: rect0, markerRadius: CGFloat(style.pointRadius ?? 3.5),
+                edgeInset: legendEdgeInset,
+                canAddHeadroom: rangeOverride?.leftYMax?.isFinite != true && rangeOverride?.rightYMax?.isFinite != true
+            ) { anchor, rect in
+                computeLegendGeometry(
+                    payload: payload, plotRect: rect, legendPoint: nil, style: style, anchor: anchor
+                ).boxRect
+            }
+            legendAnchor = decision.anchor
+            topClearance = decision.topClearance
+        }
+        let resolved = ranges(topClearance: topClearance)
+        let (xMin, xMax) = resolved.x
+        let (leftYMin, leftYMax) = resolved.left
+        let (rightYMin, rightYMax) = resolved.right
 
         let (xTickValues, xStep) = PlotAxisSpacingCalculator.niceTicks(
             min: xMin, max: xMax, targetCount: style.tickTargetX
@@ -167,37 +201,13 @@ struct DualAxisPlotLayout: Sendable {
             min: rightYMin, max: rightYMax, targetCount: style.effectiveTickTargetRightY
         )
 
-        let leftTickLabels = leftYTickValues.map { formatTick($0, step: leftStep) }
-        let rightTickLabels = rightYTickValues.map { formatTick($0, step: rightStep) }
-
-        let leftTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
-            leftTickLabels, fontSize: style.tickLabelFontSize, fontName: style.fontName
+        let plotRect = plotArea(
+            options: options, style: style, effectivePaddingTop: effectivePaddingTop, ranges: resolved
         )
-        let rightTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
-            rightTickLabels, fontSize: style.tickLabelFontSize, fontName: style.fontName
-        )
-
         let tickLen: CGFloat = 6
         let tickGap: CGFloat = 4
         let axisTitleLane = PlotTextMeasurer.measuredLineHeight(
             fontSize: style.axisTitleFontSize, fontName: style.fontName
-        )
-        let axisTitleGap: CGFloat = 8
-
-        let requiredLeft = max(
-            options.paddingLeft,
-            axisTitleLane + axisTitleGap + leftTickLabelWidth + tickGap + tickLen
-        )
-        let requiredRight = max(
-            options.paddingRight,
-            tickLen + tickGap + rightTickLabelWidth + axisTitleGap + axisTitleLane
-        )
-
-        let plotRect = CGRect(
-            x: requiredLeft,
-            y: CGFloat(options.paddingBottom),
-            width: max(0, w - requiredLeft - requiredRight),
-            height: max(0, h - effectivePaddingTop - CGFloat(options.paddingBottom))
         )
 
         let xRange = xMax - xMin
@@ -252,7 +262,8 @@ struct DualAxisPlotLayout: Sendable {
             payload: payload,
             plotRect: plotRect,
             legendPoint: legendPoint,
-            style: style
+            style: style,
+            anchor: legendAnchor
         )
 
         return DualAxisPlotLayout(
@@ -274,6 +285,51 @@ struct DualAxisPlotLayout: Sendable {
             rightYTicks: rightYTicks,
             legendBoxRect: legendOriginAndBox.boxRect,
             legendOriginCG: legendOriginAndBox.originCG
+        )
+    }
+
+    private static let legendEdgeInset: CGFloat = 8
+
+    /// Plot area for the given axis ranges (tick label widths set the side margins).
+    private static func plotArea(
+        options: Options,
+        style: WorkbenchChartStyle,
+        effectivePaddingTop: CGFloat,
+        ranges: (x: (Double, Double), left: (Double, Double), right: (Double, Double))
+    ) -> CGRect {
+        let (leftYTickValues, leftStep) = PlotAxisSpacingCalculator.niceTicks(
+            min: ranges.left.0, max: ranges.left.1, targetCount: style.effectiveTickTargetLeftY
+        )
+        let (rightYTickValues, rightStep) = PlotAxisSpacingCalculator.niceTicks(
+            min: ranges.right.0, max: ranges.right.1, targetCount: style.effectiveTickTargetRightY
+        )
+        let leftTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
+            leftYTickValues.map { formatTick($0, step: leftStep) },
+            fontSize: style.tickLabelFontSize, fontName: style.fontName
+        )
+        let rightTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
+            rightYTickValues.map { formatTick($0, step: rightStep) },
+            fontSize: style.tickLabelFontSize, fontName: style.fontName
+        )
+        let tickLen: CGFloat = 6
+        let tickGap: CGFloat = 4
+        let axisTitleLane = PlotTextMeasurer.measuredLineHeight(
+            fontSize: style.axisTitleFontSize, fontName: style.fontName
+        )
+        let axisTitleGap: CGFloat = 8
+        let requiredLeft = max(
+            options.paddingLeft,
+            axisTitleLane + axisTitleGap + leftTickLabelWidth + tickGap + tickLen
+        )
+        let requiredRight = max(
+            options.paddingRight,
+            tickLen + tickGap + rightTickLabelWidth + axisTitleGap + axisTitleLane
+        )
+        return CGRect(
+            x: requiredLeft,
+            y: CGFloat(options.paddingBottom),
+            width: max(0, CGFloat(options.width) - requiredLeft - requiredRight),
+            height: max(0, CGFloat(options.height) - effectivePaddingTop - CGFloat(options.paddingBottom))
         )
     }
 
@@ -313,7 +369,8 @@ struct DualAxisPlotLayout: Sendable {
         payload: DualAxisPlotPayload,
         plotRect: CGRect,
         legendPoint: CGPoint?,
-        style: WorkbenchChartStyle
+        style: WorkbenchChartStyle,
+        anchor: String = "top-right"
     ) -> (boxRect: CGRect?, originCG: CGPoint?) {
         let seriesCount = payload.leftSeries.count + payload.rightSeries.count
         guard seriesCount > 0 else { return (nil, nil) }
@@ -323,7 +380,7 @@ struct DualAxisPlotLayout: Sendable {
         let symGap: CGFloat = 6
         let hPad: CGFloat = 8
         let vPad: CGFloat = 6
-        let edgeInset: CGFloat = 8
+        let edgeInset = legendEdgeInset
 
         let maxLabelW = (payload.leftSeries + payload.rightSeries).map {
             PlotTextMeasurer.measuredWidth($0.label, fontSize: style.legendFontSize, fontName: style.fontName)
@@ -341,8 +398,8 @@ struct DualAxisPlotLayout: Sendable {
                 y: plotRect.minY + cy * plotRect.height
             )
         } else {
-            let boxX = plotRect.maxX - boxW - edgeInset
-            let boxY = plotRect.maxY - boxH - edgeInset
+            let boxX = anchor.hasSuffix("left") ? plotRect.minX + edgeInset : plotRect.maxX - boxW - edgeInset
+            let boxY = anchor.hasPrefix("bottom") ? plotRect.minY + edgeInset : plotRect.maxY - boxH - edgeInset
             rawOriginCG = CGPoint(
                 x: boxX + hPad,
                 y: boxY + vPad + rowH * 0.5
