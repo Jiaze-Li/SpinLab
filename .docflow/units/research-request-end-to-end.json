@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T13:51:51.015Z",
+  "updatedAt": "2026-12-19T13:57:35.586Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
     "title": "research-request-end-to-end",
     "task": "Development branch: research-request-end-to-end",
     "started": "2026-12-19T17:17:08+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Tighten two e2e checks: judgement-only result and whole-run byte identity of storage and assets",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 687,
-      "state": "open",
+      "state": "closed",
       "title": "Research requests: one entry from Datasets to a published topic update (#666)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/687",
-      "merged": false,
-      "updatedAt": "2026-12-19T13:51:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T13:57:22Z",
+      "closedAt": "2026-12-19T13:57:22Z",
+      "updatedAt": "2026-12-19T13:57:22Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T13:57:22Z",
+    "outcome": "Merged"
   }
 }
