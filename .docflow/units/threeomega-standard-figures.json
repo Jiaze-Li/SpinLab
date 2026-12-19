@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:30:47.594Z",
+  "updatedAt": "2026-12-19T07:38:26.037Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
     "title": "threeomega-standard-figures",
     "task": "Development branch: threeomega-standard-figures",
     "started": "2026-12-19T11:56:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Standard 3ω figures: distinct tick labels (#521), repeats as points and told apart",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 669,
-      "state": "open",
+      "state": "closed",
       "title": "3ω: full standard figure set with coverage for every Sample (#666, #513)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/669",
-      "merged": false,
-      "updatedAt": "2026-12-19T07:30:33Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T07:38:12Z",
+      "closedAt": "2026-12-19T07:38:12Z",
+      "updatedAt": "2026-12-19T07:38:12Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T07:38:12Z",
+    "outcome": "Merged"
   }
 }
