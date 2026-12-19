@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T13:58:26.766Z",
+  "task": {
+    "id": "batch-angle-comparison-figures",
+    "branch": "batch-angle-comparison-figures",
+    "title": "batch-angle-comparison-figures",
+    "task": "Development branch: batch-angle-comparison-figures",
+    "started": "2026-12-19T21:58:13+08:00",
+    "status": "In progress",
+    "current": "Plan: batch figures comparing device angles at the same temperature (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8c873a554d9b729959cd09d3e936ab1ab3cc6fc6",
+        "branch": "batch-angle-comparison-figures",
+        "timestamp": "2026-12-19T21:58:13+08:00",
+        "message": "Plan: batch figures comparing device angles at the same temperature (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
