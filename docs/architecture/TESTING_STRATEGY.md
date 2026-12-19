@@ -24,12 +24,12 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 ## Where checks run
 
 Each check runs in exactly one place: the whole `swift test` suite runs on a Mac with
-`./scripts/run_full_tests.sh`, and GitHub runs the script checks. On a pull request nothing runs in both.
+`./scripts/run_full_tests.sh`, and GitHub runs the script checks. On a pull request only the Research Contract golden runs in both.
 
 | Where | What runs |
 |---|---|
 | Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. |
-| GitHub, macOS (`Controls Contract`) | Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. No Swift tests on pull requests; after a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| GitHub, macOS (`Controls Contract`) | Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. On pull requests one Swift test: `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run; it takes seconds). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | GitHub, Linux | Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
