@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T08:41:05.774Z",
+  "task": {
+    "id": "agent/recompute",
+    "branch": "agent/recompute",
+    "title": "agent/recompute",
+    "task": "Development branch: agent/recompute",
+    "started": "2026-12-19T08:40:49Z",
+    "status": "In progress",
+    "current": "ASSEMBLY: the standard figure set also backs analyze recompute",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "1f1b3c2aa5c4bc52d1ca3ceba4f26a7df0cf1c8e",
+        "branch": "agent/recompute",
+        "timestamp": "2026-12-19T08:40:49Z",
+        "message": "ASSEMBLY: the standard figure set also backs analyze recompute"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
