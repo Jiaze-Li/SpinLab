@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:30:08.380Z",
+  "updatedAt": "2026-12-19T07:58:53.349Z",
   "task": {
     "id": "plot-legend-clear-of-data",
     "branch": "plot-legend-clear-of-data",
@@ -8,7 +8,7 @@
     "task": "Development branch: plot-legend-clear-of-data",
     "started": "2026-12-19T12:48:17+08:00",
     "status": "In progress",
-    "current": "Keep the default dual-axis Plot legend clear of the curves of both axes (#663)",
+    "current": "Merge main into plot-legend-clear-of-data",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-19T15:17:00+08:00",
         "text": "Merge main into plot-legend-clear-of-data"
+      },
+      {
+        "at": "2026-12-19T15:38:22+08:00",
+        "text": "Keep the default dual-axis Plot legend clear of the curves of both axes (#663)"
+      },
+      {
+        "at": "2026-12-19T15:38:50+08:00",
+        "text": "Redraw a saved Plot with its saved legend rule; size the dual-axis legend box from drawn text"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "plot-legend-clear-of-data",
         "timestamp": "2026-12-19T15:17:00+08:00",
         "message": "Keep the default dual-axis Plot legend clear of the curves of both axes (#663)"
+      },
+      {
+        "sha": "54f3a7eb142c7ea57c3d7f3324a1cc252f4844b6",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T15:38:22+08:00",
+        "message": "Redraw a saved Plot with its saved legend rule; size the dual-axis legend box from drawn text"
+      },
+      {
+        "sha": "0f1e285ed9cce4b16faebc6202e36dd986f5bbcc",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T15:38:50+08:00",
+        "message": "Merge main into plot-legend-clear-of-data"
       }
     ],
     "pr": {
