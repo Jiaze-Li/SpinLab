@@ -133,7 +133,7 @@ def sync_clone(repo: Path, remote: str, branch: str) -> bool:
         scratch = repo.with_name(repo.name + ".tmp")
         shutil.rmtree(scratch, ignore_errors=True)
         try:
-            subprocess.run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", remote, str(scratch)],
+            subprocess.run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", "--", remote, str(scratch)],
                            check=True, capture_output=True, text=True, env=GIT_ENV, timeout=180)
         except subprocess.TimeoutExpired:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -142,7 +142,7 @@ def sync_clone(repo: Path, remote: str, branch: str) -> bool:
             shutil.rmtree(scratch, ignore_errors=True)
             raise Stop("savedLocally", f"The remote could not be reached ({first_line(error)}). Nothing was sent; run the command again when it is reachable.")
         scratch.rename(repo)
-    git(repo, "remote", "set-url", "origin", remote)
+    git(repo, "remote", "set-url", "origin", "--", remote)
     online = git(repo, "fetch", "--quiet", "origin", branch, timeout=90, check=False).returncode == 0
     git(repo, "reset", "--hard", "--quiet", f"refs/remotes/origin/{branch}")
     git(repo, "clean", "-fdxq")
@@ -341,6 +341,8 @@ def main() -> int:
     parser.add_argument("--verify-interval", type=float, default=3.0)
     parser.add_argument("--lock-seconds", type=float, default=120.0)
     args = parser.parse_args()
+    if args.remote.startswith("-") or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", args.branch):
+        parser.error("the remote or branch is not a plain value")
     try:
         result = run(args)
     except Stop as stop:

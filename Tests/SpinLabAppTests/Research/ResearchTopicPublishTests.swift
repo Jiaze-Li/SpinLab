@@ -17,7 +17,6 @@ struct ResearchTopicPublishTests {
         let settings: LibrarySettingsStore
         let topicID: String
         let updateID: String
-        let libraryID = "lib-\(UUID().uuidString.lowercased())"
 
         static func make() throws -> World {
             let f = try ResearchTopicFixture.make(samples: 10)
@@ -71,11 +70,11 @@ struct ResearchTopicPublishTests {
             #expect(out.exitCode == 0)
         }
 
-        func remoteHead() throws -> String { try git(["rev-parse", "main"], in: remote).trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
+        @discardableResult
+        static func git(_ args: [String], in folder: URL) throws -> String { try ResearchTopicPublishTests.runGit(args, in: folder) }
 
-    @discardableResult
-    static func git(_ args: [String], in folder: URL) throws -> String { try Self.runGit(args, in: folder) }
+        func remoteHead() throws -> String { try Self.git(["rev-parse", "main"], in: remote).trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
 
     static func runGit(_ args: [String], in folder: URL) throws -> String {
         let process = Process()
@@ -196,7 +195,8 @@ struct ResearchTopicPublishTests {
         // an authorization file written by hand does not widen it either
         try w.set()
         let out = try w.run(["publish", "--topic", w.topicID], isolation: isolation)
-        #expect(out.exitCode == 3 && (try decode(ResearchPublishResult.self, out.output)).reason?.contains("Isolated test mode") == true)
+        let refused = try decode(ResearchPublishResult.self, out.output)
+        #expect(out.exitCode == 3 && refused.reason?.contains("Isolated test mode") == true)
     }
 
     @Test("Publishing pushes this topic under public/research only, reports pushed while the site is not confirmed, and repeats without a new commit")
@@ -235,7 +235,8 @@ struct ResearchTopicPublishTests {
 
         let head = try w.remoteHead()
         let again = try decode(ResearchPublishResult.self, try w.run(["publish", "--topic", w.topicID]).output)
-        #expect(again.changed == false && (try w.remoteHead()) == head, "the same content makes no commit")
+        let headAfter = try w.remoteHead()
+        #expect(again.changed == false && headAfter == head, "the same content makes no commit")
         let index = try World.git(["show", "main:public/research/index.json"], in: w.remote)
         #expect(index.components(separatedBy: "\"id\" : \"\(w.topicID)\"").count == 2 || index.components(separatedBy: "\"id\": \"\(w.topicID)\"").count == 2)
     }
