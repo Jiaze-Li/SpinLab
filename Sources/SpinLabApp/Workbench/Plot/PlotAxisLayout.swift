@@ -557,7 +557,8 @@ struct PlotAxisBounds: Sendable {
     /// side — the padding is always derived from the pure raw data span.
     static func resolve(
         payload: WorkbenchPlotPayload,
-        options: WorkbenchChartRenderer.Options
+        options: WorkbenchChartRenderer.Options,
+        topClearance: Double = 0
     ) -> PlotAxisBounds {
         let allX = payload.series.flatMap(\.x)
         let allY = payload.series.flatMap(\.y)
@@ -576,7 +577,12 @@ struct PlotAxisBounds: Sendable {
         let xMin = options.fixedXMin ?? (xRawMin - xRawSpan * 0.05)
         let xMax = options.fixedXMax ?? (xRawMax + xRawSpan * 0.05)
         let yMin = options.fixedYMin ?? (yRawMin - yRawSpan * 0.05)
-        let yMax = options.fixedYMax ?? (yRawMax + yRawSpan * 0.05)
+        var yMax = options.fixedYMax ?? (yRawMax + yRawSpan * 0.05)
+        // Default-legend headroom (`PlotLegendPlacement`): the top `topClearance` fraction of the
+        // plot stays free of data. A fixed upper bound is the user's choice and is never changed.
+        if topClearance > 0, topClearance < 1, options.fixedYMax == nil {
+            yMax = max(yMax, yMin + (yRawMax - yMin) / (1 - topClearance))
+        }
 
         return PlotAxisBounds(xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax)
     }
@@ -605,7 +611,8 @@ struct PlotAxisLayoutPlan: Sendable {
         options: WorkbenchChartRenderer.Options,
         payload: WorkbenchPlotPayload,
         style: WorkbenchChartStyle = .init(),
-        showTitle: Bool = true
+        showTitle: Bool = true,
+        topClearance: Double = 0
     ) -> PlotAxisLayoutPlan {
         let w = CGFloat(options.width)
         let h = CGFloat(options.height)
@@ -618,7 +625,7 @@ struct PlotAxisLayoutPlan: Sendable {
         // below intentionally still reads the raw/fixed extent directly (not `bounds`),
         // since which round numbers become ticks is a separate concern from where 0%/100%
         // of the plot area land in data space.
-        let bounds = PlotAxisBounds.resolve(payload: payload, options: options)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: options, topClearance: topClearance)
         let (preYTicks, preYStep) = style.yTickStep.map { PlotAxisSpacingCalculator.fixedTicks(min: bounds.yMin, max: bounds.yMax, step: $0) }
             ?? PlotAxisSpacingCalculator.niceTicks(min: bounds.yMin, max: bounds.yMax, targetCount: style.tickTargetY)
         let yTickLabels = PlotAxisSpacingCalculator.formatTicks(preYTicks, step: preYStep)
