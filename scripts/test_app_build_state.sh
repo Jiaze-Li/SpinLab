@@ -87,15 +87,17 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   echo note > docs/note.md; save docs
   check "docs without an installed app" 0 "Real app: not required"
   echo test > Tests/Test.swift; echo ci > .github/workflows/ci.yml; save tests-and-ci
-  check "tests and CI also finalize without an app" 0 "No rebuild or publish required" scripts/finalize_agent_change.sh
+  finalize=scripts/finalize_agent_change.sh
+  check "tests and CI also finalize without an app" 0 "No rebuild or publish required" "$finalize"
   mkdir -p "$HOME/Desktop/SpinLab.app"
-  check "Desktop shadow still blocks finalization" 1 "Error: remove" scripts/finalize_agent_change.sh
+  check "Desktop shadow still blocks finalization" 1 "Error: remove" "$finalize"
   rmdir "$HOME/Desktop/SpinLab.app"
   # Exercise a non-bundle input with Periphery deliberately absent on any host.
   mkdir "$TMP/minimal"
   for tool in bash dirname git awk; do ln -s "$(command -v "$tool")" "$TMP/minimal/$tool"; done
   echo '{}' > scripts/unused_code_baseline.json
   PATH="$TMP/minimal" PERIPHERY= check "unused-code gate still applies" 2 "periphery not found"
+  PATH="$TMP/minimal" PERIPHERY= check "finalizer propagates the unused-code failure" 2 "periphery not found" "$finalize"
   rm scripts/unused_code_baseline.json
   mv Resources/AppIcon.icns icon
   check "missing icon still blocks" 1 "AppIcon.icns is missing"
@@ -103,7 +105,24 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   echo new > Resources/WebLibraryTemplate/new.js
   check "untracked bundle input" 0 "$isolated"
   check "web publication remains required" 0 "Required: ./scripts/publish_web_library.sh"
+  # Exercise the real build directive and its failure without invoking macOS tools.
+  printf '%s\n' '#!/bin/sh' 'echo "build $1"' 'exit 42' > scripts/build_desktop_app.sh
+  check "web changes still invoke the isolated build" 42 "build debug" "$finalize"
+  git checkout -q -- scripts/build_desktop_app.sh
+
+  # Today both web triggers also affect the bundle. Vary just that decision
+  # to test the finalizer if the two sets of inputs ever diverge.
+  printf '%s\n' '#!/bin/sh' 'echo "no: branch-unaffected"' > scripts/app_build_state.sh
+  printf '%s\n' '#!/bin/sh' 'touch "$HOME/publish-attempted"' > scripts/publish_web_library.sh
+  chmod +x scripts/publish_web_library.sh
+  check "required publication blocks unaffected closeout" 1 "Web publication pending" "$finalize"
   rm Resources/WebLibraryTemplate/new.js
+  check "recommended publication remains advisory" 0 "Recommended: ./scripts/publish_web_library.sh" "$finalize"
+  [[ ! -e "$HOME/publish-attempted" ]] || { echo "FAIL - finalizer attempted publication"; exit 1; }
+  git checkout -q -- scripts/app_build_state.sh scripts/publish_web_library.sh
+  echo 'echo "Required: another action"' >> scripts/check_required_actions.sh
+  check "unknown required action blocks unaffected closeout" 1 "complete the required actions" "$finalize"
+  git checkout -q -- scripts/check_required_actions.sh
   echo change >> scripts/background_intake.sh
   git add scripts/background_intake.sh
   check "staged bundle input" 0 "$isolated"
