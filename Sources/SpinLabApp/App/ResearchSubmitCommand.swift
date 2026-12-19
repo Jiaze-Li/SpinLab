@@ -72,14 +72,14 @@ enum ResearchSubmitCommand {
     /// name, and running it again with the same content finishes what is unfinished and adds nothing twice.
     static func run(arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
         let words = try InboxAgentArguments.parse(
-            arguments, after: index, values: ["--draft", "--dataset", "--source", "--sample", "--views", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
+            arguments, after: index, values: ["--draft", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
         )
         guard let draftPath = words["--draft"] else { throw AppError.validation("topics submit needs --draft <draft.json>. Usage: \(InboxAgentCommandLine.topicsUsage)") }
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
-        let views = try ThreeOmegaStandardFigureRun.parseViews(words["--views"])
+        let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
         var draft = try InboxAgentCommandLine.readDraft(draftPath)
         let (libraryRoot, output) = try InboxAgentCommandLine.topicsLibraryAndOutput(words: words, environment: environment)
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
@@ -95,7 +95,7 @@ enum ResearchSubmitCommand {
             do {
                 let folder = work.appending(path: "figures-run", directoryHint: .isDirectory)
                 let report = try ThreeOmegaStandardFigureRun.run(
-                    selection: selection, views: views, rootURL: libraryRoot, service: service.assets, outputFolder: folder
+                    selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
                 )
                 let reportData = try Data(contentsOf: folder.appending(path: ThreeOmegaStandardFigureRun.reportFileName))
                 var set = try JSONDecoder().decode(ResearchFigureSet.self, from: reportData)
@@ -152,14 +152,14 @@ enum ResearchSubmitCommand {
         return (nil, result.exitCode)
     }
 
-    /// Evidence that names no figure gets the loop figures of the same Sample, harmonic, temperature and device, so the draft
+    /// Evidence that names no figure gets the loop figures of the same Sample, harmonic and temperature that show its device, so the draft
     /// needs no figure id (the ids exist only once SpinLab has drawn them). Evidence that names figures keeps its own.
     static func attachingFigures(to evidence: [ResearchEvidence], from figures: [ResearchFigure]) -> [ResearchEvidence] {
         evidence.map { item in
             guard item.figures.isEmpty, let harmonic = item.harmonic, let temperature = item.temperatureK, let device = item.device else { return item }
             var item = item
             item.figures = figures.filter {
-                $0.kind == .loopOverlay && $0.sampleUID == item.sampleUID && $0.harmonic == harmonic && $0.device == device
+                $0.kind == .loopOverlay && $0.sampleUID == item.sampleUID && $0.harmonic == harmonic && ($0.device == device || $0.devices?.contains(device) == true)
                     && abs(($0.temperatureK ?? -1e9) - temperature) < 0.2
             }.map(\.id)
             return item

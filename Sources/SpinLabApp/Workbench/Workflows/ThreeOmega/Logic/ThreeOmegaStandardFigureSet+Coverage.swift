@@ -1,16 +1,19 @@
 import Foundation
 import SpinLabDomain
 
-/// The coverage of the standard figure set: one row for every Sample × temperature × harmonic × device other than 0°.
+/// The grouping and the coverage of the batch figures. For every Sample, temperature (Datasets at the same temperature, the
+/// comparison's tolerance) and harmonic there is one row. A group of loops is every device of the Sample at that temperature
+/// and the same excitation current and frequency; it gets a figure when two devices are in it. Nothing is interpolated and
+/// loops at other conditions are never overlaid. A combination that is not drawn says why.
 extension ThreeOmegaStandardFigureSet {
 
     /// Draws everything the selection allows and accounts for everything it does not.
     ///
     /// Order of the reasons for one row, because a failure is never reported as something missing (#585): a Dataset that
-    /// could not be read, then an ambiguous channel (#398), then a missing reference, a missing harmonic, no
-    /// comparable condition. A row with a failure draws nothing: drawn from the rest it would look complete.
+    /// could not be read, then an ambiguous channel (#398), then a missing harmonic, then no comparable condition. A row with
+    /// a failure draws nothing: drawn from the rest it would look complete.
     static func build(
-        samples: [C.SampleInfo], reads: [DatasetRead], views: [View] = View.allCases,
+        samples: [C.SampleInfo], reads: [DatasetRead], request: Request = Request(),
         settings: ThreeOmegaSampleComparison.Settings = ThreeOmegaSampleComparison.Settings()
     ) -> Output {
         var output = Output()
@@ -18,11 +21,11 @@ extension ThreeOmegaStandardFigureSet {
             let own = reads.filter { $0.sampleUID == sample.uid }.sorted { $0.datasetID < $1.datasetID }
             guard !own.isEmpty else { continue }
             let facts = SampleFacts(sample: sample, reads: own, settings: settings)
-            for cluster in facts.clusters { addRows(for: cluster, facts: facts, views: views, settings: settings, into: &output) }
+            for cluster in facts.clusters { addRows(for: cluster, facts: facts, request: request, settings: settings, into: &output) }
             addUnplacedRows(facts: facts, into: &output)
-            addVersusTemperature(facts: facts, settings: settings, into: &output)
-            if facts.referenceIsAmbiguous {
-                output.notes.append("Sample \(sample.name): more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); none is picked as the reference.")
+            if request.versusTemperature { addVersusTemperature(facts: facts, settings: settings, into: &output) }
+            if facts.zeroDevices.count > 1 {
+                output.notes.append("Sample \(sample.name): more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); the first keeps the 0° colour.")
             }
         }
         output.figures.sort { sortKey($0.figure) < sortKey($1.figure) }
@@ -31,7 +34,7 @@ extension ThreeOmegaStandardFigureSet {
     }
 
     private static func sortKey(_ f: C.Figure) -> String {
-        [f.sampleUID, f.kind, String(f.harmonic), String(format: "%09.3f", f.temperatureK ?? -1), f.device ?? "", f.view, f.id].joined(separator: "|")
+        [f.sampleUID, f.kind, String(f.harmonic), String(format: "%09.3f", f.temperatureK ?? -1), (f.devices ?? [f.device ?? ""]).joined(separator: ","), f.view, f.id].joined(separator: "|")
     }
 
     private static func sortKey(_ r: C.CoverageRow) -> String {
@@ -45,7 +48,7 @@ extension ThreeOmegaStandardFigureSet {
         var zeroDevices: [String]
         /// The one device at exactly 0°; nil when there is none or more than one.
         var reference: String?
-        /// Devices other than 0°, by angle (a device with no readable angle last).
+        /// Devices other than the first at 0°, by angle (a device with no readable angle last).
         var others: [String]
         /// Datasets with a known temperature, in clusters of the same temperature (the comparison's tolerance).
         var clusters: [[DatasetRead]]
@@ -53,11 +56,9 @@ extension ThreeOmegaStandardFigureSet {
         var fieldUnit: String
         var fieldRange: ClosedRange<Double>
 
-        var referenceIsAmbiguous: Bool { zeroDevices.count > 1 }
-
-        /// The palette slot of a device: 0° is always the first.
+        /// The palette slot of a device: the first at 0° is always the first colour, whatever else is measured.
         func colorSlot(_ device: String) -> Int {
-            if isZeroDegrees(device) { return 0 }
+            if device == zeroDevices.first { return 0 }
             return 1 + (others.firstIndex(of: device) ?? 0) % 9
         }
 
@@ -67,7 +68,7 @@ extension ThreeOmegaStandardFigureSet {
             let devices = Set(reads.compactMap(\.device))
             zeroDevices = devices.filter(isZeroDegrees).sorted()
             reference = zeroDevices.count == 1 ? zeroDevices[0] : nil
-            others = devices.subtracting(zeroDevices).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
+            others = devices.subtracting(zeroDevices.prefix(1)).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
             let placed = reads.filter { $0.temperatureK != nil }
             clusters = ThreeOmegaSampleComparison.clusterByCondition(placed, settings: settings) {
                 .init(temperatureK: $0.temperatureK ?? 0, currentA: 0, frequencyHz: nil, tieBreaker: $0.datasetID)
@@ -84,41 +85,31 @@ extension ThreeOmegaStandardFigureSet {
     // MARK: One temperature
 
     private static func addRows(
-        for cluster: [DatasetRead], facts: SampleFacts, views: [View],
+        for cluster: [DatasetRead], facts: SampleFacts, request: Request,
         settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
     ) {
         let temperature = (mean(cluster.compactMap(\.temperatureK)) * 1000).rounded() / 1000
-        // A Sample with only a 0° device has nothing to compare: its own device gets the rows, so it is accounted for.
-        let alone: [String?] = facts.others.isEmpty ? [facts.reference].filter { $0 != nil } : []
-        let devices: [String?] = facts.others.map { Optional($0) } + alone + (cluster.contains { $0.device == nil } ? [nil] : [])
+        let devices = Array(Set(cluster.compactMap(\.device))).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
         for harmonic in standardHarmonics {
-            for device in devices {
-                var row = C.CoverageRow(
-                    sampleUID: facts.sample.uid, temperatureK: temperature, harmonic: harmonic, device: device,
-                    referenceDevice: facts.reference, state: "", reason: "", figures: []
-                )
-                judge(&row, cluster: cluster, facts: facts, views: views, settings: settings, into: &output)
-                output.coverage.append(row)
-            }
+            var row = C.CoverageRow(
+                sampleUID: facts.sample.uid, temperatureK: temperature, harmonic: harmonic, device: nil, referenceDevice: nil,
+                devices: devices, state: "", reason: "", figures: []
+            )
+            judge(&row, cluster: cluster, facts: facts, request: request, settings: settings, into: &output)
+            output.coverage.append(row)
         }
     }
 
     private static func judge(
-        _ row: inout C.CoverageRow, cluster: [DatasetRead], facts: SampleFacts, views: [View],
+        _ row: inout C.CoverageRow, cluster: [DatasetRead], facts: SampleFacts, request: Request,
         settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
     ) {
-        let h = row.harmonic, device = row.device
+        let h = row.harmonic
         let nHarmonic = "\(h)ω"
-        // Every device that takes part: the reference (or each device at 0° when that is ambiguous) and the compared one.
-        let roles: Set<String?> = Set([facts.reference, device] + (facts.referenceIsAmbiguous ? facts.zeroDevices : []))
-        func plays(_ r: DatasetRead) -> Bool { roles.contains(r.device) }
-
         // 1. A Dataset that could not be read, here or at a temperature it could not tell.
         let failed = facts.reads.filter { r in
             guard case .readFailure = r.outcome(h) else { return false }
-            let here = cluster.contains { $0.datasetID == r.datasetID } || r.temperatureK == nil
-            // A Dataset that names no device could be any of them.
-            return here && (r.device == nil || plays(r))
+            return cluster.contains { $0.datasetID == r.datasetID } || r.temperatureK == nil
         }
         if !failed.isEmpty {
             row.state = "readFailure"
@@ -130,8 +121,8 @@ extension ThreeOmegaStandardFigureSet {
         }
         // 2. Two columns could be the signal (#398).
         let ambiguous = cluster.filter { r in
-            guard plays(r), case .ambiguous = r.outcome(h) else { return false }
-            return true
+            if case .ambiguous = r.outcome(h) { return true }
+            return false
         }
         if !ambiguous.isEmpty {
             row.state = "ambiguous"
@@ -141,110 +132,57 @@ extension ThreeOmegaStandardFigureSet {
             }.joined(separator: " | ")
             return
         }
-        if facts.referenceIsAmbiguous {
-            row.state = "ambiguous"
-            row.reason = "more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); none is picked as the reference"
-            return
-        }
-        if let device, device == facts.reference {
-            judgeAlone(&row, device: device, cluster: cluster, facts: facts, views: views, settings: settings, into: &output)
-            return
-        }
-        if device == nil {
-            row.state = "notComparable"
-            row.reason = "a Dataset at this temperature names no device, so it cannot be compared with 0°"
-            return
-        }
-        guard let reference = facts.reference, let device else {
-            row.state = "missingReference"
-            row.reason = "this Sample has no device at 0°; no other device is used as the reference"
-            return
-        }
-        let ref = cluster.filter { $0.device == reference }
-        let other = cluster.filter { $0.device == device }
-        if ref.isEmpty {
-            row.state = "missingReference"
-            row.reason = "the 0° device (\(reference)) was not measured at this temperature; no other device is used as the reference"
-            return
-        }
-        let refSweeps = ref.compactMap { $0.outcome(h).sweep }
-        if refSweeps.isEmpty {
-            row.state = "missingHarmonic"
-            row.reason = "the 0° device (\(reference)) records no \(nHarmonic) at this temperature: " + missingWhy(ref, h)
-            return
-        }
-        if other.isEmpty {
-            row.state = "notComparable"
-            row.reason = "\(device) was not measured at this temperature, within \(settings.temperatureToleranceK) K of the 0° device"
-            return
-        }
-        let otherSweeps = other.compactMap { $0.outcome(h).sweep }
-        if otherSweeps.isEmpty {
-            row.state = "missingHarmonic"
-            row.reason = "\(device) records no \(nHarmonic) at this temperature: " + missingWhy(other, h)
+        let named = cluster.filter { $0.device != nil }
+        let unnamed = cluster.filter { $0.device == nil }
+        let sweeps = named.compactMap { $0.outcome(h).sweep }
+        let namedNote = unnamed.isEmpty ? "" : " | not drawn, no device named: " + unnamed.map(\.datasetID).joined(separator: ", ")
+        if sweeps.isEmpty {
+            row.state = named.isEmpty ? "notComparable" : "missingHarmonic"
+            row.reason = named.isEmpty ? "no Dataset at this temperature names a device, so none can be compared" + namedNote
+                : "no device records \(nHarmonic) at this temperature: " + missingWhy(named, h)
             return
         }
         // Sweeps are compared only at the same excitation current and frequency (the comparison's tolerances).
-        let groups = ThreeOmegaSampleComparison.clusterByCondition(refSweeps + otherSweeps, settings: settings) {
+        let groups = ThreeOmegaSampleComparison.clusterByCondition(sweeps, settings: settings) {
             .init(temperatureK: 0, currentA: $0.currentRmsA, frequencyHz: $0.frequencyHz, tieBreaker: $0.datasetID)
-        }.filter { g in g.contains { $0.device == reference } && g.contains { $0.device == device } }
-        guard !groups.isEmpty else {
-            row.state = "notComparable"
-            row.reason = "the 0° and \(device) sweeps differ in excitation current or frequency beyond \(settings.currentRelativeTolerance * 100)% / \(settings.frequencyRelativeTolerance * 100)%: "
-                + (refSweeps + otherSweeps).map { "\($0.device) \(currentText($0)) \(frequencyText($0))" }.joined(separator: "; ")
+        }
+        let comparable = groups.filter { Set($0.map(\.device)).count >= 2 }
+        let missing = named.filter { $0.outcome(h).sweep == nil }
+        guard !comparable.isEmpty else {
+            let measured = Array(Set(sweeps.map(\.device))).sorted()
+            if measured.count == 1 {
+                row.state = missing.isEmpty ? "notComparable" : "missingHarmonic"
+                row.reason = missing.isEmpty
+                    ? "only one device (\(measured[0])) was measured at this temperature; there is nothing to compare it with" + namedNote
+                    : "only \(measured[0]) records \(nHarmonic) at this temperature; the others do not: " + missingWhy(missing, h) + namedNote
+            } else {
+                row.state = "notComparable"
+                row.reason = "the devices differ in excitation current or frequency beyond \(settings.currentRelativeTolerance * 100)% / \(settings.frequencyRelativeTolerance * 100)%, so no loops are overlaid: "
+                    + sweeps.map { "\($0.device) \(currentText($0)) \(frequencyText($0))" }.joined(separator: "; ") + namedNote
+            }
             return
         }
         var lacking: [String] = []
-        for group in groups {
-            let made = loopFigures(
-                group: group, reference: reference, device: device, harmonic: h, facts: facts, views: views, settings: settings
-            )
+        for group in comparable {
+            let made = loopFigures(group: group, harmonic: h, facts: facts, request: request)
             output.figures += made.specs
             row.figures += made.specs.map(\.figure.id)
             lacking += made.withoutFit
         }
-        let used = Set(groups.flatMap { $0.map(\.datasetID) })
-        let left = (refSweeps + otherSweeps).filter { !used.contains($0.datasetID) }.map { "\($0.datasetID) (\($0.device), \(currentText($0)) \(frequencyText($0)))" }
-        let skipped = (ref + other).filter { read in
-            if case .sweep = read.outcome(h) { return false }
-            return true
-        }.map { "\($0.datasetID): \(missingWhy([$0], h))" }
+        let used = Set(comparable.flatMap { $0.map(\.datasetID) })
+        let left = sweeps.filter { !used.contains($0.datasetID) }.map { "\($0.datasetID) (\($0.device), \(currentText($0)) \(frequencyText($0)))" }
         var notes: [String] = []
-        if !left.isEmpty { notes.append("not drawn, at another current or frequency: " + left.joined(separator: "; ")) }
-        if !skipped.isEmpty { notes.append("no \(nHarmonic) in: " + skipped.joined(separator: "; ")) }
-        if views.contains(.fit), !lacking.isEmpty {
+        if !left.isEmpty { notes.append("not drawn, no second device at its current and frequency: " + left.joined(separator: "; ")) }
+        if !missing.isEmpty { notes.append("no \(nHarmonic) in: " + missingWhy(missing, h)) }
+        if !unnamed.isEmpty { notes.append("not drawn, no device named: " + unnamed.map(\.datasetID).joined(separator: ", ")) }
+        if request.views.contains(.fit), !lacking.isEmpty {
             row.state = "fitFailure"
             notes.insert("no high-field extrapolation for " + lacking.sorted().joined(separator: ", ")
-                + " (too few high-field points); raw and processed are drawn, the fit view is not, and the window average does not stand in", at: 0)
+                + " (too few high-field points); the fit view is not drawn, the window average does not stand in", at: 0)
         } else {
             row.state = "drawn"
         }
         row.reason = notes.joined(separator: " | ")
-    }
-
-    /// The only device of a Sample is at 0°: draw its loops alone, in the same views, and say plainly that nothing was compared.
-    private static func judgeAlone(
-        _ row: inout C.CoverageRow, device: String, cluster: [DatasetRead], facts: SampleFacts, views: [View],
-        settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
-    ) {
-        let h = row.harmonic
-        let mine = cluster.filter { $0.device == device }
-        let sweeps = mine.compactMap { $0.outcome(h).sweep }
-        guard !sweeps.isEmpty else {
-            row.state = "missingHarmonic"
-            row.reason = "the 0° device (\(device)) records no \(h)ω at this temperature: " + missingWhy(mine, h)
-            return
-        }
-        let groups = ThreeOmegaSampleComparison.clusterByCondition(sweeps, settings: settings) {
-            .init(temperatureK: 0, currentA: $0.currentRmsA, frequencyHz: $0.frequencyHz, tieBreaker: $0.datasetID)
-        }
-        for group in groups {
-            let made = loopFigures(group: group, reference: device, device: device, harmonic: h, facts: facts, views: views, settings: settings)
-            output.figures += made.specs
-            row.figures += made.specs.map(\.figure.id)
-        }
-        row.state = "notComparable"
-        row.reason = "only the 0° device (\(device)) was measured; there is nothing to compare it with. Its loops are drawn alone."
     }
 
     private static func missingWhy(_ reads: [DatasetRead], _ harmonic: Int) -> String {
@@ -270,7 +208,7 @@ extension ThreeOmegaStandardFigureSet {
                 guard case let .readFailure(why) = read.outcome(harmonic) else { continue }
                 output.coverage.append(C.CoverageRow(
                     sampleUID: facts.sample.uid, temperatureK: nil, harmonic: harmonic, device: read.device,
-                    referenceDevice: facts.reference, state: "readFailure",
+                    referenceDevice: nil, devices: read.device.map { [$0] }, state: "readFailure",
                     reason: "\(read.datasetID): \(why) (its temperature is unknown, so it also holds back every temperature of its device)", figures: []
                 ))
             }

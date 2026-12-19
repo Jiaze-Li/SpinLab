@@ -361,7 +361,7 @@ struct WorkbenchPlotLayout: Sendable {
         let orderedKeys = WorkbenchSeriesOrderKeyResolver.resolveOrderKeys(legendSeriesOrder, series: series)
 
         let orderedRows: [(identity: WorkbenchSeriesIdentity, series: WorkbenchPlotSeries, displayLabel: String)] = orderedKeys.compactMap { key in
-            guard let (identity, series) = identityLookup[key] else { return nil }
+            guard let (identity, series) = identityLookup[key], series.metadata["legendHidden"] != "1" else { return nil }
             let displayLabel = labelOverrides[identity.originalIndex] ?? series.label
             return (identity: identity, series: series, displayLabel: displayLabel)
         }

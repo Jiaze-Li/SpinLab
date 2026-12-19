@@ -90,7 +90,7 @@ struct ResearchTopicSubmitTests {
         let topicID = try #require(result.topicID), updateID = try #require(result.updateID)
         let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(topicID)/updates/\(updateID)/update.json")))
         #expect(stored.figures.count == result.figures?.images && stored.coverage.count == 3)
-        #expect(stored.evidence[0].figures.count == 3, "raw, processed and fit of 3ω at 30 K, 30°: \(stored.evidence[0].figures)")
+        #expect(stored.evidence[0].figures.count == 1, "the processed loops of 3ω at 30 K that show the 30° device: \(stored.evidence[0].figures)")
         #expect(stored.samples.first?.webSampleID == w.e.s.sampleA.id)
 
         // The same command again: the stored update, no second one.

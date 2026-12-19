@@ -110,13 +110,14 @@ struct P5bThreeOmegaStandardReadTests {
 
     /// Ingests, standardizes and resolves one Dataset.
     static func dataset(
-        _ e: P2a.Env, lvm bytes: Data? = nil, csv csvBytes: Data? = nil, conditions: [String: ContextConditionValue]
+        _ e: P2a.Env, lvm bytes: Data? = nil, csv csvBytes: Data? = nil, conditions: [String: ContextConditionValue],
+        sampleUID: String? = nil
     ) throws -> ResolvedMeasurement {
         let name = bytes != nil ? "SL1_30deg_3w_10K.lvm" : "PPMS_20261029_132550.csv"
         let file = try WP1SourceIngestTests.writeFile(bytes ?? csvBytes!, name: name)
         let source = try e.service.ingestSource(
             SourceIngestRequest(
-                sourceFileURL: file, targetSampleUID: e.s.uidA, operationID: UUID().uuidString,
+                sourceFileURL: file, targetSampleUID: sampleUID ?? e.s.uidA, operationID: UUID().uuidString,
                 context: SourceContextInput(workflowID: "3w", workflowOrigin: .manual, conditions: conditions),
                 effectiveChannels: nil
             ), rootURL: e.root

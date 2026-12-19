@@ -2,18 +2,17 @@ import CryptoKit
 import Foundation
 import SpinLabDomain
 
-/// #666 part B: the complete standard figure set of 3ω measurements, and the list of what could not be drawn, from
-/// Datasets that were already read. Page-independent: no file, no Library, no window; the caller reads the Datasets
+/// #666 part B: the batch figures of 3ω measurements, and the list of what could not be drawn, from Datasets that were
+/// already read. Page-independent: no file, no Library, no window; the caller reads the Datasets
 /// (`ThreeOmegaStandardFigureRun`) and draws what this returns with the shared render pipeline.
 ///
-/// For one Sample, every temperature and every harmonic of the standard set (1ω, 2ω, 3ω), the 0° device is drawn
-/// against each other device: raw, processed (centred, linear background removed) and fit (the high-field
-/// extrapolation lines), both field directions overlaid. R_AHE and Hc against temperature follow per Sample and
-/// harmonic, through `ThreeOmegaSampleComparison`. Nothing is averaged, dropped or replaced: repeated sweeps are all
-/// drawn and counted, a missing HFE stays missing, and no device other than the one at exactly 0° is a reference.
+/// This type is the thin caller that joins four independent steps: `ThreeOmegaStandardFigureSet+Coverage.swift` groups the
+/// loops (every device of a Sample at one temperature, harmonic and excitation condition) and says why a combination is not
+/// drawn, `ThreeOmegaStandardFigureSet+Layout.swift` orders, labels and colours one group, `ThreeOmegaLoopDrawing` turns the
+/// lines into series, and the render pipeline draws them. Loops need no HFE, WA, Hc or fit; those are
+/// `ThreeOmegaStandardFigureSet+Extractions.swift` and `+VersusTemperature.swift`, run only when the request asks for them.
 ///
-/// `coverage` has one row for every Sample × temperature × harmonic × device other than 0°, so a combination that
-/// was not drawn says why (`ThreeOmegaStandardFigureSet+Coverage.swift`).
+/// Nothing is averaged, dropped or replaced: repeated sweeps are all drawn and counted, and no temperature is interpolated.
 enum ThreeOmegaStandardFigureSet {
     typealias C = ThreeOmegaStandardFigureContract
 
@@ -21,7 +20,36 @@ enum ThreeOmegaStandardFigureSet {
     static let standardHarmonics = [1, 2, 3]
 
     enum View: String, CaseIterable, Sendable {
-        case raw, processed, fit
+        /// The loops as recorded.
+        case raw
+        /// Centred, linear background removed: the default.
+        case processed
+        /// Processed, plus the high-field lines of the HFE extraction (on request).
+        case fit
+    }
+
+    /// What a request asks for. The default is the processed loops and nothing else.
+    struct Request: Sendable {
+        var views: [View] = [.processed]
+        /// R_AHE(T) and Hc(T) per Sample and harmonic (on request).
+        var versusTemperature = false
+        /// Vertical offset between the loops of a figure as a fraction of the tallest loop (`SeriesVisualPlanner`); nil = overlaid.
+        var offsetGapFraction: Double?
+        /// True when any figure needs the extractions (fit, R_AHE or Hc); loops alone never do.
+        var needsExtractions: Bool { views.contains(.fit) || versusTemperature }
+    }
+
+    /// The numbers one extraction run gives for a loop; absent unless the request asked for them.
+    struct Extraction: Sendable {
+        /// The two high-field lines in ohm; nil when the high-field fit does not exist.
+        var lines: ThreeOmegaFitUseCase.HighFieldLines?
+        var raheHFEOhm: Double?
+        var raheWAOhm: Double?
+        var hcT: Double?
+        /// The sweep as the Sample comparison reads it.
+        var result: ThreeOmegaFieldSweepResult
+
+        var hasFit: Bool { lines != nil && raheHFEOhm != nil }
     }
 
     /// One Dataset's loop at one harmonic, in the units of the figure (ohm, tesla).
@@ -36,18 +64,10 @@ enum ThreeOmegaStandardFigureSet {
         var field: [Double]
         /// The signal as recorded (divided by I_rms for a voltage).
         var raw: [Double]
-        /// Centred, with the linear background removed: what every extraction reads.
+        /// Centred, with the linear background removed.
         var processed: [Double]
-        /// The two high-field lines in ohm; nil when the high-field fit does not exist.
-        var lines: ThreeOmegaFitUseCase.HighFieldLines?
-        var raheHFEOhm: Double?
-        var raheWAOhm: Double?
-        var hcT: Double?
         var warnings: [String]
-        /// The sweep as the Sample comparison reads it.
-        var result: ThreeOmegaFieldSweepResult
-
-        var hasFit: Bool { lines != nil && raheHFEOhm != nil }
+        var extraction: Extraction?
     }
 
     /// What reading one Dataset at one harmonic came to.
@@ -95,56 +115,50 @@ enum ThreeOmegaStandardFigureSet {
         var notes: [String] = []
     }
 
-    /// Size of every figure: logical points and the pixel density (kept modest: the figures go to a web repository).
+    /// Size of every figure: logical points and the pixel density (the figures go to a web repository).
     static let canvasWidth = 800
     static let canvasHeight = 560
     static let pixelScale = 1.0
 
     // MARK: Building a Sweep
 
-    /// The loops of one reading: the analysed harmonic and, when the Dataset records it, the 1ω control.
+    /// The loops of one reading: the analysed harmonic and, when the Dataset records it, the 1ω control. Only background
+    /// removal is applied; `extraction` (the fit's result of this reading) is attached when the caller asked for one.
     static func sweeps(
-        reading: ThreeOmegaStandardReader.Reading, result: ThreeOmegaFieldSweepResult, revision: Int,
+        reading: ThreeOmegaStandardReader.Reading, revision: Int, extraction: ThreeOmegaFieldSweepResult? = nil,
         fitter: ThreeOmegaFitUseCase = ThreeOmegaFitUseCase()
     ) -> [Int: Sweep] {
         let s = reading.signals
         let n = reading.input.harmonic
-        var attached = result
-        attached.standardInput = reading.input
-        attached.sourceFilePath = reading.input.datasetID
-        func finite(_ value: Double?) -> Double? { value.flatMap { $0.isFinite ? $0 : nil } }
-        func base(_ harmonic: Int, raw: [Double], processed: [Double], lines: ThreeOmegaFitUseCase.HighFieldLines?) -> Sweep {
+        func base(_ harmonic: Int, raw: [Double], processed: [Double]) -> Sweep {
             Sweep(
                 datasetID: reading.input.datasetID, revision: revision, device: s.device, harmonic: harmonic, temperatureK: s.temperatureK,
-                currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, lines: lines,
-                raheHFEOhm: nil, raheWAOhm: nil, hcT: nil, warnings: reading.warnings, result: attached
+                currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, warnings: reading.warnings
             )
         }
         var out: [Int: Sweep] = [:]
-        // The analysed harmonic: voltage / I_rms, as the fit does.
+        // The analysed harmonic: voltage / I_rms.
         let vN = fitter.correctedLoop(field: s.field, values: s.vN)
-        var nth = base(n, raw: s.vN.map { $0 / s.iRms }, processed: vN.map { $0 / s.iRms }, lines: nil)
-        nth.lines = fitter.highFieldLines(field: s.field, corrected: vN).map { scaled($0, by: 1 / s.iRms) }
-        nth.raheHFEOhm = finite(result.v3omegaFit).map { $0 / s.iRms }
-        nth.raheWAOhm = finite(result.v3omegaWindow).map { $0 / s.iRms }
-        // The fit's higher-order slot (`hc3omega`, `r3omega`, `v3omega…`) holds the analysed harmonic n, whichever n it is.
-        nth.hcT = finite(result.hc3omega)
+        var nth = base(n, raw: s.vN.map { $0 / s.iRms }, processed: vN.map { $0 / s.iRms })
         out[n] = nth
-        // The 1ω control: the Hall resistance the 1ω extraction reads.
+        // The 1ω control: the Hall resistance.
+        var first: Sweep?
         if s.rHall.contains(where: \.isFinite) {
-            let r1 = fitter.correctedLoop(field: s.field, values: s.rHall)
-            var first = base(1, raw: s.rHall, processed: r1, lines: fitter.highFieldLines(field: s.field, corrected: r1))
-            first.raheHFEOhm = finite(result.rahe1omega)
-            first.raheWAOhm = finite(result.rahe1omegaWA)
-            first.hcT = finite(result.hc1omega)
+            first = base(1, raw: s.rHall, processed: fitter.correctedLoop(field: s.field, values: s.rHall))
             out[1] = first
         }
+        if let result = extraction {
+            var attached = result
+            attached.standardInput = reading.input
+            attached.sourceFilePath = reading.input.datasetID
+            nth.extraction = extract(nth: vN, reading: reading, result: attached, fitter: fitter)
+            out[n] = nth
+            if var control = first {
+                control.extraction = extractControl(reading: reading, result: attached, fitter: fitter)
+                out[1] = control
+            }
+        }
         return out
-    }
-
-    private static func scaled(_ l: ThreeOmegaFitUseCase.HighFieldLines, by k: Double) -> ThreeOmegaFitUseCase.HighFieldLines {
-        .init(positiveSlope: l.positiveSlope * k, positiveIntercept: l.positiveIntercept * k,
-              negativeSlope: l.negativeSlope * k, negativeIntercept: l.negativeIntercept * k)
     }
 
     // MARK: Field direction

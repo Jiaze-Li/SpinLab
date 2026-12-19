@@ -35,7 +35,7 @@ struct ResearchRecomputeTests {
         let b = try base.add(e, device: "30deg", csv: T.csv())
         let scratch = FileManager.default.temporaryDirectory.appending(path: "SpinLab_recompute_\(UUID().uuidString)", directoryHint: .isDirectory)
         let figures = scratch.appending(path: "figures", directoryHint: .isDirectory)
-        _ = try ThreeOmegaStandardFigureRun.run(selection: .init(sampleUIDs: [e.s.uidA]), views: ThreeOmegaStandardFigureSet.View.allCases,
+        _ = try ThreeOmegaStandardFigureRun.run(selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: ThreeOmegaStandardFigureSet.View.allCases, versusTemperature: true),
                                                 rootURL: e.root, service: e.service, outputFolder: figures)
         var set = try JSONDecoder().decode(ResearchFigureSet.self, from: Data(contentsOf: figures.appending(path: ThreeOmegaStandardFigureRun.reportFileName)))
         set.schema = ResearchContract.figureSetSchema
@@ -94,7 +94,7 @@ struct ResearchRecomputeTests {
     func changedFigure() throws {
         let s = try Self.saved(); defer { s.cleanup() }
         let update = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: s.updateURL))
-        let figure = try #require(update.figures.first { $0.kind == .loopOverlay && $0.view == .fit && $0.device == "30deg" && $0.harmonic == 3 })
+        let figure = try #require(update.figures.first { $0.kind == .loopOverlay && $0.view == .fit && $0.devices?.contains("30deg") == true && $0.harmonic == 3 })
         let dataURL = s.updateURL.deletingLastPathComponent().appending(path: figure.data)
         var data = try JSONDecoder().decode(ThreeOmegaStandardFigureContract.FigureData.self, from: Data(contentsOf: dataURL))
         let scale = max(data.curves[0].y.map(abs).max() ?? 0, 1e-6)
@@ -164,5 +164,47 @@ struct ResearchRecomputeTests {
         let out = s.scratch.appending(path: "recompute.json")
         let written = try T().cli(["recompute", "--topic", s.topicID, "--update", s.updateID, "--out", out.path], library: s.e.root)
         #expect(written.output == nil && written.exitCode == 1 && FileManager.default.fileExists(atPath: out.path))
+    }
+
+    @Test("An update saved in the old form (one device against the 0° device) still opens unchanged and finds its figure among the batch figures")
+    func oldFormStillOpens() throws {
+        let url = ResearchContractGoldenTests.goldenURL.deletingLastPathComponent().appending(path: "research-contract-v1-pair-figures.json")
+        let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let raw = try #require(root["update"] as? [String: Any])
+        let update = try JSONDecoder().decode(ResearchUpdate.self, from: JSONSerialization.data(withJSONObject: raw))
+        // Re-encoded, it is the stored file: the new optional fields are absent, nothing else moved.
+        let again = try #require(try JSONSerialization.jsonObject(with: ResearchTopicStore.makeEncoder().encode(update)) as? [String: Any])
+        #expect(NSDictionary(dictionary: again).isEqual(to: raw), "an old update changes when it is opened")
+        #expect(update.figures.allSatisfy { $0.devices == nil } && update.coverage.allSatisfy { $0.devices == nil })
+
+        let old = try #require(update.figures.first { $0.kind == .loopOverlay && $0.view == .fit && $0.harmonic == 3 && $0.device == "30deg" })
+        func batch(harmonic: Int, devices: [String], datasets: [String]) -> ThreeOmegaStandardFigureContract.Figure {
+            .init(
+                id: "fig_new", kind: "loopOverlay", view: "fit", sampleUID: old.sampleUID ?? "", harmonic: harmonic, temperatureK: old.temperatureK,
+                referenceDevice: nil, device: nil, devices: devices,
+                conditions: .init(currentRmsA: old.conditions?.currentRmsA, frequencyHz: old.conditions?.frequencyHz, method: "HFE"),
+                datasets: datasets.map { .init(id: $0, revision: 1) }, repeats: 1, unit: "Ω", caption: "", image: "", data: "", width: 0, height: 0, featured: false
+            )
+        }
+        let stored = old.datasets.map(\.id)
+        #expect(X.matches(batch(harmonic: 3, devices: ["0deg", "30deg", "60deg"], datasets: stored + ["dst_60deg"]), old))
+        #expect(!X.matches(batch(harmonic: 2, devices: ["0deg", "30deg"], datasets: stored), old))
+        #expect(!X.matches(batch(harmonic: 3, devices: ["0deg", "60deg"], datasets: stored), old), "the 30° device is not in it")
+    }
+
+    @Test("A figure drawn without extractions records no R_AHE or Hc: recomputing with them is not a change, and a report always encodes")
+    func loopsOnlyFigureIsNotChangedByExtractions() throws {
+        func data(view: String, rahe: Double?) -> ThreeOmegaStandardFigureContract.FigureData {
+            .init(figureID: "f", kind: "loopOverlay", view: view, units: [:], curves: [], sweeps: [
+                .init(datasetID: "d", revision: 1, device: "0deg", temperatureK: 30, currentRmsA: 0.002, frequencyHz: 17, raheHFEOhm: rahe, raheWAOhm: rahe, hcT: rahe, warnings: [])
+            ], absent: [], notes: [])
+        }
+        var report = X.Report(state: "unchanged", topicID: "t", updateID: "u", recordedAppVersion: "x", datasets: [])
+        X.compare(data(view: "processed", rahe: nil), data(view: "processed", rahe: 0.002), figureID: "f", basis: "b", into: &report)
+        #expect(report.changes.isEmpty)
+        // A fit figure that stored a number and now has none is a change, with a finite or absent difference that can be written.
+        X.compare(data(view: "fit", rahe: 0.002), data(view: "fit", rahe: nil), figureID: "f", basis: "b", into: &report)
+        #expect(!report.changes.isEmpty)
+        _ = try JSONEncoder().encode(report)
     }
 }

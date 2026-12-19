@@ -100,8 +100,8 @@ enum ThreeOmegaResearchRecompute {
 
         var rebuilt = Figures.Output()
         if !readable.isEmpty {
-            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service)
-            rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, views: Figures.View.allCases)
+            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service, extractions: true)
+            rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: Figures.View.allCases, versusTemperature: true))
             for item in loaded.inputs.items where item.status == "failed" {
                 report.notCompared.append("Dataset \(item.datasetID ?? "?") could not be read again: \(item.reasons.joined(separator: "; "))")
             }
@@ -176,7 +176,7 @@ enum ThreeOmegaResearchRecompute {
                 report.changes.append(Change(
                     location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)", datasetID: datasetID,
                     recorded: value, recomputed: now, recordedText: nil, recomputedText: now == nil ? "does not exist now" : nil,
-                    relativeDifference: change, basis: basis(ids)
+                    relativeDifference: change.isFinite ? change : nil, basis: basis(ids)
                 ))
             }
         }
@@ -188,14 +188,23 @@ enum ThreeOmegaResearchRecompute {
 
     // MARK: Matching
 
+    /// A figure of the old form (one device against the 0° device) is found in the batch figure that shows its Datasets; a batch
+    /// figure is found by its own devices and Datasets. Either way the compared curves are those of the stored figure's Datasets.
     static func matches(_ new: C.Figure, _ old: ResearchFigure) -> Bool {
-        new.kind == old.kind.rawValue && new.view == old.view.rawValue && new.sampleUID == old.sampleUID && new.harmonic == old.harmonic
-            && new.device == old.device && new.referenceDevice == old.referenceDevice && near(new.temperatureK, old.temperatureK, by: 0.01)
-            && near(new.conditions.currentRmsA, old.conditions?.currentRmsA, by: 1e-9) && Set(new.datasets.map(\.id)) == Set(old.datasets.map(\.id))
+        let oldDevices = old.devices ?? [old.device, old.referenceDevice].compactMap { $0 }
+        let sameDevices = old.devices == nil && old.kind == .loopOverlay
+            ? oldDevices.allSatisfy { (new.devices ?? []).contains($0) }
+            : new.device == old.device && new.referenceDevice == old.referenceDevice && (old.devices == nil || Set(new.devices ?? []) == Set(old.devices ?? []))
+        let oldDatasets = Set(old.datasets.map(\.id)), newDatasets = Set(new.datasets.map(\.id))
+        let sameDatasets = old.devices == nil && old.kind == .loopOverlay ? oldDatasets.isSubset(of: newDatasets) : oldDatasets == newDatasets
+        return new.kind == old.kind.rawValue && new.view == old.view.rawValue && new.sampleUID == old.sampleUID && new.harmonic == old.harmonic
+            && sameDevices && near(new.temperatureK, old.temperatureK, by: 0.01)
+            && near(new.conditions.currentRmsA, old.conditions?.currentRmsA, by: 1e-9) && sameDatasets
     }
 
     static func same(_ new: C.CoverageRow, _ old: ResearchCoverage) -> Bool {
-        new.sampleUID == old.sampleUID && new.harmonic == old.harmonic && new.device == old.device && near(new.temperatureK, old.temperatureK, by: 0.01)
+        new.sampleUID == old.sampleUID && new.harmonic == old.harmonic && near(new.temperatureK, old.temperatureK, by: 0.01)
+            && (old.devices == nil ? (new.devices ?? []).contains(old.device ?? "") || new.device == old.device : Set(new.devices ?? []) == Set(old.devices ?? []))
     }
 
     static func near(_ a: Double?, _ b: Double?, by tolerance: Double) -> Bool {
@@ -231,12 +240,14 @@ enum ThreeOmegaResearchRecompute {
                 ("R_AHE (HFE)", sweep.raheHFEOhm, fresh.raheHFEOhm), ("R_AHE (window average)", sweep.raheWAOhm, fresh.raheWAOhm),
                 ("Hc", sweep.hcT, fresh.hcT), ("temperature", sweep.temperatureK, fresh.temperatureK), ("current", sweep.currentRmsA, fresh.currentRmsA),
             ]
-            for (name, old, new) in pairs {
+            for (index, (name, old, new)) in pairs.enumerated() {
+                // A loop figure drawn without extractions (the default) records no R_AHE or Hc: nothing to compare, not a change.
+                if index < 3, old == nil, stored.view != "fit" { continue }
                 if let relative = difference(recorded: old, recomputed: new) {
                     report.changes.append(Change(
                         location: "figure \(figureID) sweep \(sweep.datasetID)", quantity: name, datasetID: sweep.datasetID,
                         recorded: old, recomputed: new, recordedText: old == nil ? "did not exist" : nil, recomputedText: new == nil ? "does not exist now" : nil,
-                        relativeDifference: relative, basis: basis
+                        relativeDifference: relative.isFinite ? relative : nil, basis: basis
                     ))
                 }
             }
@@ -245,7 +256,7 @@ enum ThreeOmegaResearchRecompute {
             report.checked.curves += 1
             let location = "figure \(figureID) curve \(curve.label)"
             guard let fresh = now.curves.first(where: {
-                $0.datasetID == curve.datasetID && $0.label == curve.label && $0.branch == curve.branch && $0.run == curve.run && $0.role == curve.role
+                $0.datasetID == curve.datasetID && $0.branch == curve.branch && $0.run == curve.run && $0.role == curve.role
             }) else {
                 report.changes.append(Change(location: location, quantity: "curve", datasetID: curve.datasetID, recorded: nil, recomputed: nil,
                                              recordedText: "drawn", recomputedText: "not drawn now", relativeDifference: nil, basis: basis))

@@ -29,8 +29,11 @@ enum ThreeOmegaStandardFigureContract {
         var sampleUID: String
         var harmonic: Int
         var temperatureK: Double?
+        /// Set by figures of the old form (one device compared with the 0° device); nil in a batch figure.
         var referenceDevice: String?
         var device: String?
+        /// Every device drawn in the figure (a batch figure); nil in a figure of the old form.
+        var devices: [String]? = nil
         var conditions: Conditions
         var datasets: [DatasetRef]
         /// The most sweeps any one device contributes to this figure (all of them are drawn).
@@ -51,7 +54,10 @@ enum ThreeOmegaStandardFigureContract {
         var harmonic: Int
         var device: String?
         var referenceDevice: String?
-        /// "drawn", "missingReference", "missingHarmonic", "readFailure", "fitFailure", "notComparable" or "ambiguous".
+        /// The devices measured at this temperature (a batch row has no single `device`); nil in a row of the old form.
+        var devices: [String]? = nil
+        /// "drawn", "missingHarmonic", "readFailure", "fitFailure" (fit view asked for), "notComparable" or "ambiguous"
+        /// ("missingReference" only in updates saved in the old form).
         var state: String
         var reason: String
         var figures: [String]
@@ -92,12 +98,12 @@ enum ThreeOmegaStandardFigureContract {
         }
         var actual = Part()
         var byKind: [String: Part] = [:]
-        /// 20 Samples × 3 temperatures × 3 harmonics × 2 other devices, at this run's average size per figure.
+        /// 20 Samples × 3 temperatures × 3 harmonics, at this run's average size per figure.
         var projected = Projection()
     }
 
     struct Projection: Codable, Hashable, Sendable {
-        var basis = "20 Samples x 3 temperatures x 3 harmonics x 2 devices compared with 0 deg, every view asked for, plus R_AHE(T) and Hc(T) per Sample and harmonic"
+        var basis = "20 Samples x 3 temperatures x 3 harmonics, all devices of a Sample together, every view asked for, plus R_AHE(T) and Hc(T) per Sample and harmonic when asked for"
         var loopFigures = 0
         var versusTemperatureFigures = 0
         var images = 0
@@ -114,6 +120,8 @@ enum ThreeOmegaStandardFigureContract {
         var figures: [Figure]
         var coverage: [CoverageRow]
         var budget = Budget()
+        /// The contact sheet pages (one picture of many figures), relative to the folder the report is in.
+        var contactSheets: [String] = []
         /// What the reader should know that no single figure or row says.
         var notes: [String] = []
         var elapsedSeconds: Double = 0

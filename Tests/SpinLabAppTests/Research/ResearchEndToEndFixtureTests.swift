@@ -34,6 +34,9 @@ struct ResearchEndToEndFixtureTests {
         ProcessInfo.processInfo.environment["SPINLAB_RESEARCH_E2E_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
+    /// Samples in the Library (20 for the acceptance run; more to time a large batch).
+    static let sampleCount = ProcessInfo.processInfo.environment["SPINLAB_RESEARCH_E2E_SAMPLES"].flatMap(Int.init).map { max($0, 20) } ?? 20
+
     static let step = ProcessInfo.processInfo.environment["SPINLAB_RESEARCH_E2E_STEP"] ?? "library"
 
     @Test("Build the synthetic Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "library"))
@@ -42,7 +45,7 @@ struct ResearchEndToEndFixtureTests {
         let e = try R.env(); defer { P2a.cleanup(e) }
         var fixture = Fixture()
         var samples = [e.s.sampleA, e.s.sampleB]
-        for n in 3...20 { samples.append(try AssetTestSupport.makeSample(store: e.s.store, root: e.root, batch: String(format: "PN9%02d", n))) }
+        for n in 3...Self.sampleCount { samples.append(try AssetTestSupport.makeSample(store: e.s.store, root: e.root, batch: String(format: "PN9%02d", n))) }
         for (index, sample) in samples.enumerated() {
             fixture.samples.append(.init(n: index + 1, uid: try #require(sample.sampleUID), id: sample.id, name: sample.displayName))
         }
@@ -82,7 +85,7 @@ struct ResearchEndToEndFixtureTests {
                 scale: scale, sourceID: source, datasetID: try #require(result.datasetIDs.first, "Sample \(n) \(device) \(temperature) K was not standardized")
             ))
         }
-        for n in 1...20 {
+        for n in 1...Self.sampleCount {
             for temperature in [30.0, 70.0] {
                 // Sample 20 has only its 0° device: nothing to compare it with, but it must not vanish from the coverage.
                 for device in ["0deg", "30deg"] where !(n == 9 && temperature == 70 && device == "0deg") && !(n == 20 && device == "30deg") {
