@@ -72,6 +72,16 @@ struct RootSplitView: View {
                 }
             }
         }
+        .task {
+            let worker = Task.detached(priority: .utility) {
+                await ResearchTopicSaveQueue.runLoop()
+            }
+            await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             appState.pickUpPhoneSamples(manual: false)
         }

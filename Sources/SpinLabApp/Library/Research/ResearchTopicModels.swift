@@ -251,12 +251,14 @@ struct ResearchTopicShow: Codable, Equatable, Sendable {
 
 struct ResearchSaveResult: Codable, Equatable, Sendable {
     var schema = ResearchContract.saveSchema
-    /// `saved`, `alreadyStored` (the same content was stored before), `refused` (invalid, nothing written) or
-    /// `readOnly` (the Library is open elsewhere, nothing written).
+    /// `saved`, `alreadyStored` (the same content was stored before), `refused` (invalid, nothing written),
+    /// `readOnly` (the Library is open elsewhere, nothing written) or `noAnswer` (the open app did not answer in time, nothing written).
     var state: String
     var topicID: String?
     var updateID: String?
     var topicCreated = false
+    /// `"command"` or `"app"` when written (or answered as already stored) by that process; nil when nothing was written.
+    var writer: String?
     var written: [String] = []
     var problems: [String] = []
 }

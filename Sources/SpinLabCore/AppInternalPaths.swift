@@ -111,7 +111,8 @@ package enum TestStorageLifecycle {
     private static let knownEntries: Set<String> = [
         "rule_set_state.json", "rules_book.json", ".migration_state.json", ".migration_failed.json",
         "config", "registry", "projects.json", "pending_imports.json", "archived_records.json",
-        "interaction_snapshot.json", "library_settings.json", "inbox_agent_trial.json", "logs", ".DS_Store"
+        "interaction_snapshot.json", "library_settings.json", "inbox_agent_trial.json",
+        "research-save-requests", "logs", ".DS_Store"
     ]
     private static let knownEntryPrefixes = ["config.v515-"]
 

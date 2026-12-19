@@ -63,10 +63,30 @@ extension InboxAgentCommandLine {
             do { draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: draftURL)) } catch {
                 throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(error.localizedDescription)")
             }
-            // `save` reads the lease state itself and refuses as `readOnly` when this process does not hold it.
-            _ = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
+            // If this process acquires the writable lease, save directly. If another SpinLab holds it, hand off
+            // the prepared draft and figures to that app and wait in a bounded window.
+            let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
             defer { environment.lease.release() }
-            let result = try service.save(draft: draft, figuresFolder: figures)
+            let result: ResearchSaveResult
+            if leaseState == .writable {
+                result = try service.save(draft: draft, figuresFolder: figures)
+            } else if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
+                result = ResearchSaveResult(
+                    state: "readOnly",
+                    topicID: draft.topic.id,
+                    problems: ["\(blockReason). Nothing was written."]
+                )
+            } else {
+                let requestsDir = environment.topicSaveRequestsDirectory
+                    ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
+                result = try ResearchTopicSaveQueue.submitAndWait(
+                    draft: draft,
+                    figuresFolder: figures,
+                    libraryRoot: libraryRoot,
+                    requestsDirectory: requestsDir,
+                    timeout: environment.topicSaveWaitTimeout
+                )
+            }
             exitCode = ["saved", "alreadyStored"].contains(result.state) ? 0 : 3
             data = try encoder.encode(result)
         }
