@@ -351,4 +351,72 @@ struct ThreeOmegaStandardFigureSetTests {
             #expect(data.count < 60_000, "\(figure.image) is \(data.count) bytes")
         }
     }
+
+    @Test("A Sample measured only at 0° is not dropped: its loops are drawn alone and every row says why nothing is compared")
+    func onlyTheReferenceDeviceIsAccountedFor() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        _ = try base.add(e, device: "0deg", csv: T.csv())
+        _ = try base.add(e, device: "0deg", csv: T.csv(salt: 1, temperature: "60"), temperature: "60")
+        let (_, out) = try figures(e)
+        expectReconciled(out, temperatures: [30, 60], devices: ["0deg"], sample: e.s.uidA)
+        for row in out.coverage {
+            #expect(row.state == "notComparable" && row.device == "0deg" && row.referenceDevice == "0deg", "\(row)")
+            #expect(row.reason.contains("only the 0° device") && row.reason.contains("nothing to compare it with"), "\(row.reason)")
+            #expect(row.figures.count >= 2, "\(row)")
+        }
+        let loops = out.figures.filter { $0.figure.kind == "loopOverlay" }
+        #expect(loops.count >= 2 * 3 * 2, "raw and processed at least, per harmonic and temperature: \(loops.count)")
+        #expect(loops.allSatisfy { $0.figure.device == $0.figure.referenceDevice && $0.figure.caption.contains("0° alone") && !$0.figure.caption.contains(": 0 sweeps") })
+        #expect(loops.allSatisfy { $0.data.sweeps.count == 1 && $0.data.curves.allSatisfy { $0.device == "0deg" } })
+    }
+
+    @Test("A raw overlay whose devices have different offsets is shifted per device and says so; the curve values stay as recorded")
+    func rawOverlayWithOffsetsIsShiftedAndLabelled() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        _ = try base.add(e, device: "0deg", csv: T.csv(offset: 40))
+        _ = try base.add(e, device: "30deg", csv: T.csv(scale: 0.7, offset: -40))
+        let (loaded, out) = try figures(e)
+        func figure(_ view: String, harmonic: Int = 3) throws -> S.Spec {
+            try #require(out.figures.first { $0.figure.kind == "loopOverlay" && $0.figure.view == view && $0.figure.harmonic == harmonic })
+        }
+        let raw = try figure("raw")
+        let recorded: [(String, [Double])] = loaded.reads.compactMap { read in read.outcomes[3]?.sweep.map { (read.device ?? "", $0.raw) } }
+        let shifts = S.rawShifts(loaded.reads.compactMap { $0.outcomes[3]?.sweep })
+        #expect(Set(shifts.keys) == ["0deg", "30deg"], "\(shifts)")
+        let zeroShift = try #require(shifts["0deg"])
+        #expect(raw.figure.caption.contains("shifted by") && raw.figure.caption.contains(S.shiftText(zeroShift)) && raw.figure.caption.contains("Ω"))
+        #expect(raw.payload.series.contains { $0.label.contains("0°") && $0.label.contains("shifted by") })
+        #expect(raw.data.notes.contains { $0.contains("shifted by") && $0.contains("as recorded") })
+        // The drawn loops of each device are centred on zero; the stored curves are exactly what was recorded.
+        for (device, values) in recorded {
+            let drawn = raw.payload.series.filter { $0.label.hasPrefix(S.deviceLabel(device)) }.flatMap(\.y).filter(\.isFinite)
+            #expect(abs((drawn.min() ?? 1) + (drawn.max() ?? -1)) < 1e-9 * max(1, abs(values.max() ?? 1)), "\(device) is not centred")
+            let stored = raw.data.curves.filter { $0.device == device && $0.role == "sweep" }.flatMap(\.y)
+            #expect(stored.min() == values.min() && stored.max() == values.max(), "\(device): stored values differ from the recorded ones")
+        }
+        // Processed and fit views are never shifted.
+        let processed = try figure("processed")
+        #expect(!processed.figure.caption.contains("shifted") && !processed.data.notes.contains { $0.contains("shifted") })
+    }
+
+    @Test("A raw overlay without the problem is unchanged: no shift in the picture, the caption or the notes")
+    func rawOverlayWithoutOffsetsIsUnchanged() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        _ = try base.add(e, device: "0deg", csv: T.csv(offset: 0.3))
+        _ = try base.add(e, device: "30deg", csv: T.csv(scale: 0.6, offset: -0.2))
+        let (loaded, out) = try figures(e)
+        let plain = S.rawShifts(loaded.reads.compactMap { $0.outcomes[3]?.sweep })
+        #expect(plain.isEmpty)
+        for spec in out.figures.filter({ $0.figure.kind == "loopOverlay" }) {
+            #expect(!spec.figure.caption.contains("shifted") && !spec.data.notes.contains { $0.contains("shifted") })
+            #expect(spec.payload.series.allSatisfy { !$0.label.contains("shifted") })
+        }
+        // A device much smaller than the other is not an offset problem either.
+        var sweeps = loaded.reads.compactMap { $0.outcomes[3]?.sweep }
+        sweeps[0].raw = [0, 10]
+        sweeps[1].raw = [4, 5]
+        #expect(S.rawShifts(sweeps).isEmpty, "the smaller loop sits inside the larger one: nothing to shift")
+        sweeps[1].raw = [400, 401]
+        #expect(S.rawShifts(sweeps).count == 2, "far apart and both small against the plot: shifted")
+    }
 }

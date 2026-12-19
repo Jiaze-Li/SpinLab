@@ -300,7 +300,8 @@ class Agent:
     def week2(self, topic_id: str, first_update: str) -> dict:
         report = self.analysis(list(range(11, 21)), "analyze-week2")
         agree = [11, 12, 13, 14, 16, 17]
-        ev = [self.evidence(report, n, f"e{n}") for n in agree + [15, 18, 19, 20]]
+        # Sample 20 has only its 0° device: its evidence is that device's R_AHE, and the coverage says nothing was compared.
+        ev = [self.evidence(report, n, f"e{n}") for n in agree + [15, 18, 19]] + [self.evidence(report, 20, "e20", device="0deg")]
         earlier = {"updateID": first_update, "claimID": "c1"}
         return self.draft(
             {"id": topic_id}, "newMeasurement", "Week 2: Samples 11–20",
@@ -312,7 +313,7 @@ class Agent:
              {"id": "c2", "text": "Sample 15 has a negative 3ω R_AHE under the same conditions, against week 1.", "state": "conflicting",
               "change": "revises", "against": [earlier], "scope": "30 K, 2 mA", "limits": ["one Sample"], "counterEvidence": ["e15"], "evidence": ["e15"]},
              {"id": "c3", "text": "Samples 18–20 cannot be compared with the rest: they were measured at 5 mA.", "state": "uncertain", "change": "new",
-              "limits": ["a different excitation current"], "evidence": ["e18", "e19", "e20"]}],
+              "limits": ["a different excitation current", "Sample 20 has only its 0° device"], "evidence": ["e18", "e19", "e20"]}],
             {"known": [{"claimID": "c1"}], "uncertain": [{"claimID": "c3"}],
              "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"claimID": "c2"}, {"claimID": "c1"}]}],
              "next": ["Repeat Sample 15.", "Measure Samples 18–20 at 2 mA."]}, ev)
@@ -350,6 +351,12 @@ def expected_coverage(fx: dict, numbers: list[int]) -> dict[tuple, str]:
     for n in numbers:
         mine = [d for d in datasets if d["n"] == n]
         devices = sorted({d["device"] for d in mine if d["device"] != "0deg"})
+        if not devices and mine:
+            # Only the 0° device was measured: each temperature and harmonic is accounted for, as not comparable.
+            for t in sorted({d["temperatureK"] for d in mine}):
+                for h in (1, 2, 3):
+                    out[(fx["samples"][n - 1]["uid"], t, h, "0deg")] = "notComparable"
+            continue
         temperatures = sorted({d["temperatureK"] for d in mine})
         for device in devices:
             for t in temperatures:
@@ -428,7 +435,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     w.seed_config()
     w.seed_web()
     fx = json.loads((w.iso / "fixture.json").read_text())
-    check("fixture: 20 Samples, 80 Datasets imported", len(fx["samples"]) == 20 and len(fx["datasets"]) == 80)
+    check("fixture: 20 Samples, 78 Datasets imported", len(fx["samples"]) == 20 and len(fx["datasets"]) == 78)
     agent = Agent(w, fx)
     lib_url = str(w.lib)
 

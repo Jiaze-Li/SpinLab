@@ -57,11 +57,13 @@ struct ResearchEndToEndFixtureTests {
             // ripple, so that the two curves can be told apart in a figure. The 30° loops keep the hand-computed shape.
             let reference = device == "0deg"
             let shape = (scale: reference ? scale * 1.5 : scale, hc: reference ? 1200.0 : 2000.0, down: reference ? 1.3 : 1.0, noise: reference ? 0.015 : 0.0)
+            // Sample 3 records the two devices with different constant offsets, so its raw overlay needs a shift to be read.
+            let offset = n == 3 ? (reference ? 45.0 : -45.0) : 0.0
             let csv = harmonics3Only
                 ? T.csv(harmonics: ["3", "3", "3"], instruments: ["10"], salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields,
-                        scale: shape.scale, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
+                        scale: shape.scale, offset: offset, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
                 : T.csv(salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields,
-                        scale: shape.scale, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
+                        scale: shape.scale, offset: offset, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
             let name = "PPMS_20261029_\(100000 + fixture.datasets.count).csv"
             let file = try WP1SourceIngestTests.writeFile(csv, name: name)
             let source = try e.service.ingestSource(
@@ -82,7 +84,8 @@ struct ResearchEndToEndFixtureTests {
         }
         for n in 1...20 {
             for temperature in [30.0, 70.0] {
-                for device in ["0deg", "30deg"] where !(n == 9 && temperature == 70 && device == "0deg") {
+                // Sample 20 has only its 0° device: nothing to compare it with, but it must not vanish from the coverage.
+                for device in ["0deg", "30deg"] where !(n == 9 && temperature == 70 && device == "0deg") && !(n == 20 && device == "30deg") {
                     try add(n, device: device, temperature: temperature)
                 }
             }

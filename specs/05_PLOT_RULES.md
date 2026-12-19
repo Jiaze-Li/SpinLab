@@ -25,6 +25,7 @@ Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatm
 - `[HARD][must]` A default label comes from the quantity's physical identity plus display policy, never invented per call site and never chosen by unit alone. Two quantities that share a unit keep separate labels.
 - `[HARD][must]` A label states the unit of a number that is already converted; choosing a label never converts a value. Every scale factor is applied to the values and tested together with its label.
 - `[HARD][must]` Display labels are never used as stored data keys. The AHE stored metric names `"Hc"` and `"R_AHE"` stay exactly as they are and are never derived from display labels.
+- A raw overlay of several devices is drawn as recorded, except when the devices carry different constant offsets and the tallest loop would fill less than 15% of the plot height. Then each device is shifted by one constant (its loops centred on zero, so up and down branches and repeats keep their relative position), and the legend and the caption name the shift of every device with its value and unit. The stored curve values stay as recorded; processed and fit views are never shifted.
 - Labels may carry `math:` markup (`_{…}` subscript, `^{…}` superscript). Every render path draws the markup; the `math:` prefix and raw braces never appear in a figure.
 
 Default labels and display units (stored values are SI; the conversion goes through `UnitBook`):

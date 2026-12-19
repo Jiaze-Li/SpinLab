@@ -44,3 +44,11 @@ def test_reconciliation_names_a_missing_row_a_wrong_state_and_a_figure_that_is_n
     wrong = [dict(rows[0], state="fitFailure", reason="x")] + rows[1:]
     assert e2e.reconcile(fx, [{"coverage": wrong, "figures": [{"id": "fig_a"}]}], [1])["problems"]
     assert e2e.reconcile(fx, [{"coverage": rows, "figures": []}], [1])["problems"], "a drawn row whose figure is not in the update is a problem"
+
+
+def test_a_sample_with_only_the_zero_degree_device_is_accounted_for() -> None:
+    fx = fixture()
+    fx["samples"].append({"n": 4, "uid": "smp_4", "name": "PN4"})
+    fx["datasets"] += [{"n": 4, "device": "0deg", "temperatureK": t} for t in (30.0, 70.0)]
+    expected = e2e.expected_coverage(fx, [4])
+    assert expected == {("smp_4", t, h, "0deg"): "notComparable" for t in (30.0, 70.0) for h in (1, 2, 3)}
