@@ -235,7 +235,9 @@ enum ThreeOmegaResearchRecompute {
         for curve in stored.curves {
             report.checked.curves += 1
             let location = "figure \(figureID) curve \(curve.label)"
-            guard let fresh = now.curves.first(where: { $0.label == curve.label && $0.branch == curve.branch && $0.run == curve.run && $0.role == curve.role }) else {
+            guard let fresh = now.curves.first(where: {
+                $0.datasetID == curve.datasetID && $0.label == curve.label && $0.branch == curve.branch && $0.run == curve.run && $0.role == curve.role
+            }) else {
                 report.changes.append(Change(location: location, quantity: "curve", datasetID: curve.datasetID, recorded: nil, recomputed: nil,
                                              recordedText: "drawn", recomputedText: "not drawn now", relativeDifference: nil, basis: basis))
                 continue
