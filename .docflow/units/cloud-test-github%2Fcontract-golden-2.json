@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:05:03.056Z",
+  "updatedAt": "2026-12-19T08:09:08.416Z",
   "task": {
     "id": "cloud-test-github/contract-golden-2",
     "branch": "cloud-test-github/contract-golden-2",
@@ -18,6 +18,18 @@
       {
         "at": "2026-12-19T08:04:46Z",
         "text": "Research Contract v1 golden from the first run, run on every pull request"
+      },
+      {
+        "at": "2026-12-19T08:07:58Z",
+        "text": "cloud test: golden"
+      },
+      {
+        "at": "2026-12-19T08:08:54Z",
+        "text": "Cross-check: the web topic fixture uses only fields SpinLab writes"
+      },
+      {
+        "at": "2026-12-19T08:08:54Z",
+        "text": "Golden: name the repeated 0° Datasets in ID order (their #1/#2 order), compare the golden normalised"
       }
     ],
     "commits": [
@@ -37,6 +49,24 @@
         "sha": "8f98ead48b60c974bc105924fb656fbb2df17970",
         "branch": "cloud-test-github/contract-golden-2",
         "timestamp": "2026-12-19T08:04:46Z",
+        "message": "cloud test: golden"
+      },
+      {
+        "sha": "1e6601a088a9723747225bb6ef736c5bb6076bb8",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T08:07:58Z",
+        "message": "Cross-check: the web topic fixture uses only fields SpinLab writes"
+      },
+      {
+        "sha": "817174115cbaac4250f6b9f6b42282b1e36dcb9a",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T08:08:54Z",
+        "message": "Golden: name the repeated 0° Datasets in ID order (their #1/#2 order), compare the golden normalised"
+      },
+      {
+        "sha": "ab6da7f52e68dabe0f6f92d22ab78dcafcb8dd28",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T08:08:54Z",
         "message": "cloud test: golden"
       }
     ],
