@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:57:50.128Z",
+  "updatedAt": "2026-12-19T08:07:23.086Z",
   "task": {
     "id": "cloud-test-github/recompute",
     "branch": "cloud-test-github/recompute",
@@ -8,12 +8,24 @@
     "task": "Development branch: cloud-test-github/recompute",
     "started": "2026-12-19T07:57:16Z",
     "status": "In progress",
-    "current": "cloud test: recompute tests",
+    "current": "cloud test: recompute",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T07:57:23Z",
         "text": "analyze recompute: recompute a saved research update from its recorded Datasets and list what changed"
+      },
+      {
+        "at": "2026-12-19T08:04:53Z",
+        "text": "cloud test: recompute tests"
+      },
+      {
+        "at": "2026-12-19T08:07:07Z",
+        "text": "recompute: match a curve by its Dataset too"
+      },
+      {
+        "at": "2026-12-19T08:07:07Z",
+        "text": "recompute tests: the helper already says analyze"
       }
     ],
     "commits": [
@@ -28,6 +40,24 @@
         "branch": "cloud-test-github/recompute",
         "timestamp": "2026-12-19T07:57:23Z",
         "message": "cloud test: recompute tests"
+      },
+      {
+        "sha": "c592f5d1a54d51c011c3fb0c247bc901c4f60a45",
+        "branch": "cloud-test-github/recompute",
+        "timestamp": "2026-12-19T08:04:53Z",
+        "message": "recompute: match a curve by its Dataset too"
+      },
+      {
+        "sha": "b160b6439fb6edd8383b96bab9cb1220d458b647",
+        "branch": "cloud-test-github/recompute",
+        "timestamp": "2026-12-19T08:07:07Z",
+        "message": "recompute tests: the helper already says analyze"
+      },
+      {
+        "sha": "5831a9061396b0551f89f25e104d12ccce95c447",
+        "branch": "cloud-test-github/recompute",
+        "timestamp": "2026-12-19T08:07:07Z",
+        "message": "cloud test: recompute"
       }
     ],
     "pr": null,
