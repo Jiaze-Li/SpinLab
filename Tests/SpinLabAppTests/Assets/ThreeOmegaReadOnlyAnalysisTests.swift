@@ -30,6 +30,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
                     extraColumn: String? = nil, temperature: String = "30", current: Double = 2.0, fields: [Double]? = nil,
                     scale: Double = 1, slope: Double = 0, offset: Double = 0, hcOe2: Double = 2000) -> Data {
         let fields = fields ?? Self.fields
+        let turn = (fields.count - 1) / 2   // the sweep turns here: down to it, up after it (20 for the default 41 points)
         let lines = String(decoding: R.csv(fields, harmonics: harmonics, temperature: temperature, instruments: instruments), as: UTF8.self)
             .components(separatedBy: "\r\n").filter { !$0.isEmpty }
         let header = lines[0].components(separatedBy: ",")
@@ -41,7 +42,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
             // and `offset` a constant: a device that differs from the hand-computed one, with something to remove.
             func shaped(_ high: Double, _ low: Double, hc: Double = 2000) -> Double {
                 let height = (high - low) * scale
-                let up = row <= 20 ? fields[row] > -hc : fields[row] > hc
+                let up = row <= turn ? fields[row] > -hc : fields[row] > hc
                 return (up ? high : low) * scale + height * (slope * fields[row] / 10000 + offset)
             }
             for (column, value) in [

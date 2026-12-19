@@ -79,6 +79,7 @@ enum InboxAgentCommandLine {
         var lease: LibraryWriteLease = .shared
         var topicSaveRequestsDirectory: URL? = nil
         var topicSaveWaitTimeout: TimeInterval = ResearchTopicSaveQueue.defaultTimeout
+        var topicSaveProcessingLimit: TimeInterval = ResearchTopicSaveQueue.defaultProcessingLimit
         /// Where the researcher's publish authorization and the publisher's private clone live (nil: SpinLab's own data folder).
         var researchPublishDirectory: URL? = nil
         var publishRootURL: URL = PublishFeatureStore.defaultPublishRootURL

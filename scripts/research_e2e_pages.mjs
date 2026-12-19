@@ -1,0 +1,251 @@
+// #666 part G: the research topic pages of the end-to-end acceptance, in real headless Chrome at phone (390x844) and
+// computer (1440x900) size, opened from the links the commands returned.
+//   node scripts/research_e2e_pages.mjs <page-input.json> <captures dir>
+// <page-input.json> is written by scripts/research_e2e.py (the local site's address and the ids it was given). Nothing
+// leaves this machine; screenshots and timings go to <captures dir>.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const input = JSON.parse(readFileSync(resolve(process.argv[2] ?? ''), 'utf8'));
+const captures = resolve(process.argv[3] ?? '');
+mkdirSync(captures, { recursive: true });
+const base = input.site;
+const chromePath = process.env.SPINLAB_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SIZES = { phone: { width: 390, height: 844, mobile: true, scale: 2 }, desktop: { width: 1440, height: 900, mobile: false, scale: 1 } };
+const T1 = input.topic1;
+const prefix = (name) => name.split(' ')[0];
+const week2Prefixes = input.names.slice(10, 20).map(prefix).sort();
+
+const profile = mkdtempSync(join(tmpdir(), 'spinlab-e2e-chrome-'));
+const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--disable-background-networking', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let ws;
+const pending = new Map();
+const requested = [];
+const transferred = new Map();
+let nextId = 1;
+const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
+  const id = nextId++;
+  pending.set(id, { done, fail });
+  ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+async function until(fn, what, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(80);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const report = { sizes: {} };
+try {
+  const portFile = join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100 && !existsSync(portFile); i += 1) await sleep(100);
+  const port = readFileSync(portFile, 'utf8').split('\n')[0];
+  const info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  ws = new WebSocket(info.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.method === 'Network.requestWillBeSent') requested.push(msg.params.request.url);
+    if (msg.method === 'Network.loadingFinished') transferred.set(msg.params.requestId, msg.params.encodedDataLength);
+    const waiting = msg.id && pending.get(msg.id);
+    if (!waiting) return;
+    pending.delete(msg.id);
+    if (msg.error) waiting.fail(new Error(msg.error.message)); else waiting.done(msg.result);
+  };
+
+  for (const [sizeName, size] of Object.entries(SIZES)) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    await send('Network.enable', {}, sessionId);
+    await send('Network.setBypassServiceWorker', { bypass: true }, sessionId);
+    await send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
+    await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.mobile }, sessionId);
+    const run = async (expression) => {
+      const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
+      return out.result.value;
+    };
+    const shot = async (label) => {
+      const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
+    };
+    const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
+    const timings = {};
+    const open = async (query, label) => {
+      const mark = requested.length;
+      const started = Date.now();
+      await send('Page.navigate', { url: `${base}/topics.html${query}` }, sessionId);
+      await until(async () => { const s = await run(`document.getElementById('topics-root')?.dataset.state`); return s && s !== 'loading'; }, `page ${query}`);
+      await sleep(300);
+      timings[label] = { ms: Date.now() - started, imagesRequested: requested.slice(mark).filter((u) => /\.png(\?|$)/.test(u)).length, requests: requested.length - mark };
+    };
+    const quality = async (label) => {
+      const q = await run(`(() => {
+        const small = [];
+        for (const el of document.querySelectorAll('#topics-root *')) {
+          const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!own || !el.getClientRects().length) continue;
+          const px = parseFloat(getComputedStyle(el).fontSize);
+          if (px < 12) small.push(el.tagName + ':' + el.textContent.trim().slice(0, 30) + ':' + px);
+        }
+        return { overflow: document.documentElement.scrollWidth - window.innerWidth, small, errors: document.querySelectorAll('.rs-error').length };
+      })()`);
+      assert.ok(q.overflow <= 0, `${sizeName} ${label}: page is ${q.overflow}px wider than the screen`);
+      assert.deepEqual(q.small, [], `${sizeName} ${label}: text under 12px`);
+      return q;
+    };
+    const choose = (dim, value) => run(`(() => { const s = document.querySelector('[data-dim="${dim}"]'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+
+    // 1. recent updates: the newest first, across both topics
+    await open('', 'recent');
+    assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
+    const recent = await run(`[...document.querySelectorAll('.rs-cards')[0].querySelectorAll('h3')].map((h) => h.innerText)`);
+    assert.equal(recent.length, 4, `four updates across two topics: ${recent}`);
+    assert.match(recent[0], /Judgement: Sample 9/, 'the newest update first');
+    await quality('recent');
+    await shot('01-recent');
+
+    // 2. the topic home: the answer first (what is known, uncertain, in conflict, next), the figures last
+    await open(`?topic=${T1}`, 'topic-home');
+    const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText), badge: document.querySelector('.rs-draftline')?.innerText ?? '',
+      answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top,
+      synth: document.querySelector('.rs-synth').innerText })`);
+    assert.deepEqual(home.h2, ['Where this stands', 'What the latest update changed', 'Updates', 'All figures']);
+    assert.match(home.badge, /AI draft · not adopted/);
+    assert.ok(home.answerTop < home.figTop, 'the answer comes before the figures');
+    assert.match(home.synth, /Sample 15 disagrees with the rest/, 'the counterexample is in the answer');
+    assert.match(home.synth, /Samples 18–20 cannot be compared/, 'the condition mismatch is reported, not compared');
+    await quality('topic home');
+    await shot('02-topic-home-answer');
+
+    // 3. coverage of Samples 1-20
+    const union = await run(`(() => {
+      const rows = [...document.querySelectorAll('#rs-coverage tbody tr')];
+      const cell = (r, l) => r.querySelector('td[data-label="' + l + '"]');
+      const names = [...new Set(rows.map((r) => cell(r, 'Sample').innerText.split(' ')[0]))].sort();
+      return { rows: rows.length, names, options: document.querySelectorAll('#rs-cov-sample option').length,
+        states: [...new Set(rows.map((r) => (cell(r, 'State') ?? cell(r, 'Status'))?.innerText ?? ''))] };
+    })()`);
+    assert.deepEqual(union.names, input.names.map(prefix).sort(), 'the topic home lists Samples 1–20');
+    assert.ok(union.rows >= 66 + 60, `coverage lists every combination of both weeks (${union.rows})`);
+    await run(`document.querySelector('#rs-coverage').scrollIntoView()`);
+    await shot('03-coverage');
+    report.coverageRows = union.rows;
+    await quality('coverage');
+
+    // 4. what is missing and why: no 0° device at 70 K (Sample 9); a 60° device that recorded 3ω only (Sample 5)
+    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[8]}&t=70&h=3&d=30deg&v=processed#figures`, 'missing-reference');
+    assert.match(await text('#rs-viewer'), /0°[\s\S]*not measured|no other device/i, 'the reason is on the page');
+    assert.equal(await run(`document.querySelectorAll('#rs-viewer img').length`), 0, 'no figure is invented');
+    await shot('04-missing-reference');
+    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[4]}&t=30&h=1&d=60deg&v=processed#figures`, 'missing-harmonic');
+    assert.match(await text('#rs-viewer'), /no 1ω/i);
+    await quality('missing');
+
+    // 5. finding -> figure -> Dataset (week 1)
+    await open(`?topic=${T1}&update=${input.week1}`, 'update-week1');
+    assert.match(await text('.rs-summary'), /ten Samples|positive/i);
+    await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);
+    const found = await run(`(() => {
+      const claim = document.querySelector('#claim-c1');
+      const evidence = claim.querySelector('.rs-evidence');
+      const link = evidence.querySelector('a[href*="k="]');
+      return { claim: claim.innerText.slice(0, 160), dataset: evidence.querySelector('.rs-dataset')?.innerText ?? '', figureHref: link?.getAttribute('href') ?? '',
+        sampleHref: evidence.querySelector('a[href^="./?sample="]')?.getAttribute('href') ?? '', revised: document.querySelectorAll('.rs-dataset-revised').length };
+    })()`);
+    assert.match(found.claim, /positive/i, 'the finding is readable');
+    assert.match(found.dataset, /dst_[0-9a-f]+ r\d/, 'the Dataset and its revision are named');
+    assert.ok(found.figureHref, 'the evidence links its figure');
+    assert.match(found.sampleHref, /^\.\/\?sample=smp_/, 'the Sample links to the Library');
+    assert.ok(found.revised >= 1, 'the Dataset revised since is marked on the old update');
+    await run(`document.querySelector('#claim-c1').scrollIntoView()`);
+    await shot('05-finding-evidence');
+    await run(`document.querySelector('#claim-c1 .rs-evidence a[href*="k="]').click()`);
+    await until(async () => await run(`document.querySelector('#rs-viewer img')?.complete && document.querySelector('#rs-viewer img').naturalWidth > 0`), 'the figure image to load');
+    const figure = await run(`({ src: document.querySelector('#rs-viewer img').getAttribute('src'), w: document.querySelector('#rs-viewer img').naturalWidth, url: location.search })`);
+    assert.match(figure.src, new RegExp(input.week1), 'week 1 shows its own figure');
+    assert.ok(figure.w >= 400, `the figure is drawn at a readable size (${figure.w}px)`);
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await shot('06-figure');
+    await quality('week 1');
+
+    // 6. week 2 alone: Samples 11-20 only, the counterexample and the mismatch
+    await open(`?topic=${T1}&update=${input.week2}`, 'update-week2');
+    const names2 = await run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort()`);
+    assert.deepEqual(names2, week2Prefixes, 'the week 2 page lists Samples 11–20 only');
+    await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);
+    const week2 = await run(`({ against: [...document.querySelectorAll('.rs-against')].map((x) => x.innerText), c3: document.querySelector('#claim-c3')?.innerText ?? '',
+      own: [...document.querySelectorAll('#rs-figures [data-fig]')].length, ownIds: document.querySelector('#rs-figures')?.innerHTML.includes(${JSON.stringify(input.week1)}) })`);
+    assert.ok(week2.against.some((a) => /Revises/.test(a)), 'the claim that revises week 1 is linked to it');
+    assert.match(week2.c3, /5 mA rms/, 'the 5 mA condition is visible, not compared');
+    assert.ok(!week2.ownIds, 'week 2 names no figure of week 1');
+    await run(`document.querySelector('#claim-c2').scrollIntoView()`);
+    await shot('07-week2-counterexample');
+    await quality('week 2');
+
+    // 7. two temperatures side by side on a computer, stacked on a phone
+    await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[0]}&t=30&h=3&d=30deg&v=processed&cmp=temperature&cv=70`, 'compare');
+    const cmp = await run(`(() => { const p = [...document.querySelectorAll('.rs-compare .rs-panel')].map((x) => x.getBoundingClientRect());
+      return { n: p.length, sameRow: Math.abs(p[0].top - p[1].top) < 4, leftA: p[0].left, leftB: p[1].left, imgs: document.querySelectorAll('.rs-compare img').length }; })()`);
+    assert.equal(cmp.n, 2);
+    assert.equal(cmp.imgs, 2, 'both figures are shown');
+    if (sizeName === 'desktop') assert.ok(cmp.sameRow && cmp.leftB > cmp.leftA + 300, 'side by side on a computer');
+    else assert.ok(!cmp.sameRow && Math.abs(cmp.leftA - cmp.leftB) < 4, 'one column on a phone');
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await shot('08-compare');
+    await quality('compare');
+    // the same selection after a reload (the address holds it)
+    await send('Page.navigate', { url: `${base}/topics.html${await run('location.search')}` }, sessionId);
+    await until(async () => (await run(`document.querySelectorAll('.rs-compare .rs-panel').length`)) === 2, 'compare restored from the address');
+
+    // 8. the second topic shares Sample 1; the Sample page lists both; the Sample opens in the Library and back
+    await open(`?sample=${input.sample1}`, 'sample-research');
+    assert.equal(await run(`document.querySelectorAll('.rs-card').length`), 2, 'Sample 1 is in both topics');
+    assert.match(await text('#topics-root'), /Sign of the 3ω R_AHE/);
+    assert.match(await text('#topics-root'), /Temperature dependence/);
+    await shot('09-sample-in-two-topics');
+    await send('Page.navigate', { url: `${base}/index.html?sample=${input.sample1}` }, sessionId);
+    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'the Library opens the linked Sample', 30000);
+    assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), input.sample1, 'the research page opens the right Sample');
+    await until(async () => /Research on /.test(await run(`document.getElementById('metadata-body').innerText`)), 'the Library shows its Research section');
+    assert.ok(await run(`!!document.querySelector('a[href="./topics.html"]')`), 'the Library links to the research pages');
+    assert.ok((await run(`document.querySelectorAll('.sample-row').length`)) >= 20, 'the Library lists the Samples');
+    await shot('10-library-sample');
+
+    // 9. a judgement-only update reads well
+    await open(`?topic=${T1}&update=${input.week4}`, 'update-judgement-only');
+    assert.match(await text('#topics-root'), /no figures/i);
+    assert.match(await text('.rs-summary'), /nothing new was measured/);
+    await quality('no figures');
+    await shot('11-judgement-only');
+
+    // 10. the second topic's link opens its own update; week 1's link still opens week 1
+    await open(`?topic=${input.topic2}&update=${input.week3}`, 'topic2-update');
+    assert.match(await text('.rs-summary'), /about 80%/);
+    await open(`?topic=${T1}&update=${input.week1}`, 'week1-again');
+    assert.match(await text('#topics-root'), /Week 1: Samples 1–10/);
+    report.sizes[sizeName] = timings;
+    results_ok(sizeName);
+    await send('Target.closeTarget', { targetId });
+  }
+  const outside = requested.filter((url) => !url.startsWith(base) && !/^(data|about|blob):/.test(url));
+  assert.deepEqual(outside, [], 'no request left this machine');
+  report.totalBytesTransferred = [...transferred.values()].reduce((a, b) => a + b, 0);
+  writeFileSync(join(captures, 'pages-timings.json'), JSON.stringify(report, null, 2));
+  console.log(`RESEARCH_E2E_PAGES_PASS captures=${captures}`);
+} finally {
+  ws?.close();
+  chrome.kill('SIGKILL');
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true });
+}
+
+function results_ok(name) { console.log(`${name}: ok`); }

@@ -64,7 +64,7 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 - Writing: an update is staged in a hidden `.partial-…` folder and renamed into `updates/`; only then does `topic.json` list it. A crash in between leaves a complete, unlisted update, which the next save lists (`ResearchTopicStore.recover`); hidden leftovers are removed. A new topic is staged whole and renamed. Readers skip hidden names and throw on any unreadable or inconsistent record (K13).
 - Write lease: `save` needs `LibraryWriteLease.holdsWritableLease`; otherwise `ResearchTopicService` reports `readOnly` and writes nothing. When the CLI sees the Library is held writable by an open SpinLab process (and not migration-blocked), it hands the draft and figures over through `ResearchTopicSaveQueue` (`research-save-requests/` outside the Library, atomic renames `pending-` → `processing-` → `done-`); the open app re-validates and saves through `ResearchTopicService` without starting whole-Library automatic publish. It also takes `ResearchAssetLock` (`LibraryAssetService.commitLock`) while writing, so a backup never sees a half-written update.
 - Reading assets: Dataset existence, owner Sample and revision come from `listMeasurementCatalog`; nothing in `storage/` or SQLite is written.
-- Command: `--inbox-agent topics list | show | save` (`InboxAgentCommandLine+Topics`, strict words). Figures come from a prepared folder (`figures.json` next to its files) given with `--figures`.
+- Command: `--inbox-agent topics list | show | save | submit` (`InboxAgentCommandLine+Topics`, strict words). Figures come from a prepared folder (`figures.json` next to its files) given with `--figures`.
 
 ## V1 to V2 migration
 

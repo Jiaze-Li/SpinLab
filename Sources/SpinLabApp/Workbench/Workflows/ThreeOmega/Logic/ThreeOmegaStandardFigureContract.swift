@@ -79,7 +79,7 @@ enum ThreeOmegaStandardFigureContract {
         var name: String
         var batch: String
         var substrate: String
-        /// The id the Library page uses; not known here, so null.
+        /// The id the Library page uses: the Sample record's `id`. Null when the Sample record cannot be read.
         var webSampleID: String?
     }
 

@@ -33,7 +33,8 @@ enum ThreeOmegaStandardFigureRun {
         }
         for entry in plan.entries {
             samples[entry.sampleUID] = C.SampleInfo(
-                uid: entry.sampleUID, name: entry.sampleDisplayName, batch: entry.batchID, substrate: entry.substrate, webSampleID: nil
+                uid: entry.sampleUID, name: entry.sampleDisplayName, batch: entry.batchID, substrate: entry.substrate,
+                webSampleID: service.activeSample(entry.sampleUID, rootURL: rootURL)?.id
             )
             let read = read(entry, rootURL: rootURL, service: service)
             loaded.inputs.items.append(read.item)

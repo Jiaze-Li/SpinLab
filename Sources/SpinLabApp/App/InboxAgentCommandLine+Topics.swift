@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show | clear | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] | publish --topic <id> | publish-scope show | clear | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -11,10 +11,11 @@ extension InboxAgentCommandLine {
     static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["list", "show", "save", "publish", "publish-scope"].contains(action) else {
+        guard ["list", "show", "save", "submit", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
+        if action == "submit" { return try submit(arguments: arguments, index: index, environment: environment) }
         let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic"]][action] ?? []
         let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
@@ -50,41 +51,41 @@ extension InboxAgentCommandLine {
             exitCode = result.exitCode
             data = try encoder.encode(result)
         default:
-            let draftURL = URL(fileURLWithPath: words["--draft"] ?? "")
-            let draft: ResearchDraft
-            do { draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: draftURL)) } catch {
-                throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(error.localizedDescription)")
-            }
-            // If this process acquires the writable lease, save directly. If another SpinLab holds it, hand off
-            // the prepared draft and figures to that app and wait in a bounded window.
-            let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
-            defer { environment.lease.release() }
-            let result: ResearchSaveResult
-            if leaseState == .writable {
-                result = try service.save(draft: draft, figuresFolder: figures)
-            } else if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
-                result = ResearchSaveResult(
-                    state: "readOnly",
-                    topicID: draft.topic.id,
-                    problems: ["\(blockReason). Nothing was written."]
-                )
-            } else {
-                let requestsDir = environment.topicSaveRequestsDirectory
-                    ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
-                result = try ResearchTopicSaveQueue.submitAndWait(
-                    draft: draft,
-                    figuresFolder: figures,
-                    libraryRoot: libraryRoot,
-                    requestsDirectory: requestsDir,
-                    timeout: environment.topicSaveWaitTimeout
-                )
-            }
+            let draft = try readDraft(words["--draft"] ?? "")
+            let result = try saveResearch(draft: draft, figures: figures, libraryRoot: libraryRoot, service: service, environment: environment)
             exitCode = ["saved", "alreadyStored"].contains(result.state) ? 0 : 3
             data = try encoder.encode(result)
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try data.write(to: output, options: .atomic)
         return (nil, exitCode)
+    }
+
+    static func readDraft(_ path: String) throws -> ResearchDraft {
+        do { return try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: URL(fileURLWithPath: path))) } catch {
+            throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(error.localizedDescription)")
+        }
+    }
+
+    /// The one save path of `topics save` and `topics submit`. If this process acquires the writable lease it saves
+    /// directly; if another SpinLab holds it, it hands the prepared draft and figures to that app and waits for its answer.
+    static func saveResearch(
+        draft: ResearchDraft, figures: URL?, libraryRoot: URL, service: ResearchTopicService, environment: Environment
+    ) throws -> ResearchSaveResult {
+        let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
+        defer { environment.lease.release() }
+        if leaseState == .writable {
+            return try service.save(draft: draft, figuresFolder: figures)
+        }
+        if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
+            return ResearchSaveResult(state: "readOnly", topicID: draft.topic.id, problems: ["\(blockReason). Nothing was written."])
+        }
+        let requestsDir = environment.topicSaveRequestsDirectory
+            ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
+        return try ResearchTopicSaveQueue.submitAndWait(
+            draft: draft, figuresFolder: figures, libraryRoot: libraryRoot, requestsDirectory: requestsDir,
+            timeout: environment.topicSaveWaitTimeout, processingLimit: environment.topicSaveProcessingLimit
+        )
     }
 
     /// The Library a topics command works on and its `--out` file, both checked against the isolated folders.
