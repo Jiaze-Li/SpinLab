@@ -51,7 +51,8 @@ extension XYCurvesPlotCodec {
             sampleUIDs: Array(Set(sampleUIDsByDataset.values)).sorted(), curves: curves, science: science,
             display: display, showPlotGrid: showPlotGrid, legendAnchor: legendAnchor,
             chartStyleOverrides: chartStyleOverrides, globalPlotDefaults: globalPlotDefaults,
-            curvesSHA256: AssetHashing.sha256Hex(blob), curvesByteLength: blob.count
+            curvesSHA256: AssetHashing.sha256Hex(blob), curvesByteLength: blob.count,
+            legendAutoPlaced: legendAnchor.isEmpty && display.legendPoint == nil
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -118,7 +119,7 @@ extension XYCurvesPlotCodec {
         let payloads = BuildAHEPlotPayloadUseCase().payloads(plan: plan, fieldUnit: fieldUnit, title: m.resolvedTitle)
         let tabs = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe, showPlotGrid: m.showPlotGrid)
         tabs.chartStyleOverrides = m.chartStyleOverrides
-        tabs.legendAnchor = m.legendAnchor
+        tabs.legendAnchor = m.redrawLegendAnchor
         tabs.restoreStates([AHEWorkbenchTab.ahe.rawValue: m.display], keepTitles: true) { AHEWorkbenchTab(rawValue: $0) }
         let input = tabs.buildPipelineInput(
             payload: payloads.displayPayload,

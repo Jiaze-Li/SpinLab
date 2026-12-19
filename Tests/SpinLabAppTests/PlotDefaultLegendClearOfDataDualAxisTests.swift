@@ -1,4 +1,5 @@
 import XCTest
+import CoreText
 @testable import SpinLabApp
 
 /// #663 on the dual-axis path (3ω temperature dependence): the same `PlotLegendPlacement` rule
@@ -99,5 +100,25 @@ final class PlotDefaultLegendClearOfDataDualAxisTests: XCTestCase {
         XCTAssertEqual(layout.axisLeftYMax, 1.0)
         XCTAssertEqual(layout.axisRightYMax, 1.0)
         XCTAssertEqual(covered(layout, p), 0)
+    }
+
+    // F-88598: the legend box is measured from the text the renderer draws ("E_AHE/E_3w" is plain
+    // text, not markup), so the label ends inside the box and the placement tests that very box.
+    func testLegendLabelsEndInsideTheBox() {
+        let curved = payload(
+            left: [s("E_AHE/E_3w", xs, xs.map { 0.2 + 0.8 * exp(-pow(($0 - 220) / 60, 2)) + 0.05 * sin($0 / 15) })],
+            right: [s("sigma_xx (S/m)", xs, xs.map { 9 - 6 * tanh(($0 - 120) / 70) + 0.3 * cos($0 / 11) })])
+        let layout = DualAxisPlotLayout.compute(payload: curved)
+        let box = layout.legendBoxRect!
+        let style = WorkbenchChartStyle()
+        for label in ["E_AHE/E_3w", "sigma_xx (S/m)"] {
+            let drawn = CTLineGetBoundsWithOptions(
+                DualAxisPlotLayout.legendLabelLine(label, size: style.legendFontSize, color: PlotTextPolicy.black, style: style), []
+            ).width
+            // hPad + symbol + gap before the label, hPad after it.
+            XCTAssertGreaterThanOrEqual(box.width, 8 + 22 + 6 + drawn + 8 - 0.01, label)
+        }
+        XCTAssertEqual(covered(layout, curved), 0)
+        XCTAssertTrue(layout.plotRect.insetBy(dx: -0.5, dy: -0.5).contains(box))
     }
 }

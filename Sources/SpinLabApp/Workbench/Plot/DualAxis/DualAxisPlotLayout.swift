@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Geometry type for the dual-axis render path (Plot System-owned).
@@ -365,6 +366,17 @@ struct DualAxisPlotLayout: Sendable {
         else                   { return String(format: "%.2g", value) }
     }
 
+    /// The line the legend draws for a label. The renderer draws this same line and the box is
+    /// measured from it, so the text always sits inside the box (only a "math:" label is markup here).
+    static func legendLabelLine(_ text: String, size: CGFloat, color: CGColor, style: WorkbenchChartStyle) -> CTLine {
+        if MathMarkupRenderer.isMathLabel(text) {
+            return MathMarkupRenderer.makeLine(
+                text: MathMarkupRenderer.extractMathMarkup(text), size: size, color: color, style: style
+            )
+        }
+        return style.makeTextLine(text, size: size, bold: false, color: color)
+    }
+
     private static func computeLegendGeometry(
         payload: DualAxisPlotPayload,
         plotRect: CGRect,
@@ -383,7 +395,9 @@ struct DualAxisPlotLayout: Sendable {
         let edgeInset = legendEdgeInset
 
         let maxLabelW = (payload.leftSeries + payload.rightSeries).map {
-            PlotTextMeasurer.measuredWidth($0.label, fontSize: style.legendFontSize, fontName: style.fontName)
+            max(0, CTLineGetBoundsWithOptions(
+                legendLabelLine($0.label, size: style.legendFontSize, color: PlotTextPolicy.black, style: style), []
+            ).width)
         }.max() ?? 60
 
         let boxW = hPad + symW + symGap + maxLabelW + hPad
