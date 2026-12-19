@@ -1,6 +1,6 @@
 # SpinLab Structure
 
-This page defines the layers SpinLab is split into from file to result, what each layer may and may not do, and the one contract every measurement type follows. Each of the other specs covers one layer or one part of a layer (section 4). Every rule should follow from these layers; if a rule does not follow from them, change this page first. Known places where code does not match yet are listed in section 5.
+This page defines the layers SpinLab is split into from file to result, what each layer may and may not do, and the one contract every measurement type follows. Each of the other specs covers one layer or one part of a layer (section 4). Every rule should follow from these layers; if a rule does not follow from them, change this page first. Known places where code does not match yet are listed in section 5; which caller gets new features is section 6.
 
 ## 1. Six Layers
 
@@ -12,7 +12,7 @@ Data moves in one direction only: the output of one layer is the input of the ne
 | L2 Confirm and archive | The user confirms the suggested values; store the Source; write the standard Dataset through the mapping | Raw table + user confirmation → Source, Dataset | Unconfirmed values never enter the Library; no scientific computation |
 | L3 Compute | One compute entry point per measurement type: fitting, extracting α/β/Hc, preparing the data for each plot | Dataset + explicit parameters → results + plot data | Never read page state, file paths or "last used" settings; never draw plots |
 | L4 Render | The shared rendering pipeline: draws plot data as images and PDF | Plot data + display settings → plot | Never change numbers; display settings only change how it looks |
-| L5 Callers | The Workbench page (later also automation and publishing) picks data, gives parameters and receives results | User action or preset → calls L3, L4 | Never computes on its own; never holds a second copy of a computation |
+| L5 Callers | The agent command line, automation, publishing and the Workbench page pick data, give parameters and receive results (which caller gets new features: section 6) | User action or preset → calls L3, L4 | Never computes on its own; never holds a second copy of a computation |
 | L6 Save | Saves Plots and Sample Results into the Library; publishes to the Web Library | Plots and results → Library records | A result counts as the current value only after the user confirms it; each kind of thing has exactly one save entry point |
 
 UI → State → Logic → Storage in the code is how each layer is written internally (see [architecture/INDEX.md](../docs/architecture/INDEX.md)). L3 computation lives in `Workbench/Workflows/<Type>/Logic/`; the L5 page is the `UI/` and `State/` of the same folder.
@@ -39,7 +39,7 @@ Use this table when adding a measurement type or checking an existing one.
 | L2 | A mapping in the Rules Book: what each column means, its unit, and which meanings are needed for analysis |
 | L3 | One compute entry point `<Type>PlotComputation`: Dataset and explicit parameters in, results and the data for each plot out; AFM is the reference |
 | L4 | Uses the shared rendering pipeline, with no drawing code of its own |
-| L5 | The Workbench page only calls the compute entry point; a comparison test proves the page result equals a direct call to the compute entry point |
+| L5 | Every caller only calls the compute entry point; for each caller, a comparison test proves its result equals a direct call to the compute entry point. A new type is reached through the agent command line (section 6); it needs no Workbench page |
 | L6 | Saves Plots and Sample Results through the Library's save entry point |
 
 ## 4. Which Layer Each Spec Covers
@@ -59,3 +59,12 @@ L3 has no spec of its own; its contract is section 3 of this page, with `AFMPlot
 ## 5. Known Mismatches
 
 Every measurement type (AFM, 3ω, AHE, IV, RT, XY rotation, RSM) has its compute entry point `<Type>PlotComputation` in `Logic/`, with a comparison test. No known mismatches remain (the last one, the 3ω RAHE tab building its plot data in State, was moved to `ThreeOmegaPlotComputation` in #630).
+
+## 6. Which Caller Gets New Features
+
+SpinLab is used mainly through AI agents: the researcher asks an agent a research question, the agent calls SpinLab, and the researcher judges and confirms ([Scientific Operations](../docs/SCIENCE_OPERATIONS.md)). Jack chose this split for the L5 callers:
+
+- **New analysis goes to the agent command line** (`SpinLab --inbox-agent`, [Agent command line](../docs/architecture/inbox/AGENT_CLI.md)): a new analysis, plot, export or result is added as a command that calls the same L3, L4 and L6 entry points, not as a new Workbench control.
+- **The desktop app keeps its current screens as a fallback.** Nothing is removed or dismantled: Inbox, Rules, Library, Workbench and Publish keep working as they do. Its active roles are taking files in (Inbox), confirming and adopting results, and manual checks. The Workbench's existing analysis stays usable when the researcher wants to work a plot by hand, but gets no new features; fixes that keep it working are still made.
+- **Both callers stay equal** (section 2): the agent command line and the Workbench call the same entry points, so a plot made either way has the same numbers.
+

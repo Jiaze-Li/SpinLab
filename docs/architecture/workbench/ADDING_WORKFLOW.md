@@ -7,6 +7,10 @@ meets the per-type contract in [specs/02_STRUCTURE.md](../../../specs/02_STRUCTU
 and ownership: [specs/06](../../../specs/06_WORKBENCH_CONTROLS_UI.md) only — where this doc
 disagrees, specs/06 wins.
 
+New analysis features go to the agent command line, not the Workbench
+([specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §6). Use this guide to keep an
+existing workflow working, or when Jack asks for a Workbench workflow.
+
 ## Model
 
 A workflow is a new Workflow Assembly wired into a fixed set of registration surfaces.
