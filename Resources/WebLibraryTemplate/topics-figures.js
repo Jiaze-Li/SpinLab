@@ -122,7 +122,7 @@
         const cond = fs[0]?.conditions;
         const also = counts[scope.key(r)] > 1 ? ` <span class="rs-muted">· ${counts[scope.key(r)]} updates</span>` : "";
         return `<tr class="rs-cov-${esc(r.state)}"><td data-label="Sample">${esc(sampleName(r.sampleUID))}${also}</td><td data-label="T">${esc(R.num(r.temperatureK, "K"))}</td>
-          <td data-label="Harmonic">${esc(r.harmonic ?? "?")}ω</td><td data-label="Device">${esc(r.device ?? "?")} vs ${esc(r.referenceDevice ?? "?")}</td>
+          <td data-label="Harmonic">${esc(r.harmonic ?? "?")}ω</td><td data-label="Device">${r.device && r.device === r.referenceDevice ? `${esc(r.device)} alone` : `${esc(r.device ?? "?")} vs ${esc(r.referenceDevice ?? "?")}`}</td>
           ${topicMode ? `<td data-label="Update">${updLink(r._u)}</td>` : ""}
           <td data-label="Result">${R.chip(r.state === "drawn" ? "supported" : r.state === "fitFailure" || r.state === "notComparable" || r.state === "ambiguous" ? "uncertain" : "conflicting", R.COVERAGE[r.state] || r.state)}${r.reason ? `<div class="rs-reason">${esc(r.reason)}</div>` : ""}${topicMode && cond ? `<div class="rs-reason">${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))}</div>` : ""}</td>
           <td data-label="Figures">${chips || `<span class="rs-muted">none</span>`}</td></tr>`;

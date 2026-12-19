@@ -16,7 +16,8 @@ extension ThreeOmegaStandardFigureSet {
     ) -> LoopFigures {
         var made = LoopFigures()
         let refSweeps = group.filter { $0.device == reference }.sorted { $0.datasetID < $1.datasetID }
-        let otherSweeps = group.filter { $0.device == device }.sorted { $0.datasetID < $1.datasetID }
+        // A Sample with only a 0° device is drawn alone: its device is the reference and nothing is compared with it.
+        let otherSweeps = device == reference ? [] : group.filter { $0.device == device }.sorted { $0.datasetID < $1.datasetID }
         let all = refSweeps + otherSweeps
         let temperature = (mean(all.map(\.temperatureK)) * 1000).rounded() / 1000
         let current = mean(all.map { abs($0.currentRmsA) })
@@ -48,7 +49,7 @@ extension ThreeOmegaStandardFigureSet {
                 data: C.FigureData(
                     figureID: id, kind: "loopOverlay", view: view.rawValue,
                     units: ["field": "T", "signal": "ohm", "temperature": "K"], curves: drawn.curves,
-                    sweeps: all.map(sweepFacts), absent: absentNotes(all), notes: all.flatMap(\.warnings).uniqued()
+                    sweeps: all.map(sweepFacts), absent: absentNotes(all), notes: (drawn.notes + all.flatMap(\.warnings)).uniqued()
                 ),
                 fieldRange: facts.fieldRange
             ))
@@ -66,17 +67,22 @@ extension ThreeOmegaStandardFigureSet {
 
     private static func payload(
         view: View, reference: [Sweep], other: [Sweep], harmonic: Int, temperature: Double, facts: SampleFacts
-    ) -> (payload: WorkbenchPlotPayload, curves: [C.Curve]) {
+    ) -> (payload: WorkbenchPlotPayload, curves: [C.Curve], notes: [String]) {
         let fieldUnit = facts.fieldUnit
+        let shifts = view == .raw ? rawShifts(reference + other) : [:]
         let renderer = ThreeOmegaPlotRenderer()
         var series: [WorkbenchPlotSeries] = []
         var curves: [C.Curve] = []
         func shown(_ field: [Double]) -> [Double] { WorkbenchDisplayUnitSettings.convert(field, for: .externalMagneticField, to: fieldUnit) }
         func add(_ sweeps: [Sweep]) {
             for (number, sweep) in sweeps.enumerated() {
+                let shift = shifts[sweep.device] ?? 0
                 let name = deviceLabel(sweep.device) + (sweeps.count > 1 ? " #\(number + 1)" : "")
+                let legendName = shifts[sweep.device] == nil ? name : "\(name), shifted by \(shiftText(shift))"
                 let slot = facts.colorSlot(sweep.device)
                 let y = view == .raw ? sweep.raw : sweep.processed
+                // The picture may carry a shift (`rawShifts`); the curve values below are exactly as recorded.
+                let drawnY = y.map { $0 + shift }
                 let (up, down) = branches(field: sweep.field)
                 for (direction, runs) in [("up", up), ("down", down)] {
                     guard !runs.isEmpty else { continue }
@@ -84,14 +90,14 @@ extension ThreeOmegaStandardFigureSet {
                     for (index, run) in runs.enumerated() {
                         if index > 0 { x.append(.nan); v.append(.nan) }
                         x += run.map { sweep.field[$0] }
-                        v += run.map { y[$0] }
+                        v += run.map { drawnY[$0] }
                         curves.append(C.Curve(
                             role: "sweep", label: "\(name) \(direction)", device: sweep.device, datasetID: sweep.datasetID,
                             revision: sweep.revision, branch: direction, run: index, x: run.map { sweep.field[$0] }, y: run.map { y[$0] }
                         ))
                     }
                     series.append(WorkbenchPlotSeries(
-                        label: "\(name) \(direction)", x: shown(x), y: v, sourceRef: sweep.datasetID, renderModeLocked: true,
+                        label: "\(legendName) \(direction)", x: shown(x), y: v, sourceRef: sweep.datasetID, renderModeLocked: true,
                         lineWidth: repeatLineWidth(number: number, of: sweeps.count),
                         metadata: renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: "\(sweep.datasetID)|\(direction)"),
                         colorSlot: slot, dashed: direction == "down"
@@ -122,7 +128,8 @@ extension ThreeOmegaStandardFigureSet {
         add(reference)
         add(other)
         let yQuantity: WorkbenchPhysicalQuantity = harmonic == 1 ? .resistance1omega : .resistance3omega
-        let compared = "\(deviceLabel(reference.first?.device ?? "")) and \(deviceLabel(other.first?.device ?? ""))"
+        let compared = other.isEmpty ? deviceLabel(reference.first?.device ?? "")
+            : "\(deviceLabel(reference.first?.device ?? "")) and \(deviceLabel(other.first?.device ?? ""))"
         let title = "R(\(harmonic)ω), \(compared), \(temperatureText(temperature)), \(view.rawValue)"
         let payload = WorkbenchPlotPayload(
             workflowID: WorkflowKey.threeOmega.rawValue, workflowDisplayName: "3w", title: title,
@@ -134,21 +141,47 @@ extension ThreeOmegaStandardFigureSet {
             // The labels are the figure's own; the legend resolver must not rename them.
             legendDimension: "Device and field direction"
         )
-        return (payload, curves)
+        let notes = shifts.keys.sorted().map {
+            "Raw view: \(deviceLabel($0)) is drawn shifted by \(shiftText(shifts[$0] ?? 0)) so that the loops can be told apart; the curve values in this file are as recorded."
+        }
+        return (payload, curves, notes)
     }
+
+    /// A raw overlay whose devices carry different constant offsets shows flat lines. Only then (the tallest loop fills
+    /// less than 15% of the plot height) each device is shifted by one constant, so that its loops, up and down and every
+    /// repeat, keep their place relative to one another and the loops are centred on zero. Returns the shift per device,
+    /// empty when the picture reads as recorded.
+    static func rawShifts(_ sweeps: [Sweep]) -> [String: Double] {
+        var range: [String: (low: Double, high: Double)] = [:]
+        for sweep in sweeps {
+            let finite = sweep.raw.filter(\.isFinite)
+            guard let low = finite.min(), let high = finite.max() else { continue }
+            let known = range[sweep.device]
+            range[sweep.device] = (min(known?.low ?? low, low), max(known?.high ?? high, high))
+        }
+        guard range.count > 1, let low = range.values.map(\.low).min(), let high = range.values.map(\.high).max(), high > low else { return [:] }
+        let tallest = range.values.map { $0.high - $0.low }.max() ?? 0
+        guard tallest < 0.15 * (high - low) else { return [:] }
+        return range.mapValues { -($0.low + $0.high) / 2 }
+    }
+
+    static func shiftText(_ ohm: Double) -> String { String(format: "%+.3g Ω", ohm) }
 
     private static func caption(figure: C.Figure, reference: [Sweep], other: [Sweep], facts: SampleFacts) -> String {
         let count: ([Sweep]) -> String = { sweeps in
             "\(deviceLabel(sweeps.first?.device ?? "")): \(sweeps.count) sweep\(sweeps.count == 1 ? "" : "s")"
         }
+        let shifts = figure.view == "raw" ? rawShifts(reference + other) : [:]
         let shows: String
         switch figure.view {
-        case "raw": shows = "as recorded"
+        case "raw": shows = shifts.isEmpty ? "as recorded" : "as recorded, each device shifted by one constant (" + shifts.keys.sorted().map { "\(deviceLabel($0)) by \(shiftText(shifts[$0] ?? 0))" }.joined(separator: ", ") + ") because their offsets differ"
         case "processed": shows = "centred, linear background removed"
         default: shows = "processed, with the high-field extrapolation lines (HFE) that give R_AHE"
         }
-        var text = "\(facts.sample.name): R(\(figure.harmonic)ω) of \(deviceLabel(figure.referenceDevice ?? "")) and \(deviceLabel(figure.device ?? "")) at "
-            + "\(temperatureText(figure.temperatureK ?? 0)), \(shows). Solid: field up, dashed: field down. \(count(reference)), \(count(other))."
+        let who = other.isEmpty ? "\(deviceLabel(figure.referenceDevice ?? "")) alone"
+            : "\(deviceLabel(figure.referenceDevice ?? "")) and \(deviceLabel(figure.device ?? ""))"
+        var text = "\(facts.sample.name): R(\(figure.harmonic)ω) of \(who) at "
+            + "\(temperatureText(figure.temperatureK ?? 0)), \(shows). Solid: field up, dashed: field down. \(other.isEmpty ? count(reference) : "\(count(reference)), \(count(other))")."
         if let current = figure.conditions.currentRmsA { text += String(format: " I = %.4g mA rms", current * 1000) }
         if let f = figure.conditions.frequencyHz { text += String(format: ", f = %.4g Hz", f) }
         return text + "."

@@ -1,0 +1,188 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
+
+/// #666 part G: `topics submit`, the one entry from a draft and a Dataset selection to a saved (and, when authorized,
+/// published) update. Synthetic data only; the scripted run with the real binary is `scripts/research_e2e.py`.
+@Suite("Research topics: one entry", .rulesGlobalState)
+struct ResearchTopicSubmitTests {
+    typealias R = P5bThreeOmegaStandardReadTests
+    typealias T = ThreeOmegaReadOnlyAnalysisTests
+
+    struct World {
+        let e: P2a.Env
+        let scratch: URL
+        let reference: String
+        let device: String
+        let lease: LibraryWriteLease
+
+        static func make() throws -> World {
+            let e = try R.env()
+            let a = try T().add(e, device: "0deg", csv: T.csv())
+            let b = try T().add(e, device: "30deg", csv: T.csv())
+            let scratch = FileManager.default.temporaryDirectory.appending(path: "SpinLab_submit_\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            let lease = LibraryWriteLease(lockDirectory: scratch.appending(path: "lease", directoryHint: .isDirectory))
+            return World(e: e, scratch: scratch, reference: a.dataset, device: b.dataset, lease: lease)
+        }
+
+        func cleanup() { lease.release(); try? FileManager.default.removeItem(at: scratch); R.P.cleanup(e) }
+
+        /// A draft with one claim and one 30° evidence item that names no figure.
+        func draft(topic: ResearchDraft.Target? = nil, evidenceFigures: [String] = [], withEvidence: Bool = true) -> ResearchDraft {
+            let evidence = ResearchEvidence(
+                id: "e1", sampleUID: e.s.uidA, sample: nil, device: "30deg", harmonic: 3, temperatureK: 30, currentRmsA: 0.002, frequencyHz: nil,
+                datasets: [.init(id: device, revision: 1)], quantity: "R_AHE", method: "HFE", value: 0.002, unit: "Ω", figures: evidenceFigures
+            )
+            return ResearchDraft(
+                topic: topic ?? .init(id: nil, title: "Submit example", question: "Does the 30° device give 2 mΩ?"),
+                kind: .newMeasurement, title: "First look", summary: "The 30° device gives 2 mΩ.", author: .init(kind: "agent", name: "submit-test"),
+                claims: [.init(id: "c1", text: "R_AHE(3ω) of the 30° device is 2 mΩ.", state: withEvidence ? .supported : .uncertain, change: .new,
+                               limits: ["one Sample"], evidence: withEvidence ? ["e1"] : [])],
+                synthesis: .init(known: withEvidence ? [.init(updateID: nil, claimID: "c1")] : [], uncertain: withEvidence ? [] : [.init(updateID: nil, claimID: "c1")]),
+                evidence: withEvidence ? [evidence] : []
+            )
+        }
+
+        func run(_ words: [String], publishDirectory: URL? = nil) throws -> (output: String?, exitCode: Int32) {
+            var environment = InboxAgentCommandLine.Environment()
+            environment.configureRules = { "seeded" }
+            environment.isolation = nil
+            environment.lease = lease
+            environment.topicSaveRequestsDirectory = scratch.appending(path: "requests", directoryHint: .isDirectory)
+            environment.topicSaveWaitTimeout = 0.2
+            environment.researchPublishDirectory = publishDirectory ?? scratch.appending(path: "publish", directoryHint: .isDirectory)
+            return try InboxAgentCommandLine.run(
+                command: "topics", arguments: ["SpinLab", "--inbox-agent", "topics", "submit"] + words + ["--library", e.root.path], environment: environment
+            )
+        }
+
+        func write(_ draft: ResearchDraft, name: String = "draft.json") throws -> URL {
+            let url = scratch.appending(path: name)
+            try ResearchTopicStore.makeEncoder().encode(draft).write(to: url)
+            return url
+        }
+    }
+
+    static func decode(_ out: (output: String?, exitCode: Int32)) throws -> ResearchSubmitResult {
+        try JSONDecoder().decode(ResearchSubmitResult.self, from: Data(try #require(out.output).utf8))
+    }
+
+    @Test("Figures, coverage and save in one command; without an authorization it stays local with the reason; again it adds nothing")
+    func submitSavesAndStaysLocal() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let draft = try w.write(w.draft())
+        let before = try T().snapshot(w.e.root).filter { !$0.key.contains("/records/research/") }
+
+        let first = try w.run(["--draft", draft.path, "--sample", w.e.s.uidA])
+        let result = try Self.decode(first)
+        #expect(first.exitCode == 0 && result.state == "localOnly" && result.step == "done", "\(result)")
+        #expect(result.reason?.contains("No publish authorization") == true && result.topicLink == nil)
+        #expect(result.save?.state == "saved" && result.save?.writer == "command" && result.save?.topicCreated == true)
+        #expect(result.inputs?.selected == 2 && result.inputs?.analyzed == 2 && result.inputs?.notAnalyzed.isEmpty == true)
+        let coverage = try #require(result.coverage)
+        #expect(coverage.total == 3 && coverage.byState["drawn"] == 3 && coverage.notDrawn.isEmpty)
+        #expect((result.figures?.images ?? 0) > 0 && result.figures?.state == "done")
+
+        // The update is what SpinLab drew: figures and coverage are in it, and the evidence got its figures.
+        let topicID = try #require(result.topicID), updateID = try #require(result.updateID)
+        let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(topicID)/updates/\(updateID)/update.json")))
+        #expect(stored.figures.count == result.figures?.images && stored.coverage.count == 3)
+        #expect(stored.evidence[0].figures.count == 3, "raw, processed and fit of 3ω at 30 K, 30°: \(stored.evidence[0].figures)")
+        #expect(stored.samples.first?.webSampleID == w.e.s.sampleA.id)
+
+        // The same command again: the stored update, no second one.
+        let again = try Self.decode(try w.run(["--draft", draft.path, "--sample", w.e.s.uidA]))
+        #expect(again.save?.state == "alreadyStored" && again.updateID == updateID && again.save?.filesWritten == 0)
+
+        // Nothing but research records was written.
+        #expect(try T().snapshot(w.e.root).filter { !$0.key.contains("/records/research/") } == before)
+    }
+
+    @Test("Without a selection the update is judgement only: no figures, no analysis")
+    func judgementOnly() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let out = try w.run(["--draft", try w.write(w.draft(withEvidence: false)).path])
+        let result = try Self.decode(out)
+        #expect(out.exitCode == 0 && result.state == "localOnly" && result.figures == nil && result.coverage == nil && result.inputs == nil)
+        let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")))
+        #expect(stored.figures.isEmpty && stored.coverage.isEmpty)
+    }
+
+    @Test("A refused draft names the step, keeps nothing and exits 3; a selection of nothing readable is not guessed")
+    func refusedDraftAndBadWords() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        var bad = w.draft()
+        bad.evidence[0].datasets[0].revision = 9
+        let out = try w.run(["--draft", try w.write(bad).path, "--sample", w.e.s.uidA])
+        let result = try Self.decode(out)
+        #expect(out.exitCode == 3 && result.state == "notSaved" && result.step == "save" && result.save?.state == "refused" && result.reason?.isEmpty == false)
+        #expect(!FileManager.default.fileExists(atPath: w.e.root.appending(path: "records/research").path)
+                || ((try? FileManager.default.contentsOfDirectory(atPath: w.e.root.appending(path: "records/research").path)) ?? []).isEmpty)
+        #expect(throws: AppError.self) { _ = try w.run([]) }
+        #expect(throws: AppError.self) { _ = try w.run(["--draft", "x.json", "--bogus", "1"]) }
+        #expect(throws: AppError.self) { _ = try w.run(["--draft", "x.json", "--views", "sideways"]) }
+    }
+
+    @Test("Evidence that names no figure gets the loop figures of its Sample, harmonic, temperature and device; named figures are kept")
+    func attachesFigures() {
+        func figure(_ id: String, kind: ResearchFigureKind = .loopOverlay, harmonic: Int = 3, temperature: Double? = 30, device: String? = "30deg", sample: String = "s1") -> ResearchFigure {
+            .init(id: id, kind: kind, view: .raw, sampleUID: sample, harmonic: harmonic, temperatureK: temperature, device: device, image: "a.png", data: "a.json")
+        }
+        func evidence(figures: [String] = [], device: String? = "30deg", temperature: Double? = 30) -> ResearchEvidence {
+            .init(id: "e", sampleUID: "s1", sample: nil, device: device, harmonic: 3, temperatureK: temperature, currentRmsA: nil, frequencyHz: nil,
+                  datasets: [], figures: figures)
+        }
+        let figures = [figure("a"), figure("b", harmonic: 2), figure("c", temperature: 70), figure("d", device: "60deg"), figure("e", sample: "s2"),
+                       figure("f", kind: .raheVsT, temperature: nil), figure("g", temperature: 30.1)]
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence()], from: figures)[0].figures == ["a", "g"])
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(figures: ["c"])], from: figures)[0].figures == ["c"])
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(device: nil)], from: figures)[0].figures.isEmpty, "nothing is guessed without a device")
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(temperature: nil)], from: figures)[0].figures.isEmpty)
+    }
+
+    @Test("A hand-written draft may leave out a list it has nothing for")
+    func leanDraft() throws {
+        let json = """
+        {"schema":"spinlab.research-draft/v1","topic":{"title":"T","question":"Q?"},"kind":"newMeasurement","title":"t","summary":"s",
+         "author":{"kind":"agent","name":"a"},
+         "claims":[{"id":"c1","text":"x","state":"uncertain","change":"new","limits":["none yet"]}],
+         "synthesis":{"uncertain":[{"claimID":"c1"}]},
+         "evidence":[{"id":"e1","sampleUID":"s","datasets":[{"id":"d","revision":1}]}]}
+        """
+        let draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(json.utf8))
+        #expect(draft.claims[0].against.isEmpty && draft.claims[0].evidence.isEmpty && draft.synthesis.known.isEmpty && draft.synthesis.next.isEmpty)
+        #expect(draft.evidence[0].figures.isEmpty && draft.evidence[0].parameters.isEmpty && draft.evidence[0].value == nil)
+        // What is stored always has every field.
+        let stored = String(decoding: try ResearchTopicStore.makeEncoder().encode(draft.claims[0]), as: UTF8.self)
+        #expect(stored.contains("\"against\"") && stored.contains("\"counterEvidence\""))
+    }
+
+    @Test("A folder under /private/var and a file not yet written in it are inside; links and neighbours are not")
+    func insideUnderThePrivateAlias() throws {
+        let fm = FileManager.default
+        let folder = URL(fileURLWithPath: "/private" + fm.temporaryDirectory.path, isDirectory: true)
+            .appending(path: "SpinLab_inside_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        #expect(ResearchTopicStore.isInside(folder.appending(path: "figures/a.json"), of: folder))
+        #expect(!ResearchTopicStore.isInside(folder.appending(path: "../a.json"), of: folder))
+        #expect(!ResearchTopicStore.isInside(URL(fileURLWithPath: folder.path + "-next/a.json"), of: folder))
+        let outside = fm.temporaryDirectory.appending(path: "SpinLab_outside_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: outside) }
+        try Data("x".utf8).write(to: outside.appending(path: "secret.json"))
+        try fm.createSymbolicLink(at: folder.appending(path: "link.json"), withDestinationURL: outside.appending(path: "secret.json"))
+        #expect(!ResearchTopicStore.isInside(folder.appending(path: "link.json"), of: folder), "a link out of the folder is not inside it")
+    }
+
+    @Test("The result's exit code: finished as authorized is 0, unfinished but saved is 1, nothing saved is 3")
+    func exitCodes() {
+        func code(_ state: String) -> Int32 { ResearchSubmitResult(state: state, step: "x").exitCode }
+        #expect(code("pageVerified") == 0 && code("localOnly") == 0)
+        #expect(code("pushed") == 1 && code("savedLocally") == 1)
+        #expect(code("notSaved") == 3)
+    }
+}

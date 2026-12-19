@@ -13,6 +13,55 @@ struct ResearchTopicSaveQueueTests {
         return url
     }
 
+    @Test("Once the app has claimed a request the command waits for its answer past the claim timeout; the app looks about once a second")
+    func claimedRequestIsWaitedFor() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let requestsDir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: requestsDir) }
+        #expect(ResearchTopicSaveQueue.appPollInterval == .seconds(1))
+        #expect(ResearchTopicSaveQueue.staleMaxAge > ResearchTopicSaveQueue.defaultProcessingLimit)
+
+        // A slow "app": it claims (processing-…) within the claim timeout and answers only after that timeout is over.
+        let appTask = Task.detached {
+            let fm = FileManager.default
+            while !Task.isCancelled {
+                if let name = (try? fm.contentsOfDirectory(atPath: requestsDir.path))?.first(where: { $0.hasPrefix("pending-") }) {
+                    let id = String(name.dropFirst("pending-".count))
+                    try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(id)"))
+                    try? await Task.sleep(for: .milliseconds(2400))
+                    let answer = ResearchSaveResult(state: "saved", topicID: "top_x", updateID: "upd_x", writer: "app")
+                    try? ResearchTopicStore.makeEncoder().encode(answer).write(to: requestsDir.appending(path: "done-\(id).json"))
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        defer { appTask.cancel() }
+        let result = try ResearchTopicSaveQueue.submitAndWait(
+            draft: f.week1(), figuresFolder: nil, libraryRoot: f.root, requestsDirectory: requestsDir,
+            timeout: 2, processingLimit: 20, pollInterval: 0.02
+        )
+        #expect(result.state == "saved" && result.writer == "app", "\(result)")
+        // The app answers 2.4 s after the claim, past the 2 s claim timeout: a saved result is the proof that the command kept waiting.
+
+        // A claimed request that never answers ends as noAnswer that says it was claimed, not as a withdrawn one.
+        let stuck = Task.detached {
+            let fm = FileManager.default
+            while !Task.isCancelled {
+                if let name = (try? fm.contentsOfDirectory(atPath: requestsDir.path))?.first(where: { $0.hasPrefix("pending-") }) {
+                    try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(name.dropFirst("pending-".count))"))
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        defer { stuck.cancel() }
+        let unanswered = try ResearchTopicSaveQueue.submitAndWait(
+            draft: f.week1(), figuresFolder: nil, libraryRoot: f.root, requestsDirectory: requestsDir,
+            timeout: 2, processingLimit: 0.5, pollInterval: 0.02
+        )
+        #expect(unanswered.state == "noAnswer" && unanswered.problems.joined().contains("claimed"), "\(unanswered)")
+    }
+
     @Test("Open app saves handed-over draft and figures, repeats as alreadyStored, and cleans up queue files")
     func handoffSavedRefusedAndRepeated() throws {
         let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }

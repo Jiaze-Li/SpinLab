@@ -112,8 +112,20 @@ struct ResearchTopicStore {
     }
 
     static func isInside(_ url: URL, of folder: URL) -> Bool {
-        let path = url.standardizedFileURL.path
-        return path.hasPrefix(folder.standardizedFileURL.path + "/") && !url.pathComponents.contains("..")
+        !url.pathComponents.contains("..") && canonicalPath(url).hasPrefix(canonicalPath(folder) + "/")
+    }
+
+    /// The path with links resolved through the part that exists. Foundation drops a `/private` prefix from a path that
+    /// exists but keeps it on one that does not yet (a file about to be written), so a folder under `/private/var` and a
+    /// file in it would otherwise never compare as inside.
+    private static func canonicalPath(_ url: URL, fileManager: FileManager = .default) -> String {
+        var existing = url.standardizedFileURL
+        var tail: [String] = []
+        while !fileManager.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+            tail.insert(existing.lastPathComponent, at: 0)
+            existing = existing.deletingLastPathComponent()
+        }
+        return tail.reduce(existing.resolvingSymlinksInPath()) { $0.appending(path: $1) }.path
     }
 
     // MARK: Write (the caller holds the Library's write lease)

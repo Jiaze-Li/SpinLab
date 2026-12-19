@@ -28,9 +28,17 @@ struct ResearchSaveRequest: Codable, Equatable, Sendable {
 /// everything from the handed-over files through `ResearchTopicService.save`.
 enum ResearchTopicSaveQueue {
     static let folderName = "research-save-requests"
-    static let defaultTimeout: TimeInterval = 10.0
+    /// How long a command waits for the open app to claim its request. The app looks about once a second, so this
+    /// covers many looks.
+    static let defaultTimeout: TimeInterval = 15.0
+    /// Once the app has claimed the request the command waits for the answer this long: a full standard figure set
+    /// is validated and written by the app, which can take minutes.
+    static let defaultProcessingLimit: TimeInterval = 600.0
     static let defaultPollInterval: TimeInterval = 0.05
-    static let staleMaxAge: TimeInterval = 300.0
+    /// How often the open app looks for requests.
+    static let appPollInterval: Duration = .seconds(1)
+    /// Longer than the processing limit, so a request that is still being written is never cleaned up.
+    static let staleMaxAge: TimeInterval = 1800.0
 
     static func defaultRequestsDirectory(
         isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
@@ -50,6 +58,7 @@ enum ResearchTopicSaveQueue {
         libraryRoot: URL,
         requestsDirectory: URL,
         timeout: TimeInterval = defaultTimeout,
+        processingLimit: TimeInterval = defaultProcessingLimit,
         pollInterval: TimeInterval = defaultPollInterval,
         fileManager: FileManager = .default
     ) throws -> ResearchSaveResult {
@@ -87,47 +96,48 @@ enum ResearchTopicSaveQueue {
             throw error
         }
 
-        let deadline = Date().addingTimeInterval(max(0.05, timeout))
+        // Until the app claims the request the wait is `timeout`; once it has (`processing-<id>` exists) the command
+        // waits for the answer up to `processingLimit`, and never withdraws a request the app is writing.
+        var deadline = Date().addingTimeInterval(max(0.05, timeout))
+        var claimed = false
         while Date() < deadline {
-            if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
-                return result
+            if let result = takeDoneResult(at: doneURL, fileManager: fileManager) { return result }
+            if !claimed, fileManager.fileExists(atPath: processingURL.path) {
+                claimed = true
+                deadline = Date().addingTimeInterval(max(0.05, processingLimit))
             }
             Thread.sleep(forTimeInterval: pollInterval)
         }
 
-        // Timed out: try to withdraw the pending folder atomically before giving up.
-        do {
-            try fileManager.moveItem(at: pendingURL, to: withdrawnURL)
-            removeBestEffort(withdrawnURL, context: "withdrawn request folder", fileManager: fileManager)
-            return ResearchSaveResult(
-                state: "noAnswer",
-                topicID: draft.topic.id,
-                problems: ["SpinLab has this Library open but did not answer within \(Int(max(1, timeout.rounded())))s. Nothing was written."]
-            )
-        } catch {
-            AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
-                "requestID": requestID,
-                "reason": error.localizedDescription
-            ])
-            // Rename failed: the app claimed `pending-<id>` right at the deadline. Give it a brief grace window to finish writing `done-<id>.json`.
-            if fileManager.fileExists(atPath: processingURL.path) {
-                let graceDeadline = Date().addingTimeInterval(0.25)
+        if !claimed {
+            // Not claimed: withdraw the pending folder atomically before giving up.
+            do {
+                try fileManager.moveItem(at: pendingURL, to: withdrawnURL)
+                removeBestEffort(withdrawnURL, context: "withdrawn request folder", fileManager: fileManager)
+                return ResearchSaveResult(
+                    state: "noAnswer",
+                    topicID: draft.topic.id,
+                    problems: ["SpinLab has this Library open but did not pick up the request within \(Int(max(1, timeout.rounded())))s. Nothing was written."]
+                )
+            } catch {
+                AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
+                    "requestID": requestID,
+                    "reason": error.localizedDescription
+                ])
+                // Claimed right at the deadline: wait for its answer like any claimed request.
+                let graceDeadline = Date().addingTimeInterval(max(0.05, processingLimit))
                 while Date() < graceDeadline {
-                    if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
-                        return result
-                    }
-                    Thread.sleep(forTimeInterval: min(0.02, pollInterval))
+                    if let result = takeDoneResult(at: doneURL, fileManager: fileManager) { return result }
+                    Thread.sleep(forTimeInterval: pollInterval)
                 }
             }
-            if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
-                return result
-            }
-            return ResearchSaveResult(
-                state: "noAnswer",
-                topicID: draft.topic.id,
-                problems: ["SpinLab claimed the save request but did not finish before the timeout. Repeat the command to check or finish."]
-            )
         }
+        if let result = takeDoneResult(at: doneURL, fileManager: fileManager) { return result }
+        return ResearchSaveResult(
+            state: "noAnswer",
+            topicID: draft.topic.id,
+            problems: ["SpinLab claimed the save request but did not finish within \(Int(max(1, processingLimit.rounded())))s. Repeat the command to check or finish: the same content is never stored twice."]
+        )
     }
 
     private static func takeDoneResult(at doneURL: URL, fileManager: FileManager) -> ResearchSaveResult? {
@@ -265,7 +275,7 @@ enum ResearchTopicSaveQueue {
     static func runLoop(
         requestsDirectory: URL = defaultRequestsDirectory(),
         lease: LibraryWriteLease = .shared,
-        pollInterval: Duration = .milliseconds(100)
+        pollInterval: Duration = appPollInterval
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
         while !Task.isCancelled {

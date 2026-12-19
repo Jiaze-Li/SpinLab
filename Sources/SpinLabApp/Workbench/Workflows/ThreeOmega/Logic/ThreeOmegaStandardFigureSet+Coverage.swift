@@ -88,7 +88,9 @@ extension ThreeOmegaStandardFigureSet {
         settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
     ) {
         let temperature = (mean(cluster.compactMap(\.temperatureK)) * 1000).rounded() / 1000
-        let devices: [String?] = facts.others + (cluster.contains { $0.device == nil } ? [nil] : [])
+        // A Sample with only a 0° device has nothing to compare: its own device gets the rows, so it is accounted for.
+        let alone: [String?] = facts.others.isEmpty ? [facts.reference].filter { $0 != nil } : []
+        let devices: [String?] = facts.others.map { Optional($0) } + alone + (cluster.contains { $0.device == nil } ? [nil] : [])
         for harmonic in standardHarmonics {
             for device in devices {
                 var row = C.CoverageRow(
@@ -142,6 +144,10 @@ extension ThreeOmegaStandardFigureSet {
         if facts.referenceIsAmbiguous {
             row.state = "ambiguous"
             row.reason = "more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); none is picked as the reference"
+            return
+        }
+        if let device, device == facts.reference {
+            judgeAlone(&row, device: device, cluster: cluster, facts: facts, views: views, settings: settings, into: &output)
             return
         }
         if device == nil {
@@ -214,6 +220,31 @@ extension ThreeOmegaStandardFigureSet {
             row.state = "drawn"
         }
         row.reason = notes.joined(separator: " | ")
+    }
+
+    /// The only device of a Sample is at 0°: draw its loops alone, in the same views, and say plainly that nothing was compared.
+    private static func judgeAlone(
+        _ row: inout C.CoverageRow, device: String, cluster: [DatasetRead], facts: SampleFacts, views: [View],
+        settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
+    ) {
+        let h = row.harmonic
+        let mine = cluster.filter { $0.device == device }
+        let sweeps = mine.compactMap { $0.outcome(h).sweep }
+        guard !sweeps.isEmpty else {
+            row.state = "missingHarmonic"
+            row.reason = "the 0° device (\(device)) records no \(h)ω at this temperature: " + missingWhy(mine, h)
+            return
+        }
+        let groups = ThreeOmegaSampleComparison.clusterByCondition(sweeps, settings: settings) {
+            .init(temperatureK: 0, currentA: $0.currentRmsA, frequencyHz: $0.frequencyHz, tieBreaker: $0.datasetID)
+        }
+        for group in groups {
+            let made = loopFigures(group: group, reference: device, device: device, harmonic: h, facts: facts, views: views, settings: settings)
+            output.figures += made.specs
+            row.figures += made.specs.map(\.figure.id)
+        }
+        row.state = "notComparable"
+        row.reason = "only the 0° device (\(device)) was measured; there is nothing to compare it with. Its loops are drawn alone."
     }
 
     private static func missingWhy(_ reads: [DatasetRead], _ harmonic: Int) -> String {

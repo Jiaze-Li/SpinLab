@@ -2939,7 +2939,8 @@
         "batch": "PN501",
         "name": "PN501 - STO(001)",
         "substrate": "STO(001)",
-        "uid": "smp_A"
+        "uid": "smp_A",
+        "webSampleID": "smp_A"
       }
     ],
     "schema": "spinlab.inbox-agent.analyze-figures/v1",

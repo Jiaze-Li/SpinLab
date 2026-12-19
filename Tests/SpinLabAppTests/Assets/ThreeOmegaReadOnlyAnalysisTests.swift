@@ -28,8 +28,10 @@ struct ThreeOmegaReadOnlyAnalysisTests {
     /// The shared synthetic CSV with its signal columns replaced by the hand-computed loops.
     static func csv(harmonics: [String] = ["1", "2", "3"], instruments: Set<String> = ["8", "9", "10"], salt: Int = 0,
                     extraColumn: String? = nil, temperature: String = "30", current: Double = 2.0, fields: [Double]? = nil,
-                    scale: Double = 1, slope: Double = 0, offset: Double = 0, hcOe2: Double = 2000) -> Data {
+                    scale: Double = 1, slope: Double = 0, offset: Double = 0, hcOe2: Double = 2000,
+                    hcOe: Double = 2000, hcDownFactor: Double = 1, noise: Double = 0) -> Data {
         let fields = fields ?? Self.fields
+        let turn = (fields.count - 1) / 2   // the sweep turns here: down to it, up after it (20 for the default 41 points)
         let lines = String(decoding: R.csv(fields, harmonics: harmonics, temperature: temperature, instruments: instruments), as: UTF8.self)
             .components(separatedBy: "\r\n").filter { !$0.isEmpty }
         let header = lines[0].components(separatedBy: ",")
@@ -39,10 +41,14 @@ struct ThreeOmegaReadOnlyAnalysisTests {
             let row = index - 1
             // `scale` stretches the loops, `slope` adds a linear background (a fraction of the loop's height at 1 T)
             // and `offset` a constant: a device that differs from the hand-computed one, with something to remove.
-            func shaped(_ high: Double, _ low: Double, hc: Double = 2000) -> Double {
+            // `hcOe` is the switching field of the up branch and `hcDownFactor` stretches it for the down branch (a loop
+            // whose branches are not mirror images); `noise` adds a repeatable ripple of that fraction of the loop height.
+            func shaped(_ high: Double, _ low: Double, hc: Double? = nil) -> Double {
                 let height = (high - low) * scale
-                let up = row <= 20 ? fields[row] > -hc : fields[row] > hc
-                return (up ? high : low) * scale + height * (slope * fields[row] / 10000 + offset)
+                let hc = hc ?? hcOe
+                let up = row <= turn ? fields[row] > -hc * hcDownFactor : fields[row] > hc
+                let ripple = noise * height * sin(Double(row * 7919 + salt * 131))
+                return (up ? high : low) * scale + height * (slope * fields[row] / 10000 + offset) + ripple
             }
             for (column, value) in [
                 ("6221_current_rms_ma", current), ("sr830_8_x_v", shaped(8e-3, -4e-3)),

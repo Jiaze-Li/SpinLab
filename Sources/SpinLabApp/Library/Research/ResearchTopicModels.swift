@@ -262,3 +262,50 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var written: [String] = []
     var problems: [String] = []
 }
+
+// MARK: - A draft may leave out what has a default
+
+/// An agent writes a draft by hand: a list it has nothing for is left out, not written as `[]`. Encoding is unchanged
+/// (every field is written), so a stored update always has them all.
+extension ResearchClaim {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id), text: try c.decode(String.self, forKey: .text),
+            state: try c.decode(ResearchClaimState.self, forKey: .state), change: try c.decode(ResearchClaimChange.self, forKey: .change),
+            against: try c.decodeIfPresent([ResearchClaimRef].self, forKey: .against) ?? [], scope: try c.decodeIfPresent(String.self, forKey: .scope),
+            limits: try c.decodeIfPresent([String].self, forKey: .limits) ?? [],
+            counterEvidence: try c.decodeIfPresent([String].self, forKey: .counterEvidence) ?? [],
+            evidence: try c.decodeIfPresent([String].self, forKey: .evidence) ?? []
+        )
+    }
+}
+
+extension ResearchSynthesis {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            known: try c.decodeIfPresent([ResearchClaimRef].self, forKey: .known) ?? [],
+            uncertain: try c.decodeIfPresent([ResearchClaimRef].self, forKey: .uncertain) ?? [],
+            conflicts: try c.decodeIfPresent([ResearchConflict].self, forKey: .conflicts) ?? [],
+            next: try c.decodeIfPresent([String].self, forKey: .next) ?? []
+        )
+    }
+}
+
+extension ResearchEvidence {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id), sampleUID: try c.decode(String.self, forKey: .sampleUID),
+            sample: try c.decodeIfPresent(String.self, forKey: .sample), device: try c.decodeIfPresent(String.self, forKey: .device),
+            harmonic: try c.decodeIfPresent(Int.self, forKey: .harmonic), temperatureK: try c.decodeIfPresent(Double.self, forKey: .temperatureK),
+            currentRmsA: try c.decodeIfPresent(Double.self, forKey: .currentRmsA), frequencyHz: try c.decodeIfPresent(Double.self, forKey: .frequencyHz),
+            datasets: try c.decode([ResearchDatasetRef].self, forKey: .datasets), quantity: try c.decodeIfPresent(String.self, forKey: .quantity),
+            method: try c.decodeIfPresent(String.self, forKey: .method), value: try c.decodeIfPresent(Double.self, forKey: .value),
+            unit: try c.decodeIfPresent(String.self, forKey: .unit),
+            parameters: try c.decodeIfPresent([String: String].self, forKey: .parameters) ?? [:],
+            figures: try c.decodeIfPresent([String].self, forKey: .figures) ?? []
+        )
+    }
+}

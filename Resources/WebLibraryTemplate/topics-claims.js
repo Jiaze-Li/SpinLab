@@ -59,6 +59,24 @@
       <ul class="rs-evidence-list">${ids.map((id) => renderEvidence(ctx, update, id)).join("")}</ul></details>`;
   }
 
+  // A later claim that revises or overturns this one, so that a claim is never shown as standing when the topic has
+  // moved on, whatever an update's synthesis lists.
+  R.revisedLater = (ctx, updateID, claimID) => {
+    for (const update of ctx.updates) {
+      for (const claim of update.data?.claims || []) {
+        if (!["revises", "overturns"].includes(claim.change)) continue;
+        if ((claim.against || []).some((r) => r.updateID === updateID && r.claimID === claimID)) return { update, claim };
+      }
+    }
+    return null;
+  };
+  const revisedMark = (ctx, updateID, claimID) => {
+    const later = R.revisedLater(ctx, updateID, claimID);
+    if (!later) return "";
+    const href = R.updateHref(ctx.topicId, later.update.id) + `#claim-${later.claim.id}`;
+    return `<span class="rs-revised">${chip("warn", "Revised later")} <a href="${esc(href)}">${esc(later.claim.change === "overturns" ? "overturned by" : "revised by")} “${esc(later.claim.text)}” (${esc(R.date(later.update.data.createdAt))})</a></span>`;
+  };
+
   // A claim as it stands in one update.
   R.renderClaim = (ctx, update, claim, { openCounter = false } = {}) => {
     const against = (claim.against || []).map((ref) => {
@@ -71,6 +89,7 @@
     return `<article class="rs-claim rs-claim-${esc(claim.state)}" id="claim-${esc(claim.id)}">
       <div class="rs-claim-top">${chip(claim.state, R.STATE[claim.state] || claim.state)}${claim.change && claim.change !== "new" ? chip("change", R.CHANGE[claim.change] || claim.change) : ""}</div>
       <p class="rs-claim-text">${esc(claim.text)}</p>
+      ${revisedMark(ctx, update.id, claim.id)}
       ${against}
       ${claim.scope ? `<p class="rs-scope"><span class="rs-label">Holds for</span> ${esc(claim.scope)}</p>` : ""}
       ${limits ? `<div class="rs-label">Limits</div>${limits}` : ""}
@@ -88,6 +107,7 @@
     }
     const older = ref.updateID !== latestId;
     return `<li class="rs-ref"><div>${chip(found.claim.state, R.STATE[found.claim.state] || found.claim.state)} <span class="rs-ref-text">${esc(found.claim.text)}</span></div>
+      ${revisedMark(ctx, ref.updateID, ref.claimID)}
       <div class="rs-ref-meta">${found.claim.scope ? `${esc(found.claim.scope)} · ` : ""}<a href="${esc(R.updateHref(ctx.topicId, ref.updateID) + `#claim-${ref.claimID}`)}">${older ? `From ${esc(R.date(found.update.data.createdAt))}: ` : ""}claim, limits and evidence</a></div></li>`;
   };
 })();
