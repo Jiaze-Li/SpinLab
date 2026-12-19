@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:41:05.774Z",
+  "updatedAt": "2026-12-19T08:50:51.160Z",
   "task": {
     "id": "agent/recompute",
     "branch": "agent/recompute",
     "title": "agent/recompute",
     "task": "Development branch: agent/recompute",
     "started": "2026-12-19T08:40:49Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "ASSEMBLY: the standard figure set also backs analyze recompute",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 684,
-      "state": "open",
+      "state": "closed",
       "title": "analyze recompute: recompute a saved research update and list what changed",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/684",
-      "merged": false,
-      "updatedAt": "2026-12-19T08:40:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T08:50:38Z",
+      "closedAt": "2026-12-19T08:50:38Z",
+      "updatedAt": "2026-12-19T08:50:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T08:50:38Z",
+    "outcome": "Merged"
   }
 }
