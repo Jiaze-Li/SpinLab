@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T02:40:01.632Z",
+  "updatedAt": "2026-12-19T02:45:18.079Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
     "title": "inbox-page-discard-empty",
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "GUI flow inbox_discard: treat a closed confirmation window as a done press; never query it",
     "next": "",
     "history": [
@@ -132,13 +132,15 @@
     ],
     "pr": {
       "number": 657,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox page: discard empty measurements and stray logs (#655)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/657",
-      "merged": false,
-      "updatedAt": "2026-12-19T02:39:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T02:44:41Z",
+      "closedAt": "2026-12-19T02:44:41Z",
+      "updatedAt": "2026-12-19T02:44:41Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T02:44:41Z",
+    "outcome": "Merged"
   }
 }
