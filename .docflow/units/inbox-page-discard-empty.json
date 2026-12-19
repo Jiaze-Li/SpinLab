@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T02:36:10.286Z",
+  "updatedAt": "2026-12-19T02:40:00.069Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,7 +8,7 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "GUI verifier inbox_discard: comment matches the no-UI-after-confirm flow",
+    "current": "GUI flow inbox_discard: treat a closed confirmation window as a done press; never query it",
     "next": "",
     "history": [
       {
@@ -50,6 +50,10 @@
       {
         "at": "2026-12-19T10:35:51+08:00",
         "text": "GUI flow inbox_discard: no UI call after the confirm click; check the result on the guest filesystem"
+      },
+      {
+        "at": "2026-12-19T10:39:21+08:00",
+        "text": "GUI verifier inbox_discard: comment matches the no-UI-after-confirm flow"
       }
     ],
     "commits": [
@@ -118,6 +122,12 @@
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-19T10:35:51+08:00",
         "message": "GUI verifier inbox_discard: comment matches the no-UI-after-confirm flow"
+      },
+      {
+        "sha": "7fe110a37c72ebcfcc99c0506c7dbe046f14ee97",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T10:39:21+08:00",
+        "message": "GUI flow inbox_discard: treat a closed confirmation window as a done press; never query it"
       }
     ],
     "pr": {
