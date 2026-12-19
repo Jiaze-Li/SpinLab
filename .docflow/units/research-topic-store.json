@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:47:04.289Z",
+  "updatedAt": "2026-12-19T04:51:58.376Z",
   "task": {
     "id": "research-topic-store",
     "branch": "research-topic-store",
     "title": "research-topic-store",
     "task": "Development branch: research-topic-store",
     "started": "2026-12-19T11:56:19+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fix Research Topics K citations in the data model spec",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 668,
-      "state": "open",
+      "state": "closed",
       "title": "Research topics: save topics and updates in the Library (#666)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/668",
-      "merged": false,
-      "updatedAt": "2026-12-19T04:46:51Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T04:51:40Z",
+      "closedAt": "2026-12-19T04:51:40Z",
+      "updatedAt": "2026-12-19T04:51:40Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T04:51:40Z",
+    "outcome": "Merged"
   }
 }
