@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T07:49:19.898Z",
+  "task": {
+    "id": "cloud-test-github/contract-golden",
+    "branch": "cloud-test-github/contract-golden",
+    "title": "cloud-test-github/contract-golden",
+    "task": "Development branch: cloud-test-github/contract-golden",
+    "started": "2026-12-19T07:49:02Z",
+    "status": "In progress",
+    "current": "cloud test: contract golden",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-19T07:49:02Z",
+        "text": "Research Contract v1: golden test of a fixed synthetic example (first run writes the golden)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "3d4f131f90060de56d2ddbe04c8ac8790270263d",
+        "branch": "cloud-test-github/contract-golden",
+        "timestamp": "2026-12-19T07:49:02Z",
+        "message": "Research Contract v1: golden test of a fixed synthetic example (first run writes the golden)"
+      },
+      {
+        "sha": "380fe3dc683a56c16ca7d1374df0ce45b19c5d0a",
+        "branch": "cloud-test-github/contract-golden",
+        "timestamp": "2026-12-19T07:49:02Z",
+        "message": "cloud test: contract golden"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
