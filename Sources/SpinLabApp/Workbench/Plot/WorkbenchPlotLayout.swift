@@ -224,7 +224,35 @@ struct WorkbenchPlotLayout: Sendable {
     ) -> WorkbenchPlotLayout {
         let w = CGFloat(options.width)
         let h = CGFloat(options.height)
-        let plan = PlotAxisLayoutPlan.compute(options: options, payload: payload, style: style, showTitle: showTitle)
+        var plan = PlotAxisLayoutPlan.compute(options: options, payload: payload, style: style, showTitle: showTitle)
+        var bounds = PlotAxisBounds.resolve(payload: payload, options: options)
+        let legendStyle = LegendStyle.default(fontSize: style.legendFontSize, fontName: style.fontName)
+
+        // Default legend position (no dragged point, no chosen anchor): keep it clear of the data.
+        var legendStyleParams = payload.styleParams
+        if legendPoint == nil, (payload.styleParams["legendAnchor"] ?? "").isEmpty {
+            let decision = PlotLegendPlacement.resolve(
+                payload: payload, options: options, plotRect: plan.plotRect, bounds: bounds,
+                markerRadius: CGFloat(style.pointRadius ?? 3.5), legendStyle: legendStyle
+            ) { anchor, rect in
+                var params = payload.styleParams
+                params["legendAnchor"] = anchor
+                let rows = computeLegendRows(
+                    series: payload.series, plotRect: rect, legendPoint: nil, styleParams: params,
+                    legendStyle: legendStyle, labelOverrides: seriesLabelOverrides,
+                    legendSeriesOrder: legendSeriesOrder
+                )
+                return legendStyle.boxRect(for: rows)
+            }
+            legendStyleParams["legendAnchor"] = decision.anchor
+            if decision.topClearance > 0 {
+                plan = PlotAxisLayoutPlan.compute(
+                    options: options, payload: payload, style: style, showTitle: showTitle,
+                    topClearance: decision.topClearance
+                )
+                bounds = PlotAxisBounds.resolve(payload: payload, options: options, topClearance: decision.topClearance)
+            }
+        }
         let plotRect = plan.plotRect
         let titleCenter = plan.titleCenter
         let titleHitRect = plan.titleHitRect
@@ -236,12 +264,11 @@ struct WorkbenchPlotLayout: Sendable {
         let yTickHitRect = plan.yTickHitRect
 
         // Legend rows
-        let legendStyle = LegendStyle.default(fontSize: style.legendFontSize, fontName: style.fontName)
         let legendRows = computeLegendRows(
             series:             payload.series,
             plotRect:           plotRect,
             legendPoint:        legendPoint,
-            styleParams:        payload.styleParams,
+            styleParams:        legendStyleParams,
             legendStyle:        legendStyle,
             labelOverrides:     seriesLabelOverrides,
             legendSeriesOrder:  legendSeriesOrder
@@ -251,7 +278,6 @@ struct WorkbenchPlotLayout: Sendable {
         // PlotAxisLayoutPlan (tick pixel mapping) and WorkbenchChartRenderer (data-point
         // pixel mapping). Computed unconditionally so hitTestSeries can use it.
         let allXForHit = payload.series.flatMap(\.x)
-        let bounds = PlotAxisBounds.resolve(payload: payload, options: options)
         let axisXMin = bounds.xMin
         let axisXMax = bounds.xMax
         let axisYMin = bounds.yMin
