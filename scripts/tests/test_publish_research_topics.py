@@ -423,13 +423,21 @@ def test_the_returned_links_open_in_real_chrome(world: World, tmp_path: Path) ->
     chrome = page_check.find_chrome()
 
     def dom(url: str) -> str:
-        profile = tmp_path / f"profile-{hashlib.sha1(url.encode()).hexdigest()[:6]}"
-        out = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
-                              "--virtual-time-budget=10000", "--dump-dom", url], capture_output=True, text=True, timeout=120)
-        return out.stdout
+        # A loaded machine can dump the page before it has drawn: look again a few times, never accept "loading".
+        text = ""
+        for attempt in range(4):
+            profile = tmp_path / f"profile-{attempt}-{hashlib.sha1(url.encode()).hexdigest()[:6]}"
+            out = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
+                                  "--virtual-time-budget=20000", "--dump-dom", url], capture_output=True, text=True, timeout=120)
+            text = out.stdout
+            if 'data-state="ready"' in text:
+                break
+        return text
 
     topic_dom = dom(result["topicLink"])
-    assert 'data-state="ready"' in topic_dom and "AI draft" in topic_dom
+    import re
+    state = re.search(r'<main[^>]*topics-root[^>]*>.{0,300}', topic_dom, re.S)
+    assert 'data-state="ready"' in topic_dom and "AI draft" in topic_dom, state.group(0) if state else topic_dom[-600:]
     update = json.loads(world.remote_text(f"public/research/{A}/updates/{result['updateID']}/update.json"))
     update_dom = dom(result["updateLink"])
     assert 'data-state="ready"' in update_dom and update["title"].split(":")[0][:20] in update_dom.replace("&amp;", "&")
