@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:24:20.776Z",
+  "updatedAt": "2026-12-19T08:26:53.881Z",
   "task": {
     "id": "cloud-test-github/681-both",
     "branch": "cloud-test-github/681-both",
@@ -65,6 +65,22 @@
       },
       {
         "at": "2026-12-19T08:24:03Z",
+        "text": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      },
+      {
+        "at": "2026-12-19T08:26:21Z",
+        "text": "cloud test: both"
+      },
+      {
+        "at": "2026-12-19T08:26:21Z",
+        "text": "Merge remote-tracking branch 'origin/main' into agent/recompute"
+      },
+      {
+        "at": "2026-12-19T08:26:21Z",
+        "text": "Merge remote-tracking branch 'origin/main' into agent/contract-golden"
+      },
+      {
+        "at": "2026-12-19T08:26:21Z",
         "text": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
       }
     ],
@@ -157,6 +173,30 @@
         "sha": "37ff7573110ddb47fb4c5b8c276a77e90316ec97",
         "branch": "cloud-test-github/681-both",
         "timestamp": "2026-12-19T08:24:03Z",
+        "message": "cloud test: both"
+      },
+      {
+        "sha": "71158d3ce769f7560d0247e0afd318925ea0d335",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:26:21Z",
+        "message": "Merge remote-tracking branch 'origin/main' into agent/recompute"
+      },
+      {
+        "sha": "f5bd2052a71cb9a17534e4e10cd032949024100d",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:26:21Z",
+        "message": "Merge remote-tracking branch 'origin/main' into agent/contract-golden"
+      },
+      {
+        "sha": "39cd5a877e1e92a7a635fc3e294d5ed8a0681ac9",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:26:21Z",
+        "message": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      },
+      {
+        "sha": "6d3d7fafd29d1769c0202944c7426c0f4c86e922",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:26:21Z",
         "message": "cloud test: both"
       }
     ],
