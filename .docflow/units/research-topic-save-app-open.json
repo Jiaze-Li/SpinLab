@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:20:29.352Z",
+  "updatedAt": "2026-12-19T07:06:05.907Z",
   "task": {
     "id": "research-topic-save-app-open",
     "branch": "research-topic-save-app-open",
     "title": "research-topic-save-app-open",
     "task": "Development branch: research-topic-save-app-open",
     "started": "2026-12-19T12:52:10+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Log research save queue file failures per Library L1 rule",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 673,
-      "state": "open",
+      "state": "closed",
       "title": "Research topics: save while SpinLab is open (#666)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/673",
-      "merged": false,
-      "updatedAt": "2026-12-19T05:20:10Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T07:05:34Z",
+      "closedAt": "2026-12-19T07:05:34Z",
+      "updatedAt": "2026-12-19T07:05:35Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T07:05:34Z",
+    "outcome": "Merged"
   }
 }
