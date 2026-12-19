@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:46:26.314Z",
+  "updatedAt": "2026-12-19T07:55:31.563Z",
   "task": {
     "id": "agent/figure-export",
     "branch": "agent/figure-export",
@@ -8,15 +8,26 @@
     "task": "Development branch: agent/figure-export",
     "started": "2026-12-19T07:45:15Z",
     "status": "In progress",
-    "current": "Export each standard figure's data table and a plotting script for finishing by hand",
+    "current": "Figure export: write into a staging folder and move it into place only when every figure worked",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T07:55:12Z",
+        "text": "Export each standard figure's data table and a plotting script for finishing by hand"
+      }
+    ],
     "commits": [
       {
         "sha": "3b1de675811c9abde5b175a716127eb311743b48",
         "branch": "agent/figure-export",
         "timestamp": "2026-12-19T07:45:15Z",
         "message": "Export each standard figure's data table and a plotting script for finishing by hand"
+      },
+      {
+        "sha": "08df95fb1cdff188ec41fe2949744e2e58a13042",
+        "branch": "agent/figure-export",
+        "timestamp": "2026-12-19T07:55:12Z",
+        "message": "Figure export: write into a staging folder and move it into place only when every figure worked"
       }
     ],
     "pr": {
