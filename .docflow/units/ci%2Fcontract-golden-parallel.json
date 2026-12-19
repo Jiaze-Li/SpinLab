@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T09:31:37.626Z",
+  "task": {
+    "id": "ci/contract-golden-parallel",
+    "branch": "ci/contract-golden-parallel",
+    "title": "ci/contract-golden-parallel",
+    "task": "Development branch: ci/contract-golden-parallel",
+    "started": "2026-12-19T09:31:20Z",
+    "status": "In progress",
+    "current": "Controls Contract: run the Research Contract golden in a parallel job; the required check waits for both",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "865a2ff706f12451b1752d6532a6ae6bb3b71f47",
+        "branch": "ci/contract-golden-parallel",
+        "timestamp": "2026-12-19T09:31:20Z",
+        "message": "Controls Contract: run the Research Contract golden in a parallel job; the required check waits for both"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
