@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T03:56:37.863Z",
+  "task": {
+    "id": "threeomega-standard-figures",
+    "branch": "threeomega-standard-figures",
+    "title": "threeomega-standard-figures",
+    "task": "Development branch: threeomega-standard-figures",
+    "started": "2026-12-19T11:56:23+08:00",
+    "status": "In progress",
+    "current": "Plan: draw the full standard 3ω figure set with its coverage (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "75ce515ce12bbf1220a06c8ed167e75cc06b6d16",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T11:56:23+08:00",
+        "message": "Plan: draw the full standard 3ω figure set with its coverage (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
