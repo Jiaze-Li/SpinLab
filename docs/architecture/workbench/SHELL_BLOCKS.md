@@ -98,6 +98,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/RT/UI/RTWorkspaceView.swift` — mounts the RT workflow shell and workflow-specific plot controls
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift` — plots one inbox batch's 3ω Datasets with the applied plot settings and reports each figure
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaReadOnlyAnalysis.swift` — read-only JSON evidence for explicitly selected 3ω Datasets, Sources or Samples
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaResearchRecompute.swift` — recomputes a saved research update's numbers from the Datasets it recorded and lists every number that changed
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardFigurePalettePNG.swift` — re-encodes a rendered standard figure as an indexed PNG to keep the figure set small
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardFigureRun.swift` — reads selected 3ω Datasets, draws their standard figure set with the shared pipeline and writes figures, curve values and report into a folder
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
