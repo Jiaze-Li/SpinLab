@@ -37,8 +37,14 @@ step("planned");
 
 // AXPress can fail with -25205 on SwiftUI buttons (the first run did at the confirm step): wait until the button exists,
 // press it, and fall back to a pixel click at its centre. The confirmation dialog may be a sheet window of its own.
-const clickEl = async (view, el) => {
+// winId: window that holds the button. If the press throws because that window closed (the press worked), count it as
+// done and never query the closed window; the pixel fallback runs only while the window still exists.
+const clickEl = async (view, el, winId) => {
   try { await view.click(el.element_token); return "ax"; } catch (e) {
+    if (winId != null) {
+      const alive = (await SL.windows(pid)).some(w => w.window_id === winId);
+      if (!alive) return "ax-window-closed";
+    }
     const st = await view.getState({ include_screenshot: false, max_elements: 50 });
     const wb = st.window_bounds;
     const f = (await view.query({ role: "button", name: el.label })).find(b => b.label === el.label)?.frame || el.frame;
@@ -57,13 +63,13 @@ const confirm = await SL.waitFor("confirmation 'Move to Trash' button", async ()
   for (const w of wins.filter(w => w.window_id !== mainWin.window_id)) {
     const v = await cua.getApp({ pid, windowId: w.window_id });
     const b = await findBtn(v, l => l === "Move to Trash");
-    if (b) return { view: v, b };
+    if (b) return { view: v, b, winId: w.window_id };
   }
   const b = await findBtn(app, l => l === "Move to Trash");
   return b ? { view: app, b } : null;
 }, { timeoutMs: 15000 });
 await cua.sleep(500);
-out.metrics.confirmClick = await clickEl(confirm.view, confirm.b);
+out.metrics.confirmClick = await clickEl(confirm.view, confirm.b, confirm.winId);
 step("confirmed");
 // The flow makes no UI call after the confirm click (no getApp, no screenshot, no view). The result is checked on the
 // guest filesystem (post_confirm.json); the page state after confirming is not verified by screenshot.
