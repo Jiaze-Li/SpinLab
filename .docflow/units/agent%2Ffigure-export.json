@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:06:46.847Z",
+  "updatedAt": "2026-12-19T08:12:19.086Z",
   "task": {
     "id": "agent/figure-export",
     "branch": "agent/figure-export",
     "title": "agent/figure-export",
     "task": "Development branch: agent/figure-export",
     "started": "2026-12-19T07:45:15Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Figure export: regression tests for a full analyze-figures report and for repeated runs of a branch",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 682,
-      "state": "open",
+      "state": "closed",
       "title": "Export each standard figure's data table and a plotting script for finishing by hand",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/682",
-      "merged": false,
-      "updatedAt": "2026-12-19T08:06:30Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T08:12:04Z",
+      "closedAt": "2026-12-19T08:12:04Z",
+      "updatedAt": "2026-12-19T08:12:04Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T08:12:04Z",
+    "outcome": "Merged"
   }
 }
