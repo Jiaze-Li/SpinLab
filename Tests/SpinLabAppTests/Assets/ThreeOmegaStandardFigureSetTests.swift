@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
@@ -236,7 +237,7 @@ struct ThreeOmegaStandardFigureSetTests {
             let resolved = try e.service.resolveMeasurementInput(datasetID: d.dataset, expectedSampleUID: e.s.uidA, rootURL: e.root)
             return S.sweeps(reading: try ThreeOmegaStandardReader().read(resolved, harmonic: 3), result: try R.v2Result(resolved).0, revision: 1)[3]!.result
         }
-        let hc = ThreeOmegaPlotComputation.comparison(.hc3omega, sweeps: results)
+        let hc = ThreeOmegaPlotComputation.comparison(.hcNomega, sweeps: results)
         let hc1 = ThreeOmegaPlotComputation.comparison(.hc1omega, sweeps: results)
         #expect(hc.signalHarmonic == 3 && hc1.signalHarmonic == 1)
         #expect(hc.comparableGroups.count == 1 && hc.comparableGroups[0].points.count == 2)
@@ -332,5 +333,14 @@ struct ThreeOmegaStandardFigureSetTests {
         // 2 temperatures x 3 harmonics x 2 devices; 60° exists at 30 K only.
         expectReconciled(S.Output(figures: [], coverage: report.coverage, notes: []), temperatures: [30, 60], devices: ["30deg", "60deg"], sample: e.s.uidA)
         #expect(report.coverage.filter { $0.state == "drawn" }.count == 9 && report.coverage.filter { $0.state == "notComparable" }.count == 3)
+        // Every image is a palette (indexed) PNG of the declared size, and small.
+        for figure in report.figures {
+            let data = try Data(contentsOf: folder.appending(path: figure.image))
+            let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+            let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+            #expect(properties[kCGImagePropertyPixelWidth] as? Int == figure.width && properties[kCGImagePropertyPixelHeight] as? Int == figure.height)
+            #expect(properties[kCGImagePropertyColorModel] as? String == (kCGImagePropertyColorModelRGB as String) || properties[kCGImagePropertyDepth] as? Int == 8)
+            #expect(data.count < 60_000, "\(figure.image) is \(data.count) bytes")
+        }
     }
 }

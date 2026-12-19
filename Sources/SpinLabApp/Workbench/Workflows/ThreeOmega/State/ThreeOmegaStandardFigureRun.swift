@@ -212,17 +212,18 @@ enum ThreeOmegaStandardFigureRun {
                 options.fixedXMax = spec.fieldRange.upperBound
             }
             let rendered = try WorkbenchRenderPipeline.render(WorkbenchRenderPipeline.Input(payload: spec.payload, baseOptions: options))
+            let image = ThreeOmegaStandardFigurePalettePNG.compress(rendered.imageData)
             let data = try encode(spec.data)
-            try rendered.imageData.write(to: folder.appending(path: spec.figure.image, directoryHint: .notDirectory), options: .atomic)
+            try image.write(to: folder.appending(path: spec.figure.image, directoryHint: .notDirectory), options: .atomic)
             try data.write(to: folder.appending(path: spec.figure.data, directoryHint: .notDirectory), options: .atomic)
             report.figures.append(spec.figure)
             var part = budget.byKind[spec.figure.kind] ?? C.Budget.Part()
             part.images += 1
-            part.imageBytes += rendered.imageData.count
+            part.imageBytes += image.count
             part.dataBytes += data.count
             budget.byKind[spec.figure.kind] = part
             budget.actual.images += 1
-            budget.actual.imageBytes += rendered.imageData.count
+            budget.actual.imageBytes += image.count
             budget.actual.dataBytes += data.count
         }
         budget.projected = projection(budget, views: report.views.count)

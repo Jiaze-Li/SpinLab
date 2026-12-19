@@ -11,14 +11,18 @@ enum ThreeOmegaSampleComparison {
     enum Quantity: Sendable, Hashable {
         case rahe1omega
         case rahe3omega
-        /// Coercive field (#513): the 1ω loop's, or the analysed harmonic's (the legacy nω slot). It has no HFE/WA
-        /// choice, and a sweep with no unambiguous crossing simply has no point.
+        /// Coercive field (#513): the 1ω loop's, or the analysed harmonic n's. It has no HFE/WA choice, and a sweep
+        /// with no unambiguous crossing simply has no point.
+        ///
+        /// `ThreeOmegaFieldSweepResult.hc3omega` is the stored slot of the analysed harmonic n, not of 3ω alone: the fit
+        /// fills it from the loop of the harmonic the sweep was read at (a 2ω sweep carries Hc(2ω) there), like `r3omega`.
+        /// `hcNomega` reads that slot, so Hc(T) of harmonic n takes the sweeps read at n.
         case hc1omega
-        case hc3omega
+        case hcNomega
 
         /// The storage slot read: 1 is the 1ω control, 3 the analysed harmonic.
         var harmonic: Int { self == .rahe1omega || self == .hc1omega ? 1 : 3 }
-        var isCoerciveField: Bool { self == .hc1omega || self == .hc3omega }
+        var isCoerciveField: Bool { self == .hc1omega || self == .hcNomega }
     }
 
     /// How the comparison is laid out.

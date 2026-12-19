@@ -11,7 +11,7 @@ extension ThreeOmegaStandardFigureSet {
             // The 1ω control takes each Dataset once; a device's name must be known to compare it.
             let sweeps = facts.reads.compactMap { $0.device == nil ? nil : $0.outcome(harmonic).sweep }
             guard !sweeps.isEmpty else { continue }
-            let quantities: [ThreeOmegaSampleComparison.Quantity] = harmonic == 1 ? [.rahe1omega, .hc1omega] : [.rahe3omega, .hc3omega]
+            let quantities: [ThreeOmegaSampleComparison.Quantity] = harmonic == 1 ? [.rahe1omega, .hc1omega] : [.rahe3omega, .hcNomega]
             for quantity in quantities {
                 if let spec = versusTemperature(quantity, harmonic: harmonic, sweeps: sweeps, facts: facts, settings: settings) {
                     output.figures.append(spec)
