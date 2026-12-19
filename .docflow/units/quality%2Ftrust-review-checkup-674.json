@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T13:42:06.840Z",
+  "task": {
+    "id": "quality/trust-review-checkup-674",
+    "branch": "quality/trust-review-checkup-674",
+    "title": "quality/trust-review-checkup-674",
+    "task": "Development branch: quality/trust-review-checkup-674",
+    "started": "2026-12-19T21:41:50+08:00",
+    "status": "In progress",
+    "current": "Include trust review in routine fixes and architecture checkups",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "68fae788f27e3d645713b1db5b8901fe25ba2596",
+        "branch": "quality/trust-review-checkup-674",
+        "timestamp": "2026-12-19T21:41:50+08:00",
+        "message": "Include trust review in routine fixes and architecture checkups"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
