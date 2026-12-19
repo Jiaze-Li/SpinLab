@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:40:10.777Z",
+  "updatedAt": "2026-12-19T04:42:11.809Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
@@ -8,12 +8,16 @@
     "task": "Development branch: threeomega-standard-figures",
     "started": "2026-12-19T11:56:23+08:00",
     "status": "In progress",
-    "current": "Draw the full standard 3ω figure set and its coverage for every Sample",
+    "current": "Document the figure set's series colour slot and the analyze figures command for agents",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T12:37:14+08:00",
         "text": "Plan: draw the full standard 3ω figure set with its coverage (#666)"
+      },
+      {
+        "at": "2026-12-19T12:41:27+08:00",
+        "text": "Draw the full standard 3ω figure set and its coverage for every Sample"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "threeomega-standard-figures",
         "timestamp": "2026-12-19T12:37:14+08:00",
         "message": "Draw the full standard 3ω figure set and its coverage for every Sample"
+      },
+      {
+        "sha": "5945bb74bd3656a4a44c822f7bbd15c44339495b",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T12:41:27+08:00",
+        "message": "Document the figure set's series colour slot and the analyze figures command for agents"
       }
     ],
     "pr": {
