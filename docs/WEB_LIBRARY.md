@@ -36,6 +36,7 @@ How the static Web Library is built, published and edited. Which repository owns
 - Template scripts must not replace a function that another file (or an earlier part of the file) declared. `app.js` exposes `registerFeature()` and calls registered features through hooks (`renderSampleList`, `renderChartsNav`, `stepSelectedSample`, `renderMetadataPanel`, `renderMetadata`, `attachEvents`, `reRender`); `compare.js` registers its versions. Add a new hook in `app.js` when a feature needs to extend another function.
 - `validate_web_library.py` fails when it finds such a reassignment.
 - Script and stylesheet addresses carry `?v=<content hash>` (from `__ASSET_VERSION__`) and `_headers` sets `Cache-Control: no-cache`; the validator checks both. Keep them when changing the publish flow.
+- Open phone pages follow publishes: about once a minute while in front, and when they come back to the front, `mobile-store.js` compares its own `?v=` hash with the one in the live page and reloads the page when it changed, never while the person is typing, has typed in the last 2 minutes or a photo is still uploading. The index page reloads its data when the Synced time changes; the New sample and Growth pages re-read their submission states at each check.
 - A web change is only accepted with a real headless-Chrome run of the page check, not just the static validator.
 
 ## Exporting by hand
