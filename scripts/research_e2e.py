@@ -565,7 +565,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     d4 = w.tmp / "draft4.json"
     d4.write_text(json.dumps(draft4, ensure_ascii=False))
     rc, r, _ = w.spin("submit-judgement-only", "topics", "submit", "--draft", str(d4), "--library", lib_url)
-    check("a judgement-only update: saved without figures and published", r and r["state"] == "pageVerified" and "figures" not in r or (r and r.get("figures") is None), json.dumps(r)[:400])
+    check("a judgement-only update: saved without figures and published", bool(r) and r["state"] == "pageVerified" and r.get("figures") is None and r.get("coverage") is None, json.dumps(r)[:400])
     update4 = r["updateID"]
     link4 = r["updateLink"]
     saved4 = read_update(w.lib, topic_id, update4)
@@ -604,7 +604,10 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     sample_files = [k for k in before_tree if k.endswith("sample.json")]
     check("Sample records (Notes, Results) are byte-identical to before the first command", all(before_tree[k] == after_tree.get(k) for k in sample_files) and sample_files)
     only_expected = {k for k in set(before_tree) | set(after_tree) if before_tree.get(k) != after_tree.get(k)}
-    unexpected = [k for k in only_expected if revised not in k and "assets" not in k and not k.startswith("storage/")
+    # Only what the deliberate correction of one Dataset (and its Source) rewrites may differ: storage and assets of every
+    # other Dataset and Source are compared byte for byte too.
+    revised_source = next(d["sourceID"] for d in fx["datasets"] if d["datasetID"] == revised)
+    unexpected = [k for k in only_expected if revised not in k and revised_source not in k
                   and not k.startswith("index/") and "_spinlab" not in k]
     check("from the start to the end only the deliberate Dataset correction changed the Library", not unexpected, str(sorted(unexpected)[:8]))
 
