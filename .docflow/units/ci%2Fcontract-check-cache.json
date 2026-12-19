@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T09:15:43.269Z",
+  "task": {
+    "id": "ci/contract-check-cache",
+    "branch": "ci/contract-check-cache",
+    "title": "ci/contract-check-cache",
+    "task": "Development branch: ci/contract-check-cache",
+    "started": "2026-12-19T09:15:26Z",
+    "status": "In progress",
+    "current": "Controls Contract: a pull request restores main's newest build first, so the contract golden does not recompile all tests",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9b32567c5430a9be57c03d910607fa5e6e7c6abe",
+        "branch": "ci/contract-check-cache",
+        "timestamp": "2026-12-19T09:15:26Z",
+        "message": "Controls Contract: a pull request restores main's newest build first, so the contract golden does not recompile all tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
