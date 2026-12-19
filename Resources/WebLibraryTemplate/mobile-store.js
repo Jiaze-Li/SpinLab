@@ -235,7 +235,7 @@
       return [];
     }
     const pollable = items.filter((item) => item.status === "accepted" || item.status === "held");
-    if (pollable.length === 0) return items;
+    if (pollable.length === 0) return markPublished(items);
 
     for (let i = 0; i < pollable.length; i += 50) {
       const chunk = pollable.slice(i, i + 50);
@@ -254,7 +254,32 @@
         // Offline or transient error: keep existing local state.
       }
     }
-    return listOutbox();
+    return markPublished(await listOutbox());
+  }
+
+  // Saved in SpinLab is not yet on the page: the page shows it once SpinLab has published at or after the
+  // time it was saved (the published export_report.json's exportedAt), whoever published it.
+  async function markPublished(items) {
+    const waiting = items.filter((item) => item.status === "applied" && !item.published_at && item.receipt?.applied_at);
+    if (waiting.length === 0) return items;
+    let exportedAt;
+    try {
+      const res = await fetch("./data/export_report.json", { cache: "no-store" });
+      if (!res.ok) return items;
+      exportedAt = (await res.json())?.exportedAt;
+    } catch {
+      return items;
+    }
+    const published = Date.parse(exportedAt || "");
+    if (Number.isNaN(published)) return items;
+    let changed = false;
+    for (const item of waiting) {
+      const saved = Date.parse(item.receipt.applied_at);
+      if (Number.isNaN(saved) || published < saved) continue;
+      await updateOutboxRecord(item.operation_id, { published_at: exportedAt });
+      changed = true;
+    }
+    return changed ? listOutbox() : items;
   }
 
   function exportJsonBlob(recordOrArray, filename) {
@@ -270,6 +295,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function shortTime(iso) {
+    return iso.slice(0, 16).replace("T", " ");
+  }
+
   function statusLabel(item) {
     switch (item.status) {
       case "local_confirmed":
@@ -279,7 +308,9 @@
       case "held":
         return `Needs desktop confirmation${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
       case "applied":
-        return `Saved in SpinLab${item.receipt?.applied_at ? ` (${item.receipt.applied_at.slice(0, 16).replace("T", " ")})` : ""}`;
+        return item.published_at
+          ? `Saved in SpinLab and on this page${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}`
+          : `Saved in SpinLab${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}; page updating`;
       case "rejected":
         return `Rejected${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
       case "discarded":

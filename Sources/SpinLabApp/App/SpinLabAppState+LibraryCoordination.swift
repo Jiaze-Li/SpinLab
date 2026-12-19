@@ -441,90 +441,30 @@ extension SpinLabAppState {
         let capturedRootURL = URL(fileURLWithPath: capturedRootPath, isDirectory: true)
         let capturedSettings = libraryFeatureStore.librarySettings
         let store = libraryFeatureStore.libraryStore
+        let intake = PhoneIntakeRun(
+            rootURL: capturedRootURL,
+            libraryStore: store,
+            settings: capturedSettings,
+            choices: choices,
+            growthApplier: phoneGrowthApplier(choices: choices),
+            opsTransport: opsTransport,
+            legacyTransport: transport,
+            callerStopReason: { [libraryFeatureStore] in
+                guard libraryFeatureStore.librarySettings.rootPath == capturedRootPath else {
+                    return "Active Library changed during phone pickup; aborted safely."
+                }
+                return libraryFeatureStore.isLibraryReadOnly ? LibraryWriteLease.readOnlyMessage : nil
+            }
+        )
         Task { @MainActor in
             defer { phonePickupInFlight = false }
             do {
-                let capturedLibraryId = try LibraryIdentityService.ensureLibraryId(
-                    rootURL: capturedRootURL,
-                    libraryStore: store
-                )
-                let verifyTargetLibrary: () -> String? = { [libraryFeatureStore] in
-                    guard libraryFeatureStore.librarySettings.rootPath == capturedRootPath else {
-                        return "Active Library changed during phone pickup; aborted safely."
-                    }
-                    guard !libraryFeatureStore.isLibraryReadOnly,
-                          LibraryWriteLease.shared.allowsWrite(to: capturedRootURL) else {
-                        return LibraryWriteLease.readOnlyMessage
-                    }
-                    guard (try? LibraryIdentityService.readLibraryId(rootURL: capturedRootURL)) == capturedLibraryId else {
-                        return "Target Library identity changed during phone pickup; aborted safely."
-                    }
-                    return nil
-                }
-
-                let applier = phoneGrowthApplier(choices: choices)
-                let knownIDs: () -> Set<String> = {
-                    guard verifyTargetLibrary() == nil,
-                          let index = try? store.readOnlyCompleteIndex(rootURL: capturedRootURL) else { return [] }
-                    return Set(index.samples.flatMap { [$0.id] + ($0.sampleUID.map { [$0] } ?? []) })
-                }
-                let applyGrowthClosure: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)? =
-                    applier.map { applier in
-                        { id, envelope in
-                            if let mismatch = verifyTargetLibrary() { return .failed(mismatch) }
-                            return applier.apply(submissionId: id, envelope: envelope)
-                        }
-                    }
-                let createClosure: (CreateNativeSampleDraft) -> CreateNativeSampleOutcome = { [libraryMutationService] draft in
-                    if let mismatch = verifyTargetLibrary() {
-                        return .failure(error: .invalidInput(mismatch))
-                    }
-                    return libraryMutationService.createNativeSample(
-                        draft: draft,
-                        rootPath: capturedRootPath,
-                        libraryStore: store,
-                        settings: capturedSettings
-                    )
-                }
-
-                var summary = PhonePickupSummary()
-                do {
-                    summary = try await PhoneSamplePickup.pickUpOperations(
-                        transport: opsTransport,
-                        rootURL: capturedRootURL,
-                        libraryStore: store,
-                        libraryId: capturedLibraryId,
-                        choices: choices,
-                        knownSampleIDs: knownIDs,
-                        applyGrowth: applyGrowthClosure,
-                        create: createClosure
-                    )
-                } catch PhonePickupTransportError.unexpectedResponse(let msg) where msg == "status 404" {
-                    // Un-upgraded server without /api/desktop/ops: fall through to legacy /api/samples.
-                }
-
-                if verifyTargetLibrary() == nil {
-                    do {
-                        let legacySummary = try await PhoneSamplePickup.pickUp(
-                            transport: transport,
-                            choices: choices,
-                            knownSampleIDs: knownIDs,
-                            applyGrowth: applyGrowthClosure,
-                            create: createClosure
-                        )
-                        summary.created += legacySummary.created
-                        summary.rejected.append(contentsOf: legacySummary.rejected)
-                        summary.failed.append(contentsOf: legacySummary.failed)
-                        summary.markFailures += legacySummary.markFailures
-                        summary.held.append(contentsOf: legacySummary.held)
-                        if let legacyIndex = legacySummary.lastIndex { summary.lastIndex = legacyIndex }
-                    } catch {
-                        summary.failed.append("Legacy queue: \(error.localizedDescription)")
-                    }
-                }
-
-                guard verifyTargetLibrary() == nil else { return }
+                let outcome = try await intake.run()
+                guard outcome.stopReason == nil else { return }
+                let summary = outcome.summary
                 if let index = summary.lastIndex { applyExistingIndex(index) }
+                // A Result, Note or photo changes the web page too, not only a new sample.
+                if summary.applied > 0 { publishFeatureStore.libraryChanged() }
                 libraryFeatureStore.growthRevision += 1
                 heldPhoneSubmissions = summary.held
                 if summary.created > 0 || summary.hasProblems || manual {

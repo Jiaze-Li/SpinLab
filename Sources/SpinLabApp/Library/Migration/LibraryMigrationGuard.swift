@@ -25,8 +25,8 @@ enum LibraryMigrationGuard {
 
     /// `lease.acquire`, then read-only when a marker says so.
     @discardableResult
-    static func acquire(_ lease: LibraryWriteLease, rootURL: URL?) -> LibraryWriteLease.State {
-        let state = lease.acquire(rootURL: rootURL)
+    static func acquire(_ lease: LibraryWriteLease, rootURL: URL?, as holder: LibraryWriteLease.Holder = .app) -> LibraryWriteLease.State {
+        let state = lease.acquire(rootURL: rootURL, as: holder)
         guard let rootURL, let reason = blockReason(rootURL: rootURL) else { return state }
         return lease.restrictToReadOnly(reason: reason)
     }

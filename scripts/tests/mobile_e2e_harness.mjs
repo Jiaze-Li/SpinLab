@@ -275,9 +275,25 @@ try {
 
   // 6. Mobile polls status -> UI shows "Saved in SpinLab"
   await cdp.send('Target.closeTarget', { targetId: tab2.targetId });
-  const tab3 = await openTab(`${baseUrl}/new-sample.html`);
-  const outboxText = await cdp.evalExpr(tab3.sessionId, `document.getElementById('outbox-list').textContent`);
+  const tabSaved = await openTab(`${baseUrl}/new-sample.html`);
+  const outboxText = await cdp.evalExpr(tabSaved.sessionId, `document.getElementById('outbox-list').textContent`);
   assert.ok(outboxText.includes('Saved in SpinLab'), `Expected Saved in SpinLab in: ${outboxText}`);
+  // The page was exported before the Desktop saved the sample: not on the page yet.
+  const reportPath = join(publicDir, 'data/export_report.json');
+  const report = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : {};
+  writeFileSync(reportPath, JSON.stringify({ ...report, exportedAt: '2000-01-01T00:00:00Z' }));
+  await cdp.send('Target.closeTarget', { targetId: tabSaved.targetId });
+  const tabBefore = await openTab(`${baseUrl}/new-sample.html`);
+  const beforeText = await cdp.evalExpr(tabBefore.sessionId, `document.getElementById('outbox-list').textContent`);
+  assert.ok(beforeText.includes('page updating'), `Expected page updating before a publish in: ${beforeText}`);
+  await cdp.send('Target.closeTarget', { targetId: tabBefore.targetId });
+  // 6b. SpinLab publishes after saving it -> the phone shows it as on the page.
+  writeFileSync(reportPath, JSON.stringify({ ...report, exportedAt: new Date(Date.now() + 60000).toISOString().replace(/\.\d+Z$/, 'Z') }));
+  const tabPublished = await openTab(`${baseUrl}/new-sample.html`);
+  const publishedText = await cdp.evalExpr(tabPublished.sessionId, `document.getElementById('outbox-list').textContent`);
+  assert.ok(publishedText.includes('on this page'), `Expected on this page after a publish in: ${publishedText}`);
+  await cdp.send('Target.closeTarget', { targetId: tabPublished.targetId });
+  const tab3 = await openTab(`${baseUrl}/new-sample.html`);
 
   // 7. Draft isolation across two Libraries
   await cdp.evalExpr(tab3.sessionId, `(function(){
