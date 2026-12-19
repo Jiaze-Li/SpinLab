@@ -100,7 +100,12 @@ struct BackgroundPhoneIntakeTests {
         )
     }
 
-    private func environment(_ fixture: Fixture, ops: OpsTransport, publisher: Publisher, now: Date = Date()) -> BackgroundPhoneIntake.Environment {
+    /// Whole seconds, as the record stores them.
+    private static func wholeSecondNow() -> Date { Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)) }
+
+    private func environment(
+        _ fixture: Fixture, ops: OpsTransport, publisher: Publisher, now: Date = BackgroundPhoneIntakeTests.wholeSecondNow()
+    ) -> BackgroundPhoneIntake.Environment {
         var env = BackgroundPhoneIntake.Environment()
         env.configureRules = { "" }
         env.isolation = nil
@@ -175,7 +180,7 @@ struct BackgroundPhoneIntakeTests {
     func failedPublishIsRetriedLater() async throws {
         let fixture = try makeFixture()
         defer { fixture.cleanUp() }
-        let start = Date()
+        let start = Self.wholeSecondNow()
         let ops = OpsTransport([newSample(id: "33333333-3333-4333-8333-333333333333", libraryId: fixture.libraryId)])
         let failing = Publisher(exitCode: 1)
 
