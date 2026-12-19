@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:54:40.795Z",
+  "updatedAt": "2026-12-19T16:04:10.909Z",
   "task": {
     "id": "fix/699-docs-preflight-and-costs",
     "branch": "fix/699-docs-preflight-and-costs",
     "title": "fix/699-docs-preflight-and-costs",
     "task": "Development branch: fix/699-docs-preflight-and-costs",
     "started": "2026-12-19T23:13:14+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep required actions visible when installed-app verification does not apply (#703)",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 701,
-      "state": "open",
+      "state": "closed",
       "title": "Ready 前核对 PR 文档，体检复用用量记录，无 App 改动时解除对本机安装的依赖",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/701",
-      "merged": false,
-      "updatedAt": "2026-12-19T15:54:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T16:03:40Z",
+      "closedAt": "2026-12-19T16:03:40Z",
+      "updatedAt": "2026-12-19T16:03:41Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T16:03:40Z",
+    "outcome": "Merged"
   }
 }
