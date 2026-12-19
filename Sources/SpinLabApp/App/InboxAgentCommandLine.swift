@@ -19,6 +19,8 @@ import SpinLabCore
 ///             [--out <analysis.json>]
 ///     SpinLab --inbox-agent analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder>
 ///             [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]
+///     SpinLab --inbox-agent analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv>
+///             [--only hfe,wa,hc] [--library <folder>]
 ///     SpinLab --inbox-agent analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <recompute.json>]
 ///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show|set|clear
 ///             [--library <folder>] [--out <file>]
@@ -47,7 +49,9 @@ import SpinLabCore
 /// processed by default, `--views` adds raw or fit, `--with rahe-hc` adds R_AHE(T) and Hc(T), `--offset gap` offsets the loops), a
 /// contact sheet and the list of what was not drawn into the new folder `--out`; it prints a short summary and has the same exit codes. `analyze recompute`
 /// (#681, `ThreeOmegaResearchRecompute`) recomputes a saved research update's numbers from the Datasets it recorded and
-/// lists every one that changed; exit code 0 unchanged, 1 changed or not all compared.
+/// lists every one that changed; exit code 0 unchanged, 1 changed or not all compared. `analyze extract` (#666,
+/// `ThreeOmegaExtractionTable`) computes R_AHE by HFE, R_AHE by WA and Hc, all or the ones `--only` names, for the selected
+/// Datasets without drawing: one new table file `--out` and a short summary; same exit codes as `analyze figures`.
 ///
 /// `topics` (#666, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library: `list` and
 /// `show` read, `save` validates a draft against the Library and takes the write lease (refused as `readOnly` while another
@@ -288,13 +292,14 @@ enum InboxAgentCommandLine {
         if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
         let usage = "--inbox-agent analyze list | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], both with [--library <folder>] [--out <file>]; "
             + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]; "
+            + "or analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv> [--only hfe,wa,hc] [--library <folder>]; "
             + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]"
-        guard ["list", "run", "figures"].contains(action) else {
+        guard ["list", "run", "figures", "extract"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
         }
         let selecting: Set<String> = action == "list" ? [] : ["--dataset", "--source", "--sample"]
         let words = try InboxAgentArguments.parse(
-            arguments, after: index, values: selecting.union(["--library", "--out"]).union(action == "figures" ? ["--views", "--with", "--offset"] : []), usage: usage
+            arguments, after: index, values: selecting.union(["--library", "--out"]).union(action == "figures" ? ["--views", "--with", "--offset"] : action == "extract" ? ["--only"] : []), usage: usage
         )
         func ids(_ name: String) -> [String] {
             (words[name] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -321,6 +326,14 @@ enum InboxAgentCommandLine {
             }
         }
         let service = LibraryAssetService(libraryStore: LibraryStore())
+        if action == "extract" {
+            guard let output else { throw AppError.validation("analyze extract needs --out <table.csv> for the table. Usage: \(usage)") }
+            let summary = try ThreeOmegaExtractionTable.run(
+                selection: selection, methods: try ThreeOmegaExtractionTable.parseMethods(words["--only"]), rootURL: libraryRoot,
+                service: service, outputFile: output
+            )
+            return (try ThreeOmegaExtractionTable.encode(summary), ThreeOmegaExtractionTable.exitCode(summary))
+        }
         if action == "figures" {
             guard let output else { throw AppError.validation("analyze figures needs --out <folder> for the figures. Usage: \(usage)") }
             let report = try ThreeOmegaStandardFigureRun.run(

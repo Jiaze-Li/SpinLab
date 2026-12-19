@@ -10,7 +10,7 @@ import SpinLabDomain
 /// loops (every device of a Sample at one temperature, harmonic and excitation condition) and says why a combination is not
 /// drawn, `ThreeOmegaStandardFigureSet+Layout.swift` orders, labels and colours one group, `ThreeOmegaLoopDrawing` turns the
 /// lines into series, and the render pipeline draws them. Loops need no HFE, WA, Hc or fit; those are
-/// `ThreeOmegaStandardFigureSet+Extractions.swift` and `+VersusTemperature.swift`, run only when the request asks for them.
+/// `ThreeOmegaStandardFigureSet+Extractions.swift`, `ThreeOmegaStandardFitView.swift` and `+VersusTemperature.swift`, run only when the request asks for them.
 ///
 /// Nothing is averaged, dropped or replaced: repeated sweeps are all drawn and counted, and no temperature is interpolated.
 enum ThreeOmegaStandardFigureSet {
@@ -42,10 +42,13 @@ enum ThreeOmegaStandardFigureSet {
     /// The numbers one extraction run gives for a loop; absent unless the request asked for them.
     struct Extraction: Sendable {
         /// The two high-field lines in ohm; nil when the high-field fit does not exist.
-        var lines: ThreeOmegaFitUseCase.HighFieldLines?
+        var lines: ThreeOmegaLoopExtraction.HighFieldLines?
         var raheHFEOhm: Double?
         var raheWAOhm: Double?
         var hcT: Double?
+        /// What each of the three tools gave for this loop, in the unit of the loop it read, with the reason of each one that
+        /// does not exist.
+        var outcomes: ThreeOmegaLoopExtraction.Extracted
         /// The sweep as the Sample comparison reads it.
         var result: ThreeOmegaFieldSweepResult
 
@@ -125,7 +128,7 @@ enum ThreeOmegaStandardFigureSet {
     /// The loops of one reading: the analysed harmonic and, when the Dataset records it, the 1ω control. Only background
     /// removal is applied; `extraction` (the fit's result of this reading) is attached when the caller asked for one.
     static func sweeps(
-        reading: ThreeOmegaStandardReader.Reading, revision: Int, extraction: ThreeOmegaFieldSweepResult? = nil,
+        reading: ThreeOmegaStandardReader.Reading, revision: Int, extraction: ThreeOmegaFitUseCase.Analysis? = nil,
         fitter: ThreeOmegaFitUseCase = ThreeOmegaFitUseCase()
     ) -> [Int: Sweep] {
         let s = reading.signals
@@ -147,14 +150,14 @@ enum ThreeOmegaStandardFigureSet {
             first = base(1, raw: s.rHall, processed: fitter.correctedLoop(field: s.field, values: s.rHall))
             out[1] = first
         }
-        if let result = extraction {
-            var attached = result
+        if let analysis = extraction {
+            var attached = analysis.result
             attached.standardInput = reading.input
             attached.sourceFilePath = reading.input.datasetID
-            nth.extraction = extract(nth: vN, reading: reading, result: attached, fitter: fitter)
+            nth.extraction = extract(nth: vN, reading: reading, analysis: analysis, result: attached, fitter: fitter)
             out[n] = nth
             if var control = first {
-                control.extraction = extractControl(reading: reading, result: attached, fitter: fitter)
+                control.extraction = extractControl(reading: reading, analysis: analysis, result: attached, fitter: fitter)
                 out[1] = control
             }
         }

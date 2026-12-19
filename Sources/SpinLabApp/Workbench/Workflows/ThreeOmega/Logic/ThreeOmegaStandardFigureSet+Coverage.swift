@@ -164,7 +164,7 @@ extension ThreeOmegaStandardFigureSet {
         }
         var lacking: [String] = []
         for group in comparable {
-            let made = loopFigures(group: group, harmonic: h, facts: facts, request: request)
+            let made = loopFigures(group: group, harmonic: h, facts: facts, request: request, fitOverlay: ThreeOmegaStandardFitView.overlay)
             output.figures += made.specs
             row.figures += made.specs.map(\.figure.id)
             lacking += made.withoutFit

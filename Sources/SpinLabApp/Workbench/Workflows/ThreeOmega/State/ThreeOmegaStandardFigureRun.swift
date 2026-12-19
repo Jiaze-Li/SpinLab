@@ -123,7 +123,7 @@ enum ThreeOmegaStandardFigureRun {
             do {
                 let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: n)
                 // The fit runs only when the request asks for an extraction; loops need none.
-                let result = extractions ? fitter.process(signals: reading.signals) : nil
+                let result = extractions ? fitter.analyse(signals: reading.signals) : nil
                 let sweeps = Figures.sweeps(reading: reading, revision: entry.revision, extraction: result, fitter: fitter)
                 read.device = reading.signals.device.isEmpty ? nil : reading.signals.device
                 read.temperatureK = reading.signals.temperatureK
@@ -328,18 +328,51 @@ enum ThreeOmegaStandardFigureRun {
         var state: String
         var report: String
         var contactSheets: [String]
+        /// The counts only; the inputs that were not analysed are grouped in `unusedInputs`, each one is in the report.
         var inputs: C.Inputs
+        var unusedInputs: [UnusedGroup]
+        /// Groups left out of `unusedInputs` to keep the summary short.
+        var moreUnusedGroups: Int
         var figures: Int
         var coverageByState: [String: Int]
         var notDrawn: [Reason]
         var budget: C.Budget
     }
 
+    /// Inputs that were not analysed and had the same reason, counted: one line per reason, not one per input.
+    struct UnusedGroup: Codable, Sendable {
+        var status: String
+        var reason: String
+        var count: Int
+        /// The first few Dataset IDs of the group.
+        var examples: [String]
+    }
+
+    static let summaryGroupLimit = 12
+
+    static func unusedGroups(_ items: [C.InputItem]) -> (shown: [UnusedGroup], more: Int) {
+        var order: [String] = []
+        var groups: [String: UnusedGroup] = [:]
+        for item in items where item.status != "analyzed" {
+            let reason = String(item.reasons.joined(separator: "; ").prefix(240))
+            let key = item.status + "\u{1f}" + reason
+            if groups[key] == nil {
+                order.append(key)
+                groups[key] = UnusedGroup(status: item.status, reason: reason, count: 0, examples: [])
+            }
+            groups[key]?.count += 1
+            if (groups[key]?.examples.count ?? 0) < 3, let id = item.datasetID ?? item.sourceID { groups[key]?.examples.append(id) }
+        }
+        let sorted = order.compactMap { groups[$0] }.sorted { ($1.count, $0.reason) < ($0.count, $1.reason) }
+        return (Array(sorted.prefix(summaryGroupLimit)), max(0, sorted.count - summaryGroupLimit))
+    }
+
     static func summary(_ report: C.Report, folder: URL) -> Summary {
         var states: [String: Int] = [:]
         for row in report.coverage { states[row.state, default: 0] += 1 }
         var inputs = report.inputs
-        inputs.items = Array(inputs.items.filter { $0.status != "analyzed" }.prefix(20))
+        let unused = unusedGroups(inputs.items)
+        inputs.items = []
         let names = Dictionary(report.samples.map { ($0.uid, $0.name) }, uniquingKeysWith: { first, _ in first })
         var reasons: [Summary.Reason] = []
         for state in states.keys.sorted() where state != "drawn" {
@@ -351,7 +384,8 @@ enum ThreeOmegaStandardFigureRun {
         budget.byKind = [:]
         return Summary(
             state: report.state, report: folder.appending(path: reportFileName).path,
-            contactSheets: report.contactSheets.map { folder.appending(path: $0).path }, inputs: inputs, figures: report.figures.count,
+            contactSheets: report.contactSheets.map { folder.appending(path: $0).path }, inputs: inputs,
+            unusedInputs: unused.shown, moreUnusedGroups: unused.more, figures: report.figures.count,
             coverageByState: states, notDrawn: reasons, budget: budget
         )
     }

@@ -165,7 +165,7 @@ struct ThreeOmegaStandardFigureSetTests {
         let a = try base.add(e, device: "0deg", csv: T.csv())
         let resolved = try e.service.resolveMeasurementInput(datasetID: a.dataset, expectedSampleUID: e.s.uidA, rootURL: e.root)
         let (result, reading) = try R.v2Result(resolved, harmonic: 3)
-        let sweeps = S.sweeps(reading: reading, revision: 1, extraction: result)
+        let sweeps = S.sweeps(reading: reading, revision: 1, extraction: ThreeOmegaFitUseCase().analyse(signals: reading.signals))
         let third = try #require(sweeps[3]), first = try #require(sweeps[1])
         let lines = try #require(third.extraction?.lines)
         let value = 0.5 * (lines.positiveIntercept - lines.negativeIntercept)
@@ -294,8 +294,8 @@ struct ThreeOmegaStandardFigureSetTests {
         let b = try base.add(e, device: "30deg", csv: T.csv())
         let results = try [a, b].map { d -> ThreeOmegaFieldSweepResult in
             let resolved = try e.service.resolveMeasurementInput(datasetID: d.dataset, expectedSampleUID: e.s.uidA, rootURL: e.root)
-            let (result, reading) = try R.v2Result(resolved, harmonic: 3)
-            return S.sweeps(reading: reading, revision: 1, extraction: result)[3]!.extraction!.result
+            let (_, reading) = try R.v2Result(resolved, harmonic: 3)
+            return S.sweeps(reading: reading, revision: 1, extraction: ThreeOmegaFitUseCase().analyse(signals: reading.signals))[3]!.extraction!.result
         }
         let hc = ThreeOmegaPlotComputation.comparison(.hcNomega, sweeps: results)
         let hc1 = ThreeOmegaPlotComputation.comparison(.hc1omega, sweeps: results)
@@ -320,7 +320,7 @@ struct ThreeOmegaStandardFigureSetTests {
             for h in [2, 3] {
                 let sweep = try #require(read.outcome(h).sweep)
                 // Independent of the sweep's own number: the fit's Hc routine on this harmonic's processed loop.
-                let direct = try #require(ThreeOmegaFitUseCase.fitHc(H: sweep.field, R: sweep.processed))
+                let direct = try #require(ThreeOmegaLoopExtraction.coerciveField(field: sweep.field, loop: sweep.processed).value)
                 #expect(close(sweep.extraction?.hcT, direct), "\(h)ω \(String(describing: sweep.extraction?.hcT)) vs \(direct)")
                 hc[h] = direct
             }
@@ -379,6 +379,99 @@ struct ThreeOmegaStandardFigureSetTests {
         let asked = try ThreeOmegaStandardFigureRun.parseRequest(views: nil, with: "rahe-hc", offset: "gap")
         #expect(asked.versusTemperature && asked.offsetGapFraction != nil && asked.needsExtractions)
         #expect(try base.snapshot(e.root) == before)
+    }
+
+    @Test("analyze extract writes one table of R_AHE by HFE, by WA and Hc, for any subset, draws nothing and saves nothing")
+    func extractCommand() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        _ = try base.add(e, device: "0deg", csv: T.csv())
+        _ = try base.add(e, device: "30deg", csv: T.csv(scale: 0.7))
+        let before = try base.snapshot(e.root)
+        let folder = tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let table = folder.appending(path: "table.csv")
+        let result = try base.cli(["extract", "--sample", e.s.uidA, "--out", table.path], library: e.root)
+        #expect(result.exitCode == 0)
+        let text = try #require(result.output)
+        #expect(text.utf8.count < 4000, "the printed summary is \(text.utf8.count) bytes")
+        let summary = try JSONDecoder().decode(ThreeOmegaExtractionTable.Summary.self, from: Data(text.utf8))
+        #expect(summary.state == "done" && summary.rows == 2 * 3 * 3 && summary.methods == ["HFE", "WA", "Hc"])
+        if let keep = ProcessInfo.processInfo.environment["SPINLAB_FIGURES_KEEP"].map({ URL(fileURLWithPath: $0, isDirectory: true) }) {
+            try? FileManager.default.createDirectory(at: keep, withIntermediateDirectories: true)
+            try? FileManager.default.copyItem(at: table, to: keep.appending(path: "extract-table.csv"))
+            try? text.write(to: keep.appending(path: "extract-summary.json"), atomically: true, encoding: .utf8)
+        }
+        let lines = try String(contentsOf: table, encoding: .utf8).split(separator: "\n").map(String.init)
+        #expect(lines.first == ThreeOmegaExtractionTable.header.joined(separator: ",") && lines.count == 1 + summary.rows)
+        // sample, device, temperature, harmonic, method, value, unit, dataset, reason
+        let cells = lines.dropFirst().map { $0.components(separatedBy: ",") }
+        func value(_ device: String, _ harmonic: Int, _ method: String) -> (value: Double?, unit: String)? {
+            cells.first { $0[1] == device && $0[3] == "\(harmonic)" && $0[4] == method }.map { (Double($0[5]), $0[6]) }
+        }
+        // The hand computation (1ω 3 Ω, 2ω 1 mΩ, 3ω 2 mΩ) for the unscaled device, by HFE, in Ω.
+        #expect(close(value("0deg", 1, "HFE")?.value, 3) && close(value("0deg", 2, "HFE")?.value, 1e-3) && close(value("0deg", 3, "HFE")?.value, 2e-3))
+        #expect(value("0deg", 3, "HFE")?.unit == "Ω" && value("0deg", 3, "Hc")?.unit == "T" && value("0deg", 3, "WA")?.value != nil)
+        // The same numbers the figures are drawn from.
+        let (loaded, _) = try figures(e, request: Self.everything)
+        for read in loaded.reads {
+            let sweep = try #require(read.outcomes[3]?.sweep?.extraction)
+            #expect(close(value(read.device ?? "", 3, "Hc")?.value, try #require(sweep.hcT)))
+            #expect(close(value(read.device ?? "", 3, "WA")?.value, try #require(sweep.raheWAOhm)))
+        }
+        // A subset is a filter of the same numbers; a new file is needed; unknown words and a missing --out are refused.
+        let hcOnly = folder.appending(path: "hc.csv")
+        let subset = try base.cli(["extract", "--sample", e.s.uidA, "--only", "hc", "--out", hcOnly.path], library: e.root)
+        let subsetSummary = try JSONDecoder().decode(ThreeOmegaExtractionTable.Summary.self, from: Data(try #require(subset.output).utf8))
+        #expect(subsetSummary.rows == 6 && subsetSummary.methods == ["Hc"])
+        let hcRows = try String(contentsOf: hcOnly, encoding: .utf8).split(separator: "\n").dropFirst().map { $0.components(separatedBy: ",") }
+        #expect(hcRows.allSatisfy { $0[4] == "Hc" })
+        #expect(throws: (any Error).self) { try base.cli(["extract", "--sample", e.s.uidA, "--out", table.path], library: e.root) }
+        #expect(throws: (any Error).self) { try base.cli(["extract", "--sample", e.s.uidA, "--only", "alpha", "--out", folder.appending(path: "a.csv").path], library: e.root) }
+        #expect(throws: (any Error).self) { try base.cli(["extract", "--sample", e.s.uidA], library: e.root) }
+        #expect(throws: (any Error).self) { try base.cli(["extract", "--sample", e.s.uidA, "--out", e.root.appending(path: "t.csv").path], library: e.root) }
+        #expect(try ThreeOmegaExtractionTable.parseMethods("wa,hfe") == [.hfe, .wa])
+        #expect(try base.snapshot(e.root) == before)
+        #expect(try e.service.listPlots(rootURL: e.root).isEmpty)
+    }
+
+    @Test("A long name is wrapped on the contact sheet and never wider than its tile")
+    func contactSheetCaptionsFitTheirTile() {
+        func width(_ text: String) -> CGFloat { CGFloat(text.count) * 5 }
+        let limit = ThreeOmegaContactSheet.captionWidth
+        let names = [
+            "S1 3ω 30 K 0° 30°",
+            "A very long sample name that has many words in it 3ω 30 K 0° 30° 60° 90°",
+            String(repeating: "N", count: 200),
+            "Short " + String(repeating: "x", count: 90) + " tail",
+        ]
+        for name in names {
+            let lines = ThreeOmegaContactSheet.captionLines(name, measure: width)
+            #expect(!lines.isEmpty && lines.count <= 2, "\(name): \(lines)")
+            #expect(lines.allSatisfy { width($0) <= limit }, "\(name): \(lines)")
+        }
+        #expect(ThreeOmegaContactSheet.captionLines(names[0], measure: width) == [names[0]])
+        let cut = ThreeOmegaContactSheet.captionLines(names[2], measure: width)
+        #expect(cut.count == 2 && cut[1].hasSuffix("…"))
+        // A page with such captions is still one PNG.
+        let png = ThreeOmegaContactSheet.pages(names.map { .init(png: Data(), caption: $0) })
+        #expect(png.count == 1 && png[0].starts(with: [0x89, 0x50, 0x4E, 0x47]))
+        if let keep = ProcessInfo.processInfo.environment["SPINLAB_FIGURES_KEEP"].map({ URL(fileURLWithPath: $0, isDirectory: true) }),
+           let sample = (try? FileManager.default.contentsOfDirectory(at: keep.appending(path: "mixed/figures"), includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "png" }),
+           let data = try? Data(contentsOf: sample) {
+            let tiles = (names + names + names).map { ThreeOmegaContactSheet.Tile(png: data, caption: $0) }
+            try? ThreeOmegaContactSheet.pages(tiles).first?.write(to: keep.appending(path: "contact-sheet-long-names.png"))
+        }
+    }
+
+    @Test("The printed summary groups the inputs that were not used by reason, with counts")
+    func unusedInputsAreGrouped() {
+        var items: [C.InputItem] = []
+        for i in 0..<40 { items.append(C.InputItem(datasetID: "d\(i)", sourceID: "s", sampleUID: "u", status: "excluded", reasons: ["not confirmed as a 3ω measurement"])) }
+        for i in 0..<5 { items.append(C.InputItem(datasetID: "f\(i)", sourceID: "s", sampleUID: "u", status: "failed", reasons: ["2ω: unreadable"])) }
+        items.append(C.InputItem(datasetID: "ok", sourceID: "s", sampleUID: "u", status: "analyzed", reasons: []))
+        let groups = ThreeOmegaStandardFigureRun.unusedGroups(items)
+        #expect(groups.shown.map(\.count) == [40, 5] && groups.more == 0)
+        #expect(groups.shown[0].examples.count == 3 && groups.shown[0].reason == "not confirmed as a 3ω measurement")
     }
 
     /// Devices that differ from each other, with a background and an offset to remove, several Samples with different angles
@@ -487,7 +580,7 @@ struct ThreeOmegaStandardFigureSetTests {
     func drawingIsIndependentOfExtractions() throws {
         let logic = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic")
-        let forbidden = ["HighFieldLines", "highFieldLines", "raheHFE", "raheWAOhm", "hcT", ".extraction", "ThreeOmegaFitUseCase", "v3omegaFit", "rahe1omega", "hc1omega", "hc3omega", "fitHc"]
+        let forbidden = ["hfeLines", "HighFieldLines", "highFieldLines", "raheHFE", "raheWAOhm", "hcT", ".extraction", "ThreeOmegaFitUseCase", "v3omegaFit", "rahe1omega", "hc1omega", "hc3omega", "fitHc"]
         for name in ["ThreeOmegaLoopDrawing.swift", "ThreeOmegaStandardFigureSet+Layout.swift", "ThreeOmegaStandardFigureSet+Coverage.swift", "ThreeOmegaContactSheet.swift"] {
             let text = try String(contentsOf: logic.appending(path: name), encoding: .utf8)
             // Comments may name them; code may not.
@@ -512,8 +605,12 @@ struct ThreeOmegaStandardFigureSetTests {
         let shifts = S.rawShifts(loaded.reads.compactMap { $0.outcomes[3]?.sweep })
         #expect(Set(shifts.keys) == ["0deg", "30deg"], "\(shifts)")
         let zeroShift = try #require(shifts["0deg"])
-        #expect(raw.figure.caption.contains("shifted by") && raw.figure.caption.contains(S.shiftText(zeroShift)) && raw.figure.caption.contains("Ω"))
-        #expect(raw.payload.series.contains { $0.label.contains("0°") && $0.label.contains("shifted by") })
+        // The shift is said in the unit of the vertical axis, in the caption; the legend holds the device name only.
+        let axisUnit = raw.figure.unit
+        let said = S.shiftText(zeroShift, unit: axisUnit, quantity: .resistance3omega)
+        #expect(raw.figure.caption.contains("shifted by") && raw.figure.caption.contains(said) && said.hasSuffix(axisUnit))
+        #expect(!raw.figure.caption.contains(" Ω") || axisUnit == "Ω", "the caption names a shift in Ω while the axis is in \(axisUnit)")
+        #expect(raw.payload.series.map(\.label).sorted() == ["0°", "30°"], "\(raw.payload.series.map(\.label))")
         #expect(raw.data.notes.contains { $0.contains("shifted by") && $0.contains("as recorded") })
         // The drawn loops of each device are centred on zero; the stored curves are exactly what was recorded.
         for (device, values) in recorded {
