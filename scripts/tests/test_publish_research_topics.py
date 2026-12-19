@@ -351,6 +351,54 @@ def test_an_interrupted_run_is_finished_by_running_it_again(world: World) -> Non
     assert sorted(t["id"] for t in json.loads(world.remote_text("public/research/index.json"))["topics"]) == sorted([A, B])
 
 
+def _break_clone_then_publish(world: World, damage: object) -> None:
+    world.publish(B, world.stage(B))
+    clone = next(world.work.glob("clone-*"))
+    damage(clone)
+    before = world.remote_head()
+    result = world.publish(A, world.stage(A, upto=1))
+    assert result["state"] == "pageVerified", result
+    assert git("rev-list", "--count", f"{before}..main", cwd=world.remote).strip() == "1"
+    assert "git" not in result.get("reason", "").split("(")[0]
+
+
+def test_a_leftover_index_lock_in_the_private_clone_is_finished_by_one_rerun(world: World) -> None:
+    _break_clone_then_publish(world, lambda clone: (clone / ".git" / "index.lock").write_text("", encoding="utf-8"))
+
+
+def test_a_damaged_index_in_the_private_clone_is_finished_by_one_rerun(world: World) -> None:
+    _break_clone_then_publish(world, lambda clone: (clone / ".git" / "index").write_bytes(b"not an index"))
+
+
+def test_a_clone_that_cannot_be_repaired_gives_a_plain_reason_not_a_git_command(world: World, tmp_path: Path) -> None:
+    world.publish(B, world.stage(B))
+    clone = next(world.work.glob("clone-*"))
+    (clone / ".git" / "index.lock").write_text("", encoding="utf-8")
+    moved = tmp_path / "remote-away.git"
+    world.remote.rename(moved)
+    try:
+        offline = world.publish(A, world.stage(A, upto=1), verify=1.0)
+    finally:
+        moved.rename(world.remote)
+    assert offline["state"] == "savedLocally" and "run the command again" in offline["reason"].lower()
+    assert "reset" not in offline["reason"] and "returned non-zero" not in offline["reason"]
+    assert world.publish(A, world.stage(A, upto=1))["state"] == "pageVerified"
+
+
+def test_being_offline_does_not_delete_a_good_clone(world: World, tmp_path: Path) -> None:
+    world.publish(B, world.stage(B))
+    clone = next(world.work.glob("clone-*"))
+    (clone / "keep.marker").write_text("x", encoding="utf-8")  # untracked files are cleaned, but the .git must survive
+    inode = (clone / ".git").stat().st_ino
+    moved = tmp_path / "remote-away.git"
+    world.remote.rename(moved)
+    try:
+        world.publish(A, world.stage(A, upto=1), verify=1.0)
+    finally:
+        moved.rename(world.remote)
+    assert (clone / ".git").stat().st_ino == inode
+
+
 # --- the whole-Library publish and the topic publish together ------------------------------------------------
 
 def _whole_publish(world: World, library: Path) -> subprocess.CompletedProcess[str]:

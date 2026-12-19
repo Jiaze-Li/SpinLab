@@ -125,29 +125,46 @@ class Lock:
         self.handle.close()
 
 
-def sync_clone(repo: Path, remote: str, branch: str) -> bool:
-    """Make the private clone equal to the remote branch. Returns False when the remote could not be reached
-    (the clone then equals the last state it saw)."""
-    if not (repo / ".git").exists():
-        shutil.rmtree(repo, ignore_errors=True)
-        scratch = repo.with_name(repo.name + ".tmp")
+def fresh_clone(repo: Path, remote: str, branch: str) -> None:
+    shutil.rmtree(repo, ignore_errors=True)
+    scratch = repo.with_name(repo.name + ".tmp")
+    shutil.rmtree(scratch, ignore_errors=True)
+    try:
+        subprocess.run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", "--", remote, str(scratch)],
+                       check=True, capture_output=True, text=True, env=GIT_ENV, timeout=180)
+    except subprocess.TimeoutExpired:
         shutil.rmtree(scratch, ignore_errors=True)
-        try:
-            subprocess.run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", "--", remote, str(scratch)],
-                           check=True, capture_output=True, text=True, env=GIT_ENV, timeout=180)
-        except subprocess.TimeoutExpired:
-            shutil.rmtree(scratch, ignore_errors=True)
-            raise Stop("savedLocally", "The remote did not answer in time. Nothing was sent; run the command again.")
-        except subprocess.CalledProcessError as error:
-            shutil.rmtree(scratch, ignore_errors=True)
-            raise Stop("savedLocally", f"The remote could not be reached ({first_line(error)}). Nothing was sent; run the command again when it is reachable.")
-        scratch.rename(repo)
+        raise Stop("savedLocally", "The remote did not answer in time. Nothing was sent; run the command again.")
+    except subprocess.CalledProcessError as error:
+        shutil.rmtree(scratch, ignore_errors=True)
+        raise Stop("savedLocally", f"The remote could not be reached ({first_line(error)}). Nothing was sent; run the command again when it is reachable.")
+    scratch.rename(repo)
+
+
+def prepare_clone(repo: Path, remote: str, branch: str) -> bool:
     git(repo, "remote", "set-url", "origin", "--", remote)
     online = git(repo, "fetch", "--quiet", "origin", branch, timeout=90, check=False).returncode == 0
     git(repo, "reset", "--hard", "--quiet", f"refs/remotes/origin/{branch}")
     git(repo, "clean", "-fdxq")
     git(repo, "checkout", "--quiet", "-B", branch, f"refs/remotes/origin/{branch}")
     return online
+
+
+def sync_clone(repo: Path, remote: str, branch: str) -> bool:
+    """Make the private clone equal to the remote branch. Returns False when the remote could not be reached
+    (the clone then equals the last state it saw). The clone holds nothing of its own: when preparing it fails for a
+    local reason (a leftover lock, a damaged index), it is deleted and cloned once more. Being offline never deletes it."""
+    if not (repo / ".git").exists():
+        fresh_clone(repo, remote, branch)
+    try:
+        return prepare_clone(repo, remote, branch)
+    except subprocess.CalledProcessError:
+        pass
+    fresh_clone(repo, remote, branch)
+    try:
+        return prepare_clone(repo, remote, branch)
+    except subprocess.CalledProcessError as error:
+        raise Stop("savedLocally", f"The private working copy could not be prepared ({first_line(error)}). Nothing was sent; run the command again.")
 
 
 # --- 3. build the topic into the clone ----------------------------------------------------------------------------------
@@ -341,6 +358,8 @@ def main() -> int:
     parser.add_argument("--verify-interval", type=float, default=3.0)
     parser.add_argument("--lock-seconds", type=float, default=120.0)
     args = parser.parse_args()
+    if re.match(r"(?i)^https?://[^/]*@", args.remote):
+        parser.error("the remote may not contain sign-in details")
     if args.remote.startswith("-") or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", args.branch):
         parser.error("the remote or branch is not a plain value")
     try:

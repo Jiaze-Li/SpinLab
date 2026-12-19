@@ -120,6 +120,10 @@ struct ResearchTopicPublishTests {
         }
         #expect(!refuses(good))
         #expect(refuses(with("--remote", "https://user:secret@example.com/x.git")), "no password in a remote")
+        #expect(refuses(with("--remote", "https://TOKEN@example.com/x.git")), "a token without a password is a sign-in part too")
+        #expect(refuses(with("--remote", "HTTP://user@example.com/x.git")))
+        #expect(!refuses(with("--remote", "ssh://git@example.com/x.git")), "ssh keeps its user")
+        #expect(!refuses(with("--remote", "git@example.com:x/y.git")))
         #expect(refuses(with("--remote", "--upload-pack=evil")))
         #expect(refuses(with("--branch", "../x")))
         #expect(refuses(with("--site", "http://example.com/")), "plain http only for a local test site")

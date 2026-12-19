@@ -63,13 +63,13 @@ struct ResearchPublishScopeStore {
 
 /// Plain checks of the words an authorization is made of. A value that cannot be told safe is refused.
 enum ResearchPublishScopeRules {
-    /// A remote git URL or path. No option-like text, no embedded password (credentials stay in git's own helper).
+    /// A remote git URL or path. No option-like text, no sign-in part in an http(s) address (credentials stay in git's own helper).
     static func remoteProblem(_ remote: String) -> String? {
         if remote.isEmpty || remote.hasPrefix("-") || remote.rangeOfCharacter(from: .whitespacesAndNewlines) != nil {
             return "--remote must be one git remote address without spaces."
         }
-        if remote.range(of: "://[^/@]*:[^/@]*@", options: .regularExpression) != nil {
-            return "--remote may not contain a password or token; let git's own credential helper hold it."
+        if remote.range(of: "^https?://[^/]*@", options: [.regularExpression, .caseInsensitive]) != nil {
+            return "--remote may not contain a user name, password or token; let git's own credential helper hold it."
         }
         return nil
     }
