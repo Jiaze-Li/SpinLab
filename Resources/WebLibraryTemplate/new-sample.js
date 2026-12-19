@@ -999,6 +999,7 @@ async function main() {
   });
   els.another.addEventListener("click", startAnother);
   window.addEventListener("online", () => void renderOutbox());
+  M?.onRefresh?.(() => renderOutbox());
 
   if (M) {
     try {

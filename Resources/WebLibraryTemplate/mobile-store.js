@@ -360,6 +360,80 @@
     }
   }
 
+  // Follow SpinLab's publishes without a manual reload. Every page that loads this file checks, about once a minute
+  // while it is in front and at once when it comes back, whether the published page has newer scripts (the `?v=`
+  // content hash of this file in the page's own HTML) and reloads itself when it has. It never reloads while the
+  // person is typing, has just typed, or a photo is still on its way; it tries again at the next check. Pages also
+  // register `onRefresh` callbacks to re-read their data at each check.
+  const OWN_VERSION = (() => {
+    const match = /[?&]v=([^&#]+)/.exec(document.currentScript?.src || "");
+    return match ? match[1] : null;
+  })();
+  const VERSION_CHECK_MS = 60 * 1000;
+  const RECENT_INPUT_MS = 2 * 60 * 1000;
+  const refreshCallbacks = [];
+  let lastInputAt = 0;
+  let newVersionSeen = false;
+  let checking = false;
+
+  function onRefresh(callback) {
+    if (typeof callback === "function") refreshCallbacks.push(callback);
+  }
+
+  async function personIsBusy() {
+    const el = document.activeElement;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return true;
+    if (Date.now() - lastInputAt < RECENT_INPUT_MS) return true;
+    try {
+      const items = await listOutbox();
+      return items.some((item) => item.status === "photo_sending" || item.status === "photo_waiting_space");
+    } catch {
+      return false;
+    }
+  }
+
+  async function publishedVersion() {
+    const res = await fetch(location.pathname + location.search, { cache: "no-store" });
+    if (!res.ok) return null;
+    const match = /mobile-store\.js\?v=([^"'&\s]+)/.exec(await res.text());
+    return match ? match[1] : null;
+  }
+
+  async function checkForUpdates() {
+    if (checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    checking = true;
+    try {
+      if (!newVersionSeen && OWN_VERSION) {
+        const live = await publishedVersion().catch(() => null);
+        newVersionSeen = Boolean(live && live !== OWN_VERSION);
+      }
+      if (newVersionSeen) {
+        if (!(await personIsBusy())) {
+          location.reload();
+          return;
+        }
+      }
+      for (const callback of refreshCallbacks) {
+        try {
+          await callback();
+        } catch {
+          // A page's own refresh failing never stops the next check.
+        }
+      }
+    } finally {
+      checking = false;
+    }
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("input", () => { lastInputAt = Date.now(); }, true);
+    document.addEventListener("keydown", () => { lastInputAt = Date.now(); }, true);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void checkForUpdates();
+    });
+    setInterval(() => void checkForUpdates(), VERSION_CHECK_MS);
+  }
+
   window.SpinLabMobileStore = {
     requestPersistence,
     saveDraft,
@@ -378,6 +452,8 @@
     statusLabel,
     rowActions,
     registerServiceWorker,
+    onRefresh,
+    checkForUpdates,
     getStorageBlockedReason: () => storageBlockedReason,
   };
 })();
