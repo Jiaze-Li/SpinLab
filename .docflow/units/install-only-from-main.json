@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:57:49.214Z",
+  "updatedAt": "2026-12-19T04:03:04.338Z",
   "task": {
     "id": "install-only-from-main",
     "branch": "install-only-from-main",
@@ -8,7 +8,7 @@
     "task": "Development branch: install-only-from-main",
     "started": "2026-12-19T11:15:32+08:00",
     "status": "In progress",
-    "current": "Refused install on main or detached HEAD exits non-zero with the reason (#566)",
+    "current": "Closeout hint on main says the install needs a clean, up-to-date main",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-19T11:56:40+08:00",
         "text": "Install into /Applications only from a clean main checkout; branches build isolated (#566)"
+      },
+      {
+        "at": "2026-12-19T12:01:55+08:00",
+        "text": "Refused install on main or detached HEAD exits non-zero with the reason (#566)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "install-only-from-main",
         "timestamp": "2026-12-19T11:56:40+08:00",
         "message": "Refused install on main or detached HEAD exits non-zero with the reason (#566)"
+      },
+      {
+        "sha": "2a49ee47b54f7b2423feedbaf9a6318b3787d168",
+        "branch": "install-only-from-main",
+        "timestamp": "2026-12-19T12:01:55+08:00",
+        "message": "Closeout hint on main says the install needs a clean, up-to-date main"
       }
     ],
     "pr": {
