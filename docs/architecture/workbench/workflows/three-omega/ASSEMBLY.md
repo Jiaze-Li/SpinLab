@@ -118,6 +118,7 @@ the high-field lines it draws come from `correctedLoop` and `highFieldLines`, wh
 (a test holds `(b⁺ − b⁻)/2` equal to the fit's). The reference is the one device at exactly 0°; with none, or with several, nothing
 stands in and the coverage says so. `ThreeOmegaSampleComparison.Quantity` also compares Hc (`hc1omega`, `hc3omega`) across devices.
 Series may carry a palette slot and a dashed line (`WorkbenchPlotSeries.colorSlot`, `dashed`) so a fixed thing keeps its colour.
+`ThreeOmegaResearchRecompute` reads and fits the Datasets of a saved research update the same way, without drawing, and compares the numbers it stored with today's ([Agent command line](../../../inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)).
 
 ## Pack
 

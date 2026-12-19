@@ -19,6 +19,7 @@ import SpinLabCore
 ///             [--out <analysis.json>]
 ///     SpinLab --inbox-agent analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder>
 ///             [--views raw,processed,fit] [--library <folder>]
+///     SpinLab --inbox-agent analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <recompute.json>]
 ///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>]
 ///             [--library <folder>] [--out <file>]
 ///
@@ -44,7 +45,9 @@ import SpinLabCore
 /// failed, 1 when an input could not be read and 3 when nothing selected could be analysed. `analyze figures`
 /// (#666, `ThreeOmegaStandardFigureRun`) draws the standard figure set of the selection (the 0° device against each other
 /// device, raw, processed and fit, plus R_AHE and Hc against temperature) and the list of what was not drawn into the new
-/// folder `--out`; it prints a summary with the image count and bytes and has the same exit codes.
+/// folder `--out`; it prints a summary with the image count and bytes and has the same exit codes. `analyze recompute`
+/// (#681, `ThreeOmegaResearchRecompute`) recomputes a saved research update's numbers from the Datasets it recorded and
+/// lists every one that changed; exit code 0 unchanged, 1 changed or not all compared.
 ///
 /// `topics` (#666, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library: `list` and
 /// `show` read, `save` validates a draft against the Library and takes the write lease (refused as `readOnly` while another
@@ -276,8 +279,10 @@ enum InboxAgentCommandLine {
     static func analyze(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
+        if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
         let usage = "--inbox-agent analyze list | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], both with [--library <folder>] [--out <file>]; "
-            + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--library <folder>]"
+            + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--library <folder>]; "
+            + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]"
         guard ["list", "run", "figures"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
         }

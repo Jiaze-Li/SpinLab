@@ -142,14 +142,21 @@ jobs:
           fi
           python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
 
-      # Swift tests run in the local full run (`./scripts/run_full_tests.sh`), not here, so nothing
-      # runs in both places on a pull request ("Where checks run" in
-      # docs/architecture/TESTING_STRATEGY.md). The one exception: architecture rule 4b is enforced
+      # Swift tests run in the local full run (`./scripts/run_full_tests.sh`), not here ("Where checks
+      # run" in docs/architecture/TESTING_STRATEGY.md); on a pull request only the Research Contract
+      # golden below runs in both places. The other exception: architecture rule 4b is enforced
       # by ControlsSurfaceLayoutTests, so after a merge into main and daily it runs here too, to
       # catch a merge that skipped the local run.
       - name: Rule 4b controls panel layout (main and daily only)
         if: steps.changes.outputs.needs_build == 'true' && github.event_name != 'pull_request'
         run: swift test --filter ControlsSurfaceLayoutTests
+
+      # Research Contract v1 (#681): the one Swift test that runs on every pull request. Agents, the
+      # export script and the web pages all read the files this contract describes, so a change to them
+      # must show up as a golden difference in the pull request that makes it, not after the merge.
+      - name: Research Contract v1 golden
+        if: steps.changes.outputs.needs_build == 'true'
+        run: swift test --filter ResearchContractGoldenTests
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
       # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
