@@ -74,8 +74,10 @@ jobs:
           pkg="${{ hashFiles('Package.swift', 'Package.resolved') }}"
           prefix="${{ runner.os }}-${{ runner.arch }}-$swift-$pkg"
           echo "own=cloud-test-$prefix-$base-" >> "$GITHUB_OUTPUT"
-          echo "main_base=controls-contract-$prefix-$base" >> "$GITHUB_OUTPUT"
-          echo "main_any=controls-contract-$prefix-" >> "$GITHUB_OUTPUT"
+          # Controls Contract Guard saves main's builds as controls-contract-<prefix>-main-<sha>.
+          echo "main_base=controls-contract-$prefix-main-$base" >> "$GITHUB_OUTPUT"
+          echo "main_any=controls-contract-$prefix-main-" >> "$GITHUB_OUTPUT"
+          echo "main_old=controls-contract-$prefix-" >> "$GITHUB_OUTPUT"
           echo "branch leaves main at $base"
 
       # 1. This branch's newest build on the same main commit. It gets its own step: when one step
@@ -96,7 +98,9 @@ jobs:
         with:
           path: .build
           key: ${{ steps.keys.outputs.main_base }}
-          restore-keys: ${{ steps.keys.outputs.main_any }}
+          restore-keys: |
+            ${{ steps.keys.outputs.main_any }}
+            ${{ steps.keys.outputs.main_old }}
 
       - name: Restore source timestamps so the cached build is reused
         if: env.ON_GITHUB == 'true'
