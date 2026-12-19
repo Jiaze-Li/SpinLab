@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:04:27.629Z",
+  "updatedAt": "2026-12-19T09:17:18.837Z",
   "task": {
     "id": "research-topic-publish",
     "branch": "research-topic-publish",
     "title": "research-topic-publish",
     "task": "Development branch: research-topic-publish",
     "started": "2026-12-19T15:06:34+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Docs: http(s) remotes carry no sign-in part; a damaged private clone is rebuilt",
     "next": "",
     "history": [
@@ -152,13 +152,15 @@
     ],
     "pr": {
       "number": 680,
-      "state": "open",
+      "state": "closed",
       "title": "Research topics: scoped, recoverable publish to an authorized site (#666)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/680",
-      "merged": false,
-      "updatedAt": "2026-12-19T09:04:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T09:16:48Z",
+      "closedAt": "2026-12-19T09:16:48Z",
+      "updatedAt": "2026-12-19T09:16:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T09:16:48Z",
+    "outcome": "Merged"
   }
 }
