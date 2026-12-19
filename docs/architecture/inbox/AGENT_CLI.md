@@ -291,7 +291,7 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 
 ## One entry for a research request (`topics submit`, `spinlab.research-submit/v1`)
 
-`topics submit --draft <draft.json> [--dataset|--source|--sample …] [--views …]` (`InboxAgentCommandLine+TopicsSubmit`) finishes a research request in one command, by the existing parts in order, and adds no calculation, store or publish path of its own:
+`topics submit --draft <draft.json> [--dataset|--source|--sample …] [--views …]` (`ResearchSubmitCommand`) finishes a research request in one command, by the existing parts in order, and adds no calculation, store or publish path of its own:
 
 1. **Figures and coverage** (`analyze figures`, `ThreeOmegaStandardFigureRun`) for the explicit selection, drawn by SpinLab in this run, so an agent cannot leave a Sample of the selection out. Without a selection the update is judgement only: it has no figures and nothing is analysed. An evidence item that names no `figures` gets the loop figures of the same Sample, harmonic, temperature and device (the ids exist only once the figures are drawn); one that names figures keeps them.
 2. **Save** (`topics save`, directly or through the open app, `writer: "command"` or `"app"`).

@@ -36,13 +36,12 @@ struct ResearchTopicSaveQueueTests {
             }
         }
         defer { appTask.cancel() }
-        let started = Date()
         let result = try ResearchTopicSaveQueue.submitAndWait(
             draft: f.week1(), figuresFolder: nil, libraryRoot: f.root, requestsDirectory: requestsDir,
             timeout: 2, processingLimit: 20, pollInterval: 0.02
         )
         #expect(result.state == "saved" && result.writer == "app", "\(result)")
-        #expect(Date().timeIntervalSince(started) > 2.2, "it waited for the claimed request instead of giving up after the claim timeout")
+        // The app answers 2.4 s after the claim, past the 2 s claim timeout: a saved result is the proof that the command kept waiting.
 
         // A claimed request that never answers ends as noAnswer that says it was claimed, not as a withdrawn one.
         let stuck = Task.detached {

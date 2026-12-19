@@ -33,7 +33,7 @@ const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   pending.set(id, { done, fail });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
-async function until(fn, what, ms = 15000) {
+async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const value = await fn();

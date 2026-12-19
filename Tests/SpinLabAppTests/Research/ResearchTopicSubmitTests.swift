@@ -66,8 +66,8 @@ struct ResearchTopicSubmitTests {
         }
     }
 
-    static func decode(_ out: (output: String?, exitCode: Int32)) throws -> InboxAgentCommandLine.ResearchSubmitResult {
-        try JSONDecoder().decode(InboxAgentCommandLine.ResearchSubmitResult.self, from: Data(try #require(out.output).utf8))
+    static func decode(_ out: (output: String?, exitCode: Int32)) throws -> ResearchSubmitResult {
+        try JSONDecoder().decode(ResearchSubmitResult.self, from: Data(try #require(out.output).utf8))
     }
 
     @Test("Figures, coverage and save in one command; without an authorization it stays local with the reason; again it adds nothing")
@@ -137,10 +137,10 @@ struct ResearchTopicSubmitTests {
         }
         let figures = [figure("a"), figure("b", harmonic: 2), figure("c", temperature: 70), figure("d", device: "60deg"), figure("e", sample: "s2"),
                        figure("f", kind: .raheVsT, temperature: nil), figure("g", temperature: 30.1)]
-        #expect(InboxAgentCommandLine.attachingFigures(to: [evidence()], from: figures)[0].figures == ["a", "g"])
-        #expect(InboxAgentCommandLine.attachingFigures(to: [evidence(figures: ["c"])], from: figures)[0].figures == ["c"])
-        #expect(InboxAgentCommandLine.attachingFigures(to: [evidence(device: nil)], from: figures)[0].figures.isEmpty, "nothing is guessed without a device")
-        #expect(InboxAgentCommandLine.attachingFigures(to: [evidence(temperature: nil)], from: figures)[0].figures.isEmpty)
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence()], from: figures)[0].figures == ["a", "g"])
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(figures: ["c"])], from: figures)[0].figures == ["c"])
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(device: nil)], from: figures)[0].figures.isEmpty, "nothing is guessed without a device")
+        #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(temperature: nil)], from: figures)[0].figures.isEmpty)
     }
 
     @Test("A hand-written draft may leave out a list it has nothing for")
@@ -180,7 +180,7 @@ struct ResearchTopicSubmitTests {
 
     @Test("The result's exit code: finished as authorized is 0, unfinished but saved is 1, nothing saved is 3")
     func exitCodes() {
-        func code(_ state: String) -> Int32 { InboxAgentCommandLine.ResearchSubmitResult(state: state, step: "x").exitCode }
+        func code(_ state: String) -> Int32 { ResearchSubmitResult(state: state, step: "x").exitCode }
         #expect(code("pageVerified") == 0 && code("localOnly") == 0)
         #expect(code("pushed") == 1 && code("savedLocally") == 1)
         #expect(code("notSaved") == 3)

@@ -15,7 +15,7 @@ extension InboxAgentCommandLine {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
-        if action == "submit" { return try submit(arguments: arguments, index: index, environment: environment) }
+        if action == "submit" { return try ResearchSubmitCommand.run(arguments: arguments, index: index, environment: environment) }
         let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic"]][action] ?? []
         let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
