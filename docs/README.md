@@ -6,7 +6,7 @@ This is SpinLab's overview for people: what SpinLab is, how data flows, what eac
 
 A macOS research app: it takes in measurement files, confirms which sample each belongs to, archives them into the Library, and then lets you view plots, analyse and save results. The central object is the **Sample**.
 
-Typical use: after measuring 3ω for a batch of samples on the PPMS, bring the data to the Mac; SpinLab puts each file on the right sample and device, then you view plots for the whole batch and for single samples and compute results such as α and β.
+Typical use: after measuring 3ω for a batch of samples on the PPMS, bring the data to the Mac; SpinLab puts each file on the right sample and device, then you view plots for the whole batch and for single samples and compute results such as α and β. You can also ask an AI agent in this repository what the batch shows and what to measure next (§6).
 
 ## 2. Core Objects
 
@@ -62,7 +62,7 @@ Finish the analysis of each measurement type first (one compute entry point per 
 
 Automation is not a second plotting pipeline but another caller of the compute entry point ([specs/02](../specs/02_STRUCTURE.md) §2): after an import commits, it uses the preset the user saved in the Workbench to call the same computation and plotting as manual analysis, then saves the Plot into the Library through the same entry point. One runner, `Sources/SpinLabApp/Workbench/Shell/Logic/AutoPlotRunner.swift`, serves every workflow that plugs in; AFM and 3ω do. Saving plots automatically does not mean adopting results automatically: Sample Results such as α and β are still confirmed by the user.
 
-Intended use: after data is copied from the lab computer to the Mac, with no command needed, SpinLab processes, plots and publishes it, and a few minutes later the plots can be viewed on the web with the AI's analysis suggestions already written. The fixed parts use scripts and explicit rules rather than the AI, so results do not drift, can be rechecked and save tokens; the AI only adds suggestions on top. Manual analysis stays possible.
+Intended use: the researcher asks an AI agent started in this repository (Claude, Codex or another) a research question, for example "analyse the latest 3ω batch and tell me what to measure next", and first gets a local judgment with the evidence that could change it. How an agent does this is in [Scientific Operations](SCIENCE_OPERATIONS.md); extending it beyond 3ω is a target. SpinLab supplies identity, reading, units, formulas and deterministic plots, so numbers do not drift and can be rechecked; the agent chooses what to look at and explains; the researcher decides scientific meaning and what is adopted. Saving a finding to the Library and showing it on the phone each need the researcher's confirmation for that action, and the judgment is delivered locally without either. The automatic plots above and the Web Library keeping the phone in step with the desktop ([Web Library](WEB_LIBRARY.md)) still run on their own. Manual analysis in the Workbench stays possible.
 
 ## 7. Document Map
 
