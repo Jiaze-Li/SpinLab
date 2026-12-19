@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:55:33.038Z",
+  "updatedAt": "2026-12-19T08:06:44.540Z",
   "task": {
     "id": "agent/figure-export",
     "branch": "agent/figure-export",
@@ -8,12 +8,16 @@
     "task": "Development branch: agent/figure-export",
     "started": "2026-12-19T07:45:15Z",
     "status": "In progress",
-    "current": "Figure export: write into a staging folder and move it into place only when every figure worked",
+    "current": "Figure export: regression tests for a full analyze-figures report and for repeated runs of a branch",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T07:55:12Z",
         "text": "Export each standard figure's data table and a plotting script for finishing by hand"
+      },
+      {
+        "at": "2026-12-19T08:06:27Z",
+        "text": "Figure export: write into a staging folder and move it into place only when every figure worked"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "agent/figure-export",
         "timestamp": "2026-12-19T07:55:12Z",
         "message": "Figure export: write into a staging folder and move it into place only when every figure worked"
+      },
+      {
+        "sha": "90dd53fd0ae3ba5cda1aec1669999a4862b6a5ca",
+        "branch": "agent/figure-export",
+        "timestamp": "2026-12-19T08:06:27Z",
+        "message": "Figure export: regression tests for a full analyze-figures report and for repeated runs of a branch"
       }
     ],
     "pr": {
