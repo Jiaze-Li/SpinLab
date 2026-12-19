@@ -88,10 +88,15 @@ if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends
 fi
 
 if [[ "$requires_build" == true ]]; then
-  if [[ "$(./scripts/app_build_state.sh install-checkout)" == yes ]]; then
+  install_state="$(./scripts/app_build_state.sh install-checkout)"
+  current_branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [[ "$install_state" == yes ]]; then
     echo "Required: ./scripts/build_desktop_app.sh debug"
+  elif [[ "$current_branch" == "main" || "$current_branch" == "HEAD" ]]; then
+    # On main or detached HEAD the install is what is needed, so say why it is refused and how to fix it (#566).
+    echo "Required: ./scripts/build_desktop_app.sh debug (the install needs a clean, up-to-date main: ${install_state#no: }; commit or discard local changes, update main to origin/main, then rerun)"
   else
-    # Same command: off a clean main checkout it makes the isolated build and installs nothing (#566).
+    # Same command: off main it makes the isolated build and installs nothing (#566).
     echo "Required: ./scripts/build_desktop_app.sh debug (isolated build only: this is not a clean main checkout, so nothing is installed)"
   fi
 fi

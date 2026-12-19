@@ -257,12 +257,18 @@ echo 'let g = 2' > Sources/SpinLabApp/G.swift
 not_installed "dirty branch builds isolated and installs nothing"
 git checkout -q -f main; git clean -fdq
 echo 'let g = 3' > Sources/SpinLabApp/G3.swift
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"clean, up-to-date main: the build inputs differ from main"* && "$out" != *"isolated build only"* ]] \
+  && ok "dirty main hint says the install needs a clean up-to-date main" || bad "dirty main hint says the install needs a clean up-to-date main" "$out"
 refused "main with uncommitted inputs is refused with a non-zero exit" "the build inputs differ"
 rm Sources/SpinLabApp/G3.swift
 git reset -q --hard HEAD~1
 refused "main behind origin/main is refused with a non-zero exit" "main is not up to date"
 git reset -q --hard origin/main
 git checkout -q --detach
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"clean, up-to-date main: not on the main branch"* && "$out" != *"isolated build only"* ]] \
+  && ok "detached HEAD hint says the install needs a clean up-to-date main" || bad "detached HEAD hint says the install needs a clean up-to-date main" "$out"
 refused "detached HEAD is refused with a non-zero exit" "not on the main branch"
 git checkout -q main
 
