@@ -27,17 +27,25 @@ struct ThreeOmegaReadOnlyAnalysisTests {
 
     /// The shared synthetic CSV with its signal columns replaced by the hand-computed loops.
     static func csv(harmonics: [String] = ["1", "2", "3"], instruments: Set<String> = ["8", "9", "10"], salt: Int = 0,
-                    extraColumn: String? = nil) -> Data {
-        let lines = String(decoding: R.csv(fields, harmonics: harmonics, temperature: "30", instruments: instruments), as: UTF8.self)
+                    extraColumn: String? = nil, temperature: String = "30", current: Double = 2.0, fields: [Double]? = nil,
+                    scale: Double = 1, slope: Double = 0, offset: Double = 0) -> Data {
+        let fields = fields ?? Self.fields
+        let lines = String(decoding: R.csv(fields, harmonics: harmonics, temperature: temperature, instruments: instruments), as: UTF8.self)
             .components(separatedBy: "\r\n").filter { !$0.isEmpty }
         let header = lines[0].components(separatedBy: ",")
         let out = lines.enumerated().map { index, line -> String in
             guard index > 0 else { return line + (extraColumn.map { "," + $0 } ?? "") }
             var cells = line.components(separatedBy: ",")
             let row = index - 1
+            // `scale` stretches the loops, `slope` adds a linear background (a fraction of the loop's height at 1 T)
+            // and `offset` a constant: a device that differs from the hand-computed one, with something to remove.
+            func shaped(_ high: Double, _ low: Double) -> Double {
+                let height = (high - low) * scale
+                return loop(row, high, low) * scale + height * (slope * fields[row] / 10000 + offset)
+            }
             for (column, value) in [
-                ("6221_current_rms_ma", 2.0), ("sr830_8_x_v", loop(row, 8e-3, -4e-3)),
-                ("sr830_9_x_v", loop(row, 3e-6, -1e-6)), ("sr830_10_x_v", loop(row, 6e-6, -2e-6)),
+                ("6221_current_rms_ma", current), ("sr830_8_x_v", shaped(8e-3, -4e-3)),
+                ("sr830_9_x_v", shaped(3e-6, -1e-6)), ("sr830_10_x_v", shaped(6e-6, -2e-6)),
                 ("elapsed_s", Double(salt)),   // different bytes for a repeated sweep
             ] {
                 if let at = header.firstIndex(of: column) { cells[at] = R.g(value) }
@@ -47,8 +55,8 @@ struct ThreeOmegaReadOnlyAnalysisTests {
         return Data((out.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
-    func add(_ e: P2a.Env, device: String, csv: Data) throws -> (source: String, dataset: String) {
-        let resolved = try R.dataset(e, csv: csv, conditions: R.conditions(device: device, temperature: "30", current: nil))
+    func add(_ e: P2a.Env, device: String, csv: Data, temperature: String = "30") throws -> (source: String, dataset: String) {
+        let resolved = try R.dataset(e, csv: csv, conditions: R.conditions(device: device, temperature: temperature, current: nil))
         return (resolved.identity.sourceID, resolved.identity.datasetID)
     }
 
