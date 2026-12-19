@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:13:38.662Z",
+  "updatedAt": "2026-12-19T08:24:20.776Z",
   "task": {
     "id": "cloud-test-github/681-both",
     "branch": "cloud-test-github/681-both",
@@ -53,6 +53,18 @@
       },
       {
         "at": "2026-12-19T08:13:24Z",
+        "text": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      },
+      {
+        "at": "2026-12-19T08:24:03Z",
+        "text": "cloud test: both"
+      },
+      {
+        "at": "2026-12-19T08:24:03Z",
+        "text": "recompute: name every figure, coverage row and evidence item skipped for a gone Dataset"
+      },
+      {
+        "at": "2026-12-19T08:24:03Z",
         "text": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
       }
     ],
@@ -127,6 +139,24 @@
         "sha": "496e199d1c32d88814b7cc074828b2479a38a267",
         "branch": "cloud-test-github/681-both",
         "timestamp": "2026-12-19T08:13:24Z",
+        "message": "cloud test: both"
+      },
+      {
+        "sha": "febb42dda5e2f4ad99aebde162ee608be796e7e8",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:24:03Z",
+        "message": "recompute: name every figure, coverage row and evidence item skipped for a gone Dataset"
+      },
+      {
+        "sha": "c145d2aaf0012c2639a75e4e46eafba0ac5ace08",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:24:03Z",
+        "message": "Merge branch 'agent/contract-golden' into cloud-test-github/681-both"
+      },
+      {
+        "sha": "37ff7573110ddb47fb4c5b8c276a77e90316ec97",
+        "branch": "cloud-test-github/681-both",
+        "timestamp": "2026-12-19T08:24:03Z",
         "message": "cloud test: both"
       }
     ],
