@@ -20,14 +20,14 @@ struct ResearchTopicSaveQueueTests {
         #expect(ResearchTopicSaveQueue.appPollInterval == .seconds(1))
         #expect(ResearchTopicSaveQueue.staleMaxAge > ResearchTopicSaveQueue.defaultProcessingLimit)
 
-        // A slow "app": it claims at once (processing-…), answers only after the command's claim timeout is over.
+        // A slow "app": it claims (processing-…) within the claim timeout and answers only after that timeout is over.
         let appTask = Task.detached {
             let fm = FileManager.default
             while !Task.isCancelled {
                 if let name = (try? fm.contentsOfDirectory(atPath: requestsDir.path))?.first(where: { $0.hasPrefix("pending-") }) {
                     let id = String(name.dropFirst("pending-".count))
                     try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(id)"))
-                    try? await Task.sleep(for: .milliseconds(900))
+                    try? await Task.sleep(for: .milliseconds(2400))
                     let answer = ResearchSaveResult(state: "saved", topicID: "top_x", updateID: "upd_x", writer: "app")
                     try? ResearchTopicStore.makeEncoder().encode(answer).write(to: requestsDir.appending(path: "done-\(id).json"))
                     return
@@ -39,10 +39,10 @@ struct ResearchTopicSaveQueueTests {
         let started = Date()
         let result = try ResearchTopicSaveQueue.submitAndWait(
             draft: f.week1(), figuresFolder: nil, libraryRoot: f.root, requestsDirectory: requestsDir,
-            timeout: 0.3, processingLimit: 10, pollInterval: 0.02
+            timeout: 2, processingLimit: 20, pollInterval: 0.02
         )
         #expect(result.state == "saved" && result.writer == "app", "\(result)")
-        #expect(Date().timeIntervalSince(started) > 0.8, "it waited for the claimed request instead of giving up after the claim timeout")
+        #expect(Date().timeIntervalSince(started) > 2.2, "it waited for the claimed request instead of giving up after the claim timeout")
 
         // A claimed request that never answers ends as noAnswer that says it was claimed, not as a withdrawn one.
         let stuck = Task.detached {
@@ -58,7 +58,7 @@ struct ResearchTopicSaveQueueTests {
         defer { stuck.cancel() }
         let unanswered = try ResearchTopicSaveQueue.submitAndWait(
             draft: f.week1(), figuresFolder: nil, libraryRoot: f.root, requestsDirectory: requestsDir,
-            timeout: 0.2, processingLimit: 0.5, pollInterval: 0.02
+            timeout: 2, processingLimit: 0.5, pollInterval: 0.02
         )
         #expect(unanswered.state == "noAnswer" && unanswered.problems.joined().contains("claimed"), "\(unanswered)")
     }
