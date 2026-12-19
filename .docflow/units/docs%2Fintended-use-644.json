@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T02:18:05.513Z",
+  "updatedAt": "2026-12-19T02:18:07.451Z",
   "task": {
     "id": "docs/intended-use-644",
     "branch": "docs/intended-use-644",
@@ -19,7 +19,14 @@
         "message": "Docs: describe SpinLab's intended use as issue #644 plans it"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 664,
+      "state": "open",
+      "title": "Docs: describe SpinLab's intended use as issue #644 plans it",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/664",
+      "merged": false,
+      "updatedAt": "2026-12-19T02:17:52Z"
+    },
     "completed": null,
     "outcome": null
   }
