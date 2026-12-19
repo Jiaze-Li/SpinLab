@@ -22,6 +22,32 @@ Outcomes: `applied` (filed), `held` (visible on Desktop until confirmed, restore
 `rejected` (can never be filed; reason sent back), `failed` (retried next pickup, nothing ACKed). An
 unknown `kind` is held, never skipped.
 
+### Who collects on the Mac
+
+One entry collects everything waiting (both queues) into one Library: `PhoneIntakeRun`. Two callers use it, and
+only one of them writes at a time, because each must hold the Library's write lease (`LibraryWriteLease`):
+
+- **The app window**, while it has the Library open: at launch, every 30 seconds while in front, about every
+  2 minutes otherwise, and on the manual refresh. Held submissions are confirmed or discarded only here.
+- **The background collector**, while the app is closed: `SpinLab --background-intake run`, started about once a
+  minute by the per-user launchd agent `com.spinlab.background-intake`. It looks at the queues without the lease,
+  takes the lease (as `background`) only when something waits that it can apply, and gives it back before it
+  publishes. An app opening during such a run waits for it (up to 15 seconds) instead of opening read-only. When
+  anything was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
+  Publish; a failed publish is retried after 10 minutes. Its last run is recorded in
+  `background_intake.json` in the app's Application Support folder (`--background-intake status` prints it),
+  failures also in `app_events.log`, and its output in `~/Library/Logs/SpinLab/background-intake.log`.
+
+`scripts/build_desktop_app.sh` installs or updates the agent whenever it installs the app into `/Applications`,
+so the collector always runs the installed version; there is nothing to start or update separately.
+`scripts/background_intake.sh status` shows it, and `scripts/background_intake.sh uninstall` removes it
+(installing the app again puts it back). Only one web library publish runs on the Mac at a time
+(`web-library-publish.lock` beside the Library locks).
+
+The phone page shows each operation as received by the cloud (`accepted`), saved in SpinLab (`applied`, with the
+receipt's `applied_at`), and on the web page once the published `data/export_report.json` has an `exportedAt`
+at or after that time (`mobile-store.js` records it as `published_at`).
+
 ## 2. Ownership Matrix
 
 | Layer / File | Repository | Role & Responsibility |

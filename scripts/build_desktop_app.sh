@@ -175,3 +175,10 @@ echo "Done: ${APP_BUNDLE_PATH}"
 if [[ "${BUILD_CONFIGURATION}" == "debug" ]]; then
   "${ROOT_DIR}/scripts/verify_app_bundle.sh"
 fi
+
+# The background phone collector is part of the installed app: installing the app installs or updates it
+# (docs/PHONE_WRITEBACK_CONTRACT.md). Test bundles and isolated builds never register it.
+if [[ "${APP_BUNDLE_PATH}" == "/Applications/${APP_BUNDLE_NAME}" && "${SPINLAB_SKIP_BACKGROUND_INTAKE:-}" != "1" ]]; then
+  "${ROOT_DIR}/scripts/background_intake.sh" install "${APP_BUNDLE_PATH}" \
+    || echo "Background phone collection was not set up; run ./scripts/background_intake.sh install" >&2
+fi

@@ -222,6 +222,8 @@ struct AnyJSON: Decodable {
 
 struct PhonePickupSummary: Equatable {
     var created = 0
+    /// Phone operations of any kind saved in the Library by this pickup (journaled as applied).
+    var applied = 0
     /// Submissions left waiting because their content is invalid (listed with the reason).
     var rejected: [String] = []
     /// Submissions left waiting because the sample could not be saved.
@@ -278,6 +280,7 @@ enum PhoneSamplePickup {
                 case let .applied(created, index):
                     if known != nil && created > 0 { known = nil }
                     summary.created += created
+                    summary.applied += 1
                     if let index { summary.lastIndex = index }
                     do { try await transport.markReceived(submissionId: item.submissionId) } catch { summary.markFailures += 1 }
                 case let .held(reason):
@@ -314,6 +317,7 @@ enum PhoneSamplePickup {
                 }
             }
             guard allSaved else { continue }
+            summary.applied += 1
             do {
                 try await transport.markReceived(submissionId: item.submissionId)
             } catch {
@@ -526,6 +530,7 @@ struct PhoneOpOutcomeSink {
         switch outcome {
         case let .applied(afterAck):
             guard record(op, status: .applied, reasonCode: nil, message: nil, journal: &journal, summary: &summary) else { return }
+            summary.applied += 1
             if await ack(op, .applied, reasonCode: nil, message: "Saved in SpinLab.", appliedAt: journal.entries[op.operationId]?.recordedAt, summary: &summary) {
                 do { try afterAck?() } catch { summary.failed.append("\(op.operationId): saved, but its local receipt was not updated: \(error.localizedDescription)") }
             }
