@@ -1,0 +1,242 @@
+import CryptoKit
+import Foundation
+import SpinLabCore
+
+/// Saves, lists and reads Research Topics (#666). `save` validates the whole draft against the Library first and writes
+/// nothing when anything is wrong; an update that is stored is never changed; the same content saved again returns the
+/// stored update. It never writes a Note, Result, Source, Dataset or Plot.
+struct ResearchTopicService {
+    let rootURL: URL
+    let assets: LibraryAssetService
+    var lease: LibraryWriteLease = .shared
+    var now: () -> Date = { Date() }
+    var faultHook: ((ResearchStoreFaultPoint) throws -> Void)?
+    var fileManager: FileManager = .default
+
+    private var store: ResearchTopicStore { ResearchTopicStore(rootURL: rootURL, fileManager: fileManager, faultHook: faultHook) }
+
+    /// nil when the Library can hold topics; otherwise why not.
+    func layoutRefusal() -> String? {
+        switch LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager) {
+        case .v2: return nil
+        case .v1: return "This is a V1 Library. Research topics are stored in a SpinLab V2 Library only; nothing was written."
+        case .uninitialized: return "There is no SpinLab Library at this folder."
+        case let .invalid(error): return error.localizedDescription
+        }
+    }
+
+    // MARK: list / show
+
+    func list() throws -> ResearchTopicList { try store.list() }
+
+    func show(topicID: String) throws -> ResearchTopicShow? {
+        guard fileManager.fileExists(atPath: store.topicURL(topicID).path) else { return nil }
+        let (topic, updates) = try store.load(topicID)
+        return ResearchTopicShow(topic: topic, updates: updates, datasets: try datasetStatuses(of: updates))
+    }
+
+    /// Whether each Dataset an update used is still at that revision. A Dataset that cannot be found, or whose Sample is
+    /// in the Trash or gone, is `missing`; nothing is repaired or hidden.
+    func datasetStatuses(of updates: [ResearchUpdate]) throws -> [ResearchDatasetStatus] {
+        var current: [String: Int?] = [:]
+        var rows: [ResearchDatasetStatus] = []
+        for update in updates {
+            for evidence in update.evidence {
+                for dataset in evidence.datasets {
+                    if current[dataset.id] == nil {
+                        current[dataset.id] = .some(try assets.listMeasurementCatalog(
+                            query: .init(datasetID: dataset.id), includeSourceOnly: false, rootURL: rootURL
+                        ).datasets.first?.revision)
+                    }
+                    let now = current[dataset.id] ?? nil
+                    rows.append(.init(
+                        state: now == nil ? "missing" : now == dataset.revision ? "current" : "revised",
+                        updateID: update.id, evidenceID: evidence.id, datasetID: dataset.id,
+                        usedRevision: dataset.revision, currentRevision: now
+                    ))
+                }
+            }
+        }
+        return rows
+    }
+
+    // MARK: save
+
+    func save(draft: ResearchDraft, figuresFolder: URL?) throws -> ResearchSaveResult {
+        if let reason = layoutRefusal() { return .init(state: "refused", problems: [reason]) }
+        guard lease.holdsWritableLease(for: rootURL) else {
+            var reason = "The Library is open in another SpinLab or cannot be opened for writing"
+            if case let .readOnly(why) = lease.state { reason = why }
+            return .init(state: "readOnly", problems: ["\(reason). Nothing was written. Close SpinLab, or open another Library in it, then run again."])
+        }
+
+        var problems: [String] = []
+        let prepared = try prepareFigures(figuresFolder, problems: &problems)
+        var existing: (topic: ResearchTopic, updates: [ResearchUpdate])?
+        if let id = draft.topic.id {
+            guard fileManager.fileExists(atPath: store.topicURL(id).path) else {
+                return .init(state: "refused", problems: ["Topic \(id) does not exist."])
+            }
+            if (draft.topic.title ?? "").isEmpty == false || (draft.topic.question ?? "").isEmpty == false {
+                problems.append("topic.id adds to an existing topic; do not also give topic.title or topic.question.")
+            }
+            _ = try store.recover(topicID: id)
+            existing = try store.load(id)
+        } else if (draft.topic.title ?? "").trimmed.isEmpty || (draft.topic.question ?? "").trimmed.isEmpty {
+            problems.append("A new topic needs topic.title and topic.question; to add to a topic give topic.id.")
+        }
+        if let prepared {
+            let digest = try Self.digest(draft: draft, prepared: prepared)
+            if let found = try storedUpdate(withDigest: digest, draft: draft, existing: existing?.updates) {
+                return .init(state: "alreadyStored", topicID: found.topicID, updateID: found.id)
+            }
+        }
+
+        let validation = try validate(draft: draft, set: prepared?.set, earlier: existing?.updates ?? [])
+        problems += validation.problems
+        guard problems.isEmpty, let prepared else {
+            return .init(state: "refused", topicID: draft.topic.id, problems: problems)
+        }
+
+        let updateID = Self.newID("upd")
+        let topicID = existing?.topic.id ?? Self.newID("top")
+        let stamp = ISO8601DateFormatter().string(from: now())
+        let update = ResearchUpdate(
+            id: updateID, topicID: topicID, previousUpdateID: existing?.updates.last?.id, createdAt: stamp,
+            contentDigest: try Self.digest(draft: draft, prepared: prepared),
+            kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
+            claims: draft.claims.map { Self.resolving($0, to: updateID) },
+            synthesis: Self.resolving(draft.synthesis, to: updateID),
+            evidence: draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
+            figures: prepared.set.figures, coverage: prepared.set.coverage
+        )
+        var topic: ResearchTopic?
+        if existing == nil {
+            topic = ResearchTopic(
+                id: topicID, title: draft.topic.title ?? "", question: draft.topic.question ?? "", createdAt: stamp, updateIDs: [updateID]
+            )
+        }
+        ResearchAssetLock.lock()
+        defer { ResearchAssetLock.unlock() }
+        let written = try store.commit(update: update, newTopic: topic, files: prepared.files)
+        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, written: written)
+    }
+
+    // MARK: pieces
+
+    private func storedUpdate(withDigest digest: String, draft: ResearchDraft, existing: [ResearchUpdate]?) throws -> ResearchUpdate? {
+        if let existing { return existing.first { $0.contentDigest == digest } }
+        // A new topic: the same question with the same first update was stored before.
+        for id in try store.topicIDs() {
+            let (topic, updates) = try store.load(id)
+            if topic.question == draft.topic.question, let first = updates.first, first.contentDigest == digest { return first }
+        }
+        return nil
+    }
+
+    /// The figure set with its files read once: paths inside the update become `figures/<id>.png|json`.
+    struct PreparedFigures {
+        var set: ResearchFigureSet
+        var files: [String: Data]
+    }
+
+    private func prepareFigures(_ folder: URL?, problems: inout [String]) throws -> PreparedFigures? {
+        guard let folder else { return PreparedFigures(set: ResearchFigureSet(), files: [:]) }
+        let manifest = folder.appending(path: "figures.json")
+        guard fileManager.fileExists(atPath: manifest.path) else {
+            problems.append("The figures folder has no figures.json.")
+            return nil
+        }
+        var set: ResearchFigureSet
+        do {
+            set = try JSONDecoder().decode(ResearchFigureSet.self, from: Data(contentsOf: manifest))
+        } catch {
+            problems.append("figures.json cannot be read: \(error.localizedDescription)")
+            return nil
+        }
+        guard set.schema == ResearchContract.figureSetSchema else {
+            problems.append("figures.json is not a \(ResearchContract.figureSetSchema) file.")
+            return nil
+        }
+        var files: [String: Data] = [:]
+        var failed = false
+        for index in set.figures.indices {
+            let figure = set.figures[index]
+            guard figure.id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+                problems.append("Figure id \(figure.id) may use only letters, digits, _ and -.")
+                failed = true
+                continue
+            }
+            var bytes: [Data] = []
+            for name in [figure.image, figure.data] {
+                let url = folder.appending(path: name)
+                guard ResearchTopicStore.isInside(url, of: folder) else {
+                    problems.append("Figure \(figure.id): file \(name) is outside the figures folder.")
+                    failed = true
+                    continue
+                }
+                do { bytes.append(try Data(contentsOf: url)) } catch {
+                    problems.append("Figure \(figure.id): file \(name) cannot be read (\(error.localizedDescription)).")
+                    failed = true
+                }
+            }
+            guard bytes.count == 2 else { continue }
+            if !bytes[0].starts(with: [0x89, 0x50, 0x4E, 0x47]) {
+                problems.append("Figure \(figure.id): \(figure.image) is not a PNG image.")
+                failed = true
+            }
+            do { _ = try JSONSerialization.jsonObject(with: bytes[1]) } catch {
+                problems.append("Figure \(figure.id): \(figure.data) is not valid JSON.")
+                failed = true
+            }
+            set.figures[index].image = "figures/\(figure.id).png"
+            set.figures[index].data = "figures/\(figure.id).json"
+            files[set.figures[index].image] = bytes[0]
+            files[set.figures[index].data] = bytes[1]
+        }
+        return failed ? nil : PreparedFigures(set: set, files: files)
+    }
+
+    static func newID(_ prefix: String) -> String {
+        "\(prefix)_" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "").prefix(16)
+    }
+
+    static func resolving(_ claim: ResearchClaim, to updateID: String) -> ResearchClaim {
+        var claim = claim
+        claim.against = claim.against.map { .init(updateID: $0.updateID ?? updateID, claimID: $0.claimID) }
+        return claim
+    }
+
+    static func resolving(_ synthesis: ResearchSynthesis, to updateID: String) -> ResearchSynthesis {
+        func fix(_ refs: [ResearchClaimRef]) -> [ResearchClaimRef] { refs.map { .init(updateID: $0.updateID ?? updateID, claimID: $0.claimID) } }
+        return .init(
+            known: fix(synthesis.known), uncertain: fix(synthesis.uncertain),
+            conflicts: synthesis.conflicts.map { .init(text: $0.text, claims: fix($0.claims)) }, next: synthesis.next
+        )
+    }
+
+    /// SHA-256 over the draft's content (not the topic target, time, IDs or version) and the figure set with its file bytes.
+    static func digest(draft: ResearchDraft, prepared: PreparedFigures) throws -> String {
+        var body = draft
+        body.topic = .init(id: nil, title: nil, question: nil)
+        let encoder = ResearchTopicStore.makeEncoder()
+        var hasher = SHA256()
+        hasher.update(data: try encoder.encode(body))
+        hasher.update(data: try encoder.encode(prepared.set))
+        for name in prepared.files.keys.sorted() {
+            hasher.update(data: Data(name.utf8))
+            hasher.update(data: Data(SHA256.hash(data: prepared.files[name]!)))
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// The lock a save holds while it writes, shared with backup (a snapshot never sees a half-written update).
+enum ResearchAssetLock {
+    static func lock() { LibraryAssetService.commitLock.lock() }
+    static func unlock() { LibraryAssetService.commitLock.unlock() }
+}

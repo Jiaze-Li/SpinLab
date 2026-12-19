@@ -1,0 +1,236 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+
+/// #666 part A: Research Topics and their immutable updates in a V2 Library. Synthetic data, temporary folders only.
+@Suite("Research topics: store, validation, safety")
+struct ResearchTopicStoreTests {
+    typealias T = AssetTestSupport
+
+    private func saved(_ result: ResearchSaveResult, sourceLocation: SourceLocation = #_sourceLocation) throws -> (topic: String, update: String) {
+        #expect(result.state == "saved", "\(result.problems)", sourceLocation: sourceLocation)
+        return (try #require(result.topicID, sourceLocation: sourceLocation), try #require(result.updateID, sourceLocation: sourceLocation))
+    }
+
+    @Test("The two-week example saves, lists and reads back; earlier updates stay byte-identical; nothing else in the Library changes")
+    func twoWeekExample() throws {
+        let f = try ResearchTopicFixture.make(); defer { f.cleanup() }
+        let service = f.service()
+        let before = try f.snapshot(skippingResearch: true)
+
+        let first = try saved(service.save(draft: f.week1(), figuresFolder: nil))
+        let afterWeek1 = try f.snapshot()
+        let week2 = try saved(service.save(draft: f.week2(topicID: first.topic, firstUpdateID: first.update), figuresFolder: nil))
+        let second = try saved(service.save(draft: f.secondTopic(), figuresFolder: nil))
+        #expect(week2.topic == first.topic && second.topic != first.topic)
+
+        // Immutable: every file of the first update is exactly as it was after week 1 (only topic.json lists one more).
+        let now = try f.snapshot()
+        for (path, data) in afterWeek1 where path.hasPrefix("records/research/\(first.topic)/updates/\(first.update)/") {
+            #expect(now[path] == data, "\(path)")
+        }
+        // Existing records are untouched; two topics share a Sample without copying it.
+        let after = try f.snapshot(skippingResearch: true)
+        #expect(Set(after.keys).symmetricDifference(before.keys).isEmpty && after.filter { before[$0.key] != $0.value }.isEmpty,
+                "changed: \(after.filter { before[$0.key] != $0.value }.keys) added/removed: \(Set(after.keys).symmetricDifference(before.keys))")
+
+        let list = try service.list()
+        #expect(list.topics.count == 2)
+        let topic = try #require(list.topics.first { $0.id == first.topic })
+        #expect(topic.updates.map(\.id) == [first.update, week2.update] && topic.latestUpdateID == week2.update)
+        let shown = try #require(try service.show(topicID: first.topic))
+        #expect(shown.updates.count == 2 && shown.updates[1].previousUpdateID == first.update && shown.updates[0].previousUpdateID == nil)
+        let latest = shown.updates[1]
+        #expect(latest.claims.first { $0.id == "c1" }?.against == [.init(updateID: first.update, claimID: "c1")])
+        #expect(latest.synthesis.known.contains(.init(updateID: week2.update, claimID: "c1")), "this-update references are resolved to the stored ID")
+        #expect(latest.claims.first { $0.id == "c2" }?.counterEvidence == ["e15"])
+        #expect(latest.samples.count == 10 && latest.samples.allSatisfy { $0.name != nil && $0.batch != nil })
+        #expect(shown.datasets.count == 20 && shown.datasets.allSatisfy { $0.state == "current" })
+        let other = try #require(try service.show(topicID: second.topic))
+        #expect(other.updates[0].evidence[0].datasets == shown.updates[0].evidence[0].datasets, "the same Dataset, referenced not copied")
+    }
+
+    @Test("The same content saved again returns the stored update and adds nothing")
+    func sameContentOnce() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let service = f.service()
+        let first = try saved(service.save(draft: f.week1(), figuresFolder: nil))
+        let files = try f.snapshot()
+        let again = try service.save(draft: f.week1(), figuresFolder: nil)
+        #expect(again.state == "alreadyStored" && again.topicID == first.topic && again.updateID == first.update && again.written.isEmpty)
+        var next = f.week1(); next.topic = .init(id: first.topic, title: nil, question: nil)
+        let toTopic = try service.save(draft: next, figuresFolder: nil)
+        #expect(toTopic.state == "alreadyStored" && toTopic.updateID == first.update)
+        #expect(try f.snapshot() == files)
+    }
+
+    @Test("A refused save says what is wrong and writes nothing", arguments: [
+        "missingDataset", "wrongSample", "wrongRevision", "evidenceRef", "claimRef", "againstMissing", "supportedNoEvidence",
+        "figureRef", "newTopicNoQuestion", "unknownTopic", "emptyDataset",
+    ])
+    func refusals(_ kind: String) throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let service = f.service()
+        let first = try saved(service.save(draft: f.week1(), figuresFolder: nil))
+        var draft = f.followUp(topicID: first.topic, firstUpdateID: first.update)
+        var expected = ""
+        switch kind {
+        case "missingDataset": draft.evidence[0].datasets = [.init(id: "dst_nope", revision: 1)]; expected = "does not exist"
+        case "wrongSample": draft.evidence[0].sampleUID = f.uids[1]; expected = "belongs to Sample"
+        case "wrongRevision": draft.evidence[0].datasets[0].revision = 4; expected = "revision 1, not 4"
+        case "evidenceRef": draft.claims[0].evidence = ["e99"]; expected = "e99"
+        case "claimRef": draft.synthesis.known = [.init(updateID: nil, claimID: "c9")]; expected = "c9"
+        case "againstMissing": draft.claims[0].against = [.init(updateID: "upd_nope", claimID: "c1")]; expected = "not an earlier update"
+        case "supportedNoEvidence": draft.claims[0].evidence = []; expected = "cites no evidence"
+        case "figureRef": draft.evidence[0].figures = ["fig_9"]; expected = "fig_9"
+        case "newTopicNoQuestion": draft.topic = .init(id: nil, title: "t", question: " "); expected = "topic.question"
+        case "unknownTopic": draft.topic.id = "top_nope"; expected = "does not exist"
+        default: draft.evidence[0].datasets = []; expected = "names no Dataset"
+        }
+        let files = try f.snapshot()
+        let result = try service.save(draft: draft, figuresFolder: nil)
+        #expect(result.state == "refused" && result.updateID == nil && result.written.isEmpty)
+        #expect(result.problems.contains { $0.contains(expected) }, "\(result.problems)")
+        #expect(try f.snapshot() == files)
+    }
+
+    @Test("An interrupted save leaves no half update; the next save lists a complete one and never duplicates it")
+    func interruptedSave() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        struct Crash: Error {}
+        // A new topic that crashes after staging: nothing is visible.
+        var crashing = f.service()
+        crashing.faultHook = { if $0 == .afterStaging { throw Crash() } }
+        #expect(throws: Crash.self) { _ = try crashing.save(draft: f.week1(), figuresFolder: nil) }
+        #expect(try f.service().list().topics.isEmpty)
+        #expect(!(try f.snapshot()).keys.contains { $0.hasPrefix("records/research/.partial") })
+
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: nil))
+        // An update that crashes after the folder is in place but before topic.json lists it: not visible yet.
+        var draft = f.week1(); draft.topic = .init(id: first.topic, title: nil, question: nil); draft.title = "Week 1, second look"
+        draft.claims[0].change = .supports
+        draft.claims[0].against = [.init(updateID: first.update, claimID: "c1")]
+        var crashing2 = f.service()
+        crashing2.faultHook = { if $0 == .afterUpdateMoved { throw Crash() } }
+        #expect(throws: Crash.self) { _ = try crashing2.save(draft: draft, figuresFolder: nil) }
+        #expect(try f.service().show(topicID: first.topic)?.updates.count == 1)
+        // Saving it again recovers the complete update and returns it, once.
+        let again = try f.service().save(draft: draft, figuresFolder: nil)
+        #expect(again.state == "alreadyStored")
+        let shown = try #require(try f.service().show(topicID: first.topic))
+        #expect(shown.updates.count == 2 && shown.updates[1].id == again.updateID)
+    }
+
+    @Test("Damaged records are an error, never an empty list")
+    func damagedIsAnError() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: nil))
+        let topicFile = f.root.appending(path: "records/research/\(first.topic)/topic.json")
+        let updateFolder = f.root.appending(path: "records/research/\(first.topic)/updates/\(first.update)")
+        let good = try Data(contentsOf: topicFile)
+
+        try Data("{ not json".utf8).write(to: topicFile)
+        #expect(throws: ResearchStoreError.self) { _ = try f.service().list() }
+        try good.write(to: topicFile)
+        #expect(try f.service().list().topics.count == 1)
+
+        let moved = f.root.appending(path: "records/research/hidden-update")
+        try FileManager.default.moveItem(at: updateFolder, to: moved)
+        #expect(throws: ResearchStoreError.self) { _ = try f.service().show(topicID: first.topic) }
+        #expect(throws: ResearchStoreError.self) { _ = try f.service().save(draft: f.followUp(topicID: first.topic, firstUpdateID: first.update), figuresFolder: nil) }
+        try FileManager.default.moveItem(at: moved, to: updateFolder)
+        #expect(try f.service().show(topicID: first.topic)?.updates.count == 1)
+    }
+
+    @Test("A Library held by another SpinLab refuses as readOnly with nothing written; a V1 Library is refused with a reason")
+    func readOnlyAndV1() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let other = LibraryWriteLease(lockDirectory: f.leaseDirectory)
+        guard case .readOnly = other.acquire(rootURL: f.root) else { Issue.record("the second lease should be read-only"); return }
+        let files = try f.snapshot()
+        let result = try f.service(lease: other).save(draft: f.week1(), figuresFolder: nil)
+        #expect(result.state == "readOnly" && result.written.isEmpty && !result.problems.isEmpty)
+        #expect(try f.snapshot() == files)
+        #expect(try f.service(lease: other).list().topics.isEmpty, "reading needs no lease")
+
+        let v1 = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_v1_\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: v1) }
+        try FileManager.default.createDirectory(at: v1.appending(path: "_spinlab"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: v1.appending(path: "batches"), withIntermediateDirectories: true)
+        try Data(#"{"version":1}"#.utf8).write(to: v1.appending(path: "_spinlab/layout_version.json"))
+        let v1Result = try ResearchTopicService(rootURL: v1, assets: f.scenario.service, lease: LibraryWriteLease(lockDirectory: f.leaseDirectory))
+            .save(draft: f.week1(), figuresFolder: nil)
+        #expect(v1Result.state == "refused" && v1Result.problems.first?.contains("V1") == true)
+        #expect(!FileManager.default.fileExists(atPath: v1.appending(path: "records").path))
+    }
+
+    @Test("show reports a Dataset that was revised and one that is gone")
+    func showFlagsRevisedAndMissing() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: nil))
+        let url = try T.writeFixture(seed: 9)
+        let content = try AFMIBWStandardizationAdapter().standardize(sourceBytes: Data(contentsOf: url), originalFileName: url.lastPathComponent)[0].content
+        _ = try f.scenario.service.reviseDataset(datasetID: f.datasetIDs[2], expectedRevision: 1, content: content, operationID: "rev", rootURL: f.root)
+        _ = try f.scenario.store.moveSampleToTrash(sample: try f.sample(4), rootURL: f.root)
+
+        let shown = try #require(try f.service().show(topicID: first.topic))
+        let states = Dictionary(uniqueKeysWithValues: shown.datasets.map { ($0.evidenceID, $0) })
+        #expect(states["e3"]?.state == "revised" && states["e3"]?.usedRevision == 1 && states["e3"]?.currentRevision == 2)
+        #expect(states["e4"]?.state == "missing" && states["e4"]?.currentRevision == nil)
+        #expect(states["e1"]?.state == "current")
+    }
+
+    @Test("Backup and restore carry the topics; deleting a Sample neither breaks on them nor deletes them")
+    func backupRestoreAndDeletion() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0])))
+        let research = try f.snapshot().filter { $0.key.hasPrefix("records/research/") }
+        #expect(research.keys.contains { $0.hasSuffix("/figures/fig_1.png") }, "\(research.keys)")
+
+        let backups = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_backups_\(UUID().uuidString)", directoryHint: .isDirectory)
+        let restored = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_restored_\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: backups); try? FileManager.default.removeItem(at: restored) }
+        let backup = LibraryV2BackupService(lease: f.lease)
+        let snapshot = try backup.createBackup(rootURL: f.root, backupDirectory: backups)
+        _ = try backup.restore(backupURL: snapshot, to: restored)
+        let back = try ResearchTopicFixture.snapshot(of: restored).filter { $0.key.hasPrefix("records/research/") }
+        #expect(back == research)
+        let restoredService = ResearchTopicService(rootURL: restored, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: f.lease)
+        #expect(try restoredService.list().topics.count == 1)
+
+        // Permanent deletion of Sample 1 (its Dataset goes with it): the topic stays and says the Dataset is gone.
+        _ = try f.scenario.store.moveSampleToTrash(sample: try f.sample(1), rootURL: f.root)
+        let plan = try f.scenario.service.planPermanentSampleDeletion(sampleUIDs: [f.uids[0]], rootURL: f.root)
+        _ = try f.scenario.service.commitPermanentSampleDeletion(plan: plan, operationID: "del-1", rootURL: f.root)
+        #expect(try f.snapshot().filter { $0.key.hasPrefix("records/research/") } == research)
+        let shown = try #require(try f.service().show(topicID: first.topic))
+        #expect(shown.datasets.first { $0.evidenceID == "e1" }?.state == "missing")
+        #expect(shown.updates[0].figures.count == 2, "the frozen figures stay")
+    }
+
+    @Test("Figures from a prepared folder are stored with the update; a bad figure file refuses the save")
+    func figures() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let folder = try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: folder))
+        let shown = try #require(try f.service().show(topicID: first.topic))
+        #expect(shown.updates[0].figures.map(\.image) == ["figures/fig_1.png", "figures/fig_2.png"])
+        #expect(shown.updates[0].coverage.count == 2 && shown.updates[0].inputs.analyzed == 1)
+        for figure in shown.updates[0].figures {
+            let base = f.root.appending(path: "records/research/\(first.topic)/updates/\(first.update)")
+            #expect(FileManager.default.fileExists(atPath: base.appending(path: figure.image).path))
+            #expect(FileManager.default.fileExists(atPath: base.appending(path: figure.data).path))
+        }
+        // A different figure set is different content.
+        try Data("not a png".utf8).write(to: folder.appending(path: "f1.png"))
+        var next = f.week1(); next.topic = .init(id: first.topic, title: nil, question: nil)
+        let before = try f.snapshot()
+        let refused = try f.service().save(draft: next, figuresFolder: folder)
+        #expect(refused.state == "refused" && refused.problems.contains { $0.contains("not a PNG") })
+        #expect(try f.snapshot() == before)
+        // Zero figures is valid.
+        #expect(try f.service().save(draft: f.secondTopic(), figuresFolder: nil).state == "saved")
+    }
+}

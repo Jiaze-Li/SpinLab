@@ -18,6 +18,8 @@ The single authority for the Sample-centred data model: objects, IDs, relationsh
 | Plot | A plot together with the curve values used to draw it; depends on one or more Datasets; the Samples involved are derived from the source chain | `plt_` |
 | Snapshot | A frozen copy the user chose to save | `snp_` |
 | Attachment | Photos, notes | `att_` |
+| Research Topic | A lasting physical question, with the ordered list of its updates | `top_` |
+| Research Update | One immutable record of what an analysis found for a topic at one time: its own news, claims, evidence references, frozen figures and the topic's full synthesis then | `upd_` |
 | Link | Records a Source's single Sample owner or a valid dependency between assets; never registers a Sample association that can be derived | None |
 
 ## What Batch and Sample Are (Lab Convention)
@@ -68,6 +70,19 @@ The number before each rule is for task contracts and code comments to cite.
 
 **Live / Snapshot commits (every Live/Snapshot consumer must meet this):** applies only to Live computed products with real dependencies; it never forces staleness on a Sample's current Result slot. Background computation only produces candidate output. Publishing a Live analysis Result/Plot as `current` must, **within one non-interleavable formal commit boundary**, check the current markers of all direct and transitive dependencies, the method/configuration/ownership and the Live object's own definition/state markers, and complete the publication and state update. Input changes and their downstream staleness share this serial commit order; never check first, release the protection, and then mark `current` separately. If a marker or binding changed, reject the old output and keep the stale state; even if a value went A→B→A, an old task is never judged valid again. Saving a Snapshot likewise verifies the pinned Live output, its full dependencies and ownership at a non-interleavable commit point, and announces `saved` only after the immutable content is readable and pinned; on a concurrent change, reject/retry and never produce a falsely valid snapshot. A serial critical section within the single writer / a local transaction satisfies this; no cross-process CAS or new log system is required.
 
+## Research Topics
+
+A **Research Topic** is defined by the physical question it answers, not by a Sample or Batch. It keeps one stable ID and an ordered list of **Research Updates**. An update is written once and never changed: each carries its own news (what is new, and whether it supports, revises or overturns earlier claims) and the topic's full synthesis at that time (what is known, what is uncertain, conflicts kept as conflicts, what to do next). The topic's current reading is the latest update's synthesis; nothing older is overwritten.
+
+- **Claims point to evidence.** Each claim states its scope and limits and cites evidence; each evidence item names its Sample, device, conditions, the Datasets with the revision used, the method and parameters, and the figures. A claim that revises or overturns an earlier one names it. Unknown values are empty, never guessed.
+- **Evidence is referenced, not copied.** Two topics may use the same Sample and Dataset. Saving a topic or update never writes a Sample, Note, Sample Result, Source, Dataset or Plot, and a topic never becomes a Sample Result: a Sample Result still needs the user's confirmation (K10).
+- **Figures are frozen inside the update** (image plus the curve values, with Dataset IDs and revisions). They are not registered as Library Plots and never replace one.
+- **Old evidence is flagged, not rewritten.** If a Dataset an update used has since been revised (K10 correction) or is gone, `topics show` reports it; the update stays as it was (K11).
+- **Saving the same content again stores nothing new** and returns the stored update. A save is validated first (schema, every reference, every Dataset exists, belongs to the stated Sample and is at the stated revision) and a refused save writes nothing. A damaged record is an error, never an empty topic list (K13).
+- **Nothing here is adopted.** Updates are AI drafts until the researcher decides otherwise; adoption is a separate act.
+
+On disk (V2 only; a V1 Library refuses with a reason): `records/research/<topicID>/topic.json`, `updates/<updateID>/update.json` and `updates/<updateID>/figures/<figureID>.png` + `.json`. The JSON is Contract v1 (`spinlab.research-topic/v1`, `spinlab.research-update/v1`); the web pages read the same files. How they are written and checked: [ARCHIVE_STORAGE.md](../docs/architecture/library/ARCHIVE_STORAGE.md#research-topics).
+
 ## Where Things Are Stored
 
 ### V1 layout
@@ -83,7 +98,8 @@ The number before each rule is for task contracts and code comments to cite.
 Library/
 ├── records/                            # V2 top level; avoids known V1 path conflicts (does not make old versions safe)
 │   ├── batches/<batchID>/batch.json    # shared Batch information
-│   └── samples/<sampleUID>/sample.json # the single formal Sample record
+│   ├── samples/<sampleUID>/sample.json # the single formal Sample record
+│   └── research/<topicID>/...          # Research Topics and their immutable updates (see Research Topics)
 ├── storage/<assetID>/...              # Source/Dataset/Plot/Attachment etc. that have file content
 └── _spinlab/library.sqlite            # asset registration, relationships, locations and checksums
 ```
