@@ -120,14 +120,18 @@ struct ResearchTopicStore {
 
     /// Brings the topic to a consistent state before a save: removes hidden leftovers and lists a complete update that a
     /// crash left unlisted. Returns the files it wrote.
-    func recover(topicID: String) throws -> [String] {
+    /// Only folders named like an update ID are candidates; any other entry is returned as `foreign` and left alone.
+    @discardableResult
+    func recover(topicID: String) throws -> (written: [String], foreign: [String]) {
         let topic = try loadTopic(topicID)
         let updatesURL = topicURL(topicID).appending(path: "updates", directoryHint: .isDirectory)
         var written: [String] = []
         let names = try fileManager.contentsOfDirectory(atPath: updatesURL.path)
         for name in names where name.hasPrefix(".partial-") { try fileManager.removeItem(at: updatesURL.appending(path: name)) }
         var listed = topic.updateIDs
-        var unlisted = names.filter { !$0.hasPrefix(".") && !listed.contains($0) }
+        let visible = names.filter { !$0.hasPrefix(".") && !listed.contains($0) }
+        var unlisted = visible.filter { Self.isUpdateID($0) }
+        let foreign = visible.filter { !Self.isUpdateID($0) }
         while let next = try unlisted.first(where: { try loadUpdate(topicID: topicID, updateID: $0).previousUpdateID == listed.last }) {
             listed.append(next)
             unlisted.removeAll { $0 == next }
@@ -141,8 +145,10 @@ struct ResearchTopicStore {
             try write(repaired, to: topicURL(topicID).appending(path: "topic.json"))
             written.append("records/research/\(topicID)/topic.json")
         }
-        return written
+        return (written, foreign)
     }
+
+    static func isUpdateID(_ name: String) -> Bool { name.range(of: "^upd_[0-9a-f]{16}$", options: .regularExpression) != nil }
 
     /// Stores a new topic with its first update, or one more update on an existing topic. Returns the files written.
     func commit(

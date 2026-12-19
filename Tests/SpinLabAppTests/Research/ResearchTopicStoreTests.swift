@@ -233,4 +233,89 @@ struct ResearchTopicStoreTests {
         // Zero figures is valid.
         #expect(try f.service().save(draft: f.secondTopic(), figuresFolder: nil).state == "saved")
     }
+
+    @Test("A second topic for the same question is never created; same title and content returns the stored update")
+    func sameQuestionIsOneTopic() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let service = f.service()
+        let first = try saved(service.save(draft: f.week1(), figuresFolder: nil))
+        let files = try f.snapshot()
+
+        var retitled = f.week1(); retitled.topic.title = "Another title"
+        let r1 = try service.save(draft: retitled, figuresFolder: nil)
+        #expect(r1.state == "refused" && r1.problems.contains { $0.contains(first.topic) && $0.contains("AHE sign at 30 K") }, "\(r1.problems)")
+
+        var other = f.week1(); other.title = "Different content"
+        let r2 = try service.save(draft: other, figuresFolder: nil)
+        #expect(r2.state == "refused" && r2.problems.contains { $0.contains(first.topic) }, "\(r2.problems)")
+
+        // An invalid draft is never answered with the stored update.
+        var broken = f.week1(); broken.claims[0].evidence = ["e99"]
+        #expect(try service.save(draft: broken, figuresFolder: nil).state == "refused")
+
+        let same = try service.save(draft: f.week1(), figuresFolder: nil)
+        #expect(same.state == "alreadyStored" && same.updateID == first.update)
+        #expect(try service.list().topics.count == 1)
+        #expect(try f.snapshot() == files)
+    }
+
+    @Test("A claim needs evidence unless it is uncertain or withdrawn with a stated limit; a refused draft leaves no topic", arguments: [
+        "conflicting", "uncertainNoLimit", "withdrawnNoLimit",
+    ])
+    func claimEvidenceRules(_ kind: String) throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        var draft = f.week1()
+        draft.claims[0].evidence = []
+        draft.claims[0].limits = []
+        draft.evidence = []
+        draft.claims[0].state = kind == "conflicting" ? .conflicting : kind == "uncertainNoLimit" ? .uncertain : .withdrawn
+        let files = try f.snapshot()
+        let result = try f.service().save(draft: draft, figuresFolder: nil)
+        #expect(result.state == "refused" && !result.problems.isEmpty, "\(result.problems)")
+        #expect(try f.snapshot() == files)
+        #expect(!(try f.snapshot()).keys.contains { $0.hasPrefix("records/research") })
+        // With a stated limit an uncertain claim needs no evidence.
+        draft.claims[0].state = .uncertain
+        draft.claims[0].limits = ["No Dataset yet"]
+        #expect(try f.service().save(draft: draft, figuresFolder: nil).state == "saved")
+    }
+
+    @Test("References to an update resolve only inside the same topic")
+    func referencesStayInTopic() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let service = f.service()
+        let first = try saved(service.save(draft: f.week1(), figuresFolder: nil))
+        let other = try saved(service.save(draft: f.secondTopic(), figuresFolder: nil))
+        let files = try f.snapshot()
+        var against = f.followUp(topicID: other.topic, firstUpdateID: first.update)
+        let r1 = try service.save(draft: against, figuresFolder: nil)
+        #expect(r1.state == "refused" && r1.problems.contains { $0.contains("not an earlier update") }, "\(r1.problems)")
+        against = f.followUp(topicID: other.topic, firstUpdateID: other.update)
+        against.claims[0].against = []; against.claims[0].change = .new
+        against.synthesis.known = [.init(updateID: first.update, claimID: "c1")]
+        let r2 = try service.save(draft: against, figuresFolder: nil)
+        #expect(r2.state == "refused" && r2.problems.contains { $0.contains("synthesis.known") }, "\(r2.problems)")
+        #expect(try f.snapshot() == files)
+    }
+
+    @Test("Recovery looks only at update-ID folders: a foreign entry is reported and left alone, a damaged update folder is an error")
+    func recoveryOnlyTouchesUpdateFolders() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: nil))
+        let updates = f.root.appending(path: "records/research/\(first.topic)/updates")
+        let stray = updates.appending(path: "notes-by-hand", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: stray, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: stray.appending(path: "a.txt"))
+
+        let result = try f.service().save(draft: f.followUp(topicID: first.topic, firstUpdateID: first.update), figuresFolder: nil)
+        #expect(result.state == "saved" && result.problems.contains { $0.contains("notes-by-hand") }, "\(result.problems)")
+        #expect(FileManager.default.fileExists(atPath: stray.appending(path: "a.txt").path))
+        #expect(try f.service().show(topicID: first.topic)?.updates.count == 2)
+
+        let damaged = updates.appending(path: "upd_0123456789abcdef", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: true)
+        var next = f.followUp(topicID: first.topic, firstUpdateID: first.update); next.title = "Third look"
+        #expect(throws: ResearchStoreError.self) { _ = try f.service().save(draft: next, figuresFolder: nil) }
+        do { _ = try f.service().save(draft: next, figuresFolder: nil) } catch { #expect("\(error.localizedDescription)".contains("upd_0123456789abcdef")) }
+    }
 }

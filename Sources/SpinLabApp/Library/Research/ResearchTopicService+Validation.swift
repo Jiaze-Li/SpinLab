@@ -38,7 +38,12 @@ extension ResearchTopicService {
             for id in claim.counterEvidence where !evidenceIDs.contains(id) {
                 problem("Claim \(claim.id) cites counter-evidence \(id), which is not in evidence.")
             }
-            if claim.state == .supported && claim.evidence.isEmpty { problem("Claim \(claim.id) is supported but cites no evidence.") }
+            switch claim.state {
+            case .supported, .conflicting:
+                if claim.evidence.isEmpty { problem("Claim \(claim.id) is \(claim.state.rawValue) but cites no evidence.") }
+            case .uncertain, .withdrawn:
+                if claim.evidence.isEmpty && claim.limits.isEmpty { problem("Claim \(claim.id) is \(claim.state.rawValue) with no evidence, so it must state its limit in limits.") }
+            }
             if claim.change != .new && claim.against.isEmpty { problem("Claim \(claim.id) says it \(claim.change.rawValue) earlier claims but names none in against.") }
             for ref in claim.against {
                 guard let updateID = ref.updateID, earlier.contains(where: { $0.id == updateID }) else {

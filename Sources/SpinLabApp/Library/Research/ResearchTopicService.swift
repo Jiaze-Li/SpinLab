@@ -71,8 +71,10 @@ struct ResearchTopicService {
         }
 
         var problems: [String] = []
+        var notes: [String] = []
         let prepared = try prepareFigures(figuresFolder, problems: &problems)
         var existing: (topic: ResearchTopic, updates: [ResearchUpdate])?
+        var sameQuestion: (topic: ResearchTopic, updates: [ResearchUpdate])?
         if let id = draft.topic.id {
             guard fileManager.fileExists(atPath: store.topicURL(id).path) else {
                 return .init(state: "refused", problems: ["Topic \(id) does not exist."])
@@ -80,22 +82,30 @@ struct ResearchTopicService {
             if (draft.topic.title ?? "").isEmpty == false || (draft.topic.question ?? "").isEmpty == false {
                 problems.append("topic.id adds to an existing topic; do not also give topic.title or topic.question.")
             }
-            _ = try store.recover(topicID: id)
+            notes += try store.recover(topicID: id).foreign.map { Self.foreignNote($0, topicID: id) }
             existing = try store.load(id)
         } else if (draft.topic.title ?? "").trimmed.isEmpty || (draft.topic.question ?? "").trimmed.isEmpty {
             problems.append("A new topic needs topic.title and topic.question; to add to a topic give topic.id.")
-        }
-        if let prepared {
-            let digest = try Self.digest(draft: draft, prepared: prepared)
-            if let found = try storedUpdate(withDigest: digest, draft: draft, existing: existing?.updates) {
-                return .init(state: "alreadyStored", topicID: found.topicID, updateID: found.id)
-            }
+        } else {
+            sameQuestion = try topic(withQuestion: draft.topic.question ?? "")
         }
 
         let validation = try validate(draft: draft, set: prepared?.set, earlier: existing?.updates ?? [])
         problems += validation.problems
-        guard problems.isEmpty, let prepared else {
-            return .init(state: "refused", topicID: draft.topic.id, problems: problems)
+        let digest = try prepared.map { try Self.digest(draft: draft, prepared: $0) }
+        // Same content, saved again, is the stored update; but only a draft that is itself valid gets that answer.
+        if let found = sameQuestion {
+            let sameTitle = (draft.topic.title ?? "").trimmed == found.topic.title.trimmed
+            if let stored = found.updates.first(where: { $0.contentDigest == digest }), sameTitle, problems.isEmpty {
+                return .init(state: "alreadyStored", topicID: found.topic.id, updateID: stored.id, problems: notes)
+            }
+            problems.append("A topic with this question already exists: \(found.topic.id) (\"\(found.topic.title)\"). Add the update to it with topic.id, or ask before starting a second topic.")
+        }
+        if problems.isEmpty, let digest, let stored = existing?.updates.first(where: { $0.contentDigest == digest }) {
+            return .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, problems: notes)
+        }
+        guard problems.isEmpty, let prepared, let digest else {
+            return .init(state: "refused", topicID: draft.topic.id, problems: problems + notes)
         }
 
         let updateID = Self.newID("upd")
@@ -103,7 +113,7 @@ struct ResearchTopicService {
         let stamp = ISO8601DateFormatter().string(from: now())
         let update = ResearchUpdate(
             id: updateID, topicID: topicID, previousUpdateID: existing?.updates.last?.id, createdAt: stamp,
-            contentDigest: try Self.digest(draft: draft, prepared: prepared),
+            contentDigest: digest,
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
             synthesis: Self.resolving(draft.synthesis, to: updateID),
@@ -119,19 +129,21 @@ struct ResearchTopicService {
         ResearchAssetLock.lock()
         defer { ResearchAssetLock.unlock() }
         let written = try store.commit(update: update, newTopic: topic, files: prepared.files)
-        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, written: written)
+        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, written: written, problems: notes)
     }
 
     // MARK: pieces
 
-    private func storedUpdate(withDigest digest: String, draft: ResearchDraft, existing: [ResearchUpdate]?) throws -> ResearchUpdate? {
-        if let existing { return existing.first { $0.contentDigest == digest } }
-        // A new topic: the same question with the same first update was stored before.
+    private func topic(withQuestion question: String) throws -> (topic: ResearchTopic, updates: [ResearchUpdate])? {
         for id in try store.topicIDs() {
-            let (topic, updates) = try store.load(id)
-            if topic.question == draft.topic.question, let first = updates.first, first.contentDigest == digest { return first }
+            let loaded = try store.load(id)
+            if loaded.topic.question.trimmed == question.trimmed { return loaded }
         }
         return nil
+    }
+
+    static func foreignNote(_ name: String, topicID: String) -> String {
+        "Note: records/research/\(topicID)/updates/\(name) is not an update folder; it was left alone."
     }
 
     /// The figure set with its files read once: paths inside the update become `figures/<id>.png|json`.
