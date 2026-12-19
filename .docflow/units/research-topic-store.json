@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T03:56:45.397Z",
+  "task": {
+    "id": "research-topic-store",
+    "branch": "research-topic-store",
+    "title": "research-topic-store",
+    "task": "Development branch: research-topic-store",
+    "started": "2026-12-19T11:56:19+08:00",
+    "status": "In progress",
+    "current": "Plan: save research topics and their updates in the Library (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b440de36fde91b55aba532a16f5fa0ff8486d2de",
+        "branch": "research-topic-store",
+        "timestamp": "2026-12-19T11:56:19+08:00",
+        "message": "Plan: save research topics and their updates in the Library (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
