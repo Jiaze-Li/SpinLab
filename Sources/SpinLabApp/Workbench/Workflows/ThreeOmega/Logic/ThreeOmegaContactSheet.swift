@@ -35,7 +35,7 @@ enum ThreeOmegaContactSheet {
         ) else { return nil }
         ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        let font = CTFontCreateWithName("Arial" as CFString, 11, nil)
+        let style = WorkbenchChartStyle()
         for (index, tile) in tiles.enumerated() {
             let column = index % columns, row = index / columns
             let x = column * tileWidth
@@ -45,11 +45,7 @@ enum ThreeOmegaContactSheet {
             }
             ctx.setStrokeColor(CGColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1))
             ctx.stroke(CGRect(x: x + 1, y: top - tileHeight + 1, width: tileWidth - 2, height: tileHeight - 2))
-            let attributes: [NSAttributedString.Key: Any] = [
-                NSAttributedString.Key(kCTFontAttributeName as String): font,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(red: 0, green: 0, blue: 0, alpha: 1),
-            ]
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: tile.caption, attributes: attributes))
+            let line = style.makeTextLine(tile.caption, size: 11, color: PlotTextPolicy.black)
             ctx.textPosition = CGPoint(x: x + 6, y: top - imageHeight - 18)
             CTLineDraw(line, ctx)
         }
