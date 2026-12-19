@@ -1,0 +1,241 @@
+// Research topic pages: recent updates, topic home, update page and per-Sample view.
+// Links: topics.html, topics.html?topic=<id>, topics.html?topic=<id>&update=<id>, topics.html?sample=<id>.
+// Each page opens with the answer; every page says the text is an AI draft that has not been adopted.
+(function () {
+  const R = window.Research;
+  const { esc } = R;
+  const root = document.getElementById("topics-root");
+  const state = (name) => { root.dataset.state = name; };
+  const alertBox = (text) => `<div class="rs-error" role="alert">${esc(text)}</div>`;
+  const chip = R.chip;
+
+  const crumbs = (items) => `<nav class="rs-nav" aria-label="Where you are"><a href="./">Library</a>${items.map(([text, href]) =>
+    ` <span aria-hidden="true">›</span> ${href ? `<a href="${esc(href)}">${esc(text)}</a>` : `<span>${esc(text)}</span>`}`).join("")}</nav>`;
+  const draftLine = () => `<p class="rs-draftline"><span class="rs-badge">AI draft · not adopted</span> <span class="rs-muted">Written by an agent from selected Datasets. Check the evidence before relying on it.</span></p>`;
+  const header = (title, items, extra = "") => `<header class="rs-head">${crumbs(items)}<h1>${esc(title)}</h1>${extra}${draftLine()}</header>`;
+
+  function setTitle(text) { document.title = `${text} - SpinLab Research`; }
+
+  // ---- recent updates -----------------------------------------------------------------------------
+  async function renderRecent() {
+    setTitle("Research");
+    const index = await R.store.index();
+    if (index.status === "missing") {
+      root.innerHTML = `${header("Research", [["Research", null]])}<p class="rs-empty">No research topics have been published yet.</p>`;
+      return state("empty");
+    }
+    if (index.status === "error") {
+      root.innerHTML = `${header("Research", [["Research", null]])}${alertBox(index.message)}`;
+      return state("error");
+    }
+    const topics = (Array.isArray(index.data.topics) ? index.data.topics : []).filter((t) => R.safeId(t?.id));
+    if (!topics.length) {
+      root.innerHTML = `${header("Research", [["Research", null]])}<p class="rs-empty">No research topics have been published yet.</p>`;
+      return state("empty");
+    }
+    const recent = topics.flatMap((t) => (t.updates || []).filter((u) => R.safeId(u?.id)).map((u) => ({ topic: t, update: u })))
+      .sort((a, b) => String(b.update.createdAt).localeCompare(String(a.update.createdAt)));
+    root.innerHTML = `${header("Research", [["Research", null]])}
+      <p class="rs-lede">What is now known, newest first. Open a topic for the current answer.</p>
+      <section aria-labelledby="recent-h"><h2 id="recent-h">Recent updates</h2>
+      <ol class="rs-cards">${recent.map(({ topic, update }) => `<li class="rs-card">
+        <div class="rs-card-meta"><a href="${esc(R.href({ topic: topic.id }))}">${esc(topic.title)}</a></div>
+        <h3><a href="${esc(R.updateHref(topic.id, update.id))}">${esc(update.title)}</a></h3>
+        <div class="rs-card-meta">${chip("change", R.KIND[update.kind] || update.kind || "Update")} ${esc(R.date(update.createdAt))}</div>
+        <p>${esc(update.summary)}</p></li>`).join("")}</ol></section>
+      <section aria-labelledby="topics-h"><h2 id="topics-h">Topics</h2>
+      <ul class="rs-cards">${topics.map((t) => `<li class="rs-card"><h3><a href="${esc(R.href({ topic: t.id }))}">${esc(t.title)}</a></h3>
+        <p>${esc(t.question)}</p><div class="rs-card-meta">${(t.updates || []).length} update${(t.updates || []).length === 1 ? "" : "s"}</div></li>`).join("")}</ul></section>`;
+    state("ready");
+  }
+
+  // ---- shared pieces ------------------------------------------------------------------------------
+  const topicContext = (loaded) => ({ topicId: loaded.topic.id, updates: loaded.updates, status: loaded.status });
+
+  function statusNotice(loaded) {
+    if (loaded.status.status === "error") return alertBox(`Dataset status could not be checked. ${loaded.status.message}`);
+    if (loaded.status.status === "missing") return `<p class="rs-note">Dataset status has not been published for this topic, so revised or missing Datasets are not marked.</p>`;
+    return "";
+  }
+  function updateProblems(loaded) {
+    return loaded.updates.filter((u) => u.problem).map((u) => alertBox(u.problem)).join("");
+  }
+  function changedCount(ctx, update) {
+    return (update.data.evidence || []).filter((e) => R.evidenceMarks(ctx, e).length).length;
+  }
+  const refList = (ctx, refs, latestId, empty) => (refs?.length
+    ? `<ul class="rs-refs">${refs.map((r) => R.renderRef(ctx, r, latestId)).join("")}</ul>` : `<p class="rs-muted">${esc(empty)}</p>`);
+
+  function synthesisHtml(ctx, update) {
+    const s = update.data.synthesis || {};
+    const conflicts = (s.conflicts || []).map((c) => `<li class="rs-ref"><div>${chip("conflicting", "Conflict")} <span class="rs-ref-text">${esc(c.text)}</span></div>
+      <ul class="rs-refs">${(c.claims || []).map((r) => R.renderRef(ctx, r, update.id)).join("")}</ul></li>`).join("");
+    return `<div class="rs-synth">
+      <h3>What is known</h3>${refList(ctx, s.known, update.id, "Nothing is established yet.")}
+      ${s.uncertain?.length ? `<h3>What is uncertain</h3>${refList(ctx, s.uncertain, update.id, "")}` : ""}
+      ${conflicts ? `<h3>Conflicts</h3><ul class="rs-refs">${conflicts}</ul>` : ""}
+      ${s.next?.length ? `<h3>Next step</h3><ul class="rs-next">${s.next.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}</div>`;
+  }
+
+  const CHANGE_HEADS = [["new", "Added"], ["supports", "Supported"], ["revises", "Revised"], ["overturns", "Overturned"]];
+
+  // ---- topic home ---------------------------------------------------------------------------------
+  async function renderTopic(topicId) {
+    if (!R.safeId(topicId)) { root.innerHTML = `${header("Research", [["Research", "./topics.html"]])}${alertBox("This topic link is not valid.")}`; return state("error"); }
+    const loaded = await R.loadTopic(topicId);
+    if (loaded.problem) {
+      root.innerHTML = `${header("Research", [["Research", "./topics.html"]])}${alertBox(loaded.problem)}`;
+      return state("error");
+    }
+    const ctx = topicContext(loaded);
+    const readable = loaded.updates.filter((u) => u.data);
+    const latest = readable[readable.length - 1];
+    setTitle(loaded.topic.title);
+    const title = header(loaded.topic.title, [["Research", "./topics.html"]],
+      `<p class="rs-question">${esc(loaded.topic.question)}</p>`);
+    if (!latest) {
+      root.innerHTML = `${title}${updateProblems(loaded)}<p class="rs-empty">This topic has no readable update yet.</p>`;
+      return state(loaded.updates.length ? "error" : "ready");
+    }
+    const stale = latest !== loaded.updates[loaded.updates.length - 1];
+    const flagged = changedCount(ctx, latest);
+    const changes = CHANGE_HEADS.map(([change, name]) => {
+      const claims = (latest.data.claims || []).filter((c) => (c.change || "new") === change);
+      return claims.length ? `<h3>${name}</h3>${claims.map((c) => R.renderClaim(ctx, latest, c)).join("")}` : "";
+    }).join("");
+    const withFigures = [...readable].reverse().find((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
+    root.innerHTML = `${title}
+      ${statusNotice(loaded)}${updateProblems(loaded)}
+      ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
+      <section aria-labelledby="now-h"><h2 id="now-h">Where this stands</h2>
+        <p class="rs-asof">As of <a href="${esc(R.updateHref(ctx.topicId, latest.id))}">${esc(latest.data.title)}</a> · ${esc(R.date(latest.data.createdAt))}${flagged ? ` · ${chip("warn", `${flagged} evidence item${flagged === 1 ? "" : "s"} on changed Datasets`)}` : ""}</p>
+        ${synthesisHtml(ctx, latest)}</section>
+      <section aria-labelledby="chg-h"><h2 id="chg-h">What the latest update changed</h2>
+        <p>${esc(latest.data.summary)}</p>${changes || `<p class="rs-muted">It adds no claims.</p>`}</section>
+      <section aria-labelledby="tl-h"><h2 id="tl-h">Updates</h2>
+        <ol class="rs-timeline">${[...loaded.updates].reverse().map((u) => {
+          const d = u.data;
+          return d ? `<li><div class="rs-card-meta">${esc(R.date(d.createdAt))} ${chip("change", R.KIND[d.kind] || d.kind)}</div>
+            <a href="${esc(R.updateHref(ctx.topicId, u.id))}"><strong>${esc(d.title)}</strong></a><p>${esc(d.summary)}</p>
+            <div class="rs-card-meta">${(d.claims || []).length} claims · ${(d.figures || []).length} figures</div></li>`
+            : `<li>${alertBox(u.problem)}</li>`;
+        }).join("")}</ol></section>
+      <section aria-labelledby="figures"><h2 id="figures">All figures</h2>
+        ${withFigures ? `<p class="rs-asof">From <a href="${esc(R.updateHref(ctx.topicId, withFigures.id))}">${esc(withFigures.data.title)}</a>${withFigures === latest ? "" : " (the newest update that draws figures)"}. Earlier updates keep their own figures on their pages.</p><div id="rs-figures"></div>`
+          : `<p class="rs-empty">No update of this topic has figures.</p>`}</section>`;
+    if (withFigures) R.mountFigures(root.querySelector("#rs-figures"), ctx, withFigures);
+    state("ready");
+  }
+
+  // ---- one update ---------------------------------------------------------------------------------
+  async function renderUpdate(topicId, updateId) {
+    if (!R.safeId(topicId) || !R.safeId(updateId)) { root.innerHTML = `${header("Research", [["Research", "./topics.html"]])}${alertBox("This update link is not valid.")}`; return state("error"); }
+    const loaded = await R.loadTopic(topicId);
+    if (loaded.problem) {
+      root.innerHTML = `${header("Research", [["Research", "./topics.html"]])}${alertBox(loaded.problem)}`;
+      return state("error");
+    }
+    const ctx = topicContext(loaded);
+    const position = loaded.updates.findIndex((u) => u.id === updateId);
+    const crumbTopic = [loaded.topic.title, R.href({ topic: topicId })];
+    if (position < 0) {
+      root.innerHTML = `${header("Update not found", [["Research", "./topics.html"], crumbTopic])}${alertBox(`Update ${updateId} is not part of this topic.`)}`;
+      return state("error");
+    }
+    const update = loaded.updates[position];
+    if (!update.data) {
+      root.innerHTML = `${header("Update", [["Research", "./topics.html"], crumbTopic])}${alertBox(update.problem)}`;
+      return state("error");
+    }
+    const d = update.data;
+    setTitle(d.title);
+    const prev = loaded.updates[position - 1];
+    const next = loaded.updates[position + 1];
+    const flagged = changedCount(ctx, update);
+    const notNew = (d.claims || []).filter((c) => c.change && c.change !== "new");
+    const inputs = d.inputs || {};
+    const skipped = (inputs.items || []).filter((i) => i.status !== "analyzed");
+    const meta = `<p class="rs-card-meta">${chip("change", R.KIND[d.kind] || d.kind)} ${esc(R.date(d.createdAt))} · update ${position + 1} of ${loaded.updates.length} · ${esc(d.author?.name || "unknown author")}</p>`;
+    root.innerHTML = `${header(d.title, [["Research", "./topics.html"], crumbTopic], meta)}
+      ${statusNotice(loaded)}
+      <p class="rs-summary">${esc(d.summary)}</p>
+      ${flagged ? `<p class="rs-note rs-note-warn">${flagged} evidence item${flagged === 1 ? " rests" : "s rest"} on Datasets that were revised or are missing since this update was written. They are marked below.</p>` : ""}
+      <section aria-labelledby="chg-h"><h2 id="chg-h">Changes against the previous update</h2>
+        ${prev ? `<p>Previous: <a href="${esc(R.updateHref(topicId, prev.id))}">${esc(prev.data?.title || prev.id)}</a>.</p>` : `<p>This is the first update of the topic.</p>`}
+        ${notNew.length ? `<ul class="rs-changes">${notNew.map((c) => `<li>${chip(c.state, R.CHANGE[c.change] || c.change)} <a href="#claim-${esc(c.id)}">${esc(c.text)}</a></li>`).join("")}</ul>`
+          : prev ? `<p class="rs-muted">No earlier claim is changed; the claims below are new.</p>` : ""}</section>
+      <section aria-labelledby="cl-h"><h2 id="cl-h">Claims</h2>
+        ${(d.claims || []).length ? d.claims.map((c) => R.renderClaim(ctx, update, c, { openCounter: true })).join("") : `<p class="rs-empty">This update makes no claims.</p>`}</section>
+      <section aria-labelledby="in-h"><h2 id="in-h">Data used</h2>
+        <p>${esc(inputs.selected ?? 0)} selected · ${esc(inputs.analyzed ?? 0)} analysed · ${esc(inputs.excluded ?? 0)} excluded · ${esc(inputs.failed ?? 0)} failed</p>
+        ${skipped.length ? `<details class="rs-details"><summary>Not analysed (${skipped.length})</summary><ul class="rs-limits">${skipped.map((i) => `<li>${esc(i.datasetID)}: ${esc(i.status)}${(i.reasons || []).length ? ` — ${esc(i.reasons.join("; "))}` : ""}</li>`).join("")}</ul></details>` : ""}</section>
+      <section aria-labelledby="figures"><h2 id="figures">Figures of this update</h2><div id="rs-figures"></div></section>
+      <details class="rs-details"><summary>Topic synthesis as of this update</summary>${synthesisHtml(ctx, update)}</details>
+      ${next ? `<p class="rs-muted">A newer update exists: <a href="${esc(R.updateHref(topicId, next.id))}">${esc(next.data?.title || next.id)}</a>. This page is not changed by it.</p>` : ""}`;
+    R.mountFigures(root.querySelector("#rs-figures"), ctx, update);
+    state("ready");
+  }
+
+  // ---- one Sample -----------------------------------------------------------------------------------
+  async function renderSample(sampleId) {
+    if (!R.safeId(sampleId)) { root.innerHTML = `${header("Research", [["Research", "./topics.html"]])}${alertBox("This Sample link is not valid.")}`; return state("error"); }
+    const index = await R.store.index();
+    if (index.status !== "ok") {
+      root.innerHTML = `${header(sampleId, [["Research", "./topics.html"], [sampleId, null]])}${index.status === "missing" ? `<p class="rs-empty">No research topics have been published yet.</p>` : alertBox(index.message)}`;
+      return state(index.status === "missing" ? "empty" : "error");
+    }
+    const topics = (index.data.topics || []).filter((t) => R.safeId(t?.id));
+    const loaded = await Promise.all(topics.map((t) => R.loadTopic(t.id)));
+    let name = sampleId;
+    const blocks = [];
+    const problems = [];
+    loaded.forEach((l) => {
+      if (l.problem) { problems.push(alertBox(l.problem)); return; }
+      // The newest update of this topic that mentions the Sample.
+      const mentions = (u) => (u.data?.samples || []).find((s) => s.webSampleID === sampleId);
+      const latest = [...l.updates].reverse().find(mentions);
+      if (!latest) return;
+      const uid = mentions(latest);
+      name = uid.name || name;
+      const claims = (latest.data.claims || []).filter((c) => [...(c.evidence || []), ...(c.counterEvidence || [])]
+        .some((id) => (latest.data.evidence || []).find((e) => e.id === id)?.sampleUID === uid.uid));
+      blocks.push(`<section class="rs-card"><h3><a href="${esc(R.href({ topic: l.topic.id }))}">${esc(l.topic.title)}</a></h3>
+        <p class="rs-card-meta">Latest update that mentions it: <a href="${esc(R.updateHref(l.topic.id, latest.id))}">${esc(latest.data.title)}</a> · ${esc(R.date(latest.data.createdAt))}</p>
+        ${claims.length ? `<ul class="rs-refs">${claims.map((c) => `<li class="rs-ref"><div>${chip(c.state, R.STATE[c.state] || c.state)} <span class="rs-ref-text">${esc(c.text)}</span></div>
+          <div class="rs-ref-meta"><a href="${esc(R.updateHref(l.topic.id, latest.id) + `#claim-${c.id}`)}">claim, limits and evidence</a></div></li>`).join("")}</ul>`
+          : `<p class="rs-muted">It is in the update's data, but no claim rests on it.</p>`}</section>`);
+    });
+    setTitle(`Research on ${name}`);
+    root.innerHTML = `${header(`Research on ${name}`, [["Research", "./topics.html"]],
+      `<p><a href="${esc(R.libraryHref(sampleId))}">Open ${esc(name)} in the Library</a></p>`)}
+      ${problems.join("")}${blocks.length ? blocks.join("") : `<p class="rs-empty">No published research update mentions this Sample.</p>`}`;
+    state(blocks.length ? "ready" : "empty");
+  }
+
+  // ---- start ----------------------------------------------------------------------------------------
+  async function render() {
+    state("loading");
+    const p = R.params();
+    try {
+      if (p.get("sample")) await renderSample(p.get("sample"));
+      else if (p.get("topic") && p.get("update")) await renderUpdate(p.get("topic"), p.get("update"));
+      else if (p.get("topic")) await renderTopic(p.get("topic"));
+      else await renderRecent();
+    } catch (error) {
+      root.innerHTML = alertBox(`This page could not be drawn: ${error.message || error}`);
+      state("error");
+    }
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    else if (history.state?.scroll) window.scrollTo(0, history.state.scroll);
+  }
+
+  history.scrollRestoration = "manual";
+  let scrollTimer = 0;
+  window.addEventListener("scroll", () => { clearTimeout(scrollTimer); scrollTimer = setTimeout(R.saveScroll, 150); }, { passive: true });
+  // Back and Forward only move between selections of the same page (figure, zoom, comparison).
+  window.addEventListener("popstate", () => {
+    window.dispatchEvent(new Event("research:selection"));
+    if (history.state?.scroll !== undefined) window.scrollTo(0, history.state.scroll);
+  });
+  render();
+})();

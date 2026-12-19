@@ -1,0 +1,124 @@
+"""Research topic pages of the Web Library (#666 part C): export safety, template wiring and real headless Chrome."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "scripts"
+TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import check_web_library_page as page_check  # noqa: E402
+import export_static_library as exporter  # noqa: E402
+import research_topics_fixture as fixture  # noqa: E402
+import validate_web_library as validator  # noqa: E402
+from test_new_sample_form import _rules_book  # noqa: E402
+from test_web_library_publish_guards import _export, _make_library  # noqa: E402
+
+NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js"]
+
+
+@pytest.fixture(scope="module")
+def rules_book(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = _rules_book(tmp_path_factory.mktemp("rules_book"), [{"displayName": "o"}])
+    os.environ["SPINLAB_RULES_BOOK_DIR"] = str(path)
+    yield path
+    os.environ.pop("SPINLAB_RULES_BOOK_DIR", None)
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
+    """A synthetic Library export plus the synthetic two-week research fixture (and a hostile copy under hostile/)."""
+    work = tmp_path_factory.mktemp("research_site")
+    library = work / "lib"
+    _make_library(library)
+    out = work / "public"
+    _export(library, out)
+    fixture.build(out)
+    hostile = out / "hostile"
+    hostile.mkdir()
+    for name in NEW_FILES:
+        shutil.copy(out / name, hostile / name)
+    shutil.copy(out / "styles.css", hostile / "styles.css")
+    fixture.build_hostile(hostile)
+    return out
+
+
+def test_new_pages_are_template_files_and_in_the_service_worker_shell() -> None:
+    assert set(NEW_FILES) <= set(exporter.WEB_TEMPLATE_FILES)
+    assert set(NEW_FILES) <= set(validator.WEB_TEMPLATE_FILES)
+    shell = (TEMPLATE_DIR / "sw.js").read_text(encoding="utf-8")
+    for name in NEW_FILES:
+        if name != "research-link.js":
+            assert f"./{name}" in shell, name
+    for name in ("topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "topics.css"):
+        assert f"./{name}?v=__ASSET_VERSION__" in shell
+
+
+def test_export_validates_and_versions_the_topics_page(site: Path) -> None:
+    errors = validator.validate_output_directory(site, False)
+    assert errors == []
+    text = (site / "topics.html").read_text(encoding="utf-8")
+    assert "__ASSET_VERSION__" not in text and "?v=" in text
+    assert "./topics.html" in (site / "index.html").read_text(encoding="utf-8")
+
+
+def test_full_export_never_deletes_or_rewrites_research(tmp_path: Path, rules_book: Path) -> None:
+    library = tmp_path / "lib"
+    _make_library(library)
+    out = tmp_path / "public"
+    _export(library, out)
+    fixture.build(out, images=False)
+    before = {p.relative_to(out).as_posix(): p.read_bytes() for p in (out / "research").rglob("*") if p.is_file()}
+    assert before
+    _export(library, out)
+    _export(library, out)
+    after = {p.relative_to(out).as_posix(): p.read_bytes() for p in (out / "research").rglob("*") if p.is_file()}
+    assert after == before
+    assert validator.validate_output_directory(out, False) == []
+
+
+def test_validator_flags_a_hand_edited_topics_page(site: Path, tmp_path: Path) -> None:
+    copy = tmp_path / "copy"
+    shutil.copytree(site, copy)
+    (copy / "topics.js").write_text((copy / "topics.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
+    assert any("edited directly" in e for e in validator.validate_output_directory(copy, False))
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")
+def test_page_check_loads_topics_page_and_shows_plain_empty_state(site: Path, tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    shutil.copytree(site, empty, ignore=shutil.ignore_patterns("research", "hostile"))
+    result = subprocess.run([sys.executable, str(SCRIPTS / "check_web_library_page.py"), "--output-dir", str(empty)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "topics page: empty" in result.stdout
+    with_research = subprocess.run([sys.executable, str(SCRIPTS / "check_web_library_page.py"), "--output-dir", str(site)],
+                                   capture_output=True, text=True)
+    assert with_research.returncode == 0, with_research.stdout + with_research.stderr
+    assert "topics page: ready" in with_research.stdout
+
+
+def test_page_check_rejects_a_stuck_topics_page() -> None:
+    assert page_check.evaluate_topics_dom('<main id="topics-root" data-state="loading">') != []
+    assert page_check.evaluate_topics_dom('<main id="topics-root" data-state="error"><div class="rs-error">x</div>') != []
+    assert page_check.evaluate_topics_dom("<html></html>") != []
+    assert page_check.evaluate_topics_dom('<main id="topics-root" data-state="empty">') == []
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
+def test_research_pages_in_real_chrome_at_phone_and_computer_size(site: Path, tmp_path: Path) -> None:
+    captures = Path(os.environ.get("SPINLAB_RESEARCH_CAPTURES", tmp_path / "captures"))
+    result = subprocess.run(["node", str(SCRIPTS / "tests" / "research_topics_browser.mjs"), str(site), str(captures)],
+                            capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RESEARCH_TOPICS_PASS phone: ok, desktop: ok" in result.stdout
+    assert json.loads((site / "research" / "index.json").read_text(encoding="utf-8"))["topics"]
