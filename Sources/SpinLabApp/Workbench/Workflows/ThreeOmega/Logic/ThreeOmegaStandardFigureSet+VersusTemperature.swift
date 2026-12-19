@@ -42,11 +42,14 @@ extension ThreeOmegaStandardFigureSet {
             let label = deviceLabel(item.device) + String(ThreeOmegaSampleComparison.seriesText(item, comparison).dropFirst(item.device.count))
             let ordered = item.points.sorted { ($0.temperatureK, $0.sourceRef) < ($1.temperatureK, $1.sourceRef) }
             used += ordered.compactMap { byRef[$0.sourceRef] }
+            // A device measured more than once at a temperature: every repeat is a point and nothing joins two of them
+            // (a line would run vertically at that temperature and the trend would start from whichever came last).
+            let hasRepeats = !(comparison.repeatsBySeries[item] ?? []).isEmpty
             series.append(WorkbenchPlotSeries(
                 label: label,
                 x: ordered.map(\.temperatureK),
                 y: WorkbenchDisplayUnitSettings.convert(ordered.map(\.value), for: yQuantity, to: yUnit),
-                sourceRef: nil, renderMode: .lineAndScatter, renderModeLocked: true, lineWidth: 1.6,
+                sourceRef: nil, renderMode: hasRepeats ? .scatter : .lineAndScatter, renderModeLocked: true, lineWidth: 1.6,
                 metadata: renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "series", stableSemanticID: "\(quantity)|\(label)"),
                 colorSlot: facts.colorSlot(item.device)
             ))
@@ -92,7 +95,7 @@ extension ThreeOmegaStandardFigureSet {
         )
         figure.caption = "\(facts.sample.name): \(name)(\(harmonic)ω) against temperature for every device"
             + (isHc ? ", from the processed loops." : ", by high-field extrapolation (HFE); a temperature with no HFE is absent, never filled with the window average.")
-            + (repeats > 1 ? " Repeated sweeps are all drawn." : "")
+            + (repeats > 1 ? " Repeated sweeps are all drawn as points; a device with repeats has no joining line." : "")
         return Spec(
             figure: figure, payload: payload,
             data: C.FigureData(

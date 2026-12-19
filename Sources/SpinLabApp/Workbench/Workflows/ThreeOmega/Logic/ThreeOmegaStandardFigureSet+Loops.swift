@@ -58,6 +58,12 @@ extension ThreeOmegaStandardFigureSet {
 
     // MARK: Drawing
 
+    /// One sweep keeps the plain width. Repeats keep the device colour and differ in width: the first is the widest and
+    /// each later one is drawn on top of it, thinner, so every repeat stays visible in the curve and in the legend.
+    static func repeatLineWidth(number: Int, of count: Int) -> Double {
+        count > 1 ? max(1.6, 4.5 - 1.2 * Double(number)) : 2.0
+    }
+
     private static func payload(
         view: View, reference: [Sweep], other: [Sweep], harmonic: Int, temperature: Double, facts: SampleFacts
     ) -> (payload: WorkbenchPlotPayload, curves: [C.Curve]) {
@@ -86,7 +92,7 @@ extension ThreeOmegaStandardFigureSet {
                     }
                     series.append(WorkbenchPlotSeries(
                         label: "\(name) \(direction)", x: shown(x), y: v, sourceRef: sweep.datasetID, renderModeLocked: true,
-                        lineWidth: 2.0,
+                        lineWidth: repeatLineWidth(number: number, of: sweeps.count),
                         metadata: renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: "\(sweep.datasetID)|\(direction)"),
                         colorSlot: slot, dashed: direction == "down"
                     ))

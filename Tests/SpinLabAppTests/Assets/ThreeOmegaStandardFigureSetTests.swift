@@ -84,6 +84,11 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(labels.contains("0° #1 up") && labels.contains("0° #2 down") && labels.contains("30° up") && labels.contains("30° down"))
         #expect(labels.contains("0° #2 HFE") && labels.contains("30° HFE"))
         #expect(third.payload.legendDimension != nil)
+        // Repeats keep the device colour and differ in width, in the curve and in the legend; a single sweep keeps the plain width.
+        let first = try #require(third.payload.series.first { $0.label == "0° #1 up" })
+        let second = try #require(third.payload.series.first { $0.label == "0° #2 up" })
+        let single = try #require(third.payload.series.first { $0.label == "30° up" })
+        #expect(first.colorSlot == second.colorSlot && first.lineWidth > second.lineWidth && single.lineWidth == 2.0)
 
         // 0° is always the first colour, in every figure of every view; the field axis is shared by a Sample's figures.
         for spec in out.figures where spec.figure.kind == "loopOverlay" {
@@ -105,6 +110,9 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(rahe3.data.curves.filter { $0.role == "point" }.count == 4 && rahe3.figure.repeats == 2)
         #expect(rahe3.data.curves.filter { $0.role == "point" }.allSatisfy { close($0.y.first, 2e-3) })
         #expect(rahe3.payload.series.first { $0.label == "0deg" || $0.label == "0°" }?.colorSlot == 0)
+        // A device with repeats is only points (no line joins two sweeps at one temperature); a device without keeps its trend line.
+        #expect(rahe3.payload.series.first { $0.label.hasPrefix("0") }?.renderMode == .scatter)
+        #expect(rahe3.payload.series.first { $0.label.hasPrefix("30") }?.renderMode == .lineAndScatter)
         #expect(out.figures.contains { $0.figure.kind == "hcVsT" })
         #expect(try base.snapshot(e.root) == before)
     }
