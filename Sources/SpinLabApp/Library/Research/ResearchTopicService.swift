@@ -82,7 +82,10 @@ struct ResearchTopicService {
             if (draft.topic.title ?? "").isEmpty == false || (draft.topic.question ?? "").isEmpty == false {
                 problems.append("topic.id adds to an existing topic; do not also give topic.title or topic.question.")
             }
-            notes += try store.recover(topicID: id).foreign.map { Self.foreignNote($0, topicID: id) }
+            let recovered = try store.recover(topicID: id)
+            notes += recovered.foreign.map { Self.foreignNote($0, topicID: id) }
+            notes += recovered.relisted.map { "Note: records/research/\(id)/updates/\($0) was complete but not listed (an earlier save was interrupted); it is listed now." }
+            notes += recovered.unchained.map { "Note: records/research/\(id)/updates/\($0) is a complete update that does not follow this topic's updates; it was left alone and is not shown." }
             existing = try store.load(id)
         } else if (draft.topic.title ?? "").trimmed.isEmpty || (draft.topic.question ?? "").trimmed.isEmpty {
             problems.append("A new topic needs topic.title and topic.question; to add to a topic give topic.id.")

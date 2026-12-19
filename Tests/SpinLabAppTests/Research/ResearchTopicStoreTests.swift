@@ -318,4 +318,74 @@ struct ResearchTopicStoreTests {
         #expect(throws: ResearchStoreError.self) { _ = try f.service().save(draft: next, figuresFolder: nil) }
         do { _ = try f.service().save(draft: next, figuresFolder: nil) } catch { #expect("\(error.localizedDescription)".contains("upd_0123456789abcdef")) }
     }
+
+    @Test("Every gap in a draft or its figure folder is refused with a reason and writes nothing")
+    func refusedDraftsWriteNothing() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let service = f.service()
+        let before = try f.snapshot()
+        let cases: [(String, String, (inout ResearchDraft) -> Void)] = [
+            ("no claims", "at least one claim", { $0.claims = []; $0.synthesis = .init() }),
+            ("empty title", "title is empty", { $0.title = "  " }),
+            ("empty summary", "summary is empty", { $0.summary = "" }),
+            ("empty question", "needs topic.title and topic.question", { $0.topic.question = " " }),
+            ("empty topic title", "needs topic.title and topic.question", { $0.topic.title = nil }),
+            ("duplicate claim id", "used more than once", { $0.claims.append($0.claims[0]) }),
+            ("duplicate evidence id", "used more than once", { $0.evidence.append($0.evidence[0]) }),
+            ("synthesis empty", "synthesis is empty", { $0.synthesis = .init(next: ["x"]) }),
+            ("synthesis names missing claim", "synthesis.known", { $0.synthesis.known = [.init(updateID: nil, claimID: "nope")] }),
+            ("supported without evidence", "cites no evidence", { $0.claims[0].evidence = [] }),
+            ("evidence not in draft", "not in evidence", { $0.claims[0].evidence = ["e99"] }),
+        ]
+        for (name, expected, change) in cases {
+            var draft = f.week1()
+            change(&draft)
+            let result = try service.save(draft: draft, figuresFolder: nil)
+            #expect(result.state == "refused" && result.problems.contains { $0.contains(expected) }, "\(name): \(result.problems)")
+        }
+
+        // Unknown enum values do not decode, so the command refuses the file before any save.
+        let json = String(decoding: try ResearchTopicStore.makeEncoder().encode(f.week1()), as: UTF8.self)
+        let broken = json.replacingOccurrences(of: "\"supported\"", with: "\"probably\"")
+        #expect(broken != json)
+        #expect(throws: (any Error).self) { _ = try JSONDecoder().decode(ResearchDraft.self, from: Data(broken.utf8)) }
+
+        // Figure folder gaps.
+        func folder() throws -> URL { try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0]) }
+        let missing = try folder()
+        try FileManager.default.removeItem(at: missing.appending(path: "f1.png"))
+        var r = try service.save(draft: f.week1(), figuresFolder: missing)
+        #expect(r.state == "refused" && r.problems.contains { $0.contains("f1.png") }, "\(r.problems)")
+        let absent = try folder()
+        let manifestURL = absent.appending(path: "figures.json")
+        var set = try JSONDecoder().decode(ResearchFigureSet.self, from: Data(contentsOf: manifestURL))
+        set.coverage[0].figures = ["fig_9"]
+        try ResearchTopicStore.makeEncoder().encode(set).write(to: manifestURL)
+        r = try service.save(draft: f.week1(), figuresFolder: absent)
+        #expect(r.state == "refused" && r.problems.contains { $0.contains("fig_9") }, "\(r.problems)")
+        set.coverage[0].figures = ["fig_1"]
+        set.inputs.selected = 5
+        try ResearchTopicStore.makeEncoder().encode(set).write(to: manifestURL)
+        r = try service.save(draft: f.week1(), figuresFolder: absent)
+        #expect(r.state == "refused" && r.problems.contains { $0.contains("selected") }, "\(r.problems)")
+        #expect(try f.snapshot() == before)
+    }
+
+    @Test("A complete update that does not follow the topic is reported by name and left alone")
+    func unchainedUpdateIsReported() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let first = try saved(f.service().save(draft: f.week1(), figuresFolder: nil))
+        let updates = f.root.appending(path: "records/research/\(first.topic)/updates")
+        // A readable copy of the first update under another ID: complete, but it does not continue the chain.
+        let copyID = "upd_fedcba9876543210"
+        let copy = updates.appending(path: copyID, directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: updates.appending(path: first.update), to: copy)
+        let file = copy.appending(path: "update.json")
+        let text = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: first.update, with: copyID)
+        try Data(text.utf8).write(to: file)
+        let result = try f.service().save(draft: f.followUp(topicID: first.topic, firstUpdateID: first.update), figuresFolder: nil)
+        #expect(result.state == "saved" && result.problems.contains { $0.contains(copyID) }, "\(result.problems)")
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(try f.service().show(topicID: first.topic)?.updates.count == 2)
+    }
 }

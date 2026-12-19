@@ -122,13 +122,14 @@ struct ResearchTopicStore {
     /// crash left unlisted. Returns the files it wrote.
     /// Only folders named like an update ID are candidates; any other entry is returned as `foreign` and left alone.
     @discardableResult
-    func recover(topicID: String) throws -> (written: [String], foreign: [String]) {
+    func recover(topicID: String) throws -> (written: [String], foreign: [String], relisted: [String], unchained: [String]) {
         let topic = try loadTopic(topicID)
         let updatesURL = topicURL(topicID).appending(path: "updates", directoryHint: .isDirectory)
         var written: [String] = []
         let names = try fileManager.contentsOfDirectory(atPath: updatesURL.path)
         for name in names where name.hasPrefix(".partial-") { try fileManager.removeItem(at: updatesURL.appending(path: name)) }
         var listed = topic.updateIDs
+        let before = listed.count
         let visible = names.filter { !$0.hasPrefix(".") && !listed.contains($0) }
         var unlisted = visible.filter { Self.isUpdateID($0) }
         let foreign = visible.filter { !Self.isUpdateID($0) }
@@ -136,16 +137,14 @@ struct ResearchTopicStore {
             listed.append(next)
             unlisted.removeAll { $0 == next }
         }
-        if let stray = unlisted.first {
-            throw ResearchStoreError.damaged("update folder \(stray) of topic \(topicID) is complete but does not follow the listed updates")
-        }
+        // Whatever is left was read successfully (an unreadable folder threw above) but does not continue the chain.
         if listed != topic.updateIDs {
             var repaired = topic
             repaired.updateIDs = listed
             try write(repaired, to: topicURL(topicID).appending(path: "topic.json"))
             written.append("records/research/\(topicID)/topic.json")
         }
-        return (written, foreign)
+        return (written, foreign, Array(listed.dropFirst(before)), unlisted)
     }
 
     static func isUpdateID(_ name: String) -> Bool { name.range(of: "^upd_[0-9a-f]{16}$", options: .regularExpression) != nil }

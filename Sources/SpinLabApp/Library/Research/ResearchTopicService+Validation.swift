@@ -21,6 +21,13 @@ extension ResearchTopicService {
         if draft.summary.trimmingCharacters(in: .whitespaces).isEmpty { problem("summary is empty.") }
         if draft.author.name.trimmingCharacters(in: .whitespaces).isEmpty { problem("author.name is empty.") }
 
+        if draft.claims.isEmpty {
+            problem("An update needs at least one claim. If nothing can be decided yet, state that as an uncertain claim with its limit in limits.")
+        }
+        let synthesis = draft.synthesis
+        if !draft.claims.isEmpty, synthesis.known.isEmpty, synthesis.uncertain.isEmpty, synthesis.conflicts.isEmpty {
+            problem("synthesis is empty although the update has claims; place each claim in synthesis.known, synthesis.uncertain or synthesis.conflicts.")
+        }
         let claimIDs = Set(draft.claims.map(\.id))
         let evidenceIDs = Set(draft.evidence.map(\.id))
         let figureIDs = Set((set?.figures ?? []).map(\.id))
