@@ -372,12 +372,18 @@
   const VERSION_CHECK_MS = 60 * 1000;
   const RECENT_INPUT_MS = 2 * 60 * 1000;
   const refreshCallbacks = [];
+  const beforeReloadCallbacks = [];
   let lastInputAt = 0;
   let newVersionSeen = false;
   let checking = false;
 
   function onRefresh(callback) {
     if (typeof callback === "function") refreshCallbacks.push(callback);
+  }
+
+  // A page registers what must be kept across the reload it is about to get (for example where the reader is).
+  function onBeforeReload(callback) {
+    if (typeof callback === "function") beforeReloadCallbacks.push(callback);
   }
 
   async function personIsBusy() {
@@ -409,6 +415,9 @@
       }
       if (newVersionSeen) {
         if (!(await personIsBusy())) {
+          for (const callback of beforeReloadCallbacks) {
+            try { callback(); } catch { /* keeping the place is best effort */ }
+          }
           location.reload();
           return;
         }
@@ -453,6 +462,7 @@
     rowActions,
     registerServiceWorker,
     onRefresh,
+    onBeforeReload,
     checkForUpdates,
     getStorageBlockedReason: () => storageBlockedReason,
   };

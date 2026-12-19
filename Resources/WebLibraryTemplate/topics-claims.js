@@ -42,7 +42,7 @@
     return `<li class="rs-evidence${marks.length ? " rs-evidence-flag" : ""}" id="evidence-${esc(update.id)}-${esc(ev.id)}">
       <div class="rs-evidence-head"><strong>${who}</strong> · ${esc(ev.device ?? "device ?")} · ${esc(R.num(ev.temperatureK, "K"))} · ${esc(ev.harmonic ?? "?")}ω
         ${value ? ` · ${value}` : ` · ${esc(ev.quantity ?? "")}`}</div>
-      <div class="rs-evidence-line">Method ${esc(ev.method ?? "unknown")} · ${esc(R.num(ev.currentRmsA, "A rms"))} at ${esc(R.num(ev.frequencyHz, "Hz"))}</div>
+      <div class="rs-evidence-line">Method ${esc(ev.method ?? "unknown")} · ${esc(R.mA(ev.currentRmsA))} at ${esc(R.num(ev.frequencyHz, "Hz"))}</div>
       <div class="rs-evidence-line">Datasets ${datasets || "none recorded"}</div>
       ${params ? `<div class="rs-evidence-line">${params}</div>` : ""}
       ${figs ? `<div class="rs-evidence-line">${figs}</div>` : `<div class="rs-evidence-line rs-muted">No figure for this evidence.</div>`}

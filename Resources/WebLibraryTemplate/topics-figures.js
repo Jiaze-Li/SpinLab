@@ -88,7 +88,6 @@
       : "";
     host.innerHTML = `${totals}
       <p class="rs-figcount">${figs.length} figure${figs.length === 1 ? "" : "s"}${coverage.length ? ` · ${coverage.length} ${topicMode ? "entries" : "combinations"}: ${drawn} drawn, ${coverage.length - drawn} not drawn` : ""}</p>
-      <p class="rs-figcount" id="rs-imgcount"></p>
       ${figs.length ? `<div id="rs-viewer" class="rs-viewer" aria-live="polite"></div>` : ""}
       ${coverage.length ? `<h3 class="rs-sub" id="coverage">Every combination</h3>
         <div class="rs-filters"><label class="rs-filter">Sample <select id="rs-cov-sample"><option value="">All Samples</option>${[...new Set(coverage.map((r) => r.sampleUID))].sort((a, b) => numeric(sampleName(a).replace(/\D+/g, ""), sampleName(b).replace(/\D+/g, ""))).map((u) => `<option value="${esc(u)}">${esc(sampleName(u))}</option>`).join("")}</select></label>
@@ -125,7 +124,7 @@
         return `<tr class="rs-cov-${esc(r.state)}"><td data-label="Sample">${esc(sampleName(r.sampleUID))}${also}</td><td data-label="T">${esc(R.num(r.temperatureK, "K"))}</td>
           <td data-label="Harmonic">${esc(r.harmonic ?? "?")}ω</td><td data-label="Device">${esc(r.device ?? "?")} vs ${esc(r.referenceDevice ?? "?")}</td>
           ${topicMode ? `<td data-label="Update">${updLink(r._u)}</td>` : ""}
-          <td data-label="Result">${R.chip(r.state === "drawn" ? "supported" : r.state === "fitFailure" || r.state === "notComparable" || r.state === "ambiguous" ? "uncertain" : "conflicting", R.COVERAGE[r.state] || r.state)}${r.reason ? `<div class="rs-reason">${esc(r.reason)}</div>` : ""}${topicMode && cond ? `<div class="rs-reason">${esc(R.num(cond.currentRmsA, "A rms"))} at ${esc(R.num(cond.frequencyHz, "Hz"))}</div>` : ""}</td>
+          <td data-label="Result">${R.chip(r.state === "drawn" ? "supported" : r.state === "fitFailure" || r.state === "notComparable" || r.state === "ambiguous" ? "uncertain" : "conflicting", R.COVERAGE[r.state] || r.state)}${r.reason ? `<div class="rs-reason">${esc(r.reason)}</div>` : ""}${topicMode && cond ? `<div class="rs-reason">${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))}</div>` : ""}</td>
           <td data-label="Figures">${chips || `<span class="rs-muted">none</span>`}</td></tr>`;
       }).join("")}</tbody></table>`;
     }
@@ -158,7 +157,7 @@
           : `<p class="rs-error" role="alert">The image path of this figure is not valid.</p>`}
         <figcaption><strong>${esc(figure.caption)}</strong>
           ${topicMode ? `<div class="rs-evidence-line">From update ${updLink(figure._u)}</div>` : ""}
-          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "method ?")} · ${esc(R.num(cond.currentRmsA, "A rms"))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
+          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "method ?")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
           <div class="rs-evidence-line">Datasets ${(figure.datasets || []).map((d) => {
             const m = R.datasetMark(ctx.status, d);
             return `<span class="rs-dataset${m ? ` rs-dataset-${m.kind}` : ""}">${esc(d.id)} r${esc(d.revision)}${m ? ` · ${esc(m.text)}` : ""}</span>`;
@@ -214,8 +213,6 @@
       const focus = viewer.contains(document.activeElement) ? document.activeElement.getAttribute("data-dim") || (document.activeElement.hasAttribute("data-cmp") ? "cmp" : document.activeElement.hasAttribute("data-cv") ? "cv" : null) : null;
       viewer.innerHTML = `<div class="rs-controls">${controls}${updateControl}${compareSwitch}</div>${panels}`;
       if (focus) viewer.querySelector(focus === "cmp" ? "[data-cmp]" : focus === "cv" ? "[data-cv]" : `[data-dim="${focus}"]`)?.focus({ preventScroll: true });
-      const shown = viewer.querySelectorAll("img").length;
-      host.querySelector("#rs-imgcount").textContent = `Images requested now: ${shown} of ${figs.length}. A figure's image is requested only when it is shown.`;
       renderZoom(a, opts);
     }
 

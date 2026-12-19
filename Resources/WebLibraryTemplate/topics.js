@@ -237,5 +237,19 @@
     window.dispatchEvent(new Event("research:selection"));
     if (history.state?.scroll !== undefined) window.scrollTo(0, history.state.scroll);
   });
+  // Follow SpinLab's publishes without a hard refresh (mobile-store.js checks about once a minute while the page is in
+  // front): a new script reloads the page, a new update redraws it. Both keep the address (so the reader's selection)
+  // and the place on the page.
+  const follow = window.SpinLabMobileStore;
+  if (follow) {
+    follow.onBeforeReload?.(R.saveScroll);
+    follow.onRefresh(async () => {
+      if (root.dataset.state === "loading" || !(await R.dataChanged())) return;
+      const top = window.scrollY;
+      R.saveScroll();
+      await render();
+      window.scrollTo(0, top);
+    });
+  }
   render();
 })();

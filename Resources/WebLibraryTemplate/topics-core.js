@@ -23,6 +23,9 @@
     return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
   };
 
+  // A current is shown in mA (the files hold amperes).
+  R.mA = (amps) => (amps === null || amps === undefined || Number.isNaN(Number(amps)) ? "—" : `${Number((Number(amps) * 1000).toPrecision(3))} mA rms`);
+
   R.num = (value, unit) => (value === null || value === undefined ? "—" : `${Number(Number(value).toPrecision(3))}${unit ? ` ${unit}` : ""}`);
 
   R.STATE = { supported: "Supported", uncertain: "Uncertain", conflicting: "Conflicting", withdrawn: "Withdrawn" };
@@ -36,10 +39,26 @@
   R.VIEW = { raw: "Raw", processed: "Processed", fit: "Fit" };
 
   // ---- loading: every failure is a message the reader can see -------------------------------------
-  const cache = new Map();
+  let cache = new Map();
   R.getJson = (rel, schemaPrefix) => {
     if (!cache.has(rel)) cache.set(rel, loadJson(rel, schemaPrefix));
     return cache.get(rel);
+  };
+  // Has anything that can change since the page was drawn (the index, a topic's list of updates, a status) changed
+  // on the site? Updates and figures never change once published, so only these small files are read again. Returns
+  // true after forgetting what was loaded, so the next draw reads the site afresh.
+  R.dataChanged = async () => {
+    const live = [...cache.keys()].filter((rel) => /(^|\/)(index|topic|status)\.json$/.test(rel));
+    if (!live.includes("index.json")) live.push("index.json");
+    let changed = false;
+    for (const rel of live) {
+      const before = await cache.get(rel)?.catch?.(() => null);
+      const prefix = rel === "index.json" ? "spinlab.research-index/" : rel.endsWith("topic.json") ? "spinlab.research-topic/" : "spinlab.research-status/";
+      const now = await loadJson(rel, prefix);
+      if (!before || before.status !== now.status || JSON.stringify(before.data ?? before.message ?? null) !== JSON.stringify(now.data ?? now.message ?? null)) changed = true;
+    }
+    if (changed) cache = new Map();
+    return changed;
   };
   async function loadJson(rel, schemaPrefix) {
     let response;
