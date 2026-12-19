@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:24:57.962Z",
+  "updatedAt": "2026-12-19T09:04:27.629Z",
   "task": {
     "id": "research-topic-publish",
     "branch": "research-topic-publish",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-topic-publish",
     "started": "2026-12-19T15:06:34+08:00",
     "status": "In progress",
-    "current": "Publish test: look again when a loaded machine dumps the page before it has drawn",
+    "current": "Docs: http(s) remotes carry no sign-in part; a damaged private clone is rebuilt",
     "next": "",
     "history": [
       {
@@ -46,6 +46,22 @@
       {
         "at": "2026-12-19T16:01:14+08:00",
         "text": "mobile-store.js loads without a document, as the photo harness does (failing on main since #679)"
+      },
+      {
+        "at": "2026-12-19T16:46:04+08:00",
+        "text": "Publish test: look again when a loaded machine dumps the page before it has drawn"
+      },
+      {
+        "at": "2026-12-19T16:50:32+08:00",
+        "text": "Merge main into research-topic-publish"
+      },
+      {
+        "at": "2026-12-19T16:54:17+08:00",
+        "text": "Publish: a damaged private clone is rebuilt once, and a remote with any sign-in part is refused"
+      },
+      {
+        "at": "2026-12-19T16:54:25+08:00",
+        "text": "Merge main into research-topic-publish"
       }
     ],
     "commits": [
@@ -108,6 +124,30 @@
         "branch": "research-topic-publish",
         "timestamp": "2026-12-19T16:01:14+08:00",
         "message": "Publish test: look again when a loaded machine dumps the page before it has drawn"
+      },
+      {
+        "sha": "10ee8ea228d664f3bd64d0480d8535d0bc6a17db",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T16:46:04+08:00",
+        "message": "Merge main into research-topic-publish"
+      },
+      {
+        "sha": "68b392e9d4ae0aa837f4e5a4509b6a8a6db1a8ce",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T16:50:32+08:00",
+        "message": "Publish: a damaged private clone is rebuilt once, and a remote with any sign-in part is refused"
+      },
+      {
+        "sha": "b51191038e0cc7cf9e40edde5eacb8b2c4bf9493",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T16:54:17+08:00",
+        "message": "Merge main into research-topic-publish"
+      },
+      {
+        "sha": "90de642c7c74b25d53a8814a2070c5b7741e283f",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T16:54:25+08:00",
+        "message": "Docs: http(s) remotes carry no sign-in part; a damaged private clone is rebuilt"
       }
     ],
     "pr": {
