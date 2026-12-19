@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:21:58.586Z",
+  "updatedAt": "2026-12-19T08:22:46.554Z",
   "task": {
     "id": "remove-figure-script-export",
     "branch": "remove-figure-script-export",
@@ -8,15 +8,36 @@
     "task": "Development branch: remove-figure-script-export",
     "started": "2026-12-19T16:21:36+08:00",
     "status": "In progress",
-    "current": "Plan: remove the figure CSV and script export (#681)",
+    "current": "DOCS_MAP: restore the column separator spacing",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T16:22:07+08:00",
+        "text": "Plan: remove the figure CSV and script export (#681)"
+      },
+      {
+        "at": "2026-12-19T16:22:12+08:00",
+        "text": "Remove the per-figure CSV and plotting-script export (#681)"
+      }
+    ],
     "commits": [
       {
         "sha": "18175b4d815a14a2a67575ca19d433df318716aa",
         "branch": "remove-figure-script-export",
         "timestamp": "2026-12-19T16:21:36+08:00",
         "message": "Plan: remove the figure CSV and script export (#681)"
+      },
+      {
+        "sha": "f76dce5e8191040c2f4016fe1054c2595cac554f",
+        "branch": "remove-figure-script-export",
+        "timestamp": "2026-12-19T16:22:07+08:00",
+        "message": "Remove the per-figure CSV and plotting-script export (#681)"
+      },
+      {
+        "sha": "0aacd403229d074281dbd1e1e3580a3c9f9fc293",
+        "branch": "remove-figure-script-export",
+        "timestamp": "2026-12-19T16:22:12+08:00",
+        "message": "DOCS_MAP: restore the column separator spacing"
       }
     ],
     "pr": {
