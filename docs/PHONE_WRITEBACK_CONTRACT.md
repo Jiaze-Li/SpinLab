@@ -46,7 +46,9 @@ so the collector always runs the installed version; there is nothing to start or
 
 The phone page shows each operation as received by the cloud (`accepted`), saved in SpinLab (`applied`, with the
 receipt's `applied_at`), and on the web page once the published `data/export_report.json` has an `exportedAt`
-at or after that time (`mobile-store.js` records it as `published_at`).
+at or after that time (`mobile-store.js` records it as `published_at`). The Results, Note and Photos sections keep
+checking a saved operation for that (`needsPolling`) for up to 30 minutes after it was saved; the values on the page
+follow the next Synced time.
 
 ## 2. Ownership Matrix
 

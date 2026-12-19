@@ -257,6 +257,19 @@
     return markPublished(await listOutbox());
   }
 
+  // How long a saved operation keeps being checked for the page update before the page stops asking.
+  const PAGE_WAIT_MS = 30 * 60 * 1000;
+
+  // True while an operation still changes state on its own: waiting in the cloud or on the desktop, or saved in
+  // SpinLab but not yet on the published page. Every phone section keeps polling while one of its rows is.
+  function needsPolling(item) {
+    if (!item) return false;
+    if (item.status === "accepted" || item.status === "held") return true;
+    if (item.status !== "applied" || item.published_at) return false;
+    const saved = Date.parse(item.receipt?.applied_at || "");
+    return !Number.isNaN(saved) && Date.now() - saved < PAGE_WAIT_MS;
+  }
+
   // Saved in SpinLab is not yet on the page: the page shows it once SpinLab has published at or after the
   // time it was saved (the published export_report.json's exportedAt), whoever published it.
   async function markPublished(items) {
@@ -360,6 +373,7 @@
     pruneAppliedNewSampleReceipts,
     postOperation,
     pollStatuses,
+    needsPolling,
     exportJsonBlob,
     statusLabel,
     rowActions,
