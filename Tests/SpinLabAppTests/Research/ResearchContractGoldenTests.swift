@@ -30,9 +30,10 @@ struct ResearchContractGoldenTests {
         guard !update, let goldenData = try? Data(contentsOf: Self.goldenURL) else {
             try FileManager.default.createDirectory(at: Self.goldenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: Self.goldenURL, options: .atomic)
-            // So a run without a Mac at hand (Cloud Test) can still hand the new golden over.
-            print("CONTRACT-GOLDEN-BEGIN\n\(Data(text.utf8).base64EncodedString())\nCONTRACT-GOLDEN-END")
-            Issue.record("Golden written to \(Self.goldenURL.path); review it, commit it and run again.")
+            // In the message, so a run without a Mac at hand (Cloud Test) still hands the new golden over: raw deflate, base64
+            // (`python3 -c "import base64,zlib,sys; print(zlib.decompress(base64.b64decode(sys.argv[1]), -15).decode())" <text>`).
+            let packed = ((try? (Data(text.utf8) as NSData).compressed(using: .zlib)) as Data?)?.base64EncodedString() ?? ""
+            Issue.record("Golden written to \(Self.goldenURL.path); review it, commit it and run again. CONTRACT-GOLDEN \(packed) END")
             return
         }
         let golden = try JSONSerialization.jsonObject(with: goldenData)
