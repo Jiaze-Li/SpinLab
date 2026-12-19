@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -169,3 +170,47 @@ def test_the_generated_script_is_valid_python_even_without_matplotlib(tmp_path: 
     run(str(figures_folder(tmp_path)), "--out", str(tmp_path / "out"))
     for figure in ("fig_loop", "fig_rahe"):
         compile((tmp_path / "out" / figure / "plot.py").read_text(encoding="utf-8"), figure, "exec")
+
+
+def test_a_full_analyze_figures_report_exports_without_a_figure_filter(tmp_path: Path) -> None:
+    # Every key `analyze figures` writes in report.json and in each of its figure entries
+    # (ThreeOmegaStandardFigureContract.Report / Figure), as in the Research Contract golden.
+    folder = figures_folder(tmp_path)
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    for entry in report["figures"]:
+        entry.update({"view": "fit", "sampleUID": "smp_A", "temperatureK": 30.0, "device": "30deg", "repeats": 1,
+                      "conditions": {"currentRmsA": 0.002}, "datasets": [{"id": "dst_a", "revision": 1}], "unit": "mΩ",
+                      "image": f"figures/{entry['id']}.png", "width": 800, "height": 560, "featured": False})
+    report.update({"schema": "spinlab.inbox-agent.analyze-figures/v1", "state": "done", "views": ["raw", "processed", "fit"],
+                   "inputs": {"selected": 2, "analyzed": 2, "excluded": 0, "failed": 0, "items": []}, "samples": [],
+                   "coverage": [{"sampleUID": "smp_A", "temperatureK": 30.0, "harmonic": 3, "device": "30deg",
+                                 "referenceDevice": "0deg", "state": "drawn", "reason": "", "figures": ["fig_loop"]}],
+                   "budget": {"images": 2, "bytes": 1000}, "notes": [], "elapsedSeconds": 1.5})
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    code, result = run(str(folder), "--out", str(tmp_path / "out"))
+    assert code == 0 and result["state"] == "done"
+    assert sorted(item["figureID"] for item in result["figures"]) == ["fig_loop", "fig_rahe"]
+
+
+def test_each_run_of_a_branch_stays_its_own_line(tmp_path: Path) -> None:
+    # SpinLab stores a branch swept more than once as one curve per run (`run` 0, 1, …), never joined by NaN.
+    data = loop_data("fig_runs")
+    data["curves"] = [
+        {"role": "sweep", "label": "0° up", "device": "0deg", "datasetID": "dst_a", "revision": 1, "branch": "up", "run": 0,
+         "x": [-1.0, 0.0, 1.0], "y": [-0.002, 0.0, 0.002]},
+        {"role": "sweep", "label": "0° up", "device": "0deg", "datasetID": "dst_a", "revision": 1, "branch": "up", "run": 1,
+         "x": [-0.5, 0.5], "y": [-0.001, 0.001]},
+        {"role": "sweep", "label": "0° down", "device": "0deg", "datasetID": "dst_a", "revision": 1, "branch": "down", "run": 0,
+         "x": [1.0, -1.0], "y": [0.002, -0.002]},
+    ]
+    source = tmp_path / "fig_runs.json"
+    source.write_text(json.dumps(data), encoding="utf-8")
+    code, _ = run(str(source), "--out", str(tmp_path / "out"))
+    assert code == 0
+    folder = tmp_path / "out" / "fig_runs"
+    rows = read_rows(folder / "curves.csv")[1:]
+    assert sorted({(row[0], row[6], row[7]) for row in rows}) == [("0", "up", "0"), ("1", "up", "1"), ("2", "down", "0")]
+    if importlib.util.find_spec("matplotlib") is None:
+        pytest.skip("matplotlib is not installed")
+    curves = runpy.run_path(str(folder / "plot.py"), run_name="plot_module")["read_curves"](folder / "curves.csv")
+    assert [(c["branch"], c["x"]) for c in curves.values()] == [("up", [-1.0, 0.0, 1.0]), ("up", [-0.5, 0.5]), ("down", [1.0, -1.0])]
