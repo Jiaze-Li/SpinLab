@@ -73,13 +73,18 @@ jobs:
         id: toolchain
         run: echo "swift=$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
+      # A pull request starts from main's newest build ("-main-" first): it holds the compiled test
+      # target (main builds it for rule 4b and the Research Contract golden), so the golden step only
+      # recompiles what the pull request changed. Without this a pull request took its own older cache
+      # first and compiled all of SpinLabAppTests again (about 5 minutes).
       - name: Cache SwiftPM build output
         if: github.event_name != 'schedule' && steps.changes.outputs.needs_build == 'true'
         uses: actions/cache@v4
         with:
           path: .build
-          key: controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
+          key: controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.sha }}
           restore-keys: |
+            controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-main-
             controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
 
       - name: Restore source timestamps so the cached build is reused
