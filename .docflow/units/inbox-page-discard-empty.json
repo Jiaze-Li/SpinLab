@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T02:28:24.983Z",
+  "updatedAt": "2026-12-19T02:36:06.707Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,7 +8,7 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "GUI verifier inbox_discard: require only the planned-discards screenshot",
+    "current": "GUI verifier inbox_discard: comment matches the no-UI-after-confirm flow",
     "next": "",
     "history": [
       {
@@ -42,6 +42,14 @@
       {
         "at": "2026-12-19T10:27:38+08:00",
         "text": "GUI flow inbox_discard: stop at the confirm click; after-confirm screenshot is best-effort"
+      },
+      {
+        "at": "2026-12-19T10:35:48+08:00",
+        "text": "GUI verifier inbox_discard: require only the planned-discards screenshot"
+      },
+      {
+        "at": "2026-12-19T10:35:51+08:00",
+        "text": "GUI flow inbox_discard: no UI call after the confirm click; check the result on the guest filesystem"
       }
     ],
     "commits": [
@@ -98,6 +106,18 @@
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-19T10:27:38+08:00",
         "message": "GUI verifier inbox_discard: require only the planned-discards screenshot"
+      },
+      {
+        "sha": "3d5aca9d6c1a601a015f8c499b3282b777d12d10",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T10:35:48+08:00",
+        "message": "GUI flow inbox_discard: no UI call after the confirm click; check the result on the guest filesystem"
+      },
+      {
+        "sha": "8d67667f8dbdce22bf35c9fb9b893b43cfc81665",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T10:35:51+08:00",
+        "message": "GUI verifier inbox_discard: comment matches the no-UI-after-confirm flow"
       }
     ],
     "pr": {
