@@ -123,6 +123,7 @@ final class PublishFeatureStore {
             "validate_web_library.py",
             "check_web_library_page.py",
             "check_web_library_changes.py",
+            "publish_research_topics.py",
         ] {
             let url = scriptsDir.appending(path: scriptName)
             if fm.fileExists(atPath: url.path) {

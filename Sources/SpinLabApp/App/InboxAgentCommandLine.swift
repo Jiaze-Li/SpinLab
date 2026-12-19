@@ -17,7 +17,7 @@ import SpinLabCore
 ///     SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 ///     SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--library <folder>]
 ///             [--out <analysis.json>]
-///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>]
+///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show|set|clear
 ///             [--library <folder>] [--out <file>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
@@ -71,6 +71,11 @@ enum InboxAgentCommandLine {
         var lease: LibraryWriteLease = .shared
         var topicSaveRequestsDirectory: URL? = nil
         var topicSaveWaitTimeout: TimeInterval = ResearchTopicSaveQueue.defaultTimeout
+        /// Where the researcher's publish authorization and the publisher's private clone live (nil: SpinLab's own data folder).
+        var researchPublishDirectory: URL? = nil
+        var publishRootURL: URL = PublishFeatureStore.defaultPublishRootURL
+        var researchPublishVerifySeconds: Double = 60
+        var researchPublishVerifyInterval: Double = 3
         var trialStore: InboxAgentTrialStore = .live()
         var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     }
