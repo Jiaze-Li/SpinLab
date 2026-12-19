@@ -530,6 +530,7 @@ async function main() {
     }
   });
   window.addEventListener("online", () => void recent());
+  M?.onRefresh?.(() => recent());
 }
 
 main();

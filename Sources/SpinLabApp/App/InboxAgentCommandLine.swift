@@ -17,6 +17,8 @@ import SpinLabCore
 ///     SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 ///     SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--library <folder>]
 ///             [--out <analysis.json>]
+///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>]
+///             [--library <folder>] [--out <file>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still
 /// has that plan's digest. Its exit code is 0 when everything finished, 1 when something is left to
@@ -38,6 +40,10 @@ import SpinLabCore
 /// `analyze` is read-only (#646, `ThreeOmegaReadOnlyAnalysis`): `list` names the 3ω Datasets and `run` analyses the ones
 /// selected. It reads words strictly, takes no Library lease and writes only `--out`. Its exit code is 0 when nothing
 /// failed, 1 when an input could not be read and 3 when nothing selected could be analysed.
+///
+/// `topics` (#666, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library: `list` and
+/// `show` read, `save` validates a draft against the Library and takes the write lease (refused as `readOnly` while another
+/// SpinLab holds it). Words are read strictly; its exit code is 0 when saved, listed or already stored and 3 when refused.
 enum InboxAgentCommandLine {
     static let flag = "--inbox-agent"
 
@@ -85,6 +91,7 @@ enum InboxAgentCommandLine {
         if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
         if command == "trial" { return try trial(arguments: arguments, environment: environment) }
         if command == "analyze" { return try analyze(arguments: arguments, environment: environment) }
+        if command == "topics" { return try topics(arguments: arguments, environment: environment) }
         if command == "run" {
             // Strict before anything is read: every later lookup below then sees the one value given (#608).
             _ = try InboxAgentArguments.parse(
@@ -195,7 +202,7 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, analyze, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, analyze, topics, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()

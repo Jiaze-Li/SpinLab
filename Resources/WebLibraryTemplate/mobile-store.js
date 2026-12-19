@@ -235,7 +235,7 @@
       return [];
     }
     const pollable = items.filter((item) => item.status === "accepted" || item.status === "held");
-    if (pollable.length === 0) return items;
+    if (pollable.length === 0) return markPublished(items);
 
     for (let i = 0; i < pollable.length; i += 50) {
       const chunk = pollable.slice(i, i + 50);
@@ -254,7 +254,45 @@
         // Offline or transient error: keep existing local state.
       }
     }
-    return listOutbox();
+    return markPublished(await listOutbox());
+  }
+
+  // How long a saved operation keeps being checked for the page update before the page stops asking.
+  const PAGE_WAIT_MS = 30 * 60 * 1000;
+
+  // True while an operation still changes state on its own: waiting in the cloud or on the desktop, or saved in
+  // SpinLab but not yet on the published page. Every phone section keeps polling while one of its rows is.
+  function needsPolling(item) {
+    if (!item) return false;
+    if (item.status === "accepted" || item.status === "held") return true;
+    if (item.status !== "applied" || item.published_at) return false;
+    const saved = Date.parse(item.receipt?.applied_at || "");
+    return !Number.isNaN(saved) && Date.now() - saved < PAGE_WAIT_MS;
+  }
+
+  // Saved in SpinLab is not yet on the page: the page shows it once SpinLab has published at or after the
+  // time it was saved (the published export_report.json's exportedAt), whoever published it.
+  async function markPublished(items) {
+    const waiting = items.filter((item) => item.status === "applied" && !item.published_at && item.receipt?.applied_at);
+    if (waiting.length === 0) return items;
+    let exportedAt;
+    try {
+      const res = await fetch("./data/export_report.json", { cache: "no-store" });
+      if (!res.ok) return items;
+      exportedAt = (await res.json())?.exportedAt;
+    } catch {
+      return items;
+    }
+    const published = Date.parse(exportedAt || "");
+    if (Number.isNaN(published)) return items;
+    let changed = false;
+    for (const item of waiting) {
+      const saved = Date.parse(item.receipt.applied_at);
+      if (Number.isNaN(saved) || published < saved) continue;
+      await updateOutboxRecord(item.operation_id, { published_at: exportedAt });
+      changed = true;
+    }
+    return changed ? listOutbox() : items;
   }
 
   function exportJsonBlob(recordOrArray, filename) {
@@ -270,6 +308,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function shortTime(iso) {
+    return iso.slice(0, 16).replace("T", " ");
+  }
+
   function statusLabel(item) {
     switch (item.status) {
       case "local_confirmed":
@@ -279,7 +321,9 @@
       case "held":
         return `Needs desktop confirmation${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
       case "applied":
-        return `Saved in SpinLab${item.receipt?.applied_at ? ` (${item.receipt.applied_at.slice(0, 16).replace("T", " ")})` : ""}`;
+        return item.published_at
+          ? `Saved in SpinLab and on this page${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}`
+          : `Saved in SpinLab${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}; page updating`;
       case "rejected":
         return `Rejected${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
       case "discarded":
@@ -316,6 +360,80 @@
     }
   }
 
+  // Follow SpinLab's publishes without a manual reload. Every page that loads this file checks, about once a minute
+  // while it is in front and at once when it comes back, whether the published page has newer scripts (the `?v=`
+  // content hash of this file in the page's own HTML) and reloads itself when it has. It never reloads while the
+  // person is typing, has just typed, or a photo is still on its way; it tries again at the next check. Pages also
+  // register `onRefresh` callbacks to re-read their data at each check.
+  const OWN_VERSION = (() => {
+    const match = /[?&]v=([^&#]+)/.exec(document.currentScript?.src || "");
+    return match ? match[1] : null;
+  })();
+  const VERSION_CHECK_MS = 60 * 1000;
+  const RECENT_INPUT_MS = 2 * 60 * 1000;
+  const refreshCallbacks = [];
+  let lastInputAt = 0;
+  let newVersionSeen = false;
+  let checking = false;
+
+  function onRefresh(callback) {
+    if (typeof callback === "function") refreshCallbacks.push(callback);
+  }
+
+  async function personIsBusy() {
+    const el = document.activeElement;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return true;
+    if (Date.now() - lastInputAt < RECENT_INPUT_MS) return true;
+    try {
+      const items = await listOutbox();
+      return items.some((item) => item.status === "photo_sending" || item.status === "photo_waiting_space");
+    } catch {
+      return false;
+    }
+  }
+
+  async function publishedVersion() {
+    const res = await fetch(location.pathname + location.search, { cache: "no-store" });
+    if (!res.ok) return null;
+    const match = /mobile-store\.js\?v=([^"'&\s]+)/.exec(await res.text());
+    return match ? match[1] : null;
+  }
+
+  async function checkForUpdates() {
+    if (checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    checking = true;
+    try {
+      if (!newVersionSeen && OWN_VERSION) {
+        const live = await publishedVersion().catch(() => null);
+        newVersionSeen = Boolean(live && live !== OWN_VERSION);
+      }
+      if (newVersionSeen) {
+        if (!(await personIsBusy())) {
+          location.reload();
+          return;
+        }
+      }
+      for (const callback of refreshCallbacks) {
+        try {
+          await callback();
+        } catch {
+          // A page's own refresh failing never stops the next check.
+        }
+      }
+    } finally {
+      checking = false;
+    }
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("input", () => { lastInputAt = Date.now(); }, true);
+    document.addEventListener("keydown", () => { lastInputAt = Date.now(); }, true);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void checkForUpdates();
+    });
+    setInterval(() => void checkForUpdates(), VERSION_CHECK_MS);
+  }
+
   window.SpinLabMobileStore = {
     requestPersistence,
     saveDraft,
@@ -329,10 +447,13 @@
     pruneAppliedNewSampleReceipts,
     postOperation,
     pollStatuses,
+    needsPolling,
     exportJsonBlob,
     statusLabel,
     rowActions,
     registerServiceWorker,
+    onRefresh,
+    checkForUpdates,
     getStorageBlockedReason: () => storageBlockedReason,
   };
 })();

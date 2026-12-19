@@ -27,7 +27,7 @@
 2. **不知道就报出来**：读不出、有冲突或不确定时留空并提示，不悄悄猜。→ [02](specs/02_STRUCTURE.md) §2
 3. **原始文件不改写，ID 永不改变**。Sample、Source、Dataset、Plot、Sample Result 和安全规则 K1–K13 只按数据模型来。→ [03](specs/03_DATA_MODEL.md)
 4. **计算和页面分开**：每种类型的计算写成一个独立入口，页面只调它，不在 State 或 UI 里算。→ [02](specs/02_STRUCTURE.md) §3，参照 `AFMPlotComputation`
-5. **先把分析做全，自动化后做**。自动出图复用 Workbench 的计算和出图，只是另一个调用方，不另建管线；自动存图不等于自动采用结果。→ [02](specs/02_STRUCTURE.md) §2、[docs/README.md](docs/README.md) §6
+5. **先把分析做全，自动化后做**。自动出图复用 Workbench 的计算和出图，只是另一个调用方，不另建管线；自动存图不等于自动采用结果。新分析功能做成 Agent 能调用的命令，不再加进 Workbench 界面；桌面 App 现有界面原样保留作保底，不拆，主要用于入库、确认采纳和人工核对（Jack 12-19）。→ [02](specs/02_STRUCTURE.md) §2、§6，[docs/README.md](docs/README.md) §6
 6. **新仪器格式只加适配器和映射**，不改标准表格格式。→ [07](specs/07_MEASUREMENT_TABLE_FORMAT.md)
 7. **文件夹就是归属，依赖只往下**：新文件放进它所属区域的文件夹；跑 `python3 scripts/check_architecture.py`。→ AGENTS.md › Adding Swift code
 8. **先找已有实现**：同样的东西出现第二次，就合到一处，不复制。→ [架构规则](docs/architecture/INDEX.md)

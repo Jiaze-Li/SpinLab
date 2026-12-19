@@ -27,6 +27,7 @@ struct SpinLabApp: App {
         }
         if let migrationExit = LibraryMigrationRunner.runIfRequested(arguments: launchArguments) { exit(migrationExit) }
         if let agentExit = InboxAgentCommandLine.runIfRequested(arguments: launchArguments) { exit(agentExit) }
+        if let intakeExit = BackgroundPhoneIntake.runIfRequested(arguments: launchArguments) { exit(intakeExit) }
         let bundle = WorkflowRegistry.shared.defaultBundle()
         let rulesBookSettings = RulesBookSettings()
         // Must run before AppEnvironment.live(): that factory constructs rule-dependent
