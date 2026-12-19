@@ -38,7 +38,7 @@ struct ResearchContractGoldenTests {
         }
         let golden = try JSONSerialization.jsonObject(with: goldenData)
         var differences: [String] = []
-        Self.compare(golden, actual, path: "$", into: &differences)
+        Self.compare(Self.normalize(golden, names: [:]), actual, path: "$", into: &differences)
         #expect(differences.isEmpty, """
             Research Contract v1 output differs from the golden (\(differences.count) difference(s)):
             \(differences.prefix(25).joined(separator: "\n"))
@@ -108,7 +108,9 @@ struct ResearchContractGoldenTests {
 
         // Stable names for everything generated.
         var names: [String: String] = [e.s.uidA: "smp_A", topicID: "top_1", updateID: "upd_1"]
-        for (label, item) in [("0deg_1", a), ("0deg_2", repeated), ("30deg", b), ("60deg", c)] {
+        // The repeated 0° sweeps are numbered #1, #2 in Dataset ID order, and the IDs are new every run: name them in that order.
+        let zeros = [a, repeated].sorted { $0.dataset < $1.dataset }
+        for (label, item) in [("0deg_1", zeros[0]), ("0deg_2", zeros[1]), ("30deg", b), ("60deg", c)] {
             names[item.dataset] = "dst_\(label)"
             names[item.source] = "src_\(label)"
         }
