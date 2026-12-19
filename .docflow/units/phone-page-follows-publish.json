@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T06:36:09.134Z",
+  "task": {
+    "id": "phone-page-follows-publish",
+    "branch": "phone-page-follows-publish",
+    "title": "phone-page-follows-publish",
+    "task": "Development branch: phone-page-follows-publish",
+    "started": "2026-12-19T06:35:51Z",
+    "status": "In progress",
+    "current": "Phone page keeps checking a saved submission until it is on the page",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5d66b445ac9fc355c29b7a9a9b550b4834329f4d",
+        "branch": "phone-page-follows-publish",
+        "timestamp": "2026-12-19T06:35:51Z",
+        "message": "Phone page keeps checking a saved submission until it is on the page"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
