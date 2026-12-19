@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:45:34.541Z",
+  "updatedAt": "2026-12-19T07:46:26.314Z",
   "task": {
     "id": "agent/figure-export",
     "branch": "agent/figure-export",
@@ -19,7 +19,14 @@
         "message": "Export each standard figure's data table and a plotting script for finishing by hand"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 682,
+      "state": "open",
+      "title": "Export each standard figure's data table and a plotting script for finishing by hand",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/682",
+      "merged": false,
+      "updatedAt": "2026-12-19T07:46:12Z"
+    },
     "completed": null,
     "outcome": null
   }
