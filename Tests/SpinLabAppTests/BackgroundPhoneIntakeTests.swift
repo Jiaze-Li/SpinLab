@@ -268,3 +268,79 @@ struct LibraryWriteLeaseBackgroundHolderTests {
         #expect(collector.acquire(rootURL: lib, as: .background) == .readOnly(reason: LibraryWriteLease.readOnlyMessage))
     }
 }
+
+/// `scripts/background_intake.sh`, the agent that `build_desktop_app.sh` installs with the app: it points launchd
+/// at the installed app's own executable, and uninstall removes it. `launchctl` is a stub here, so nothing is
+/// registered on the machine running the tests.
+@Suite("Background collector agent script", .serialized)
+struct BackgroundIntakeAgentScriptTests {
+    private let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "scripts/background_intake.sh")
+
+    private func run(_ arguments: [String], home: URL, stubs: URL) throws -> (status: Int32, output: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = [script.path] + arguments
+        process.environment = [
+            "HOME": home.path, "PATH": "\(stubs.path):/usr/bin:/bin:/usr/sbin:/sbin",
+            "SPINLAB_LAUNCH_AGENTS_DIR": home.appending(path: "LaunchAgents").path,
+        ]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    }
+
+    private func plistValue(_ plist: URL, _ keyPath: String) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/plutil")
+        process.arguments = ["-extract", keyPath, "raw", "-o", "-", plist.path]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @Test("install points launchd at the app's own executable every minute; uninstall removes it")
+    func installAndUninstall() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "spinlab-agent-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let stubs = home.appending(path: "stubs", directoryHint: .isDirectory)
+        let app = home.appending(path: "Apps/SpinLab.app", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: stubs, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: app.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        let launchctlLog = home.appending(path: "launchctl.log")
+        try "#!/bin/sh\necho \"$@\" >> '\(launchctlLog.path)'\n".write(to: stubs.appending(path: "launchctl"), atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubs.appending(path: "launchctl").path)
+        let plistText = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict><key>CFBundleExecutable</key><string>SpinLab</string></dict></plist>
+        """
+        try plistText.write(to: app.appending(path: "Contents/Info.plist"), atomically: true, encoding: .utf8)
+        let executable = app.appending(path: "Contents/MacOS/SpinLab")
+        try "#!/bin/sh\n".write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+
+        let installed = try run(["install", app.path], home: home, stubs: stubs)
+        #expect(installed.status == 0, "\(installed.output)")
+        let agent = home.appending(path: "LaunchAgents/com.spinlab.background-intake.plist")
+        #expect(FileManager.default.fileExists(atPath: agent.path))
+        #expect(try plistValue(agent, "ProgramArguments.0") == executable.path)
+        #expect(try plistValue(agent, "ProgramArguments.1") == "--background-intake")
+        #expect(try plistValue(agent, "ProgramArguments.2") == "run")
+        #expect(try plistValue(agent, "StartInterval") == "60")
+        let calls = try String(contentsOf: launchctlLog, encoding: .utf8)
+        #expect(calls.contains("bootstrap gui/\(getuid()) \(agent.path)"))
+
+        let removed = try run(["uninstall"], home: home, stubs: stubs)
+        #expect(removed.status == 0, "\(removed.output)")
+        #expect(!FileManager.default.fileExists(atPath: agent.path))
+        #expect(try String(contentsOf: launchctlLog, encoding: .utf8).contains("bootout gui/\(getuid())/com.spinlab.background-intake"))
+    }
+}
