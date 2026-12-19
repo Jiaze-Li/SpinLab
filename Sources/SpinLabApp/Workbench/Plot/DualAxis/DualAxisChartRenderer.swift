@@ -393,9 +393,12 @@ struct DualAxisChartRenderer {
             drawMarker(ctx, center: CGPoint(x: symStartX + symW * 0.5, y: midY), radius: 3, color: entry.color, style: entry.style)
 
             let labelX = symStartX + symW + symGap
-            drawLeftAligned(ctx, text: entry.series.label,
-                            leftEdge: CGPoint(x: labelX, y: midY),
-                            size: style.legendFontSize, color: labelColor, style: style)
+            let labelLine = DualAxisPlotLayout.legendLabelLine(
+                entry.series.label, size: style.legendFontSize, color: labelColor, style: style
+            )
+            let labelBounds = CTLineGetBoundsWithOptions(labelLine, [])
+            ctx.textPosition = CGPoint(x: labelX - labelBounds.minX, y: midY - labelBounds.height / 2 - labelBounds.minY)
+            CTLineDraw(labelLine, ctx)
         }
     }
 

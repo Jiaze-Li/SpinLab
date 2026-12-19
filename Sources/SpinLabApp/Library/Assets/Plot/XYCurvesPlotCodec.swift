@@ -69,6 +69,16 @@ struct XYCurvesPlotCodec {
         let globalPlotDefaults: [String: String]
         let curvesSHA256: String
         let curvesByteLength: Int
+        /// True when the legend position was set by the automatic rule (`PlotLegendPlacement`) when the
+        /// Plot was saved, so a redraw runs the same rule on the same data. Absent in a Plot saved before
+        /// the rule: that one is redrawn with the legend top-right, as it was saved. Never rewritten.
+        var legendAutoPlaced: Bool? = nil
+
+        /// The legend anchor a redraw of this Plot uses ("" = the automatic rule decides).
+        var redrawLegendAnchor: String {
+            if !legendAnchor.isEmpty || legendAutoPlaced == true { return legendAnchor }
+            return display.legendPoint == nil ? "top-right" : ""
+        }
     }
 
     enum CodecError: Error, Equatable, LocalizedError {
