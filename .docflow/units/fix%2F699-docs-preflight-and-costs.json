@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:49:19.049Z",
+  "updatedAt": "2026-12-19T15:49:20.891Z",
   "task": {
     "id": "fix/699-docs-preflight-and-costs",
     "branch": "fix/699-docs-preflight-and-costs",
@@ -43,10 +43,10 @@
     "pr": {
       "number": 701,
       "state": "open",
-      "title": "Ready 前核对整份 PR 的文档说明，体检复用 Deliver 用量记录",
+      "title": "Ready 前核对 PR 文档，体检复用用量记录，无 App 改动时解除对本机安装的依赖",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/701",
       "merged": false,
-      "updatedAt": "2026-12-19T15:30:27Z"
+      "updatedAt": "2026-12-19T15:49:06Z"
     },
     "completed": null,
     "outcome": null
