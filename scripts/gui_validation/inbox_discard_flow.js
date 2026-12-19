@@ -64,12 +64,16 @@ const confirm = await SL.waitFor("confirmation 'Move to Trash' button", async ()
 }, { timeoutMs: 15000 });
 await cua.sleep(500);
 out.metrics.confirmClick = await clickEl(confirm.view, confirm.b);
-await SL.shows(app, "discarded file(s) moved to the Trash", 20000, MAX);
-const t2 = await text();
+// The confirmation dialog may be a window of its own that closes after the click (the main window id can change
+// with it): look the main window up again and read the page from there.
+const mainAfter = await SL.waitFor("main window after confirm", async () => (await SL.windows(pid)).find(w => w.title === "SpinLabGUITest"), { timeoutMs: 15000 });
+const appAfter = await cua.getApp({ pid, windowId: mainAfter.window_id });
+await SL.shows(appAfter, "discarded file(s) moved to the Trash", 20000, MAX);
+const t2 = await SL.tree(appAfter, MAX);
 out.checks.summary = t2.includes("4 discarded file(s) moved to the Trash");
 out.checks.listGone = !t2.includes("stray.log") && !t2.includes("Empty measurement (no data)");
 out.checks.validRunsStillPending = t2.includes("PN999_SRO110_60deg_123w");
-await SL.shot(app, shots, "02_after_confirm", MAX);
+await SL.shot(appAfter, shots, "02_after_confirm", MAX);
 step("confirmed");
 
 out.pass = Object.values(out.checks).every(Boolean);
