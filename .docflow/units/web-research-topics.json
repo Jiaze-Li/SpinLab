@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:35:00.355Z",
+  "updatedAt": "2026-12-19T05:06:45.284Z",
   "task": {
     "id": "web-research-topics",
     "branch": "web-research-topics",
@@ -8,12 +8,20 @@
     "task": "Development branch: web-research-topics",
     "started": "2026-12-19T11:56:27+08:00",
     "status": "In progress",
-    "current": "Web Library: read research topics, updates and all figures on phone and computer",
+    "current": "Research topics browser test: wait for the Library's research section instead of reading it at once",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T12:28:57+08:00",
         "text": "Plan: read the Web Library by research topic (#666)"
+      },
+      {
+        "at": "2026-12-19T12:51:00+08:00",
+        "text": "Web Library: read research topics, updates and all figures on phone and computer"
+      },
+      {
+        "at": "2026-12-19T12:58:08+08:00",
+        "text": "Web Library topic home: show every update's figures and coverage, with the update named on each"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "web-research-topics",
         "timestamp": "2026-12-19T12:28:57+08:00",
         "message": "Web Library: read research topics, updates and all figures on phone and computer"
+      },
+      {
+        "sha": "06657b6201a419350c24049f91f763d48b8dbf7a",
+        "branch": "web-research-topics",
+        "timestamp": "2026-12-19T12:51:00+08:00",
+        "message": "Web Library topic home: show every update's figures and coverage, with the update named on each"
+      },
+      {
+        "sha": "5449db458689d3b1e4be6cf3afe6793dc219fc34",
+        "branch": "web-research-topics",
+        "timestamp": "2026-12-19T12:58:08+08:00",
+        "message": "Research topics browser test: wait for the Library's research section instead of reading it at once"
       }
     ],
     "pr": {
