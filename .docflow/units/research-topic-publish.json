@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:07:00.532Z",
+  "updatedAt": "2026-12-19T08:24:57.962Z",
   "task": {
     "id": "research-topic-publish",
     "branch": "research-topic-publish",
@@ -8,15 +8,106 @@
     "task": "Development branch: research-topic-publish",
     "started": "2026-12-19T15:06:34+08:00",
     "status": "In progress",
-    "current": "Plan: publish research topics on their own to an authorized site (#666)",
+    "current": "Publish test: look again when a loaded machine dumps the page before it has drawn",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T15:14:56+08:00",
+        "text": "Plan: publish research topics on their own to an authorized site (#666)"
+      },
+      {
+        "at": "2026-12-19T15:20:36+08:00",
+        "text": "Research pages: currents in mA, no image-count line, follow publishes without a hard refresh"
+      },
+      {
+        "at": "2026-12-19T15:21:20+08:00",
+        "text": "Publish one research topic on its own from a private clone of the authorized remote"
+      },
+      {
+        "at": "2026-12-19T15:21:59+08:00",
+        "text": "topics publish and publish-scope commands with their authorization record"
+      },
+      {
+        "at": "2026-12-19T15:28:50+08:00",
+        "text": "Document publishing research topics: scope, private clone, states and recovery"
+      },
+      {
+        "at": "2026-12-19T15:32:07+08:00",
+        "text": "Fix publish tests; pass remote after -- to git"
+      },
+      {
+        "at": "2026-12-19T15:38:45+08:00",
+        "text": "Publish test: check that no clone was made, not that the work folder is absent"
+      },
+      {
+        "at": "2026-12-19T15:54:22+08:00",
+        "text": "Merge main into research-topic-publish"
+      },
+      {
+        "at": "2026-12-19T16:01:14+08:00",
+        "text": "mobile-store.js loads without a document, as the photo harness does (failing on main since #679)"
+      }
+    ],
     "commits": [
       {
         "sha": "599d2955b01f5abbffd8354c68c802e4ed4ff2ba",
         "branch": "research-topic-publish",
         "timestamp": "2026-12-19T15:06:34+08:00",
         "message": "Plan: publish research topics on their own to an authorized site (#666)"
+      },
+      {
+        "sha": "3691fa1bccb34792fbf35225c4040c3669d6c604",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:14:56+08:00",
+        "message": "Research pages: currents in mA, no image-count line, follow publishes without a hard refresh"
+      },
+      {
+        "sha": "fe64724aa23a17721b364585cbd1abc6603a8b07",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:20:36+08:00",
+        "message": "Publish one research topic on its own from a private clone of the authorized remote"
+      },
+      {
+        "sha": "aa5bcce3592b03d76d6759c41f34bb040bb4a198",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:21:20+08:00",
+        "message": "topics publish and publish-scope commands with their authorization record"
+      },
+      {
+        "sha": "dfaf4b8619a09b4d2fc066da0eb638efc16612bc",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:21:59+08:00",
+        "message": "Document publishing research topics: scope, private clone, states and recovery"
+      },
+      {
+        "sha": "c20ad26d5343486a9e929690b0c8433316793bb5",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:28:50+08:00",
+        "message": "Fix publish tests; pass remote after -- to git"
+      },
+      {
+        "sha": "ff9427cd5fde7e4cbd8ad365797df9c629f1521d",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:32:07+08:00",
+        "message": "Publish test: check that no clone was made, not that the work folder is absent"
+      },
+      {
+        "sha": "f703f4b7124c6397659ff1e7aef18325251878bb",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:38:45+08:00",
+        "message": "Merge main into research-topic-publish"
+      },
+      {
+        "sha": "0fe314a92e956307f6d21365ab6e43ed562f856b",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:54:22+08:00",
+        "message": "mobile-store.js loads without a document, as the photo harness does (failing on main since #679)"
+      },
+      {
+        "sha": "188087c6ac937e3239e89bce04a932d778313908",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T16:01:14+08:00",
+        "message": "Publish test: look again when a loaded machine dumps the page before it has drawn"
       }
     ],
     "pr": {
