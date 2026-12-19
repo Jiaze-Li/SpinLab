@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T06:36:09.487Z",
+  "updatedAt": "2026-12-19T06:42:13.210Z",
   "task": {
     "id": "phone-page-follows-publish",
     "branch": "phone-page-follows-publish",
     "title": "phone-page-follows-publish",
     "task": "Development branch: phone-page-follows-publish",
     "started": "2026-12-19T06:35:51Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Phone page keeps checking a saved submission until it is on the page",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 677,
-      "state": "open",
+      "state": "closed",
       "title": "Phone page keeps checking a saved submission until it is on the page (#675)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/677",
-      "merged": false,
-      "updatedAt": "2026-12-19T06:35:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T06:41:58Z",
+      "closedAt": "2026-12-19T06:41:58Z",
+      "updatedAt": "2026-12-19T06:41:58Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T06:41:58Z",
+    "outcome": "Merged"
   }
 }
