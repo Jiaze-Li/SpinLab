@@ -29,6 +29,8 @@ SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
 SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
+        | publish --topic <id> | publish-scope show | clear | set --remote <git remote> --branch <name> \
+        --site <https address> --audience <text> --topics all|<id,id> \
         [--library <folder>] [--out <file>]
 ```
 
@@ -272,6 +274,9 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - `topics list` and `topics show --topic <id>` read only (no write lease). `show` also reports, per evidence Dataset, `current`, `revised` or `missing`.
 - `topics save --draft <draft.json>` (`spinlab.research-draft/v1`) creates a topic (`topic.title` and `topic.question`) or adds an update (`topic.id`). `--figures <folder>` names a prepared folder with `figures.json` (`spinlab.research-figure-set/v1`: figures, coverage, inputs) next to the files it names; without it the update has no figures. When the Library is not open elsewhere, the command takes the write lease, validates everything and writes directly (`writer: "command"`). When SpinLab already holds that Library writable, the command hands the prepared draft and figures to that app via `ResearchTopicSaveQueue` (`research-save-requests/` in SpinLab's own data folder, or the isolated config folder in an isolated launch) and waits in a bounded window; the app re-validates at write time and saves through `ResearchTopicService` (`writer: "app"`).
 - Result `state`: `saved` and `alreadyStored` (exit 0), `refused` (a list of `problems`), `readOnly` (blocked by a migration marker) and `noAnswer` (the open app did not answer before the timeout and the request was withdrawn), all exit 3 with nothing written. A bad command or an unreadable record is exit 2.
+
+- `topics publish --topic <id>` publishes that topic to the authorized private Web Library (`public/research/`, Contract v1 web layout with `index.json` and `status.json`) and prints `spinlab.research-publish/v1`: `state` (`localOnly`, `savedLocally`, `pushed`, `pageVerified`, `refused`), `reason`, `problems`, `changed`, `commit`, `topicLink` and `updateLink`. Exit 0 only for `pageVerified`, 1 for `pushed`, 3 otherwise. It needs no write lease. Without an authorization that matches Library, topic, remote and branch, nothing leaves the machine. How it works, what it changes and how it recovers: [WEB_LIBRARY.md](../../WEB_LIBRARY.md#publishing-research-topics).
+- `topics publish-scope show | set | clear` reads, records or removes the researcher's authorization (remote, branch, site, audience, covered topics). **`set` is only for the researcher's own explicit decision: an agent must not run it to make a publish possible, and must ask the researcher for the remote, branch, site and audience.** `show` is safe to run any time; it says whether the record matches the Library. Words are read strictly; a remote with a password, a plain-http site that is not local and an unknown topic are refused.
 
 ## Limits
 
