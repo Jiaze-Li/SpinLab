@@ -55,6 +55,8 @@ struct InboxOperationPanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
+                    InboxDiscardedFilesBox()
+
                     GroupBox("Pending Queue") {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 10) {

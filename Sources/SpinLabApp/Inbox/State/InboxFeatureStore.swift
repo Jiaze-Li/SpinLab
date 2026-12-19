@@ -24,6 +24,10 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
     private(set) var routingSnapshotRevision: Int = 0
     var importProgressState: ImportProgressState = .init()
     var lastApplySummary: String? = nil
+    /// Files of dropped folders the page discards (empty measurements, stray logs; #655), waiting for the user to
+    /// confirm moving them to the Trash.
+    private(set) var pendingDiscards: [InboxPageDiscardGroup] = []
+    var lastDiscardSummary: String? = nil
 
     @ObservationIgnored
     let inboxRoutingState: InboxRoutingState
@@ -106,6 +110,25 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         applyPendingImportsProjection(updated)
         clearRoutingData(for: selectedID)
         return selectedID
+    }
+
+    func addPendingDiscards(_ groups: [InboxPageDiscardGroup]) {
+        for group in groups {
+            if let index = pendingDiscards.firstIndex(where: { $0.id == group.id }) {
+                pendingDiscards[index].files += group.files.filter { file in !pendingDiscards[index].files.contains { $0.path == file.path } }
+            } else {
+                pendingDiscards.append(group)
+            }
+        }
+        if !groups.isEmpty { lastDiscardSummary = nil }
+    }
+
+    func trashPendingDiscards(
+        trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) {
+        let outcome = InboxPageDiscardPlanner.trash(pendingDiscards, trash: trash)
+        pendingDiscards = outcome.remaining
+        lastDiscardSummary = outcome.summary
     }
 
     func clearRoutingData(for pendingID: UUID) {

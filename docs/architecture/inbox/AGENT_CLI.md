@@ -100,7 +100,7 @@ SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sa
   Discarded files are never read for a Sample, asked about, archived or stored, and `inputCleanup` gives them the action
   `discard`; `counts.discarded` counts them and `discard` is part of the plan digest. Detection is per measurement,
   never per folder, so a valid measurement nested in an empty one's folder is untouched. With the input folder inside the
-  personal archive nothing is discarded (the archive is never touched). Placeholders (`notDownloaded`) are never marked.
+  personal archive nothing is discarded (the archive is never touched). Placeholders (`notDownloaded`) are never marked. The Inbox page plans through the same scan ([CONFIRM_AND_APPLY.md](CONFIRM_AND_APPLY.md#discarded-files-page)).
 - **inputCleanup**: for every input file, `clean` (a `--clean-input` run may delete it once it is checked) or `keep`
   with the reason (skipped, waiting, conflict, not on this Mac, no separate archive, no destination, unreadable).
 - **otherFiles**: files that belong to no single measurement (a `.log` at a batch or measurement folder level). They are

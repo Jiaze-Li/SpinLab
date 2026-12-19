@@ -43,6 +43,8 @@ struct SpinLabApp: App {
         if launchArguments.contains(IsolatedLaunch.selfTestArgument) {
             IsolatedLaunch.runSelfTestAndExit(appState: state)
         }
+        let seededDrop = InboxSeededDrop.folders()
+        if !seededDrop.isEmpty { state.importFiles(from: seededDrop) }
     }
 
     var body: some Scene {

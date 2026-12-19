@@ -35,7 +35,7 @@ REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", ".."))
 VERIFY_REPLAY = os.path.join(HERE, "verify_replay.py")
 ALL_FLOWS = ["area_smoke", "sample_gallery", "three_omega_batch_screening"]
 # Flows a task may name with --flows; "all" stays the default three. A change that needs only one of these names it.
-KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings", "archive_folders_failure"]
+KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings", "archive_folders_failure", "inbox_discard"]
 MAX_ATTEMPTS = 3
 
 EXIT_PENDING = 3

@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -238,6 +238,22 @@ prepare_flow_fixture() {
       "${cli[@]}" set --prefix XX --folder "$HOME" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
       "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
       ;;
+    inbox_discard)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      # Synthetic input folder in the isolated config directory, planned at start-up through the Inbox's folder-drop
+      # entry (seed_inbox_drop.txt, docs/architecture/ISOLATED_LAUNCH.md): an empty PPMS run (0-byte full + slim + log)
+      # holding a valid run, a stray log, and a valid run with its own log.
+      local drop="$fx_dir/config/inbox_drop" empty="BATCH/PN999_run/PPMS_20260102_0304"
+      mkdir -p "$drop/$empty/details" "$drop/$empty/nested" "$drop/lonely" "$drop/good"
+      : > "$drop/$empty/PN999_SRO110_0deg_123w.csv"
+      : > "$drop/$empty/details/PN999_SRO110_0deg_123w_full.csv"
+      print -r -- "run log" > "$drop/$empty/run.log"
+      print -r -- "t,v\n1,2" > "$drop/$empty/nested/PN999_SRO110_90deg_123w.csv"
+      print -r -- "stray" > "$drop/lonely/stray.log"
+      print -r -- "t,v\n3,4" > "$drop/good/PN999_SRO110_60deg_123w.csv"
+      print -r -- "good log" > "$drop/good/good.log"
+      print -r -- "inbox_drop" > "$fx_dir/config/seed_inbox_drop.txt"
+      ;;
     archive_folders_failure)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
@@ -307,6 +323,12 @@ run_one_flow() {
       ;;
   esac
 
+  if [[ "$flow_name" == inbox_discard ]]; then
+    mkdir -p "$shots_root/launch1"
+    sess_args+=(--preset library --flow "$HERE/inbox_discard_flow.js" --shots "$shots_root/launch1")
+    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+  fi
+
   if [[ "$flow_name" == archive_folders_settings ]]; then
     shots_json="{\"launch1\":\"$shots_root/launch1\",\"launch2\":\"$shots_root/launch2\"}"
     mkdir -p "$shots_root/launch1" "$shots_root/launch2"
@@ -336,6 +358,26 @@ run_one_flow() {
 
   local rc=0
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  if [[ "$flow_name" == inbox_discard ]]; then
+    # state after the confirm step: guest Trash, what is left of the synthetic drop, anything stored for the empty run
+    python3 -I - "$fx_dir" "$run_dir/post_confirm.json" <<'PY'
+import json, os, sys
+fx, out = sys.argv[1:3]
+drop = os.path.join(fx, "config", "inbox_drop")
+def walk(root):
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs)
+trash_dir = os.path.expanduser("~/.Trash")
+try:
+    trash = sorted(os.listdir(trash_dir))
+    trash_error = None
+except OSError as exc:
+    trash, trash_error = None, str(exc)
+stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(fx) for f in fs if f.startswith("PN999_SRO110_0deg_123w"))
+json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
+           "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
+                               if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)
+PY
+  fi
   # a failed run can leave the synthetic settings folder read-only: make it removable again
   [[ "$flow_name" == archive_folders_failure && -d "$fx_dir/config" ]] && chmod u+rwx "$fx_dir/config"
   local timed_out=0

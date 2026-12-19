@@ -62,6 +62,13 @@ configuration directory: `synthetic_mappings/enabled_workflows.json` (a JSON lis
 next to `synthetic_mappings/measurement_mappings.json`. Ordinary launches never read these files
 (`MeasurementMappingConfiguration.resolve`).
 
+## Seeded Inbox drop (test only)
+
+An isolated launch plans a folder at start-up through the Inbox's folder-drop entry when the config directory holds
+`seed_inbox_drop.txt` (one folder path per line, relative to the config directory and inside it). The open panel and
+drag-and-drop are system interactions that background GUI acceptance cannot drive, so this is the Inbox page's
+non-GUI entry (`InboxSeededDrop`). Ordinary launches never read the file.
+
 ## Verifying a run
 
 Hash the production files and the isolated fixtures before and after. For belt-and-braces on a
