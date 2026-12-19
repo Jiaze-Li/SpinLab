@@ -1,0 +1,77 @@
+import Foundation
+import SpinLabCore
+
+extension InboxAgentCommandLine {
+    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>], each with [--library <folder>] [--out <file>]"
+
+    /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
+    /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
+    /// when anything is wrong or the lease is held elsewhere. Exit code: 0 saved, listed or already stored; 3 refused
+    /// or read-only; 2 for a bad command or an unreadable Library record.
+    static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
+        let index = commandIndex(arguments) + 1
+        let action = arguments.indices.contains(index) ? arguments[index] : ""
+        guard ["list", "show", "save"].contains(action) else {
+            throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
+        }
+        let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"]][action] ?? []
+        let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
+        if action == "show", words["--topic"] == nil { throw AppError.validation("topics show needs --topic <id>. Usage: \(topicsUsage)") }
+        if action == "save", words["--draft"] == nil { throw AppError.validation("topics save needs --draft <draft.json>. Usage: \(topicsUsage)") }
+
+        _ = environment.configureRules()
+        let path = words["--library"] ?? environment.settingsStore.load().rootPath
+        guard let path, !path.isEmpty else { throw AppError.validation("topics needs a Library: give --library or choose one in SpinLab") }
+        let libraryRoot = URL(fileURLWithPath: path, isDirectory: true)
+        if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(libraryRoot) {
+            throw AppError.validation("Isolated test mode: --library must be the isolated Library")
+        }
+        let output = words["--out"].map { URL(fileURLWithPath: $0, isDirectory: false) }
+        if let output {
+            if InboxAgentArchivePlanner.isInside(output, of: libraryRoot) { throw AppError.validation("--out may not point into the Library") }
+            if let isolation = environment.isolation, !isolation.authorizes(output) {
+                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
+            }
+        }
+        let figures = try words["--figures"].map { path -> URL in
+            let url = URL(fileURLWithPath: path, isDirectory: true)
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                throw AppError.validation("--figures is not a folder")
+            }
+            if InboxAgentArchivePlanner.isInside(url, of: libraryRoot) || InboxAgentArchivePlanner.isInside(libraryRoot, of: url) {
+                throw AppError.validation("--figures and the Library may not contain each other")
+            }
+            return url
+        }
+
+        let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
+        if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
+        let encoder = ResearchTopicStore.makeEncoder()
+        let data: Data
+        var exitCode: Int32 = 0
+        switch action {
+        case "list":
+            data = try encoder.encode(try service.list())
+        case "show":
+            let id = words["--topic"] ?? ""
+            guard let shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
+            data = try encoder.encode(shown)
+        default:
+            let draftURL = URL(fileURLWithPath: words["--draft"] ?? "")
+            let draft: ResearchDraft
+            do { draft = try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: draftURL)) } catch {
+                throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(error.localizedDescription)")
+            }
+            // `save` reads the lease state itself and refuses as `readOnly` when this process does not hold it.
+            _ = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
+            defer { environment.lease.release() }
+            let result = try service.save(draft: draft, figuresFolder: figures)
+            exitCode = ["saved", "alreadyStored"].contains(result.state) ? 0 : 3
+            data = try encoder.encode(result)
+        }
+        guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
+        try data.write(to: output, options: .atomic)
+        return (nil, exitCode)
+    }
+}

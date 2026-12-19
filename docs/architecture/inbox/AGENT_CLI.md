@@ -28,6 +28,8 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
+SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
+        [--library <folder>] [--out <file>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -262,6 +264,14 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with their standardization `state`).
 - `analyze run` requires at least one of `--dataset`, `--source` or `--sample` (nothing is chosen automatically). It returns `state`: `"done"` (exit 0), `"partial"` (exit 1, at least one input failed or had an unanalyzed harmonic) or `"nothingAnalyzed"` (exit 3).
 - Each selected input ends as `analyzed`, `excluded` or `failed` in `inputs[]` (`counts.selected = analyzed + excluded + failed`). `sweeps[]` reports the 1ω control and nω HFE/WA values, `unavailable` fits (failed HFE is never replaced by WA) and reader `warnings`. `comparisons[]` reports `complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits` and `noComparisonReason`. `scaling` is `notComputed` because α/β require an explicitly chosen RT Dataset and device dimensions.
+
+## Research topics (`spinlab.research-save/v1`)
+
+`topics` (`InboxAgentCommandLine+Topics`, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library; the data meaning is in `specs/03_DATA_MODEL.md` and the storage in [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#research-topics).
+
+- `topics list` and `topics show --topic <id>` read only (no write lease). `show` also reports, per evidence Dataset, `current`, `revised` or `missing`.
+- `topics save --draft <draft.json>` (`spinlab.research-draft/v1`) creates a topic (`topic.title` and `topic.question`) or adds an update (`topic.id`). `--figures <folder>` names a prepared folder with `figures.json` (`spinlab.research-figure-set/v1`: figures, coverage, inputs) next to the files it names; without it the update has no figures. It takes the write lease, validates everything and writes nothing when the draft is wrong.
+- Result `state`: `saved` and `alreadyStored` (exit 0), `refused` (a list of `problems`) and `readOnly` (the Library is open elsewhere), both exit 3 with nothing written. A bad command or an unreadable record is exit 2.
 
 ## Limits
 
