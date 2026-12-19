@@ -28,7 +28,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
     /// The shared synthetic CSV with its signal columns replaced by the hand-computed loops.
     static func csv(harmonics: [String] = ["1", "2", "3"], instruments: Set<String> = ["8", "9", "10"], salt: Int = 0,
                     extraColumn: String? = nil, temperature: String = "30", current: Double = 2.0, fields: [Double]? = nil,
-                    scale: Double = 1, slope: Double = 0, offset: Double = 0) -> Data {
+                    scale: Double = 1, slope: Double = 0, offset: Double = 0, hcOe2: Double = 2000) -> Data {
         let fields = fields ?? Self.fields
         let lines = String(decoding: R.csv(fields, harmonics: harmonics, temperature: temperature, instruments: instruments), as: UTF8.self)
             .components(separatedBy: "\r\n").filter { !$0.isEmpty }
@@ -39,13 +39,14 @@ struct ThreeOmegaReadOnlyAnalysisTests {
             let row = index - 1
             // `scale` stretches the loops, `slope` adds a linear background (a fraction of the loop's height at 1 T)
             // and `offset` a constant: a device that differs from the hand-computed one, with something to remove.
-            func shaped(_ high: Double, _ low: Double) -> Double {
+            func shaped(_ high: Double, _ low: Double, hc: Double = 2000) -> Double {
                 let height = (high - low) * scale
-                return loop(row, high, low) * scale + height * (slope * fields[row] / 10000 + offset)
+                let up = row <= 20 ? fields[row] > -hc : fields[row] > hc
+                return (up ? high : low) * scale + height * (slope * fields[row] / 10000 + offset)
             }
             for (column, value) in [
                 ("6221_current_rms_ma", current), ("sr830_8_x_v", shaped(8e-3, -4e-3)),
-                ("sr830_9_x_v", shaped(3e-6, -1e-6)), ("sr830_10_x_v", shaped(6e-6, -2e-6)),
+                ("sr830_9_x_v", shaped(3e-6, -1e-6, hc: hcOe2)), ("sr830_10_x_v", shaped(6e-6, -2e-6)),
                 ("elapsed_s", Double(salt)),   // different bytes for a repeated sweep
             ] {
                 if let at = header.firstIndex(of: column) { cells[at] = R.g(value) }

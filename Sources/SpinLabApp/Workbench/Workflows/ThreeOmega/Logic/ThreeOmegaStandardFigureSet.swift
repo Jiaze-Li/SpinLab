@@ -127,6 +127,7 @@ enum ThreeOmegaStandardFigureSet {
         nth.lines = fitter.highFieldLines(field: s.field, corrected: vN).map { scaled($0, by: 1 / s.iRms) }
         nth.raheHFEOhm = finite(result.v3omegaFit).map { $0 / s.iRms }
         nth.raheWAOhm = finite(result.v3omegaWindow).map { $0 / s.iRms }
+        // The fit's higher-order slot (`hc3omega`, `r3omega`, `v3omega…`) holds the analysed harmonic n, whichever n it is.
         nth.hcT = finite(result.hc3omega)
         out[n] = nth
         // The 1ω control: the Hall resistance the 1ω extraction reads.

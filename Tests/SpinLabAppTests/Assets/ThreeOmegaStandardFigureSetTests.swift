@@ -248,6 +248,32 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(rahe.comparableGroups[0].points.allSatisfy { close($0.value, 2e-3) })
     }
 
+    @Test("Hc(2ω) is the 2ω loop's coercive field, not the 3ω one, in the sweep and in the Hc against temperature figure")
+    func coerciveFieldFollowsItsHarmonic() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        _ = try base.add(e, device: "0deg", csv: T.csv(hcOe2: 5000))
+        _ = try base.add(e, device: "30deg", csv: T.csv(salt: 1, hcOe2: 5000))
+        let (loaded, out) = try figures(e)
+        var hc: [Int: Double] = [:]
+        for read in loaded.reads {
+            for h in [2, 3] {
+                let sweep = try #require(read.outcome(h).sweep)
+                // Independent of the sweep's own number: the fit's Hc routine on this harmonic's processed loop.
+                let direct = try #require(ThreeOmegaFitUseCase.fitHc(H: sweep.field, R: sweep.processed))
+                #expect(close(sweep.hcT, direct), "\(h)ω \(String(describing: sweep.hcT)) vs \(direct)")
+                hc[h] = direct
+            }
+        }
+        let hc2 = try #require(hc[2]), hc3 = try #require(hc[3])
+        #expect(abs(hc2 - hc3) > 0.1)
+        for h in [2, 3] {
+            let expected = h == 2 ? hc2 : hc3
+            let figure = try #require(out.figures.first { $0.figure.kind == "hcVsT" && $0.figure.harmonic == h })
+            #expect(figure.data.curves.filter { $0.role == "point" }.allSatisfy { close($0.y.first, expected) }, "\(h)ω")
+            #expect(figure.figure.caption.contains("Hc(\(h)ω)"))
+        }
+    }
+
     @Test("analyze figures writes only its folder, reports image count and bytes, and refuses a used folder or the Library")
     func command() throws {
         let e = try R.env(); defer { R.P.cleanup(e) }
