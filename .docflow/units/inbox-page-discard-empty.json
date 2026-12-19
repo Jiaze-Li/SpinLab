@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T02:11:07.216Z",
+  "updatedAt": "2026-12-19T02:20:46.694Z",
   "task": {
     "id": "inbox-page-discard-empty",
     "branch": "inbox-page-discard-empty",
@@ -8,7 +8,7 @@
     "task": "Development branch: inbox-page-discard-empty",
     "started": "2026-12-18T23:46:34+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into inbox-page-discard-empty",
+    "current": "GUI flow inbox_discard: robust confirm step and post-confirm Trash/archive evidence",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-19T10:08:53+08:00",
         "text": "Inbox discard list: show full paths; GUI flow presses the confirm button by name (#655)"
+      },
+      {
+        "at": "2026-12-19T10:17:24+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into inbox-page-discard-empty"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "inbox-page-discard-empty",
         "timestamp": "2026-12-19T10:08:53+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into inbox-page-discard-empty"
+      },
+      {
+        "sha": "e7ed827277d20e8b3573cbe1328d99d307151caa",
+        "branch": "inbox-page-discard-empty",
+        "timestamp": "2026-12-19T10:17:24+08:00",
+        "message": "GUI flow inbox_discard: robust confirm step and post-confirm Trash/archive evidence"
       }
     ],
     "pr": {
