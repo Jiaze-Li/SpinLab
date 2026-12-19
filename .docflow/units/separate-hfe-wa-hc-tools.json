@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:36:52.400Z",
+  "updatedAt": "2026-12-19T15:46:08.848Z",
   "task": {
     "id": "separate-hfe-wa-hc-tools",
     "branch": "separate-hfe-wa-hc-tools",
     "title": "separate-hfe-wa-hc-tools",
     "task": "Development branch: separate-hfe-wa-hc-tools",
     "started": "2026-12-19T23:14:22+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Split HFE, WA and Hc into three separate tools with an `analyze extract` command (#666)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 702,
-      "state": "open",
+      "state": "closed",
       "title": "HFE, WA and Hc as three separate tools with their own command",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/702",
-      "merged": false,
-      "updatedAt": "2026-12-19T15:36:36Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T15:45:56Z",
+      "closedAt": "2026-12-19T15:45:56Z",
+      "updatedAt": "2026-12-19T15:45:56Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T15:45:56Z",
+    "outcome": "Merged"
   }
 }
