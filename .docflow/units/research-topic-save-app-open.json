@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:52:39.945Z",
+  "updatedAt": "2026-12-19T05:11:59.314Z",
   "task": {
     "id": "research-topic-save-app-open",
     "branch": "research-topic-save-app-open",
@@ -8,15 +8,26 @@
     "task": "Development branch: research-topic-save-app-open",
     "started": "2026-12-19T12:52:10+08:00",
     "status": "In progress",
-    "current": "Plan: save research topics while SpinLab is open (#666)",
+    "current": "Hand off research topic saves to the open SpinLab app (#666)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T13:04:46+08:00",
+        "text": "Plan: save research topics while SpinLab is open (#666)"
+      }
+    ],
     "commits": [
       {
         "sha": "c81bcb47787a183b2520d8877d792509798ede6a",
         "branch": "research-topic-save-app-open",
         "timestamp": "2026-12-19T12:52:10+08:00",
         "message": "Plan: save research topics while SpinLab is open (#666)"
+      },
+      {
+        "sha": "0de40f3ac054898b6876b1179ef1a1489834da34",
+        "branch": "research-topic-save-app-open",
+        "timestamp": "2026-12-19T13:04:46+08:00",
+        "message": "Hand off research topic saves to the open SpinLab app (#666)"
       }
     ],
     "pr": {
