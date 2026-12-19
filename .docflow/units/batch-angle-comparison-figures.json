@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T14:52:57.170Z",
+  "updatedAt": "2026-12-19T15:12:04.027Z",
   "task": {
     "id": "batch-angle-comparison-figures",
     "branch": "batch-angle-comparison-figures",
     "title": "batch-angle-comparison-figures",
     "task": "Development branch: batch-angle-comparison-figures",
     "started": "2026-12-19T21:58:13+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Contact sheet captions use the shared plot text factory",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 690,
-      "state": "open",
+      "state": "closed",
       "title": "Batch figures: all device angles of a Sample at the same temperature, in the style of published papers",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/690",
-      "merged": false,
-      "updatedAt": "2026-12-19T14:52:42Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T15:11:48Z",
+      "closedAt": "2026-12-19T15:11:48Z",
+      "updatedAt": "2026-12-19T15:11:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T15:11:48Z",
+    "outcome": "Merged"
   }
 }
