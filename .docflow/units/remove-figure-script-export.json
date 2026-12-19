@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T08:21:50.247Z",
+  "task": {
+    "id": "remove-figure-script-export",
+    "branch": "remove-figure-script-export",
+    "title": "remove-figure-script-export",
+    "task": "Development branch: remove-figure-script-export",
+    "started": "2026-12-19T16:21:36+08:00",
+    "status": "In progress",
+    "current": "Plan: remove the figure CSV and script export (#681)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "18175b4d815a14a2a67575ca19d433df318716aa",
+        "branch": "remove-figure-script-export",
+        "timestamp": "2026-12-19T16:21:36+08:00",
+        "message": "Plan: remove the figure CSV and script export (#681)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
