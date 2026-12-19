@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T14:24:52.055Z",
+  "task": {
+    "id": "quality/workflow-isolation-reuse-691",
+    "branch": "quality/workflow-isolation-reuse-691",
+    "title": "quality/workflow-isolation-reuse-691",
+    "task": "Development branch: quality/workflow-isolation-reuse-691",
+    "started": "2026-12-19T22:24:20+08:00",
+    "status": "In progress",
+    "current": "Check workflow state isolation and surface shared Logic candidates during checkups",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cdaeef38ac1c08dc2a3e8a89535ea6ff1a219fc4",
+        "branch": "quality/workflow-isolation-reuse-691",
+        "timestamp": "2026-12-19T22:24:20+08:00",
+        "message": "Check workflow state isolation and surface shared Logic candidates during checkups"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
