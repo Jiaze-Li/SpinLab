@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:31:37.626Z",
+  "updatedAt": "2026-12-19T09:31:53.437Z",
   "task": {
     "id": "ci/contract-golden-parallel",
     "branch": "ci/contract-golden-parallel",
@@ -19,7 +19,14 @@
         "message": "Controls Contract: run the Research Contract golden in a parallel job; the required check waits for both"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 688,
+      "state": "open",
+      "title": "Run the Research Contract golden beside the other Controls Contract checks",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/688",
+      "merged": false,
+      "updatedAt": "2026-12-19T09:31:42Z"
+    },
     "completed": null,
     "outcome": null
   }
