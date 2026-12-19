@@ -243,6 +243,10 @@ not_installed() { # <name>: the build exited 0, made the isolated bundle and lef
   rm -rf "$SPINLAB_ISOLATED_BUILD_DIR"
 }
 
+refused() { # <name> <reason>: a build meant as an install exits non-zero with the reason and installs nothing
+  if ! build && [[ ! -e "$SPINLAB_APP_BUNDLE_PATH" ]] && grep -q "Install refused: .*$2" "$TMP/build.log"; then ok "$1"; else bad "$1" "$(cat "$TMP/build.log")"; fi
+}
+
 git checkout -q -b gate-branch
 echo 'let g = 1' > Sources/SpinLabApp/G.swift; save g
 out="$(scripts/check_required_actions.sh 2>&1)"
@@ -253,11 +257,14 @@ echo 'let g = 2' > Sources/SpinLabApp/G.swift
 not_installed "dirty branch builds isolated and installs nothing"
 git checkout -q -f main; git clean -fdq
 echo 'let g = 3' > Sources/SpinLabApp/G3.swift
-not_installed "main with uncommitted inputs builds isolated and installs nothing"
+refused "main with uncommitted inputs is refused with a non-zero exit" "the build inputs differ"
 rm Sources/SpinLabApp/G3.swift
 git reset -q --hard HEAD~1
-not_installed "main behind origin/main builds isolated and installs nothing"
+refused "main behind origin/main is refused with a non-zero exit" "main is not up to date"
 git reset -q --hard origin/main
+git checkout -q --detach
+refused "detached HEAD is refused with a non-zero exit" "not on the main branch"
+git checkout -q main
 
 # The same branch, with an installed app that must stay untouched.
 git checkout -q gate-branch

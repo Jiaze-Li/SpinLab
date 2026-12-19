@@ -28,6 +28,12 @@ INSTALL_GATE_PATH="${SPINLAB_INSTALL_GATE_PATH:-/Applications/${APP_BUNDLE_NAME}
 if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && "${SPINLAB_FORCE_INSTALL:-}" != "1" ]]; then
   INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
   if [[ "${INSTALL_STATE}" != yes ]]; then
+    # On main (or detached) the caller meant to install: a refusal is a failure, never a quiet success.
+    CURRENT_REF="$(git rev-parse --abbrev-ref HEAD)"
+    if [[ "${CURRENT_REF}" == main || "${CURRENT_REF}" == HEAD ]]; then
+      echo "Install refused: ${INSTALL_STATE#no: }. Nothing was installed into ${APP_BUNDLE_PATH}." >&2
+      exit 1
+    fi
     ISOLATED_DIR="${SPINLAB_ISOLATED_BUILD_DIR:-${ROOT_DIR}/.build/isolated-app}"
     echo "Not installing into ${APP_BUNDLE_PATH} (${INSTALL_STATE#no: }); only a clean main checkout installs."
     echo "Building the isolated test bundle instead (see docs/architecture/ISOLATED_LAUNCH.md)..."
