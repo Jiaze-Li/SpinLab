@@ -79,9 +79,11 @@ fi
 # Rebuild is decided from the build inputs, not from timestamps or commit dates.
 build_state="$(./scripts/app_build_state.sh needs-build "$app_path")"
 echo "App rebuild: $build_state"
-if [[ "$build_state" == yes:* ]]; then
-  requires_build=true
-fi
+case "$build_state" in
+  yes:*) requires_build=true ;;
+  no:*) ;;
+  *) echo "Error: unknown app build state" >&2; exit 1 ;;
+esac
 
 if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends_publish" == false ]]; then
   echo "No rebuild or publish required"
@@ -109,9 +111,13 @@ if [[ "$recommends_publish" == true && "$requires_publish" == false ]]; then
   echo "Recommended: ./scripts/publish_web_library.sh"
 fi
 
-if [[ ! -d "$app_path" && "$requires_build" == false ]]; then
+if [[ "$build_state" == "no: branch-unaffected" ]]; then
+  echo "Real app: not required (branch changes no app inputs)"
+elif [[ ! -d "$app_path" && "$requires_build" == false ]]; then
   echo "Error: $app_path does not exist"
   exit 1
+else
+  echo "Real app: $app_path"
 fi
 
 if [[ -e "$HOME/Desktop/SpinLab.app" ]]; then
@@ -119,7 +125,6 @@ if [[ -e "$HOME/Desktop/SpinLab.app" ]]; then
   exit 1
 fi
 
-echo "Real app: $app_path"
 echo "Desktop app: none"
 
 if [[ "$requires_unused_code" == true ]]; then

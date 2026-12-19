@@ -24,6 +24,11 @@ if [[ $check_status -ne 0 ]]; then
   exit "$check_status"
 fi
 
+# The closeout check already ran the Desktop and other applicable guards.
+if grep -Fxq "App rebuild: no: branch-unaffected" <<<"$check_output"; then
+  exit 0
+fi
+
 requires_build=false
 if grep -Fq "Required: ./scripts/build_desktop_app.sh debug" <<<"$check_output"; then
   requires_build=true

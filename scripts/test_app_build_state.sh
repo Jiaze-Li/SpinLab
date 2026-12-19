@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for scripts/app_build_state.sh and its use by the build and closeout scripts, in a
 # throwaway repository with a stub `swift`. Never touches /Applications or the user Library.
+# --closeout runs just the portable, Git-only cases. The default also runs macOS builds.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
@@ -30,7 +31,7 @@ cd "$TMP/repo"
 git checkout -q -b main 2>/dev/null
 mkdir -p Sources/SpinLabCore Sources/SpinLabApp/config Resources/WebLibraryTemplate \
   scripts/tests scripts/web_library_export docs Tests
-cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions}.sh scripts/
+cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions,finalize_agent_change}.sh scripts/
 mkdir -p scripts/gui_validation && cp "$ROOT"/scripts/gui_validation/build_test_bundle.sh scripts/gui_validation/
 setv() { printf 'package enum AppVersion {\n    package static let library = "v%s"\n}\n' "$1" > Sources/SpinLabCore/AppVersion.swift; }
 setv 6.1.0
@@ -60,6 +61,76 @@ guard() {
 }
 build() { scripts/build_desktop_app.sh release > "$TMP/build.log" 2>&1; }
 app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist"; }
+
+# No installed app or macOS tools. Use a separate clone so these branches and the
+# intentionally broken index cannot affect the install/rollback fixtures below.
+(
+  set -e
+  git clone -q "$TMP/origin.git" "$TMP/closeout"
+  cd "$TMP/closeout"
+  unset SPINLAB_CHECK_UNUSED_CODE
+  check() { # name, expected status, required output, optional command
+    local out status=0
+    out="$("${4:-scripts/check_required_actions.sh}" 2>&1)" || status=$?
+    if [[ "$status" != "$2" || "$out" != *"$3"* ]]; then
+      bad "$1 (wanted status $2 and '$3', got $status)" "$out"
+      exit 1
+    fi
+    ok "$1"
+  }
+  isolated="Required: ./scripts/build_desktop_app.sh debug (isolated build only"
+  check "clean main still needs an install" 0 "Required: ./scripts/build_desktop_app.sh debug"
+  echo note > note.md; save ahead
+  check "main ahead of origin cannot waive install" 0 "main is not up to date"
+  git checkout -q -b no-inputs
+  mkdir -p docs Tests .github/workflows
+  echo note > docs/note.md; save docs
+  check "docs without an installed app" 0 "Real app: not required"
+  echo test > Tests/Test.swift; echo ci > .github/workflows/ci.yml; save tests-and-ci
+  check "tests and CI also finalize without an app" 0 "No rebuild or publish required" scripts/finalize_agent_change.sh
+  mkdir -p "$HOME/Desktop/SpinLab.app"
+  check "Desktop shadow still blocks finalization" 1 "Error: remove" scripts/finalize_agent_change.sh
+  rmdir "$HOME/Desktop/SpinLab.app"
+  # Exercise a non-bundle input with Periphery deliberately absent on any host.
+  mkdir "$TMP/minimal"
+  for tool in bash dirname git awk; do ln -s "$(command -v "$tool")" "$TMP/minimal/$tool"; done
+  echo '{}' > scripts/unused_code_baseline.json
+  PATH="$TMP/minimal" PERIPHERY= check "unused-code gate still applies" 2 "periphery not found"
+  rm scripts/unused_code_baseline.json
+  mv Resources/AppIcon.icns icon
+  check "missing icon still blocks" 1 "AppIcon.icns is missing"
+  mv icon Resources/AppIcon.icns
+  echo new > Resources/WebLibraryTemplate/new.js
+  check "untracked bundle input" 0 "$isolated"
+  check "web publication remains required" 0 "Required: ./scripts/publish_web_library.sh"
+  rm Resources/WebLibraryTemplate/new.js
+  echo change >> scripts/background_intake.sh
+  git add scripts/background_intake.sh
+  check "staged bundle input" 0 "$isolated"
+  git commit -qm packaging
+  rm scripts/background_intake.sh
+  check "local deletion cannot hide committed input" 0 "$isolated"
+  git checkout -q -- scripts/background_intake.sh
+  check "committed input" 0 "$isolated"
+  git checkout -q HEAD~1 --detach
+  check "detached docs commit is not a development branch" 0 "not on the main branch"
+  git checkout -q -b uncertain
+  echo dirty >> scripts/publish_web_library.sh
+  check "unstaged bundle input" 0 "$isolated"
+  git checkout -q -- scripts/publish_web_library.sh
+  git mv scripts/publish_research_topics.py docs/moved.py
+  check "rename out of bundle inputs" 0 "$isolated"
+  git mv docs/moved.py scripts/publish_research_topics.py
+  echo corrupt > "$TMP/bad-index"
+  GIT_INDEX_FILE="$TMP/bad-index" check "unreadable index" 0 "$isolated"
+  git update-ref refs/remotes/origin/main "$(git commit-tree HEAD^{tree} -m unrelated)"
+  check "no common merge base" 0 "$isolated"
+  git update-ref -d refs/remotes/origin/main
+  git branch -D main >/dev/null
+  check "unknown main" 0 "$isolated"
+)
+status=$?
+if [[ "$status" != 0 || "${1:-}" == --closeout ]]; then exit "$status"; fi
 
 git checkout -q -b feature-a
 echo 'let a = 1' > Sources/SpinLabApp/A.swift; save a
