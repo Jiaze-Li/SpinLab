@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:34:33.269Z",
+  "updatedAt": "2026-12-19T04:34:37.899Z",
   "task": {
     "id": "docs/gui-fallback-role",
     "branch": "docs/gui-fallback-role",
@@ -19,7 +19,14 @@
         "message": "Docs: desktop app keeps its screens as a fallback; new analysis goes to the agent command line"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 671,
+      "state": "open",
+      "title": "Docs: desktop app stays as a fallback; new analysis goes to the agent command line",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/671",
+      "merged": false,
+      "updatedAt": "2026-12-19T04:34:22Z"
+    },
     "completed": null,
     "outcome": null
   }
