@@ -6,11 +6,19 @@ import Testing
 /// #666: `--inbox-agent topics list | show | save` reads its words strictly and reports like the other commands.
 @Suite("Research topics: command line")
 struct ResearchTopicCommandTests {
-    private func run(_ words: [String], library: URL, lease: LibraryWriteLease) throws -> (output: String?, exitCode: Int32) {
+    private func run(
+        _ words: [String],
+        library: URL,
+        lease: LibraryWriteLease,
+        requestsDirectory: URL? = nil,
+        timeout: TimeInterval = 0.25
+    ) throws -> (output: String?, exitCode: Int32) {
         var environment = InboxAgentCommandLine.Environment()
         environment.configureRules = { "seeded" }
         environment.isolation = nil
         environment.lease = lease
+        environment.topicSaveRequestsDirectory = requestsDirectory ?? library.deletingLastPathComponent().appending(path: "requests-\(UUID().uuidString)")
+        environment.topicSaveWaitTimeout = timeout
         return try InboxAgentCommandLine.run(
             command: "topics", arguments: ["SpinLab", "--inbox-agent", "topics"] + words + ["--library", library.path], environment: environment
         )
@@ -28,6 +36,7 @@ struct ResearchTopicCommandTests {
         #expect(saved.exitCode == 0)
         let result = try JSONDecoder().decode(ResearchSaveResult.self, from: Data(try #require(saved.output).utf8))
         #expect(result.schema == "spinlab.research-save/v1" && result.state == "saved" && result.topicCreated)
+        #expect(result.writer == "command")
         #expect(result.written.contains { $0.hasSuffix("/update.json") } && result.written.contains { $0.hasSuffix("/figures/fig_1.png") })
 
         let again = try run(["save", "--draft", draftURL.path, "--figures", figures.path], library: f.root, lease: f.lease)
@@ -51,15 +60,16 @@ struct ResearchTopicCommandTests {
         #expect(throws: AppError.self) { _ = try run(["list", "--out", f.root.appending(path: "x.json").path], library: f.root, lease: f.lease) }
     }
 
-    @Test("A refused draft exits 3 and a lease held elsewhere exits 3 as readOnly, both with nothing written")
+    @Test("A refused draft exits 3 and an unanswered open-Library handoff exits 3 as noAnswer, both with nothing written")
     func refusedExitCodes() throws {
         let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
         let draftURL = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_draft_\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: draftURL) }
+        let requestsDir = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Research_reqs_\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: draftURL); try? FileManager.default.removeItem(at: requestsDir) }
         var bad = f.week1(); bad.evidence[0].datasets[0].revision = 7
         try ResearchTopicStore.makeEncoder().encode(bad).write(to: draftURL)
         let before = try f.snapshot()
-        let refused = try run(["save", "--draft", draftURL.path], library: f.root, lease: f.lease)
+        let refused = try run(["save", "--draft", draftURL.path], library: f.root, lease: f.lease, requestsDirectory: requestsDir)
         #expect(refused.exitCode == 3 && refused.output?.contains("\"state\" : \"refused\"") == true)
 
         try ResearchTopicStore.makeEncoder().encode(f.week1()).write(to: draftURL)
@@ -67,8 +77,8 @@ struct ResearchTopicCommandTests {
         let holder = LibraryWriteLease(lockDirectory: f.leaseDirectory)
         #expect(holder.acquire(rootURL: f.root) == .writable)
         let other = LibraryWriteLease(lockDirectory: f.leaseDirectory)
-        let readOnly = try run(["save", "--draft", draftURL.path], library: f.root, lease: other)
-        #expect(readOnly.exitCode == 3 && readOnly.output?.contains("\"state\" : \"readOnly\"") == true)
+        let noAnswer = try run(["save", "--draft", draftURL.path], library: f.root, lease: other, requestsDirectory: requestsDir, timeout: 0.2)
+        #expect(noAnswer.exitCode == 3 && noAnswer.output?.contains("\"state\" : \"noAnswer\"") == true)
         holder.release()
         #expect(try f.snapshot() == before)
     }

@@ -64,6 +64,13 @@ for required_script in \
   "WebLibraryTemplate/compare.js" \
   "WebLibraryTemplate/compare.css" \
   "WebLibraryTemplate/compare-overview.css" \
+  "WebLibraryTemplate/topics.html" \
+  "WebLibraryTemplate/topics.css" \
+  "WebLibraryTemplate/topics-core.js" \
+  "WebLibraryTemplate/topics-claims.js" \
+  "WebLibraryTemplate/topics-figures.js" \
+  "WebLibraryTemplate/topics.js" \
+  "WebLibraryTemplate/research-link.js" \
   "WebLibraryTemplate/_headers"
 do
   if [[ ! -f "$publish_dir/$required_script" ]]; then

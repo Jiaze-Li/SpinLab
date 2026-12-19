@@ -8,6 +8,7 @@ This check serves the export locally, loads it in Chrome (``--headless --dump-do
   * the "Synced" time is shown
   * the "New sample" entry is present
   * switching to Compare mode shows the compare list, and switching back restores the grouped list
+  * the research topics page (topics.html) finishes loading in a plain "empty" or "ready" state, never stuck, blank or in error
 
 Exit codes: 0 = PASS, 1 = FAIL, 3 = NOT RUN (no headless browser found; never printed as PASS).
 """
@@ -131,6 +132,21 @@ def evaluate(result: dict) -> list[str]:
     return failures
 
 
+def topics_state(dom: str) -> str | None:
+    match = re.search(r'id="topics-root"[^>]*\sdata-state="([a-z]+)"', dom)
+    return match.group(1) if match else None
+
+
+def evaluate_topics_dom(dom: str) -> list[str]:
+    """Failed assertions about topics.html after it ran in Chrome (empty = pass)."""
+    state = topics_state(dom)
+    if state is None:
+        return ["topics.html produced no topics-root element (its scripts did not run)"]
+    if state not in ("empty", "ready"):
+        return [f"topics.html ended in state {state!r} (expected empty or ready)"]
+    return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output-dir", required=True, type=Path, help="exported public/ directory")
@@ -167,6 +183,7 @@ def main() -> int:
         try:
             url = f"http://127.0.0.1:{server.server_address[1]}/{CHECK_PAGE}"
             dom = dump_dom(chrome, url, Path(tmp) / "profile")
+            topics_dom = dump_dom(chrome, f"http://127.0.0.1:{server.server_address[1]}/topics.html", Path(tmp) / "profile-topics")
         finally:
             server.shutdown()
 
@@ -177,13 +194,14 @@ def main() -> int:
     if args.dump_json:
         args.dump_json.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
     failures = evaluate(result)
+    failures += evaluate_topics_dom(topics_dom)
     summary = json.dumps({k: result.get(k) for k in ("samples", "compare", "restored")}, ensure_ascii=False, sort_keys=True)
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
         print(f"DOM assertions input: {summary}")
         return EXIT_FAIL
-    print(f"PASS: web library page behaves as expected in headless Chrome\nDOM assertions input: {summary}")
+    print(f"PASS: web library page behaves as expected in headless Chrome (topics page: {topics_state(topics_dom)})\nDOM assertions input: {summary}")
     return EXIT_PASS
 
 

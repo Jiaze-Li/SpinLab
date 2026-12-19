@@ -222,7 +222,7 @@ struct WorkbenchChartRenderer {
         ctx.clip(to: layout.plotRect)
         for (i, series) in payload.series.enumerated() {
             guard series.x.count == series.y.count, !series.x.isEmpty else { continue }
-            let color = Self.seriesColors[i % Self.seriesColors.count]
+            let color = Self.seriesColors[(series.colorSlot ?? i) % Self.seriesColors.count]
             let drawDots = series.renderMode == .scatter || series.renderMode == .lineAndScatter
             let drawLine = series.renderMode == .line    || series.renderMode == .lineAndScatter
 
@@ -374,6 +374,7 @@ struct WorkbenchChartRenderer {
     ) {
         ctx.setStrokeColor(color)
         ctx.setLineWidth(CGFloat(series.lineWidth))
+        if series.dashed { ctx.setLineDash(phase: 0, lengths: [7, 4]) }
         ctx.beginPath()
         for subpath in Self.polylineSubpaths(x: series.x, y: series.y, pointToScreen: pt) {
             guard let first = subpath.first else { continue }
@@ -383,6 +384,7 @@ struct WorkbenchChartRenderer {
             }
         }
         ctx.strokePath()
+        if series.dashed { ctx.setLineDash(phase: 0, lengths: []) }
     }
 
     /// Original index + screen center for each finite sample in `x`/`y`, in order,
@@ -528,14 +530,16 @@ struct WorkbenchChartRenderer {
 
         for row in rows {
             guard let (seriesIndex, s) = seriesLookup[row.identityKey] else { continue }
-            let color = Self.seriesColors[seriesIndex % Self.seriesColors.count]
+            let color = Self.seriesColors[(s.colorSlot ?? seriesIndex) % Self.seriesColors.count]
             let showDot  = s.renderMode == .scatter || s.renderMode == .lineAndScatter
             let showLine = s.renderMode == .line    || s.renderMode == .lineAndScatter
 
             if showLine {
                 ctx.setStrokeColor(color)
                 ctx.setLineWidth(max(CGFloat(s.lineWidth), 3.0))
+                if s.dashed { ctx.setLineDash(phase: 0, lengths: [5, 3]) }
                 ctx.strokeLineSegments(between: [row.lineStart, row.lineEnd])
+                if s.dashed { ctx.setLineDash(phase: 0, lengths: []) }
             }
             if showDot {
                 let mid = CGPoint(x: (row.lineStart.x + row.lineEnd.x) / 2,

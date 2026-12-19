@@ -40,6 +40,13 @@ WEB_TEMPLATE_FILES = [
     "compare.js",
     "compare.css",
     "compare-overview.css",
+    "topics.html",
+    "topics.css",
+    "topics-core.js",
+    "topics-claims.js",
+    "topics-figures.js",
+    "topics.js",
+    "research-link.js",
     "_headers",
 ]
 
@@ -252,7 +259,7 @@ def validate_no_runtime_function_overrides(output_dir: Path, errors: list[str]) 
 
 def validate_asset_versioning(output_dir: Path, errors: list[str]) -> None:
     """Exported pages must address every script/stylesheet with a content version, and not be cached."""
-    for page in ("index.html", "new-sample.html", "growth.html"):
+    for page in ("index.html", "new-sample.html", "growth.html", "topics.html"):
         path = output_dir / page
         if not path.exists():
             continue

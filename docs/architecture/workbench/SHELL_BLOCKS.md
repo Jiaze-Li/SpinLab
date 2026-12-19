@@ -98,6 +98,8 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/RT/UI/RTWorkspaceView.swift` — mounts the RT workflow shell and workflow-specific plot controls
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift` — plots one inbox batch's 3ω Datasets with the applied plot settings and reports each figure
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaReadOnlyAnalysis.swift` — read-only JSON evidence for explicitly selected 3ω Datasets, Sources or Samples
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardFigurePalettePNG.swift` — re-encodes a rendered standard figure as an indexed PNG to keep the figure set small
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardFigureRun.swift` — reads selected 3ω Datasets, draws their standard figure set with the shared pipeline and writes figures, curve values and report into a folder
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+FitRanges.swift` — manages 3ω fit range rows
@@ -251,6 +253,11 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotComputation.swift` — turns 3ω data and explicit settings into plot data per tab, with no page state
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer.swift` — builds 3ω plot payloads
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+SampleComparison.swift` — builds the 3ω RAHE comparison plot across devices and temperatures
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureContract.swift` — defines the JSON of the standard 3ω figure set: figures, coverage rows, inputs, curve values and size budget
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet.swift` — builds each 3ω sweep's raw, processed and fit curves and the field-direction runs of a loop
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+Coverage.swift` — draws every comparable 0°-versus-device figure and accounts for every Sample, temperature, harmonic and device
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+Loops.swift` — builds the overlay figures of the 0° device against one other device in the raw, processed and fit views
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+VersusTemperature.swift` — builds R_AHE and Hc against temperature per Sample and harmonic through the Sample comparison
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaSampleComparison.swift` — groups fitted 3ω sweeps by device, temperature and current and reports participation and repeats
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaScalingResult.swift` — defines 3ω scaling points, fit ranges, and segments

@@ -1,0 +1,350 @@
+// #666 part C: the research topic pages in real headless Chrome, at phone (390x844) and computer (1440x900) size.
+//   node scripts/tests/research_topics_browser.mjs <site dir> <captures dir>
+// <site dir> is an exported Web Library public/ folder that also holds the synthetic research/ fixture
+// (scripts/tests/research_topics_fixture.py). Nothing leaves this machine; screenshots go to <captures dir>.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+
+const site = resolve(process.argv[2] ?? '');
+const captures = resolve(process.argv[3] ?? '');
+assert.ok(process.argv[2] && existsSync(join(site, 'topics.html')), 'usage: research_topics_browser.mjs <site dir> <captures dir>');
+mkdirSync(captures, { recursive: true });
+const chromePath = process.env.SPINLAB_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SIZES = { phone: { width: 390, height: 844, mobile: true, scale: 2 }, desktop: { width: 1440, height: 900, mobile: false, scale: 1 } };
+const A = 'top_harmonic_ahe';
+const B = 'top_hc_vs_t';
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
+const requested = [];
+const server = http.createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  const file = join(site, path === '/' ? 'index.html' : path.slice(1));
+  if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const base = `http://127.0.0.1:${server.address().port}`;
+const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
+const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--disable-background-networking', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+let ws;
+const pending = new Map();
+let nextId = 1;
+const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
+  const id = nextId++;
+  pending.set(id, { done, fail });
+  ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+
+async function until(fn, what, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    last = await fn();
+    if (last) return last;
+    await sleep(60);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const results = [];
+try {
+  const portFile = join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100 && !existsSync(portFile); i += 1) await sleep(100);
+  const port = readFileSync(portFile, 'utf8').split('\n')[0];
+  const info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  ws = new WebSocket(info.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.method === 'Network.requestWillBeSent') requested.push(msg.params.request.url);
+    const waiting = msg.id && pending.get(msg.id);
+    if (!waiting) return;
+    pending.delete(msg.id);
+    if (msg.error) waiting.fail(new Error(msg.error.message)); else waiting.done(msg.result);
+  };
+
+  for (const [sizeName, size] of Object.entries(SIZES)) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    await send('Network.enable', {}, sessionId);
+    await send('Network.setBypassServiceWorker', { bypass: true }, sessionId);
+    await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.mobile }, sessionId);
+    const run = async (expression) => {
+      const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
+      return out.result.value;
+    };
+    const shot = async (label) => {
+      const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
+    };
+    let opened = [];
+    const open = async (query, dir = '') => {
+      const mark = requested.length;
+      await send('Page.navigate', { url: `${base}${dir}/topics.html${query}` }, sessionId);
+      await until(async () => (await run(`document.getElementById('topics-root')?.dataset.state`)) && (await run(`document.getElementById('topics-root').dataset.state`)) !== 'loading', `page ${query}`);
+      await sleep(250);
+      opened = requested.slice(mark);
+    };
+    const quality = async (label) => {
+      const q = await run(`(() => {
+        const small = [];
+        for (const el of document.querySelectorAll('#topics-root *')) {
+          const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!own || !el.getClientRects().length) continue;
+          const px = parseFloat(getComputedStyle(el).fontSize);
+          if (px < 12) small.push(el.tagName + ':' + el.textContent.trim().slice(0, 30) + ':' + px);
+        }
+        return { overflow: document.documentElement.scrollWidth - window.innerWidth, small, errors: document.querySelectorAll('.rs-error').length };
+      })()`);
+      assert.ok(q.overflow <= 0, `${sizeName} ${label}: page is ${q.overflow}px wider than the screen`);
+      assert.deepEqual(q.small, [], `${sizeName} ${label}: text under 12px`);
+      return q;
+    };
+    const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
+
+    // 1. recent updates
+    await open('');
+    assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
+    const recent = await run(`({ cards: document.querySelectorAll('.rs-cards')[0].children.length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
+    assert.equal(recent.cards, 5, "five updates across two topics");
+    assert.ok(recent.badge);
+    assert.match(recent.first, /Hc unit corrected/, 'newest update first');
+    await quality('recent');
+    await shot('1-recent');
+
+    // 2. topic home: the answer comes first, the figures last
+    await open(`?topic=${A}`);
+    const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText),
+      first: document.querySelector('.rs-synth h3').innerText, badge: document.querySelector('.rs-draftline').innerText,
+      figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
+      answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
+    assert.deepEqual(home.h2, ['Where this stands', 'What the latest update changed', 'Updates', 'All figures']);
+    assert.equal(home.first, 'What is known');
+    assert.match(home.badge, /AI draft · not adopted/);
+    assert.ok(home.answerTop < home.figTop);
+    assert.ok(home.figuresInPage >= 1, 'the figure viewer shows a figure');
+    // The topic home is the union over every readable update: Samples 1-20, 80 combinations, 88 entries (PN3 and PN5 twice).
+    assert.equal(home.tableRows, 88, 'coverage lists every entry of every update: 40 (week 1) + 8 (re-measurement) + 40 (week 2)');
+    const totals = await text('#rs-totals');
+    assert.match(totals, /20 Samples and 80 combinations covered in 4 updates/);
+    assert.match(totals, /PN11–PN20 and the PN7 current mismatch\) added 10 Samples and 40 combinations/);
+    const union = await run(`(() => {
+      const rows = [...document.querySelectorAll('#rs-coverage tbody tr')];
+      const cell = (r, l) => r.querySelector('td[data-label="' + l + '"]');
+      const names = new Set(rows.map((r) => cell(r, 'Sample').innerText.split(' ')[0]));
+      return { samples: names.size, withUpdateLink: rows.filter((r) => cell(r, 'Update')?.querySelector('a[href*="update="]')).length,
+        options: document.querySelectorAll('#rs-cov-sample option').length, images: document.querySelectorAll('#rs-viewer img').length,
+        imgcount: document.getElementById('rs-imgcount').innerText, hasPn1: names.has('PN1-a'), hasPn20: names.has('PN20-a') };
+    })()`);
+    assert.equal(union.samples, 20, 'the home lists Samples 1-20');
+    assert.ok(union.hasPn1 && union.hasPn20);
+    assert.equal(union.withUpdateLink, 88, 'every row names and links its update');
+    assert.equal(union.options, 21, 'filter by Sample offers all 20 Samples');
+    assert.equal(union.images, 1, 'only the shown figure is in the page');
+    assert.match(union.imgcount, /requested now: 1 of \d+/);
+    const pngs = () => opened.filter((url) => /\.png(\?|$)/.test(url)).length;
+    assert.ok(pngs() <= 1, 'opening the topic home requests at most the one shown image (of 160+ figures)');
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await until(async () => requested.slice(requested.length - 40).filter((url) => /\.png(\?|$)/.test(url)).length >= 1 || pngs() === 1, 'the shown image loads when scrolled to');
+    // A combination present in several updates keeps every entry; a later failure never hides an earlier figure.
+    await run(`(() => { const f = document.getElementById('rs-cov-sample'); f.value = 'smp_pn03'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const pn3 = await run(`[...document.querySelectorAll('#rs-coverage tbody tr')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' '))`);
+    assert.equal(pn3.length, 8, 'PN3: 4 combinations in week 1 and 4 in the re-measurement');
+    const pn3Both = pn3.filter((r) => /30 K.3ω/.test(r));
+    assert.equal(pn3Both.length, 2, 'PN3 at 30 K third harmonic has two entries');
+    assert.ok(pn3Both.some((r) => /0\.004 A rms/.test(r)) && pn3Both.some((r) => /0\.002 A rms/.test(r)), 'different current stays a separate entry');
+    await run(`(() => { const f = document.getElementById('rs-cov-sample'); f.value = 'smp_pn05'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const pn5 = await run(`[...document.querySelectorAll('#rs-coverage tbody tr')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' ')).filter((r) => /60 K.1ω/.test(r))`);
+    assert.equal(pn5.length, 2);
+    assert.ok(pn5.some((r) => /Read failed/.test(r)) && pn5.some((r) => /Drawn/.test(r) && /Processed/.test(r)), 'drawn in week 1, read failure later: both kept');
+    await run(`document.getElementById('totals-anchor')?.scrollIntoView() ?? document.getElementById('coverage').scrollIntoView()`);
+    await shot('2c-union-filter');
+    // The viewer keeps week 1's PN5 figure and says the later update failed; the Update control reaches both.
+    await open(`?topic=${A}&k=loopOverlay&s=smp_pn05&t=60&h=1&d=30deg&v=processed`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
+    assert.match(await text('#rs-viewer'), /PN3 and PN5 measured again: Read failed[\s\S]*truncated/);
+    // The failed update is reachable from the Update control, which then explains the failure.
+    assert.equal(await run(`document.querySelector('[data-dim="u"]').options.length`), 3, 'newest + the two updates that have this combination');
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = 'upd_r2_remeasure'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.equal(await run(`document.querySelectorAll('#rs-viewer img').length`), 0);
+    assert.match(await text('#rs-viewer'), /Read failed[\s\S]*truncated/);
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
+    await open(`?topic=${A}&k=loopOverlay&s=smp_pn03&t=30&h=3&d=30deg&v=processed&u=upd_r2_remeasure`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_r2_remeasure/);
+    assert.equal(await run(`document.querySelector('[data-dim="u"]').options.length`), 3, 'newest + two updates that drew it');
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = 'upd_a1_first_ten'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
+    assert.match(await run(`location.search`), /u=upd_a1_first_ten/);
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await shot('2d-union-update-choice');
+    // An unreadable update is named, so the total is not mistaken for complete.
+    if (existsSync(join(site, 'partial', 'topics.html'))) {
+      await open(`?topic=${A}`, '/partial');
+      assert.match(await text('#rs-totals ~ .rs-error'), /Not included: upd_r2_remeasure/);
+    }
+    const homeText = await text('#topics-root');
+    assert.match(homeText, /Hc is about 12% lower/);
+    assert.match(homeText, /Revised/);
+    await quality('topic home');
+    await shot('2-topic-home');
+    await run(`document.querySelector('#now-h').scrollIntoView()`);
+    await shot('2b-topic-answer');
+
+    // 3. update 2: counterexample, change against the earlier claim, revised and missing Datasets
+    await open(`?topic=${A}&update=upd_a2_next_ten`);
+    const upd = await run(`({ claims: document.querySelectorAll('.rs-claim').length, against: [...document.querySelectorAll('.rs-against')].map((x) => x.innerText),
+      note: document.querySelector('.rs-note-warn')?.innerText ?? '', ownFigs: document.querySelectorAll('#rs-figures [data-fig]').length,
+      libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./?sample="]')].length })`);
+    assert.equal(upd.claims, 4);
+    assert.ok(upd.against.some((a) => /Overturns/.test(a)), 'the overturned claim is linked');
+    assert.match(upd.note, /1 evidence item rests on Datasets that were revised/);
+    await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);
+    const evidence = await run(`({ revised: document.querySelectorAll('.rs-dataset-revised').length, flagged: document.querySelectorAll('.rs-evidence-flag').length,
+      text: document.querySelector('#claim-c3').innerText })`);
+    assert.ok(evidence.revised >= 1 && evidence.flagged >= 1, 'revised Dataset marked');
+    assert.match(evidence.text, /Rescaling assumes linear response/);
+    assert.match(evidence.text, /4 A rms|0\.004 A rms/, 'the 4 mA condition is visible on the evidence');
+    await quality('update page');
+    await shot('3-update');
+    await run(`document.querySelector('#claim-c3').scrollIntoView()`);
+    await shot('3b-update-claim');
+    // the week 2 page lists Samples 11-20 only; the re-measurement page lists PN3 and PN5 only
+    const sampleSet = () => run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort().join(',')`);
+    assert.equal(await sampleSet(), Array.from({ length: 10 }, (_, i) => `PN${i + 11}-a`).sort().join(','), 'week 2 page: Samples 11-20 only');
+    await open(`?topic=${A}&update=upd_r2_remeasure`);
+    assert.equal(await sampleSet(), 'PN3-a,PN5-a');
+    // the first update names no figure of the second update
+    await open(`?topic=${A}&update=upd_a1_first_ten`);
+    assert.ok((await run(`document.querySelectorAll('#rs-figures [data-fig]').length`)) > 0);
+    assert.ok(!(await run(`document.querySelector('#rs-figures').innerHTML.includes('fig_a2_')`)), 'only its own figures');
+    assert.match(await text('.rs-note-warn') + await text('#topics-root'), /missing|revised/, 'status shown');
+
+    // 4. switching, zoom, Back, reload: place and selection survive
+    await open(`?topic=${A}&update=upd_a1_first_ten`);
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    const y0 = await run(`Math.round(window.scrollY)`);
+    const src0 = await run(`document.querySelector('#rs-viewer img').getAttribute('src')`);
+    await run(`(() => { const s = document.querySelector('[data-dim="t"]'); s.value = '60'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const after = await run(`({ y: Math.round(window.scrollY), src: document.querySelector('#rs-viewer img').getAttribute('src'), url: location.search })`);
+    assert.ok(Math.abs(after.y - y0) <= 2, `place kept when switching (${y0} -> ${after.y})`);
+    assert.notEqual(after.src, src0);
+    assert.match(after.url, /[?&]t=60/);
+    assert.match(after.src, /60k/);
+    await run(`(() => { const s = document.querySelector('[data-dim="v"]'); s.value = 'raw'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await run(`document.querySelector('[data-zoom="A"]').click()`);
+    assert.equal(await run(`document.getElementById('rs-zoom').hidden`), false, 'zoom opens');
+    assert.match(await run(`location.search`), /[?&]z=A/);
+    await shot('4a-zoom');
+    await run(`history.back()`);
+    await until(async () => (await run(`document.getElementById('rs-zoom').hidden`)) === true, 'zoom closed by Back');
+    const afterBack = await run(`({ y: Math.round(window.scrollY), t: document.querySelector('[data-dim="t"]').value, v: document.querySelector('[data-dim="v"]').value })`);
+    assert.deepEqual({ t: afterBack.t, v: afterBack.v }, { t: '60', v: 'raw' }, 'selection kept after zoom + Back');
+    assert.ok(Math.abs(afterBack.y - y0) <= 2, 'place kept after Back');
+    await run(`history.back()`);
+    await until(async () => (await run(`document.querySelector('[data-dim="v"]').value`)) === 'processed' || (await run(`document.querySelector('[data-dim="v"]').value`)) !== 'raw', 'Back steps to the earlier selection');
+    // reload from the address keeps the selection
+    await run(`document.querySelector('[data-dim="t"]').value = '60'; document.querySelector('[data-dim="t"]').dispatchEvent(new Event('change', { bubbles: true }))`);
+    const url = await run(`location.pathname + location.search`);
+    await send('Page.navigate', { url: `${base}${url}` }, sessionId);
+    await until(async () => (await run(`document.querySelector('[data-dim="t"]')?.value`)) === '60', 'selection restored from the address');
+
+    // 5. a combination without a figure gives its reason; a fit failure still has raw and processed
+    await open(`?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn02&t=60&h=3&d=30deg&v=fit#figures`);
+    const nofit = await text('#rs-viewer');
+    assert.match(nofit, /Fit failed/);
+    assert.match(nofit, /did not converge/);
+    assert.match(nofit, /Show processed/);
+    await shot('5-fit-failure');
+    await open(`?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn09&t=60&h=3&d=30deg&v=processed`);
+    assert.match(await text('#rs-viewer'), /Read failed[\s\S]*truncated/);
+    await open(`?topic=${A}&update=upd_a2_next_ten&k=loopOverlay&s=smp_pn13&t=30&h=3&d=30deg&v=processed`);
+    assert.match(await text('#rs-viewer'), /Not comparable[\s\S]*33 Hz/);
+
+    // 6. compare two temperatures: side by side on a computer, stacked on a phone
+    await open(`?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=temperature&cv=60`);
+    const cmp = await run(`(() => { const p = [...document.querySelectorAll('.rs-compare .rs-panel')].map((x) => x.getBoundingClientRect());
+      return { n: p.length, sameRow: Math.abs(p[0].top - p[1].top) < 4, leftA: p[0].left, leftB: p[1].left, imgs: document.querySelectorAll('.rs-compare img').length, titles: [...document.querySelectorAll('.rs-panel-title')].map((x) => x.innerText) }; })()`);
+    assert.equal(cmp.n, 2);
+    assert.equal(cmp.imgs, 2);
+    assert.deepEqual(cmp.titles, ['A · 30 K', 'B · 60 K']);
+    if (sizeName === 'desktop') assert.ok(cmp.sameRow && cmp.leftB > cmp.leftA + 300, 'two temperatures side by side');
+    else assert.ok(!cmp.sameRow && Math.abs(cmp.leftA - cmp.leftB) < 4, 'one column on a phone');
+    await quality('compare');
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await shot('6-compare');
+    // two updates
+    await open(`?topic=${A}&update=upd_a2_next_ten&k=loopOverlay&s=smp_pn11&t=30&h=3&d=30deg&v=processed&cmp=update&cv=upd_a1_first_ten`);
+    assert.match(await text('#rs-viewer'), /No figure was drawn|Not comparable|Drawn|PN11/, 'update compare renders');
+    assert.equal(await run(`document.querySelectorAll('.rs-compare .rs-panel').length`), 2);
+
+    // 7. an update without figures reads well
+    await open(`?topic=${A}&update=upd_a3_hc_unit`);
+    assert.match(await text('#figures ~ *'), /no figures/);
+    assert.match(await text('.rs-summary'), /labelled in mT/);
+    await quality('no figures');
+    await shot('7-no-figures');
+
+    // 8. Sample view and the way back to the Library
+    await open('?sample=PN3-a');
+    const sample = await run(`({ blocks: document.querySelectorAll('.rs-card').length, lib: document.querySelector('a[href^="./?sample="]')?.getAttribute('href') })`);
+    assert.equal(sample.blocks, 2, 'PN3 is in both topics');
+    assert.equal(sample.lib, './?sample=PN3-a');
+    await shot('8-sample');
+    await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a` }, sessionId);
+    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'Library opens the linked Sample');
+    assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), 'PN3-a');
+    // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
+    await until(async () => /Research on PN3-a/.test(await run(`document.getElementById('metadata-body').innerText`)), 'Library shows the Research section');
+    assert.equal(await run(`!!document.querySelector('a[href="./topics.html"]')`), true, 'Library links to the research pages');
+
+    // 9. text from JSON is escaped; a damaged or missing file is a visible message, never a blank page
+    if (existsSync(join(site, 'hostile', 'topics.html'))) {
+      await open('', '/hostile');
+      assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
+      assert.equal(await run(`window.__xss`), undefined, 'no script from the data ran');
+      assert.match(await text('#topics-root'), /<img src=x onerror=/, 'markup is shown as text');
+      await open('?topic=top_xss', '/hostile');
+      assert.equal(await run(`window.__xss`), undefined);
+      assert.equal(await run(`document.querySelectorAll('#topics-root img[src="x"], #topics-root svg, #topics-root script').length`), 0);
+      assert.match(await text('.rs-error'), /Dataset status could not be checked[\s\S]*damaged/);
+      assert.match(await text('#rs-figures'), /not valid|no figure|Show/i, 'an unsafe image path is refused');
+      assert.equal(await run(`document.querySelectorAll('#rs-figures img').length`), 0, 'no image is requested from an unsafe path');
+      await quality('hostile topic');
+      await open('?topic=top_damaged', '/hostile');
+      assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'error');
+      assert.match(await text('.rs-error'), /damaged/);
+      await open('?topic=top_gone', '/hostile');
+      assert.match(await text('.rs-error'), /was not found/);
+      await open('?topic=top_partial', '/hostile');
+      const partial = await text('#topics-root');
+      assert.match(partial, /The readable update/);
+      assert.match(partial, /upd_p1[\s\S]*damaged|damaged[\s\S]*upd_p1|not valid JSON/i);
+      assert.match(partial, /Update upd_p2 was not found/);
+      assert.match(partial, /Update upd_p1 is not available|not available|damaged/i);
+      await shot('9-damaged-topic');
+    }
+
+    results.push(`${sizeName}: ok`);
+    await send('Target.closeTarget', { targetId });
+  }
+
+  const outside = requested.filter((url) => !url.startsWith(base) && !/^(data|about|blob):/.test(url));
+  assert.deepEqual(outside, [], 'no request left this machine');
+  console.log(`RESEARCH_TOPICS_PASS ${results.join(', ')} captures=${captures}`);
+} finally {
+  ws?.close();
+  chrome.kill('SIGKILL');
+  server.close();
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true });
+}

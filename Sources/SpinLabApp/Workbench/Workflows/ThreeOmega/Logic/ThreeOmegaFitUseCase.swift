@@ -119,6 +119,37 @@ struct ThreeOmegaFitUseCase {
         )
     }
 
+    // MARK: - Drawing support (figures only; never read by a fit)
+
+    /// The two lines the high-field extrapolation fits, for drawing next to the loop. It selects the points exactly as the
+    /// HFE value does (`H > highFrac·Hmax` and `H < −highFrac·Hmax`, at least `minHighFieldPoints` each), so the
+    /// intercepts are the ones `(b⁺ − b⁻) / 2` is made of. nil when either side has too few points.
+    struct HighFieldLines: Sendable, Equatable {
+        var positiveSlope: Double
+        var positiveIntercept: Double
+        var negativeSlope: Double
+        var negativeIntercept: Double
+    }
+
+    /// The loop as every extraction reads it: centred, with the linear background removed (physics §2).
+    func correctedLoop(field: [Double], values: [Double]) -> [Double] {
+        _preprocessHysteresisSignal(H: field, values: values, channel: "figure")
+    }
+
+    func highFieldLines(field H: [Double], corrected V: [Double]) -> HighFieldLines? {
+        guard H.count == V.count, !H.isEmpty, let hMax = H.map({ abs($0) }).max() else { return nil }
+        let cut = highFrac * hMax
+        var hPos: [Double] = [], vPos: [Double] = [], hNeg: [Double] = [], vNeg: [Double] = []
+        for (h, v) in zip(H, V) {
+            if h > cut { hPos.append(h); vPos.append(v) }
+            if h < -cut { hNeg.append(h); vNeg.append(v) }
+        }
+        guard hPos.count >= minHighFieldPoints, hNeg.count >= minHighFieldPoints,
+              let (kPos, bPos) = LinearBackgroundCorrection.linearSlopeAndIntercept(x: hPos, y: vPos),
+              let (kNeg, bNeg) = LinearBackgroundCorrection.linearSlopeAndIntercept(x: hNeg, y: vNeg) else { return nil }
+        return HighFieldLines(positiveSlope: kPos, positiveIntercept: bPos, negativeSlope: kNeg, negativeIntercept: bNeg)
+    }
+
     // MARK: - Common preprocessing
 
     // Shared prerequisite for all hysteresis-derived quantities.

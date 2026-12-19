@@ -417,6 +417,40 @@ struct PlotAxisSpacingCalculator {
         return compactScientificString(value)
     }
 
+    /// Labels of one axis. Each is `formatTick`, unless two different ticks would read the same (#521: values
+    /// 200.0005 apart at 200 all printed `2e2`); then every label gets one more digit, until they differ.
+    /// Axes whose labels are already distinct are unchanged.
+    static func formatTicks(_ values: [Double], step: Double) -> [String] {
+        let base = values.map { formatTick($0, step: step) }
+        guard hasCollision(values, base) else { return base }
+        for digits in 0...9 {
+            let labels = values.map { value -> String in
+                if abs(value) < step * 1e-9 { return "0" }
+                let fixedDecimals = max(0, Int((-log10(step)).rounded(.up))) + digits
+                if abs(value) < 1e6 && fixedDecimals <= 9 {
+                    return String(format: "%.\(fixedDecimals)f", value)
+                }
+                return scientificString(value, mantissaDigits: digits + 1)
+            }
+            if !hasCollision(values, labels) { return labels }
+        }
+        return base
+    }
+
+    private static func hasCollision(_ values: [Double], _ labels: [String]) -> Bool {
+        var seen: [String: Double] = [:]
+        for (value, label) in zip(values, labels) {
+            if let other = seen[label], other != value { return true }
+            seen[label] = value
+        }
+        return false
+    }
+
+    private static func scientificString(_ value: Double, mantissaDigits: Int) -> String {
+        let raw = String(format: "%.\(mantissaDigits)e", locale: Locale(identifier: "en_US_POSIX"), value)
+        return raw.replacingOccurrences(of: "E", with: "e")
+    }
+
     static func xTickLabelsFit(
         ticks: [Double],
         step: Double,
@@ -510,6 +544,12 @@ struct PlotAxisBounds: Sendable {
     let yMin: Double
     let yMax: Double
 
+    /// Constant data, or data that differs only by floating-point noise (values equal to 12 digits: Hc of identical
+    /// loops reads 0.2 and 0.19999999999999996). Padding noise gives an axis whose ticks cannot be told apart (#521).
+    static func isDegenerate(_ lo: Double, _ hi: Double) -> Bool {
+        hi - lo <= 1e-12 * max(abs(lo), abs(hi))
+    }
+
     /// Resolves the canonical Cartesian bounds from series data and renderer fixed-bound
     /// options. Empty data falls back to a raw (0, 1) extent before padding. A degenerate
     /// raw span (single point or constant-valued series) falls back to a span of 1.0. A
@@ -531,8 +571,8 @@ struct PlotAxisBounds: Sendable {
         let yRawMin = yRange?.min ?? 0
         let yRawMax = yRange?.max ?? 1
 
-        let xRawSpan = xRawMax == xRawMin ? 1.0 : xRawMax - xRawMin
-        let yRawSpan = yRawMax == yRawMin ? 1.0 : yRawMax - yRawMin
+        let xRawSpan = Self.isDegenerate(xRawMin, xRawMax) ? 1.0 : xRawMax - xRawMin
+        let yRawSpan = Self.isDegenerate(yRawMin, yRawMax) ? 1.0 : yRawMax - yRawMin
 
         let xMin = options.fixedXMin ?? (xRawMin - xRawSpan * 0.05)
         let xMax = options.fixedXMax ?? (xRawMax + xRawSpan * 0.05)
@@ -588,7 +628,7 @@ struct PlotAxisLayoutPlan: Sendable {
         let bounds = PlotAxisBounds.resolve(payload: payload, options: options, topClearance: topClearance)
         let (preYTicks, preYStep) = style.yTickStep.map { PlotAxisSpacingCalculator.fixedTicks(min: bounds.yMin, max: bounds.yMax, step: $0) }
             ?? PlotAxisSpacingCalculator.niceTicks(min: bounds.yMin, max: bounds.yMax, targetCount: style.tickTargetY)
-        let yTickLabels = preYTicks.map { PlotAxisSpacingCalculator.formatTick($0, step: preYStep) }
+        let yTickLabels = PlotAxisSpacingCalculator.formatTicks(preYTicks, step: preYStep)
         let yLane = PlotAxisSpacingCalculator.yAxisLane(
             axisTitleText: payload.axisMapping.yField,
             tickLabels: yTickLabels,
@@ -620,7 +660,7 @@ struct PlotAxisLayoutPlan: Sendable {
             plotRect: preliminaryPlotRect,
             style: style
         )
-        let xTickLabels = xTickResult.ticks.map { PlotAxisSpacingCalculator.formatTick($0, step: xTickResult.step) }
+        let xTickLabels = PlotAxisSpacingCalculator.formatTicks(xTickResult.ticks, step: xTickResult.step)
         let xLane = PlotAxisSpacingCalculator.xAxisLane(
             axisTitleText: payload.axisMapping.xField,
             tickLabels: xTickLabels,
@@ -673,7 +713,7 @@ struct PlotAxisLayoutPlan: Sendable {
         } else {
             let (ticks, step) = style.yTickStep.map { PlotAxisSpacingCalculator.fixedTicks(min: yMin, max: yMax, step: $0) }
                 ?? PlotAxisSpacingCalculator.niceTicks(min: yMin, max: yMax, targetCount: style.tickTargetY)
-            let labels = ticks.map { PlotAxisSpacingCalculator.formatTick($0, step: step) }
+            let labels = PlotAxisSpacingCalculator.formatTicks(ticks, step: step)
             yTicks = zip(ticks, labels).map { tick, label in
                 let cy = plotRect.minY + CGFloat((tick - yMin) / ySpan) * plotRect.height
                 return PlotAxisTick(

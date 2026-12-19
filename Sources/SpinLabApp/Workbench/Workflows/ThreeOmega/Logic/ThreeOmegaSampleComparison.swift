@@ -11,8 +11,18 @@ enum ThreeOmegaSampleComparison {
     enum Quantity: Sendable, Hashable {
         case rahe1omega
         case rahe3omega
+        /// Coercive field (#513): the 1ω loop's, or the analysed harmonic n's. It has no HFE/WA choice, and a sweep
+        /// with no unambiguous crossing simply has no point.
+        ///
+        /// `ThreeOmegaFieldSweepResult.hc3omega` is the stored slot of the analysed harmonic n, not of 3ω alone: the fit
+        /// fills it from the loop of the harmonic the sweep was read at (a 2ω sweep carries Hc(2ω) there), like `r3omega`.
+        /// `hcNomega` reads that slot, so Hc(T) of harmonic n takes the sweeps read at n.
+        case hc1omega
+        case hcNomega
 
-        var harmonic: Int { self == .rahe1omega ? 1 : 3 }
+        /// The storage slot read: 1 is the 1ω control, 3 the analysed harmonic.
+        var harmonic: Int { self == .rahe1omega || self == .hc1omega ? 1 : 3 }
+        var isCoerciveField: Bool { self == .hc1omega || self == .hcNomega }
     }
 
     /// How the comparison is laid out.
@@ -174,6 +184,21 @@ enum ThreeOmegaSampleComparison {
         var points: [Point] = []
         var missingFitItems: [MissingFitItem] = []
         for sweep in sweeps {
+            if quantity.isCoerciveField {
+                let hc = quantity.harmonic == 1 ? sweep.hc1omega : sweep.hc3omega
+                if let hc, hc.isFinite {
+                    points.append(Point(
+                        device: sweep.device,
+                        angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
+                        temperatureK: sweep.temperatureK,
+                        currentA: abs(sweep.iRms),
+                        frequencyHz: sweep.frequencyHz,
+                        value: hc,
+                        sourceRef: sweep.stableSourceRef
+                    ))
+                }
+                continue
+            }
             if let extracted = sweep.raheExtraction(harmonic: quantity.harmonic, method: method, allowFallback: allowMethodFallback),
                extracted.value.isFinite {
                 points.append(Point(
@@ -268,7 +293,7 @@ enum ThreeOmegaSampleComparison {
             ConditionKeyInput(temperatureK: $0.temperatureK, currentA: $0.currentA, frequencyHz: $0.frequencyHz, tieBreaker: $0.sourceRef)
         }
         return Result(
-            signalHarmonic: quantity == .rahe1omega ? 1 : ThreeOmegaFieldSweepResult.signalHarmonic(sweeps),
+            signalHarmonic: quantity.harmonic == 1 ? 1 : ThreeOmegaFieldSweepResult.signalHarmonic(sweeps),
             settings: settings,
             comparableGroups: comparable,
             notComparableGroups: groups.filter { $0.distinctAngles.count < 2 },

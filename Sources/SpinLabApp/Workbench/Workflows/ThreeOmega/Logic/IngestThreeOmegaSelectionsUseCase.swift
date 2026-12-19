@@ -235,7 +235,7 @@ struct IngestThreeOmegaSelectionsUseCase {
         return "Analyzed \(result.fieldSweeps.count) field-sweep file(s)\(rtNote)."
     }
 
-    private static func describe(_ error: SemanticColumnLookupError) -> String {
+    static func describe(_ error: SemanticColumnLookupError) -> String {
         switch error {
         case .unmappedDataset: return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
         case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
