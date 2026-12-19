@@ -50,7 +50,12 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
         assertActivePlannerFunction(ahe, context: "AHE executePayloads")
         assertActivePlannerFunction(xy, context: "XY makePlannedStackedRotationPayloads")
         assertActivePlannerFunction(iv, context: "IV makeStackedPayloads")
-        assertActivePlannerFunction(threeOmegaStacked, context: "3ω makeStackedFieldSweepPayloads")
+        // The 3ω stacked loops go through the shared loop-drawing entry, which is the one place that calls the planner.
+        let drawingSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLoopDrawing.swift")
+        let drawingPlan = try #require(extractFunction("plan", from: drawingSource))
+        #expect(threeOmegaStacked.contains("ThreeOmegaLoopDrawing.plan("), "3ω makeStackedFieldSweepPayloads must plan through ThreeOmegaLoopDrawing")
+        assertActivePlannerFunction(drawingPlan, context: "ThreeOmegaLoopDrawing.plan")
+        #expect(!threeOmegaStacked.contains("reverseSeriesForLegend: true") && !threeOmegaStacked.contains("filterHiddenStackSeries("))
         assertActivePlannerFunction(threeOmegaRahe, context: "3ω makeCombinedRAHEVsTPayloads")
     }
 

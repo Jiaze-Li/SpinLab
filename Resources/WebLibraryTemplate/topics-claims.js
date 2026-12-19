@@ -9,7 +9,7 @@
   R.updateHref = (topicId, updateId) => R.href({ topic: topicId, update: updateId });
   const enc = (v) => (v === null || v === undefined || v === "" ? "-" : v);
   R.figureHref = (topicId, updateId, fig) =>
-    `${R.href({ topic: topicId, update: updateId, k: fig.kind, s: enc(fig.sampleUID), t: enc(fig.temperatureK), d: enc(fig.device), h: enc(fig.harmonic), v: fig.view })}#figures`;
+    `${R.href({ topic: topicId, update: updateId, k: fig.kind, s: enc(fig.sampleUID), t: enc(fig.temperatureK), d: enc(R.devices(fig)), h: enc(fig.harmonic), v: fig.view })}#figures`;
 
   const findUpdate = (ctx, id) => ctx.updates.find((u) => u.id === id);
   R.findClaim = (ctx, ref) => {

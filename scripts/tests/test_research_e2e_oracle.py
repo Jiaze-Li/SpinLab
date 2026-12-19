@@ -22,21 +22,21 @@ def fixture() -> dict:
     return {"samples": samples, "datasets": datasets}
 
 
-def test_every_sample_temperature_harmonic_and_device_has_one_expected_state() -> None:
+def test_every_sample_temperature_and_harmonic_has_one_expected_state() -> None:
     expected = e2e.expected_coverage(fixture(), [1, 2, 3])
-    assert expected[("smp_1", 30.0, 3, "30deg")] == "drawn"
-    assert expected[("smp_2", 70.0, 1, "30deg")] == "missingReference"
-    assert expected[("smp_3", 30.0, 1, "60deg")] == "missingHarmonic"
-    assert expected[("smp_3", 30.0, 3, "60deg")] == "drawn"
-    assert expected[("smp_3", 70.0, 3, "60deg")] == "notComparable"
-    # Samples 1-3: 30deg at 2 temperatures x 3 harmonics each, plus 60deg of Sample 3 at 2 temperatures x 3 harmonics.
-    assert len(expected) == 3 * 6 + 6
+    assert expected[("smp_1", 30.0, 3)] == "drawn"
+    # Sample 2 has one device only at 70 K: nothing to compare, and it is still accounted for.
+    assert all(expected[("smp_2", 70.0, h)] == "notComparable" for h in (1, 2, 3))
+    # The 60° device recorded 3ω only: the 0° and 30° devices are still drawn together at 1ω and 2ω.
+    assert expected[("smp_3", 30.0, 1)] == "drawn" and expected[("smp_3", 30.0, 3)] == "drawn"
+    # One figure per Sample, temperature and harmonic with all devices: 3 Samples x 2 temperatures x 3 harmonics.
+    assert len(expected) == 18
 
 
 def test_reconciliation_names_a_missing_row_a_wrong_state_and_a_figure_that_is_not_there() -> None:
     fx = fixture()
     expected = e2e.expected_coverage(fx, [1])
-    rows = [{"sampleUID": k[0], "temperatureK": k[1], "harmonic": k[2], "device": k[3], "referenceDevice": "0deg", "state": state,
+    rows = [{"sampleUID": k[0], "temperatureK": k[1], "harmonic": k[2], "devices": ["0deg", "30deg"], "state": state,
              "reason": "" if state == "drawn" else "why", "figures": ["fig_a"] if state == "drawn" else []} for k, state in expected.items()]
     update = {"coverage": rows, "figures": [{"id": "fig_a"}]}
     assert e2e.reconcile(fx, [update], [1])["problems"] == []
@@ -51,4 +51,4 @@ def test_a_sample_with_only_the_zero_degree_device_is_accounted_for() -> None:
     fx["samples"].append({"n": 4, "uid": "smp_4", "name": "PN4"})
     fx["datasets"] += [{"n": 4, "device": "0deg", "temperatureK": t} for t in (30.0, 70.0)]
     expected = e2e.expected_coverage(fx, [4])
-    assert expected == {("smp_4", t, h, "0deg"): "notComparable" for t in (30.0, 70.0) for h in (1, 2, 3)}
+    assert expected == {("smp_4", t, h): "notComparable" for t in (30.0, 70.0) for h in (1, 2, 3)}

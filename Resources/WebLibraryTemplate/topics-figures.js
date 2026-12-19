@@ -9,7 +9,7 @@
     ["k", "Plot"], ["s", "Sample"], ["t", "Temperature"], ["h", "Harmonic"], ["d", "Device"], ["v", "View"],
   ];
   const norm = (value) => (value === null || value === undefined ? "" : String(value));
-  const dimsOf = (f) => ({ k: f.kind, s: norm(f.sampleUID), t: norm(f.temperatureK), h: norm(f.harmonic), d: norm(f.device), v: f.view });
+  const dimsOf = (f) => ({ k: f.kind, s: norm(f.sampleUID), t: norm(f.temperatureK), h: norm(f.harmonic), d: norm(R.devices(f)), v: f.view });
   // The pick among figures of one combination: the chosen update's, else the newest.
   const pick = (list, sel) => { const m = list.filter((f) => same(f, sel)); return (sel.u && m.find((f) => f._u === sel.u)) || (sel.u ? undefined : m[0]); };
   const same = (f, sel) => DIMS.every(([key]) => dimsOf(f)[key] === norm(sel[key]));
@@ -49,7 +49,7 @@
         if (key === "s") rows.forEach((r) => values.add(norm(r.sampleUID)));
         if (key === "t") rows.forEach((r) => values.add(norm(r.temperatureK)));
         if (key === "h") rows.forEach((r) => values.add(norm(r.harmonic)));
-        if (key === "d") rows.forEach((r) => values.add(norm(r.device)));
+        if (key === "d") rows.forEach((r) => values.add(norm(R.devices(r))));
         let list = [...values];
         if (key === "v") list = ["raw", "processed", "fit"].filter((v) => values.has(v));
         else if (key === "s") list.sort((a, b) => numeric(sampleName(a).replace(/\D+/g, ""), sampleName(b).replace(/\D+/g, "")));
@@ -100,10 +100,10 @@
     // ---- coverage table ---------------------------------------------------------------------------
     const covFigs = (row) => figs.filter((f) => f._u === row._u && (row.figures || []).includes(f.id));
     const figHref = (f) => (topicMode
-      ? `${R.href({ topic: ctx.topicId, k: f.kind, s: norm(f.sampleUID) || "-", t: norm(f.temperatureK) || "-", d: norm(f.device) || "-", h: norm(f.harmonic) || "-", v: f.view, u: f._u })}#figures`
+      ? `${R.href({ topic: ctx.topicId, k: f.kind, s: norm(f.sampleUID) || "-", t: norm(f.temperatureK) || "-", d: norm(R.devices(f)) || "-", h: norm(f.harmonic) || "-", v: f.view, u: f._u })}#figures`
       : R.figureHref(ctx.topicId, f._u, f));
     const sampleOrder = (uid) => Number(sampleName(uid).replace(/\D+/g, "")) || 0;
-    const rank4 = (r) => [sampleOrder(r.sampleUID), Number(r.temperatureK) || 0, Number(r.harmonic) || 0, norm(r.device)];
+    const rank4 = (r) => [sampleOrder(r.sampleUID), Number(r.temperatureK) || 0, Number(r.harmonic) || 0, norm(R.devices(r))];
     function renderCoverage() {
       const box = host.querySelector("#rs-coverage");
       if (!box) return;
@@ -122,7 +122,7 @@
         const cond = fs[0]?.conditions;
         const also = counts[scope.key(r)] > 1 ? ` <span class="rs-muted">· ${counts[scope.key(r)]} updates</span>` : "";
         return `<tr class="rs-cov-${esc(r.state)}"><td data-label="Sample">${esc(sampleName(r.sampleUID))}${also}</td><td data-label="T">${esc(R.num(r.temperatureK, "K"))}</td>
-          <td data-label="Harmonic">${esc(r.harmonic ?? "?")}ω</td><td data-label="Device">${r.device && r.device === r.referenceDevice ? `${esc(r.device)} alone` : `${esc(r.device ?? "?")} vs ${esc(r.referenceDevice ?? "?")}`}</td>
+          <td data-label="Harmonic">${esc(r.harmonic ?? "?")}ω</td><td data-label="Device">${r.devices && r.devices.length ? esc(R.devices(r)) : r.device && r.device === r.referenceDevice ? `${esc(r.device)} alone` : `${esc(r.device ?? "?")} vs ${esc(r.referenceDevice ?? "?")}`}</td>
           ${topicMode ? `<td data-label="Update">${updLink(r._u)}</td>` : ""}
           <td data-label="Result">${R.chip(r.state === "drawn" ? "supported" : r.state === "fitFailure" || r.state === "notComparable" || r.state === "ambiguous" ? "uncertain" : "conflicting", R.COVERAGE[r.state] || r.state)}${r.reason ? `<div class="rs-reason">${esc(r.reason)}</div>` : ""}${topicMode && cond ? `<div class="rs-reason">${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))}</div>` : ""}</td>
           <td data-label="Figures">${chips || `<span class="rs-muted">none</span>`}</td></tr>`;
@@ -131,7 +131,7 @@
 
     // ---- viewer -----------------------------------------------------------------------------------
     const findFigure = (list, s) => pick(list, s);
-    const sameCombo = (r, s) => norm(r.sampleUID) === s.s && norm(r.temperatureK) === s.t && norm(r.harmonic) === s.h && norm(r.device) === s.d;
+    const sameCombo = (r, s) => norm(r.sampleUID) === s.s && norm(r.temperatureK) === s.t && norm(r.harmonic) === s.h && norm(R.devices(r)) === s.d;
     const entriesOf = (s) => (s.k === "loopOverlay" ? coverage.filter((r) => sameCombo(r, s) && (!s.u || r._u === s.u)) : []);
 
     function axisValues(axis, opts) {
@@ -157,7 +157,7 @@
           : `<p class="rs-error" role="alert">The image path of this figure is not valid.</p>`}
         <figcaption><strong>${esc(figure.caption)}</strong>
           ${topicMode ? `<div class="rs-evidence-line">From update ${updLink(figure._u)}</div>` : ""}
-          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "method ?")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
+          <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "loops only")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
           <div class="rs-evidence-line">Datasets ${(figure.datasets || []).map((d) => {
             const m = R.datasetMark(ctx.status, d);
             return `<span class="rs-dataset${m ? ` rs-dataset-${m.kind}` : ""}">${esc(d.id)} r${esc(d.revision)}${m ? ` · ${esc(m.text)}` : ""}</span>`;

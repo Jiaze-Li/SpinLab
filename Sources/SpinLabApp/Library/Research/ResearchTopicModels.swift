@@ -130,6 +130,8 @@ struct ResearchFigure: Codable, Equatable, Sendable {
     var temperatureK: Double?
     var referenceDevice: String?
     var device: String?
+    /// Every device drawn in a batch figure; nil in a figure of the old form (one device against the 0° device).
+    var devices: [String]?
     var conditions: ResearchFigureConditions?
     var datasets: [ResearchDatasetRef] = []
     var repeats: Int?
@@ -152,6 +154,8 @@ struct ResearchCoverage: Codable, Equatable, Sendable {
     var harmonic: Int?
     var device: String?
     var referenceDevice: String?
+    /// The devices measured at this temperature (a batch row); nil in a row of the old form.
+    var devices: [String]?
     var state: ResearchCoverageState
     var reason: String?
     var figures: [String] = []

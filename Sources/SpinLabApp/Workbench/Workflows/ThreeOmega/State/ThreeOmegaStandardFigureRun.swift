@@ -22,7 +22,9 @@ enum ThreeOmegaStandardFigureRun {
         var reads: [Figures.DatasetRead] = []
     }
 
-    static func load(selection: ThreeOmegaReadOnlyAnalysis.Selection, rootURL: URL, service: LibraryAssetService) throws -> Loaded {
+    static func load(
+        selection: ThreeOmegaReadOnlyAnalysis.Selection, rootURL: URL, service: LibraryAssetService, extractions: Bool = false
+    ) throws -> Loaded {
         let plan = try ThreeOmegaReadOnlyAnalysis.plan(selection: selection, rootURL: rootURL, service: service)
         var loaded = Loaded()
         var samples: [String: C.SampleInfo] = [:]
@@ -36,7 +38,7 @@ enum ThreeOmegaStandardFigureRun {
                 uid: entry.sampleUID, name: entry.sampleDisplayName, batch: entry.batchID, substrate: entry.substrate,
                 webSampleID: service.activeSample(entry.sampleUID, rootURL: rootURL)?.id
             )
-            let read = read(entry, rootURL: rootURL, service: service)
+            let read = read(entry, rootURL: rootURL, service: service, extractions: extractions)
             loaded.inputs.items.append(read.item)
             if let dataset = read.dataset { loaded.reads.append(dataset) }
         }
@@ -54,17 +56,18 @@ enum ThreeOmegaStandardFigureRun {
     }
 
     static func run(
-        selection: ThreeOmegaReadOnlyAnalysis.Selection, views: [Figures.View], rootURL: URL, service: LibraryAssetService,
+        selection: ThreeOmegaReadOnlyAnalysis.Selection, request: Figures.Request, rootURL: URL, service: LibraryAssetService,
         outputFolder: URL
     ) throws -> C.Report {
         let started = Date()
         try prepare(outputFolder)
-        let loaded = try load(selection: selection, rootURL: rootURL, service: service)
+        let loaded = try load(selection: selection, rootURL: rootURL, service: service, extractions: request.needsExtractions)
         let inputs = loaded.inputs
-        let built = Figures.build(samples: loaded.samples, reads: loaded.reads, views: views)
-        var report = C.Report(state: "done", views: views.map(\.rawValue), inputs: inputs, samples: loaded.samples, figures: [], coverage: built.coverage)
+        let built = Figures.build(samples: loaded.samples, reads: loaded.reads, request: request)
+        var report = C.Report(state: "done", views: request.views.map(\.rawValue), inputs: inputs, samples: loaded.samples, figures: [], coverage: built.coverage)
         report.notes = built.notes + ["Harmonics above 3 are not part of the standard set; the window average is never drawn in place of a missing high-field extrapolation."]
         try draw(built.figures, into: outputFolder, report: &report)
+        report.contactSheets = try writeContactSheets(built.figures, request: request, samples: loaded.samples, into: outputFolder)
 
         let unreadable = report.coverage.filter { ["readFailure", "ambiguous"].contains($0.state) }
         if inputs.failed > 0 || !unreadable.isEmpty {
@@ -81,7 +84,7 @@ enum ThreeOmegaStandardFigureRun {
 
     /// One selected Dataset: what the figure set needs of it, and how it counts among the inputs.
     private static func read(
-        _ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService
+        _ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService, extractions: Bool
     ) -> (dataset: Figures.DatasetRead?, item: C.InputItem) {
         var item = C.InputItem(datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID, status: "excluded", reasons: [])
         guard let registration = WorkbenchV2InputRegistry.registration(for: entry), registration.workflowID.lowercased() == "3w" else {
@@ -119,8 +122,9 @@ enum ThreeOmegaStandardFigureRun {
         for n in declared.filter({ $0 >= 2 }) {
             do {
                 let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: n)
-                let result = fitter.process(signals: reading.signals)
-                let sweeps = Figures.sweeps(reading: reading, result: result, revision: entry.revision, fitter: fitter)
+                // The fit runs only when the request asks for an extraction; loops need none.
+                let result = extractions ? fitter.process(signals: reading.signals) : nil
+                let sweeps = Figures.sweeps(reading: reading, revision: entry.revision, extraction: result, fitter: fitter)
                 read.device = reading.signals.device.isEmpty ? nil : reading.signals.device
                 read.temperatureK = reading.signals.temperatureK
                 guard let sweep = sweeps[n] else { continue }
@@ -212,8 +216,9 @@ enum ThreeOmegaStandardFigureRun {
                 options.fixedXMin = spec.fieldRange.lowerBound
                 options.fixedXMax = spec.fieldRange.upperBound
             }
-            let rendered = try WorkbenchRenderPipeline.render(WorkbenchRenderPipeline.Input(payload: spec.payload, baseOptions: options))
-            let image = ThreeOmegaStandardFigurePalettePNG.compress(rendered.imageData)
+            // No title inside the picture (the caption says what it is); the payload keeps its title for an exported picture.
+            let rendered = try WorkbenchRenderPipeline.render(WorkbenchRenderPipeline.Input(payload: spec.payload, baseOptions: options, showTitle: false))
+            let image = rendered.imageData
             let data = try encode(spec.data)
             try image.write(to: folder.appending(path: spec.figure.image, directoryHint: .notDirectory), options: .atomic)
             try data.write(to: folder.appending(path: spec.figure.data, directoryHint: .notDirectory), options: .atomic)
@@ -231,7 +236,7 @@ enum ThreeOmegaStandardFigureRun {
         report.budget = budget
     }
 
-    /// 20 Samples × 3 temperatures × 3 harmonics × 2 devices, every view, plus R_AHE(T) and Hc(T) for each Sample and
+    /// 20 Samples × 3 temperatures × 3 harmonics, every view, plus R_AHE(T) and Hc(T) for each Sample and
     /// harmonic, at the average size this run's figures of each kind had (the loop average stands in for a kind not drawn).
     static func projection(_ budget: C.Budget, views: Int) -> C.Projection {
         func average(_ kinds: [String]) -> Double? {
@@ -243,7 +248,7 @@ enum ThreeOmegaStandardFigureRun {
         let loop = average(["loopOverlay"]) ?? average(["raheVsT", "hcVsT"]) ?? 0
         let curve = average(["raheVsT", "hcVsT"]) ?? loop
         var projection = C.Projection()
-        projection.loopFigures = 20 * 3 * 3 * 2 * views
+        projection.loopFigures = 20 * 3 * 3 * views
         projection.versusTemperatureFigures = 20 * 3 * 2
         projection.images = projection.loopFigures + projection.versusTemperatureFigures
         projection.bytes = Int((Double(projection.loopFigures) * loop + Double(projection.versusTemperatureFigures) * curve).rounded())
@@ -256,9 +261,9 @@ enum ThreeOmegaStandardFigureRun {
         return try encoder.encode(value)
     }
 
-    /// The words of `--views`: some of raw, processed, fit; all three when absent. Nothing else is accepted.
+    /// The words of `--views`: some of raw, processed, fit; processed alone when absent. Nothing else is accepted.
     static func parseViews(_ text: String?) throws -> [Figures.View] {
-        guard let text else { return Figures.View.allCases }
+        guard let text else { return [.processed] }
         let words = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         let views = try words.map { word -> Figures.View in
             guard let view = Figures.View(rawValue: word) else { throw AppError.validation("Unknown view \(word); use raw, processed or fit") }
@@ -268,14 +273,65 @@ enum ThreeOmegaStandardFigureRun {
         return Figures.View.allCases.filter(views.contains)
     }
 
-    /// What the command prints: the state, where the report is, and the counts, not every figure.
+    /// What the command asks for: `--views` (processed loops by default), `--with rahe-hc` for R_AHE(T) and Hc(T), and
+    /// `--offset gap` for loops offset vertically (the default overlays them where they were recorded).
+    static func parseRequest(views: String?, with: String?, offset: String?) throws -> Figures.Request {
+        var request = Figures.Request(views: try parseViews(views))
+        switch with {
+        case nil: break
+        case "rahe-hc": request.versusTemperature = true
+        default: throw AppError.validation("--with takes rahe-hc (R_AHE(T) and Hc(T) by HFE); loops need nothing else")
+        }
+        switch offset {
+        case nil, "none": break
+        case "gap": request.offsetGapFraction = 0.15
+        default: throw AppError.validation("--offset takes none or gap")
+        }
+        return request
+    }
+
+    // MARK: Contact sheet
+
+    /// One picture of the batch: the first view asked for of every loop figure, captioned with Sample, temperature, harmonic and devices.
+    private static func writeContactSheets(
+        _ specs: [Figures.Spec], request: Figures.Request, samples: [C.SampleInfo], into folder: URL
+    ) throws -> [String] {
+        let names = Dictionary(samples.map { ($0.uid, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let view = request.views.first ?? .processed
+        var tiles: [ThreeOmegaContactSheet.Tile] = []
+        for spec in specs where spec.figure.kind == "loopOverlay" && spec.figure.view == view.rawValue {
+            guard let png = try? Data(contentsOf: folder.appending(path: spec.figure.image, directoryHint: .notDirectory)) else { continue }
+            let devices = (spec.figure.devices ?? []).map(Figures.deviceLabel).joined(separator: " ")
+            tiles.append(.init(png: png, caption: "\(names[spec.figure.sampleUID ?? ""] ?? spec.figure.sampleUID) \(spec.figure.harmonic)ω \(Figures.temperatureText(spec.figure.temperatureK ?? 0)) \(devices)"))
+        }
+        var written: [String] = []
+        for (index, page) in ThreeOmegaContactSheet.pages(tiles).enumerated() {
+            let name = index == 0 ? "contact-sheet.png" : "contact-sheet-\(index + 1).png"
+            try page.write(to: folder.appending(path: name, directoryHint: .notDirectory), options: .atomic)
+            written.append(name)
+        }
+        return written
+    }
+
+    /// What the command prints: the state, where the report and contact sheet are, the counts and the reasons grouped by state, not
+    /// every figure or row.
     struct Summary: Codable, Sendable {
+        struct Reason: Codable, Sendable {
+            var state: String
+            var count: Int
+            /// The reason of the first such row, shortened.
+            var example: String
+            var samples: [String]
+        }
+
         var schema = ThreeOmegaStandardFigureContract.schemaName
         var state: String
         var report: String
+        var contactSheets: [String]
         var inputs: C.Inputs
         var figures: Int
         var coverageByState: [String: Int]
+        var notDrawn: [Reason]
         var budget: C.Budget
     }
 
@@ -283,8 +339,21 @@ enum ThreeOmegaStandardFigureRun {
         var states: [String: Int] = [:]
         for row in report.coverage { states[row.state, default: 0] += 1 }
         var inputs = report.inputs
-        inputs.items = inputs.items.filter { $0.status != "analyzed" }
-        return Summary(state: report.state, report: folder.appending(path: reportFileName).path, inputs: inputs, figures: report.figures.count, coverageByState: states, budget: report.budget)
+        inputs.items = Array(inputs.items.filter { $0.status != "analyzed" }.prefix(20))
+        let names = Dictionary(report.samples.map { ($0.uid, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var reasons: [Summary.Reason] = []
+        for state in states.keys.sorted() where state != "drawn" {
+            let rows = report.coverage.filter { $0.state == state }
+            let samples = Array(Set(rows.map { names[$0.sampleUID] ?? $0.sampleUID })).sorted()
+            reasons.append(.init(state: state, count: rows.count, example: String((rows.first?.reason ?? "").prefix(240)), samples: Array(samples.prefix(5))))
+        }
+        var budget = report.budget
+        budget.byKind = [:]
+        return Summary(
+            state: report.state, report: folder.appending(path: reportFileName).path,
+            contactSheets: report.contactSheets.map { folder.appending(path: $0).path }, inputs: inputs, figures: report.figures.count,
+            coverageByState: states, notDrawn: reasons, budget: budget
+        )
     }
 
     static func encodeSummary(_ summary: Summary) throws -> String { String(decoding: try encode(summary), as: UTF8.self) }

@@ -62,8 +62,8 @@ struct ThreeOmegaReadOnlyAnalysisTests {
         return Data((out.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
-    func add(_ e: P2a.Env, device: String, csv: Data, temperature: String = "30") throws -> (source: String, dataset: String) {
-        let resolved = try R.dataset(e, csv: csv, conditions: R.conditions(device: device, temperature: temperature, current: nil))
+    func add(_ e: P2a.Env, device: String, csv: Data, temperature: String = "30", sampleUID: String? = nil) throws -> (source: String, dataset: String) {
+        let resolved = try R.dataset(e, csv: csv, conditions: R.conditions(device: device, temperature: temperature, current: nil), sampleUID: sampleUID)
         return (resolved.identity.sourceID, resolved.identity.datasetID)
     }
 

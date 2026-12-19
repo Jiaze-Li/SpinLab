@@ -1,7 +1,8 @@
 import Foundation
 import SpinLabDomain
 
-/// R_AHE and Hc against temperature for one Sample and harmonic, every device, through `ThreeOmegaSampleComparison`.
+/// R_AHE and Hc against temperature for one Sample and harmonic, every device, through `ThreeOmegaSampleComparison`. Only
+/// drawn when the request asks for it (`Request.versusTemperature`).
 extension ThreeOmegaStandardFigureSet {
 
     static func addVersusTemperature(
@@ -9,7 +10,7 @@ extension ThreeOmegaStandardFigureSet {
     ) {
         for harmonic in standardHarmonics {
             // The 1ω control takes each Dataset once; a device's name must be known to compare it.
-            let sweeps = facts.reads.compactMap { $0.device == nil ? nil : $0.outcome(harmonic).sweep }
+            let sweeps = facts.reads.compactMap { $0.device == nil ? nil : $0.outcome(harmonic).sweep }.filter { $0.extraction != nil }
             guard !sweeps.isEmpty else { continue }
             let quantities: [ThreeOmegaSampleComparison.Quantity] = harmonic == 1 ? [.rahe1omega, .hc1omega] : [.rahe3omega, .hcNomega]
             for quantity in quantities {
@@ -24,11 +25,11 @@ extension ThreeOmegaStandardFigureSet {
         _ quantity: ThreeOmegaSampleComparison.Quantity, harmonic: Int, sweeps: [Sweep], facts: SampleFacts,
         settings: ThreeOmegaSampleComparison.Settings
     ) -> Spec? {
-        let results = sweeps.map(\.result)
+        let results = sweeps.compactMap { $0.extraction?.result }
         let comparison = ThreeOmegaPlotComputation.comparison(quantity, sweeps: results, method: .highField, settings: settings)
         guard !comparison.deviceSeries.isEmpty else { return nil }
         let isHc = quantity.isCoerciveField
-        let byRef = Dictionary(sweeps.map { ($0.result.stableSourceRef, $0) }, uniquingKeysWith: { a, _ in a })
+        let byRef = Dictionary(sweeps.compactMap { s in s.extraction.map { ($0.result.stableSourceRef, s) } }, uniquingKeysWith: { a, _ in a })
         let allValues = comparison.deviceSeries.flatMap { $0.points.map(\.value) }
         let hcUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(values: allValues, sourceUnit: .tesla).symbol
         let yQuantity: WorkbenchPhysicalQuantity = isHc ? .coerciveField : (harmonic == 1 ? .rahe1omega : .rahe3omega)
@@ -79,7 +80,7 @@ extension ThreeOmegaStandardFigureSet {
             "\(deviceLabel($0.device)) at \(temperatureText($0.temperatureK)): R_AHE(\(harmonic)ω) by HFE does not exist (too few high-field points); the window average is not used in its place"
         }
         if isHc {
-            absent += sweeps.filter { (harmonic == 1 ? $0.result.hc1omega : $0.result.hc3omega) == nil }.map {
+            absent += sweeps.filter { (harmonic == 1 ? $0.extraction?.result.hc1omega : $0.extraction?.result.hc3omega) == nil }.map {
                 "\(deviceLabel($0.device)) at \(temperatureText($0.temperatureK)): Hc(\(harmonic)ω) does not exist (no single midpoint crossing in each field direction)"
             }
         }
