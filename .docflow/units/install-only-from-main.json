@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:15:53.251Z",
+  "updatedAt": "2026-12-19T03:52:55.648Z",
   "task": {
     "id": "install-only-from-main",
     "branch": "install-only-from-main",
@@ -8,15 +8,26 @@
     "task": "Development branch: install-only-from-main",
     "started": "2026-12-19T11:15:32+08:00",
     "status": "In progress",
-    "current": "Plan: development branches build in isolation; install only from main (#566)",
+    "current": "Install into /Applications only from a clean main checkout; branches build isolated (#566)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T11:17:52+08:00",
+        "text": "Plan: development branches build in isolation; install only from main (#566)"
+      }
+    ],
     "commits": [
       {
         "sha": "356624632bce8f06b6a9d5bd5dc36f88df65d012",
         "branch": "install-only-from-main",
         "timestamp": "2026-12-19T11:15:32+08:00",
         "message": "Plan: development branches build in isolation; install only from main (#566)"
+      },
+      {
+        "sha": "fc4e20156d40ac96be1911123c27292a3948333c",
+        "branch": "install-only-from-main",
+        "timestamp": "2026-12-19T11:17:52+08:00",
+        "message": "Install into /Applications only from a clean main checkout; branches build isolated (#566)"
       }
     ],
     "pr": {
