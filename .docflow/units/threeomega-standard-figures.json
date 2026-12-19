@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:56:37.863Z",
+  "updatedAt": "2026-12-19T03:56:40.716Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
@@ -19,7 +19,14 @@
         "message": "Plan: draw the full standard 3ω figure set with its coverage (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 669,
+      "state": "open",
+      "title": "3ω: full standard figure set with coverage for every Sample (#666, #513)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/669",
+      "merged": false,
+      "updatedAt": "2026-12-19T03:56:26Z"
+    },
     "completed": null,
     "outcome": null
   }
