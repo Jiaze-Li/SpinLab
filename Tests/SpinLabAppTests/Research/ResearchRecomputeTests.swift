@@ -121,8 +121,18 @@ struct ResearchRecomputeTests {
         #expect(states["dst_gone"]?.state == "missing" && states["dst_gone"]?.currentRevision == nil)
         #expect(report.changes.first { $0.location == "evidence e1" }?.basis == "revisedDataset")
         #expect(!report.changes.contains { $0.location == "evidence e2" })
-        #expect(report.notCompared.contains { $0.contains("dst_gone") })
+        #expect(report.notCompared.contains { $0.contains("dst_gone") && $0.hasPrefix("Dataset") })
+        #expect(report.notCompared.contains { $0 == "Evidence e2: not compared, its Dataset dst_gone is gone." })
         #expect(report.state == "changed")
+    }
+
+    @Test("A gone Dataset alone makes the report partial, never unchanged")
+    func missingAloneIsPartial() throws {
+        let s = try Self.saved(); defer { s.cleanup() }
+        try Self.tamper(s) { update in update.evidence[1].datasets = [.init(id: "dst_gone", revision: 1)] }
+        let report = try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        #expect(report.state == "partial" && report.changes.isEmpty, "\(report.changes)")
+        #expect(report.notCompared.contains { $0 == "Evidence e2: not compared, its Dataset dst_gone is gone." })
     }
 
     @Test("Evidence SpinLab cannot recompute is listed under notCompared with the reason")

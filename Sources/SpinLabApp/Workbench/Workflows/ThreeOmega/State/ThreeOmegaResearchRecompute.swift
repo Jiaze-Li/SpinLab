@@ -93,6 +93,10 @@ enum ThreeOmegaResearchRecompute {
             report.notCompared.append("Dataset \(state.id) is gone from this Library (or its Sample is in the Trash); its numbers are not compared.")
         }
         func basis(_ ids: [String]) -> String { ids.contains { states[$0]?.state == "revised" } ? "revisedDataset" : "sameRevision" }
+        func gone(_ ids: [String]) -> String? {
+            let missing = ids.filter { states[$0]?.state == "missing" }
+            return missing.isEmpty ? nil : missing.joined(separator: ", ")
+        }
 
         var rebuilt = Figures.Output()
         if !readable.isEmpty {
@@ -106,7 +110,10 @@ enum ThreeOmegaResearchRecompute {
         // Figures: matched by what they show, so a revised Dataset (a new figure ID) still finds its figure.
         for figure in update.figures {
             let ids = figure.datasets.map(\.id)
-            if ids.contains(where: { states[$0]?.state == "missing" }) { continue }
+            if let missing = gone(ids) {
+                report.notCompared.append("Figure \(figure.id): not compared, its Dataset \(missing) is gone.")
+                continue
+            }
             guard let spec = rebuilt.figures.first(where: { $0.figure.id == figure.id }) ?? rebuilt.figures.first(where: { matches($0.figure, figure) }) else {
                 report.notCompared.append("Figure \(figure.id) (\(figure.kind.rawValue), \(figure.view.rawValue)) is not drawn from these Datasets any more.")
                 continue
@@ -126,9 +133,8 @@ enum ThreeOmegaResearchRecompute {
         for row in update.coverage {
             let rowDatasets = update.figures.filter { row.figures.contains($0.id) }.flatMap(\.datasets).map(\.id)
             guard let now = rebuilt.coverage.first(where: { same($0, row) }) else {
-                if !rowDatasets.contains(where: { states[$0]?.state == "missing" }) {
-                    report.notCompared.append("Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"), \(row.device ?? "?"): no row any more.")
-                }
+                let what = "Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"), \(row.device ?? "?")"
+                report.notCompared.append(gone(rowDatasets).map { "\(what): not compared, its Dataset \($0) is gone." } ?? "\(what): no row any more.")
                 continue
             }
             report.checked.coverageRows += 1
@@ -145,7 +151,10 @@ enum ThreeOmegaResearchRecompute {
         for evidence in update.evidence {
             guard let value = evidence.value else { continue }
             let ids = evidence.datasets.map(\.id)
-            if ids.contains(where: { states[$0]?.state == "missing" }) { continue }
+            if let missing = gone(ids) {
+                report.notCompared.append("Evidence \(evidence.id): not compared, its Dataset \(missing) is gone.")
+                continue
+            }
             guard let quantity = evidence.quantity, ["R_AHE", "Hc"].contains(quantity), let harmonic = evidence.harmonic else {
                 report.notCompared.append("Evidence \(evidence.id): \(evidence.quantity ?? "no quantity") is not a number SpinLab recomputes (R_AHE or Hc of one harmonic).")
                 continue
