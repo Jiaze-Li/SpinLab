@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:56:40.716Z",
+  "updatedAt": "2026-12-19T04:40:10.777Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
@@ -8,15 +8,26 @@
     "task": "Development branch: threeomega-standard-figures",
     "started": "2026-12-19T11:56:23+08:00",
     "status": "In progress",
-    "current": "Plan: draw the full standard 3ω figure set with its coverage (#666)",
+    "current": "Draw the full standard 3ω figure set and its coverage for every Sample",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T12:37:14+08:00",
+        "text": "Plan: draw the full standard 3ω figure set with its coverage (#666)"
+      }
+    ],
     "commits": [
       {
         "sha": "75ce515ce12bbf1220a06c8ed167e75cc06b6d16",
         "branch": "threeomega-standard-figures",
         "timestamp": "2026-12-19T11:56:23+08:00",
         "message": "Plan: draw the full standard 3ω figure set with its coverage (#666)"
+      },
+      {
+        "sha": "abd386e1983253b1ce3cc3925f0c3dc4d58c27c3",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T12:37:14+08:00",
+        "message": "Draw the full standard 3ω figure set and its coverage for every Sample"
       }
     ],
     "pr": {
