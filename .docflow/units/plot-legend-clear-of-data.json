@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T04:48:32.575Z",
+  "task": {
+    "id": "plot-legend-clear-of-data",
+    "branch": "plot-legend-clear-of-data",
+    "title": "plot-legend-clear-of-data",
+    "task": "Development branch: plot-legend-clear-of-data",
+    "started": "2026-12-19T12:48:17+08:00",
+    "status": "In progress",
+    "current": "Plan: keep the default Plot legend clear of the data (#663)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c22130ecb57b85ad2090ccbd643b3b7e184d0d10",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T12:48:17+08:00",
+        "message": "Plan: keep the default Plot legend clear of the data (#663)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
