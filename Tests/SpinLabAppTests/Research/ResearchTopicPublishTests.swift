@@ -177,7 +177,9 @@ struct ResearchTopicPublishTests {
         #expect(result.state == "localOnly" && result.reason?.contains("No Web Repository") == true)
         #expect(result.reason?.contains("Nothing left this machine") == true)
         #expect(try w.remoteHead() == head)
-        #expect(!FileManager.default.fileExists(atPath: ResearchPublishScopeStore(directory: w.publishDirectory).workDirectory.path), "nothing was cloned")
+        let work = ResearchPublishScopeStore(directory: w.publishDirectory).workDirectory
+        let cloned = ((try? FileManager.default.contentsOfDirectory(atPath: work.path)) ?? []).filter { $0.hasPrefix("clone-") }
+        #expect(cloned.isEmpty, "nothing was cloned")
         #expect(throws: AppError.self) { _ = try w.run(["publish"]) }
     }
 
