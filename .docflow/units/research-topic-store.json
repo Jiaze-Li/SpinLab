@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:56:57.835Z",
+  "updatedAt": "2026-12-19T04:20:13.336Z",
   "task": {
     "id": "research-topic-store",
     "branch": "research-topic-store",
@@ -8,15 +8,26 @@
     "task": "Development branch: research-topic-store",
     "started": "2026-12-19T11:56:19+08:00",
     "status": "In progress",
-    "current": "Plan: save research topics and their updates in the Library (#666)",
+    "current": "Save research topics and their immutable updates in the V2 Library (#666)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T12:19:09+08:00",
+        "text": "Plan: save research topics and their updates in the Library (#666)"
+      }
+    ],
     "commits": [
       {
         "sha": "b440de36fde91b55aba532a16f5fa0ff8486d2de",
         "branch": "research-topic-store",
         "timestamp": "2026-12-19T11:56:19+08:00",
         "message": "Plan: save research topics and their updates in the Library (#666)"
+      },
+      {
+        "sha": "3d47174cfe0c648364f09e36d75029e7cd640f48",
+        "branch": "research-topic-store",
+        "timestamp": "2026-12-19T12:19:09+08:00",
+        "message": "Save research topics and their immutable updates in the V2 Library (#666)"
       }
     ],
     "pr": {
