@@ -172,6 +172,13 @@ try {
     await open(`?topic=${A}&k=loopOverlay&s=smp_pn05&t=60&h=1&d=30deg&v=processed`);
     assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
     assert.match(await text('#rs-viewer'), /PN3 and PN5 measured again: Read failed[\s\S]*truncated/);
+    // The failed update is reachable from the Update control, which then explains the failure.
+    assert.equal(await run(`document.querySelector('[data-dim="u"]').options.length`), 3, 'newest + the two updates that have this combination');
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = 'upd_r2_remeasure'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.equal(await run(`document.querySelectorAll('#rs-viewer img').length`), 0);
+    assert.match(await text('#rs-viewer'), /Read failed[\s\S]*truncated/);
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
     await open(`?topic=${A}&k=loopOverlay&s=smp_pn03&t=30&h=3&d=30deg&v=processed&u=upd_r2_remeasure`);
     assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_r2_remeasure/);
     assert.equal(await run(`document.querySelector('[data-dim="u"]').options.length`), 3, 'newest + two updates that drew it');

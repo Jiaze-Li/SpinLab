@@ -187,9 +187,11 @@
       }).join("");
       // Which updates drew this combination: newest is the default, earlier ones stay one choice away.
       const drawnIn = updatesWith(figs.filter((f) => same(f, sel)));
-      if (sel.u && !drawnIn.includes(sel.u) && entriesOf({ ...sel, u: "" }).every((r) => r._u !== sel.u)) sel.u = "";
-      const updateControl = topicMode && (drawnIn.length > 1 || sel.u)
-        ? `<label class="rs-ctl"><span>Update</span><select data-dim="u"><option value=""${sel.u ? "" : " selected"}>Newest (${esc(updTitle(drawnIn[0] ?? ""))})</option>${scope.readable.filter((u) => drawnIn.includes(u.id) || u.id === sel.u).map((u) => `<option value="${esc(u.id)}"${u.id === sel.u ? " selected" : ""}>${esc(u.data.title)}</option>`).join("")}</select></label>` : "";
+      // Updates that have this combination at all (drawn, failed or missing): each one stays reachable.
+      const reach = [...new Set([...drawnIn, ...entriesOf({ ...sel, u: "" }).map((r) => r._u)])];
+      if (sel.u && !reach.includes(sel.u)) sel.u = "";
+      const updateControl = topicMode && (reach.length > 1 || sel.u)
+        ? `<label class="rs-ctl"><span>Update</span><select data-dim="u"><option value=""${sel.u ? "" : " selected"}>Newest with a figure (${esc(updTitle(drawnIn[0] ?? reach[0] ?? ""))})</option>${scope.readable.filter((u) => reach.includes(u.id)).map((u) => `<option value="${esc(u.id)}"${u.id === sel.u ? " selected" : ""}>${esc(u.data.title)}${drawnIn.includes(u.id) ? "" : " (no figure)"}</option>`).join("")}</select></label>` : "";
       const axes = ["temperature", "sample", "update"].filter((a) => axisValues(a, opts).length >= 2);
       if (sel.cmp && !axes.includes(sel.cmp)) sel.cmp = "";
       let compare = "";
