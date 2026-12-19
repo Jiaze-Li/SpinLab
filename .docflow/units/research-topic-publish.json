@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T07:06:50.540Z",
+  "task": {
+    "id": "research-topic-publish",
+    "branch": "research-topic-publish",
+    "title": "research-topic-publish",
+    "task": "Development branch: research-topic-publish",
+    "started": "2026-12-19T15:06:34+08:00",
+    "status": "In progress",
+    "current": "Plan: publish research topics on their own to an authorized site (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "599d2955b01f5abbffd8354c68c802e4ed4ff2ba",
+        "branch": "research-topic-publish",
+        "timestamp": "2026-12-19T15:06:34+08:00",
+        "message": "Plan: publish research topics on their own to an authorized site (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
