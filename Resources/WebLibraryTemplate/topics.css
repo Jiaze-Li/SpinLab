@@ -61,6 +61,7 @@
 .rs-claim-withdrawn { border-left-color: var(--muted); }
 .rs-claim-top { display: flex; flex-wrap: wrap; gap: 6px; }
 .rs-claim-text { font-size: 15.5px; font-weight: 600; margin: 6px 0; overflow-wrap: anywhere; }
+.rs-revised { display: block; margin: 4px 0; }
 .rs-against, .rs-scope { margin: 4px 0; }
 .rs-details { margin: 8px 0 2px; }
 .rs-details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }

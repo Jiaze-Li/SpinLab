@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { loadavg, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const input = JSON.parse(readFileSync(resolve(process.argv[2] ?? ''), 'utf8'));
@@ -28,9 +28,13 @@ const pending = new Map();
 const requested = [];
 const transferred = new Map();
 let nextId = 1;
+let chromeEnded = null;
+chrome.on('exit', (code, signal) => { chromeEnded = `Chrome exited (code ${code}, signal ${signal})`; });
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   const id = nextId++;
-  pending.set(id, { done, fail });
+  // A command that is never answered (the page or the browser is gone) fails with the reason, never hangs.
+  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in 60 s; ${chromeEnded ?? 'Chrome is still running'}; load average ${loadavg().map((x) => x.toFixed(1)).join('/')}`)); }, 60000);
+  pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
 async function until(fn, what, ms = 30000) {
@@ -82,8 +86,23 @@ try {
     const open = async (query, label) => {
       const mark = requested.length;
       const started = Date.now();
+      const ready = () => until(async () => { const s = await run(`document.getElementById('topics-root')?.dataset.state`); return s && s !== 'loading'; }, `page ${query}`, 20000);
       await send('Page.navigate', { url: `${base}/topics.html${query}` }, sessionId);
-      await until(async () => { const s = await run(`document.getElementById('topics-root')?.dataset.state`); return s && s !== 'loading'; }, `page ${query}`);
+      try {
+        await ready();
+      } catch (error) {
+        // Say where it stuck, so a timeout is a diagnosis and not just a number: whether the page script ran, whether the
+        // browser's IndexedDB (which the page opens first) answers, and the machine's load. One reload is allowed and is
+        // recorded in the report as a stall, never hidden; a second stall fails.
+        const where = await run(`(async () => ({ readyState: document.readyState, state: document.getElementById('topics-root')?.dataset.state ?? null,
+          indexedDB: await new Promise((r) => { const q = indexedDB.open('spinlab-mobile-v1'); q.onsuccess = () => r('opened'); q.onerror = () => r('error'); q.onblocked = () => r('blocked'); setTimeout(() => r('no answer in 5 s'), 5000); }) }))()`).catch((e) => String(e));
+        const stall = { page: query, where, lastRequests: requested.slice(-3), loadAverage: loadavg().map((x) => Number(x.toFixed(1))) };
+        (report.stalls ??= []).push(stall);
+        console.log(`STALL ${JSON.stringify(stall)}`);
+        if (report.stalls.length > 1) throw new Error(`${error.message}; ${JSON.stringify(stall)}`);
+        await send('Page.navigate', { url: `${base}/topics.html${query}` }, sessionId);
+        await ready();
+      }
       await sleep(300);
       timings[label] = { ms: Date.now() - started, imagesRequested: requested.slice(mark).filter((u) => /\.png(\?|$)/.test(u)).length, requests: requested.length - mark };
     };
@@ -123,8 +142,17 @@ try {
     assert.ok(home.answerTop < home.figTop, 'the answer comes before the figures');
     assert.match(home.synth, /Sample 15 disagrees with the rest/, 'the counterexample is in the answer');
     assert.match(home.synth, /Samples 18–20 cannot be compared/, 'the condition mismatch is reported, not compared');
+    assert.match(home.synth, /Sample 15 is the exception/, 'the known claim carries its limit');
+    assert.doesNotMatch(home.synth.split('What is uncertain')[0], /device is positive at 30 K and 2 mA\.\s*$/m, 'an unqualified revised claim does not stand as known');
     await quality('topic home');
     await shot('02-topic-home-answer');
+    // The claim of week 1 that week 2 revised is marked on its own page and links to the revising claim.
+    await open(`?topic=${T1}&update=${input.week1}`, 'week1-revised-mark');
+    const mark = await run(`({ text: document.querySelector('#claim-c1 .rs-revised')?.innerText ?? '', href: document.querySelector('#claim-c1 .rs-revised a')?.getAttribute('href') ?? '' })`);
+    assert.match(mark.text, /Revised later/);
+    assert.match(mark.href, new RegExp(`update=${input.week2}#claim-c1`));
+    await shot('02b-week1-revised-mark');
+    await open(`?topic=${T1}`, 'topic-home');
 
     // 3. coverage of Samples 1-20
     const union = await run(`(() => {

@@ -53,9 +53,15 @@ struct ResearchEndToEndFixtureTests {
             let fields = long ? R.fieldsOe(steps: 1000) : nil
             let currentMA = n >= 18 ? 5.0 : 2.0
             let scale = (n == 15 ? -1.0 : 1.0) * (temperature > 50 ? 0.8 : 1.0)
+            // The 0° device is a different film orientation: a larger loop, a lower and unequal switching field and some
+            // ripple, so that the two curves can be told apart in a figure. The 30° loops keep the hand-computed shape.
+            let reference = device == "0deg"
+            let shape = (scale: reference ? scale * 1.5 : scale, hc: reference ? 1200.0 : 2000.0, down: reference ? 1.3 : 1.0, noise: reference ? 0.015 : 0.0)
             let csv = harmonics3Only
-                ? T.csv(harmonics: ["3", "3", "3"], instruments: ["10"], salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields, scale: scale)
-                : T.csv(salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields, scale: scale)
+                ? T.csv(harmonics: ["3", "3", "3"], instruments: ["10"], salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields,
+                        scale: shape.scale, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
+                : T.csv(salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields,
+                        scale: shape.scale, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
             let name = "PPMS_20261029_\(100000 + fixture.datasets.count).csv"
             let file = try WP1SourceIngestTests.writeFile(csv, name: name)
             let source = try e.service.ingestSource(

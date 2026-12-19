@@ -200,6 +200,16 @@ try {
     await run(`document.querySelector('#now-h').scrollIntoView()`);
     await shot('2b-topic-answer');
 
+    // A claim that a later update revises or overturns is marked wherever it is shown, with a link to the revising claim.
+    await open(`?topic=${A}&update=upd_a1_first_ten`);
+    const revised = await run(`({ c1: !!document.querySelector('#claim-c1 .rs-revised'), c2: document.querySelector('#claim-c2 .rs-revised')?.innerText ?? '',
+      c3: document.querySelector('#claim-c3 .rs-revised a')?.getAttribute('href') ?? '' })`);
+    assert.equal(revised.c1, false, 'a claim nothing revises is not marked');
+    assert.match(revised.c2, /Revised later[\s\S]*revised by/);
+    assert.match(revised.c3, /update=upd_a2_next_ten#claim-c3/, 'the mark links to the overturning claim');
+    await open(`?topic=${A}`);
+    await shot('2c-revised-mark');
+
     // 3. update 2: counterexample, change against the earlier claim, revised and missing Datasets
     await open(`?topic=${A}&update=upd_a2_next_ten`);
     const upd = await run(`({ claims: document.querySelectorAll('.rs-claim').length, against: [...document.querySelectorAll('.rs-against')].map((x) => x.innerText),

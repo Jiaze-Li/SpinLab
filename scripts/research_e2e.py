@@ -305,14 +305,16 @@ class Agent:
         return self.draft(
             {"id": topic_id}, "newMeasurement", "Week 2: Samples 11–20",
             "Six more Samples agree; Sample 15 has the opposite sign; Samples 18–20 were measured at 5 mA, not 2 mA, so they are reported and not compared.",
-            [{"id": "c1", "text": "Samples 11–14, 16 and 17 also give a positive 3ω R_AHE at 30 K and 2 mA.", "state": "supported", "change": "supports",
-              "against": [earlier], "scope": "30 K, 2 mA", "evidence": [f"e{n}" for n in agree]},
+            [{"id": "c1", "text": "The 3ω R_AHE of the 30° device is positive at 30 K and 2 mA in Samples 1–14, 16 and 17; Sample 15 is the exception.",
+              "state": "supported", "change": "revises", "against": [earlier], "scope": "30 K, 2 mA, Samples 11–14, 16 and 17 measured this week",
+              "limits": ["Sample 15 has the opposite sign and is not covered", "Samples 18–20 were measured at 5 mA and are not covered"],
+              "evidence": [f"e{n}" for n in agree]},
              {"id": "c2", "text": "Sample 15 has a negative 3ω R_AHE under the same conditions, against week 1.", "state": "conflicting",
               "change": "revises", "against": [earlier], "scope": "30 K, 2 mA", "limits": ["one Sample"], "counterEvidence": ["e15"], "evidence": ["e15"]},
              {"id": "c3", "text": "Samples 18–20 cannot be compared with the rest: they were measured at 5 mA.", "state": "uncertain", "change": "new",
               "limits": ["a different excitation current"], "evidence": ["e18", "e19", "e20"]}],
-            {"known": [earlier, {"claimID": "c1"}], "uncertain": [{"claimID": "c3"}],
-             "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"claimID": "c2"}, earlier]}],
+            {"known": [{"claimID": "c1"}], "uncertain": [{"claimID": "c3"}],
+             "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"claimID": "c2"}, {"claimID": "c1"}]}],
              "next": ["Repeat Sample 15.", "Measure Samples 18–20 at 2 mA."]}, ev)
 
     def second_topic(self) -> dict:
@@ -328,15 +330,14 @@ class Agent:
 
     def judgement_only(self, topic_id: str, previous: str, latest: str) -> dict:
         """The topic home shows the latest update's synthesis, so a later update carries the standing synthesis forward."""
-        week1_c1 = {"updateID": previous, "claimID": "c1"}
         return self.draft(
             {"id": topic_id}, "correction", "Judgement: Sample 9 cannot yet be decided",
             "Without a 0° device of Sample 9 at 70 K the 70 K comparison for that Sample stays open; nothing new was measured.",
             [{"id": "c1", "text": "The 70 K comparison of Sample 9 stays undecided until its 0° device is measured at 70 K.", "state": "uncertain",
               "change": "supports", "against": [{"updateID": previous, "claimID": "c2"}], "limits": ["no new data in this update"]}],
-            {"known": [week1_c1, {"updateID": latest, "claimID": "c1"}],
+            {"known": [{"updateID": latest, "claimID": "c1"}],
              "uncertain": [{"claimID": "c1"}, {"updateID": latest, "claimID": "c3"}],
-             "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"updateID": latest, "claimID": "c2"}, week1_c1]}],
+             "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"updateID": latest, "claimID": "c2"}, {"updateID": latest, "claimID": "c1"}]}],
              "next": ["Repeat Sample 15.", "Measure Samples 18–20 at 2 mA.", "Measure the 0° device of Sample 9 at 70 K."]}, [])
 
 
