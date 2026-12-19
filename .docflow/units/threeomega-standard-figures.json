@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:57:08.263Z",
+  "updatedAt": "2026-12-19T07:30:47.594Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
@@ -8,7 +8,7 @@
     "task": "Development branch: threeomega-standard-figures",
     "started": "2026-12-19T11:56:23+08:00",
     "status": "In progress",
-    "current": "Name the Hc quantity for the analysed harmonic and write the figure set as palette PNGs",
+    "current": "Standard 3ω figures: distinct tick labels (#521), repeats as points and told apart",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-19T12:52:36+08:00",
         "text": "Test that Hc(2ω) comes from the 2ω loop and not the 3ω one"
+      },
+      {
+        "at": "2026-12-19T15:05:31+08:00",
+        "text": "Name the Hc quantity for the analysed harmonic and write the figure set as palette PNGs"
+      },
+      {
+        "at": "2026-12-19T15:18:49+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into threeomega-standard-figures"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "threeomega-standard-figures",
         "timestamp": "2026-12-19T12:52:36+08:00",
         "message": "Name the Hc quantity for the analysed harmonic and write the figure set as palette PNGs"
+      },
+      {
+        "sha": "596e4d8d2779b454650a61408cdea62a5ad14cd0",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T15:05:31+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into threeomega-standard-figures"
+      },
+      {
+        "sha": "083b743bf030ba6a8a532a4fcab55f3d67a1ceff",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T15:18:49+08:00",
+        "message": "Standard 3ω figures: distinct tick labels (#521), repeats as points and told apart"
       }
     ],
     "pr": {
