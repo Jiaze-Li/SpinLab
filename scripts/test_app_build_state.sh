@@ -31,6 +31,7 @@ git checkout -q -b main 2>/dev/null
 mkdir -p Sources/SpinLabCore Sources/SpinLabApp/config Resources/WebLibraryTemplate \
   scripts/tests scripts/web_library_export docs Tests
 cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions}.sh scripts/
+mkdir -p scripts/gui_validation && cp "$ROOT"/scripts/gui_validation/build_test_bundle.sh scripts/gui_validation/
 setv() { printf 'package enum AppVersion {\n    package static let library = "v%s"\n}\n' "$1" > Sources/SpinLabCore/AppVersion.swift; }
 setv 6.1.0
 echo 'package' > Package.swift
@@ -229,5 +230,73 @@ guard "older installed state is still refused" refuse "older state"
 
 rm "$plist"
 guard "remains of a failed build can be replaced" allow
+
+# Only a clean, up-to-date main checkout installs into the real app path (#566). The gate path
+# stands for /Applications/SpinLab.app; here it is a temp path, never the real one.
+export SPINLAB_INSTALL_GATE_PATH="$SPINLAB_APP_BUNDLE_PATH"
+export SPINLAB_ISOLATED_BUILD_DIR="$TMP/isolated"
+rm -rf "$SPINLAB_APP_BUNDLE_PATH" "$SPINLAB_ISOLATED_BUILD_DIR"
+git checkout -q -f main; git clean -fdq; git fetch -q origin; git reset -q --hard origin/main
+iso="$SPINLAB_ISOLATED_BUILD_DIR/SpinLabGUITest.app"
+not_installed() { # <name>: the build exited 0, made the isolated bundle and left the install path alone
+  if build && [[ -f "$iso/Contents/Info.plist" && ! -e "$SPINLAB_APP_BUNDLE_PATH" ]] && grep -q "isolated" "$TMP/build.log"; then ok "$1"; else bad "$1" "$(cat "$TMP/build.log")"; fi
+  rm -rf "$SPINLAB_ISOLATED_BUILD_DIR"
+}
+
+refused() { # <name> <reason>: a build meant as an install exits non-zero with the reason and installs nothing
+  if ! build && [[ ! -e "$SPINLAB_APP_BUNDLE_PATH" ]] && grep -q "Install refused: .*$2" "$TMP/build.log"; then ok "$1"; else bad "$1" "$(cat "$TMP/build.log")"; fi
+}
+
+git checkout -q -b gate-branch
+echo 'let g = 1' > Sources/SpinLabApp/G.swift; save g
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug (isolated build only"* ]] \
+  && ok "closeout on a branch asks for the isolated build" || bad "closeout on a branch asks for the isolated build" "$out"
+not_installed "committed branch builds isolated and installs nothing"
+echo 'let g = 2' > Sources/SpinLabApp/G.swift
+not_installed "dirty branch builds isolated and installs nothing"
+git checkout -q -f main; git clean -fdq
+echo 'let g = 3' > Sources/SpinLabApp/G3.swift
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"clean, up-to-date main: the build inputs differ from main"* && "$out" != *"isolated build only"* ]] \
+  && ok "dirty main hint says the install needs a clean up-to-date main" || bad "dirty main hint says the install needs a clean up-to-date main" "$out"
+refused "main with uncommitted inputs is refused with a non-zero exit" "the build inputs differ"
+rm Sources/SpinLabApp/G3.swift
+git reset -q --hard HEAD~1
+refused "main behind origin/main is refused with a non-zero exit" "main is not up to date"
+git reset -q --hard origin/main
+git checkout -q --detach
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"clean, up-to-date main: not on the main branch"* && "$out" != *"isolated build only"* ]] \
+  && ok "detached HEAD hint says the install needs a clean up-to-date main" || bad "detached HEAD hint says the install needs a clean up-to-date main" "$out"
+refused "detached HEAD is refused with a non-zero exit" "not on the main branch"
+git checkout -q main
+
+# The same branch, with an installed app that must stay untouched.
+git checkout -q gate-branch
+mkdir -p "$SPINLAB_APP_BUNDLE_PATH/Contents"; echo marker > "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist"
+build && [[ "$(cat "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist")" == marker ]] \
+  && ok "a branch build leaves the installed app untouched" || bad "a branch build leaves the installed app untouched" "$(cat "$TMP/build.log")"
+rm -rf "$SPINLAB_APP_BUNDLE_PATH" "$SPINLAB_ISOLATED_BUILD_DIR"
+
+# Clean main installs normally, with no override, also over an earlier main build.
+git checkout -q -f main
+build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
+  && ok "clean main installs without SPINLAB_FORCE_INSTALL" || bad "clean main installs without SPINLAB_FORCE_INSTALL" "$(cat "$TMP/build.log")"
+echo 'let n = 1' > Sources/SpinLabApp/N.swift; save n; git push -q origin main; git fetch -q origin
+out="$(scripts/check_required_actions.sh 2>&1)"
+[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug"* && "$out" != *"isolated build only"* ]] \
+  && ok "closeout on clean main still asks for the install" || bad "closeout on clean main still asks for the install" "$out"
+build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
+  && ok "clean main installs over an earlier main build" || bad "clean main installs over an earlier main build" "$(cat "$TMP/build.log")"
+# Protection 1 still holds on main: an older main must not replace a newer main build.
+git checkout -q --detach HEAD~1
+out="$(scripts/app_build_state.sh guard-install "$SPINLAB_APP_BUNDLE_PATH" 2>&1)" \
+  && bad "older state is still refused" "$out" || ok "older state is still refused"
+git checkout -q main
+# The explicit override still reaches the install path from a branch.
+git checkout -q gate-branch
+SPINLAB_FORCE_INSTALL=1 build && ok "SPINLAB_FORCE_INSTALL=1 still installs from a branch" || bad "SPINLAB_FORCE_INSTALL=1 still installs from a branch" "$(cat "$TMP/build.log")"
+unset SPINLAB_INSTALL_GATE_PATH SPINLAB_ISOLATED_BUILD_DIR
 
 exit "$fail"
