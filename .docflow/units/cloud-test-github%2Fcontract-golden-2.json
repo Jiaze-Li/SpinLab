@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T08:05:03.056Z",
+  "task": {
+    "id": "cloud-test-github/contract-golden-2",
+    "branch": "cloud-test-github/contract-golden-2",
+    "title": "cloud-test-github/contract-golden-2",
+    "task": "Development branch: cloud-test-github/contract-golden-2",
+    "started": "2026-12-19T07:58:29Z",
+    "status": "In progress",
+    "current": "cloud test: golden",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-19T08:04:40Z",
+        "text": "Golden test: hand a new golden over in the issue message"
+      },
+      {
+        "at": "2026-12-19T08:04:46Z",
+        "text": "Research Contract v1 golden from the first run, run on every pull request"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "5aea31e859c9b62e9ad13d9e92977baec30f910f",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T07:58:29Z",
+        "message": "Golden test: hand a new golden over in the issue message"
+      },
+      {
+        "sha": "c44dd3a09fd4d2dab5d879dc08527f2134b9305b",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T08:04:40Z",
+        "message": "Research Contract v1 golden from the first run, run on every pull request"
+      },
+      {
+        "sha": "8f98ead48b60c974bc105924fb656fbb2df17970",
+        "branch": "cloud-test-github/contract-golden-2",
+        "timestamp": "2026-12-19T08:04:46Z",
+        "message": "cloud test: golden"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
