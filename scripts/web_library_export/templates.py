@@ -26,6 +26,13 @@ WEB_TEMPLATE_FILES = [
     "compare.js",
     "compare.css",
     "compare-overview.css",
+    "topics.html",
+    "topics.css",
+    "topics-core.js",
+    "topics-claims.js",
+    "topics-figures.js",
+    "topics.js",
+    "research-link.js",
     "_headers",
 ]
 

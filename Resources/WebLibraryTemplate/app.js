@@ -594,7 +594,10 @@ async function main() {
   try {
     await loadData();
     renderSyncInfo();
-    state.selectedKey = state.library.samples[0]?.id ?? null;
+    // A link from the research pages (?sample=<id>) opens that Sample, with its group expanded.
+    const linked = state.library.samples.find((sample) => sample.id === new URLSearchParams(location.search).get("sample"));
+    state.selectedKey = (linked ?? state.library.samples[0])?.id ?? null;
+    if (linked) state.openGroups.add(batchPrefixOf(linked));
     populateFilters();
     attachEvents();
     reRender();

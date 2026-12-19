@@ -5,6 +5,7 @@ const SHELL_URLS = [
   "./index.html",
   "./new-sample.html",
   "./growth.html",
+  "./topics.html",
   "./styles.css?v=__ASSET_VERSION__",
   "./new-sample.css?v=__ASSET_VERSION__",
   "./app-search.js?v=__ASSET_VERSION__",
@@ -19,6 +20,12 @@ const SHELL_URLS = [
   "./mobile-store.js?v=__ASSET_VERSION__",
   "./new-sample.js?v=__ASSET_VERSION__",
   "./growth.js?v=__ASSET_VERSION__",
+  "./topics.css?v=__ASSET_VERSION__",
+  "./topics-core.js?v=__ASSET_VERSION__",
+  "./topics-claims.js?v=__ASSET_VERSION__",
+  "./topics-figures.js?v=__ASSET_VERSION__",
+  "./topics.js?v=__ASSET_VERSION__",
+  "./research-link.js?v=__ASSET_VERSION__",
 ];
 
 self.addEventListener("install", (event) => {
