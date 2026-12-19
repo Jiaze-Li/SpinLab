@@ -167,7 +167,7 @@
       });
       void refresh().then(() => renderMetadata());
       setInterval(async () => {
-        if (photoOps.some((item) => item.status === "accepted" || item.status === "held")) {
+        if (photoOps.some((item) => store()?.needsPolling?.(item))) {
           await store()?.pollStatuses?.();
           await refresh();
           renderMetadata();

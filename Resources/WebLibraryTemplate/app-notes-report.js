@@ -152,9 +152,7 @@ function allNoteOutbox() {
 function ensureNotePolling() {
   if (notePollTimer) return;
   notePollTimer = setInterval(() => {
-    const hasInFlight = noteOutboxItems.some(
-      (item) => item.kind === "noteSet" && (item.status === "accepted" || item.status === "held"),
-    );
+    const hasInFlight = noteOutboxItems.some((item) => item.kind === "noteSet" && noteStoreApi()?.needsPolling?.(item));
     if (!hasInFlight) {
       clearInterval(notePollTimer);
       notePollTimer = null;
@@ -176,7 +174,7 @@ async function refreshNoteOutboxAndPoll({ skipRenderIfEditing = false } = {}) {
       noteOutboxItems = [];
     }
   }
-  if (noteOutboxItems.some((item) => item.kind === "noteSet" && (item.status === "accepted" || item.status === "held"))) {
+  if (noteOutboxItems.some((item) => item.kind === "noteSet" && store.needsPolling?.(item))) {
     ensureNotePolling();
   }
   if (!(skipRenderIfEditing && state.note.editing)) {

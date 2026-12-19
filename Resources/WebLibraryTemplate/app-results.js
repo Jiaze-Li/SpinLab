@@ -109,15 +109,14 @@
         outboxItems = [];
       }
     }
+    if (outboxItems.some((item) => item.kind === "resultSet" && store.needsPolling?.(item))) ensurePolling();
     renderMetadata();
   }
 
   function ensurePolling() {
     if (pollTimer) return;
     pollTimer = setInterval(() => {
-      const hasInFlight = outboxItems.some(
-        (item) => item.kind === "resultSet" && (item.status === "accepted" || item.status === "held"),
-      );
+      const hasInFlight = outboxItems.some((item) => item.kind === "resultSet" && storeApi()?.needsPolling?.(item));
       if (hasInFlight && navigator.onLine !== false) {
         void refreshOutboxAndPoll();
       }
