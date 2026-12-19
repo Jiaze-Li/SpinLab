@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:56:46.806Z",
+  "updatedAt": "2026-12-19T03:56:54.373Z",
   "task": {
     "id": "web-research-topics",
     "branch": "web-research-topics",
@@ -19,7 +19,14 @@
         "message": "Plan: read the Web Library by research topic (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 670,
+      "state": "open",
+      "title": "Web Library: read by research topic, on phone and computer (#666)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/670",
+      "merged": false,
+      "updatedAt": "2026-12-19T03:56:31Z"
+    },
     "completed": null,
     "outcome": null
   }
