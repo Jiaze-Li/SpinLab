@@ -37,7 +37,7 @@ report and exits 0.
   established and the launch is refused. Nothing is written and no security scope is started.
 - A refusal prints the reason and exits with status 78 without touching production data.
 
-Settings, interaction snapshot, logs, pending imports, projects, archive scan, research topic save requests (`research-save-requests/`) and registry state live in the config directory; the Library lives in the isolated Library Root. An isolated command and an ordinary app therefore never see each other's topic-save requests. The environment/cwd registry fallback is disabled. Changing the Library Root, backup path or Rules Book at runtime is limited to the isolated folders.
+Settings, interaction snapshot, logs, pending imports, projects, archive scan, research topic save requests (`research-save-requests/`) and registry state live in the config directory; the Library lives in the isolated Library Root. An isolated command and an ordinary app therefore never see each other's topic-save requests. The environment/cwd registry fallback is disabled. The research publish authorization and the publisher's private clone (`research-publish/`) live in the config directory too. In an isolated launch `topics publish-scope set` and `topics publish` accept only a remote that is a repository inside the isolated folders, a Web Repository inside them and a local test site (loopback), so no real remote or site can be named. Changing the Library Root, backup path or Rules Book at runtime is limited to the isolated folders.
 
 ## Production phone intake and web publish boundaries
 

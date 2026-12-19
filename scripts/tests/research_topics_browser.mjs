@@ -143,14 +143,14 @@ try {
       const names = new Set(rows.map((r) => cell(r, 'Sample').innerText.split(' ')[0]));
       return { samples: names.size, withUpdateLink: rows.filter((r) => cell(r, 'Update')?.querySelector('a[href*="update="]')).length,
         options: document.querySelectorAll('#rs-cov-sample option').length, images: document.querySelectorAll('#rs-viewer img').length,
-        imgcount: document.getElementById('rs-imgcount').innerText, hasPn1: names.has('PN1-a'), hasPn20: names.has('PN20-a') };
+        noImageLine: !document.getElementById('rs-imgcount') && !/Images requested/.test(document.body.innerText), hasPn1: names.has('PN1-a'), hasPn20: names.has('PN20-a') };
     })()`);
     assert.equal(union.samples, 20, 'the home lists Samples 1-20');
     assert.ok(union.hasPn1 && union.hasPn20);
     assert.equal(union.withUpdateLink, 88, 'every row names and links its update');
     assert.equal(union.options, 21, 'filter by Sample offers all 20 Samples');
     assert.equal(union.images, 1, 'only the shown figure is in the page');
-    assert.match(union.imgcount, /requested now: 1 of \d+/);
+    assert.ok(union.noImageLine, 'the reader-facing "Images requested now" line is gone');
     const pngs = () => opened.filter((url) => /\.png(\?|$)/.test(url)).length;
     assert.ok(pngs() <= 1, 'opening the topic home requests at most the one shown image (of 160+ figures)');
     await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
@@ -161,7 +161,7 @@ try {
     assert.equal(pn3.length, 8, 'PN3: 4 combinations in week 1 and 4 in the re-measurement');
     const pn3Both = pn3.filter((r) => /30 K.3ω/.test(r));
     assert.equal(pn3Both.length, 2, 'PN3 at 30 K third harmonic has two entries');
-    assert.ok(pn3Both.some((r) => /0\.004 A rms/.test(r)) && pn3Both.some((r) => /0\.002 A rms/.test(r)), 'different current stays a separate entry');
+    assert.ok(pn3Both.some((r) => /4 mA rms/.test(r)) && pn3Both.some((r) => /2 mA rms/.test(r)), 'different current stays a separate entry');
     await run(`(() => { const f = document.getElementById('rs-cov-sample'); f.value = 'smp_pn05'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     const pn5 = await run(`[...document.querySelectorAll('#rs-coverage tbody tr')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' ')).filter((r) => /60 K.1ω/.test(r))`);
     assert.equal(pn5.length, 2);
@@ -213,7 +213,8 @@ try {
       text: document.querySelector('#claim-c3').innerText })`);
     assert.ok(evidence.revised >= 1 && evidence.flagged >= 1, 'revised Dataset marked');
     assert.match(evidence.text, /Rescaling assumes linear response/);
-    assert.match(evidence.text, /4 A rms|0\.004 A rms/, 'the 4 mA condition is visible on the evidence');
+    assert.match(evidence.text, /4 mA rms/, 'the 4 mA condition is visible on the evidence, in mA');
+    assert.doesNotMatch(await text('#topics-root'), /\d A rms/, 'no current is shown in amperes');
     await quality('update page');
     await shot('3-update');
     await run(`document.querySelector('#claim-c3').scrollIntoView()`);
@@ -306,6 +307,59 @@ try {
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
     await until(async () => /Research on PN3-a/.test(await run(`document.getElementById('metadata-body').innerText`)), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('a[href="./topics.html"]')`), true, 'Library links to the research pages');
+
+    // 8b. The page follows SpinLab's publishes by itself (phone only; one run is enough): a new update appears and a new
+    // script reloads the page, and neither costs the reader the selection or the place on the page.
+    if (sizeName === 'phone') {
+      const index = join(site, 'research', 'index.json');
+      const topicFile = join(site, 'research', A, 'topic.json');
+      const pageFile = join(site, 'topics.html');
+      const originals = [index, topicFile, pageFile].map((file) => [file, readFileSync(file, 'utf8')]);
+      try {
+        const published = JSON.parse(originals[0][1]);
+        const topic = JSON.parse(originals[1][1]);
+        const last = topic.updateIDs.at(-1);
+        const reducedIndex = structuredClone(published);
+        const entry = reducedIndex.topics.find((t) => t.id === A);
+        entry.updates = entry.updates.filter((u) => u.id !== last);
+        entry.latestUpdateID = entry.updates.at(-1).id;
+        writeFileSync(index, JSON.stringify(reducedIndex));
+        writeFileSync(topicFile, JSON.stringify({ ...topic, updateIDs: topic.updateIDs.filter((id) => id !== last) }));
+        await open(`?topic=${A}`);
+        const lastTitle = JSON.parse(readFileSync(join(site, 'research', A, 'updates', last, 'update.json'), 'utf8')).title;
+        assert.ok(!(await text('#topics-root')).includes(lastTitle), 'the newest update is not published yet');
+        const pick = await run(`(() => { const s = [...document.querySelectorAll('select[data-dim]')].find((x) => x.options.length > 1);
+          s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event('change', { bubbles: true }));
+          return { dim: s.dataset.dim, value: s.value, search: location.search }; })()`);
+        assert.ok(pick.search.length > `?topic=${A}`.length, 'the selection is in the address');
+        await run(`window.__marker = 1; window.scrollTo(0, 700)`);
+        await sleep(400);
+        const before = await run(`({ y: window.scrollY, search: location.search })`);
+        assert.ok(before.y > 300, 'the reader is down the page');
+        // a new update is published
+        writeFileSync(index, originals[0][1]);
+        writeFileSync(topicFile, originals[1][1]);
+        await run(`window.SpinLabMobileStore.checkForUpdates()`);
+        await until(async () => (await text('#topics-root')).includes(lastTitle), 'the new update to appear without a reload');
+        assert.equal(await run(`window.__marker`), 1, 'the page was redrawn, not reloaded');
+        const kept = await run(`({ y: window.scrollY, search: location.search, value: document.querySelector('select[data-dim="${pick.dim}"]')?.value })`);
+        assert.equal(kept.search, before.search, 'the address (selection) is kept');
+        assert.equal(kept.value, pick.value, 'the selected value is kept');
+        assert.ok(Math.abs(kept.y - before.y) <= 5, `the place on the page is kept (${before.y} -> ${kept.y})`);
+        // a new script is published
+        const old = originals[2][1].match(/mobile-store\.js\?v=([^"']+)/)[1];
+        writeFileSync(pageFile, originals[2][1].replaceAll(old, 'a1b2c3d4e5'));
+        await run(`window.SpinLabMobileStore.checkForUpdates()`);
+        await until(async () => (await run(`window.__marker`)) === undefined && (await run(`document.getElementById('topics-root')?.dataset.state`)) === 'ready', 'the page to reload itself');
+        await sleep(400);
+        const reloaded = await run(`({ y: window.scrollY, search: location.search, value: document.querySelector('select[data-dim="${pick.dim}"]')?.value })`);
+        assert.equal(reloaded.search, before.search, 'the address survives the reload');
+        assert.equal(reloaded.value, pick.value, 'the selection survives the reload');
+        assert.ok(Math.abs(reloaded.y - before.y) <= 5, `the place survives the reload (${before.y} -> ${reloaded.y})`);
+      } finally {
+        for (const [file, content] of originals) writeFileSync(file, content);
+      }
+    }
 
     // 9. text from JSON is escaped; a damaged or missing file is a visible message, never a blank page
     if (existsSync(join(site, 'hostile', 'topics.html'))) {

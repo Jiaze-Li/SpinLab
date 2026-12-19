@@ -26,6 +26,7 @@ inputs=(
   scripts/validate_web_library.py
   scripts/check_web_library_page.py
   scripts/check_web_library_changes.py
+  scripts/publish_research_topics.py
   scripts/web_library_export
   scripts/tests/web_library_compare_harness.js
 )

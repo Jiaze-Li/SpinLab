@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>], each with [--library <folder>] [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show | clear | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -11,28 +11,16 @@ extension InboxAgentCommandLine {
     static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["list", "show", "save"].contains(action) else {
+        guard ["list", "show", "save", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
-        let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"]][action] ?? []
+        if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
+        let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic"]][action] ?? []
         let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
-        if action == "show", words["--topic"] == nil { throw AppError.validation("topics show needs --topic <id>. Usage: \(topicsUsage)") }
+        if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
         if action == "save", words["--draft"] == nil { throw AppError.validation("topics save needs --draft <draft.json>. Usage: \(topicsUsage)") }
 
-        _ = environment.configureRules()
-        let path = words["--library"] ?? environment.settingsStore.load().rootPath
-        guard let path, !path.isEmpty else { throw AppError.validation("topics needs a Library: give --library or choose one in SpinLab") }
-        let libraryRoot = URL(fileURLWithPath: path, isDirectory: true)
-        if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(libraryRoot) {
-            throw AppError.validation("Isolated test mode: --library must be the isolated Library")
-        }
-        let output = words["--out"].map { URL(fileURLWithPath: $0, isDirectory: false) }
-        if let output {
-            if InboxAgentArchivePlanner.isInside(output, of: libraryRoot) { throw AppError.validation("--out may not point into the Library") }
-            if let isolation = environment.isolation, !isolation.authorizes(output) {
-                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
-            }
-        }
+        let (libraryRoot, output) = try topicsLibraryAndOutput(words: words, environment: environment)
         let figures = try words["--figures"].map { path -> URL in
             let url = URL(fileURLWithPath: path, isDirectory: true)
             var isDirectory: ObjCBool = false
@@ -57,6 +45,10 @@ extension InboxAgentCommandLine {
             let id = words["--topic"] ?? ""
             guard let shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
             data = try encoder.encode(shown)
+        case "publish":
+            let result = try topicPublisher(library: libraryRoot, service: service, environment: environment).publish(topicID: words["--topic"] ?? "")
+            exitCode = result.exitCode
+            data = try encoder.encode(result)
         default:
             let draftURL = URL(fileURLWithPath: words["--draft"] ?? "")
             let draft: ResearchDraft
@@ -93,5 +85,24 @@ extension InboxAgentCommandLine {
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try data.write(to: output, options: .atomic)
         return (nil, exitCode)
+    }
+
+    /// The Library a topics command works on and its `--out` file, both checked against the isolated folders.
+    static func topicsLibraryAndOutput(words: InboxAgentArguments, environment: Environment) throws -> (library: URL, output: URL?) {
+        _ = environment.configureRules()
+        let path = words["--library"] ?? environment.settingsStore.load().rootPath
+        guard let path, !path.isEmpty else { throw AppError.validation("topics needs a Library: give --library or choose one in SpinLab") }
+        let libraryRoot = URL(fileURLWithPath: path, isDirectory: true)
+        if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(libraryRoot) {
+            throw AppError.validation("Isolated test mode: --library must be the isolated Library")
+        }
+        let output = words["--out"].map { URL(fileURLWithPath: $0, isDirectory: false) }
+        if let output {
+            if InboxAgentArchivePlanner.isInside(output, of: libraryRoot) { throw AppError.validation("--out may not point into the Library") }
+            if let isolation = environment.isolation, !isolation.authorizes(output) {
+                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
+            }
+        }
+        return (libraryRoot, output)
     }
 }

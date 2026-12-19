@@ -10,6 +10,8 @@ from typing import Any
 
 
 REPORT_PATH = "public/data/export_report.json"
+# Research topics are published on their own (publish_research_topics.py); the whole-Library export neither writes nor commits them.
+EXCLUDE_RESEARCH = ":(exclude)public/research"
 
 
 def parse_args() -> argparse.Namespace:
@@ -66,8 +68,8 @@ def main() -> int:
     args = parse_args()
     repo_dir = Path(args.repo_dir).expanduser().resolve()
 
-    unstaged_changes = run_git(repo_dir, "diff", "--name-only", "--", "public").splitlines()
-    staged_changes = run_git(repo_dir, "diff", "--cached", "--name-only", "--", "public").splitlines()
+    unstaged_changes = run_git(repo_dir, "diff", "--name-only", "--", "public", EXCLUDE_RESEARCH).splitlines()
+    staged_changes = run_git(repo_dir, "diff", "--cached", "--name-only", "--", "public", EXCLUDE_RESEARCH).splitlines()
     untracked_changes = run_git(
         repo_dir,
         "ls-files",
@@ -75,6 +77,7 @@ def main() -> int:
         "--exclude-standard",
         "--",
         "public",
+        EXCLUDE_RESEARCH,
     ).splitlines()
     changed_paths = sorted(
         {path for path in unstaged_changes + staged_changes + untracked_changes if path}
