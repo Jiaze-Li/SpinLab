@@ -6,6 +6,21 @@ import Testing
 /// #666 part E: file-based handoff when SpinLab holds the Library open.
 @Suite("Research topics: open-app save queue")
 struct ResearchTopicSaveQueueTests {
+    /// The pretend app runs on its own thread, so it never waits for a thread of the cooperative pool: in a full parallel run
+    /// that wait made it miss the 2 s claim time (#700).
+    private final class PretendApp: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stopped = false
+        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
+        func cancel() { lock.lock(); stopped = true; lock.unlock() }
+
+        init(_ body: @escaping @Sendable (PretendApp) -> Void) {
+            let thread = Thread { body(self) }
+            thread.qualityOfService = .userInitiated
+            thread.start()
+        }
+    }
+
     private func makeTempDir() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "SpinLab_TopicQueue_\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -21,18 +36,18 @@ struct ResearchTopicSaveQueueTests {
         #expect(ResearchTopicSaveQueue.staleMaxAge > ResearchTopicSaveQueue.defaultProcessingLimit)
 
         // A slow "app": it claims (processing-…) within the claim timeout and answers only after that timeout is over.
-        let appTask = Task.detached {
+        let appTask = PretendApp { app in
             let fm = FileManager.default
-            while !Task.isCancelled {
+            while !app.isCancelled {
                 if let name = (try? fm.contentsOfDirectory(atPath: requestsDir.path))?.first(where: { $0.hasPrefix("pending-") }) {
                     let id = String(name.dropFirst("pending-".count))
                     try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(id)"))
-                    try? await Task.sleep(for: .milliseconds(2400))
+                    Thread.sleep(forTimeInterval: 2.4)
                     let answer = ResearchSaveResult(state: "saved", topicID: "top_x", updateID: "upd_x", writer: "app")
                     try? ResearchTopicStore.makeEncoder().encode(answer).write(to: requestsDir.appending(path: "done-\(id).json"))
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(10))
+                Thread.sleep(forTimeInterval: 0.01)
             }
         }
         defer { appTask.cancel() }
@@ -44,14 +59,14 @@ struct ResearchTopicSaveQueueTests {
         // The app answers 2.4 s after the claim, past the 2 s claim timeout: a saved result is the proof that the command kept waiting.
 
         // A claimed request that never answers ends as noAnswer that says it was claimed, not as a withdrawn one.
-        let stuck = Task.detached {
+        let stuck = PretendApp { app in
             let fm = FileManager.default
-            while !Task.isCancelled {
+            while !app.isCancelled {
                 if let name = (try? fm.contentsOfDirectory(atPath: requestsDir.path))?.first(where: { $0.hasPrefix("pending-") }) {
                     try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(name.dropFirst("pending-".count))"))
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(10))
+                Thread.sleep(forTimeInterval: 0.01)
             }
         }
         defer { stuck.cancel() }
@@ -83,10 +98,10 @@ struct ResearchTopicSaveQueueTests {
 
         // Simulate the open app polling in the background while holding `f.lease`.
         let assets = LibraryAssetService(libraryStore: LibraryStore())
-        let appTask = Task.detached {
-            while !Task.isCancelled {
+        let appTask = PretendApp { app in
+            while !app.isCancelled {
                 _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets)
-                try? await Task.sleep(for: .milliseconds(25))
+                Thread.sleep(forTimeInterval: 0.025)
             }
         }
         defer { appTask.cancel() }

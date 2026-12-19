@@ -37,7 +37,7 @@ is tried.
 ## Analysis
 
 `ThreeOmegaPlotComputation` is the one page-independent entry (Workbench, automatic plots, batch
-runs): `ThreeOmegaFitUseCase` per sweep; `ThreeOmegaSampleComparison` (RAHE across devices and
+runs): `ThreeOmegaFitUseCase` per sweep (preprocessing, then the three separate tools of `ThreeOmegaLoopExtraction`: R_AHE by HFE, R_AHE by WA and Hc, which `analyze extract` also runs alone); `ThreeOmegaSampleComparison` (RAHE across devices and
 temperatures of one Sample; nothing scored, ranked, averaged or dropped); `ThreeOmegaScalingUseCase`
 (points from sweeps, RT, geometry, `I_rms`, fit ranges, V3ω method; α/β per segment; no WA
 fallback when HFE fails, [physics §3](THREE_OMEGA_PHYSICS.md#3-ahe-value-of-one-loop)).

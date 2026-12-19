@@ -3,8 +3,9 @@ import SpinLabDomain
 
 /// Layout and drawing of one group of loops: every device of a Sample at one temperature, harmonic and excitation
 /// condition. Orders and labels the loops, gives each device its colour (0° is always the first), shifts recorded loops whose
-/// offsets differ, and hands the lines to `ThreeOmegaLoopDrawing`. It reads no extraction of a loop; the HFE lines of the fit
-/// view are added from `ThreeOmegaStandardFigureSet+Extractions.swift`, and only when that view was asked for.
+/// offsets differ, and hands the lines to `ThreeOmegaLoopDrawing`. It reads no extraction of a loop and draws no HFE: the fit
+/// view's extra lines come from the `fitOverlay` the caller passes (`ThreeOmegaStandardFitView.swift`), and only
+/// when that view was asked for.
 extension ThreeOmegaStandardFigureSet {
 
     struct LoopFigures: Sendable {
@@ -13,7 +14,10 @@ extension ThreeOmegaStandardFigureSet {
         var withoutFit: [String] = []
     }
 
-    static func loopFigures(group: [Sweep], harmonic: Int, facts: SampleFacts, request: Request) -> LoopFigures {
+    /// The extra lines (and their curve records) the fit view draws for one loop, given its legend name and colour slot.
+    typealias FitOverlay = (Sweep, String, Int) -> (lines: [ThreeOmegaLoopDrawing.Line], curves: [C.Curve])
+
+    static func loopFigures(group: [Sweep], harmonic: Int, facts: SampleFacts, request: Request, fitOverlay: FitOverlay? = nil) -> LoopFigures {
         var made = LoopFigures()
         let sweeps = group.sorted { (angle(of: $0.device) ?? .infinity, $0.device, $0.datasetID) < (angle(of: $1.device) ?? .infinity, $1.device, $1.datasetID) }
         let devices = Array(Set(sweeps.map(\.device))).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
@@ -30,7 +34,7 @@ extension ThreeOmegaStandardFigureSet {
             let id = figureID(["loop", facts.sample.uid, "\(harmonic)", String(format: "%.3f", temperature), devices.joined(separator: ","),
                                String(format: "%.6g", current), frequency.map { String(format: "%.6g", $0) } ?? "-", view.rawValue]
                 + sweeps.map { "\($0.datasetID)@\($0.revision)" })
-            let drawn = payload(view: view, sweeps: sweeps, harmonic: harmonic, temperature: temperature, facts: facts, request: request)
+            let drawn = payload(view: view, sweeps: sweeps, harmonic: harmonic, temperature: temperature, facts: facts, request: request, fitOverlay: fitOverlay)
             var figure = C.Figure(
                 id: id, kind: "loopOverlay", view: view.rawValue, sampleUID: facts.sample.uid, harmonic: harmonic,
                 temperatureK: temperature, referenceDevice: nil, device: nil, devices: devices,
@@ -39,7 +43,7 @@ extension ThreeOmegaStandardFigureSet {
                 width: Int((Double(canvasWidth) * pixelScale).rounded()), height: Int((Double(canvasHeight) * pixelScale).rounded()),
                 featured: view == .processed
             )
-            figure.caption = caption(figure: figure, sweeps: sweeps, devices: devices, facts: facts, shifts: drawn.shifts, offset: request.offsetGapFraction != nil && view != .fit)
+            figure.caption = caption(figure: figure, sweeps: sweeps, devices: devices, facts: facts, shifts: drawn.shifts, unit: drawn.unit, quantity: harmonic == 1 ? .resistance1omega : .resistance3omega, offset: request.offsetGapFraction != nil && view != .fit)
             made.specs.append(Spec(
                 figure: figure, payload: drawn.payload,
                 data: C.FigureData(
@@ -54,7 +58,7 @@ extension ThreeOmegaStandardFigureSet {
     }
 
     private static func payload(
-        view: View, sweeps: [Sweep], harmonic: Int, temperature: Double, facts: SampleFacts, request: Request
+        view: View, sweeps: [Sweep], harmonic: Int, temperature: Double, facts: SampleFacts, request: Request, fitOverlay: FitOverlay?
     ) -> (payload: WorkbenchPlotPayload, curves: [C.Curve], notes: [String], shifts: [String: Double], unit: String) {
         let shifts = view == .raw ? rawShifts(sweeps) : [:]
         let renderer = ThreeOmegaPlotRenderer()
@@ -71,10 +75,9 @@ extension ThreeOmegaStandardFigureSet {
             let slot = facts.colorSlot(sweep.device)
             let y = view == .raw ? sweep.raw : sweep.processed
             // The picture may carry a shift (`rawShifts`); the curve values below are exactly as recorded.
-            // A shifted device says so in the legend, with the value.
+            // The legend holds the device name only; a shift is said in the caption and the notes, in the axis unit.
             // One device is one colour, the plain width and one legend entry (its first sweep's), however often it was measured.
-            let deviceName = deviceLabel(sweep.device)
-            let legendName = shifts[sweep.device] == nil ? deviceName : "\(deviceName), shifted by \(shiftText(shift))"
+            let legendName = deviceLabel(sweep.device)
             var metadata = renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID)
             if number > 0 { metadata[ThreeOmegaLoopDrawing.legendHiddenKey] = "1" }
             lines.append(ThreeOmegaLoopDrawing.Line(
@@ -91,10 +94,9 @@ extension ThreeOmegaStandardFigureSet {
                     ))
                 }
             }
-            if view == .fit {
-                let hfe = hfeLines(of: sweep, name: name, slot: slot)
-                extra += hfe.lines
-                curves += hfe.curves
+            if view == .fit, let overlay = fitOverlay?(sweep, name, slot) {
+                extra += overlay.lines
+                curves += overlay.curves
             }
         }
         let allLines = lines + extra
@@ -121,7 +123,7 @@ extension ThreeOmegaStandardFigureSet {
             legendDimension: "Device"
         )
         var notes = (offsetApplied ? [offsetNote] : []) + shifts.keys.sorted().map {
-            "Raw view: \(deviceLabel($0)) is drawn shifted by \(shiftText(shifts[$0] ?? 0)) so that the loops can be told apart; the curve values in this file are as recorded."
+            "Raw view: \(deviceLabel($0)) is drawn shifted by \(shiftText(shifts[$0] ?? 0, unit: unit, quantity: yQuantity)) so that the loops can be told apart; the curve values in this file are as recorded."
         }
         return (payload, curves, notes, shifts, unit)
     }
@@ -146,16 +148,20 @@ extension ThreeOmegaStandardFigureSet {
 
     static let offsetNote = "The loops are shifted vertically so that they can be told apart; the vertical axis numbers are not the values of the loops. The curve values in this file are as recorded."
 
-    static func shiftText(_ ohm: Double) -> String { String(format: "%+.3g Ω", ohm) }
+    /// A shift recorded in ohm, said in the unit of the vertical axis (Ω, mΩ or μΩ), so that it reads like the axis numbers.
+    static func shiftText(_ ohm: Double, unit: String, quantity: WorkbenchPhysicalQuantity) -> String {
+        let shown = WorkbenchDisplayUnitSettings.convert([ohm], for: quantity, to: unit).first ?? ohm
+        return String(format: "%+.3g ", shown) + unit
+    }
 
-    private static func caption(figure: C.Figure, sweeps: [Sweep], devices: [String], facts: SampleFacts, shifts: [String: Double], offset: Bool) -> String {
+    private static func caption(figure: C.Figure, sweeps: [Sweep], devices: [String], facts: SampleFacts, shifts: [String: Double], unit: String, quantity: WorkbenchPhysicalQuantity, offset: Bool) -> String {
         let counts = devices.map { device -> String in
             let n = sweeps.filter { $0.device == device }.count
             return "\(deviceLabel(device)): \(n) sweep\(n == 1 ? "" : "s")"
         }.joined(separator: ", ")
         let shows: String
         switch figure.view {
-        case "raw": shows = shifts.isEmpty ? "as recorded" : "as recorded, each device shifted by one constant (" + shifts.keys.sorted().map { "\(deviceLabel($0)) by \(shiftText(shifts[$0] ?? 0))" }.joined(separator: ", ") + ") because their offsets differ"
+        case "raw": shows = shifts.isEmpty ? "as recorded" : "as recorded, each device shifted by one constant (" + shifts.keys.sorted().map { "\(deviceLabel($0)) by \(shiftText(shifts[$0] ?? 0, unit: unit, quantity: quantity))" }.joined(separator: ", ") + ") because their offsets differ"
         case "processed": shows = "centred, linear background removed"
         default: shows = "processed, with the high-field extrapolation lines (HFE)"
         }

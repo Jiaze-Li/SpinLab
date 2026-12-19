@@ -99,6 +99,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaBatchPlotRun.swift` — plots one inbox batch's 3ω Datasets with the applied plot settings and reports each figure
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaReadOnlyAnalysis.swift` — read-only JSON evidence for explicitly selected 3ω Datasets, Sources or Samples
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaResearchRecompute.swift` — recomputes a saved research update's numbers from the Datasets it recorded and lists every number that changed
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaExtractionTable.swift` — reads selected 3ω Datasets and writes R_AHE by HFE, by WA and Hc as one table file with a short summary
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardFigureRun.swift` — reads selected 3ω Datasets, draws their loop figures with the shared pipeline and writes figures, curve values, a contact sheet and report into a folder
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkbenchTab.swift` — defines 3ω tab identities and stable persistence keys
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+Analysis.swift` — runs 3ω selection ingestion, rendering, and trace capture
@@ -236,7 +237,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaCoverageText.swift` — words coverage facts plainly and hints as options, never as gaps
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaDeviceAngleParser.swift` — parses a device or angle string into degrees
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFieldSweepResult.swift` — holds one temperature's processed field-sweep data
-- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` — processes 3ω field sweeps and fits Hc
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaFitUseCase.swift` — processes 3ω field sweeps (preprocessing) and calls the three extraction tools for their numbers
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardReader.swift` — reads one 3ω field sweep from a standard Dataset by meaning
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardScalingPlan.swift` — says what α/β needs and what is missing for sweeps read from standard Datasets
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaStandardRun.swift` — holds what a 3ω run on standard Datasets keeps besides its sweeps
@@ -259,6 +260,8 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+Layout.swift` — orders, labels and colours the loops of one group of devices and draws their figures in the requested views
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+Extractions.swift` — the HFE lines, R_AHE and Hc of a loop, only when a request asks for them
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLoopDrawing.swift` — the one entry that turns loops into drawable series and applies the optional vertical offset
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFitView.swift` — the HFE lines the fit view of the batch figures draws next to each loop
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLoopExtraction.swift` — R_AHE by HFE, R_AHE by WA and Hc as three separate tools on plain loop values
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaContactSheet.swift` — tiles the pictures of a batch into contact sheet pages
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+VersusTemperature.swift` — builds R_AHE and Hc against temperature per Sample and harmonic through the Sample comparison
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaSampleComparison.swift` — groups fitted 3ω sweeps by device, temperature and current and reports participation and repeats

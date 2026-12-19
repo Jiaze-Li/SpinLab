@@ -224,10 +224,10 @@ extension ThreeOmegaIngestionResult {
             var s = sweep
             if s.hField.count >= 4 {
                 if s.r1omega.count == s.hField.count {
-                    s.hc1omega = ThreeOmegaFitUseCase.fitHc(H: s.hField, R: s.r1omega)
+                    s.hc1omega = ThreeOmegaLoopExtraction.coerciveField(field: s.hField, loop: s.r1omega).value
                 }
                 if s.r3omega.count == s.hField.count {
-                    s.hc3omega = ThreeOmegaFitUseCase.fitHc(H: s.hField, R: s.r3omega)
+                    s.hc3omega = ThreeOmegaLoopExtraction.coerciveField(field: s.hField, loop: s.r3omega).value
                 }
             }
             return s
