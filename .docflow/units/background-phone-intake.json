@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:19:54.832Z",
+  "updatedAt": "2026-12-19T05:20:00.639Z",
   "task": {
     "id": "background-phone-intake",
     "branch": "background-phone-intake",
@@ -19,7 +19,14 @@
         "message": "Docs: lease holder wait and the shared publish entry"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 676,
+      "state": "open",
+      "title": "Phone submissions reach the Library and the web page without opening SpinLab (#675)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/676",
+      "merged": false,
+      "updatedAt": "2026-12-19T05:19:42Z"
+    },
     "completed": null,
     "outcome": null
   }
