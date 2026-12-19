@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:40:50.228Z",
+  "updatedAt": "2026-12-19T04:47:04.289Z",
   "task": {
     "id": "research-topic-store",
     "branch": "research-topic-store",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-topic-store",
     "started": "2026-12-19T11:56:19+08:00",
     "status": "In progress",
-    "current": "Research topics: updates need a claim and synthesis; unchained folders reported on save",
+    "current": "Fix Research Topics K citations in the data model spec",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-19T12:40:20+08:00",
         "text": "Research topics: one topic per question; claims need evidence or a limit; safer recovery"
+      },
+      {
+        "at": "2026-12-19T12:43:13+08:00",
+        "text": "Research topics: updates need a claim and synthesis; unchained folders reported on save"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "research-topic-store",
         "timestamp": "2026-12-19T12:40:20+08:00",
         "message": "Research topics: updates need a claim and synthesis; unchained folders reported on save"
+      },
+      {
+        "sha": "5aa375a5479ddac7c16ebe8d0f81e50068b07597",
+        "branch": "research-topic-store",
+        "timestamp": "2026-12-19T12:43:13+08:00",
+        "message": "Fix Research Topics K citations in the data model spec"
       }
     ],
     "pr": {
