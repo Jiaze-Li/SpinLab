@@ -4,7 +4,7 @@
 // an empty PPMS run (0-byte full + slim CSV and its log) holding a valid run, a stray log, and a valid run with its log.
 //   Step 1: the empty run's files and the stray log are listed as discarded with their reasons; the valid runs are
 //           pending in the Inbox, and the valid run's log is not discarded.
-//   Step 2: confirm moving them to the Trash (the page after confirming is a best-effort screenshot, not checked).
+//   Step 2: confirm moving them to the Trash (no UI call after the click; the page after confirming is not verified by screenshot).
 //           The guest Trash, the untouched valid files and the empty archive are recorded after the run
 //           (replay.sh `post_confirm.json`, checked by verify_replay.py).
 // Screenshots go to __SHOTS_DIR__.
@@ -65,19 +65,8 @@ const confirm = await SL.waitFor("confirmation 'Move to Trash' button", async ()
 await cua.sleep(500);
 out.metrics.confirmClick = await clickEl(confirm.view, confirm.b);
 step("confirmed");
-// The flow stops driving the UI once the confirm click has succeeded. The result is checked on the guest filesystem
-// (post_confirm.json). The page after confirming is a best-effort screenshot only: it never fails the flow.
-try {
-  const mainAfter = (await SL.windows(pid)).find(w => w.title === "SpinLabGUITest");
-  if (mainAfter) {
-    const appAfter = await cua.getApp({ pid, windowId: mainAfter.window_id });
-    await SL.shot(appAfter, shots, "02_after_confirm", MAX);
-  }
-  out.metrics.afterConfirmShot = !!mainAfter;
-} catch (e) {
-  out.metrics.afterConfirmShot = false;
-  out.metrics.afterConfirmError = String(e && e.message || e).slice(0, 200);
-}
+// The flow makes no UI call after the confirm click (no getApp, no screenshot, no view). The result is checked on the
+// guest filesystem (post_confirm.json); the page state after confirming is not verified by screenshot.
 
 out.pass = Object.values(out.checks).every(Boolean);
 return out;
