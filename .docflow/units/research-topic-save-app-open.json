@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:11:59.314Z",
+  "updatedAt": "2026-12-19T05:20:21.326Z",
   "task": {
     "id": "research-topic-save-app-open",
     "branch": "research-topic-save-app-open",
@@ -8,12 +8,16 @@
     "task": "Development branch: research-topic-save-app-open",
     "started": "2026-12-19T12:52:10+08:00",
     "status": "In progress",
-    "current": "Hand off research topic saves to the open SpinLab app (#666)",
+    "current": "Log research save queue file failures per Library L1 rule",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T13:04:46+08:00",
         "text": "Plan: save research topics while SpinLab is open (#666)"
+      },
+      {
+        "at": "2026-12-19T13:15:01+08:00",
+        "text": "Hand off research topic saves to the open SpinLab app (#666)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "research-topic-save-app-open",
         "timestamp": "2026-12-19T13:04:46+08:00",
         "message": "Hand off research topic saves to the open SpinLab app (#666)"
+      },
+      {
+        "sha": "aba0ad17f9b61194b16bb12061d53ae351f630d8",
+        "branch": "research-topic-save-app-open",
+        "timestamp": "2026-12-19T13:15:01+08:00",
+        "message": "Log research save queue file failures per Library L1 rule"
       }
     ],
     "pr": {
