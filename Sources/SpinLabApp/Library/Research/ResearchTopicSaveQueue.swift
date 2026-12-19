@@ -64,7 +64,7 @@ enum ResearchTopicSaveQueue {
         let doneURL = requestsDirectory.appending(path: "done-\(requestID).json", directoryHint: .notDirectory)
 
         if fileManager.fileExists(atPath: stagingURL.path) {
-            try? fileManager.removeItem(at: stagingURL)
+            removeBestEffort(stagingURL, context: "stale staging folder", fileManager: fileManager)
         }
         do {
             try fileManager.createDirectory(at: stagingURL, withIntermediateDirectories: true)
@@ -83,7 +83,7 @@ enum ResearchTopicSaveQueue {
             try encoder.encode(request).write(to: stagingURL.appending(path: "request.json"), options: .atomic)
             try fileManager.moveItem(at: stagingURL, to: pendingURL)
         } catch {
-            try? fileManager.removeItem(at: stagingURL)
+            removeBestEffort(stagingURL, context: "aborted staging folder", fileManager: fileManager)
             throw error
         }
 
@@ -98,13 +98,17 @@ enum ResearchTopicSaveQueue {
         // Timed out: try to withdraw the pending folder atomically before giving up.
         do {
             try fileManager.moveItem(at: pendingURL, to: withdrawnURL)
-            try? fileManager.removeItem(at: withdrawnURL)
+            removeBestEffort(withdrawnURL, context: "withdrawn request folder", fileManager: fileManager)
             return ResearchSaveResult(
                 state: "noAnswer",
                 topicID: draft.topic.id,
                 problems: ["SpinLab has this Library open but did not answer within \(Int(max(1, timeout.rounded())))s. Nothing was written."]
             )
         } catch {
+            AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
+                "requestID": requestID,
+                "reason": error.localizedDescription
+            ])
             // Rename failed: the app claimed `pending-<id>` right at the deadline. Give it a brief grace window to finish writing `done-<id>.json`.
             if fileManager.fileExists(atPath: processingURL.path) {
                 let graceDeadline = Date().addingTimeInterval(0.25)
@@ -128,12 +132,17 @@ enum ResearchTopicSaveQueue {
 
     private static func takeDoneResult(at doneURL: URL, fileManager: FileManager) -> ResearchSaveResult? {
         guard fileManager.fileExists(atPath: doneURL.path) else { return nil }
-        defer { try? fileManager.removeItem(at: doneURL) }
-        guard let data = try? Data(contentsOf: doneURL),
-              let result = try? JSONDecoder().decode(ResearchSaveResult.self, from: data) else {
+        defer { removeBestEffort(doneURL, context: "completed response file", fileManager: fileManager) }
+        do {
+            let data = try Data(contentsOf: doneURL)
+            return try JSONDecoder().decode(ResearchSaveResult.self, from: data)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to read research save response", metadata: [
+                "path": doneURL.path,
+                "error": error.localizedDescription
+            ])
             return nil
         }
-        return result
     }
 
     // MARK: - App side (claim, re-validate, save, respond)
@@ -150,18 +159,32 @@ enum ResearchTopicSaveQueue {
         guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
         cleanupStale(in: requestsDirectory, fileManager: fileManager)
 
-        guard let entries = try? fileManager.contentsOfDirectory(atPath: requestsDirectory.path) else {
+        let entries: [String]
+        do {
+            entries = try fileManager.contentsOfDirectory(atPath: requestsDirectory.path)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to list research save requests directory", metadata: [
+                "path": requestsDirectory.path,
+                "error": error.localizedDescription
+            ])
             return false
         }
         for name in entries.sorted() where name.hasPrefix("pending-") {
             let requestID = String(name.dropFirst("pending-".count))
             guard !requestID.isEmpty else { continue }
             let pendingURL = requestsDirectory.appending(path: name, directoryHint: .isDirectory)
-            guard let peekData = try? Data(contentsOf: pendingURL.appending(path: "request.json")),
-                  let peek = try? JSONDecoder().decode(ResearchSaveRequest.self, from: peekData),
-                  peek.schema == ResearchSaveRequest.schemaVersion else {
+            let peek: ResearchSaveRequest
+            do {
+                let peekData = try Data(contentsOf: pendingURL.appending(path: "request.json"))
+                peek = try JSONDecoder().decode(ResearchSaveRequest.self, from: peekData)
+            } catch {
+                AppLogger.shared.warning(.library, "Skipping unreadable pending research save request", metadata: [
+                    "requestID": requestID,
+                    "error": error.localizedDescription
+                ])
                 continue
             }
+            guard peek.schema == ResearchSaveRequest.schemaVersion else { continue }
             let targetRoot = URL(fileURLWithPath: peek.libraryRoot, isDirectory: true)
             guard lease.holdsWritableLease(for: targetRoot) else { continue }
 
@@ -170,9 +193,13 @@ enum ResearchTopicSaveQueue {
                 try fileManager.moveItem(at: pendingURL, to: processingURL)
             } catch {
                 // Withdrawn or claimed concurrently; never touch it.
+                AppLogger.shared.info(.library, "Research save request was withdrawn or claimed before app claim", metadata: [
+                    "requestID": requestID,
+                    "reason": error.localizedDescription
+                ])
                 continue
             }
-            defer { try? fileManager.removeItem(at: processingURL) }
+            defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
 
             let result = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager)
             writeResponse(result, requestID: requestID, in: requestsDirectory, fileManager: fileManager)
@@ -222,11 +249,15 @@ enum ResearchTopicSaveQueue {
             let data = try ResearchTopicStore.makeEncoder().encode(result)
             try data.write(to: tempURL, options: .atomic)
             if fileManager.fileExists(atPath: doneURL.path) {
-                try? fileManager.removeItem(at: doneURL)
+                removeBestEffort(doneURL, context: "existing response file", fileManager: fileManager)
             }
             try fileManager.moveItem(at: tempURL, to: doneURL)
         } catch {
-            try? fileManager.removeItem(at: tempURL)
+            AppLogger.shared.warning(.library, "Failed to write research save response", metadata: [
+                "requestID": requestID,
+                "error": error.localizedDescription
+            ])
+            removeBestEffort(tempURL, context: "temporary response file", fileManager: fileManager)
         }
     }
 
@@ -253,11 +284,20 @@ enum ResearchTopicSaveQueue {
         now: Date = Date(),
         fileManager: FileManager = .default
     ) {
-        guard let entries = try? fileManager.contentsOfDirectory(
-            at: requestsDirectory,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: []
-        ) else { return }
+        let entries: [URL]
+        do {
+            entries = try fileManager.contentsOfDirectory(
+                at: requestsDirectory,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: []
+            )
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to scan research save requests for stale cleanup", metadata: [
+                "path": requestsDirectory.path,
+                "error": error.localizedDescription
+            ])
+            return
+        }
         for url in entries {
             let name = url.lastPathComponent
             let isQueueEntry = name.hasPrefix(".staging-")
@@ -267,10 +307,31 @@ enum ResearchTopicSaveQueue {
                 || name.hasPrefix(".response-")
                 || name.hasPrefix("done-")
             guard isQueueEntry else { continue }
-            guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { continue }
-            if now.timeIntervalSince(modified) > maxAge {
-                try? fileManager.removeItem(at: url)
+            do {
+                let values = try url.resourceValues(forKeys: [.contentModificationDateKey])
+                guard let modified = values.contentModificationDate else { continue }
+                if now.timeIntervalSince(modified) > maxAge {
+                    removeBestEffort(url, context: "stale research save entry", fileManager: fileManager)
+                }
+            } catch {
+                AppLogger.shared.warning(.library, "Failed to read modification date for stale research save entry", metadata: [
+                    "path": url.path,
+                    "error": error.localizedDescription
+                ])
             }
+        }
+    }
+
+    private static func removeBestEffort(_ url: URL, context: String, fileManager: FileManager) {
+        do {
+            try fileManager.removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {
+            // Already removed concurrently.
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to remove \(context)", metadata: [
+                "path": url.path,
+                "error": error.localizedDescription
+            ])
         }
     }
 }
