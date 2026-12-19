@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:56:45.397Z",
+  "updatedAt": "2026-12-19T03:56:57.835Z",
   "task": {
     "id": "research-topic-store",
     "branch": "research-topic-store",
@@ -19,7 +19,14 @@
         "message": "Plan: save research topics and their updates in the Library (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 668,
+      "state": "open",
+      "title": "Research topics: save topics and updates in the Library (#666)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/668",
+      "merged": false,
+      "updatedAt": "2026-12-19T03:56:22Z"
+    },
     "completed": null,
     "outcome": null
   }
