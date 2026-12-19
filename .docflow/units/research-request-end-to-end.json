@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T12:28:16.565Z",
+  "updatedAt": "2026-12-19T12:43:56.417Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-request-end-to-end",
     "started": "2026-12-19T17:17:08+08:00",
     "status": "In progress",
-    "current": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data",
+    "current": "Standard figures: draw a 0 degree only Sample alone, and shift raw overlays whose offsets differ",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-19T20:27:59+08:00",
         "text": "Merge main into research-request-end-to-end"
+      },
+      {
+        "at": "2026-12-19T20:43:36+08:00",
+        "text": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "research-request-end-to-end",
         "timestamp": "2026-12-19T20:27:59+08:00",
         "message": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data"
+      },
+      {
+        "sha": "84a9f593172fc42722b5d8d37402ac95f58a217b",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T20:43:36+08:00",
+        "message": "Standard figures: draw a 0 degree only Sample alone, and shift raw overlays whose offsets differ"
       }
     ],
     "pr": {
