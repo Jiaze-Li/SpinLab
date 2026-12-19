@@ -366,7 +366,7 @@
   // person is typing, has just typed, or a photo is still on its way; it tries again at the next check. Pages also
   // register `onRefresh` callbacks to re-read their data at each check.
   const OWN_VERSION = (() => {
-    const match = /[?&]v=([^&#]+)/.exec(document.currentScript?.src || "");
+    const match = /[?&]v=([^&#]+)/.exec((typeof document !== "undefined" && document.currentScript?.src) || "");
     return match ? match[1] : null;
   })();
   const VERSION_CHECK_MS = 60 * 1000;
