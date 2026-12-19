@@ -6,7 +6,7 @@ import Testing
 
 /// Research Contract v1 (#666, #681): one fixed synthetic example goes through the standard 3ω figure set
 /// (`ThreeOmegaStandardFigureRun`) and the topic store (`ResearchTopicService`), and every JSON it produces must match
-/// the stored golden `Golden/research-contract-v1.json`. The figure set's report is decoded as the store's figure-set
+/// the stored golden `TestData/ResearchContract/research-contract-v1.json`. The figure set's report is decoded as the store's figure-set
 /// input on the way, so the two parts cannot drift apart silently. Run on every pull request by Controls Contract Guard.
 ///
 /// Generated IDs, times, the app version and the content digest vary from run to run; they are replaced by stable
@@ -18,8 +18,8 @@ struct ResearchContractGoldenTests {
     typealias R = P5bThreeOmegaStandardReadTests
     typealias T = ThreeOmegaReadOnlyAnalysisTests
 
-    static let goldenURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appending(path: "Golden/research-contract-v1.json", directoryHint: .notDirectory)
+    static let goldenURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "TestData/ResearchContract/research-contract-v1.json", directoryHint: .notDirectory)
     static let varying: Set<String> = ["createdAt", "contentDigest", "appVersion", "elapsedSeconds", "budget"]
 
     @Test("The fixed example produces exactly the golden Contract v1 JSON")
@@ -42,7 +42,7 @@ struct ResearchContractGoldenTests {
         #expect(differences.isEmpty, """
             Research Contract v1 output differs from the golden (\(differences.count) difference(s)):
             \(differences.prefix(25).joined(separator: "\n"))
-            If the change is intended, update Golden/research-contract-v1.json in this pull request \
+            If the change is intended, update TestData/ResearchContract/research-contract-v1.json in this pull request \
             (SPINLAB_UPDATE_CONTRACT_GOLDEN=1) and tell every reader of the contract (web pages, export, agents) in it.
             """)
     }
