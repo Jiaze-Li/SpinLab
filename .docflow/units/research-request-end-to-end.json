@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:17:25.765Z",
+  "updatedAt": "2026-12-19T12:11:24.191Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
@@ -8,15 +8,56 @@
     "task": "Development branch: research-request-end-to-end",
     "started": "2026-12-19T17:17:08+08:00",
     "status": "In progress",
-    "current": "Plan: one entry from a research request to its private page (#666)",
+    "current": "Merge main into research-request-end-to-end",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T17:59:27+08:00",
+        "text": "Plan: one entry from a research request to its private page (#666)"
+      },
+      {
+        "at": "2026-12-19T18:03:41+08:00",
+        "text": "Research requests: one topics submit command from a draft and Datasets to a verified update (#666)"
+      },
+      {
+        "at": "2026-12-19T20:10:59+08:00",
+        "text": "Make the claimed-request queue test independent of machine load"
+      },
+      {
+        "at": "2026-12-19T20:11:02+08:00",
+        "text": "Move topics submit into its own type and drop a wall-clock assertion"
+      }
+    ],
     "commits": [
       {
         "sha": "25b0446c5fbcf60c0ff0a611c06e49aebcdaed75",
         "branch": "research-request-end-to-end",
         "timestamp": "2026-12-19T17:17:08+08:00",
         "message": "Plan: one entry from a research request to its private page (#666)"
+      },
+      {
+        "sha": "47c99e3bd8e65f3962d962edd1f4ed1b36e5cb75",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T17:59:27+08:00",
+        "message": "Research requests: one topics submit command from a draft and Datasets to a verified update (#666)"
+      },
+      {
+        "sha": "1d752267ee9d63b830a0a01f38dff9496c1e86ae",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T18:03:41+08:00",
+        "message": "Make the claimed-request queue test independent of machine load"
+      },
+      {
+        "sha": "eb07de9e8e89c1620e5e4318dd4c5644b67cd302",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T20:10:59+08:00",
+        "message": "Move topics submit into its own type and drop a wall-clock assertion"
+      },
+      {
+        "sha": "ffe447de3f57e41bfea524ea19de179948b2d8db",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T20:11:02+08:00",
+        "message": "Merge main into research-request-end-to-end"
       }
     ],
     "pr": {
