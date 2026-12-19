@@ -42,6 +42,18 @@ Use this table when adding a measurement type or checking an existing one.
 | L5 | Every caller only calls the compute entry point; for each caller, a comparison test proves its result equals a direct call to the compute entry point. A new type is reached through the agent command line (section 6); it needs no Workbench page |
 | L6 | Saves Plots and Sample Results through the Library's save entry point |
 
+### Independent outputs and reuse
+
+For new or changed paths, each output depends only on the inputs it needs. Pass values into L3.
+Keep the run identity, cancellation and display state with the caller. Reuse one implementation
+when the physical definition, units and failure policy agree. Share immutable intermediate
+results within a run when the inputs and parameters match.
+
+A failed prerequisite blocks only its dependants. Keep independent results available with
+the failure reason. For example, a corrected curve can still be drawn when Hc extraction fails.
+A failed render cannot invalidate a computed metric. A failed save must remain visible.
+Never substitute an old result for a failed one or mix runs after a selection or Library change.
+
 ## 4. Which Layer Each Spec Covers
 
 | Document | Layer |

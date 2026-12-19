@@ -67,6 +67,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_duplicate_implementations as copies  # noqa: E402
 import delivery_evidence  # noqa: E402  (scripts/ is not a package)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -452,13 +453,32 @@ def pilot_section(k: int) -> str:
 """
 
 
+def logic_review(root: Path) -> str:
+    """Report candidates, never assume equal bodies have the same scientific meaning."""
+    try:
+        members = copies.scan(root, logic=True)
+        if not members:
+            return "未验证，未读到工作流 Logic 成员。"
+        groups = copies.duplicates([m for m in members if m.key.startswith("func ")])
+    except (OSError, UnicodeError) as error:
+        return f"未验证，读取工作流 Logic 失败（{type(error).__name__}）。"
+    rows = []
+    for key, matches in sorted(groups.items()):
+        for group in matches:
+            locations = "、".join(f"`{Path(m.path).name}:{m.line}`" for m in group)
+            rows.append(f"- `{key.split('(')[0]}` {locations}")
+    if not rows:
+        return "未发现跨工作流同签名、同实现的函数。"
+    return f"共 {len(rows)} 组候选（最多列 10 组）。\n\n" + "\n".join(rows[:10])
+
+
 def batch_marker(k: int, batch: list[dict]) -> str:
     return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} -->"
 
 
 def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remainder: list[dict],
                previous: dict | None, stale: list[dict] | None = None,
-               delivery: str = "") -> str:
+               delivery: str = "", logic: str = "未验证。") -> str:
     """Body of the checkup issue for batch ``k`` (1-based) of the merge ledger."""
     table = "\n".join(f"| {name} | {value} |" for name, value in numbers.items())
     batch = batches[k - 1]
@@ -479,6 +499,19 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 |---|---|
 {table}
 {stale_section(stale)}{delivery}{pilot_section(k)}
+## 故障隔离与复用
+
+从本批改动或已知失败里选相关路径。独立产出能否在另一项失败时保留？换样或取消后会不会混入旧结果？按 `specs/02_STRUCTURE.md` 第 3 节用反例复核，未实测要注明。无需每批遍查全部工作流。
+
+<details>
+<summary>Logic 复用线索（当前快照，不计入 State 基线）</summary>
+
+{logic}
+
+</details>
+
+只跟进与本批或已知风险相关的线索。核实物理定义、单位和失败语义，复用已有工单。候选不自动算缺陷，改名或不同写法的重复仍需判断。
+
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
@@ -653,7 +686,7 @@ def open_due_checkup(dry: bool) -> int:
         return 0
     since = batches[k - 2][-1]["merged_at"] if k > 1 else LEDGER_ORIGIN
     body = issue_body(baseline_numbers(ROOT), k, batches, remainder, claims.get(k - 1),
-                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1]))
+                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1]), logic=logic_review(ROOT))
     if dry:
         print(body)
         return 0

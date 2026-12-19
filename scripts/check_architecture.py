@@ -308,7 +308,16 @@ def dependencies(rules, root, classified, errors):
         errors.append("self-check: no top-level type declaration found.")
     found, inside = {}, {}
     for path, (layer, code, private, sub) in sources.items():
-        for name in referenced_names(code, modules) - private:
+        references = referenced_names(code, modules) - private
+        # Workflow Logic must consume input values even when the store lives in
+        # another area or in a shared folder exempt from the sublayer check.
+        if re.search(r"/Workbench/Workflows/[^/]+/Logic/", path):
+            for name in sorted(references):
+                if (name[0].isupper() and name.endswith("WorkspaceStore")) or name in {
+                        "WorkbenchFeatureStore", "SpinLabAppState"}:
+                    errors.append(f"{path}: workflow Logic references {name}. Pass explicit inputs "
+                                  "and keep page and run state in the caller (specs/02_STRUCTURE.md §3).")
+        for name in references:
             if name not in declared:
                 continue
             target = declared[name][1]

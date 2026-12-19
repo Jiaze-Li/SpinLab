@@ -15,6 +15,12 @@ These seven rules apply to every area, including ones added later. How rules are
 6. **No leftovers.** Unused code, files, docs, old implementations and rules are deleted in the same task, or get an issue with an end condition.
 7. **Every code file has an owner; docs state only current rules, and their references are real.**
 
+For workflow Logic, the architecture check also rejects direct references to workspace stores,
+WorkbenchFeatureStore and SpinLabAppState by name. Indirect dependencies and failure propagation
+need [caller tests](workbench/ADDING_WORKFLOW.md#prove-independent-outputs-on-the-changed-path).
+The periodic checkup lists matching Logic functions across workflows for review. Only State
+copies count against rule 1b's baseline.
+
 Each row below has exactly one status, verified by `scripts/check_docs.py`:
 **Enforced** names the checks that run in CI (a script under `scripts/`, or a Swift test class run by a workflow);
 **Planned** links an open issue on the roadmap and states when it is done;

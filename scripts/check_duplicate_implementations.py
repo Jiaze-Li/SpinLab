@@ -21,10 +21,11 @@ RT is 2 copies.
 
 What it cannot see: copies with a different name or parameter labels, copies whose bodies differ
 in anything but whitespace, comments, ``self.`` or ``_``-names (a renamed local, a reordered
-statement), copies in other folders (UI, Logic, Shell), and copies inside a single workflow.
-Those are left to the periodic architecture checkup.
+statement), copies outside State and copies inside a single workflow.
+The periodic checkup also calls scan with Logic enabled to locate review candidates.
+Only State copies count towards the CI baseline.
 
-Every current copy is recorded in scripts/duplicate_implementations_baseline.json
+Every current State copy is recorded in scripts/duplicate_implementations_baseline.json
 (member -> copies), which only shrinks: a count may not grow, a new member may not appear, and a
 stale entry must be tightened with ``--update-baseline``. ``--base-baseline`` is the baseline on
 the target branch; no entry may be new or higher than there.
@@ -163,11 +164,12 @@ def members_in(workflow: str, path: str, text: str) -> list[Member]:
     return found
 
 
-def scan(root: Path) -> list[Member]:
+def scan(root: Path, *, logic: bool = False) -> list[Member]:
     members: list[Member] = []
-    for file in sorted((root / WORKFLOWS).glob("*/State/*.swift")):
+    pattern = "*/Logic/**/*.swift" if logic else "*/State/*.swift"
+    for file in sorted((root / WORKFLOWS).glob(pattern)):
         rel = file.relative_to(root).as_posix()
-        workflow = file.parent.parent.name
+        workflow = file.relative_to(root / WORKFLOWS).parts[0]
         members += members_in(workflow, rel, file.read_text(encoding="utf-8"))
     return members
 

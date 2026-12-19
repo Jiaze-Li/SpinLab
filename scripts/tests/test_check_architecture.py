@@ -266,6 +266,15 @@ class InAreaLayerTests(GuardTests):
         # Adjacent layers, shared value types used from every layer, and a downward use between areas.
         self.assert_passes()
 
+    def test_workflow_logic_accepts_values_but_not_page_or_global_stores(self):
+        path = f"{APP}/Workbench/Workflows/AHE/Logic/AHELoad.swift"
+        for state in ("AHEWorkspaceStore", "SpinLabApp.WorkbenchFeatureStore", "SpinLabAppState"):
+            with self.subTest(state=state):
+                self.write(path, f"struct AHELoad {{ let state: {state} }}")
+                self.assert_fails("workflow Logic references " + state.split(".")[-1])
+        self.write(path, 'struct AHELoad { let sample: Sample; let name = "SpinLabAppState" } // AHEWorkspaceStore')
+        self.assert_passes()
+
     def test_skipped_layer_fails_and_names_the_entry_point(self):
         self.screen("struct Screen { let d: Disk }\n")
         self.assert_fails("in Library, UI uses Disk from Storage, skipping State / Logic. Disk does work (a "
