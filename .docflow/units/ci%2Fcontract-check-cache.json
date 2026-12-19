@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:19:27.096Z",
+  "updatedAt": "2026-12-19T09:19:27.969Z",
   "task": {
     "id": "ci/contract-check-cache",
     "branch": "ci/contract-check-cache",
@@ -36,7 +36,7 @@
       "title": "Contract golden: start pull requests from main's cached build",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/686",
       "merged": false,
-      "updatedAt": "2026-12-19T09:15:46Z"
+      "updatedAt": "2026-12-19T09:19:13Z"
     },
     "completed": null,
     "outcome": null
