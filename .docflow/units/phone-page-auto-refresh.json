@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T06:46:44.757Z",
+  "updatedAt": "2026-12-19T06:52:26.671Z",
   "task": {
     "id": "phone-page-auto-refresh",
     "branch": "phone-page-auto-refresh",
     "title": "phone-page-auto-refresh",
     "task": "Development branch: phone-page-auto-refresh",
     "started": "2026-12-19T06:46:21Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Phone pages reload themselves when SpinLab publishes a new page",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 679,
-      "state": "open",
+      "state": "closed",
       "title": "Phone pages reload themselves when SpinLab publishes a new page (#675)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/679",
-      "merged": false,
-      "updatedAt": "2026-12-19T06:46:32Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T06:52:08Z",
+      "closedAt": "2026-12-19T06:52:08Z",
+      "updatedAt": "2026-12-19T06:52:08Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T06:52:08Z",
+    "outcome": "Merged"
   }
 }
