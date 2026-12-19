@@ -1,0 +1,260 @@
+import Foundation
+import SpinLabCore
+
+/// #681: recomputes the numbers of a saved research update (#666) from the Datasets it recorded, with today's code, and
+/// lists every number that no longer matches. Reached as `--inbox-agent analyze recompute`.
+///
+/// Read-only: it takes no lease and writes nothing in the Library. The Datasets are read and fitted exactly as
+/// `analyze figures` reads them (`ThreeOmegaStandardFigureRun.load` and `ThreeOmegaStandardFigureSet.build`, nothing is
+/// drawn), so an unchanged Dataset with unchanged code gives the same numbers. A Dataset that moved on to a later revision
+/// is recomputed from its current revision and every difference it causes is marked `revisedDataset`; a Dataset that is
+/// gone is listed and its numbers are not compared. Nothing is guessed: a number that cannot be matched is listed under
+/// `notCompared` with the reason.
+enum ThreeOmegaResearchRecompute {
+    typealias C = ThreeOmegaStandardFigureContract
+    typealias Figures = ThreeOmegaStandardFigureSet
+
+    static let schemaName = "spinlab.research-recompute/v1"
+    /// Two numbers are the same when they differ by no more than this, relative to the larger one.
+    static let relativeTolerance = 1e-9
+
+    struct DatasetState: Codable, Equatable, Sendable {
+        var id: String
+        var recordedRevision: Int?
+        var currentRevision: Int?
+        /// "current", "revised" or "missing".
+        var state: String
+    }
+
+    struct Change: Codable, Equatable, Sendable {
+        /// Where the number is: "evidence e1", "figure <id> sweep <datasetID>", "figure <id> curve <label>", "coverage …".
+        var location: String
+        var quantity: String
+        var datasetID: String?
+        var recorded: Double?
+        var recomputed: Double?
+        var recordedText: String?
+        var recomputedText: String?
+        /// The largest relative difference (for a curve, over all its points).
+        var relativeDifference: Double?
+        /// "sameRevision" (the same data gave another number: the computation changed) or "revisedDataset".
+        var basis: String
+    }
+
+    struct Checked: Codable, Equatable, Sendable {
+        var evidence = 0
+        var figures = 0
+        var sweeps = 0
+        var curves = 0
+        var coverageRows = 0
+    }
+
+    struct Report: Codable, Sendable {
+        var schema = ThreeOmegaResearchRecompute.schemaName
+        /// "unchanged" (every number compared is the same), "changed" (at least one is not) or "partial" (nothing changed,
+        /// but something could not be compared).
+        var state: String
+        var topicID: String
+        var updateID: String
+        var recordedAppVersion: String
+        var tolerance = ThreeOmegaResearchRecompute.relativeTolerance
+        var datasets: [DatasetState]
+        var checked = Checked()
+        var changes: [Change] = []
+        var notCompared: [String] = []
+    }
+
+    static func run(topicID: String, updateID: String?, rootURL: URL, service: LibraryAssetService) throws -> Report {
+        let store = ResearchTopicStore(rootURL: rootURL)
+        let (_, updates) = try store.load(topicID)
+        let chosen: ResearchUpdate?
+        if let updateID { chosen = updates.first { $0.id == updateID } } else { chosen = updates.last }
+        guard let update = chosen else {
+            throw AppError.validation(updateID.map { "Update \($0) is not an update of topic \(topicID)" } ?? "Topic \(topicID) has no update yet")
+        }
+        let updateFolder = store.updateURL(topicID: topicID, updateID: update.id)
+
+        // Every Dataset the update names, and where each one stands now.
+        var recorded: [String: Int] = [:]
+        for ref in update.figures.flatMap(\.datasets) { recorded[ref.id] = ref.revision }
+        for ref in update.evidence.flatMap(\.datasets) { recorded[ref.id] = ref.revision }
+        var states: [String: DatasetState] = [:]
+        for (id, revision) in recorded {
+            let now = try service.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first?.revision
+            let state = now == nil ? "missing" : now == revision ? "current" : "revised"
+            states[id] = DatasetState(id: id, recordedRevision: revision, currentRevision: now, state: state)
+        }
+        var report = Report(
+            state: "unchanged", topicID: topicID, updateID: update.id, recordedAppVersion: update.appVersion,
+            datasets: states.values.sorted { $0.id < $1.id }
+        )
+        let readable = states.values.filter { $0.state != "missing" }.map(\.id).sorted()
+        for state in report.datasets where state.state == "missing" {
+            report.notCompared.append("Dataset \(state.id) is gone from this Library (or its Sample is in the Trash); its numbers are not compared.")
+        }
+        func basis(_ ids: [String]) -> String { ids.contains { states[$0]?.state == "revised" } ? "revisedDataset" : "sameRevision" }
+
+        var rebuilt = Figures.Output()
+        if !readable.isEmpty {
+            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service)
+            rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, views: Figures.View.allCases)
+            for item in loaded.inputs.items where item.status == "failed" {
+                report.notCompared.append("Dataset \(item.datasetID ?? "?") could not be read again: \(item.reasons.joined(separator: "; "))")
+            }
+        }
+
+        // Figures: matched by what they show, so a revised Dataset (a new figure ID) still finds its figure.
+        for figure in update.figures {
+            let ids = figure.datasets.map(\.id)
+            if ids.contains(where: { states[$0]?.state == "missing" }) { continue }
+            guard let spec = rebuilt.figures.first(where: { $0.figure.id == figure.id }) ?? rebuilt.figures.first(where: { matches($0.figure, figure) }) else {
+                report.notCompared.append("Figure \(figure.id) (\(figure.kind.rawValue), \(figure.view.rawValue)) is not drawn from these Datasets any more.")
+                continue
+            }
+            let stored: C.FigureData
+            do {
+                stored = try JSONDecoder().decode(C.FigureData.self, from: Data(contentsOf: updateFolder.appending(path: figure.data)))
+            } catch {
+                report.notCompared.append("Figure \(figure.id): its stored curve values cannot be read (\(error.localizedDescription)).")
+                continue
+            }
+            report.checked.figures += 1
+            compare(stored, spec.data, figureID: figure.id, basis: basis(ids), into: &report)
+        }
+
+        // Coverage: the state of every row the update recorded.
+        for row in update.coverage {
+            let rowDatasets = update.figures.filter { row.figures.contains($0.id) }.flatMap(\.datasets).map(\.id)
+            guard let now = rebuilt.coverage.first(where: { same($0, row) }) else {
+                if !rowDatasets.contains(where: { states[$0]?.state == "missing" }) {
+                    report.notCompared.append("Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"), \(row.device ?? "?"): no row any more.")
+                }
+                continue
+            }
+            report.checked.coverageRows += 1
+            if now.state != row.state.rawValue {
+                report.changes.append(Change(
+                    location: "coverage \(row.sampleUID) \(row.temperatureK.map { String(format: "%.3g K", $0) } ?? "no temperature") \(row.harmonic.map { "\($0)ω" } ?? "") \(row.device ?? "")",
+                    quantity: "state", datasetID: nil, recorded: nil, recomputed: nil, recordedText: row.state.rawValue, recomputedText: now.state,
+                    relativeDifference: nil, basis: basis(rowDatasets)
+                ))
+            }
+        }
+
+        // Evidence: an R_AHE or Hc of one Dataset at one harmonic is the fit's number for that sweep.
+        for evidence in update.evidence {
+            guard let value = evidence.value else { continue }
+            let ids = evidence.datasets.map(\.id)
+            if ids.contains(where: { states[$0]?.state == "missing" }) { continue }
+            guard let quantity = evidence.quantity, ["R_AHE", "Hc"].contains(quantity), let harmonic = evidence.harmonic else {
+                report.notCompared.append("Evidence \(evidence.id): \(evidence.quantity ?? "no quantity") is not a number SpinLab recomputes (R_AHE or Hc of one harmonic).")
+                continue
+            }
+            guard ids.count == 1, let datasetID = ids.first else {
+                report.notCompared.append("Evidence \(evidence.id) combines \(ids.count) Datasets; how they were combined is not recorded, so it is not recomputed.")
+                continue
+            }
+            guard evidence.method == nil || evidence.method == "HFE" else {
+                report.notCompared.append("Evidence \(evidence.id) uses method \(evidence.method ?? ""); only HFE numbers are recomputed.")
+                continue
+            }
+            let facts = rebuilt.figures
+                .filter { $0.figure.kind == "loopOverlay" && $0.figure.view == "fit" && $0.figure.harmonic == harmonic }
+                .flatMap(\.data.sweeps).first { $0.datasetID == datasetID }
+            let now = quantity == "R_AHE" ? facts?.raheHFEOhm : facts?.hcT
+            report.checked.evidence += 1
+            if let change = difference(recorded: value, recomputed: now) {
+                report.changes.append(Change(
+                    location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)", datasetID: datasetID,
+                    recorded: value, recomputed: now, recordedText: nil, recomputedText: now == nil ? "does not exist now" : nil,
+                    relativeDifference: change, basis: basis(ids)
+                ))
+            }
+        }
+
+        report.datasets = report.datasets.sorted { $0.id < $1.id }
+        report.state = !report.changes.isEmpty ? "changed" : report.notCompared.isEmpty ? "unchanged" : "partial"
+        return report
+    }
+
+    // MARK: Matching
+
+    static func matches(_ new: C.Figure, _ old: ResearchFigure) -> Bool {
+        new.kind == old.kind.rawValue && new.view == old.view.rawValue && new.sampleUID == old.sampleUID && new.harmonic == old.harmonic
+            && new.device == old.device && new.referenceDevice == old.referenceDevice && near(new.temperatureK, old.temperatureK, by: 0.01)
+            && near(new.conditions.currentRmsA, old.conditions?.currentRmsA, by: 1e-9) && Set(new.datasets.map(\.id)) == Set(old.datasets.map(\.id))
+    }
+
+    static func same(_ new: C.CoverageRow, _ old: ResearchCoverage) -> Bool {
+        new.sampleUID == old.sampleUID && new.harmonic == old.harmonic && new.device == old.device && near(new.temperatureK, old.temperatureK, by: 0.01)
+    }
+
+    static func near(_ a: Double?, _ b: Double?, by tolerance: Double) -> Bool {
+        switch (a, b) {
+        case (nil, nil): return true
+        case let (x?, y?): return abs(x - y) <= tolerance
+        default: return false
+        }
+    }
+
+    // MARK: Comparing
+
+    /// nil when the two are the same number (or both absent); otherwise the relative difference (infinity when one is absent).
+    static func difference(recorded: Double?, recomputed: Double?) -> Double? {
+        switch (recorded, recomputed) {
+        case (nil, nil): return nil
+        case let (x?, y?):
+            let scale = max(abs(x), abs(y))
+            let relative = scale == 0 ? 0 : abs(x - y) / scale
+            return relative <= relativeTolerance ? nil : relative
+        default: return .infinity
+        }
+    }
+
+    static func compare(_ stored: C.FigureData, _ now: C.FigureData, figureID: String, basis: String, into report: inout Report) {
+        for sweep in stored.sweeps {
+            report.checked.sweeps += 1
+            guard let fresh = now.sweeps.first(where: { $0.datasetID == sweep.datasetID }) else {
+                report.notCompared.append("Figure \(figureID): the sweep of \(sweep.datasetID) is not in it any more.")
+                continue
+            }
+            let pairs: [(String, Double?, Double?)] = [
+                ("R_AHE (HFE)", sweep.raheHFEOhm, fresh.raheHFEOhm), ("R_AHE (window average)", sweep.raheWAOhm, fresh.raheWAOhm),
+                ("Hc", sweep.hcT, fresh.hcT), ("temperature", sweep.temperatureK, fresh.temperatureK), ("current", sweep.currentRmsA, fresh.currentRmsA),
+            ]
+            for (name, old, new) in pairs {
+                if let relative = difference(recorded: old, recomputed: new) {
+                    report.changes.append(Change(
+                        location: "figure \(figureID) sweep \(sweep.datasetID)", quantity: name, datasetID: sweep.datasetID,
+                        recorded: old, recomputed: new, recordedText: old == nil ? "did not exist" : nil, recomputedText: new == nil ? "does not exist now" : nil,
+                        relativeDifference: relative, basis: basis
+                    ))
+                }
+            }
+        }
+        for curve in stored.curves {
+            report.checked.curves += 1
+            let location = "figure \(figureID) curve \(curve.label)"
+            guard let fresh = now.curves.first(where: { $0.label == curve.label && $0.branch == curve.branch && $0.run == curve.run && $0.role == curve.role }) else {
+                report.changes.append(Change(location: location, quantity: "curve", datasetID: curve.datasetID, recorded: nil, recomputed: nil,
+                                             recordedText: "drawn", recomputedText: "not drawn now", relativeDifference: nil, basis: basis))
+                continue
+            }
+            guard fresh.x.count == curve.x.count, fresh.y.count == curve.y.count else {
+                report.changes.append(Change(location: location, quantity: "points", datasetID: curve.datasetID, recorded: Double(curve.y.count),
+                                             recomputed: Double(fresh.y.count), recordedText: nil, recomputedText: nil, relativeDifference: nil, basis: basis))
+                continue
+            }
+            // A curve is compared point by point against its own scale, so a value near zero does not look changed.
+            let scale = max(curve.y.map(abs).max() ?? 0, fresh.y.map(abs).max() ?? 0)
+            let xScale = max(curve.x.map(abs).max() ?? 0, fresh.x.map(abs).max() ?? 0)
+            var worst = 0.0
+            for (a, b) in zip(curve.y, fresh.y) where scale > 0 { worst = max(worst, abs(a - b) / scale) }
+            for (a, b) in zip(curve.x, fresh.x) where xScale > 0 { worst = max(worst, abs(a - b) / xScale) }
+            if worst > relativeTolerance {
+                report.changes.append(Change(location: location, quantity: "curve values", datasetID: curve.datasetID, recorded: nil, recomputed: nil,
+                                             recordedText: nil, recomputedText: nil, relativeDifference: worst, basis: basis))
+            }
+        }
+    }
+}
