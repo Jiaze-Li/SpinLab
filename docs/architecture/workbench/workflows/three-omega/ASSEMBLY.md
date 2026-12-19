@@ -111,13 +111,16 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
 
 ## Standard figure set (headless)
 
-`ThreeOmegaStandardFigureSet` (page-independent) and `ThreeOmegaStandardFigureRun` give a selection of standard Datasets its
-complete figure set without the Workbench ([Agent command line](../../../inbox/AGENT_CLI.md#standard-3ω-figure-set-analyze-figures-spinlabinbox-agentanalyze-figuresv1)).
-It reads with `ThreeOmegaStandardReader` and `ThreeOmegaFitUseCase`, so its numbers are the Workbench's; the processed loop and
-the high-field lines it draws come from `correctedLoop` and `highFieldLines`, which select the points exactly as the HFE value does
-(a test holds `(b⁺ − b⁻)/2` equal to the fit's). The reference is the one device at exactly 0°; with none, or with several, nothing
-stands in and the coverage says so. `ThreeOmegaSampleComparison.Quantity` also compares Hc (`hc1omega`, `hc3omega`) across devices.
-Series may carry a palette slot and a dashed line (`WorkbenchPlotSeries.colorSlot`, `dashed`) so a fixed thing keeps its colour.
+`ThreeOmegaStandardFigureSet` (page-independent) and `ThreeOmegaStandardFigureRun` draw, for a selection of standard Datasets, the loops of
+all devices of each Sample at the same temperature without the Workbench ([Agent command line](../../../inbox/AGENT_CLI.md#standard-3ω-figure-set-analyze-figures-spinlabinbox-agentanalyze-figuresv1)).
+Each step takes plain values and knows nothing of the next: `ThreeOmegaStandardFigureSet` reads a loop (`ThreeOmegaStandardReader`, background
+removal by `correctedLoop`; no fit), `+Coverage` groups loops and says why a combination is not drawn, `+Layout` orders, labels and
+colours one group, and `ThreeOmegaLoopDrawing` turns lines into series with the shared `SeriesVisualPlanner` as the optional offset. The Workbench's
+stacked plots (`ThreeOmegaPlotRenderer.makeStackedFieldSweepPayloads`) use the same `ThreeOmegaLoopDrawing`, so there is one loop-drawing entry.
+Drawing, layout and grouping code uses no HFE, WA, Hc or fit (a test fails if it names one). The extractions (`+Extractions`: HFE lines,
+R_AHE by HFE and WA, Hc; `+VersusTemperature`) run only when the request asks for them; their numbers are the Workbench's (a test holds `(b⁺ − b⁻)/2`
+equal to the fit's). `ThreeOmegaContactSheet` tiles the pictures of a batch. `ThreeOmegaSampleComparison.Quantity` also compares Hc (`hc1omega`, `hc3omega`) across devices.
+`WorkbenchPlotSeries.colorSlot` lets a fixed thing (0°) keep its colour.
 `ThreeOmegaResearchRecompute` reads and fits the Datasets of a saved research update the same way, without drawing, and compares the numbers it stored with today's ([Agent command line](../../../inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)).
 
 ## Pack

@@ -300,17 +300,17 @@ struct ThreeOmegaPlotRenderer {
 
         // Field-sweep stacked rendering must not order raw sweeps directly.
         // Build real WorkbenchPlotSeries with full identity metadata first, then
-        // apply the visual order resolver to the actual series.
-        let rawSeries = sweeps.map { sweep in
+        // apply the visual order resolver to the actual series (the shared loop-drawing entry).
+        let lines = sweeps.map { sweep -> ThreeOmegaLoopDrawing.Line in
             let stableID = WorkbenchSeriesIdentityMetadata.stableSemanticID(
                 sourceRef: sweep.stableSourceRef,
                 sampleID: sweep.sampleID,
                 fallback: sweep.device
             ) ?? sweep.device
-            return WorkbenchPlotSeries(
+            return ThreeOmegaLoopDrawing.Line(
                 label: _tempLabel(sweep.temperatureK),
-                x: WorkbenchDisplayUnitSettings.convert(sweep.hField, for: .externalMagneticField, to: xUnit),
-                y: WorkbenchDisplayUnitSettings.convert(yValueForSweep(sweep), for: yQuantity, to: yUnit),
+                field: sweep.hField,
+                values: yValueForSweep(sweep),
                 sourceRef: sweep.stableSourceRef,
                 sampleID: sweep.sampleID,
                 metadata: _seriesMetadata(
@@ -322,14 +322,8 @@ struct ThreeOmegaPlotRenderer {
                 )
             )
         }
-        let plan = SeriesVisualPlanner.plan(
-            SeriesVisualPlanningInput(
-                series: rawSeries,
-                visualSeriesOrder: seriesOrder,
-                hiddenSeriesKeys: hiddenSeriesKeys,
-                stackingPolicy: .uniformGapVertical(gapFraction: minGapFraction)
-            )
-        )
+        let rawSeries = ThreeOmegaLoopDrawing.series(lines, axes: .init(fieldUnit: xUnit, quantity: yQuantity, unit: yUnit))
+        let plan = ThreeOmegaLoopDrawing.plan(rawSeries, order: seriesOrder, hidden: hiddenSeriesKeys, gapFraction: minGapFraction)
 
         let manifestPayload = WorkbenchPlotPayload(
             workflowID: workflowID,

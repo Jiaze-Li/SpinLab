@@ -31,10 +31,10 @@ private final class SeriesVisualPlanCache: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let lastInput, lastInput == input, let lastPlan {
-            print("[PERF][planner] cache hit")
+            FileHandle.standardError.write(Data("[PERF][planner] cache hit\n".utf8))
             return lastPlan
         }
-        print("[PERF][planner] cache miss")
+        FileHandle.standardError.write(Data("[PERF][planner] cache miss\n".utf8))
         let plan = compute()
         lastInput = input
         lastPlan = plan

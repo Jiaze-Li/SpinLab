@@ -4,7 +4,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -13,7 +13,7 @@
           "y": [0.20000000000000023]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -38,7 +38,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -50,7 +50,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -83,7 +83,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -92,7 +92,7 @@
           "y": [0.19999999999999973]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -117,7 +117,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -129,7 +129,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -162,7 +162,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -171,7 +171,7 @@
           "y": [0.19999999999999973]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -205,7 +205,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -217,7 +217,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -258,14 +258,14 @@
       },
       "view": "processed"
     },
-    "fig_loopOverlay_fit_1w_30deg_30K": {
+    "fig_loopOverlay_fit_1w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -274,9 +274,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -287,7 +287,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -296,9 +296,9 @@
         },
         {
           "branch": "negative",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 HFE",
+          "label": "0° #1 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [-1, 0],
@@ -306,9 +306,9 @@
         },
         {
           "branch": "negative",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 HFE",
+          "label": "0° #2 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [-1, 0],
@@ -326,9 +326,9 @@
         },
         {
           "branch": "positive",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 HFE",
+          "label": "0° #1 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [0, 1],
@@ -336,9 +336,9 @@
         },
         {
           "branch": "positive",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 HFE",
+          "label": "0° #2 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [0, 1],
@@ -356,9 +356,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -367,9 +367,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -380,7 +380,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -388,14 +388,14 @@
           "y": [-2.999999999999941, -2.9999999999999467, -2.9999999999999525, -2.9999999999999587, -2.9999999999999645, -2.9999999999999702, -2.9999999999999765, -2.9999999999999822, -2.999999999999988, -2.9999999999999942, -3, -3.0000000000000058, -3.000000000000012, 2.9999999999999822, 2.9999999999999765, 2.9999999999999702, 2.9999999999999645, 2.9999999999999587, 2.9999999999999525, 2.9999999999999467, 2.999999999999941]
         }
       ],
-      "figureID": "fig_loopOverlay_fit_1w_30deg_30K",
+      "figureID": "fig_loopOverlay_fit_1w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -407,7 +407,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -437,14 +437,14 @@
       },
       "view": "fit"
     },
-    "fig_loopOverlay_fit_2w_30deg_30K": {
+    "fig_loopOverlay_fit_2w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -453,9 +453,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -466,7 +466,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -475,9 +475,9 @@
         },
         {
           "branch": "negative",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 HFE",
+          "label": "0° #1 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [-1, 0],
@@ -485,9 +485,9 @@
         },
         {
           "branch": "negative",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 HFE",
+          "label": "0° #2 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [-1, 0],
@@ -505,9 +505,9 @@
         },
         {
           "branch": "positive",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 HFE",
+          "label": "0° #1 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [0, 1],
@@ -515,9 +515,9 @@
         },
         {
           "branch": "positive",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 HFE",
+          "label": "0° #2 HFE",
           "revision": 1,
           "role": "hfe",
           "x": [0, 1],
@@ -535,9 +535,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -546,9 +546,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -559,7 +559,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -567,14 +567,14 @@
           "y": [-0.001000000000000028, -0.0010000000000000254, -0.001000000000000023, -0.0010000000000000198, -0.0010000000000000172, -0.0010000000000000143, -0.001000000000000011, -0.001000000000000009, -0.0010000000000000054, -0.0010000000000000024, -0.0010000000000000005, -0.0009999999999999976, -0.0009999999999999946, 0.0010000000000000083, 0.001000000000000011, 0.0010000000000000137, 0.0010000000000000172, 0.0010000000000000198, 0.0010000000000000228, 0.0010000000000000254, 0.001000000000000028]
         }
       ],
-      "figureID": "fig_loopOverlay_fit_2w_30deg_30K",
+      "figureID": "fig_loopOverlay_fit_2w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -586,7 +586,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -616,14 +616,14 @@
       },
       "view": "fit"
     },
-    "fig_loopOverlay_fit_3w_30deg_30K": {
+    "fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -632,9 +632,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -645,175 +645,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.002000000000000056, 0.0020000000000000508, 0.0020000000000000447, 0.0020000000000000386, 0.0020000000000000343, 0.0020000000000000274, 0.002000000000000022, 0.0020000000000000165, 0.002000000000000011, 0.002000000000000005, 0.002, 0.0019999999999999953, -0.002000000000000011, -0.002000000000000018, -0.002000000000000022, -0.0020000000000000287, -0.0020000000000000343, -0.0020000000000000395, -0.002000000000000046, -0.0020000000000000508, -0.002000000000000056]
-        },
-        {
-          "branch": "negative",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [-1, 0],
-          "y": [-0.002000000000000056, -0.002000000000000006]
-        },
-        {
-          "branch": "negative",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [-1, 0],
-          "y": [-0.002000000000000056, -0.002000000000000006]
-        },
-        {
-          "branch": "negative",
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "label": "30° HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [-1, 0],
-          "y": [-0.002000000000000056, -0.002000000000000006]
-        },
-        {
-          "branch": "positive",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [0, 1],
-          "y": [0.0020000000000000508, 0.0020000000000000508]
-        },
-        {
-          "branch": "positive",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [0, 1],
-          "y": [0.0020000000000000508, 0.0020000000000000508]
-        },
-        {
-          "branch": "positive",
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "label": "30° HFE",
-          "revision": 1,
-          "role": "hfe",
-          "x": [0, 1],
-          "y": [0.0020000000000000508, 0.0020000000000000508]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "label": "30° up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        }
-      ],
-      "figureID": "fig_loopOverlay_fit_3w_30deg_30K",
-      "kind": "loopOverlay",
-      "notes": [],
-      "schema": "spinlab.figure-data/v1",
-      "sweeps": [
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        }
-      ],
-      "units": {
-        "field": "T",
-        "signal": "ohm",
-        "temperature": "K"
-      },
-      "view": "fit"
-    },
-    "fig_loopOverlay_fit_3w_60deg_30K": {
-      "absent": [],
-      "curves": [
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.002000000000000056, 0.0020000000000000508, 0.0020000000000000447, 0.0020000000000000386, 0.0020000000000000343, 0.0020000000000000274, 0.002000000000000022, 0.0020000000000000165, 0.002000000000000011, 0.002000000000000005, 0.002, 0.0019999999999999953, -0.002000000000000011, -0.002000000000000018, -0.002000000000000022, -0.0020000000000000287, -0.0020000000000000343, -0.0020000000000000395, -0.002000000000000046, -0.0020000000000000508, -0.002000000000000056]
-        },
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -824,12 +656,22 @@
           "branch": "down",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° down",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
           "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
           "y": [0.002000000000000056, 0.0020000000000000508, 0.0020000000000000447, 0.0020000000000000386, 0.0020000000000000343, 0.0020000000000000274, 0.002000000000000022, 0.0020000000000000165, 0.002000000000000011, 0.002000000000000005, 0.002, 0.0019999999999999953, -0.002000000000000011, -0.002000000000000018, -0.002000000000000022, -0.0020000000000000287, -0.0020000000000000343, -0.0020000000000000395, -0.002000000000000046, -0.0020000000000000508, -0.002000000000000056]
+        },
+        {
+          "branch": "negative",
+          "datasetID": "dst_0deg_1",
+          "device": "0deg",
+          "label": "0° #1 HFE",
+          "revision": 1,
+          "role": "hfe",
+          "x": [-1, 0],
+          "y": [-0.002000000000000056, -0.002000000000000006]
         },
         {
           "branch": "negative",
@@ -843,9 +685,9 @@
         },
         {
           "branch": "negative",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 HFE",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
+          "label": "30° HFE",
           "revision": 1,
           "role": "hfe",
           "x": [-1, 0],
@@ -863,6 +705,16 @@
         },
         {
           "branch": "positive",
+          "datasetID": "dst_0deg_1",
+          "device": "0deg",
+          "label": "0° #1 HFE",
+          "revision": 1,
+          "role": "hfe",
+          "x": [0, 1],
+          "y": [0.0020000000000000508, 0.0020000000000000508]
+        },
+        {
+          "branch": "positive",
           "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0° #2 HFE",
@@ -873,9 +725,9 @@
         },
         {
           "branch": "positive",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 HFE",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
+          "label": "30° HFE",
           "revision": 1,
           "role": "hfe",
           "x": [0, 1],
@@ -893,9 +745,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -904,9 +756,20 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
+          "revision": 1,
+          "role": "sweep",
+          "run": 0,
+          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
+        },
+        {
+          "branch": "up",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -917,7 +780,7 @@
           "branch": "up",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° up",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -925,13 +788,25 @@
           "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
         }
       ],
-      "figureID": "fig_loopOverlay_fit_3w_60deg_30K",
+      "figureID": "fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K",
       "kind": "loopOverlay",
       "notes": ["the data has no 1ω signal, so R(1ω), R_AHE(1ω), Hc(1ω) and α/β are not computed for this sweep"],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
+          "datasetID": "dst_0deg_1",
+          "device": "0deg",
+          "frequencyHz": 317.2999999999998,
+          "hcT": 0.19999999999999973,
+          "raheHFEOhm": 0.0020000000000000287,
+          "raheWAOhm": 0.002,
+          "revision": 1,
+          "temperatureK": 30,
+          "warnings": []
+        },
+        {
+          "currentRmsA": 0.002,
           "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
@@ -944,8 +819,8 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
           "raheHFEOhm": 0.0020000000000000287,
@@ -974,14 +849,14 @@
       },
       "view": "fit"
     },
-    "fig_loopOverlay_processed_1w_30deg_30K": {
+    "fig_loopOverlay_processed_1w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -990,9 +865,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1003,7 +878,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1012,9 +887,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1023,9 +898,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1036,7 +911,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1044,14 +919,14 @@
           "y": [-2.999999999999941, -2.9999999999999467, -2.9999999999999525, -2.9999999999999587, -2.9999999999999645, -2.9999999999999702, -2.9999999999999765, -2.9999999999999822, -2.999999999999988, -2.9999999999999942, -3, -3.0000000000000058, -3.000000000000012, 2.9999999999999822, 2.9999999999999765, 2.9999999999999702, 2.9999999999999645, 2.9999999999999587, 2.9999999999999525, 2.9999999999999467, 2.999999999999941]
         }
       ],
-      "figureID": "fig_loopOverlay_processed_1w_30deg_30K",
+      "figureID": "fig_loopOverlay_processed_1w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -1063,7 +938,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -1093,14 +968,14 @@
       },
       "view": "processed"
     },
-    "fig_loopOverlay_processed_2w_30deg_30K": {
+    "fig_loopOverlay_processed_2w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1109,9 +984,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1122,7 +997,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1131,9 +1006,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1142,9 +1017,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1155,7 +1030,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1163,14 +1038,14 @@
           "y": [-0.001000000000000028, -0.0010000000000000254, -0.001000000000000023, -0.0010000000000000198, -0.0010000000000000172, -0.0010000000000000143, -0.001000000000000011, -0.001000000000000009, -0.0010000000000000054, -0.0010000000000000024, -0.0010000000000000005, -0.0009999999999999976, -0.0009999999999999946, 0.0010000000000000083, 0.001000000000000011, 0.0010000000000000137, 0.0010000000000000172, 0.0010000000000000198, 0.0010000000000000228, 0.0010000000000000254, 0.001000000000000028]
         }
       ],
-      "figureID": "fig_loopOverlay_processed_2w_30deg_30K",
+      "figureID": "fig_loopOverlay_processed_2w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -1182,7 +1057,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -1212,14 +1087,14 @@
       },
       "view": "processed"
     },
-    "fig_loopOverlay_processed_3w_30deg_30K": {
+    "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1228,9 +1103,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1241,115 +1116,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.002000000000000056, 0.0020000000000000508, 0.0020000000000000447, 0.0020000000000000386, 0.0020000000000000343, 0.0020000000000000274, 0.002000000000000022, 0.0020000000000000165, 0.002000000000000011, 0.002000000000000005, 0.002, 0.0019999999999999953, -0.002000000000000011, -0.002000000000000018, -0.002000000000000022, -0.0020000000000000287, -0.0020000000000000343, -0.0020000000000000395, -0.002000000000000046, -0.0020000000000000508, -0.002000000000000056]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "label": "30° up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
-        }
-      ],
-      "figureID": "fig_loopOverlay_processed_3w_30deg_30K",
-      "kind": "loopOverlay",
-      "notes": [],
-      "schema": "spinlab.figure-data/v1",
-      "sweeps": [
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        }
-      ],
-      "units": {
-        "field": "T",
-        "signal": "ohm",
-        "temperature": "K"
-      },
-      "view": "processed"
-    },
-    "fig_loopOverlay_processed_3w_60deg_30K": {
-      "absent": [],
-      "curves": [
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.002000000000000056, 0.0020000000000000508, 0.0020000000000000447, 0.0020000000000000386, 0.0020000000000000343, 0.0020000000000000274, 0.002000000000000022, 0.0020000000000000165, 0.002000000000000011, 0.002000000000000005, 0.002, 0.0019999999999999953, -0.002000000000000011, -0.002000000000000018, -0.002000000000000022, -0.0020000000000000287, -0.0020000000000000343, -0.0020000000000000395, -0.002000000000000046, -0.0020000000000000508, -0.002000000000000056]
-        },
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1360,7 +1127,7 @@
           "branch": "down",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° down",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1369,9 +1136,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1380,9 +1147,20 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
+          "revision": 1,
+          "role": "sweep",
+          "run": 0,
+          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+          "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
+        },
+        {
+          "branch": "up",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1393,7 +1171,7 @@
           "branch": "up",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° up",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1401,13 +1179,25 @@
           "y": [-0.002000000000000056, -0.0020000000000000508, -0.002000000000000046, -0.0020000000000000395, -0.0020000000000000343, -0.0020000000000000287, -0.002000000000000022, -0.002000000000000018, -0.002000000000000011, -0.002000000000000005, -0.002000000000000001, -0.0019999999999999953, -0.001999999999999989, 0.0020000000000000165, 0.002000000000000022, 0.0020000000000000274, 0.0020000000000000343, 0.0020000000000000386, 0.0020000000000000447, 0.0020000000000000508, 0.002000000000000056]
         }
       ],
-      "figureID": "fig_loopOverlay_processed_3w_60deg_30K",
+      "figureID": "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K",
       "kind": "loopOverlay",
       "notes": ["the data has no 1ω signal, so R(1ω), R_AHE(1ω), Hc(1ω) and α/β are not computed for this sweep"],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
+          "datasetID": "dst_0deg_1",
+          "device": "0deg",
+          "frequencyHz": 317.2999999999998,
+          "hcT": 0.19999999999999973,
+          "raheHFEOhm": 0.0020000000000000287,
+          "raheWAOhm": 0.002,
+          "revision": 1,
+          "temperatureK": 30,
+          "warnings": []
+        },
+        {
+          "currentRmsA": 0.002,
           "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
@@ -1420,8 +1210,8 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
           "raheHFEOhm": 0.0020000000000000287,
@@ -1450,14 +1240,14 @@
       },
       "view": "processed"
     },
-    "fig_loopOverlay_raw_1w_30deg_30K": {
+    "fig_loopOverlay_raw_1w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1466,9 +1256,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1479,7 +1269,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1488,9 +1278,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1499,9 +1289,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1512,7 +1302,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1520,14 +1310,14 @@
           "y": [-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, 4, 4, 4, 4, 4, 4, 4, 4]
         }
       ],
-      "figureID": "fig_loopOverlay_raw_1w_30deg_30K",
+      "figureID": "fig_loopOverlay_raw_1w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -1539,7 +1329,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -1569,14 +1359,14 @@
       },
       "view": "raw"
     },
-    "fig_loopOverlay_raw_2w_30deg_30K": {
+    "fig_loopOverlay_raw_2w_0deg+30deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1585,9 +1375,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1598,7 +1388,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1607,9 +1397,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1618,9 +1408,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1631,7 +1421,7 @@
           "branch": "up",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° up",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1639,14 +1429,14 @@
           "y": [-0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, -0.0005, 0.0015, 0.0015, 0.0015, 0.0015, 0.0015, 0.0015, 0.0015, 0.0015]
         }
       ],
-      "figureID": "fig_loopOverlay_raw_2w_30deg_30K",
+      "figureID": "fig_loopOverlay_raw_2w_0deg+30deg_30K",
       "kind": "loopOverlay",
       "notes": [],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -1658,7 +1448,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -1688,14 +1478,14 @@
       },
       "view": "raw"
     },
-    "fig_loopOverlay_raw_3w_30deg_30K": {
+    "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K": {
       "absent": [],
       "curves": [
         {
           "branch": "down",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 down",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1704,9 +1494,9 @@
         },
         {
           "branch": "down",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 down",
+          "label": "0° #2",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1717,115 +1507,7 @@
           "branch": "down",
           "datasetID": "dst_30deg",
           "device": "30deg",
-          "label": "30° down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]
-        },
-        {
-          "branch": "up",
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "label": "30° up",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
-          "y": [-0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]
-        }
-      ],
-      "figureID": "fig_loopOverlay_raw_3w_30deg_30K",
-      "kind": "loopOverlay",
-      "notes": [],
-      "schema": "spinlab.figure-data/v1",
-      "sweeps": [
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        },
-        {
-          "currentRmsA": 0.002,
-          "datasetID": "dst_30deg",
-          "device": "30deg",
-          "frequencyHz": 317.2999999999998,
-          "hcT": 0.19999999999999973,
-          "raheHFEOhm": 0.0020000000000000287,
-          "raheWAOhm": 0.002,
-          "revision": 1,
-          "temperatureK": 30,
-          "warnings": []
-        }
-      ],
-      "units": {
-        "field": "T",
-        "signal": "ohm",
-        "temperature": "K"
-      },
-      "view": "raw"
-    },
-    "fig_loopOverlay_raw_3w_60deg_30K": {
-      "absent": [],
-      "curves": [
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_2",
-          "device": "0deg",
-          "label": "0° #2 down",
-          "revision": 1,
-          "role": "sweep",
-          "run": 0,
-          "x": [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1],
-          "y": [0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001]
-        },
-        {
-          "branch": "down",
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
-          "label": "0° #1 down",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1836,7 +1518,7 @@
           "branch": "down",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° down",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1845,9 +1527,9 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
-          "label": "0° #2 up",
+          "label": "0° #1",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1856,9 +1538,20 @@
         },
         {
           "branch": "up",
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
-          "label": "0° #1 up",
+          "label": "0° #2",
+          "revision": 1,
+          "role": "sweep",
+          "run": 0,
+          "x": [-1, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+          "y": [-0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]
+        },
+        {
+          "branch": "up",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
+          "label": "30°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1869,7 +1562,7 @@
           "branch": "up",
           "datasetID": "dst_60deg",
           "device": "60deg",
-          "label": "60° up",
+          "label": "60°",
           "revision": 1,
           "role": "sweep",
           "run": 0,
@@ -1877,13 +1570,25 @@
           "y": [-0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, -0.001, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]
         }
       ],
-      "figureID": "fig_loopOverlay_raw_3w_60deg_30K",
+      "figureID": "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K",
       "kind": "loopOverlay",
       "notes": ["the data has no 1ω signal, so R(1ω), R_AHE(1ω), Hc(1ω) and α/β are not computed for this sweep"],
       "schema": "spinlab.figure-data/v1",
       "sweeps": [
         {
           "currentRmsA": 0.002,
+          "datasetID": "dst_0deg_1",
+          "device": "0deg",
+          "frequencyHz": 317.2999999999998,
+          "hcT": 0.19999999999999973,
+          "raheHFEOhm": 0.0020000000000000287,
+          "raheWAOhm": 0.002,
+          "revision": 1,
+          "temperatureK": 30,
+          "warnings": []
+        },
+        {
+          "currentRmsA": 0.002,
           "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
@@ -1896,8 +1601,8 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
-          "device": "0deg",
+          "datasetID": "dst_30deg",
+          "device": "30deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
           "raheHFEOhm": 0.0020000000000000287,
@@ -1930,7 +1635,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -1939,7 +1644,7 @@
           "y": [2.999999999999974]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -1964,7 +1669,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -1976,7 +1681,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.20000000000000023,
@@ -2009,7 +1714,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -2018,7 +1723,7 @@
           "y": [0.0010000000000000143]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -2043,7 +1748,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -2055,7 +1760,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -2088,7 +1793,7 @@
       "absent": [],
       "curves": [
         {
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -2097,7 +1802,7 @@
           "y": [0.0020000000000000287]
         },
         {
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "label": "0°",
           "revision": 1,
@@ -2131,7 +1836,7 @@
       "sweeps": [
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_2",
+          "datasetID": "dst_0deg_1",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -2143,7 +1848,7 @@
         },
         {
           "currentRmsA": 0.002,
-          "datasetID": "dst_0deg_1",
+          "datasetID": "dst_0deg_2",
           "device": "0deg",
           "frequencyHz": 317.2999999999998,
           "hcT": 0.19999999999999973,
@@ -2187,65 +1892,33 @@
   },
   "figureSetReport": {
     "budget": "<varies>",
+    "contactSheets": ["contact-sheet.png"],
     "coverage": [
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_1w_30deg_30K", "fig_loopOverlay_processed_1w_30deg_30K", "fig_loopOverlay_raw_1w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_1w_0deg+30deg_30K", "fig_loopOverlay_processed_1w_0deg+30deg_30K", "fig_loopOverlay_raw_1w_0deg+30deg_30K"],
         "harmonic": 1,
-        "reason": "",
-        "referenceDevice": "0deg",
+        "reason": "no 1ω in: dst_60deg: the Dataset has no 1ω signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
       },
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_2w_30deg_30K", "fig_loopOverlay_processed_2w_30deg_30K", "fig_loopOverlay_raw_2w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "",
-        "referenceDevice": "0deg",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
       },
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_3w_30deg_30K", "fig_loopOverlay_processed_3w_30deg_30K", "fig_loopOverlay_raw_3w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K", "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K", "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K"],
         "harmonic": 3,
         "reason": "",
-        "referenceDevice": "0deg",
         "sampleUID": "smp_A",
         "state": "drawn",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": ["fig_loopOverlay_fit_3w_60deg_30K", "fig_loopOverlay_processed_3w_60deg_30K", "fig_loopOverlay_raw_3w_60deg_30K"],
-        "harmonic": 3,
-        "reason": "",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "drawn",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": [],
-        "harmonic": 1,
-        "reason": "60deg records no 1ω at this temperature: dst_60deg: the Dataset has no 1ω signal (it has: 3ω)",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "missingHarmonic",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": [],
-        "harmonic": 2,
-        "reason": "60deg records no 2ω at this temperature: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "missingHarmonic",
         "temperatureK": 30
       }
     ],
@@ -2259,11 +1932,11 @@
         "data": "figures/fig_hcVsT_processed_1w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2292,11 +1965,11 @@
         "data": "figures/fig_hcVsT_processed_2w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2325,11 +1998,11 @@
         "data": "figures/fig_hcVsT_processed_3w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2355,19 +2028,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2375,14 +2048,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_raw_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2391,19 +2063,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2411,14 +2083,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": true,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_processed_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2427,20 +2098,20 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2448,14 +2119,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_fit_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_fit_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2464,19 +2134,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2484,35 +2154,34 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_raw_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "raw",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2520,36 +2189,35 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": true,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_processed_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "processed",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2557,236 +2225,135 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_fit_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_fit_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "fit",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
           {
             "id": "dst_0deg_1",
             "revision": 1
           },
           {
+            "id": "dst_0deg_2",
+            "revision": 1
+          },
+          {
             "id": "dst_30deg",
+            "revision": 1
+          },
+          {
+            "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": false,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_raw_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_3w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "raw",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
           {
             "id": "dst_0deg_1",
             "revision": 1
           },
           {
+            "id": "dst_0deg_2",
+            "revision": 1
+          },
+          {
             "id": "dst_30deg",
+            "revision": 1
+          },
+          {
+            "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": true,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_processed_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_3w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "processed",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
             "id": "dst_30deg",
             "revision": 1
-          }
-        ],
-        "device": "30deg",
-        "featured": false,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_fit_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_3w_30deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
-        "view": "fit",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
-        },
-        "data": "figures/fig_loopOverlay_raw_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
           },
           {
             "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "60deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": false,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_raw_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_raw_3w_60deg_30K.png",
+        "id": "fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
-        "view": "raw",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
-        },
-        "data": "figures/fig_loopOverlay_processed_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
-          },
-          {
-            "id": "dst_60deg",
-            "revision": 1
-          }
-        ],
-        "device": "60deg",
-        "featured": true,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_processed_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_processed_3w_60deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
-        "view": "processed",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998,
-          "method": "HFE"
-        },
-        "data": "figures/fig_loopOverlay_fit_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
-          },
-          {
-            "id": "dst_60deg",
-            "revision": 1
-          }
-        ],
-        "device": "60deg",
-        "featured": false,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_fit_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_fit_3w_60deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "fit",
         "width": 800
       },
@@ -2799,11 +2366,11 @@
         "data": "figures/fig_raheVsT_fit_1w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2833,11 +2400,11 @@
         "data": "figures/fig_raheVsT_fit_2w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2867,11 +2434,11 @@
         "data": "figures/fig_raheVsT_fit_3w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -2903,17 +2470,17 @@
       "failed": 0,
       "items": [
         {
-          "datasetID": "dst_0deg_2",
-          "reasons": [],
-          "sampleUID": "smp_A",
-          "sourceID": "src_0deg_2",
-          "status": "analyzed"
-        },
-        {
           "datasetID": "dst_0deg_1",
           "reasons": [],
           "sampleUID": "smp_A",
           "sourceID": "src_0deg_1",
+          "status": "analyzed"
+        },
+        {
+          "datasetID": "dst_0deg_2",
+          "reasons": [],
+          "sampleUID": "smp_A",
+          "sourceID": "src_0deg_2",
           "status": "analyzed"
         },
         {
@@ -2977,63 +2544,30 @@
     "contentDigest": "<varies>",
     "coverage": [
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_1w_30deg_30K", "fig_loopOverlay_processed_1w_30deg_30K", "fig_loopOverlay_raw_1w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_1w_0deg+30deg_30K", "fig_loopOverlay_processed_1w_0deg+30deg_30K", "fig_loopOverlay_raw_1w_0deg+30deg_30K"],
         "harmonic": 1,
-        "reason": "",
-        "referenceDevice": "0deg",
+        "reason": "no 1ω in: dst_60deg: the Dataset has no 1ω signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
       },
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_2w_30deg_30K", "fig_loopOverlay_processed_2w_30deg_30K", "fig_loopOverlay_raw_2w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "",
-        "referenceDevice": "0deg",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
       },
       {
-        "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_3w_30deg_30K", "fig_loopOverlay_processed_3w_30deg_30K", "fig_loopOverlay_raw_3w_30deg_30K"],
+        "devices": ["0deg", "30deg", "60deg"],
+        "figures": ["fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K", "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K", "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K"],
         "harmonic": 3,
         "reason": "",
-        "referenceDevice": "0deg",
         "sampleUID": "smp_A",
         "state": "drawn",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": ["fig_loopOverlay_fit_3w_60deg_30K", "fig_loopOverlay_processed_3w_60deg_30K", "fig_loopOverlay_raw_3w_60deg_30K"],
-        "harmonic": 3,
-        "reason": "",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "drawn",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": [],
-        "harmonic": 1,
-        "reason": "60deg records no 1ω at this temperature: dst_60deg: the Dataset has no 1ω signal (it has: 3ω)",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "missingHarmonic",
-        "temperatureK": 30
-      },
-      {
-        "device": "60deg",
-        "figures": [],
-        "harmonic": 2,
-        "reason": "60deg records no 2ω at this temperature: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
-        "referenceDevice": "0deg",
-        "sampleUID": "smp_A",
-        "state": "missingHarmonic",
         "temperatureK": 30
       }
     ],
@@ -3048,7 +2582,7 @@
           }
         ],
         "device": "30deg",
-        "figures": ["fig_loopOverlay_fit_3w_30deg_30K"],
+        "figures": ["fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K"],
         "harmonic": 3,
         "id": "e1",
         "method": "HFE",
@@ -3069,11 +2603,11 @@
         "data": "figures/fig_hcVsT_processed_1w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3102,11 +2636,11 @@
         "data": "figures/fig_hcVsT_processed_2w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3135,11 +2669,11 @@
         "data": "figures/fig_hcVsT_processed_3w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3165,19 +2699,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3185,14 +2719,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_raw_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -3201,19 +2734,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3221,14 +2754,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": true,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_processed_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -3237,20 +2769,20 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(1ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_1w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3258,14 +2790,13 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 1,
         "height": 560,
-        "id": "fig_loopOverlay_fit_1w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_1w_30deg_30K.png",
+        "id": "fig_loopOverlay_fit_1w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -3274,19 +2805,19 @@
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3294,35 +2825,34 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_raw_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "raw",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3330,36 +2860,35 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": true,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_processed_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "processed",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(2ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_2w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3367,236 +2896,135 @@
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg"],
         "featured": false,
         "harmonic": 2,
         "height": 560,
-        "id": "fig_loopOverlay_fit_2w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_2w_30deg_30K.png",
+        "id": "fig_loopOverlay_fit_2w_0deg+30deg_30K",
+        "image": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "fit",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_raw_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
           {
             "id": "dst_0deg_1",
             "revision": 1
           },
           {
+            "id": "dst_0deg_2",
+            "revision": 1
+          },
+          {
             "id": "dst_30deg",
+            "revision": 1
+          },
+          {
+            "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": false,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_raw_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_raw_3w_30deg_30K.png",
+        "id": "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "raw",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998
         },
-        "data": "figures/fig_loopOverlay_processed_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
           {
             "id": "dst_0deg_1",
             "revision": 1
           },
           {
+            "id": "dst_0deg_2",
+            "revision": 1
+          },
+          {
             "id": "dst_30deg",
+            "revision": 1
+          },
+          {
+            "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "30deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": true,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_processed_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_processed_3w_30deg_30K.png",
+        "id": "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "processed",
         "width": 800
       },
       {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 30° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
+        "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, processed, with the high-field extrapolation lines (HFE). Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
           "method": "HFE"
         },
-        "data": "figures/fig_loopOverlay_fit_3w_30deg_30K.json",
+        "data": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
             "id": "dst_30deg",
             "revision": 1
-          }
-        ],
-        "device": "30deg",
-        "featured": false,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_fit_3w_30deg_30K",
-        "image": "figures/fig_loopOverlay_fit_3w_30deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
-        "view": "fit",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, as recorded. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
-        },
-        "data": "figures/fig_loopOverlay_raw_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
           },
           {
             "id": "dst_60deg",
             "revision": 1
           }
         ],
-        "device": "60deg",
+        "devices": ["0deg", "30deg", "60deg"],
         "featured": false,
         "harmonic": 3,
         "height": 560,
-        "id": "fig_loopOverlay_raw_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_raw_3w_60deg_30K.png",
+        "id": "fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K",
+        "image": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
-        "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
-        "unit": "Ω",
-        "view": "raw",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, centred, linear background removed. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
-        },
-        "data": "figures/fig_loopOverlay_processed_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
-          },
-          {
-            "id": "dst_60deg",
-            "revision": 1
-          }
-        ],
-        "device": "60deg",
-        "featured": true,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_processed_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_processed_3w_60deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
-        "view": "processed",
-        "width": 800
-      },
-      {
-        "caption": "PN501 - STO(001): R(3ω) of 0° and 60° at 30 K, processed, with the high-field extrapolation lines (HFE) that give R_AHE. Solid: field up, dashed: field down. 0°: 2 sweeps, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
-        "conditions": {
-          "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998,
-          "method": "HFE"
-        },
-        "data": "figures/fig_loopOverlay_fit_3w_60deg_30K.json",
-        "datasets": [
-          {
-            "id": "dst_0deg_2",
-            "revision": 1
-          },
-          {
-            "id": "dst_0deg_1",
-            "revision": 1
-          },
-          {
-            "id": "dst_60deg",
-            "revision": 1
-          }
-        ],
-        "device": "60deg",
-        "featured": false,
-        "harmonic": 3,
-        "height": 560,
-        "id": "fig_loopOverlay_fit_3w_60deg_30K",
-        "image": "figures/fig_loopOverlay_fit_3w_60deg_30K.png",
-        "kind": "loopOverlay",
-        "referenceDevice": "0deg",
-        "repeats": 2,
-        "sampleUID": "smp_A",
-        "temperatureK": 30,
-        "unit": "Ω",
+        "unit": "mΩ",
         "view": "fit",
         "width": 800
       },
@@ -3609,11 +3037,11 @@
         "data": "figures/fig_raheVsT_fit_1w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3643,11 +3071,11 @@
         "data": "figures/fig_raheVsT_fit_2w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3677,11 +3105,11 @@
         "data": "figures/fig_raheVsT_fit_3w_all_allT.json",
         "datasets": [
           {
-            "id": "dst_0deg_2",
+            "id": "dst_0deg_1",
             "revision": 1
           },
           {
-            "id": "dst_0deg_1",
+            "id": "dst_0deg_2",
             "revision": 1
           },
           {
@@ -3714,17 +3142,17 @@
       "failed": 0,
       "items": [
         {
-          "datasetID": "dst_0deg_2",
-          "reasons": [],
-          "sampleUID": "smp_A",
-          "sourceID": "src_0deg_2",
-          "status": "analyzed"
-        },
-        {
           "datasetID": "dst_0deg_1",
           "reasons": [],
           "sampleUID": "smp_A",
           "sourceID": "src_0deg_1",
+          "status": "analyzed"
+        },
+        {
+          "datasetID": "dst_0deg_2",
+          "reasons": [],
+          "sampleUID": "smp_A",
+          "sourceID": "src_0deg_2",
           "status": "analyzed"
         },
         {

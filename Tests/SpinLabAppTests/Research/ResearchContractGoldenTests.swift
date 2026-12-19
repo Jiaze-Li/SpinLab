@@ -63,7 +63,7 @@ struct ResearchContractGoldenTests {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let figuresFolder = scratch.appending(path: "figures-run", directoryHint: .isDirectory)
         let report = try ThreeOmegaStandardFigureRun.run(
-            selection: .init(sampleUIDs: [e.s.uidA]), views: ThreeOmegaStandardFigureSet.View.allCases,
+            selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: ThreeOmegaStandardFigureSet.View.allCases, versusTemperature: true),
             rootURL: e.root, service: e.service, outputFolder: figuresFolder
         )
         // Part B's report is part A's figure-set input, field for field (the contract says so): decode it as one.
@@ -72,7 +72,7 @@ struct ResearchContractGoldenTests {
         set.schema = ResearchContract.figureSetSchema
         try ResearchTopicStore.makeEncoder().encode(set).write(to: figuresFolder.appending(path: "figures.json"))
 
-        let fit30 = try #require(report.figures.first { $0.kind == "loopOverlay" && $0.view == "fit" && $0.harmonic == 3 && $0.device == "30deg" })
+        let fit30 = try #require(report.figures.first { $0.kind == "loopOverlay" && $0.view == "fit" && $0.harmonic == 3 && $0.devices?.contains("30deg") == true })
         let draft = ResearchDraft(
             topic: .init(id: nil, title: "3ω R_AHE of the contract example", question: "Is the 3ω R_AHE of the 30° device 2 mΩ at 30 K and 2 mA?"),
             kind: .newMeasurement, title: "Contract example", summary: "The 30° device gives 2 mΩ, as the hand computation says.",
@@ -116,7 +116,7 @@ struct ResearchContractGoldenTests {
         }
         for figure in report.figures {
             let t = figure.temperatureK.map { String(format: "%.0fK", $0) } ?? "allT"
-            names[figure.id] = "fig_\(figure.kind)_\(figure.view)_\(figure.harmonic)w_\(figure.device ?? "all")_\(t)"
+            names[figure.id] = "fig_\(figure.kind)_\(figure.view)_\(figure.harmonic)w_\((figure.devices ?? [figure.device ?? "all"]).joined(separator: "+"))_\(t)"
         }
         #expect(Set(names.values).count == names.count, "stable names collide: \(names)")
         return normalize(produced, names: names)

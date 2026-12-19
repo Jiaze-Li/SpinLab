@@ -35,6 +35,8 @@
     drawn: "Drawn", missingReference: "No reference", missingHarmonic: "No harmonic", readFailure: "Read failed",
     fitFailure: "Fit failed", notComparable: "Not comparable", ambiguous: "Ambiguous",
   };
+  // The devices of a figure or coverage row: every device of a batch figure, or the one device of the old form.
+  R.devices = (x) => (x.devices && x.devices.length ? x.devices.join(" + ") : x.device);
   R.FIGURE_KIND = { loopOverlay: "Loops", raheVsT: "R_AHE vs T", hcVsT: "Hc vs T" };
   R.VIEW = { raw: "Raw", processed: "Processed", fit: "Fit" };
 
@@ -150,7 +152,7 @@
     const names = {};
     readable.forEach((u) => (u.data.samples || []).forEach((s) => { if (!names[s.uid]) names[s.uid] = s.name; }));
     const coverage = scoped.flatMap((u) => tag(u, "coverage"));
-    const key = (r) => [r.sampleUID, r.temperatureK, r.harmonic, r.device, r.referenceDevice].join("|");
+    const key = (r) => [r.sampleUID, r.temperatureK, r.harmonic, R.devices(r), r.referenceDevice].join("|");
     const latest = readable[0];
     // "Added" is counted for the newest update that has coverage (a correction adds none).
     const at = readable.findIndex((u) => (u.data.coverage || []).length);
