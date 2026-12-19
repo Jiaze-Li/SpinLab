@@ -21,6 +21,29 @@ fi
 
 cd "${ROOT_DIR}"
 
+# Installing into /Applications is for a clean, up-to-date main checkout only (#566). Any other
+# checkout (a PR worktree, a dirty tree) builds the isolated test bundle instead and never
+# touches the installed app. SPINLAB_INSTALL_GATE_PATH exists for the isolated script tests.
+INSTALL_GATE_PATH="${SPINLAB_INSTALL_GATE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
+if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && "${SPINLAB_FORCE_INSTALL:-}" != "1" ]]; then
+  INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
+  if [[ "${INSTALL_STATE}" != yes ]]; then
+    # On main (or detached) the caller meant to install: a refusal is a failure, never a quiet success.
+    CURRENT_REF="$(git rev-parse --abbrev-ref HEAD)"
+    if [[ "${CURRENT_REF}" == main || "${CURRENT_REF}" == HEAD ]]; then
+      echo "Install refused: ${INSTALL_STATE#no: }. Nothing was installed into ${APP_BUNDLE_PATH}." >&2
+      exit 1
+    fi
+    ISOLATED_DIR="${SPINLAB_ISOLATED_BUILD_DIR:-${ROOT_DIR}/.build/isolated-app}"
+    echo "Not installing into ${APP_BUNDLE_PATH} (${INSTALL_STATE#no: }); only a clean main checkout installs."
+    echo "Building the isolated test bundle instead (see docs/architecture/ISOLATED_LAUNCH.md)..."
+    mkdir -p "${ISOLATED_DIR}"
+    "${ROOT_DIR}/scripts/gui_validation/build_test_bundle.sh" "${ISOLATED_DIR}"
+    echo "Isolated build only; the installed app is unchanged. The controller installs from main after merge."
+    exit 0
+  fi
+fi
+
 APP_VERSION_RAW=""
 if [[ -f "${APP_VERSION_SOURCE}" ]]; then
   APP_VERSION_RAW="$(sed -n 's/^[[:space:]]*\(package[[:space:]]\{1,\}\)\{0,1\}static let library = "\([^"]*\)".*/\2/p' "${APP_VERSION_SOURCE}" | head -n 1)"
@@ -151,4 +174,11 @@ echo "Done: ${APP_BUNDLE_PATH}"
 
 if [[ "${BUILD_CONFIGURATION}" == "debug" ]]; then
   "${ROOT_DIR}/scripts/verify_app_bundle.sh"
+fi
+
+# The background phone collector is part of the installed app: installing the app installs or updates it
+# (docs/PHONE_WRITEBACK_CONTRACT.md). Test bundles and isolated builds never register it.
+if [[ "${APP_BUNDLE_PATH}" == "/Applications/${APP_BUNDLE_NAME}" && "${SPINLAB_SKIP_BACKGROUND_INTAKE:-}" != "1" ]]; then
+  "${ROOT_DIR}/scripts/background_intake.sh" install "${APP_BUNDLE_PATH}" \
+    || echo "Background phone collection was not set up; run ./scripts/background_intake.sh install" >&2
 fi

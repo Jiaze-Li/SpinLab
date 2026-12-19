@@ -1,0 +1,262 @@
+import Foundation
+
+/// Research Topic and Research Update records, Contract v1 (#666, specs/03_DATA_MODEL.md "Research Topics").
+///
+/// The same JSON is stored in the Library (`records/research/<topicID>/…`) and, later, shown on the web
+/// (`public/research/<topicID>/…`). Unknown values are `nil`, never guessed. A stored update is never changed.
+enum ResearchContract {
+    static let topicSchema = "spinlab.research-topic/v1"
+    static let updateSchema = "spinlab.research-update/v1"
+    static let draftSchema = "spinlab.research-draft/v1"
+    static let figureSetSchema = "spinlab.research-figure-set/v1"
+    static let listSchema = "spinlab.research-topic-list/v1"
+    static let showSchema = "spinlab.research-topic-show/v1"
+    static let saveSchema = "spinlab.research-save/v1"
+}
+
+struct ResearchTopic: Codable, Equatable, Sendable {
+    var schema = ResearchContract.topicSchema
+    var id: String
+    var title: String
+    var question: String
+    var createdAt: String
+    var updateIDs: [String]
+}
+
+struct ResearchDatasetRef: Codable, Equatable, Hashable, Sendable {
+    var id: String
+    var revision: Int
+}
+
+/// A claim of this update or of an earlier one of the same topic. `updateID == nil` in a draft means "this update";
+/// a stored update always names it.
+struct ResearchClaimRef: Codable, Equatable, Hashable, Sendable {
+    var updateID: String?
+    var claimID: String
+}
+
+enum ResearchUpdateKind: String, Codable, Sendable { case newMeasurement, recomputation, correction }
+enum ResearchClaimState: String, Codable, Sendable { case supported, uncertain, conflicting, withdrawn }
+enum ResearchClaimChange: String, Codable, Sendable { case new, supports, revises, overturns }
+
+struct ResearchAuthor: Codable, Equatable, Sendable {
+    var kind: String
+    var name: String
+}
+
+struct ResearchClaim: Codable, Equatable, Sendable {
+    var id: String
+    var text: String
+    var state: ResearchClaimState
+    var change: ResearchClaimChange
+    var against: [ResearchClaimRef] = []
+    var scope: String?
+    var limits: [String] = []
+    var counterEvidence: [String] = []
+    var evidence: [String] = []
+}
+
+struct ResearchConflict: Codable, Equatable, Sendable {
+    var text: String
+    var claims: [ResearchClaimRef]
+}
+
+struct ResearchSynthesis: Codable, Equatable, Sendable {
+    var known: [ResearchClaimRef] = []
+    var uncertain: [ResearchClaimRef] = []
+    var conflicts: [ResearchConflict] = []
+    var next: [String] = []
+}
+
+struct ResearchEvidence: Codable, Equatable, Sendable {
+    var id: String
+    var sampleUID: String
+    var sample: String?
+    var device: String?
+    var harmonic: Int?
+    var temperatureK: Double?
+    var currentRmsA: Double?
+    var frequencyHz: Double?
+    var datasets: [ResearchDatasetRef]
+    var quantity: String?
+    var method: String?
+    var value: Double?
+    var unit: String?
+    var parameters: [String: String] = [:]
+    var figures: [String] = []
+}
+
+struct ResearchSample: Codable, Equatable, Sendable {
+    var uid: String
+    var name: String?
+    var batch: String?
+    var substrate: String?
+    var webSampleID: String?
+}
+
+enum ResearchInputStatus: String, Codable, Sendable { case analyzed, excluded, failed }
+
+struct ResearchInputItem: Codable, Equatable, Sendable {
+    var datasetID: String?
+    var sourceID: String?
+    var sampleUID: String?
+    var status: ResearchInputStatus
+    var reasons: [String] = []
+}
+
+struct ResearchInputs: Codable, Equatable, Sendable {
+    var selected = 0
+    var analyzed = 0
+    var excluded = 0
+    var failed = 0
+    var items: [ResearchInputItem] = []
+}
+
+enum ResearchFigureKind: String, Codable, Sendable { case loopOverlay, raheVsT, hcVsT }
+enum ResearchFigureView: String, Codable, Sendable { case raw, processed, fit }
+
+struct ResearchFigureConditions: Codable, Equatable, Sendable {
+    var currentRmsA: Double?
+    var frequencyHz: Double?
+    var method: String?
+}
+
+struct ResearchFigure: Codable, Equatable, Sendable {
+    var id: String
+    var kind: ResearchFigureKind
+    var view: ResearchFigureView
+    var sampleUID: String?
+    var harmonic: Int?
+    var temperatureK: Double?
+    var referenceDevice: String?
+    var device: String?
+    var conditions: ResearchFigureConditions?
+    var datasets: [ResearchDatasetRef] = []
+    var repeats: Int?
+    var unit: String?
+    var caption: String?
+    var image: String
+    var data: String
+    var width: Int?
+    var height: Int?
+    var featured: Bool = false
+}
+
+enum ResearchCoverageState: String, Codable, Sendable {
+    case drawn, missingReference, missingHarmonic, readFailure, fitFailure, notComparable, ambiguous
+}
+
+struct ResearchCoverage: Codable, Equatable, Sendable {
+    var sampleUID: String
+    var temperatureK: Double?
+    var harmonic: Int?
+    var device: String?
+    var referenceDevice: String?
+    var state: ResearchCoverageState
+    var reason: String?
+    var figures: [String] = []
+}
+
+struct ResearchUpdate: Codable, Equatable, Sendable {
+    var schema = ResearchContract.updateSchema
+    var id: String
+    var topicID: String
+    var previousUpdateID: String?
+    var createdAt: String
+    var contentDigest: String
+    var kind: ResearchUpdateKind
+    var title: String
+    var summary: String
+    var author: ResearchAuthor
+    var appVersion: String
+    var claims: [ResearchClaim]
+    var synthesis: ResearchSynthesis
+    var evidence: [ResearchEvidence]
+    var samples: [ResearchSample]
+    var inputs: ResearchInputs
+    var figures: [ResearchFigure]
+    var coverage: [ResearchCoverage]
+}
+
+// MARK: - What an agent hands in
+
+/// The draft of one update. SpinLab adds the IDs, time, version, digest, sample facts and chain link.
+struct ResearchDraft: Codable, Equatable, Sendable {
+    struct Target: Codable, Equatable, Sendable {
+        /// An existing topic to add to; or `nil` with `title` and `question` to create one.
+        var id: String?
+        var title: String?
+        var question: String?
+    }
+
+    var schema = ResearchContract.draftSchema
+    var topic: Target
+    var kind: ResearchUpdateKind
+    var title: String
+    var summary: String
+    var author: ResearchAuthor
+    var claims: [ResearchClaim]
+    var synthesis: ResearchSynthesis
+    var evidence: [ResearchEvidence]
+}
+
+/// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
+/// Part G fills it from the standard figure set; here it is only read.
+struct ResearchFigureSet: Codable, Equatable, Sendable {
+    var schema = ResearchContract.figureSetSchema
+    var figures: [ResearchFigure] = []
+    var coverage: [ResearchCoverage] = []
+    var inputs: ResearchInputs = .init()
+}
+
+// MARK: - What the commands print
+
+struct ResearchTopicSummary: Codable, Equatable, Sendable {
+    struct UpdateLine: Codable, Equatable, Sendable {
+        var id: String
+        var title: String
+        var kind: ResearchUpdateKind
+        var createdAt: String
+        var summary: String
+    }
+    var id: String
+    var title: String
+    var question: String
+    var createdAt: String
+    var latestUpdateID: String?
+    var updates: [UpdateLine]
+}
+
+struct ResearchTopicList: Codable, Equatable, Sendable {
+    var schema = ResearchContract.listSchema
+    var topics: [ResearchTopicSummary]
+}
+
+struct ResearchDatasetStatus: Codable, Equatable, Sendable {
+    /// `current`, `revised` (the Dataset moved on after the update) or `missing` (it is gone or not readable here).
+    var state: String
+    var updateID: String
+    var evidenceID: String
+    var datasetID: String
+    var usedRevision: Int
+    var currentRevision: Int?
+}
+
+struct ResearchTopicShow: Codable, Equatable, Sendable {
+    var schema = ResearchContract.showSchema
+    var topic: ResearchTopic
+    var updates: [ResearchUpdate]
+    var datasets: [ResearchDatasetStatus]
+}
+
+struct ResearchSaveResult: Codable, Equatable, Sendable {
+    var schema = ResearchContract.saveSchema
+    /// `saved`, `alreadyStored` (the same content was stored before), `refused` (invalid, nothing written) or
+    /// `readOnly` (the Library is open elsewhere, nothing written).
+    var state: String
+    var topicID: String?
+    var updateID: String?
+    var topicCreated = false
+    var written: [String] = []
+    var problems: [String] = []
+}

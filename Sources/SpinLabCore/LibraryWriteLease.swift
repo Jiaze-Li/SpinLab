@@ -32,6 +32,17 @@ package final class LibraryWriteLease: @unchecked Sendable {
 
     package static let readOnlyMessage = "这个 Library 已在另一个 SpinLab 中打开，当前为只读"
 
+    /// Who holds the lease. The background phone collector holds it only for one short run, so the app
+    /// waits for it to finish (`backgroundHolderWait`) instead of opening the Library read-only.
+    package enum Holder: String {
+        case app
+        case background
+    }
+
+    /// How long `acquire` waits while the background collector holds the lease. The collector's runs are
+    /// short; a longer hold (a slow photo download) leaves the app read-only as before.
+    package var backgroundHolderWait: TimeInterval = 15
+
     private let lock = NSLock()
     /// Injectable for tests; nil resolves the per-user data directory.
     package var lockDirectory: URL?
@@ -70,7 +81,7 @@ package final class LibraryWriteLease: @unchecked Sendable {
     /// Library and does not create the Library folder. Call before any Library write on open or
     /// when switching Library.
     @discardableResult
-    package func acquire(rootURL: URL?) -> State {
+    package func acquire(rootURL: URL?, as holder: Holder = .app) -> State {
         lock.lock(); defer { lock.unlock() }
         releaseLocked()
         currentSessionID = rootURL == nil ? nil : UUID().uuidString.lowercased()
@@ -94,17 +105,40 @@ package final class LibraryWriteLease: @unchecked Sendable {
             currentState = .readOnly(reason: "Could not open the lock file: \(String(cString: strerror(errno)))")
             return currentState
         }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            let code = errno
+        var code: Int32 = 0
+        let waitUntil = Date().addingTimeInterval(holder == .app ? backgroundHolderWait : 0)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            code = errno
+            let busy = code == EWOULDBLOCK || code == EAGAIN
+            guard busy, Self.heldByBackground(fd), Date() < waitUntil else { break }
+            usleep(200_000)
+            code = 0
+        }
+        guard code == 0 else {
             close(fd)
             currentState = .readOnly(reason: code == EWOULDBLOCK || code == EAGAIN
                 ? Self.readOnlyMessage
                 : "Could not lock the Library: \(String(cString: strerror(code)))")
             return currentState
         }
+        Self.recordHolder(holder, in: fd)
         lockDescriptor = fd
         currentState = .writable
         return currentState
+    }
+
+    /// The holder writes who it is into the lock file it locked; the lock itself, not the text, decides.
+    private static func recordHolder(_ holder: Holder, in fd: Int32) {
+        let text = "\(holder.rawValue) \(getpid())\n"
+        _ = ftruncate(fd, 0)
+        _ = text.withCString { pwrite(fd, $0, strlen($0), 0) }
+    }
+
+    private static func heldByBackground(_ fd: Int32) -> Bool {
+        var buffer = [UInt8](repeating: 0, count: 64)
+        let count = pread(fd, &buffer, buffer.count, 0)
+        guard count > 0 else { return false }
+        return String(decoding: buffer.prefix(count), as: UTF8.self).hasPrefix(Holder.background.rawValue + " ")
     }
 
     /// Keeps the Library this lease was just acquired for, but read-only for a reason that is not another
@@ -128,6 +162,7 @@ package final class LibraryWriteLease: @unchecked Sendable {
 
     private func releaseLocked() {
         if lockDescriptor >= 0 {
+            _ = ftruncate(lockDescriptor, 0)
             flock(lockDescriptor, LOCK_UN)
             close(lockDescriptor)
             lockDescriptor = -1

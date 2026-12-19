@@ -12,7 +12,7 @@ The user-chosen Library Root is the archive. App Support is not archive authorit
 | V2 | `records/batches/`, `records/samples/` (`batch.json`, `sample.json`) plus `_spinlab/library.sqlite` and `storage/` | projections such as growth search facts |
 
 - `LibraryLayoutRouter` picks the layout from `_spinlab/layout_version.json`. A `records/` folder without the marker, an unknown version, a corrupt marker or a mixed V1/V2 layout refuses the write (fail-closed).
-- `LibraryWriteLease` gives one process the write lock for one Library (`flock` on a lock file outside the Library). Without the lease the Library is read-only.
+- `LibraryWriteLease` gives one process the write lock for one Library (`flock` on a lock file outside the Library). Without the lease the Library is read-only. The holder writes whether it is the app or the background phone collector into the lock file; the app waits up to 15 seconds for the collector's short hold instead of opening read-only, and never waits for another app ([phone collection](../../PHONE_WRITEBACK_CONTRACT.md)).
 - Once archived, records must not be silently modified by any automated process.
 - App Support holds `library_settings.json` (`LibrarySettingsStore`), the Rules Book pointer, logs (`library_warnings.log` from `LibraryLogger`, the import audit mirror), the Registry copy and the legacy `measurements/` managed copies (`LibraryArchiveScanService`, cleared at startup).
 
@@ -56,6 +56,15 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 - The pre-asset `permanentlyDeleteTrashedSample` refuses V2 samples that have assets or while an operation is pending; deletion goes through `planPermanentSampleDeletion` / `commitPermanentSampleDeletion`.
 - V2 backup is a verified snapshot folder (`Library/Backup/`: `spinlab-backup-<UTC>/` with `backup_manifest.json`, SQLite online backup, 3 kept, restore only into an empty folder), taken by `syncBackup` / `LibraryBackupEntry`, never the V1 file mirror.
 - Growth records live in V2 `batch.json` `growths` (`LibraryStore+Growth`); `GrowthProjection` is rebuilt from them and is not an authority.
+
+## Research topics
+
+- Owner: `ResearchTopicService` (validation, save, list, show) over `ResearchTopicStore` (disk), both in `Library/Research/`; the Contract v1 models are `ResearchTopicModels`. The data meaning is in [`specs/03_DATA_MODEL.md`](../../../specs/03_DATA_MODEL.md#research-topics).
+- Location: `records/research/<topicID>/` in a V2 Library. It sits under `records/`, so the V2 backup (`V2BackupTree.rootFolders`) and restore carry it with no special case, and `LibraryLayoutRouter` and the Sample/Batch scans (`records/samples`, `records/batches`) never see it. Sample deletion works on registered assets and Sample records only, so it neither fails on topics nor removes them.
+- Writing: an update is staged in a hidden `.partial-…` folder and renamed into `updates/`; only then does `topic.json` list it. A crash in between leaves a complete, unlisted update, which the next save lists (`ResearchTopicStore.recover`); hidden leftovers are removed. A new topic is staged whole and renamed. Readers skip hidden names and throw on any unreadable or inconsistent record (K13).
+- Write lease: `save` needs `LibraryWriteLease.holdsWritableLease`; otherwise it reports `readOnly` and writes nothing. It also takes `LibraryAssetService.commitLock` while writing, so a backup never sees a half-written update.
+- Reading assets: Dataset existence, owner Sample and revision come from `listMeasurementCatalog`; nothing in `storage/` or SQLite is written.
+- Command: `--inbox-agent topics list | show | save` (`InboxAgentCommandLine+Topics`, strict words). Figures come from a prepared folder (`figures.json` next to its files) given with `--figures`.
 
 ## V1 to V2 migration
 

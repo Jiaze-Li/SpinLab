@@ -28,6 +28,8 @@ SpinLab --inbox-agent trial status | reset [--reason <text>]
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
+SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
+        [--library <folder>] [--out <file>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -272,6 +274,14 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - **Comparability** is the comparison's own: temperatures within the tolerance, current and frequency within theirs. Device angle (`30deg`) and substrate orientation are different things; only the device name is read here.
 - **Coverage** has one row for every Sample × temperature × harmonic (1, 2, 3) × device other than 0°, with a `state`: `drawn`, `missingReference` (no 0° at that temperature, or in the Sample; no other device stands in), `missingHarmonic`, `readFailure` (never reported as missing), `fitFailure` (raw and processed are drawn, the fit view is not), `notComparable` (not measured there, or another current or frequency) or `ambiguous` (two columns could be the signal, #398, or more than one device at 0°). A Dataset that could not be read and has no temperature is its own row with `temperatureK: null`.
 - `inputs`, `samples`, `figures` and `coverage` are the sections of the research update contract (#666) field for field; `budget` has the actual count and bytes of images and curve files and the projection for 20 Samples × 3 temperatures × 3 harmonics × 2 devices.
+
+## Research topics (`spinlab.research-save/v1`)
+
+`topics` (`InboxAgentCommandLine+Topics`, `ResearchTopicService`) keeps Research Topics and their immutable updates in a V2 Library; the data meaning is in `specs/03_DATA_MODEL.md` and the storage in [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#research-topics).
+
+- `topics list` and `topics show --topic <id>` read only (no write lease). `show` also reports, per evidence Dataset, `current`, `revised` or `missing`.
+- `topics save --draft <draft.json>` (`spinlab.research-draft/v1`) creates a topic (`topic.title` and `topic.question`) or adds an update (`topic.id`). `--figures <folder>` names a prepared folder with `figures.json` (`spinlab.research-figure-set/v1`: figures, coverage, inputs) next to the files it names; without it the update has no figures. It takes the write lease, validates everything and writes nothing when the draft is wrong.
+- Result `state`: `saved` and `alreadyStored` (exit 0), `refused` (a list of `problems`) and `readOnly` (the Library is open elsewhere), both exit 3 with nothing written. A bad command or an unreadable record is exit 2.
 
 ## Limits
 

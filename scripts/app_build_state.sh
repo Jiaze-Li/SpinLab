@@ -6,6 +6,7 @@
 #   app_build_state.sh clean                      "yes" if those inputs are exactly what HEAD holds
 #   app_build_state.sh needs-build <app>          prints "yes: <why>" or "no: <why>"
 #   app_build_state.sh guard-install <app>        exit 0 if this checkout may replace <app>
+#   app_build_state.sh install-checkout           "yes" on a clean, up-to-date main checkout, else "no: <why>"
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -19,6 +20,7 @@ inputs=(
   Resources/AppIcon.icns
   Resources/WebLibraryTemplate
   scripts/build_desktop_app.sh
+  scripts/background_intake.sh
   scripts/publish_web_library.sh
   scripts/export_static_library.py
   scripts/validate_web_library.py
@@ -81,6 +83,20 @@ on_main() {
   local ref
   ref="$(main_ref)" || return 1
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse "$ref")" ]]
+}
+
+# Only a clean checkout of the latest main installs into /Applications (#566); every other
+# checkout makes isolated builds. Its inputs are exactly what main holds, so the installed
+# app's recorded source is always a commit of main. Unknown counts as no.
+install_checkout() {
+  local ref
+  [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || { echo "no: not on the main branch"; return; }
+  git fetch --quiet origin main 2>/dev/null || { echo "no: the latest main could not be fetched"; return; }
+  ref="$(main_ref)" || { echo "no: main is unknown here"; return; }
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse FETCH_HEAD)" && "$(git rev-parse HEAD)" == "$(git rev-parse "$ref")" ]] \
+    || { echo "no: main is not up to date with origin/main"; return; }
+  [[ "$(clean)" == "yes" ]] || { echo "no: the build inputs differ from main"; return; }
+  echo yes
 }
 
 needs_build() {
@@ -197,5 +213,6 @@ case "${1:-}" in
   clean) clean ;;
   needs-build) needs_build "${2:?app path}" ;;
   guard-install) guard_install "${2:?app path}" ;;
-  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app>" >&2; exit 2 ;;
+  install-checkout) install_checkout ;;
+  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app> | install-checkout" >&2; exit 2 ;;
 esac

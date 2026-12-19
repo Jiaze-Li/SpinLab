@@ -5,10 +5,10 @@ extension SpinLabAppState {
     /// Nil unless the open Library is V2 and the Rules Book Growth configuration is valid (otherwise
     /// Growth submissions simply keep waiting in the queue).
     func phoneGrowthApplier(choices: NativeSampleSubstrateChoices) -> PhoneGrowthApplier? {
-        guard isV2LibraryLayout, let path = libraryFeatureStore.librarySettings.rootPath, !path.isEmpty,
-              case let .success(rules) = growthRulesResult() else { return nil }
-        return PhoneGrowthApplier(rootURL: URL(fileURLWithPath: path, isDirectory: true), store: libraryFeatureStore.libraryStore,
-                                  settings: libraryFeatureStore.librarySettings, rules: rules, choices: choices)
+        PhoneIntakeRun.growthApplier(
+            rootPath: libraryFeatureStore.librarySettings.rootPath, store: libraryFeatureStore.libraryStore,
+            settings: libraryFeatureStore.librarySettings, choices: choices, rules: growthRulesResult()
+        )
     }
 
     /// The user saw the held reason and confirmed it: apply with the confirmation, then mark received.
