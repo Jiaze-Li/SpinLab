@@ -1,0 +1,337 @@
+import Foundation
+import SpinLabCore
+
+/// Request payload written by `--inbox-agent topics save` when another SpinLab process holds the Library writable.
+struct ResearchSaveRequest: Codable, Equatable, Sendable {
+    static let schemaVersion = "spinlab.research-save-request/v1"
+    var schema = schemaVersion
+    var requestID: String
+    var libraryRoot: String
+    var createdAt: String
+    var draft: ResearchDraft
+    var hasFigures: Bool
+}
+
+/// File-based handoff between `--inbox-agent topics save` and an already-open SpinLab app (#666 part E).
+///
+/// Requests live outside the Library in SpinLab's own data folder (or the isolated config directory in an isolated
+/// launch) so isolated and ordinary processes never see each other's requests. Every transition uses atomic
+/// same-directory renames:
+///
+///     .staging-<id>/  ──rename──▶  pending-<id>/  ──rename (app claims)──▶  processing-<id>/
+///                                       │                                          │
+///                              rename (withdraw)                            writes .response-<id>.tmp
+///                                       ▼                                   ──rename──▶ done-<id>.json
+///                                .withdrawn-<id>/ (deleted)
+///
+/// Only the process holding `LibraryWriteLease.holdsWritableLease(for:)` claims a request, and it re-validates
+/// everything from the handed-over files through `ResearchTopicService.save`.
+enum ResearchTopicSaveQueue {
+    static let folderName = "research-save-requests"
+    static let defaultTimeout: TimeInterval = 10.0
+    static let defaultPollInterval: TimeInterval = 0.05
+    static let staleMaxAge: TimeInterval = 300.0
+
+    static func defaultRequestsDirectory(
+        isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
+        fileManager: FileManager = .default
+    ) -> URL {
+        let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
+        return AppInternalPaths.userDataDirectory(in: appSupport, isolation: isolation)
+            .appending(path: folderName, directoryHint: .isDirectory)
+    }
+
+    // MARK: - Command side (submit & wait)
+
+    static func submitAndWait(
+        draft: ResearchDraft,
+        figuresFolder: URL?,
+        libraryRoot: URL,
+        requestsDirectory: URL,
+        timeout: TimeInterval = defaultTimeout,
+        pollInterval: TimeInterval = defaultPollInterval,
+        fileManager: FileManager = .default
+    ) throws -> ResearchSaveResult {
+        try fileManager.createDirectory(at: requestsDirectory, withIntermediateDirectories: true)
+        cleanupStale(in: requestsDirectory, fileManager: fileManager)
+
+        let requestID = UUID().uuidString.lowercased()
+        let stagingURL = requestsDirectory.appending(path: ".staging-\(requestID)", directoryHint: .isDirectory)
+        let pendingURL = requestsDirectory.appending(path: "pending-\(requestID)", directoryHint: .isDirectory)
+        let processingURL = requestsDirectory.appending(path: "processing-\(requestID)", directoryHint: .isDirectory)
+        let withdrawnURL = requestsDirectory.appending(path: ".withdrawn-\(requestID)", directoryHint: .isDirectory)
+        let doneURL = requestsDirectory.appending(path: "done-\(requestID).json", directoryHint: .notDirectory)
+
+        if fileManager.fileExists(atPath: stagingURL.path) {
+            removeBestEffort(stagingURL, context: "stale staging folder", fileManager: fileManager)
+        }
+        do {
+            try fileManager.createDirectory(at: stagingURL, withIntermediateDirectories: true)
+            if let figuresFolder {
+                let targetFigures = stagingURL.appending(path: "figures", directoryHint: .isDirectory)
+                try fileManager.copyItem(at: figuresFolder, to: targetFigures)
+            }
+            let request = ResearchSaveRequest(
+                requestID: requestID,
+                libraryRoot: LibraryWriteLease.canonicalPath(of: libraryRoot),
+                createdAt: ISO8601DateFormatter().string(from: Date()),
+                draft: draft,
+                hasFigures: figuresFolder != nil
+            )
+            let encoder = ResearchTopicStore.makeEncoder()
+            try encoder.encode(request).write(to: stagingURL.appending(path: "request.json"), options: .atomic)
+            try fileManager.moveItem(at: stagingURL, to: pendingURL)
+        } catch {
+            removeBestEffort(stagingURL, context: "aborted staging folder", fileManager: fileManager)
+            throw error
+        }
+
+        let deadline = Date().addingTimeInterval(max(0.05, timeout))
+        while Date() < deadline {
+            if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
+                return result
+            }
+            Thread.sleep(forTimeInterval: pollInterval)
+        }
+
+        // Timed out: try to withdraw the pending folder atomically before giving up.
+        do {
+            try fileManager.moveItem(at: pendingURL, to: withdrawnURL)
+            removeBestEffort(withdrawnURL, context: "withdrawn request folder", fileManager: fileManager)
+            return ResearchSaveResult(
+                state: "noAnswer",
+                topicID: draft.topic.id,
+                problems: ["SpinLab has this Library open but did not answer within \(Int(max(1, timeout.rounded())))s. Nothing was written."]
+            )
+        } catch {
+            AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
+                "requestID": requestID,
+                "reason": error.localizedDescription
+            ])
+            // Rename failed: the app claimed `pending-<id>` right at the deadline. Give it a brief grace window to finish writing `done-<id>.json`.
+            if fileManager.fileExists(atPath: processingURL.path) {
+                let graceDeadline = Date().addingTimeInterval(0.25)
+                while Date() < graceDeadline {
+                    if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
+                        return result
+                    }
+                    Thread.sleep(forTimeInterval: min(0.02, pollInterval))
+                }
+            }
+            if let result = takeDoneResult(at: doneURL, fileManager: fileManager) {
+                return result
+            }
+            return ResearchSaveResult(
+                state: "noAnswer",
+                topicID: draft.topic.id,
+                problems: ["SpinLab claimed the save request but did not finish before the timeout. Repeat the command to check or finish."]
+            )
+        }
+    }
+
+    private static func takeDoneResult(at doneURL: URL, fileManager: FileManager) -> ResearchSaveResult? {
+        guard fileManager.fileExists(atPath: doneURL.path) else { return nil }
+        defer { removeBestEffort(doneURL, context: "completed response file", fileManager: fileManager) }
+        do {
+            let data = try Data(contentsOf: doneURL)
+            return try JSONDecoder().decode(ResearchSaveResult.self, from: data)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to read research save response", metadata: [
+                "path": doneURL.path,
+                "error": error.localizedDescription
+            ])
+            return nil
+        }
+    }
+
+    // MARK: - App side (claim, re-validate, save, respond)
+
+    /// Processes at most one pending request whose target Library is currently held writable by `lease`.
+    /// Returns `true` if a request was claimed and answered.
+    @discardableResult
+    static func processNext(
+        requestsDirectory: URL,
+        lease: LibraryWriteLease,
+        assets: LibraryAssetService,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
+        cleanupStale(in: requestsDirectory, fileManager: fileManager)
+
+        let entries: [String]
+        do {
+            entries = try fileManager.contentsOfDirectory(atPath: requestsDirectory.path)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to list research save requests directory", metadata: [
+                "path": requestsDirectory.path,
+                "error": error.localizedDescription
+            ])
+            return false
+        }
+        for name in entries.sorted() where name.hasPrefix("pending-") {
+            let requestID = String(name.dropFirst("pending-".count))
+            guard !requestID.isEmpty else { continue }
+            let pendingURL = requestsDirectory.appending(path: name, directoryHint: .isDirectory)
+            let peek: ResearchSaveRequest
+            do {
+                let peekData = try Data(contentsOf: pendingURL.appending(path: "request.json"))
+                peek = try JSONDecoder().decode(ResearchSaveRequest.self, from: peekData)
+            } catch {
+                AppLogger.shared.warning(.library, "Skipping unreadable pending research save request", metadata: [
+                    "requestID": requestID,
+                    "error": error.localizedDescription
+                ])
+                continue
+            }
+            guard peek.schema == ResearchSaveRequest.schemaVersion else { continue }
+            let targetRoot = URL(fileURLWithPath: peek.libraryRoot, isDirectory: true)
+            guard lease.holdsWritableLease(for: targetRoot) else { continue }
+
+            let processingURL = requestsDirectory.appending(path: "processing-\(requestID)", directoryHint: .isDirectory)
+            do {
+                try fileManager.moveItem(at: pendingURL, to: processingURL)
+            } catch {
+                // Withdrawn or claimed concurrently; never touch it.
+                AppLogger.shared.info(.library, "Research save request was withdrawn or claimed before app claim", metadata: [
+                    "requestID": requestID,
+                    "reason": error.localizedDescription
+                ])
+                continue
+            }
+            defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
+
+            let result = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager)
+            writeResponse(result, requestID: requestID, in: requestsDirectory, fileManager: fileManager)
+            return true
+        }
+        return false
+    }
+
+    private static func executeClaimed(
+        processingURL: URL,
+        lease: LibraryWriteLease,
+        assets: LibraryAssetService,
+        fileManager: FileManager
+    ) -> ResearchSaveResult {
+        do {
+            let requestData = try Data(contentsOf: processingURL.appending(path: "request.json"))
+            let request = try JSONDecoder().decode(ResearchSaveRequest.self, from: requestData)
+            guard request.schema == ResearchSaveRequest.schemaVersion else {
+                return ResearchSaveResult(state: "refused", problems: ["Unsupported research save request schema."])
+            }
+            let targetRoot = URL(fileURLWithPath: request.libraryRoot, isDirectory: true)
+            let figuresURL: URL? = request.hasFigures
+                ? processingURL.appending(path: "figures", directoryHint: .isDirectory)
+                : nil
+            let service = ResearchTopicService(
+                rootURL: targetRoot,
+                assets: assets,
+                lease: lease,
+                writer: "app",
+                fileManager: fileManager
+            )
+            return try service.save(draft: request.draft, figuresFolder: figuresURL)
+        } catch {
+            return ResearchSaveResult(state: "refused", problems: [error.localizedDescription])
+        }
+    }
+
+    private static func writeResponse(
+        _ result: ResearchSaveResult,
+        requestID: String,
+        in requestsDirectory: URL,
+        fileManager: FileManager
+    ) {
+        let tempURL = requestsDirectory.appending(path: ".response-\(requestID).tmp", directoryHint: .notDirectory)
+        let doneURL = requestsDirectory.appending(path: "done-\(requestID).json", directoryHint: .notDirectory)
+        do {
+            let data = try ResearchTopicStore.makeEncoder().encode(result)
+            try data.write(to: tempURL, options: .atomic)
+            if fileManager.fileExists(atPath: doneURL.path) {
+                removeBestEffort(doneURL, context: "existing response file", fileManager: fileManager)
+            }
+            try fileManager.moveItem(at: tempURL, to: doneURL)
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to write research save response", metadata: [
+                "requestID": requestID,
+                "error": error.localizedDescription
+            ])
+            removeBestEffort(tempURL, context: "temporary response file", fileManager: fileManager)
+        }
+    }
+
+    /// Background polling loop for `--inbox-agent topics save` requests while the app holds a Library writable (#666).
+    static func runLoop(
+        requestsDirectory: URL = defaultRequestsDirectory(),
+        lease: LibraryWriteLease = .shared,
+        pollInterval: Duration = .milliseconds(100)
+    ) async {
+        let assets = LibraryAssetService(libraryStore: LibraryStore())
+        while !Task.isCancelled {
+            while !Task.isCancelled && processNext(
+                requestsDirectory: requestsDirectory,
+                lease: lease,
+                assets: assets
+            ) {}
+            try? await Task.sleep(for: pollInterval)
+        }
+    }
+
+    static func cleanupStale(
+        in requestsDirectory: URL,
+        maxAge: TimeInterval = staleMaxAge,
+        now: Date = Date(),
+        fileManager: FileManager = .default
+    ) {
+        let entries: [URL]
+        do {
+            entries = try fileManager.contentsOfDirectory(
+                at: requestsDirectory,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: []
+            )
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to scan research save requests for stale cleanup", metadata: [
+                "path": requestsDirectory.path,
+                "error": error.localizedDescription
+            ])
+            return
+        }
+        for url in entries {
+            let name = url.lastPathComponent
+            let isQueueEntry = name.hasPrefix(".staging-")
+                || name.hasPrefix("pending-")
+                || name.hasPrefix("processing-")
+                || name.hasPrefix(".withdrawn-")
+                || name.hasPrefix(".response-")
+                || name.hasPrefix("done-")
+            guard isQueueEntry else { continue }
+            do {
+                let values = try url.resourceValues(forKeys: [.contentModificationDateKey])
+                guard let modified = values.contentModificationDate else { continue }
+                if now.timeIntervalSince(modified) > maxAge {
+                    removeBestEffort(url, context: "stale research save entry", fileManager: fileManager)
+                }
+            } catch {
+                AppLogger.shared.warning(.library, "Failed to read modification date for stale research save entry", metadata: [
+                    "path": url.path,
+                    "error": error.localizedDescription
+                ])
+            }
+        }
+    }
+
+    private static func removeBestEffort(_ url: URL, context: String, fileManager: FileManager) {
+        do {
+            try fileManager.removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {
+            // Already removed concurrently.
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to remove \(context)", metadata: [
+                "path": url.path,
+                "error": error.localizedDescription
+            ])
+        }
+    }
+}

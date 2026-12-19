@@ -9,6 +9,7 @@ struct ResearchTopicService {
     let rootURL: URL
     let assets: LibraryAssetService
     var lease: LibraryWriteLease = .shared
+    var writer: String = "command"
     var now: () -> Date = { Date() }
     var faultHook: ((ResearchStoreFaultPoint) throws -> Void)?
     var fileManager: FileManager = .default
@@ -100,12 +101,12 @@ struct ResearchTopicService {
         if let found = sameQuestion {
             let sameTitle = (draft.topic.title ?? "").trimmed == found.topic.title.trimmed
             if let stored = found.updates.first(where: { $0.contentDigest == digest }), sameTitle, problems.isEmpty {
-                return .init(state: "alreadyStored", topicID: found.topic.id, updateID: stored.id, problems: notes)
+                return .init(state: "alreadyStored", topicID: found.topic.id, updateID: stored.id, writer: writer, problems: notes)
             }
             problems.append("A topic with this question already exists: \(found.topic.id) (\"\(found.topic.title)\"). Add the update to it with topic.id, or ask before starting a second topic.")
         }
         if problems.isEmpty, let digest, let stored = existing?.updates.first(where: { $0.contentDigest == digest }) {
-            return .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, problems: notes)
+            return .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, writer: writer, problems: notes)
         }
         guard problems.isEmpty, let prepared, let digest else {
             return .init(state: "refused", topicID: draft.topic.id, problems: problems + notes)
@@ -132,7 +133,7 @@ struct ResearchTopicService {
         ResearchAssetLock.lock()
         defer { ResearchAssetLock.unlock() }
         let written = try store.commit(update: update, newTopic: topic, files: prepared.files)
-        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, written: written, problems: notes)
+        return .init(state: "saved", topicID: topicID, updateID: updateID, topicCreated: topic != nil, writer: writer, written: written, problems: notes)
     }
 
     // MARK: pieces

@@ -69,6 +69,8 @@ enum InboxAgentCommandLine {
         var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
         var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
         var lease: LibraryWriteLease = .shared
+        var topicSaveRequestsDirectory: URL? = nil
+        var topicSaveWaitTimeout: TimeInterval = ResearchTopicSaveQueue.defaultTimeout
         var trialStore: InboxAgentTrialStore = .live()
         var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     }

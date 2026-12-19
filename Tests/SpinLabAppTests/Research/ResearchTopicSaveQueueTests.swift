@@ -1,0 +1,178 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+
+/// #666 part E: file-based handoff when SpinLab holds the Library open.
+@Suite("Research topics: open-app save queue")
+struct ResearchTopicSaveQueueTests {
+    private func makeTempDir() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "SpinLab_TopicQueue_\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @Test("Open app saves handed-over draft and figures, repeats as alreadyStored, and cleans up queue files")
+    func handoffSavedRefusedAndRepeated() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let requestsDir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: requestsDir) }
+        let figures = try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0])
+        defer { try? FileManager.default.removeItem(at: figures) }
+
+        let draftURL = requestsDir.deletingLastPathComponent().appending(path: "draft-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: draftURL) }
+        try ResearchTopicStore.makeEncoder().encode(f.week1()).write(to: draftURL)
+
+        let cliLease = LibraryWriteLease(lockDirectory: f.leaseDirectory)
+        var environment = InboxAgentCommandLine.Environment()
+        environment.configureRules = { "seeded" }
+        environment.isolation = nil
+        environment.lease = cliLease
+        environment.topicSaveRequestsDirectory = requestsDir
+        environment.topicSaveWaitTimeout = 3.0
+
+        // Simulate the open app polling in the background while holding `f.lease`.
+        let assets = LibraryAssetService(libraryStore: LibraryStore())
+        let appTask = Task.detached {
+            while !Task.isCancelled {
+                _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets)
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+        defer { appTask.cancel() }
+
+        let savedOut = try InboxAgentCommandLine.run(
+            command: "topics",
+            arguments: ["SpinLab", "--inbox-agent", "topics", "save", "--draft", draftURL.path, "--figures", figures.path, "--library", f.root.path],
+            environment: environment
+        )
+        #expect(savedOut.exitCode == 0)
+        let saved = try JSONDecoder().decode(ResearchSaveResult.self, from: Data(try #require(savedOut.output).utf8))
+        #expect(saved.state == "saved" && saved.writer == "app" && saved.topicCreated)
+        #expect(saved.written.contains { $0.hasSuffix("/figures/fig_1.png") })
+
+        // Repeat returns alreadyStored.
+        let againOut = try InboxAgentCommandLine.run(
+            command: "topics",
+            arguments: ["SpinLab", "--inbox-agent", "topics", "save", "--draft", draftURL.path, "--figures", figures.path, "--library", f.root.path],
+            environment: environment
+        )
+        #expect(againOut.exitCode == 0)
+        let again = try JSONDecoder().decode(ResearchSaveResult.self, from: Data(try #require(againOut.output).utf8))
+        #expect(again.state == "alreadyStored" && again.writer == "app" && again.updateID == saved.updateID)
+
+        // Refused draft returns refused with problems and writes nothing.
+        var bad = f.week1()
+        bad.evidence[0].datasets[0].revision = 99
+        try ResearchTopicStore.makeEncoder().encode(bad).write(to: draftURL)
+        let refusedOut = try InboxAgentCommandLine.run(
+            command: "topics",
+            arguments: ["SpinLab", "--inbox-agent", "topics", "save", "--draft", draftURL.path, "--library", f.root.path],
+            environment: environment
+        )
+        #expect(refusedOut.exitCode == 3)
+        let refused = try JSONDecoder().decode(ResearchSaveResult.self, from: Data(try #require(refusedOut.output).utf8))
+        #expect(refused.state == "refused" && refused.writer == nil && !refused.problems.isEmpty)
+
+        // Queue folder is clean after handoffs finish.
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: requestsDir.path)
+        #expect(remaining.isEmpty)
+    }
+
+    @Test("Withdrawn request is never carried out later; app ignores requests for other or read-only Libraries")
+    func withdrawnAndLibraryScope() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let other = try ResearchTopicFixture.make(samples: 2); defer { other.cleanup() }
+        let requestsDir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: requestsDir) }
+
+        let before = try f.snapshot()
+        // Timeout with no app running withdraws the request.
+        let timedOut = try ResearchTopicSaveQueue.submitAndWait(
+            draft: f.week1(),
+            figuresFolder: nil,
+            libraryRoot: f.root,
+            requestsDirectory: requestsDir,
+            timeout: 0.15,
+            pollInterval: 0.02
+        )
+        #expect(timedOut.state == "noAnswer" && timedOut.writer == nil)
+
+        // App polling afterwards must find nothing to carry out.
+        let assets = LibraryAssetService(libraryStore: LibraryStore())
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets) == false)
+        #expect(try f.snapshot() == before)
+
+        // Stage a pending request manually for `f.root`, and verify `other.lease` (different Library) and a read-only lease ignore it.
+        let pendingURL = requestsDir.appending(path: "pending-manual", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: pendingURL, withIntermediateDirectories: true)
+        let request = ResearchSaveRequest(
+            requestID: "manual",
+            libraryRoot: LibraryWriteLease.canonicalPath(of: f.root),
+            createdAt: "2026-12-19T00:00:00Z",
+            draft: f.week1(),
+            hasFigures: false
+        )
+        try ResearchTopicStore.makeEncoder().encode(request).write(to: pendingURL.appending(path: "request.json"))
+
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: other.lease, assets: assets) == false)
+        let readOnlyLease = LibraryWriteLease(lockDirectory: f.leaseDirectory)
+        _ = readOnlyLease.acquire(rootURL: f.root)
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: readOnlyLease, assets: assets) == false)
+        #expect(FileManager.default.fileExists(atPath: pendingURL.path))
+    }
+
+    @Test("Isolated and ordinary request folders never cross")
+    func isolatedVsOrdinarySeparation() throws {
+        let isoConfig = try makeTempDir(); defer { try? FileManager.default.removeItem(at: isoConfig) }
+        let isoLibrary = try makeTempDir(); defer { try? FileManager.default.removeItem(at: isoLibrary) }
+        let config = IsolatedLaunch.Configuration(configDirectory: isoConfig, libraryRoot: isoLibrary)
+
+        let isoDir = ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: config)
+        let ordDir = ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: nil)
+        #expect(isoDir.standardizedFileURL.path == isoConfig.appending(path: ResearchTopicSaveQueue.folderName).standardizedFileURL.path)
+        #expect(isoDir.standardizedFileURL.path != ordDir.standardizedFileURL.path)
+    }
+
+    @Test("App-side topic save does not trigger whole-Library automatic publish")
+    @MainActor
+    func doesNotTriggerWholeLibraryAutoPublish() throws {
+        let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }
+        let requestsDir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: requestsDir) }
+
+        var publishCount = 0
+        let publisher = StubWebLibraryPublisher { publishCount += 1 }
+        let publishStore = PublishFeatureStore(publisher: publisher)
+        publishStore.autoPublishEnabled = true
+
+        let pendingURL = requestsDir.appending(path: "pending-autopub", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: pendingURL, withIntermediateDirectories: true)
+        let request = ResearchSaveRequest(
+            requestID: "autopub",
+            libraryRoot: LibraryWriteLease.canonicalPath(of: f.root),
+            createdAt: "2026-12-19T00:00:00Z",
+            draft: f.week1(),
+            hasFigures: false
+        )
+        try ResearchTopicStore.makeEncoder().encode(request).write(to: pendingURL.appending(path: "request.json"))
+
+        let assets = LibraryAssetService(libraryStore: LibraryStore())
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets) == true)
+        #expect(publishCount == 0)
+        #expect(publishStore.outcome == .idle)
+    }
+}
+
+private final class StubWebLibraryPublisher: WebLibraryPublishingCapability, @unchecked Sendable {
+    private let onPublish: () -> Void
+    init(onPublish: @escaping () -> Void) { self.onPublish = onPublish }
+    func publishWebLibrary(
+        publishRootURL: URL,
+        libraryRootURL: URL,
+        webRepoURL: URL,
+        onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
+    ) async throws -> Int32 {
+        onPublish()
+        return 0
+    }
+}
