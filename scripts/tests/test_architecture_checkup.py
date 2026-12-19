@@ -731,6 +731,14 @@ class PilotAndStaleCheckoutTests(unittest.TestCase):
         batches = [[{"number": n, "merged_at": "2026-12-20T00:00:00Z"} for n in range(1, 16)]] * k
         return checkup.issue_body({"x": 1}, k, batches, [], None, [])
 
+    def test_trust_review_stays_in_the_report_after_the_pilot(self):
+        for k in (checkup.PILOT_LAST_BATCH, checkup.PILOT_LAST_BATCH + 1):
+            with self.subTest(batch=k):
+                body = self._body(k)
+                self.assertEqual(body.count("Trust 审查"), 1)
+                self.assertIn("复核上轮改进", body)
+                self.assertIn("允许无新发现", body)
+
     def test_pilot_steps_only_in_pilot_batches(self):
         for k in (1, 2):
             self.assertNotIn("试点步骤", self._body(k))
