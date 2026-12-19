@@ -1,6 +1,6 @@
 # SpinLab
 
-A native macOS research app for magnetic experiment ingestion, visualization, analysis, and archival. It takes in measurement files (PPMS, lock-in, AFM, RSM), confirms which sample and device each belongs to, archives them into a Library, and lets you plot, analyse and save results. Selected data is published to a separate web library; see [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for the related repositories.
+A native macOS research app for magnetic experiment ingestion, visualization, analysis, and archival. It takes in measurement files (PPMS, lock-in, AFM, RSM), confirms which sample and device each belongs to, archives them into a Library, and lets you plot, analyse and save results. An AI agent started in this repository can answer research questions about the data ([docs/SCIENCE_OPERATIONS.md](docs/SCIENCE_OPERATIONS.md)). Selected data is published to a separate web library; see [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for the related repositories.
 
 ## Build and Run
 
