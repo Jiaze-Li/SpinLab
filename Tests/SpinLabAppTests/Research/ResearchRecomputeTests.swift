@@ -141,18 +141,18 @@ struct ResearchRecomputeTests {
     @Test("The command: exit 0 unchanged, 1 changed, words read strictly, --out outside the Library")
     func command() throws {
         let s = try Self.saved(recordedValue: 0.0021); defer { s.cleanup() }
-        let ok = try T().cli(["analyze", "recompute", "--topic", s.topicID], library: s.e.root)
+        let ok = try T().cli(["recompute", "--topic", s.topicID], library: s.e.root)
         #expect(ok.exitCode == 1)
         let report = try JSONDecoder().decode(X.Report.self, from: Data((ok.output ?? "").utf8))
         #expect(report.schema == X.schemaName && report.changes.contains { $0.location == "evidence e1" })
-        #expect(throws: (any Error).self) { try T().cli(["analyze", "recompute"], library: s.e.root) }
-        #expect(throws: (any Error).self) { try T().cli(["analyze", "recompute", "--topic", "top_missing"], library: s.e.root) }
-        #expect(throws: (any Error).self) { try T().cli(["analyze", "recompute", "--topic", s.topicID, "--sample", "x"], library: s.e.root) }
+        #expect(throws: (any Error).self) { try T().cli(["recompute"], library: s.e.root) }
+        #expect(throws: (any Error).self) { try T().cli(["recompute", "--topic", "top_missing"], library: s.e.root) }
+        #expect(throws: (any Error).self) { try T().cli(["recompute", "--topic", s.topicID, "--sample", "x"], library: s.e.root) }
         #expect(throws: (any Error).self) {
-            try T().cli(["analyze", "recompute", "--topic", s.topicID, "--out", s.e.root.appending(path: "r.json").path], library: s.e.root)
+            try T().cli(["recompute", "--topic", s.topicID, "--out", s.e.root.appending(path: "r.json").path], library: s.e.root)
         }
         let out = s.scratch.appending(path: "recompute.json")
-        let written = try T().cli(["analyze", "recompute", "--topic", s.topicID, "--update", s.updateID, "--out", out.path], library: s.e.root)
+        let written = try T().cli(["recompute", "--topic", s.topicID, "--update", s.updateID, "--out", out.path], library: s.e.root)
         #expect(written.output == nil && written.exitCode == 1 && FileManager.default.fileExists(atPath: out.path))
     }
 }
