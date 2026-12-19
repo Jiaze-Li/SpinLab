@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:16:40.831Z",
+  "updatedAt": "2026-12-19T07:30:08.380Z",
   "task": {
     "id": "plot-legend-clear-of-data",
     "branch": "plot-legend-clear-of-data",
@@ -8,12 +8,20 @@
     "task": "Development branch: plot-legend-clear-of-data",
     "started": "2026-12-19T12:48:17+08:00",
     "status": "In progress",
-    "current": "Keep the default Plot legend clear of the data: free corner, else headroom (#663)",
+    "current": "Keep the default dual-axis Plot legend clear of the curves of both axes (#663)",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T13:06:50+08:00",
         "text": "Plan: keep the default Plot legend clear of the data (#663)"
+      },
+      {
+        "at": "2026-12-19T15:05:31+08:00",
+        "text": "Keep the default Plot legend clear of the data: free corner, else headroom (#663)"
+      },
+      {
+        "at": "2026-12-19T15:17:00+08:00",
+        "text": "Merge main into plot-legend-clear-of-data"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "plot-legend-clear-of-data",
         "timestamp": "2026-12-19T13:06:50+08:00",
         "message": "Keep the default Plot legend clear of the data: free corner, else headroom (#663)"
+      },
+      {
+        "sha": "2be1f36f4bb37d863be86c1de8db0d24dcccd8fe",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T15:05:31+08:00",
+        "message": "Merge main into plot-legend-clear-of-data"
+      },
+      {
+        "sha": "c233f1d7731f07f28e2398c9ae1f7c53fbdc57f2",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T15:17:00+08:00",
+        "message": "Keep the default dual-axis Plot legend clear of the curves of both axes (#663)"
       }
     ],
     "pr": {
