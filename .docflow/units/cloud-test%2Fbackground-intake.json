@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:05:29.927Z",
+  "updatedAt": "2026-12-19T05:08:07.843Z",
   "task": {
     "id": "cloud-test/background-intake",
     "branch": "cloud-test/background-intake",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test/background-intake",
     "started": "2026-12-19T05:00:28Z",
     "status": "In progress",
-    "current": "Merge branch 'background-phone-intake' into cloud-test/background-intake",
+    "current": "cloud test: ALL",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-19T05:05:13Z",
         "text": "Background intake: log only news; whole-second test clock"
+      },
+      {
+        "at": "2026-12-19T05:07:51Z",
+        "text": "Merge branch 'background-phone-intake' into cloud-test/background-intake"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "cloud-test/background-intake",
         "timestamp": "2026-12-19T05:05:13Z",
         "message": "Merge branch 'background-phone-intake' into cloud-test/background-intake"
+      },
+      {
+        "sha": "78c6d9bb736a7c7643f33e1eaaef1bd7c682a7b6",
+        "branch": "cloud-test/background-intake",
+        "timestamp": "2026-12-19T05:07:51Z",
+        "message": "cloud test: ALL"
       }
     ],
     "pr": null,
