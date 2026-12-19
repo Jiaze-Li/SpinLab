@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T15:46:51.026Z",
+  "task": {
+    "id": "optional-antisymmetrised-loops",
+    "branch": "optional-antisymmetrised-loops",
+    "title": "optional-antisymmetrised-loops",
+    "task": "Development branch: optional-antisymmetrised-loops",
+    "started": "2026-12-19T23:46:31+08:00",
+    "status": "In progress",
+    "current": "Plan: optional antisymmetrisation of loops, off by default and always stated (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3c82858c096b236b0ef9804bbae9d2e85eff80fe",
+        "branch": "optional-antisymmetrised-loops",
+        "timestamp": "2026-12-19T23:46:31+08:00",
+        "message": "Plan: optional antisymmetrisation of loops, off by default and always stated (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
