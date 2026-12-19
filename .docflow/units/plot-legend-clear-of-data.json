@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:48:36.263Z",
+  "updatedAt": "2026-12-19T05:16:38.282Z",
   "task": {
     "id": "plot-legend-clear-of-data",
     "branch": "plot-legend-clear-of-data",
@@ -8,15 +8,26 @@
     "task": "Development branch: plot-legend-clear-of-data",
     "started": "2026-12-19T12:48:17+08:00",
     "status": "In progress",
-    "current": "Plan: keep the default Plot legend clear of the data (#663)",
+    "current": "Keep the default Plot legend clear of the data: free corner, else headroom (#663)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-19T13:06:50+08:00",
+        "text": "Plan: keep the default Plot legend clear of the data (#663)"
+      }
+    ],
     "commits": [
       {
         "sha": "c22130ecb57b85ad2090ccbd643b3b7e184d0d10",
         "branch": "plot-legend-clear-of-data",
         "timestamp": "2026-12-19T12:48:17+08:00",
         "message": "Plan: keep the default Plot legend clear of the data (#663)"
+      },
+      {
+        "sha": "7afc3282e206e26af115204e9b0b767201a90f3b",
+        "branch": "plot-legend-clear-of-data",
+        "timestamp": "2026-12-19T13:06:50+08:00",
+        "message": "Keep the default Plot legend clear of the data: free corner, else headroom (#663)"
       }
     ],
     "pr": {
