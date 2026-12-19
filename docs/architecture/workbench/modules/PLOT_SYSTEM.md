@@ -146,6 +146,9 @@ never touch `TabRenderState` / `TabRenderManager` internals.
   metadata; workflow-local legend guessing is forbidden.
 - `WorkbenchRenderPipeline` is the shared post-processing path (legend resolution,
   series-order mismatch detection); renderers route through it.
+- A series is coloured by its position unless it sets `colorSlot`, and drawn dashed when `dashed`
+  (a figure that compares fixed things keeps their colours; the 3ω figure set draws a second field
+  direction dashed). Both are optional, encoded only when set, and absent in every older payload.
 - `WorkbenchPlotSeriesOverlay` anchors to a parent through `parentSeriesIdentityKey`. Overlays
   are excluded from legend inference, reorder and stacking; `displaySeries` is display-only
   and not encoded; an overlay whose parent is hidden or unresolvable is omitted.
