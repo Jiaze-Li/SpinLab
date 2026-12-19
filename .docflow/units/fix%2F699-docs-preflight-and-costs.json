@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:30:42.377Z",
+  "updatedAt": "2026-12-19T15:49:19.049Z",
   "task": {
     "id": "fix/699-docs-preflight-and-costs",
     "branch": "fix/699-docs-preflight-and-costs",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/699-docs-preflight-and-costs",
     "started": "2026-12-19T23:13:14+08:00",
     "status": "In progress",
-    "current": "Check complete PR documentation before Ready and reuse delivery costs in checkups (#699)",
+    "current": "Scope installed-app checks to applicable closeouts and test both entry points (#703)",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T23:22:59+08:00",
         "text": "Plan #699: align PR docs preflight with CI and reuse Deliver summaries"
+      },
+      {
+        "at": "2026-12-19T23:48:35+08:00",
+        "text": "Check complete PR documentation before Ready and reuse delivery costs in checkups (#699)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/699-docs-preflight-and-costs",
         "timestamp": "2026-12-19T23:22:59+08:00",
         "message": "Check complete PR documentation before Ready and reuse delivery costs in checkups (#699)"
+      },
+      {
+        "sha": "192946aa4dcb63cdae7dc9f45f60c6f893be4337",
+        "branch": "fix/699-docs-preflight-and-costs",
+        "timestamp": "2026-12-19T23:48:35+08:00",
+        "message": "Scope installed-app checks to applicable closeouts and test both entry points (#703)"
       }
     ],
     "pr": {
