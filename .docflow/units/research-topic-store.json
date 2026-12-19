@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:20:13.336Z",
+  "updatedAt": "2026-12-19T04:33:14.568Z",
   "task": {
     "id": "research-topic-store",
     "branch": "research-topic-store",
@@ -8,12 +8,16 @@
     "task": "Development branch: research-topic-store",
     "started": "2026-12-19T11:56:19+08:00",
     "status": "In progress",
-    "current": "Save research topics and their immutable updates in the V2 Library (#666)",
+    "current": "Research topics: one topic per question; claims need evidence or a limit; safer recovery",
     "next": "",
     "history": [
       {
         "at": "2026-12-19T12:19:09+08:00",
         "text": "Plan: save research topics and their updates in the Library (#666)"
+      },
+      {
+        "at": "2026-12-19T12:32:35+08:00",
+        "text": "Save research topics and their immutable updates in the V2 Library (#666)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "research-topic-store",
         "timestamp": "2026-12-19T12:19:09+08:00",
         "message": "Save research topics and their immutable updates in the V2 Library (#666)"
+      },
+      {
+        "sha": "062f89541f03bce284944984384835a5fbb60036",
+        "branch": "research-topic-store",
+        "timestamp": "2026-12-19T12:32:35+08:00",
+        "message": "Research topics: one topic per question; claims need evidence or a limit; safer recovery"
       }
     ],
     "pr": {
