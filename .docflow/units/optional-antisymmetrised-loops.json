@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T15:46:51.026Z",
+  "updatedAt": "2026-12-19T15:46:51.905Z",
   "task": {
     "id": "optional-antisymmetrised-loops",
     "branch": "optional-antisymmetrised-loops",
@@ -19,7 +19,14 @@
         "message": "Plan: optional antisymmetrisation of loops, off by default and always stated (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 704,
+      "state": "open",
+      "title": "Optional antisymmetrisation of loops, off by default and always stated",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/704",
+      "merged": false,
+      "updatedAt": "2026-12-19T15:46:35Z"
+    },
     "completed": null,
     "outcome": null
   }
