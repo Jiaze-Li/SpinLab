@@ -5,6 +5,8 @@
 //   Step 1: the empty run's files and the stray log are listed as discarded with their reasons; the valid runs are
 //           pending in the Inbox, and the valid run's log is not discarded.
 //   Step 2: confirm moving them to the Trash; the summary reports it and the list is gone.
+//           The guest Trash, the untouched valid files and the empty archive are recorded after the run
+//           (replay.sh `post_confirm.json`, checked by verify_replay.py).
 // Screenshots go to __SHOTS_DIR__.
 const pid = __PID__;
 const shots = "__SHOTS_DIR__";
@@ -33,8 +35,35 @@ out.metrics.fileLines = t1.split("\n").filter(l => /\.(csv|log)/.test(l)).map(l 
 await SL.shot(app, shots, "01_discards_planned", MAX);
 step("planned");
 
-await SL.pressById(app, "Inbox.Discarded.Trash", { maxElements: MAX });
-await SL.press(app, "Move to Trash");
+// AXPress can fail with -25205 on SwiftUI buttons (the first run did at the confirm step): wait until the button exists,
+// press it, and fall back to a pixel click at its centre. The confirmation dialog may be a sheet window of its own.
+const clickEl = async (view, el) => {
+  try { await view.click(el.element_token); return "ax"; } catch (e) {
+    const st = await view.getState({ include_screenshot: false, max_elements: 50 });
+    const wb = st.window_bounds;
+    const f = (await view.query({ role: "button", name: el.label })).find(b => b.label === el.label)?.frame || el.frame;
+    await view.click([Math.round(f.x + f.w / 2 - wb.x), Math.round(f.y + f.h / 2 - wb.y)]);
+    return "pixel";
+  }
+};
+const findBtn = async (view, test) => {
+  const bs = (await view.query({ role: "button" })) || [];
+  return bs.find(b => b.label && test(b.label) && b.enabled !== false) || null;
+};
+const trashBtn = await SL.waitFor("Move N File(s) to Trash button", () => findBtn(app, l => /^Move \d+ File\(s\) to Trash$/.test(l)), { timeoutMs: 15000 });
+out.metrics.trashButtonClick = await clickEl(app, trashBtn);
+const confirm = await SL.waitFor("confirmation 'Move to Trash' button", async () => {
+  const wins = await SL.windows(pid);
+  for (const w of wins.filter(w => w.window_id !== mainWin.window_id)) {
+    const v = await cua.getApp({ pid, windowId: w.window_id });
+    const b = await findBtn(v, l => l === "Move to Trash");
+    if (b) return { view: v, b };
+  }
+  const b = await findBtn(app, l => l === "Move to Trash");
+  return b ? { view: app, b } : null;
+}, { timeoutMs: 15000 });
+await cua.sleep(500);
+out.metrics.confirmClick = await clickEl(confirm.view, confirm.b);
 await SL.shows(app, "discarded file(s) moved to the Trash", 20000, MAX);
 const t2 = await text();
 out.checks.summary = t2.includes("4 discarded file(s) moved to the Trash");

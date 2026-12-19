@@ -358,6 +358,26 @@ run_one_flow() {
 
   local rc=0
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  if [[ "$flow_name" == inbox_discard ]]; then
+    # state after the confirm step: guest Trash, what is left of the synthetic drop, anything stored for the empty run
+    python3 -I - "$fx_dir" "$run_dir/post_confirm.json" <<'PY'
+import json, os, sys
+fx, out = sys.argv[1:3]
+drop = os.path.join(fx, "config", "inbox_drop")
+def walk(root):
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs)
+trash_dir = os.path.expanduser("~/.Trash")
+try:
+    trash = sorted(os.listdir(trash_dir))
+    trash_error = None
+except OSError as exc:
+    trash, trash_error = None, str(exc)
+stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(fx) for f in fs if "0deg" in f)
+json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
+           "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
+                               if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)
+PY
+  fi
   # a failed run can leave the synthetic settings folder read-only: make it removable again
   [[ "$flow_name" == archive_folders_failure && -d "$fx_dir/config" ]] && chmod u+rwx "$fx_dir/config"
   local timed_out=0
