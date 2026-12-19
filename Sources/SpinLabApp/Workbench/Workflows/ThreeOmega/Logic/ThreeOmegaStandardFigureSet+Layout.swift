@@ -39,7 +39,7 @@ extension ThreeOmegaStandardFigureSet {
                 width: Int((Double(canvasWidth) * pixelScale).rounded()), height: Int((Double(canvasHeight) * pixelScale).rounded()),
                 featured: view == .processed
             )
-            figure.caption = caption(figure: figure, sweeps: sweeps, devices: devices, facts: facts, shifts: drawn.shifts)
+            figure.caption = caption(figure: figure, sweeps: sweeps, devices: devices, facts: facts, shifts: drawn.shifts, offset: request.offsetGapFraction != nil && view != .fit)
             made.specs.append(Spec(
                 figure: figure, payload: drawn.payload,
                 data: C.FigureData(
@@ -51,12 +51,6 @@ extension ThreeOmegaStandardFigureSet {
             ))
         }
         return made
-    }
-
-    /// One sweep keeps the plain width. Repeats keep the device colour and differ in width: the first is the widest and
-    /// each later one is drawn on top of it, thinner, so every repeat stays visible.
-    static func repeatLineWidth(number: Int, of count: Int) -> Double {
-        count > 1 ? max(1.6, 4.5 - 1.2 * Double(number)) : 2.0
     }
 
     private static func payload(
@@ -78,11 +72,14 @@ extension ThreeOmegaStandardFigureSet {
             let y = view == .raw ? sweep.raw : sweep.processed
             // The picture may carry a shift (`rawShifts`); the curve values below are exactly as recorded.
             // A shifted device says so in the legend, with the value.
-            let legendName = shifts[sweep.device] == nil ? name : "\(name), shifted by \(shiftText(shift))"
+            // A device measured more than once is one device: one colour, the plain width and one legend entry (the first sweep's).
+            let deviceName = deviceLabel(sweep.device)
+            let legendName = shifts[sweep.device] == nil ? deviceName : "\(deviceName), shifted by \(shiftText(shift))"
+            var metadata = renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID)
+            if number > 0 { metadata[ThreeOmegaLoopDrawing.legendHiddenKey] = "1" }
             lines.append(ThreeOmegaLoopDrawing.Line(
                 label: legendName, field: sweep.field, values: y.map { $0 + shift }, sourceRef: sweep.datasetID,
-                metadata: renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID),
-                colorSlot: slot, lineWidth: repeatLineWidth(number: number, of: count)
+                metadata: metadata, colorSlot: slot
             ))
             // The direction stays in the stored curve values; the picture does not distinguish it.
             let (up, down) = branches(field: sweep.field)
@@ -123,7 +120,7 @@ extension ThreeOmegaStandardFigureSet {
             // The labels are the figure's own; the legend resolver must not rename them.
             legendDimension: "Device"
         )
-        var notes = offsetApplied ? ["The loops are drawn offset vertically so that they can be told apart; the curve values in this file are as recorded."] : []
+        var notes = offsetApplied ? [offsetNote] : []
         notes += shifts.keys.sorted().map {
             "Raw view: \(deviceLabel($0)) is drawn shifted by \(shiftText(shifts[$0] ?? 0)) so that the loops can be told apart; the curve values in this file are as recorded."
         }
@@ -148,9 +145,11 @@ extension ThreeOmegaStandardFigureSet {
         return range.mapValues { -($0.low + $0.high) / 2 }
     }
 
+    static let offsetNote = "The loops are shifted vertically so that they can be told apart; the vertical axis numbers are not the values of the loops. The curve values in this file are as recorded."
+
     static func shiftText(_ ohm: Double) -> String { String(format: "%+.3g Ω", ohm) }
 
-    private static func caption(figure: C.Figure, sweeps: [Sweep], devices: [String], facts: SampleFacts, shifts: [String: Double]) -> String {
+    private static func caption(figure: C.Figure, sweeps: [Sweep], devices: [String], facts: SampleFacts, shifts: [String: Double], offset: Bool) -> String {
         let counts = devices.map { device -> String in
             let n = sweeps.filter { $0.device == device }.count
             return "\(deviceLabel(device)): \(n) sweep\(n == 1 ? "" : "s")"
@@ -163,6 +162,7 @@ extension ThreeOmegaStandardFigureSet {
         }
         var text = "\(facts.sample.name): R(\(figure.harmonic)ω) of \(devices.map(deviceLabel).joined(separator: ", ")) at "
             + "\(temperatureText(figure.temperatureK ?? 0)), \(shows). Both field directions are drawn. \(counts)."
+        if offset { text += " The loops are shifted vertically so that they can be told apart; the vertical axis numbers are not their values." }
         if let current = figure.conditions.currentRmsA { text += String(format: " I = %.4g mA rms", current * 1000) }
         if let f = figure.conditions.frequencyHz { text += String(format: ", f = %.4g Hz", f) }
         return text + "."

@@ -19,6 +19,9 @@ enum ThreeOmegaLoopDrawing {
         var lineWidth: Double? = nil
     }
 
+    /// Series metadata key: "1" keeps the series out of the legend (a repeat of a loop that already has its entry).
+    static let legendHiddenKey = "legendHidden"
+
     /// Display units of the axes (nil = the default unit of the quantity).
     struct Axes: Sendable {
         var fieldUnit: String?

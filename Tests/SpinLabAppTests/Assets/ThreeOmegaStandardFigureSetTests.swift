@@ -86,8 +86,13 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(third.figure.unit == "mΩ" && third.figure.conditions.method == nil && third.figure.temperatureK.map { abs($0 - 30) < 0.02 } == true)
         // One loop is one series: one colour, one solid line, one label, both directions inside it.
         let labels = third.payload.series.map(\.label)
-        #expect(labels == ["0° #1", "0° #2", "30°", "60°"], "\(labels)")
-        #expect(third.payload.series.allSatisfy { !$0.dashed && $0.x.count == 41 })
+        // A device measured twice is still one device: one colour, the plain width, one legend entry.
+        #expect(labels == ["0°", "0°", "30°", "60°"], "\(labels)")
+        #expect(third.payload.series.allSatisfy { !$0.dashed && $0.x.count == 41 && $0.lineWidth == 2.0 })
+        #expect(third.payload.series.map { $0.metadata[ThreeOmegaLoopDrawing.legendHiddenKey] == "1" } == [false, true, false, false])
+        let layout = WorkbenchPlotLayout.compute(options: .init(), payload: third.payload, legendPoint: nil)
+        #expect(layout.legendRows.count == 3 && layout.legendRows.map(\.originalLabel) == ["0°", "30°", "60°"])
+        #expect(third.data.curves.filter { $0.role == "sweep" }.map(\.label).contains("0° #2"), "the stored curves still tell the sweeps apart")
         // The direction stays in the stored curve values.
         #expect(Set(third.data.curves.filter { $0.role == "sweep" }.compactMap(\.branch)) == ["up", "down"])
         #expect(!third.data.curves.contains { $0.role == "hfe" })
@@ -473,7 +478,9 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(plain.payload.series.map(low).max()! < plain.payload.series.map(high).min()!)
         let ordered = moved.payload.series.sorted { low($0) < low($1) }
         #expect(high(ordered[0]) <= low(ordered[1]) + 1e-12, "the offset loops do not overlap")
-        #expect(moved.data.curves == plain.data.curves && moved.data.notes.contains { $0.contains("offset vertically") })
+        #expect(moved.data.curves == plain.data.curves && moved.data.notes.contains { $0.contains("shifted vertically") })
+        // The axis still shows numbers, so the caption says the loops are shifted; the overlaid figure says nothing of the kind.
+        #expect(moved.figure.caption.contains("shifted vertically") && !plain.figure.caption.contains("shifted vertically"))
     }
 
     @Test("Drawing, layout and grouping code uses no extraction; loops are drawn without one")
