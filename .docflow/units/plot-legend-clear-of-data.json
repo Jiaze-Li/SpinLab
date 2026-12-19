@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T07:58:53.349Z",
+  "updatedAt": "2026-12-19T07:58:55.907Z",
   "task": {
     "id": "plot-legend-clear-of-data",
     "branch": "plot-legend-clear-of-data",
@@ -76,7 +76,7 @@
       "title": "Plot: the default legend never hides data (#663)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/672",
       "merged": false,
-      "updatedAt": "2026-12-19T07:29:52Z"
+      "updatedAt": "2026-12-19T07:58:42Z"
     },
     "completed": null,
     "outcome": null
