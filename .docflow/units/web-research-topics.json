@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T03:56:46.806Z",
+  "task": {
+    "id": "web-research-topics",
+    "branch": "web-research-topics",
+    "title": "web-research-topics",
+    "task": "Development branch: web-research-topics",
+    "started": "2026-12-19T11:56:27+08:00",
+    "status": "In progress",
+    "current": "Plan: read the Web Library by research topic (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "83019c17445a4793e320dba7554ef7bf616ebcbf",
+        "branch": "web-research-topics",
+        "timestamp": "2026-12-19T11:56:27+08:00",
+        "message": "Plan: read the Web Library by research topic (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
