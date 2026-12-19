@@ -103,7 +103,7 @@
       const claims = (latest.data.claims || []).filter((c) => (c.change || "new") === change);
       return claims.length ? `<h3>${name}</h3>${claims.map((c) => R.renderClaim(ctx, latest, c)).join("")}` : "";
     }).join("");
-    const withFigures = [...readable].reverse().find((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
+    const withFigures = readable.some((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
     root.innerHTML = `${title}
       ${statusNotice(loaded)}${updateProblems(loaded)}
       ${stale ? alertBox("The newest update could not be read; this is the synthesis of the newest readable one.") : ""}
@@ -121,9 +121,9 @@
             : `<li>${alertBox(u.problem)}</li>`;
         }).join("")}</ol></section>
       <section aria-labelledby="figures"><h2 id="figures">All figures</h2>
-        ${withFigures ? `<p class="rs-asof">From <a href="${esc(R.updateHref(ctx.topicId, withFigures.id))}">${esc(withFigures.data.title)}</a>${withFigures === latest ? "" : " (the newest update that draws figures)"}. Earlier updates keep their own figures on their pages.</p><div id="rs-figures"></div>`
+        ${withFigures ? `<p class="rs-asof">Every readable update of this topic, newest first. Each figure and row names its update; an update page shows only its own.</p><div id="rs-figures"></div>`
           : `<p class="rs-empty">No update of this topic has figures.</p>`}</section>`;
-    if (withFigures) R.mountFigures(root.querySelector("#rs-figures"), ctx, withFigures);
+    if (withFigures) R.mountFigures(root.querySelector("#rs-figures"), ctx, null);
     state("ready");
   }
 

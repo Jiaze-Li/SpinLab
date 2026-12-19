@@ -30,6 +30,7 @@ HARMONICS = (1, 3)
 VIEWS = ("raw", "processed", "fit")
 TOPIC_A, TOPIC_B = "top_harmonic_ahe", "top_hc_vs_t"
 UPD_A1, UPD_A2, UPD_A3, UPD_B1 = "upd_a1_first_ten", "upd_a2_next_ten", "upd_a3_hc_unit", "upd_b1_hc_t"
+UPD_R2 = "upd_r2_remeasure"
 
 
 def sample(n: int) -> dict:
@@ -132,7 +133,7 @@ class UpdateBuilder:
         self.u["synthesis"][which].append({"updateID": update_id, "claimID": claim_id})
 
 
-def standard_figures(b: UpdateBuilder, numbers: range, rng: random.Random, topic_folder: Path, images: bool, odd: dict):
+def standard_figures(b: UpdateBuilder, numbers, rng: random.Random, topic_folder: Path, images: bool, odd: dict, conditions: dict | None = None):
     """Coverage rows for every Sample x temperature x harmonic and the figures behind the drawn ones."""
     for n in numbers:
         s = sample(n)
@@ -154,6 +155,7 @@ def standard_figures(b: UpdateBuilder, numbers: range, rng: random.Random, topic
                 status = "analyzed" if state in ("drawn", "fitFailure") else ("failed" if state == "readFailure" else "excluded")
                 if state != "drawn":
                     row["reason"] = reasons[state]
+                current = (conditions or {}).get((n, temp, harmonic), 0.002)
                 if state in ("drawn", "fitFailure"):
                     for view in VIEWS:
                         if view == "fit" and state == "fitFailure":
@@ -161,7 +163,7 @@ def standard_figures(b: UpdateBuilder, numbers: range, rng: random.Random, topic
                         fid = f"fig_{b.u['id'][4:6]}_{n:02d}_{temp}k_h{harmonic}_{view}"
                         fig = {"id": fid, "kind": "loopOverlay", "view": view, "sampleUID": s["uid"], "harmonic": harmonic, "temperatureK": temp,
                                "referenceDevice": "0deg", "device": "30deg",
-                               "conditions": {"currentRmsA": 0.002, "frequencyHz": 17.0, "method": "HFE"},
+                               "conditions": {"currentRmsA": current, "frequencyHz": 17.0, "method": "HFE"},
                                "datasets": [{"id": dataset_id(n, harmonic, temp), "revision": 1}], "repeats": 4, "unit": "Ω",
                                "caption": f"{s['name']} at {temp} K, {harmonic}ω, {view}: 30deg against the 0deg reference",
                                "image": f"figures/{fid}.png", "data": f"figures/{fid}.json", "width": 640, "height": 440,
@@ -226,8 +228,21 @@ def build(out: Path, images: bool = True) -> None:
     b.u["synthesis"]["next"] = ["Measure PN11 to PN20 under the same conditions.", "Check the excitation current used for PN7."]
     a_updates.append(write_update(a_dir, b))
 
+    # ---- update 2a (a re-measurement before update 2): PN3 and PN5 measured again. PN3 at 30 K third harmonic now uses 4 mA instead of 2 mA (a
+    # combination present in both weeks under different current); PN5 at 60 K first harmonic was drawn in week 1 and fails to
+    # read now, so the topic page must keep week 1's figure and show the failure.
+    b = UpdateBuilder(TOPIC_A, UPD_R2, UPD_A1, "2026-12-10T10:00:00Z", "newMeasurement", "PN3 and PN5 measured again",
+                      "PN3 and PN5 were measured a second time. PN3 at 30 K now uses 4 mA; PN5 at 60 K first harmonic could not be read.")
+    folder = a_dir / "updates" / UPD_R2
+    standard_figures(b, [3, 5], rng, folder, images, {(5, 60, 1): "readFailure"}, {(3, 30, 3): 0.004})
+    b.claim("c1", "PN3 at 4 mA gives the same R_AHE as at 2 mA to within 3%.", "supported", "new", "PN3, 30 K, third harmonic.",
+            limits=["One Sample."], evidence=[b.evidence(3, 3, 30, "R_AHE", 0.00203, "Ω", current=0.004, figures=["fig_r2_03_30k_h3_processed"])])
+    b.ref("known", UPD_R2, "c1")
+    b.u["synthesis"]["next"] = ["Re-read the PN5 file at 60 K."]
+    a_updates.append(write_update(a_dir, b))
+
     # ---- update 2: Samples 11-20, overturns c3, revises c2 ----
-    b = UpdateBuilder(TOPIC_A, UPD_A2, UPD_A1, "2026-12-12T14:05:00Z", "newMeasurement", "PN11–PN20 and the PN7 current mismatch",
+    b = UpdateBuilder(TOPIC_A, UPD_A2, UPD_R2, "2026-12-12T14:05:00Z", "newMeasurement", "PN11–PN20 and the PN7 current mismatch",
                       "PN11 to PN20 agree with the reference as well. PN7 was measured at 4 mA, not 2 mA, which explains its excess. Hc falls less than first thought.")
     folder = a_dir / "updates" / UPD_A2
     standard_figures(b, range(11, 21), rng, folder, images,

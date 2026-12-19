@@ -49,6 +49,13 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         shutil.copy(out / name, hostile / name)
     shutil.copy(out / "styles.css", hostile / "styles.css")
     fixture.build_hostile(hostile)
+    # A copy whose re-measurement update is damaged: the topic home must name it (images are not needed there).
+    partial = out / "partial"
+    partial.mkdir()
+    for name in NEW_FILES + ["styles.css"]:
+        shutil.copy(out / name, partial / name)
+    shutil.copytree(out / "research", partial / "research", ignore=shutil.ignore_patterns("*.png"))
+    (partial / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_R2 / "update.json").write_text("{broken", encoding="utf-8")
     return out
 
 

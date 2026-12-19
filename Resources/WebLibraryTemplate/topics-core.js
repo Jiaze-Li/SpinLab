@@ -121,4 +121,31 @@
     if (push) history.pushState({ scroll: window.scrollY, ...state }, "", url);
     else history.replaceState({ scroll: window.scrollY, ...state }, "", url);
   };
+  // ---- figures and coverage of one update, or of the whole topic -----------------------------------
+  // Every figure and coverage row is tagged with the update it comes from (_u), newest update first, so a
+  // later failure never hides an earlier figure and nothing is merged. `update` null means the whole topic.
+  R.figureScope = (ctx, update) => {
+    const readable = ctx.updates.filter((u) => u.data).reverse();
+    const tag = (u, list) => (u.data[list] || []).map((x) => ({ ...x, _u: u.id }));
+    const scoped = update ? [update] : readable;
+    const names = {};
+    readable.forEach((u) => (u.data.samples || []).forEach((s) => { if (!names[s.uid]) names[s.uid] = s.name; }));
+    const coverage = scoped.flatMap((u) => tag(u, "coverage"));
+    const key = (r) => [r.sampleUID, r.temperatureK, r.harmonic, r.device, r.referenceDevice].join("|");
+    const latest = readable[0];
+    // "Added" is counted for the newest update that has coverage (a correction adds none).
+    const at = readable.findIndex((u) => (u.data.coverage || []).length);
+    const older = at < 0 ? [] : readable.slice(at + 1);
+    const earlier = new Set(older.flatMap((u) => (u.data.coverage || []).map(key)));
+    const earlierSamples = new Set(older.flatMap((u) => (u.data.coverage || []).map((r) => r.sampleUID)));
+    const latestRows = at < 0 ? [] : readable[at].data.coverage;
+    return {
+      readable, figs: scoped.flatMap((u) => tag(u, "figures")), allFigs: readable.flatMap((u) => tag(u, "figures")), coverage, names,
+      unreadable: ctx.updates.filter((u) => !u.data),
+      total: { samples: new Set(coverage.map((r) => r.sampleUID)).size, combinations: new Set(coverage.map(key)).size, updates: scoped.length },
+      added: { samples: new Set(latestRows.filter((r) => !earlierSamples.has(r.sampleUID)).map((r) => r.sampleUID)).size,
+        combinations: new Set(latestRows.filter((r) => !earlier.has(key(r))).map(key)).size },
+      latest, key, addedBy: at < 0 ? null : readable[at],
+    };
+  };
 })();

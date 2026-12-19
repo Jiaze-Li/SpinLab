@@ -120,3 +120,7 @@
 @media (min-width: 900px) {
   .rs-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 }
+.rs-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.rs-late { color: var(--warn); }
+.rs-table .rs-chip { flex: none; align-self: flex-start; }
+.rs-table td[data-label="T"] { white-space: nowrap; }

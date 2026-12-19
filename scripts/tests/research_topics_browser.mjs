@@ -86,10 +86,13 @@ try {
       const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
       writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
     };
+    let opened = [];
     const open = async (query, dir = '') => {
+      const mark = requested.length;
       await send('Page.navigate', { url: `${base}${dir}/topics.html${query}` }, sessionId);
       await until(async () => (await run(`document.getElementById('topics-root')?.dataset.state`)) && (await run(`document.getElementById('topics-root').dataset.state`)) !== 'loading', `page ${query}`);
       await sleep(250);
+      opened = requested.slice(mark);
     };
     const quality = async (label) => {
       const q = await run(`(() => {
@@ -112,7 +115,7 @@ try {
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
     const recent = await run(`({ cards: document.querySelectorAll('.rs-cards')[0].children.length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
-    assert.equal(recent.cards, 4, "four updates across two topics");
+    assert.equal(recent.cards, 5, "five updates across two topics");
     assert.ok(recent.badge);
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
     await quality('recent');
@@ -129,7 +132,59 @@ try {
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop);
     assert.ok(home.figuresInPage >= 1, 'the figure viewer shows a figure');
-    assert.equal(home.tableRows, 40, 'coverage lists every combination of the newest drawing update (update 2: 10 Samples x 2 T x 2 harmonics)');
+    // The topic home is the union over every readable update: Samples 1-20, 80 combinations, 88 entries (PN3 and PN5 twice).
+    assert.equal(home.tableRows, 88, 'coverage lists every entry of every update: 40 (week 1) + 8 (re-measurement) + 40 (week 2)');
+    const totals = await text('#rs-totals');
+    assert.match(totals, /20 Samples and 80 combinations covered in 4 updates/);
+    assert.match(totals, /PN11–PN20 and the PN7 current mismatch\) added 10 Samples and 40 combinations/);
+    const union = await run(`(() => {
+      const rows = [...document.querySelectorAll('#rs-coverage tbody tr')];
+      const cell = (r, l) => r.querySelector('td[data-label="' + l + '"]');
+      const names = new Set(rows.map((r) => cell(r, 'Sample').innerText.split(' ')[0]));
+      return { samples: names.size, withUpdateLink: rows.filter((r) => cell(r, 'Update')?.querySelector('a[href*="update="]')).length,
+        options: document.querySelectorAll('#rs-cov-sample option').length, images: document.querySelectorAll('#rs-viewer img').length,
+        imgcount: document.getElementById('rs-imgcount').innerText, hasPn1: names.has('PN1-a'), hasPn20: names.has('PN20-a') };
+    })()`);
+    assert.equal(union.samples, 20, 'the home lists Samples 1-20');
+    assert.ok(union.hasPn1 && union.hasPn20);
+    assert.equal(union.withUpdateLink, 88, 'every row names and links its update');
+    assert.equal(union.options, 21, 'filter by Sample offers all 20 Samples');
+    assert.equal(union.images, 1, 'only the shown figure is in the page');
+    assert.match(union.imgcount, /requested now: 1 of \d+/);
+    const pngs = () => opened.filter((url) => /\.png(\?|$)/.test(url)).length;
+    assert.ok(pngs() <= 1, 'opening the topic home requests at most the one shown image (of 160+ figures)');
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await until(async () => requested.slice(requested.length - 40).filter((url) => /\.png(\?|$)/.test(url)).length >= 1 || pngs() === 1, 'the shown image loads when scrolled to');
+    // A combination present in several updates keeps every entry; a later failure never hides an earlier figure.
+    await run(`(() => { const f = document.getElementById('rs-cov-sample'); f.value = 'smp_pn03'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const pn3 = await run(`[...document.querySelectorAll('#rs-coverage tbody tr')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' '))`);
+    assert.equal(pn3.length, 8, 'PN3: 4 combinations in week 1 and 4 in the re-measurement');
+    const pn3Both = pn3.filter((r) => /30 K.3ω/.test(r));
+    assert.equal(pn3Both.length, 2, 'PN3 at 30 K third harmonic has two entries');
+    assert.ok(pn3Both.some((r) => /0\.004 A rms/.test(r)) && pn3Both.some((r) => /0\.002 A rms/.test(r)), 'different current stays a separate entry');
+    await run(`(() => { const f = document.getElementById('rs-cov-sample'); f.value = 'smp_pn05'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const pn5 = await run(`[...document.querySelectorAll('#rs-coverage tbody tr')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' ')).filter((r) => /60 K.1ω/.test(r))`);
+    assert.equal(pn5.length, 2);
+    assert.ok(pn5.some((r) => /Read failed/.test(r)) && pn5.some((r) => /Drawn/.test(r) && /Processed/.test(r)), 'drawn in week 1, read failure later: both kept');
+    await run(`document.getElementById('totals-anchor')?.scrollIntoView() ?? document.getElementById('coverage').scrollIntoView()`);
+    await shot('2c-union-filter');
+    // The viewer keeps week 1's PN5 figure and says the later update failed; the Update control reaches both.
+    await open(`?topic=${A}&k=loopOverlay&s=smp_pn05&t=60&h=1&d=30deg&v=processed`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
+    assert.match(await text('#rs-viewer'), /PN3 and PN5 measured again: Read failed[\s\S]*truncated/);
+    await open(`?topic=${A}&k=loopOverlay&s=smp_pn03&t=30&h=3&d=30deg&v=processed&u=upd_r2_remeasure`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_r2_remeasure/);
+    assert.equal(await run(`document.querySelector('[data-dim="u"]').options.length`), 3, 'newest + two updates that drew it');
+    await run(`(() => { const s = document.querySelector('[data-dim="u"]'); s.value = 'upd_a1_first_ten'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    assert.match(await run(`document.querySelector('#rs-viewer img').getAttribute('src')`), /upd_a1_first_ten/);
+    assert.match(await run(`location.search`), /u=upd_a1_first_ten/);
+    await run(`document.querySelector('#rs-viewer').scrollIntoView()`);
+    await shot('2d-union-update-choice');
+    // An unreadable update is named, so the total is not mistaken for complete.
+    if (existsSync(join(site, 'partial', 'topics.html'))) {
+      await open(`?topic=${A}`, '/partial');
+      assert.match(await text('#rs-totals ~ .rs-error'), /Not included: upd_r2_remeasure/);
+    }
     const homeText = await text('#topics-root');
     assert.match(homeText, /Hc is about 12% lower/);
     assert.match(homeText, /Revised/);
@@ -156,6 +211,11 @@ try {
     await shot('3-update');
     await run(`document.querySelector('#claim-c3').scrollIntoView()`);
     await shot('3b-update-claim');
+    // the week 2 page lists Samples 11-20 only; the re-measurement page lists PN3 and PN5 only
+    const sampleSet = () => run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort().join(',')`);
+    assert.equal(await sampleSet(), Array.from({ length: 10 }, (_, i) => `PN${i + 11}-a`).sort().join(','), 'week 2 page: Samples 11-20 only');
+    await open(`?topic=${A}&update=upd_r2_remeasure`);
+    assert.equal(await sampleSet(), 'PN3-a,PN5-a');
     // the first update names no figure of the second update
     await open(`?topic=${A}&update=upd_a1_first_ten`);
     assert.ok((await run(`document.querySelectorAll('#rs-figures [data-fig]').length`)) > 0);
