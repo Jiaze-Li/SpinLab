@@ -131,6 +131,21 @@ def test_refusals_write_nothing_and_say_why(tmp_path: Path) -> None:
     assert code == 2 and "does not exist" in result["reason"]
 
 
+
+def test_one_bad_figure_among_good_ones_leaves_nothing_behind(tmp_path: Path) -> None:
+    folder = figures_folder(tmp_path)
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    bad = loop_data("fig_zz_bad")
+    bad["curves"][0]["y"] = bad["curves"][0]["y"][:-1]
+    (folder / "figures" / "fig_zz_bad.json").write_text(json.dumps(bad), encoding="utf-8")
+    report["figures"].append({"id": "fig_zz_bad", "data": "figures/fig_zz_bad.json"})
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    code, result = run(str(folder), "--out", str(empty))
+    assert code == 2 and result["state"] == "refused"
+    assert list(empty.iterdir()) == [] and sorted(p.name for p in tmp_path.iterdir()) == ["empty", "run"]
+
 def test_a_manifest_cannot_point_outside_its_folder(tmp_path: Path) -> None:
     folder = figures_folder(tmp_path)
     (tmp_path / "outside.json").write_text(json.dumps(loop_data("outside")), encoding="utf-8")

@@ -21,7 +21,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 DATA_SCHEMA = "spinlab.figure-data/v1"
@@ -267,6 +270,25 @@ def plot_script(**fields) -> str:
     return PLOT_TEMPLATE.format(**fields)
 
 
+def export_all(figures: list[tuple[Path, dict]], out: Path) -> list[dict]:
+    """Writes every figure into a folder beside `out` and moves it into place only when all of them worked, so a
+    refusal leaves nothing behind."""
+    out = out.resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{out.name}.partial-", dir=out.parent))
+    try:
+        exported = [export_one(path, entry, staging) for path, entry in figures]
+        if out.exists():
+            out.rmdir()  # checked empty above
+        os.replace(staging, out)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    for item in exported:
+        item["folder"] = str(out / Path(item["folder"]).name)
+    return exported
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("source", type=Path)
@@ -283,8 +305,7 @@ def main(argv: list[str]) -> int:
             missing = wanted - {entry.get("id") or path.stem for path, entry in figures}
             if missing:
                 raise ExportError(f"no figure data for: {', '.join(sorted(missing))}")
-        args.out.mkdir(parents=True, exist_ok=True)
-        exported = [export_one(path, entry, args.out) for path, entry in figures]
+        exported = export_all(figures, args.out)
     except ExportError as error:
         print(json.dumps({"schema": "spinlab.figure-export/v1", "state": "refused", "reason": str(error)}, ensure_ascii=False))
         return 2
