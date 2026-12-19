@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:42:24.709Z",
+  "updatedAt": "2026-12-19T04:57:08.263Z",
   "task": {
     "id": "threeomega-standard-figures",
     "branch": "threeomega-standard-figures",
@@ -8,7 +8,7 @@
     "task": "Development branch: threeomega-standard-figures",
     "started": "2026-12-19T11:56:23+08:00",
     "status": "In progress",
-    "current": "Document the figure set's series colour slot and the analyze figures command for agents",
+    "current": "Name the Hc quantity for the analysed harmonic and write the figure set as palette PNGs",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-19T12:41:27+08:00",
         "text": "Draw the full standard 3ω figure set and its coverage for every Sample"
+      },
+      {
+        "at": "2026-12-19T12:46:35+08:00",
+        "text": "Document the figure set's series colour slot and the analyze figures command for agents"
+      },
+      {
+        "at": "2026-12-19T12:52:36+08:00",
+        "text": "Test that Hc(2ω) comes from the 2ω loop and not the 3ω one"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "threeomega-standard-figures",
         "timestamp": "2026-12-19T12:41:27+08:00",
         "message": "Document the figure set's series colour slot and the analyze figures command for agents"
+      },
+      {
+        "sha": "18c2c524f40e70261bfe5868129649a48c45b9f7",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T12:46:35+08:00",
+        "message": "Test that Hc(2ω) comes from the 2ω loop and not the 3ω one"
+      },
+      {
+        "sha": "ba51bf93d12efee6152d0a87a29393ed02d6bf10",
+        "branch": "threeomega-standard-figures",
+        "timestamp": "2026-12-19T12:52:36+08:00",
+        "message": "Name the Hc quantity for the analysed harmonic and write the figure set as palette PNGs"
       }
     ],
     "pr": {
