@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T05:07:01.977Z",
+  "updatedAt": "2026-12-19T05:10:40.596Z",
   "task": {
     "id": "web-research-topics",
     "branch": "web-research-topics",
@@ -8,7 +8,7 @@
     "task": "Development branch: web-research-topics",
     "started": "2026-12-19T11:56:27+08:00",
     "status": "In progress",
-    "current": "Research topics browser test: wait for the Library's research section instead of reading it at once",
+    "current": "Topic home viewer: reach an update that failed or has no figure from the Update control",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-19T12:58:08+08:00",
         "text": "Web Library topic home: show every update's figures and coverage, with the update named on each"
+      },
+      {
+        "at": "2026-12-19T13:09:24+08:00",
+        "text": "Research topics browser test: wait for the Library's research section instead of reading it at once"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "web-research-topics",
         "timestamp": "2026-12-19T12:58:08+08:00",
         "message": "Research topics browser test: wait for the Library's research section instead of reading it at once"
+      },
+      {
+        "sha": "b1ee3d378c78775e187b0a1ffccd3982413ea61e",
+        "branch": "web-research-topics",
+        "timestamp": "2026-12-19T13:09:24+08:00",
+        "message": "Topic home viewer: reach an update that failed or has no figure from the Update control"
       }
     ],
     "pr": {
