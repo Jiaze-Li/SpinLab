@@ -19,7 +19,14 @@
         "message": "Plan: HFE, WA and Hc as three separate tools (#666)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 702,
+      "state": "open",
+      "title": "HFE, WA and Hc as three separate tools with their own command",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/702",
+      "merged": false,
+      "updatedAt": "2026-12-19T15:14:26Z"
+    },
     "completed": null,
     "outcome": null
   }
