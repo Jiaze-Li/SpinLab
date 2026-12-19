@@ -28,9 +28,13 @@ concurrency:
   group: controls-contract-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Two macOS jobs run side by side, and the required check `Controls Contract` (the last job) passes
+# only when both did: `checks` (the guards below) and `research-contract` (the Research Contract
+# golden, whose cost is compiling the test target, about 5 minutes after an app change). Run one after
+# the other they took about 9 minutes; side by side the check takes as long as the slower one.
 jobs:
-  controls-contract:
-    name: Controls Contract
+  checks:
+    name: Controls Contract checks
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -73,10 +77,9 @@ jobs:
         id: toolchain
         run: echo "swift=$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
-      # A pull request starts from main's newest build ("-main-" first): it holds the compiled test
-      # target (main builds it for rule 4b and the Research Contract golden), so the golden step only
-      # recompiles what the pull request changed. Without this a pull request took its own older cache
-      # first and compiled all of SpinLabAppTests again (about 5 minutes).
+      # A pull request starts from main's newest build ("-main-" first), not from its own older
+      # cache: main's holds the compiled test target (main builds it for rule 4b), so a pull request
+      # recompiles only what it changed. `research-contract` restores the same cache.
       - name: Cache SwiftPM build output
         if: github.event_name != 'schedule' && steps.changes.outputs.needs_build == 'true'
         uses: actions/cache@v4
@@ -149,19 +152,12 @@ jobs:
 
       # Swift tests run in the local full run (`./scripts/run_full_tests.sh`), not here ("Where checks
       # run" in docs/architecture/TESTING_STRATEGY.md); on a pull request only the Research Contract
-      # golden below runs in both places. The other exception: architecture rule 4b is enforced
+      # golden (job research-contract) runs in both places. The other exception: architecture rule 4b is enforced
       # by ControlsSurfaceLayoutTests, so after a merge into main and daily it runs here too, to
       # catch a merge that skipped the local run.
       - name: Rule 4b controls panel layout (main and daily only)
         if: steps.changes.outputs.needs_build == 'true' && github.event_name != 'pull_request'
         run: swift test --filter ControlsSurfaceLayoutTests
-
-      # Research Contract v1 (#681): the one Swift test that runs on every pull request. Agents, the
-      # export script and the web pages all read the files this contract describes, so a change to them
-      # must show up as a golden difference in the pull request that makes it, not after the merge.
-      - name: Research Contract v1 golden
-        if: steps.changes.outputs.needs_build == 'true'
-        run: swift test --filter ResearchContractGoldenTests
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
       # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
@@ -178,3 +174,71 @@ jobs:
             base="$before"
           fi
           python3 -I scripts/check_table_format_record.py --base "$base" --head HEAD
+
+  # Research Contract v1 (#681): the one Swift test that runs on every pull request. Agents and the web
+  # pages read the files this contract describes, so a change to them must show up as a golden
+  # difference in the pull request that makes it, not after the merge. Restores the same cache as
+  # `checks` (main's newest build first) and never saves one.
+  research-contract:
+    name: Research Contract golden
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Decide whether this change needs a build
+        id: changes
+        run: |
+          needs_build=true
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            if files="$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)"; then
+              needs_build="$(printf '%s\n' "$files" | ./scripts/ci_needs_build.sh)"
+            fi
+          fi
+          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
+          echo "needs_build=$needs_build"
+
+      - name: Select Xcode
+        if: steps.changes.outputs.needs_build == 'true'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+
+      - name: Record toolchain version for the cache key
+        if: steps.changes.outputs.needs_build == 'true'
+        id: toolchain
+        run: echo "swift=$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM build output
+        if: github.event_name != 'schedule' && steps.changes.outputs.needs_build == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.sha }}
+          restore-keys: |
+            controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-main-
+            controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+
+      - name: Restore source timestamps so the cached build is reused
+        if: steps.changes.outputs.needs_build == 'true'
+        run: python3 -I scripts/ci_source_mtimes.py
+
+      - name: Research Contract v1 golden
+        if: steps.changes.outputs.needs_build == 'true'
+        run: swift test --filter ResearchContractGoldenTests
+
+  # The required check: passes only when both jobs above passed (a documentation-only pull request
+  # runs both with their expensive steps skipped, so they pass).
+  controls-contract:
+    name: Controls Contract
+    needs: [checks, research-contract]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both jobs passed
+        run: |
+          echo "checks: ${{ needs.checks.result }}, research-contract: ${{ needs.research-contract.result }}"
+          [[ "${{ needs.checks.result }}" == "success" && "${{ needs.research-contract.result }}" == "success" ]]
