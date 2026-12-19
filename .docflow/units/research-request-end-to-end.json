@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T12:11:25.252Z",
+  "updatedAt": "2026-12-19T12:28:13.598Z",
   "task": {
     "id": "research-request-end-to-end",
     "branch": "research-request-end-to-end",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-request-end-to-end",
     "started": "2026-12-19T17:17:08+08:00",
     "status": "In progress",
-    "current": "Merge main into research-request-end-to-end",
+    "current": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-19T20:11:02+08:00",
         "text": "Move topics submit into its own type and drop a wall-clock assertion"
+      },
+      {
+        "at": "2026-12-19T20:27:59+08:00",
+        "text": "Merge main into research-request-end-to-end"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "research-request-end-to-end",
         "timestamp": "2026-12-19T20:11:02+08:00",
         "message": "Merge main into research-request-end-to-end"
+      },
+      {
+        "sha": "5aa46d0449f0834c487b1d33eed7ada5c7871a0d",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T20:27:59+08:00",
+        "message": "Mark claims that a later update revises; separate the 0 degree loops in the e2e data"
       }
     ],
     "pr": {
