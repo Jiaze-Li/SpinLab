@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T04:34:33.269Z",
+  "task": {
+    "id": "docs/gui-fallback-role",
+    "branch": "docs/gui-fallback-role",
+    "title": "docs/gui-fallback-role",
+    "task": "Development branch: docs/gui-fallback-role",
+    "started": "2026-12-19T04:34:07Z",
+    "status": "In progress",
+    "current": "Docs: desktop app keeps its screens as a fallback; new analysis goes to the agent command line",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e9f6248c65d15331f5a0b0bdee6912f4de41e550",
+        "branch": "docs/gui-fallback-role",
+        "timestamp": "2026-12-19T04:34:07Z",
+        "message": "Docs: desktop app keeps its screens as a fallback; new analysis goes to the agent command line"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
