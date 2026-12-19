@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-19T09:17:26.148Z",
+  "task": {
+    "id": "research-request-end-to-end",
+    "branch": "research-request-end-to-end",
+    "title": "research-request-end-to-end",
+    "task": "Development branch: research-request-end-to-end",
+    "started": "2026-12-19T17:17:08+08:00",
+    "status": "In progress",
+    "current": "Plan: one entry from a research request to its private page (#666)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "25b0446c5fbcf60c0ff0a611c06e49aebcdaed75",
+        "branch": "research-request-end-to-end",
+        "timestamp": "2026-12-19T17:17:08+08:00",
+        "message": "Plan: one entry from a research request to its private page (#666)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
