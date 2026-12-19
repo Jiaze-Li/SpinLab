@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T04:03:04.338Z",
+  "updatedAt": "2026-12-19T04:07:56.028Z",
   "task": {
     "id": "install-only-from-main",
     "branch": "install-only-from-main",
     "title": "install-only-from-main",
     "task": "Development branch: install-only-from-main",
     "started": "2026-12-19T11:15:32+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Closeout hint on main says the install needs a clean, up-to-date main",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 667,
-      "state": "open",
+      "state": "closed",
       "title": "Install only from main; development branches build in isolation (#566)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/667",
-      "merged": false,
-      "updatedAt": "2026-12-19T04:02:48Z"
+      "merged": true,
+      "mergedAt": "2026-12-19T04:07:19Z",
+      "closedAt": "2026-12-19T04:07:19Z",
+      "updatedAt": "2026-12-19T04:07:19Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-19T04:07:19Z",
+    "outcome": "Merged"
   }
 }
