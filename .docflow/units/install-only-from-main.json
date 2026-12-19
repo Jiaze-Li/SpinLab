@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T03:52:55.648Z",
+  "updatedAt": "2026-12-19T03:52:57.395Z",
   "task": {
     "id": "install-only-from-main",
     "branch": "install-only-from-main",
@@ -36,7 +36,7 @@
       "title": "Install only from main; development branches build in isolation (#566)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/667",
       "merged": false,
-      "updatedAt": "2026-12-19T03:15:37Z"
+      "updatedAt": "2026-12-19T03:52:44Z"
     },
     "completed": null,
     "outcome": null
