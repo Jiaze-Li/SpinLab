@@ -89,6 +89,11 @@ struct P2aSemanticsAndSelectionTests {
         #expect(byGuess.datasets.map(\.datasetID) == (isMapped ? [] : [id]))
     }
 
+    @Test("A mapped header-only file is refused as no_data_rows: Source kept, no Dataset")
+    func mappedHeaderOnlyIsSourceOnly() throws {
+        try expectRefusal("no_data_rows", bytes: P.ppms(temperature: [], field: [], bridges: [[], [], []]))
+    }
+
     @Test("A version 1 table stays in source units and refuses semantic queries")
     func legacyIsUnmapped() throws {
         let e = try P.makeEnv(profiles: [P.ppmsProfile()], enabled: []); defer { P.cleanup(e) }

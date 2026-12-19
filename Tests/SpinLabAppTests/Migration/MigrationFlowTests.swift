@@ -111,6 +111,25 @@ struct MigrationFlowTests {
         #expect(try M.snapshot(f.target) == copy)
     }
 
+    @Test("A header-only measurement file migrates as Source-only with its reason, never as an empty Dataset")
+    func headerOnlyMigratesSourceOnly() throws {
+        let f = try M.makeFixture { fixture in
+            let a = fixture.source.appending(path: "batches/PN/PN501/samples/PN501-A")
+            let empty = a.appending(path: "measurements/General/empty.dat")
+            try Data("[Header]\nTITLE,x\n[Data]\nComment,Time Stamp (sec),Temperature (K)\n".utf8).write(to: try empty.creatingParent())
+            try M.writeSidecar(M.sidecar(workflow: "ahe", original: "/lab/empty.dat", sampleKey: "PN501-A"), for: empty)
+        }
+        defer { f.cleanup() }
+        let session = f.session()
+        defer { session.abandon() }
+        try session.freeze()
+        _ = try session.preflight()
+        let result = try session.build()
+        let entry = try #require(result.sources.first { $0.fileName == "empty.dat" })
+        #expect(entry.datasetIDs.isEmpty)
+        #expect(entry.sourceOnlyReason?.hasPrefix("no_data_rows") == true)
+    }
+
     @Test("General-folder Sources without a workflow are listed per file in the report; Sources with a workflow are unaffected")
     func generalSourcesWithoutWorkflowReported() throws {
         let f = try M.makeFixture { fixture in

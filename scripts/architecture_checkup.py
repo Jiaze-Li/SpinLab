@@ -482,6 +482,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
+- 对照 `docs/DOCS_MAP.md` 看文档：标为 Checkup 或没有对应代码的文档逐份核对是否还和代码、做法一致；不再起作用的文档提议删除或改角色；「Undescribed code」里每一行的理由是否还成立。
 - 与上次体检的数字对比，说明变好还是变坏、原因是什么。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 不再起作用的规矩提议删除。

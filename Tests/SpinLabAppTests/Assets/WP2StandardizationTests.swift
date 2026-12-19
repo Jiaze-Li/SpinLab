@@ -271,6 +271,28 @@ struct WP2StandardizationTests {
         #expect(result.datasetIDs.count == 1)
     }
 
+    @Test("A header-only file is refused by every table adapter: Source kept, no Dataset, a readable reason")
+    func headerOnlyIsSourceOnly() throws {
+        let s = try T.makeScenario(); defer { try? FileManager.default.removeItem(at: s.root) }
+        let ppmsHeader = "[Header]\nTITLE,synthetic\n[Data]\nComment,Time Stamp (sec),Temperature (K),Bridge 1 Resistance (Ohms)\n"
+        let lvmHeader = "double header\n\nTableau:\n"
+        let cases: [(String, String, any AssetStandardizationAdapter)] = [
+            (ppmsHeader, "h.dat", PPMSDATStandardizationAdapter()),
+            (lvmHeader, "h.lvm", ZurichLVMStandardizationAdapter()),
+            ("H K L Detector\n", "h.txt", RSMTextStandardizationAdapter())
+        ]
+        for (index, item) in cases.enumerated() {
+            let receipt = try ingested(s, text: item.0, name: item.1)
+            let result = try s.service.standardizeSource(sourceID: receipt.sourceID, adapter: item.2, operationID: "h-\(index)", rootURL: s.root)
+            guard case let .notStandardized(_, detail) = result else { Issue.record("expected refusal for \(item.1)"); continue }
+            #expect(!detail.isEmpty)
+            if index == 0 { #expect(result == .notStandardized(code: "no_data_rows", detail: "the file has a header but no data rows")) }
+            #expect(try s.service.readSource(sourceID: receipt.sourceID, rootURL: s.root).bytes == Data(item.0.utf8))
+        }
+        let db = try #require(try LibraryAssetDatabase.open(rootURL: s.root, createIfMissing: false))
+        #expect(try db.query("SELECT COUNT(*) AS n FROM assets WHERE kind = 'dataset';").first?.int("n") == 0)
+    }
+
     @Test("Deleting a Dataset's Source removes the outcome and the Dataset together under foreign keys")
     func deleteStandardizedSource() throws {
         let s = try T.makeScenario(); defer { try? FileManager.default.removeItem(at: s.root) }

@@ -28,7 +28,7 @@ An independent browser-based analysis product: it lets users analyze their own e
 
 - It is developed, versioned, deployed and authorized independently, and must not depend on access to the private SpinLab Web Library.
 - It preserves the scientific behavior of mature SpinLab workflows while reimplementing browser-specific UI, file access and plotting independently.
-- Its first planned workflow is RT analysis for PPMS `.dat` files; its design is in `Jiaze-Li/SpinLab-Web-Tools` → `PROJECT.md`.
+- Its design and its workflows are described in `Jiaze-Li/SpinLab-Web-Tools` → `PROJECT.md`.
 
 ## Where New Work Belongs
 

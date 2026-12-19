@@ -82,9 +82,6 @@ extension MeasurementStandardizer {
             }
             return texts
         }
-        guard measurement.rowCount > 0 else {
-            throw StandardizationRejected(code: "not_a_field_sweep", detail: "the file has no data rows")
-        }
         var runs: [(key: String, rows: Range<Int>)] = []
         var seen: Set<String> = []
         var start = 0

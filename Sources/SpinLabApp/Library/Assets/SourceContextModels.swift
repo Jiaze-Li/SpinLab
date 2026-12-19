@@ -304,6 +304,7 @@ enum StandardizationRefusalText {
         case "consistency_check_failed": return "the data contradicts the mapping"
         case "mapping_required": return "this file type is only read through a measurement mapping"
         case "standardization_declined": return "this file was decided not to be standardized"
+        case "no_data_rows": return "the file has a header but no data rows"
         case "not_a_field_sweep": return "the file does not contain field sweeps"
         case "slice_not_contiguous": return "a measurement condition comes back later in the file"
         case "slice_column_missing": return "a column that splits the file is missing"

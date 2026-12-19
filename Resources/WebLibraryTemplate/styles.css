@@ -854,6 +854,26 @@ h2 {
     grid-template-columns: 1fr;
   }
 
+  /* A noted Sample reads note-first: the judgment and its limits come before the charts. */
+  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) {
+    grid-template-areas:
+      "samples"
+      "metadata"
+      "charts";
+  }
+
+  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .metadata-panel {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .identity-block {
+    order: -2;
+  }
+
+  .workspace:has(.note-section[data-noted]):not(:has(.compare-overview)) .note-section {
+    order: -1;
+  }
+
   /* On a phone the report button sits at the left, so a popover pinned to its right edge ran off the
      screen. Anchor it to the whole top bar instead and let it use the full width. */
   .topbar {
