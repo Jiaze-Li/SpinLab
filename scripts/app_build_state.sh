@@ -66,24 +66,17 @@ main_ref() {
   return 1
 }
 
-# Does this branch (commits since it left main, plus uncommitted work) touch a bundle input?
-# Unknown counts as yes. Comparing against the merge base means another branch's installed
-# app never makes a docs or test branch look like it needs a rebuild.
-branch_touches_inputs() {
-  local ref base changed
-  ref="$(main_ref)" || return 0
-  base="$(git merge-base HEAD "$ref")" || return 0
-  changed="$(git diff --name-only --no-renames "$base" -- "${inputs[@]}")" || return 0
-  changed+="$(git ls-files --others --exclude-standard -- "${inputs[@]}")" || return 0
-  [[ -n "$changed" ]]
-}
-
-# Is HEAD exactly main? There the branch diff is always empty, so only the installed app can say
-# whether a merged change still has to be built (#431).
-on_main() {
-  local ref
+# Only a named development branch can ignore the installed app. Check the committed
+# diff and the index/worktree separately so a local edit cannot hide a committed change.
+# Any Git failure leaves the normal installed-app decision in force.
+branch_inputs_unchanged() {
+  local branch ref base
+  branch="$(git symbolic-ref -q HEAD)" || return 1
+  [[ "$branch" == refs/heads/* && "$branch" != refs/heads/main ]] || return 1
   ref="$(main_ref)" || return 1
-  [[ "$(git rev-parse HEAD)" == "$(git rev-parse "$ref")" ]]
+  base="$(git merge-base HEAD "$ref")" || return 1
+  git diff --quiet --no-renames "$base" HEAD -- "${inputs[@]}" || return 1
+  [[ "$(clean)" == yes ]]
 }
 
 # Only a clean checkout of the latest main installs into /Applications (#566); every other
@@ -102,8 +95,9 @@ install_checkout() {
 
 needs_build() {
   local app="$1" recorded
-  if ! on_main && ! branch_touches_inputs; then
-    echo "no: this branch changes nothing that goes into the app"
+  if branch_inputs_unchanged; then
+    # Stable result for closeout, distinct from a verified installed build.
+    echo "no: branch-unaffected"
     return
   fi
   if [[ ! -d "$app" ]]; then

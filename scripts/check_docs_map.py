@@ -25,7 +25,7 @@ Checks, always:
    described by a document;
 5. every document is reachable from the entry documents (ENTRY_DOCS) through relative links.
 
-Checks, on a pull request (``--changed FILE`` and the description in PR_BODY, or in CI the event):
+Checks, on a pull request (``--pr NUMBER``, explicit inputs, or in CI the event):
 6. changed code brings up its documents (above).
 
 Nothing here is locked: a row, a role's code, a check or an undescribed folder is changed by editing
@@ -33,7 +33,7 @@ the map in a pull request. The rules live in AGENTS.md ("Documentation"). This s
 about the app, only paths, so it can be reused elsewhere by changing the constants.
 
 Usage:
-    python3 scripts/check_docs_map.py [--root DIR] [--changed FILE] [--pr-body FILE]
+    python3 scripts/check_docs_map.py [--root DIR] [--pr NUMBER | --changed FILE --pr-body FILE]
 """
 from __future__ import annotations
 
@@ -229,7 +229,7 @@ def find_problems(root: Path) -> list[str]:
 
 def acknowledged(body: str | None) -> dict[str, str]:
     text = COMMENT.sub("", body or "")
-    return {m.group(1).lstrip("./"): m.group(2).strip() for m in ACK.finditer(text)}
+    return {m.group(1).removeprefix("./"): m.group(2).strip() for m in ACK.finditer(text)}
 
 
 def change_problems(root: Path, changed: list[str], body: str | None) -> list[str]:
@@ -259,55 +259,110 @@ with the reason instead (editing the description re-runs this check):
 """
 
 
-def github_changed_files() -> tuple[list[str], str | None] | None:
+def gh_api(root: Path, endpoint: str, *flags: str):
+    out = subprocess.run(["gh", "api", *flags, endpoint], cwd=root, capture_output=True, check=True)
+    return json.loads(out.stdout)
+
+
+def pr_inputs(pr: dict, pages: list[list[dict]]) -> tuple[list[str], str]:
+    """GitHub counts a rename once. Both paths must reach the map."""
+    body = pr.get("body")
+    if not isinstance(body, str) or not body.strip():
+        raise ValueError("missing PR body")
+    names, paths = set(), set()
+    for page in pages:
+        for item in page:
+            name = item["filename"]
+            if not name or name in names:
+                raise ValueError("missing or repeated PR file")
+            names.add(name)
+            paths.add(name)
+            if item.get("status") == "renamed" and not item.get("previous_filename"):
+                raise ValueError("rename missing previous filename")
+            if item.get("previous_filename"):
+                paths.add(item["previous_filename"])
+    if not names or len(names) != pr.get("changed_files"):
+        raise ValueError(f"incomplete PR file list ({len(names)} of {pr.get('changed_files')})")
+    return sorted(paths), body
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout.decode()
+
+
+def preflight(root: Path, number: int) -> tuple[list[str], str]:
+    """Read the actual Draft afresh. A previous run never verifies a later edit."""
+    endpoint = f"repos/{{owner}}/{{repo}}/pulls/{number}"
+    pr = gh_api(root, endpoint)
+    head, base = pr["head"]["sha"], pr["base"]["sha"]
+    if git(root, "rev-parse", "HEAD").strip() != head:
+        raise ValueError("local HEAD differs from the PR")
+    merge_base = git(root, "merge-base", base, head).strip()
+    # With rename detection off a move contributes both the deleted and added paths.
+    diff = git(root, "diff", "--no-renames", "--name-only", "-z", merge_base, head, "--")
+    changed, body = pr_inputs(pr, gh_api(root, endpoint + "/files?per_page=100", "--paginate", "--slurp"))
+    if set(diff.split("\0")[:-1]) != set(changed):
+        raise ValueError("PR files differ from the complete merge-base diff")
+    current = gh_api(root, endpoint)
+    if (any(current[key]["sha"] != pr[key]["sha"] for key in ("head", "base"))
+            or current["body"] != body or current["changed_files"] != pr["changed_files"]
+            or git(root, "rev-parse", "HEAD").strip() != head
+            or git(root, "status", "--porcelain", "--untracked-files=no")):
+        raise ValueError("PR inputs changed or checkout dirty; rerun on the clean PR HEAD")
+    print(f"PR #{number}: merge base {merge_base}, HEAD {head}, {pr['changed_files']} files")
+    return changed, body
+
+
+def github_changed_files(root: Path) -> tuple[list[str], str] | None:
     """Changed files and description of the pull request that triggered this workflow run."""
     if os.environ.get("GITHUB_EVENT_NAME") not in ("pull_request", "pull_request_target"):
         return None
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     pr = event["pull_request"]
-    repo = os.environ["GITHUB_REPOSITORY"]
-    changed: list[str] = []
-    page = 1
-    while True:
-        out = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr['number']}/files?per_page=100&page={page}"],
-                             capture_output=True, text=True)
-        if out.returncode != 0:
-            raise SystemExit(f"Docs map: cannot list the PR's files: {out.stderr.strip()}")
-        batch = json.loads(out.stdout)
-        for f in batch:
-            changed.append(f["filename"])
-            if f.get("previous_filename"):
-                changed.append(f["previous_filename"])
-        if len(batch) < 100:
-            break
-        page += 1
-    return changed, pr.get("body")
+    endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{pr['number']}/files?per_page=100"
+    return pr_inputs(pr, gh_api(root, endpoint, "--paginate", "--slurp"))
+
+
+def inputs(args, root: Path) -> tuple[list[str], str] | None:
+    if args.pr_body and not args.changed:
+        raise ValueError("--pr-body needs --changed")
+    if args.pr is not None:
+        return preflight(root, args.pr)
+    if args.changed:
+        changed = args.changed.read_text(encoding="utf-8").splitlines()
+        body = args.pr_body.read_text(encoding="utf-8") if args.pr_body else os.environ.get("PR_BODY")
+        if not changed or any(not path.strip() for path in changed) or not body or not body.strip():
+            raise ValueError("supply the full changed paths and PR body")
+        print("Docs map: supplied inputs only; live PR completeness unverified")
+        return changed, body
+    return github_changed_files(root)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
-    parser.add_argument("--changed", type=Path, help="file listing changed paths, one per line")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pr", type=int, help="check a live PR against its local HEAD (needs gh and target history)")
+    mode.add_argument("--changed", type=Path, help="file listing changed paths, one per line")
     parser.add_argument("--pr-body", type=Path, help="file holding the PR description")
     args = parser.parse_args()
     root = args.root.resolve()
+    try:
+        pr = inputs(args, root)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, subprocess.CalledProcessError) as error:
+        print(f"Docs map: PR unverified: {error}", file=sys.stderr)
+        return 2
     problems = find_problems(root)
     if problems:
         print("\n".join(problems))
         print(f"\nDocs map: {len(problems)} problem(s).")
         return 1
-    if args.changed:
-        changed = [l.strip() for l in args.changed.read_text(encoding="utf-8").splitlines() if l.strip()]
-        body = args.pr_body.read_text(encoding="utf-8") if args.pr_body else os.environ.get("PR_BODY")
-        pr = (changed, body)
-    else:
-        pr = github_changed_files()
     if pr is not None:
         stale = change_problems(root, *pr)
         if stale:
             print(HELP.format(map=MAP) + "\n".join(stale))
             return 1
-    print("Docs map: OK")
+    print("Docs map: OK" if pr else "Docs map: static checks OK; PR unverified")
     return 0
 
 
