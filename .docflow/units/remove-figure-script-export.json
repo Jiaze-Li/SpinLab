@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T08:22:46.554Z",
+  "updatedAt": "2026-12-19T08:23:01.598Z",
   "task": {
     "id": "remove-figure-script-export",
     "branch": "remove-figure-script-export",
@@ -46,7 +46,7 @@
       "title": "Remove the per-figure CSV and plotting-script export (#681)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/685",
       "merged": false,
-      "updatedAt": "2026-12-19T08:21:39Z"
+      "updatedAt": "2026-12-19T08:22:31Z"
     },
     "completed": null,
     "outcome": null
