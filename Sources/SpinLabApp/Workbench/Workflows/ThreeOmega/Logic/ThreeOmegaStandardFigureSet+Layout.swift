@@ -72,7 +72,7 @@ extension ThreeOmegaStandardFigureSet {
             let y = view == .raw ? sweep.raw : sweep.processed
             // The picture may carry a shift (`rawShifts`); the curve values below are exactly as recorded.
             // A shifted device says so in the legend, with the value.
-            // A device measured more than once is one device: one colour, the plain width and one legend entry (the first sweep's).
+            // One device is one colour, the plain width and one legend entry (its first sweep's), however often it was measured.
             let deviceName = deviceLabel(sweep.device)
             let legendName = shifts[sweep.device] == nil ? deviceName : "\(deviceName), shifted by \(shiftText(shift))"
             var metadata = renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID)
@@ -104,7 +104,7 @@ extension ThreeOmegaStandardFigureSet {
         var series = ThreeOmegaLoopDrawing.series(allLines, axes: axes)
         // The offset is the shared planner's; the fit view keeps the loops where they are so that the lines meet them.
         let offsetApplied = request.offsetGapFraction != nil && view != .fit
-        if let gap = request.offsetGapFraction, view != .fit {
+        if let gap = request.offsetGapFraction, offsetApplied {
             series = ThreeOmegaLoopDrawing.plan(series, gapFraction: gap).displaySeries
         }
         for index in series.indices { series[index].renderModeLocked = true }
@@ -120,8 +120,7 @@ extension ThreeOmegaStandardFigureSet {
             // The labels are the figure's own; the legend resolver must not rename them.
             legendDimension: "Device"
         )
-        var notes = offsetApplied ? [offsetNote] : []
-        notes += shifts.keys.sorted().map {
+        var notes = (offsetApplied ? [offsetNote] : []) + shifts.keys.sorted().map {
             "Raw view: \(deviceLabel($0)) is drawn shifted by \(shiftText(shifts[$0] ?? 0)) so that the loops can be told apart; the curve values in this file are as recorded."
         }
         return (payload, curves, notes, shifts, unit)
