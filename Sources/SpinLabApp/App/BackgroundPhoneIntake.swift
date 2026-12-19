@@ -27,8 +27,10 @@ enum BackgroundPhoneIntake {
         case "run":
             let environment = Environment()
             _ = environment.configureRules()
+            let previous = environment.statusStore.load()
             let record = waitOnMainRunLoop { await run(environment: environment) }
-            if let data = try? encoder.encode(record) { print(String(decoding: data, as: UTF8.self)) }
+            // Its log gets a line only when something happened or changed, not once a minute.
+            if record.isNews(after: previous), let data = try? encoder.encode(record) { print(String(decoding: data, as: UTF8.self)) }
             return record.exitCode
         case "status":
             let record = Environment().statusStore.load()
@@ -80,6 +82,12 @@ enum BackgroundPhoneIntake {
         var lastPublishDetail: String?
 
         var exitCode: Int32 { state == "failed" || !problems.isEmpty || lastPublishState == "failed" ? 1 : 0 }
+
+        func isNews(after previous: Record?) -> Bool {
+            guard let previous else { return true }
+            return applied > 0 || lastPublishAt != previous.lastPublishAt || state != previous.state
+                || detail != previous.detail || problems != previous.problems
+        }
     }
 
     static func run(environment env: Environment) async -> Record {
@@ -142,11 +150,13 @@ enum BackgroundPhoneIntake {
     /// Only submissions the collector can apply count; held ones wait for a person in the app.
     static func hasWaitingSubmissions(ops: any PhoneOperationTransport, legacy: any PendingSampleTransport) async throws -> Bool {
         do {
-            if try await !ops.fetchOperations(statuses: ["accepted"]).isEmpty { return true }
+            let waiting = try await ops.fetchOperations(statuses: ["accepted"])
+            if !waiting.isEmpty { return true }
         } catch PhonePickupTransportError.unexpectedResponse(let message) where message == "status 404" {
             // A server without /api/desktop/ops: only the legacy queue exists.
         }
-        return try await !legacy.fetchPending().isEmpty
+        let legacyWaiting = try await legacy.fetchPending()
+        return !legacyWaiting.isEmpty
     }
 
     private static func collect(
