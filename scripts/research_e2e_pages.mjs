@@ -132,18 +132,19 @@ try {
     await quality('recent');
     await shot('01-recent');
 
-    // 2. the topic home: the answer first (what is known, uncertain, in conflict, next), the figures last
+    // 2. the topic home: the answer first (current judgement, changes, evidence, limits, counter-evidence, next steps), history & figures last
     await open(`?topic=${T1}`, 'topic-home');
     const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText), badge: document.querySelector('.rs-draftline')?.innerText ?? '',
       answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top,
-      synth: document.querySelector('.rs-synth').innerText })`);
-    assert.deepEqual(home.h2, ['Where this stands', 'What the latest update changed', 'Updates', 'All figures']);
+      judgement: document.querySelector('[data-section="judgement"]')?.innerText ?? '',
+      synth: document.getElementById('topics-root').innerText })`);
+    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Counter-evidence', 'Next steps', 'History', 'All figures']);
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop, 'the answer comes before the figures');
     assert.match(home.synth, /Sample 15 disagrees with the rest/, 'the counterexample is in the answer');
     assert.match(home.synth, /Samples 18–20 cannot be compared/, 'the condition mismatch is reported, not compared');
     assert.match(home.synth, /Sample 15 is the exception/, 'the known claim carries its limit');
-    assert.doesNotMatch(home.synth.split('What is uncertain')[0], /device is positive at 30 K and 2 mA\.\s*$/m, 'an unqualified revised claim does not stand as known');
+    assert.doesNotMatch(home.judgement, /device is positive at 30 K and 2 mA\.\s*$/m, 'an unqualified revised claim does not stand as known');
     await quality('topic home');
     await shot('02-topic-home-answer');
     // The claim of week 1 that week 2 revised is marked on its own page and links to the revising claim.
@@ -188,12 +189,12 @@ try {
       const evidence = claim.querySelector('.rs-evidence');
       const link = evidence.querySelector('a[href*="k="]');
       return { claim: claim.innerText.slice(0, 160), dataset: evidence.querySelector('.rs-dataset')?.innerText ?? '', figureHref: link?.getAttribute('href') ?? '',
-        sampleHref: evidence.querySelector('a[href^="./?sample="]')?.getAttribute('href') ?? '', revised: document.querySelectorAll('.rs-dataset-revised').length };
+        sampleHref: evidence.querySelector('a[href^="./index.html?sample="]')?.getAttribute('href') ?? '', revised: document.querySelectorAll('.rs-dataset-revised').length };
     })()`);
     assert.match(found.claim, /positive/i, 'the finding is readable');
     assert.match(found.dataset, /dst_[0-9a-f]+ r\d/, 'the Dataset and its revision are named');
     assert.ok(found.figureHref, 'the evidence links its figure');
-    assert.match(found.sampleHref, /^\.\/\?sample=smp_/, 'the Sample links to the Library');
+    assert.match(found.sampleHref, /^\.\/index\.html\?sample=smp_/, 'the Sample links to the Library');
     assert.ok(found.revised >= 1, 'the Dataset revised since is marked on the old update');
     await run(`document.querySelector('#claim-c1').scrollIntoView()`);
     await shot('05-finding-evidence');
@@ -237,7 +238,7 @@ try {
 
     // 8. the second topic shares Sample 1; the Sample page lists both; the Sample opens in the Library and back
     await open(`?sample=${input.sample1}`, 'sample-research');
-    assert.equal(await run(`document.querySelectorAll('.rs-card').length`), 2, 'Sample 1 is in both topics');
+    assert.equal(await run(`document.querySelectorAll('.rs-cards')[0].querySelectorAll('.rs-card').length`), 2, 'Sample 1 is in both topics');
     assert.match(await text('#topics-root'), /Sign of the 3ω R_AHE/);
     assert.match(await text('#topics-root'), /Temperature dependence/);
     await shot('09-sample-in-two-topics');
