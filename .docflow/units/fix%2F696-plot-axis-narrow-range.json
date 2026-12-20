@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:10:42.701Z",
+  "updatedAt": "2026-12-20T07:21:15.719Z",
   "task": {
     "id": "fix/696-plot-axis-narrow-range",
     "branch": "fix/696-plot-axis-narrow-range",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/696-plot-axis-narrow-range",
     "started": "2026-12-20T15:10:23+08:00",
     "status": "In progress",
-    "current": "Plan: verify PlotAxisLayout narrow-range tick label precision (#696)",
+    "current": "Keep narrow-range plot axis tick labels distinguishable (#696)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:20:03+08:00",
+        "text": "Plan: verify PlotAxisLayout narrow-range tick label precision (#696)"
+      }
+    ],
     "commits": [
       {
         "sha": "17fecd658055c2e3f9a4c36bb6a615778017b907",
         "branch": "fix/696-plot-axis-narrow-range",
         "timestamp": "2026-12-20T15:10:23+08:00",
         "message": "Plan: verify PlotAxisLayout narrow-range tick label precision (#696)"
+      },
+      {
+        "sha": "299a883cd328c0509219543ce60dbb96930e8612",
+        "branch": "fix/696-plot-axis-narrow-range",
+        "timestamp": "2026-12-20T15:20:03+08:00",
+        "message": "Keep narrow-range plot axis tick labels distinguishable (#696)"
       }
     ],
     "pr": {
