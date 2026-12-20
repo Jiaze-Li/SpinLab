@@ -143,6 +143,7 @@ struct ResearchTopicSyncTests {
                 environment: environment()
             )
             #expect(out.exitCode == 0)
+            _ = try ResearchPublishScopeStore(directory: publishDirectory).confirmPendingRequest()
         }
 
         func clearAuthorization() throws {
@@ -1122,6 +1123,110 @@ struct ResearchTopicSyncTests {
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(heldTopicID)").path))
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "data/samples.json").path))
         #expect(await counter.current() == 1)
+    }
+
+    @Test("Releasing a held-back update requires confirmation, keeps update.json immutable, and syncs under current authorization")
+    func releaseHeldBackUpdateAndSyncs() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        let service = s.f.service()
+        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        let syncStore = ResearchTopicSyncStore(directory: s.publishDirectory)
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: s.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 5, verifyInterval: 0.1
+        )
+
+        var draft = s.f.week1()
+        draft.localOnly = true
+        let fig = try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0])
+        let draftURL = try s.writeDraft(draft, name: "held-release.json")
+        let saved = try s.saveCLI(draftURL: draftURL, figures: fig)
+        #expect(saved.exitCode == 0)
+        let topicID = try #require(saved.result.topicID)
+        let updateID = try #require(saved.result.updateID)
+
+        let updateFile = s.f.root.appending(path: "records/research/\(topicID)/updates/\(updateID)/update.json")
+        let updateBytesBefore = try Data(contentsOf: updateFile)
+
+        // Without confirmed authorization, release refuses and sends nothing.
+        let refusedRelease = try ResearchTopicSyncCoordinator.releaseHeldUpdates(
+            topicID: topicID, updateIDs: [updateID], service: service,
+            scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(refusedRelease.state == "localOnly" && refusedRelease.holdReason == .unauthorized)
+
+        // With confirmed authorization, release records releasedUpdateIDs and syncs.
+        try s.authorize()
+        let released = try ResearchTopicSyncCoordinator.releaseHeldUpdates(
+            topicID: topicID, updateIDs: [updateID], service: service,
+            scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(released.state == "pageVerified")
+        #expect(try Data(contentsOf: updateFile) == updateBytesBefore)
+        let record = try #require(try syncStore.record(for: topicID))
+        #expect(record.releasedUpdateIDSet.contains(updateID))
+        #expect(record.syncState == .onlineDataMatches)
+        #expect(record.pageReadableVerified == false)
+    }
+
+    @Test("An update saved without any sync record is visible in the Publish snapshot and can be released")
+    func unseenUpdateWithoutSyncRecordSurfacesAndReleases() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        let service = s.f.service()
+        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        let syncStore = ResearchTopicSyncStore(directory: s.publishDirectory)
+        let saved = try service.save(draft: s.f.week1(), figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.topicID)
+        let updateID = try #require(saved.updateID)
+
+        // No sync-state.json entry exists at all.
+        let snapshot = PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory)
+        let row = try #require(snapshot.rows.first { $0.id == topicID })
+        #expect(row.syncState == .savedHere)
+        #expect(row.holdReason == .decisionUnrecorded)
+        #expect(row.heldUpdates.map(\.id) == [updateID])
+
+        // Releasing after authorization syncs it.
+        try s.authorize()
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: s.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 5, verifyInterval: 0.1
+        )
+        let res = try ResearchTopicSyncCoordinator.releaseHeldUpdates(
+            topicID: topicID, updateIDs: [updateID], service: service,
+            scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(res.state == "pageVerified")
+        let after = PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory)
+        let rowAfter = try #require(after.rows.first { $0.id == topicID })
+        #expect(rowAfter.syncState == .onlineDataMatches)
+        #expect(rowAfter.heldUpdates.isEmpty)
+    }
+
+    @Test("Revoking authorization stops further sending and retry re-checks authorization")
+    func revokeStopsSendingAndRetryRechecks() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        let service = s.f.service()
+        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        let syncStore = ResearchTopicSyncStore(directory: s.publishDirectory)
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: s.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 5, verifyInterval: 0.1
+        )
+        let draftURL = try s.writeDraft(s.f.week1(), name: "revoke.json")
+        let saved = try s.saveCLI(draftURL: draftURL, figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.result.topicID)
+
+        try s.clearAuthorization()
+        let retried = try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(retried.state == "localOnly" && retried.holdReason == .unauthorized)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)").path))
     }
 }
 

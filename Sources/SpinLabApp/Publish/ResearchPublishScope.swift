@@ -1,10 +1,12 @@
 import Foundation
 import SpinLabCore
 
-/// The researcher's explicit, separate authorization to publish research topics to one private site (#666 part F):
+/// The researcher's explicit, separate authorization to publish research topics to one private site (#666 part F, #710):
 /// which remote and branch of the web repository, which site address, who may read it, and which topics of which
 /// Library. It lives in SpinLab's own data folder (or the isolated config folder), never in a Library or web repository,
-/// and nothing widens it by itself: only `topics publish-scope set` writes it, and only for the researcher's decision.
+/// and nothing widens it by itself: agents may only leave a pending request (`topics publish-scope set`), and only a
+/// person confirming it inside SpinLab's Publish page sets `confirmedByPerson = true`. An authorization recorded before
+/// this field existed (`confirmedByPerson == nil`) counts as not confirmed.
 struct ResearchPublishScope: Codable, Equatable, Sendable {
     static let schemaName = "spinlab.research-publish-scope/v1"
     var schema = ResearchPublishScope.schemaName
@@ -17,8 +19,41 @@ struct ResearchPublishScope: Codable, Equatable, Sendable {
     var allTopics: Bool
     var topicIDs: [String]
     var authorizedAt: String
+    /// Must be `true` for any publish to proceed. Optional so pre-#724 records decode as unconfirmed (`nil`).
+    var confirmedByPerson: Bool? = nil
+
+    var isConfirmedByPerson: Bool { confirmedByPerson == true }
 
     func covers(topicID: String) -> Bool { allTopics || topicIDs.contains(topicID) }
+}
+
+/// A waiting request created by `topics publish-scope set`. Nothing is sent until a person confirms it
+/// in SpinLab's Publish page (or, in isolated launches only, via `topics publish-scope confirm-isolated`).
+struct ResearchPublishScopeRequest: Codable, Equatable, Sendable {
+    static let schemaName = "spinlab.research-publish-scope-request/v1"
+    var schema = ResearchPublishScopeRequest.schemaName
+    var libraryID: String
+    var remote: String
+    var branch: String
+    var site: String
+    var audience: String
+    var allTopics: Bool
+    var topicIDs: [String]
+    var requestedAt: String
+
+    func asConfirmedScope(at stamp: String) -> ResearchPublishScope {
+        ResearchPublishScope(
+            libraryID: libraryID,
+            remote: remote,
+            branch: branch,
+            site: site,
+            audience: audience,
+            allTopics: allTopics,
+            topicIDs: topicIDs,
+            authorizedAt: stamp,
+            confirmedByPerson: true
+        )
+    }
 }
 
 struct ResearchPublishScopeStore {
@@ -35,6 +70,7 @@ struct ResearchPublishScopeStore {
     }
 
     var fileURL: URL { directory.appending(path: "scope.json") }
+    var requestFileURL: URL { directory.appending(path: "pending-scope-request.json") }
     /// Where the publisher keeps its private clone and lock (derived, never authoritative).
     var workDirectory: URL { directory.appending(path: "work", directoryHint: .isDirectory) }
 
@@ -50,6 +86,39 @@ struct ResearchPublishScopeStore {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = ResearchTopicStore.makeEncoder()
         try encoder.encode(scope).write(to: fileURL, options: .atomic)
+    }
+
+    func loadPendingRequest() throws -> ResearchPublishScopeRequest? {
+        guard fileManager.fileExists(atPath: requestFileURL.path) else { return nil }
+        let request = try JSONDecoder().decode(ResearchPublishScopeRequest.self, from: Data(contentsOf: requestFileURL))
+        guard request.schema == ResearchPublishScopeRequest.schemaName else {
+            throw AppError.validation("The pending publish authorization request is not a \(ResearchPublishScopeRequest.schemaName) record.")
+        }
+        return request
+    }
+
+    func savePendingRequest(_ request: ResearchPublishScopeRequest) throws {
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let encoder = ResearchTopicStore.makeEncoder()
+        try encoder.encode(request).write(to: requestFileURL, options: .atomic)
+    }
+
+    @discardableResult
+    func clearPendingRequest() throws -> Bool {
+        guard fileManager.fileExists(atPath: requestFileURL.path) else { return false }
+        try fileManager.removeItem(at: requestFileURL)
+        return true
+    }
+
+    /// Promotes the waiting request to a confirmed authorization and removes the request file.
+    func confirmPendingRequest(now: () -> Date = Date.init) throws -> ResearchPublishScope {
+        guard let request = try loadPendingRequest() else {
+            throw AppError.validation("There is no waiting publish authorization request to confirm.")
+        }
+        let scope = request.asConfirmedScope(at: ISO8601DateFormatter().string(from: now()))
+        try save(scope)
+        try clearPendingRequest()
+        return scope
     }
 
     /// Returns whether a record was removed.

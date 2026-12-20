@@ -197,11 +197,11 @@ enum ResearchSubmitCommand {
         switch result.state {
         case "localOnly":
             if draft.localOnly == true {
-                result.next = ["Kept local on this Mac (`localOnly`). Only the researcher can release it, and this is not possible yet."]
+                result.next = ["Kept local on this Mac (`localOnly`). A person can release it from SpinLab's Publish page."]
             } else if published.holdReason == .heldBack || published.holdReason == .decisionUnrecorded {
-                result.next = ["Nothing left this Mac. Only the researcher can release a held-back update, and this is not possible yet."]
+                result.next = ["Nothing left this Mac. A person can release a held-back update from SpinLab's Publish page."]
             } else {
-                result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
+                result.next = ["Nothing left this Mac. Only a person can confirm publish authorization in SpinLab's Publish page."]
             }
         case "savedLocally", "pushed":
             if published.missing != nil {

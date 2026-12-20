@@ -76,6 +76,9 @@ struct ResearchTopicPublishTests {
             let out = try run(["publish-scope", "set", "--remote", remote ?? self.remote.path, "--branch", branch, "--site", site,
                                "--audience", "Only the research group", "--topics", topics ?? topicID])
             #expect(out.exitCode == 0)
+            let answer = try JSONDecoder().decode(InboxAgentCommandLine.PublishScopeAnswer.self, from: Data(try #require(out.output).utf8))
+            #expect(answer.state == "pendingConfirmation")
+            _ = try ResearchPublishScopeStore(directory: publishDirectory).confirmPendingRequest()
         }
 
         @discardableResult
@@ -286,6 +289,67 @@ struct ResearchTopicPublishTests {
         #expect(again.changed == false && headAfter == head, "the same content makes no commit")
         let index = try World.git(["show", "main:public/research/index.json"], in: w.remote)
         #expect(index.components(separatedBy: "\"id\" : \"\(w.topicID)\"").count == 2 || index.components(separatedBy: "\"id\": \"\(w.topicID)\"").count == 2)
+    }
+
+    @Test("publish-scope set only leaves a waiting request; confirm-isolated refuses normal launches; legacy unconfirmed scope refuses to publish")
+    func pendingRequestAndConfirmIsolated() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let setOut = try w.run(["publish-scope", "set", "--remote", w.remote.path, "--branch", "main", "--site", "http://127.0.0.1:9/",
+                                "--audience", "Only the research group", "--topics", w.topicID])
+        let pending = try decode(InboxAgentCommandLine.PublishScopeAnswer.self, setOut.output)
+        #expect(setOut.exitCode == 0 && pending.state == "pendingConfirmation" && pending.scope == nil && pending.pendingRequest != nil)
+
+        let shownPending = try decode(InboxAgentCommandLine.PublishScopeAnswer.self, try w.run(["publish-scope", "show"]).output)
+        #expect(shownPending.state == "pendingConfirmation")
+
+        // Normal launch refuses confirm-isolated.
+        #expect(throws: AppError.self) {
+            _ = try w.run(["publish-scope", "confirm-isolated"], isolation: nil)
+        }
+
+        // Before confirmation, nothing is sent by sync coordinator.
+        let service = w.f.service()
+        let scopeStore = ResearchPublishScopeStore(directory: w.publishDirectory)
+        let syncStore = ResearchTopicSyncStore(directory: w.publishDirectory)
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: w.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 0.5, verifyInterval: 0.2
+        )
+        let unauth = try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: w.topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(unauth.state == "localOnly" && unauth.holdReason == .unauthorized)
+
+        // Legacy scope JSON without confirmedByPerson counts as unconfirmed.
+        let legacyJSON = """
+        {"schema":"spinlab.research-publish-scope/v1","libraryID":"\(try #require(try LibraryIdentityService.readLibraryId(rootURL: w.f.root)))","remote":"\(w.remote.path)","branch":"main","site":"http://127.0.0.1:9/","audience":"Group","allTopics":true,"topicIDs":[],"authorizedAt":"2026-01-01T00:00:00Z"}
+        """
+        try Data(legacyJSON.utf8).write(to: scopeStore.fileURL)
+        let shownLegacy = try decode(InboxAgentCommandLine.PublishScopeAnswer.self, try w.run(["publish-scope", "show"]).output)
+        #expect(shownLegacy.state == "unconfirmed")
+        let refusedLegacy = try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: w.topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(refusedLegacy.state == "localOnly" && refusedLegacy.reason?.contains("not been confirmed") == true)
+
+        // Widening an existing confirmed scope creates a new waiting request without modifying the active scope.
+        try w.set(topics: w.topicID)
+        let activeBefore = try scopeStore.load()
+        _ = try w.run(["publish-scope", "set", "--remote", w.remote.path, "--branch", "main", "--site", "http://127.0.0.1:9/",
+                       "--audience", "Only the research group", "--topics", "all"])
+        let activeAfter = try scopeStore.load()
+        #expect(activeAfter == activeBefore)
+        #expect(try scopeStore.loadPendingRequest()?.allTopics == true)
+
+        // confirm-isolated works when isolation is configured.
+        let config = w.root.appending(path: "iso-cfg", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        let isolation = IsolatedLaunch.Configuration(configDirectory: IsolatedLaunch.canonical(config), libraryRoot: IsolatedLaunch.canonical(w.f.root))
+        let confirmedOut = try w.run(["publish-scope", "confirm-isolated"], isolation: isolation)
+        let confirmed = try decode(InboxAgentCommandLine.PublishScopeAnswer.self, confirmedOut.output)
+        #expect(confirmedOut.exitCode == 0 && confirmed.state == "authorized" && confirmed.scope?.isConfirmedByPerson == true && confirmed.scope?.allTopics == true)
+        #expect(try scopeStore.loadPendingRequest() == nil)
     }
 
     @Test("status.json tells current, revised and missing Datasets apart")

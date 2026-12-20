@@ -292,4 +292,26 @@ struct PublishFeatureStoreTests {
         #expect(state.navigate(to: .publish) == .deferred)
         #expect(state.selectedArea == .library)
     }
+
+    @Test("topic sync never requests a whole-Library publish, also while waiting for debounce (#716)")
+    func topicSyncNeverRequestsWholeLibraryAutoPublish() async throws {
+        let publisher = GatedPublisher(exitCode: 0, lines: ["No web snapshot changes to publish"])
+        let state = makeState(publisher)
+        let root = FileManager.default.temporaryDirectory
+            .appending(path: "SpinLab_TopicNoWholeLib_\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        state.library.librarySettings.rootPath = root.path
+        state.library.librarySettings.webLibraryRepoPath = root.path
+        state.publish.researchPublishDirectory = root.appending(path: "publish", directoryHint: .isDirectory)
+        state.publish.autoPublishEnabled = true
+
+        state.publish.syncResearchTopic(topicID: "top_example", libraryRoot: root)
+        if let recovery = state.publish.recoverPendingResearchSyncs() {
+            await recovery.value
+        }
+        await Task.yield()
+        #expect(publisher.calls == 0)
+        #expect(state.publish.hasPendingWholeLibraryAutoPublish == false)
+    }
 }

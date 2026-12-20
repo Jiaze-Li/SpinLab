@@ -29,6 +29,10 @@ final class WebLibraryAutoPublisher {
         self.sleep = sleep
     }
 
+    /// True when a whole-Library publish has been requested (including while waiting for the debounce timer).
+    var hasPendingPublish: Bool { pending }
+    var isWaitingForDebounce: Bool { timerActive }
+
     /// Call after a successful save that changes what the phone page shows.
     func requestPublish() {
         pending = true

@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> | publish-scope show | clear | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing

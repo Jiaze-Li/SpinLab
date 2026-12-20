@@ -456,10 +456,12 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     check("week 1: 40 Datasets read, none failed", r["inputs"]["selected"] == 40 and r["inputs"]["analyzed"] == 40, json.dumps(r["inputs"]))
     week1_figure_seconds = seconds
 
-    # ---- the researcher authorizes (an explicit decision, outside the agent's instructions) ----------------------------
+    # ---- the researcher authorizes (a waiting request, confirmed through the isolated-only entry) ------------------
     rc, scope, _ = w.spin("publish-scope-set-by-researcher", "topics", "publish-scope", "set", "--remote", str(w.remote), "--branch", "main",
                           "--site", w.site.url, "--audience", "the researcher only (isolated test)", "--topics", "all", "--library", lib_url)
-    check("the researcher's authorization is recorded", scope and scope["state"] == "authorized")
+    check("the authorization request waits for confirmation", scope and scope["state"] == "pendingConfirmation")
+    rc, scope, _ = w.spin("publish-scope-confirm-isolated", "topics", "publish-scope", "confirm-isolated", "--library", lib_url)
+    check("the researcher's authorization is confirmed (isolated launch)", scope and scope["state"] == "authorized")
     rc, r, _ = w.spin("submit-week1-retry", "topics", "submit", "--draft", str(d1), "--sample", uids1, "--library", lib_url)
     check("the same command again: no second update, published and the page verified", r and r["save"]["state"] == "alreadyStored"
           and r["state"] == "pageVerified" and r["updateID"] == update1 and rc == 0, json.dumps(r)[:500])

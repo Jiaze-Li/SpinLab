@@ -37,11 +37,16 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var heldLocalUpdateIDs: [String] = []
     /// Updates explicitly recorded as eligible to sync (#716).
     var eligibleUpdateIDs: [String] = []
+    /// Updates explicitly released by a person in SpinLab's Publish page (#710, #724).
+    /// Optional so existing `sync-state.json` records decode cleanly.
+    var releasedUpdateIDs: [String]? = nil
     var lastError: String?
     var lastAttemptAt: String?
     var syncedAt: String?
     var topicLink: String?
     var updateLink: String?
+
+    var releasedUpdateIDSet: Set<String> { Set(releasedUpdateIDs ?? []) }
 }
 
 /// Lasting per-topic sync state stored in SpinLab's own data folder (`research-publish/sync-state.json`),
