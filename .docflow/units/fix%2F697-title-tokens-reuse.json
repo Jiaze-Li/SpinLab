@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:00:23.103Z",
+  "updatedAt": "2026-12-20T08:08:30.082Z",
   "task": {
     "id": "fix/697-title-tokens-reuse",
     "branch": "fix/697-title-tokens-reuse",
     "title": "fix/697-title-tokens-reuse",
     "task": "Development branch: fix/697-title-tokens-reuse",
     "started": "2026-12-20T15:10:48+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into fix/697-title-tokens-reuse",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 719,
-      "state": "open",
+      "state": "closed",
       "title": "Reuse titleTokens across IV and XY Rotation plot computations (#697)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/719",
-      "merged": false,
-      "updatedAt": "2026-12-20T08:00:04Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T08:08:16Z",
+      "closedAt": "2026-12-20T08:08:16Z",
+      "updatedAt": "2026-12-20T08:08:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T08:08:16Z",
+    "outcome": "Merged"
   }
 }
