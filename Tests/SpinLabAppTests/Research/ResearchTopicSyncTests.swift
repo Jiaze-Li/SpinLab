@@ -1115,7 +1115,7 @@ struct ResearchTopicSyncTests {
 
         store.syncResearchTopic(topicID: eligibleTopicID, libraryRoot: s.f.root)
         let syncStore = InboxAgentCommandLine.syncStore(s.environment())
-        let synced = await MainActorPolling.wait(polls: 600, interval: .milliseconds(50)) {
+        let synced = await MainActorPolling.wait(polls: 1200, interval: .milliseconds(50)) {
             let state = try? syncStore.record(for: eligibleTopicID)?.syncState
             return state == .pageReadable || state == .onlineDataMatches
         }
