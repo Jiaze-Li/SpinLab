@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:33:14.992Z",
+  "updatedAt": "2026-12-20T07:33:21.277Z",
   "task": {
     "id": "chore/722-test-artifact-cleanup",
     "branch": "chore/722-test-artifact-cleanup",
@@ -19,7 +19,14 @@
         "message": "Scope safe reclamation of abandoned SpinLab test files (#722)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 723,
+      "state": "open",
+      "title": "Clean up abandoned SpinLab test files while preserving active jobs (#722)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/723",
+      "merged": false,
+      "updatedAt": "2026-12-20T07:33:02Z"
+    },
     "completed": null,
     "outcome": null
   }
