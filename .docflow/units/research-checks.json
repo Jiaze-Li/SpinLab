@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T15:05:03.787Z",
+  "task": {
+    "id": "research-checks",
+    "branch": "research-checks",
+    "title": "research-checks",
+    "task": "Development branch: research-checks",
+    "started": "2026-12-20T23:04:47+08:00",
+    "status": "In progress",
+    "current": "Plan: Verify Research navigation and run required checks once (#734)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "60cc081b0f39cb9024c2f3248c29b701583c8386",
+        "branch": "research-checks",
+        "timestamp": "2026-12-20T23:04:47+08:00",
+        "message": "Plan: Verify Research navigation and run required checks once (#734)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
