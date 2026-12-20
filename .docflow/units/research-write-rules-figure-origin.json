@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T04:59:46.654Z",
+  "updatedAt": "2026-12-20T05:00:17.547Z",
   "task": {
     "id": "research-write-rules-figure-origin",
     "branch": "research-write-rules-figure-origin",
@@ -8,12 +8,16 @@
     "task": "Development branch: research-write-rules-figure-origin",
     "started": "2026-12-20T12:34:44+08:00",
     "status": "In progress",
-    "current": "Standard research figures only from SpinLab, and one table of what each agent command writes",
+    "current": "Fix the Docs Map row for the science operations guide",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T12:55:57+08:00",
         "text": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)"
+      },
+      {
+        "at": "2026-12-20T13:00:02+08:00",
+        "text": "Standard research figures only from SpinLab, and one table of what each agent command writes"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "research-write-rules-figure-origin",
         "timestamp": "2026-12-20T12:55:57+08:00",
         "message": "Standard research figures only from SpinLab, and one table of what each agent command writes"
+      },
+      {
+        "sha": "504889d3ba09e32b44489a2632518ddd3b3b6ad9",
+        "branch": "research-write-rules-figure-origin",
+        "timestamp": "2026-12-20T13:00:02+08:00",
+        "message": "Fix the Docs Map row for the science operations guide"
       }
     ],
     "pr": {
