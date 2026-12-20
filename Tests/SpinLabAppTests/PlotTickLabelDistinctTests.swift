@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SpinLabApp
 
@@ -38,5 +39,85 @@ struct PlotTickLabelDistinctTests {
         #expect(PlotAxisBounds.isDegenerate(0.1999999999999999, 0.20000000000000007))
         #expect(!PlotAxisBounds.isDegenerate(0.2, 0.2000001))
         #expect(!PlotAxisBounds.isDegenerate(0, 1e-15))
+    }
+
+    @Test("Narrow ranges starting at 200 stay distinguishable through step 5e-10 and below (#696)")
+    func narrowRangesAt200StayDistinct() {
+        for exp in 4...12 {
+            let step = 5.0 * pow(10.0, Double(-exp))
+            let values = (0..<5).map { 200.0 + Double($0) * step }
+            let lo = values.first!
+            let hi = values.last!
+            let degenerate = PlotAxisBounds.isDegenerate(lo, hi)
+
+            if exp <= 11 {
+                #expect(!degenerate, "exp=-\(exp) span=\(hi - lo) should not be degenerate at 200")
+                #expect(Set(values).count == values.count)
+
+                let labels = Calc.formatTicks(values, step: step)
+                #expect(Set(labels).count == values.count, "exp=-\(exp) labels collided: \(labels)")
+                if exp == 4 {
+                    #expect(labels == ["200.0000", "200.0005", "200.0010", "200.0015", "200.0020"])
+                }
+                if exp == 9 {
+                    #expect(labels.first == "200.000000000" && labels.last == "200.000000020")
+                }
+
+                // Exercise the real PlotAxisLayoutPlan path for both X and Y axes.
+                let payload = WorkbenchPlotPayload(
+                    workflowID: "narrow-axis",
+                    workflowDisplayName: "NarrowAxis",
+                    title: "NarrowAxis",
+                    axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
+                    series: [WorkbenchPlotSeries(label: "S", x: values, y: values)]
+                )
+                let plan = PlotAxisLayoutPlan.compute(options: .init(), payload: payload)
+                #expect(plan.xTicks.count >= 2)
+                #expect(plan.yTicks.count >= 2)
+                #expect(
+                    Set(plan.xTicks.map(\.label)).count == Set(plan.xTicks.map(\.value)).count,
+                    "exp=-\(exp) xTicks collided: \(plan.xTicks.map(\.label))"
+                )
+                #expect(
+                    Set(plan.yTicks.map(\.label)).count == Set(plan.yTicks.map(\.value)).count,
+                    "exp=-\(exp) yTicks collided: \(plan.yTicks.map(\.label))"
+                )
+            } else {
+                #expect(degenerate, "exp=-\(exp) span=\(hi - lo) should be degenerate at 200")
+                let payload = WorkbenchPlotPayload(
+                    workflowID: "narrow-axis",
+                    workflowDisplayName: "NarrowAxis",
+                    title: "NarrowAxis",
+                    axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
+                    series: [WorkbenchPlotSeries(label: "S", x: values, y: values)]
+                )
+                let bounds = PlotAxisBounds.resolve(payload: payload, options: .init())
+                // Degenerate fallback uses raw span 1.0 with ±5% padding (~0.1 total span).
+                #expect(abs((bounds.xMax - bounds.xMin) - 0.1) < 1e-6)
+                #expect(abs((bounds.yMax - bounds.yMin) - 0.1) < 1e-6)
+            }
+        }
+    }
+
+    @Test("Multi-magnitude non-degenerate narrow tick sets produce distinct labels (#696)")
+    func multiMagnitudeNarrowTicksStayDistinct() {
+        let origins: [Double] = [-1e7, -200.0, 200.0, 1e4, 1e7, 1e-4]
+        let relativeSteps: [Double] = [1e-5, 1e-7, 1e-9, 1e-11, 2.5e-12]
+
+        for origin in origins {
+            for relStep in relativeSteps {
+                let step = abs(origin) * relStep
+                let (ticks, chosenStep) = Calc.niceTicks(min: origin, max: origin + 4.0 * step, targetCount: 4)
+                guard ticks.count >= 2,
+                      let lo = ticks.first,
+                      let hi = ticks.last,
+                      !PlotAxisBounds.isDegenerate(lo, hi) else { continue }
+                let labels = Calc.formatTicks(ticks, step: chosenStep)
+                #expect(
+                    Set(labels).count == Set(ticks).count,
+                    "origin=\(origin) relStep=\(relStep) ticks=\(ticks) labels=\(labels)"
+                )
+            }
+        }
     }
 }

@@ -419,11 +419,12 @@ struct PlotAxisSpacingCalculator {
 
     /// Labels of one axis. Each is `formatTick`, unless two different ticks would read the same (#521: values
     /// 200.0005 apart at 200 all printed `2e2`); then every label gets one more digit, until they differ.
-    /// Axes whose labels are already distinct are unchanged.
+    /// Scientific notation extends to full `Double` precision (16 fractional digits) for narrow ranges
+    /// that are not degenerate (#696). Axes whose labels are already distinct are unchanged.
     static func formatTicks(_ values: [Double], step: Double) -> [String] {
         let base = values.map { formatTick($0, step: step) }
         guard hasCollision(values, base) else { return base }
-        for digits in 0...9 {
+        for digits in 0...15 {
             let labels = values.map { value -> String in
                 if abs(value) < step * 1e-9 { return "0" }
                 let fixedDecimals = max(0, Int((-log10(step)).rounded(.up))) + digits
