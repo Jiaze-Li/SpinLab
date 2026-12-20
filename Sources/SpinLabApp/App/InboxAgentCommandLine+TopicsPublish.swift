@@ -15,11 +15,20 @@ extension InboxAgentCommandLine {
             ?? ResearchPublishScopeStore.defaultDirectory(isolation: environment.isolation))
     }
 
-    static func topicPublisher(library: URL, service: ResearchTopicService, environment: Environment) -> ResearchTopicPublisher {
+    static func syncStore(_ environment: Environment) -> ResearchTopicSyncStore {
+        ResearchTopicSyncStore(directory: environment.researchPublishDirectory
+            ?? ResearchPublishScopeStore.defaultDirectory(isolation: environment.isolation))
+    }
+
+    static func webRepoURL(_ environment: Environment) -> URL? {
         let repo = environment.settingsStore.load().webLibraryRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (repo?.isEmpty ?? true) ? nil : URL(fileURLWithPath: repo ?? "", isDirectory: true)
+    }
+
+    static func topicPublisher(library: URL, service: ResearchTopicService, environment: Environment) -> ResearchTopicPublisher {
         return ResearchTopicPublisher(
             service: service, scopeStore: scopeStore(environment),
-            webRepo: (repo?.isEmpty ?? true) ? nil : URL(fileURLWithPath: repo ?? "", isDirectory: true),
+            webRepo: webRepoURL(environment),
             publishRootURL: environment.publishRootURL, isolation: environment.isolation,
             verifySeconds: environment.researchPublishVerifySeconds, verifyInterval: environment.researchPublishVerifyInterval
         )

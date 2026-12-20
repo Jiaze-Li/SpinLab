@@ -162,6 +162,7 @@ final class PublishFeatureStore {
     @ObservationIgnored var selectedLibraryRootPath: () -> String? = { nil }
     /// SpinLab's currently configured Web Repository path (`LibrarySettings.webLibraryRepoPath`).
     @ObservationIgnored var selectedWebRepoPath: () -> String? = { nil }
+    @ObservationIgnored var researchPublishDirectory: URL? = nil
 
     @ObservationIgnored private let publisher: any WebLibraryPublishingCapability
     @ObservationIgnored let publishRootURL: URL
@@ -239,8 +240,139 @@ final class PublishFeatureStore {
     /// The Library changed (launch load, new / edited / imported / collected samples). Repeated changes
     /// become one publish, and a publish with nothing new is a no-op.
     func libraryChanged() {
+        recoverPendingResearchSyncs()
         guard autoPublishEnabled else { return }
         autoPublisher.requestPublish()
+    }
+
+    // MARK: Research topic sync (#710)
+
+    /// Returns `true` when a research draft must be kept local at save time (`localOnly == true` or
+    /// no matching publish authorization), so `ResearchTopicService.save` records `localOnly: true` atomically.
+    nonisolated static func shouldKeepResearchSaveLocal(
+        draft: ResearchDraft,
+        libraryRoot: URL,
+        webRepoPath: String?,
+        isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
+        directory: URL? = nil
+    ) -> Bool {
+        if draft.localOnly == true { return true }
+        let dir = directory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
+        let scopeStore = ResearchPublishScopeStore(directory: dir)
+        let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
+        return ResearchTopicSyncCoordinator.authorizationIssue(
+            topicID: draft.topic.id ?? "",
+            libraryRoot: libraryRoot,
+            scopeStore: scopeStore,
+            webRepo: webRepo,
+            isolation: isolation
+        ) != nil
+    }
+
+    struct ResearchSyncSaveOutcome: Sendable {
+        let record: ResearchTopicSyncRecord?
+        let syncState: ResearchSyncState
+        let syncNote: String?
+        let syncHoldReason: ResearchSyncHoldReason?
+    }
+
+    /// Called synchronously right after `ResearchTopicSaveQueue` saves an update inside the open app,
+    /// before the response file is written, so `sync-state.json` is up to date when the caller wakes.
+    nonisolated static func recordResearchSaveForSync(
+        result: ResearchSaveResult,
+        draft: ResearchDraft,
+        libraryRoot: URL,
+        webRepoPath: String?,
+        isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
+        directory: URL? = nil
+    ) -> ResearchSyncSaveOutcome {
+        let dir = directory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
+        let scopeStore = ResearchPublishScopeStore(directory: dir)
+        let syncStore = ResearchTopicSyncStore(directory: dir)
+        let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
+        let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
+        var updated = result
+        let record = ResearchSyncDecision.recordAfterSave(
+            into: &updated,
+            draft: draft,
+            service: service,
+            scopeStore: scopeStore,
+            syncStore: syncStore,
+            webRepo: webRepo,
+            isolation: isolation,
+            backgroundActive: true
+        )
+        let state = updated.syncState.flatMap(ResearchSyncState.init(rawValue:)) ?? .savedHere
+        let holdReason = updated.syncHoldReason.flatMap(ResearchSyncHoldReason.init(rawValue:))
+        return ResearchSyncSaveOutcome(record: record, syncState: state, syncNote: updated.syncNote, syncHoldReason: holdReason)
+    }
+
+    /// Starts syncing one research topic in the background without touching whole-Library export.
+    func syncResearchTopic(topicID: String, libraryRoot: URL) {
+        let publishRootURL = self.publishRootURL
+        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
+        let isolation = IsolatedLaunch.active
+        Task.detached(priority: .utility) { [researchPublishDirectory] in
+            let dir = researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
+            let scopeStore = ResearchPublishScopeStore(directory: dir)
+            let syncStore = ResearchTopicSyncStore(directory: dir)
+            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
+            let publisher = ResearchTopicPublisher(
+                service: service,
+                scopeStore: scopeStore,
+                webRepo: webRepo,
+                publishRootURL: publishRootURL,
+                isolation: isolation
+            )
+            _ = try? ResearchTopicSyncCoordinator.publishTopic(
+                topicID: topicID,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                publisher: publisher
+            )
+        }
+    }
+
+    /// Recovers any unfinished research topic syncs (`syncPending` / `pushed`) for the selected Library.
+    @discardableResult
+    func recoverPendingResearchSyncs() -> Task<Void, Never>? {
+        guard let rawLibrary = selectedLibraryRootPath()?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawLibrary.isEmpty else { return nil }
+        let libraryRoot = URL(fileURLWithPath: rawLibrary, isDirectory: true)
+        let publishRootURL = self.publishRootURL
+        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
+        let isolation = IsolatedLaunch.active
+        return Task.detached(priority: .utility) { [researchPublishDirectory] in
+            let dir = researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
+            let scopeStore = ResearchPublishScopeStore(directory: dir)
+            let syncStore = ResearchTopicSyncStore(directory: dir)
+            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
+            let publisher = ResearchTopicPublisher(
+                service: service,
+                scopeStore: scopeStore,
+                webRepo: webRepo,
+                publishRootURL: publishRootURL,
+                isolation: isolation
+            )
+            do {
+                _ = try ResearchTopicSyncCoordinator.recoverPending(
+                    libraryRoot: libraryRoot,
+                    service: service,
+                    scopeStore: scopeStore,
+                    syncStore: syncStore,
+                    publisher: publisher
+                )
+            } catch {
+                AppLogger.shared.warning(.library, "Pending research topic sync recovery failed", metadata: [
+                    "error": error.localizedDescription
+                ])
+            }
+        }
     }
 
     // MARK: Orchestration (the one entry)

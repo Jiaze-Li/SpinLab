@@ -3,9 +3,10 @@ import Foundation
 /// Extracts AHE Hc and R_AHE metrics from sweep series with label-derived metadata.
 struct ExtractAHEMetricsUseCase {
 
-    static func extractAHEMetricsPerSeries(
+    /// Extracts independent metrics for every parseable series while collecting labels that failed.
+    static func extractPartialMetricsPerSeries(
         from series: [WorkbenchPlotSeries]
-    ) -> Result<[String: AHEExtractedMetric], AHEMetricExtractionError> {
+    ) -> (metrics: [String: AHEExtractedMetric], failedLabels: [String]) {
         var result: [String: AHEExtractedMetric] = [:]
         var failedLabels: [String] = []
         for s in series {
@@ -17,10 +18,7 @@ struct ExtractAHEMetricsUseCase {
             let (hc, rAHE) = extractSingleSeriesMetrics(s)
             result[key] = AHEExtractedMetric(sampleKey: key, hc: hc, rAHE: rAHE)
         }
-        guard failedLabels.isEmpty else {
-            return .failure(.unparseableLabels(failedLabels))
-        }
-        return .success(result)
+        return (result, failedLabels)
     }
 
     static func parseSampleKey(from label: String) -> String? {
