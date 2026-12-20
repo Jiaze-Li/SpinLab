@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:40:16.033Z",
+  "updatedAt": "2026-12-20T07:40:32.582Z",
   "task": {
     "id": "test/694-property-reference-tests",
     "branch": "test/694-property-reference-tests",
@@ -36,7 +36,7 @@
       "title": "Add reproducible property and reference tests for 3omega HFE, unit conversion and data codec (#694)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/721",
       "merged": false,
-      "updatedAt": "2026-12-20T07:11:01Z"
+      "updatedAt": "2026-12-20T07:39:56Z"
     },
     "completed": null,
     "outcome": null
