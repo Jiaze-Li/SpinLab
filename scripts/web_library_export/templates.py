@@ -6,9 +6,12 @@ import shutil
 from pathlib import Path
 
 # Monotonic version of the research-topic web page template (topics.html and its assets).
-# Raise this whenever topics.html or its scripts/styles gain a breaking or required capability.
+# Kept equal to <meta name="spinlab-research-page-version" content="N"> in Resources/WebLibraryTemplate/topics.html.
+# Raise both and update RESEARCH_PAGE_TEMPLATE_DIGEST whenever a file in RESEARCH_PAGE_FILES changes
+# incompatibly (or update only RESEARCH_PAGE_TEMPLATE_DIGEST after confirming a non-breaking change).
 # An older SpinLab refuses to overwrite a site with a higher version (no downgrade).
 RESEARCH_PAGE_VERSION = 1
+RESEARCH_PAGE_TEMPLATE_DIGEST = "3eefb5a72b736081ddce52170f55f6c755eb3b25ea337134728069f125baec1b"
 RESEARCH_PAGE_VERSION_META_RE = re.compile(
     r"""<meta[^>]+name=["']spinlab-research-page-version["'][^>]+content=["'](\d+)["']""",
     re.IGNORECASE,
@@ -31,6 +34,11 @@ RESEARCH_PAGE_FILES = [
     "sw.js",
     "_headers",
 ]
+
+# Files shared with older pages that must not be overwritten during a topic publish when they
+# already exist on the site (replacing sw.js evicts the cache of ?v=<old> scripts used offline by
+# untouched index.html, new-sample.html and growth.html).
+RESEARCH_PAGE_PRESERVE_IF_EXISTS = frozenset({"sw.js", "_headers"})
 
 # Every file in Resources/WebLibraryTemplate that ends up in the published public/ folder.
 WEB_TEMPLATE_FILES = [

@@ -554,13 +554,15 @@ def _stage_with_real_png(world: World, topic: str, update_id: str, featured: boo
 
 
 def test_standalone_page_upgrade_missing_and_legacy_touches_only_page_files(world: World) -> None:
-    """Acceptances 2 & 3: missing or legacy topics.html is upgraded alone without touching data/index/phone write-back."""
+    """Acceptances 2 & 3: missing or legacy topics.html is upgraded alone without touching data/index/phone write-back or existing sw.js/_headers."""
     from web_library_export.templates import RESEARCH_PAGE_FILES  # noqa: E402
 
-    # Remove topics.html and topics.js; plant sentinel files in index.html, data/, phone write-back.
+    # Remove topics.html and topics.js; plant sentinel files in index.html, data/, phone write-back, sw.js and _headers.
     (world.web / "public" / "topics.html").unlink()
     (world.web / "public" / "topics.js").unlink()
     index_before = (world.web / "public" / "index.html").read_text(encoding="utf-8")
+    sw_before = (world.web / "public" / "sw.js").read_text(encoding="utf-8")
+    headers_before = (world.web / "public" / "_headers").read_text(encoding="utf-8")
     (world.web / "public" / "data" / "sentinel.json").write_text('{"keep":true}', encoding="utf-8")
     (world.web / "functions" / "api").mkdir(parents=True, exist_ok=True)
     (world.web / "functions" / "api" / "ops.js").write_text("// phone write-back", encoding="utf-8")
@@ -575,6 +577,8 @@ def test_standalone_page_upgrade_missing_and_legacy_touches_only_page_files(worl
     assert result["pageUpgrade"]["state"] == "upgraded", result["pageUpgrade"]
     assert "public/topics.html" in result["pageUpgrade"]["changedFiles"]
     assert "public/topics.js" in result["pageUpgrade"]["changedFiles"]
+    assert "public/sw.js" not in result["pageUpgrade"]["changedFiles"]
+    assert "public/_headers" not in result["pageUpgrade"]["changedFiles"]
     assert "public/topics.html" not in result["pageFilesBefore"]
     assert "public/topics.html" in result["pageFilesAfter"]
     changed = git("diff", "--name-only", before_head, world.remote_head(), cwd=world.remote).split()
@@ -582,10 +586,111 @@ def test_standalone_page_upgrade_missing_and_legacy_touches_only_page_files(worl
     for path in changed:
         assert path in allowed or path == "public/research/index.json" or path.startswith(f"public/research/{B}/"), path
     assert world.remote_text("public/index.html") == index_before
+    assert world.remote_text("public/sw.js") == sw_before
+    assert world.remote_text("public/_headers") == headers_before
     assert world.remote_text("public/data/sentinel.json") == before_data
     assert world.remote_text("functions/api/ops.js") == before_ops
     assert result["checkedWhere"]["realPhone"] == "notVerified"
-    assert result["checkedWhere"]["isolatedSite"] == "checked"
+    if page_check.find_chrome() and shutil.which("node"):
+        assert result["checkedWhere"]["isolatedSite"] == "checked"
+    else:
+        assert result["checkedWhere"]["isolatedSite"] == "notRun"
+
+
+def test_research_page_version_and_template_digest_stay_in_sync() -> None:
+    """Guard against changing research web page templates without updating RESEARCH_PAGE_VERSION / digest."""
+    from web_library_export.templates import (  # noqa: E402
+        RESEARCH_PAGE_FILES,
+        RESEARCH_PAGE_TEMPLATE_DIGEST,
+        RESEARCH_PAGE_VERSION,
+        parse_research_page_version,
+        web_library_template_dir,
+    )
+
+    template_dir = web_library_template_dir()
+    meta_version = parse_research_page_version((template_dir / "topics.html").read_text(encoding="utf-8"))
+    assert meta_version == RESEARCH_PAGE_VERSION, (
+        f"Resources/WebLibraryTemplate/topics.html declares spinlab-research-page-version={meta_version}, "
+        f"but scripts/web_library_export/templates.py has RESEARCH_PAGE_VERSION={RESEARCH_PAGE_VERSION}. "
+        "Keep both equal."
+    )
+    digest = hashlib.sha256()
+    for name in sorted(RESEARCH_PAGE_FILES):
+        digest.update(name.encode("utf-8") + b"\0")
+        digest.update((template_dir / name).read_bytes() + b"\0")
+    actual = digest.hexdigest()
+    assert actual == RESEARCH_PAGE_TEMPLATE_DIGEST, (
+        f"Research page template files changed (digest {actual} != recorded {RESEARCH_PAGE_TEMPLATE_DIGEST}). "
+        "If the change is breaking or adds a required capability, raise RESEARCH_PAGE_VERSION in "
+        "scripts/web_library_export/templates.py AND <meta name='spinlab-research-page-version'> in "
+        "Resources/WebLibraryTemplate/topics.html, then update RESEARCH_PAGE_TEMPLATE_DIGEST. "
+        "If non-breaking, verify compatibility and update RESEARCH_PAGE_TEMPLATE_DIGEST."
+    )
+
+
+def test_page_upgrade_preserves_existing_sw_js_and_headers_and_writes_missing(world: World) -> None:
+    """Existing sw.js and _headers are never overwritten by a topic publish; missing ones are created."""
+    old_sw = '// pre-topic sw\nconst CACHE_NAME = "spinlab-shell-old";\n'
+    old_headers = "/*\n  X-Old: 1\n"
+    (world.web / "public" / "topics.html").unlink()
+    (world.web / "public" / "sw.js").write_text(old_sw, encoding="utf-8")
+    (world.web / "public" / "_headers").write_text(old_headers, encoding="utf-8")
+    _commit_and_push_web(world, "Pre-topic sw.js and _headers")
+    res = world.publish(B, world.stage(B))
+    assert res["pageUpgrade"]["state"] == "upgraded"
+    assert world.remote_text("public/sw.js") == old_sw
+    assert world.remote_text("public/_headers") == old_headers
+    assert "public/sw.js" not in res["changedFiles"]
+    assert "public/_headers" not in res["changedFiles"]
+
+    # When sw.js and _headers are absent entirely, they are created.
+    git("pull", "-q", "--ff-only", "origin", "main", cwd=world.web)
+    (world.web / "public" / "sw.js").unlink()
+    (world.web / "public" / "_headers").unlink()
+    _commit_and_push_web(world, "Remove sw.js and _headers")
+    res_missing = world.publish(A, world.stage(A, upto=1))
+    assert res_missing["pageUpgrade"]["state"] == "upgraded"
+    assert "public/sw.js" in res_missing["changedFiles"]
+    assert "public/_headers" in res_missing["changedFiles"]
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
+def test_verify_research_page_fails_when_expect_figures_has_no_img(tmp_path: Path) -> None:
+    """A page with expectFigures=true and no rendered <img> must be notReadable even if the PNG is fetchable."""
+    png = bytes.fromhex(
+        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+        "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+    )
+    folder = tmp_path / "site"
+    fig = folder / "research" / "top_1" / "updates" / "upd_1" / "figures" / "key.png"
+    fig.parent.mkdir(parents=True)
+    fig.write_bytes(png)
+    (folder / "topics.html").write_text(
+        '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1><p>No img here</p></main></body></html>',
+        encoding="utf-8",
+    )
+    site = Site(folder)
+    try:
+        spec = tmp_path / "spec.json"
+        spec.write_text(json.dumps({
+            "site": site.url,
+            "topicID": "top_1",
+            "updateID": "upd_1",
+            "title": "Update Title",
+            "summary": "No img here",
+            "expectFigures": True,
+            "keyFigurePaths": ["research/top_1/updates/upd_1/figures/key.png"],
+            "timeoutMs": 6000,
+        }), encoding="utf-8")
+        out = subprocess.run(
+            [shutil.which("node"), str(SCRIPTS / "verify_research_page.mjs"), str(spec)],
+            capture_output=True, text=True, timeout=30,
+        )
+        parsed = json.loads(out.stdout.strip().splitlines()[-1])
+        assert parsed["status"] == "notReadable", parsed
+        assert "no <img>" in parsed["reason"], parsed
+    finally:
+        site.close()
 
 
 def test_no_downgrade_when_site_has_newer_pages(world: World) -> None:
@@ -671,32 +776,37 @@ def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figur
 
     custom = StatusSite(world.deploy / "public")
     try:
-        # 1. Sign-in / access control (401) -> notVerified
+        # 1. Sign-in / access control (401) -> notVerified, and Chrome never ran so isolatedSite is notRun
         custom.status_override["/topics.html"] = (401, b"<html><title>Sign in</title></html>", "text/html")
-        r_signin = world.publish(B, stage_zero, site=custom.url, verify=2.0, extra_args=["--verify-only"])
-        assert r_signin["state"] == "pageVerified"
+        r_signin = world.publish(B, stage_zero, site=custom.url, verify=2.0)
+        assert r_signin["state"] == "pageVerified" and r_signin["changed"] is False
         assert r_signin["pageReadable"] == "notVerified" and "401" in (r_signin.get("reason") or "")
+        assert r_signin["checkedWhere"]["localRendering"] == "notRun"
+        assert r_signin["checkedWhere"]["isolatedSite"] == "notRun"
 
         # 2. Old cache (stale update.json) -> pushed, notVerified
         upd_path = f"/research/{B}/updates/{fixture.UPD_B1}/update.json"
         custom.status_override.clear()
         custom.status_override[upd_path] = (200, b'{"old": true}', "application/json")
-        r_cache = world.publish(B, stage_zero, site=custom.url, verify=0.8, extra_args=["--verify-only"])
-        assert r_cache["state"] == "pushed" and r_cache["pageReadable"] == "notVerified"
+        r_cache = world.publish(B, stage_zero, site=custom.url, verify=0.8)
+        assert r_cache["state"] == "pushed" and r_cache["pageReadable"] == "notVerified" and r_cache["changed"] is False
+        assert r_cache["checkedWhere"]["isolatedSite"] == "notRun"
 
         # 3. Right JSON with a blank topics.html -> pageVerified, notReadable
         custom.status_override.clear()
         custom.status_override["/topics.html"] = (200, b"", "text/html")
-        r_blank = world.publish(B, stage_zero, site=custom.url, verify=0.8, extra_args=["--verify-only"])
-        assert r_blank["state"] == "pageVerified" and r_blank["pageReadable"] == "notReadable"
+        r_blank = world.publish(B, stage_zero, site=custom.url, verify=0.8)
+        assert r_blank["state"] == "pageVerified" and r_blank["pageReadable"] == "notReadable" and r_blank["changed"] is False
+        assert r_blank["checkedWhere"]["isolatedSite"] == "notRun"
 
         # 4. Missing script (topics.js returns 404) -> pageVerified, notReadable (when Chrome available)
         if page_check.find_chrome() and shutil.which("node"):
             custom.status_override.clear()
             custom.status_override["/topics.js"] = (404, b"missing", "application/javascript")
-            r_script = world.publish(B, stage_zero, site=custom.url, verify=10.0, extra_args=["--verify-only"])
-            assert r_script["state"] == "pageVerified"
+            r_script = world.publish(B, stage_zero, site=custom.url, verify=10.0)
+            assert r_script["state"] == "pageVerified" and r_script["changed"] is False
             assert r_script["pageReadable"] == "notReadable", r_script
+            assert r_script["checkedWhere"]["isolatedSite"] == "checked"
 
             # 5. Missing key figure (404) -> pageVerified, notReadable
             stage_fig = _stage_with_real_png(world, A, fixture.UPD_A1, featured=True)
@@ -709,8 +819,8 @@ def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figur
             assert world.publish(A, stage_a_only, verify=15.0)["pageReadable"] == "readable"
             custom.status_override.clear()
             custom.status_override[f"/research/{A}/updates/{fixture.UPD_A1}/figures/key.png"] = (404, b"missing", "text/plain")
-            r_fig = world.publish(A, stage_a_only, site=custom.url, verify=10.0, extra_args=["--verify-only"])
-            assert r_fig["state"] == "pageVerified"
+            r_fig = world.publish(A, stage_a_only, site=custom.url, verify=10.0)
+            assert r_fig["state"] == "pageVerified" and r_fig["changed"] is False
             assert r_fig["pageReadable"] == "notReadable", r_fig
 
             # 7. Slow deployment: first 2 requests to update.json return 404, then succeeds
@@ -721,10 +831,10 @@ def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figur
                 (200, b'{"old": true}', "application/json"),
                 (200, real_bytes, "application/json"),
             ]
-            r_slow = world.publish(B, stage_zero, site=custom.url, verify=15.0, extra_args=["--verify-only"])
-            assert r_slow["state"] == "pageVerified" and r_slow["pageReadable"] == "readable", r_slow
+            r_slow = world.publish(B, stage_zero, site=custom.url, verify=15.0)
+            assert r_slow["state"] == "pageVerified" and r_slow["pageReadable"] == "readable" and r_slow["changed"] is False, r_slow
 
-            # 8. Timeout then repeat with --verify-only: no new commit, no second update
+            # 8. Timeout then repeat through normal publish: no new commit, no second update, transitions to readable
             head_before = world.remote_head()
             custom.status_override.clear()
             custom.sequence[upd_path] = [
@@ -732,10 +842,10 @@ def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figur
                 (404, b"slow", "text/plain"),
                 (404, b"slow", "text/plain"),
             ]
-            r_timeout = world.publish(B, stage_zero, site=custom.url, verify=0.4, extra_args=["--verify-only"])
+            r_timeout = world.publish(B, stage_zero, site=custom.url, verify=0.4)
             assert r_timeout["state"] == "pushed" and r_timeout["changed"] is False
             custom.sequence.clear()
-            r_repeat = world.publish(B, stage_zero, site=custom.url, verify=15.0, extra_args=["--verify-only"])
+            r_repeat = world.publish(B, stage_zero, site=custom.url, verify=15.0)
             assert r_repeat["state"] == "pageVerified" and r_repeat["pageReadable"] == "readable"
             assert r_repeat["changed"] is False and world.remote_head() == head_before
     finally:

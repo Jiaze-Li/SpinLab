@@ -142,11 +142,17 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
           const root = document.getElementById('topics-root');
           const pw = !!document.querySelector('input[type="password"]');
           const text = root ? root.innerText || '' : (document.body ? document.body.innerText || '' : '');
-          const imgs = [...document.querySelectorAll('#topics-root img')].map((img) => ({
-            src: img.getAttribute('src') || '',
-            complete: img.complete,
-            naturalWidth: img.naturalWidth,
-          }));
+          const imgs = [...document.querySelectorAll('#topics-root img')].map((img) => {
+            const raw = img.getAttribute('src') || '';
+            let resolvedPath = '';
+            try { resolvedPath = new URL(raw, location.href).pathname; } catch { resolvedPath = raw; }
+            return {
+              src: raw,
+              pathname: resolvedPath,
+              complete: img.complete,
+              naturalWidth: img.naturalWidth,
+            };
+          });
           return {
             readyState: document.readyState,
             hasRoot: !!root,
@@ -218,6 +224,17 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       }
     }
     if (checkImages) {
+      if (info.imgs.length === 0) {
+        return {
+          status: 'notReadable',
+          reason: 'expected key figure(s), but the rendered update page has no <img> elements',
+          state: info.state,
+          imagesLoaded: 0,
+          imagesFailed: 0,
+          failedAssets,
+          failedFigures,
+        };
+      }
       const broken = info.imgs.filter((img) => !img.complete || img.naturalWidth === 0);
       if (broken.length > 0) {
         return {
@@ -240,30 +257,19 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
         };
       }
       if (probeFigures.length > 0) {
-        const probeResult = await evalJs(`(async () => {
-          const paths = ${JSON.stringify(probeFigures)};
-          const missing = [];
-          for (const rel of paths) {
-            const url = ${JSON.stringify(site + '/')} + rel.replace(/^\\/+/, '');
-            try {
-              const res = await fetch(url, { cache: 'no-store' });
-              const ct = res.headers.get('content-type') || '';
-              if (!res.ok || !ct.startsWith('image/')) {
-                missing.push(rel + ' (HTTP ' + res.status + ', ' + (ct || 'no content-type') + ')');
-              }
-            } catch (e) {
-              missing.push(rel + ' (fetch failed)');
-            }
-          }
-          return missing;
-        })()`);
-        if (Array.isArray(probeResult) && probeResult.length > 0) {
+        const missingInDom = probeFigures.filter((rel) => {
+          const wantPath = '/' + rel.replace(/^\/+/, '');
+          return !info.imgs.some((img) => img.pathname === wantPath && img.complete && img.naturalWidth > 0);
+        });
+        if (missingInDom.length > 0) {
           return {
             status: 'notReadable',
-            reason: `missing key figure: ${probeResult.join(', ')}`,
+            reason: `expected key figure(s) not rendered in page: ${missingInDom.join(', ')}`,
             state: info.state,
+            imagesLoaded: info.imgs.length,
+            imagesFailed: missingInDom.length,
             failedAssets,
-            failedFigures: probeResult,
+            failedFigures: missingInDom,
           };
         }
       }

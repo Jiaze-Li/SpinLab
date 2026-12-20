@@ -40,6 +40,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from web_library_export.templates import (  # noqa: E402
     RESEARCH_PAGE_FILES,
+    RESEARCH_PAGE_PRESERVE_IF_EXISTS,
     RESEARCH_PAGE_VERSION,
     parse_research_page_version,
     render_research_page_files,
@@ -337,6 +338,8 @@ def upgrade_pages_if_needed(
     for name, content in rendered.items():
         target = repo / "public" / name
         rel = f"public/{name}"
+        if name in RESEARCH_PAGE_PRESERVE_IF_EXISTS and target.is_file():
+            continue  # preserve existing Service Worker / headers so older offline pages keep working
         if site_version is not None and site_version == local_version and target.is_file():
             continue  # compatible version already on disk: only write missing files
         if target.is_file() and target.read_bytes() == content:
@@ -574,7 +577,7 @@ def _checked_where(site: str, ran_chrome: bool) -> dict[str, str]:
     is_local = bool(re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/|$)", site, re.IGNORECASE))
     return {
         "localRendering": "checked" if ran_chrome else "notRun",
-        "isolatedSite": "checked" if is_local else "notApplicable",
+        "isolatedSite": "checked" if (is_local and ran_chrome) else ("notRun" if is_local else "notApplicable"),
         "realPhone": "notVerified",
     }
 
@@ -604,53 +607,49 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "changedFiles": [],
     }
 
-    if not args.verify_only:
-        check_checkout(Path(args.web_repo), args.remote, args.branch)
-        key = hashlib.sha1(f"{args.remote}\n{args.branch}".encode()).hexdigest()[:12]
-        work = Path(args.work_dir)
-        lock = Lock(work / f"lock-{key}", args.lock_seconds)
-        try:
-            repo = work / f"clone-{key}"
-            commit: str | None = None
-            template_override = Path(args.template_dir).expanduser().resolve() if args.template_dir else None
-            for attempt in range(MAX_PUSH_ATTEMPTS):
-                online = sync_clone(repo, args.remote, args.branch)
-                build_topic(repo, topic, staged, entry)
-                page_upgrade, page_before, page_after = upgrade_pages_if_needed(
-                    repo,
-                    template_dir=template_override,
-                    allow_upgrade=not args.skip_page_upgrade,
-                )
-                result["pageUpgrade"] = page_upgrade
-                result["pageFilesBefore"] = sorted(page_before.keys())
-                result["pageFilesAfter"] = sorted(page_after.keys())
-                allowed_pages = set(page_upgrade.get("changedFiles") or [])
-                commit, committed_files = commit_topic(repo, args.branch, topic, allowed_page_files=allowed_pages)
-                if commit is None:
-                    result["changed"] = False
-                    result["changedFiles"] = []
-                    break
-                result["changed"] = True
-                result["changedFiles"] = committed_files
-                result["commit"] = commit
-                pushed = git(repo, "push", "--quiet", "origin", f"HEAD:refs/heads/{args.branch}", timeout=120, check=False)
-                if pushed.returncode == 0:
-                    break
-                message = pushed.stderr or pushed.stdout
-                moved = re.search(r"rejected|fetch first|non-fast-forward|stale info", message)
-                if moved and attempt + 1 < MAX_PUSH_ATTEMPTS:
-                    continue  # the remote moved: take its new state and build again on top of it
-                what = ("The remote moved again and rejected the push" if moved else f"The push failed ({first_line(message)})")
-                raise Stop("savedLocally", f"{what}. Nothing is lost; the Library keeps the topic. Run the command again.", [])
-            else:
-                raise Stop("savedLocally", "The remote kept moving; run the command again.")
-            if commit is None and not online:
-                result["reason"] = "The remote could not be reached to check; nothing new is needed against what was last seen."
-        finally:
-            lock.release()
-    else:
-        result["changed"] = False
-        result["verifyOnly"] = True
+    check_checkout(Path(args.web_repo), args.remote, args.branch)
+    key = hashlib.sha1(f"{args.remote}\n{args.branch}".encode()).hexdigest()[:12]
+    work = Path(args.work_dir)
+    lock = Lock(work / f"lock-{key}", args.lock_seconds)
+    try:
+        repo = work / f"clone-{key}"
+        commit: str | None = None
+        template_override = Path(args.template_dir).expanduser().resolve() if args.template_dir else None
+        for attempt in range(MAX_PUSH_ATTEMPTS):
+            online = sync_clone(repo, args.remote, args.branch)
+            build_topic(repo, topic, staged, entry)
+            page_upgrade, page_before, page_after = upgrade_pages_if_needed(
+                repo,
+                template_dir=template_override,
+                allow_upgrade=not args.skip_page_upgrade,
+            )
+            result["pageUpgrade"] = page_upgrade
+            result["pageFilesBefore"] = sorted(page_before.keys())
+            result["pageFilesAfter"] = sorted(page_after.keys())
+            allowed_pages = set(page_upgrade.get("changedFiles") or [])
+            commit, committed_files = commit_topic(repo, args.branch, topic, allowed_page_files=allowed_pages)
+            if commit is None:
+                result["changed"] = False
+                result["changedFiles"] = []
+                break
+            result["changed"] = True
+            result["changedFiles"] = committed_files
+            result["commit"] = commit
+            pushed = git(repo, "push", "--quiet", "origin", f"HEAD:refs/heads/{args.branch}", timeout=120, check=False)
+            if pushed.returncode == 0:
+                break
+            message = pushed.stderr or pushed.stdout
+            moved = re.search(r"rejected|fetch first|non-fast-forward|stale info", message)
+            if moved and attempt + 1 < MAX_PUSH_ATTEMPTS:
+                continue  # the remote moved: take its new state and build again on top of it
+            what = ("The remote moved again and rejected the push" if moved else f"The push failed ({first_line(message)})")
+            raise Stop("savedLocally", f"{what}. Nothing is lost; the Library keeps the topic. Run the command again.", [])
+        else:
+            raise Stop("savedLocally", "The remote kept moving; run the command again.")
+        if commit is None and not online:
+            result["reason"] = "The remote could not be reached to check; nothing new is needed against what was last seen."
+    finally:
+        lock.release()
 
     started = time.monotonic()
     ok, why = verify_page(args.site, topic, update, update_bytes, args.verify_seconds, args.verify_interval)
@@ -688,7 +687,6 @@ def main() -> int:
     parser.add_argument("--lock-seconds", type=float, default=120.0)
     parser.add_argument("--template-dir", help="Override Web Library template directory (for tests)")
     parser.add_argument("--skip-page-upgrade", action="store_true", help="Do not upgrade research page template files")
-    parser.add_argument("--verify-only", action="store_true", help="Verify the live site without cloning, committing or pushing")
     args = parser.parse_args()
     if re.match(r"(?i)^https?://[^/]*@", args.remote):
         parser.error("the remote may not contain sign-in details")
