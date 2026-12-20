@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T10:23:03.894Z",
+  "updatedAt": "2026-12-20T10:48:19.496Z",
   "task": {
     "id": "fix/ahe-728-729",
     "branch": "fix/ahe-728-729",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/ahe-728-729",
     "started": "2026-12-20T18:22:44+08:00",
     "status": "In progress",
-    "current": "Plan AHE regression coverage for #728 and #729",
+    "current": "Reject insufficient AHE metrics and retire cancelled render revisions",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T18:42:42+08:00",
+        "text": "Plan AHE regression coverage for #728 and #729"
+      }
+    ],
     "commits": [
       {
         "sha": "771dd0f4d230a5c21ebb71dc20e6452d511bea1a",
         "branch": "fix/ahe-728-729",
         "timestamp": "2026-12-20T18:22:44+08:00",
         "message": "Plan AHE regression coverage for #728 and #729"
+      },
+      {
+        "sha": "f09d6733bac961f16ffaa5661be07c47b063a314",
+        "branch": "fix/ahe-728-729",
+        "timestamp": "2026-12-20T18:42:42+08:00",
+        "message": "Reject insufficient AHE metrics and retire cancelled render revisions"
       }
     ],
     "pr": {
