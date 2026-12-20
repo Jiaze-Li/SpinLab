@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:53:45.288Z",
+  "updatedAt": "2026-12-20T08:38:40.131Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -8,12 +8,16 @@
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
     "status": "In progress",
-    "current": "Unify Publish page for Library and Research with person-only authorization (#710)",
+    "current": "Bind Publish confirmation and release to shown items, clear unused code, and strengthen tests (#710)",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T15:49:33+08:00",
         "text": "Plan: one Publish page, where only a person gives the authorization (#710)"
+      },
+      {
+        "at": "2026-12-20T16:33:54+08:00",
+        "text": "Unify Publish page for Library and Research with person-only authorization (#710)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "publish-page-person-confirms",
         "timestamp": "2026-12-20T15:49:33+08:00",
         "message": "Unify Publish page for Library and Research with person-only authorization (#710)"
+      },
+      {
+        "sha": "e3aa4599e75c87b8f0b6b2c7fc13c339ad395f33",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T16:33:54+08:00",
+        "message": "Bind Publish confirmation and release to shown items, clear unused code, and strengthen tests (#710)"
       }
     ],
     "pr": {
