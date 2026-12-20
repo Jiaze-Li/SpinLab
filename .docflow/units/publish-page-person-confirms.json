@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T12:16:23.572Z",
+  "updatedAt": "2026-12-20T12:29:41.153Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -8,7 +8,7 @@
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
     "status": "In progress",
-    "current": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)",
+    "current": "Match research_e2e_pages selectors to #725 DOM and raise page check timeout to 45s (#710)",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-20T20:11:31+08:00",
         "text": "Expect pageReadable after verified sync in release and unseen tests (#710)"
+      },
+      {
+        "at": "2026-12-20T20:25:17+08:00",
+        "text": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "publish-page-person-confirms",
         "timestamp": "2026-12-20T20:11:31+08:00",
         "message": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)"
+      },
+      {
+        "sha": "561909dfdfb6c0c1351042dbdc49924eaa8d8742",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T20:25:17+08:00",
+        "message": "Match research_e2e_pages selectors to #725 DOM and raise page check timeout to 45s (#710)"
       }
     ],
     "pr": {
