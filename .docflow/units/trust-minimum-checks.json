@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T08:51:05.103Z",
+  "task": {
+    "id": "trust-minimum-checks",
+    "branch": "trust-minimum-checks",
+    "title": "trust-minimum-checks",
+    "task": "Development branch: trust-minimum-checks",
+    "started": "2026-12-20T16:50:47+08:00",
+    "status": "In progress",
+    "current": "Plan Trust 自动补齐最低验收检查",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7ccba9a9a32a17cebc331d80398e85023bafa991",
+        "branch": "trust-minimum-checks",
+        "timestamp": "2026-12-20T16:50:47+08:00",
+        "message": "Plan Trust 自动补齐最低验收检查"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
