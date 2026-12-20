@@ -27,9 +27,9 @@
     if (!ev) return `<li class="rs-evidence rs-evidence-bad">Evidence ${esc(id)} is listed but missing from this update.</li>`;
     const sample = (update.data.samples || []).find((s) => s.uid === ev.sampleUID);
     const webId = sample?.webSampleID;
-    const who = webId && R.safeId(webId)
+    const who = webId && R.isPublished(webId)
       ? `<a href="${esc(R.libraryHref(webId))}" title="Open this Sample in the Library">${esc(ev.sample || sample.name)}</a>`
-      : esc(ev.sample || "Unknown Sample");
+      : `${esc(ev.sample || "Unknown Sample")} <span class="rs-muted">(not on this site)</span>`;
     const marks = R.evidenceMarks(ctx, ev);
     const datasets = (ev.datasets || []).map((d) => {
       const mark = R.datasetMark(ctx.status, d);
@@ -58,6 +58,17 @@
     return `<details class="rs-details"${open ? " open" : ""}><summary>${esc(label)} (${ids.length})${flagged ? ` ${chip("warn", `${flagged} on changed Datasets`)}` : ""}</summary>
       <ul class="rs-evidence-list">${ids.map((id) => renderEvidence(ctx, update, id)).join("")}</ul></details>`;
   }
+
+  R.evidenceBlock = evidenceList;
+
+  // A Sample of a batch: a link to its Library record, or a plain statement that the site does not hold it.
+  // The export is never widened for it (the Library lists only what SpinLab published).
+  R.sampleChip = (sample) => {
+    const name = esc(sample.name || sample.uid);
+    return sample.webSampleID && R.isPublished(sample.webSampleID)
+      ? `<a class="rs-sample" href="${esc(R.libraryHref(sample.webSampleID))}" title="Open this Sample in the Library">${name}</a>`
+      : `<span class="rs-sample rs-sample-off" title="This Sample is not published on this site">${name} <span class="rs-muted">(not on this site)</span></span>`;
+  };
 
   // A later claim that revises or overturns this one, so that a claim is never shown as standing when the topic has
   // moved on, whatever an update's synthesis lists.

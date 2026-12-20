@@ -132,7 +132,17 @@
     const text = p.toString();
     return `./topics.html${text ? `?${text}` : ""}`;
   };
-  R.libraryHref = (sample) => `./?sample=${encodeURIComponent(sample)}`;
+  R.libraryHref = (sample) => `./index.html?sample=${encodeURIComponent(sample)}`;
+  R.LIBRARY = "./index.html";
+
+  // The Samples this site publishes (the Library's own list). Null when it cannot be read: then nothing is claimed about
+  // any Sample. The export is never widened for a Sample the Library does not hold.
+  R.publishedSet = null;
+  R.loadPublished = () => (R.publishedPromise ||= fetch("./data/library.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.map((x) => x.id)) : null; return R.publishedSet; })
+    .catch(() => null));
+  R.isPublished = (id) => R.safeId(id) && (!R.publishedSet || R.publishedSet.has(id));
 
   R.saveScroll = () => history.replaceState({ ...(history.state || {}), scroll: window.scrollY }, "");
   // Change the address without redrawing the page (figure switching, zoom): Back returns to the previous selection.
@@ -150,7 +160,8 @@
     const tag = (u, list) => (u.data[list] || []).map((x) => ({ ...x, _u: u.id }));
     const scoped = update ? [update] : readable;
     const names = {};
-    readable.forEach((u) => (u.data.samples || []).forEach((s) => { if (!names[s.uid]) names[s.uid] = s.name; }));
+    const substrates = {};
+    readable.forEach((u) => (u.data.samples || []).forEach((s) => { if (!names[s.uid]) names[s.uid] = s.name; if (!substrates[s.uid] && s.substrate) substrates[s.uid] = s.substrate; }));
     const coverage = scoped.flatMap((u) => tag(u, "coverage"));
     const key = (r) => [r.sampleUID, r.temperatureK, r.harmonic, R.devices(r), r.referenceDevice].join("|");
     const latest = readable[0];
@@ -161,7 +172,7 @@
     const earlierSamples = new Set(older.flatMap((u) => (u.data.coverage || []).map((r) => r.sampleUID)));
     const latestRows = at < 0 ? [] : readable[at].data.coverage;
     return {
-      readable, figs: scoped.flatMap((u) => tag(u, "figures")), allFigs: readable.flatMap((u) => tag(u, "figures")), coverage, names,
+      readable, figs: scoped.flatMap((u) => tag(u, "figures")), allFigs: readable.flatMap((u) => tag(u, "figures")), coverage, names, substrates,
       unreadable: ctx.updates.filter((u) => !u.data),
       total: { samples: new Set(coverage.map((r) => r.sampleUID)).size, combinations: new Set(coverage.map(key)).size, updates: scoped.length },
       added: { samples: new Set(latestRows.filter((r) => !earlierSamples.has(r.sampleUID)).map((r) => r.sampleUID)).size,

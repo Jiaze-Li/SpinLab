@@ -134,9 +134,41 @@
     const sameCombo = (r, s) => norm(r.sampleUID) === s.s && norm(r.temperatureK) === s.t && norm(r.harmonic) === s.h && norm(R.devices(r)) === s.d;
     const entriesOf = (s) => (s.k === "loopOverlay" ? coverage.filter((r) => sameCombo(r, s) && (!s.u || r._u === s.u)) : []);
 
+    // Two Samples are only offered against each other on the same substrate. A Sample whose substrate is not
+    // recorded is never assumed to match: it is left out and the viewer says so.
+    const substrateOf = (uid) => scope.substrates[uid] || "";
+    const comparableSample = (uid) => {
+      const mine = substrateOf(sel.s);
+      return !mine || (substrateOf(uid) && substrateOf(uid) === mine);
+    };
+
+    // What differs between the two panels, so a comparison never looks aligned when it is not.
+    function alignNote(a, b, cmp) {
+      if (!a || !b) return "";
+      const ca = a.conditions || {};
+      const cb = b.conditions || {};
+      const diffs = [];
+      const check = (name, x, y, fmt = (v) => v) => { if ((x ?? null) !== (y ?? null)) diffs.push(`${name}: ${fmt(x ?? "—")} vs ${fmt(y ?? "—")}`); };
+      if (cmp !== "temperature") check("temperature", a.temperatureK, b.temperatureK, (v) => (v === "—" ? v : `${v} K`));
+      check("harmonic", a.harmonic, b.harmonic, (v) => (v === "—" ? v : `${v}ω`));
+      check("device", R.devices(a), R.devices(b));
+      check("current", ca.currentRmsA, cb.currentRmsA, (v) => (v === "—" ? v : R.mA(v)));
+      check("frequency", ca.frequencyHz, cb.frequencyHz, (v) => (v === "—" ? v : `${v} Hz`));
+      check("method", ca.method, cb.method);
+      check("view", a.view, b.view, (v) => R.VIEW[v] || v);
+      if (cmp === "sample") {
+        const sa = substrateOf(a.sampleUID);
+        const sb = substrateOf(b.sampleUID);
+        if (!sa || !sb || sa !== sb) diffs.push(`substrate: ${sa || "not recorded"} vs ${sb || "not recorded"}`);
+      }
+      return diffs.length
+        ? `<p class="rs-note rs-note-warn rs-align" data-align="differs">Not measured under the same conditions — ${esc(diffs.join("; "))}.</p>`
+        : `<p class="rs-note rs-align" data-align="same">Same ${cmp === "sample" ? `substrate (${esc(substrateOf(a.sampleUID))}), ` : ""}harmonic, device, current, frequency and method${cmp === "temperature" ? "; only the temperature differs" : ""}.</p>`;
+    }
+
     function axisValues(axis, opts) {
       if (axis === "temperature") return opts.t.filter((v) => v !== "");
-      if (axis === "sample") return opts.s.filter((v) => v !== "");
+      if (axis === "sample") return opts.s.filter((v) => v !== "" && comparableSample(v));
       if (axis === "update") return updatesWith(allFigs);
       return [];
     }
@@ -203,7 +235,8 @@
         compare = `<label class="rs-ctl"><span>Against</span><select data-cv>${values.map((v) => `<option value="${esc(v)}"${v === sel.cv ? " selected" : ""}>${esc(axisLabel(sel.cmp, v))}</option>`).join("")}</select></label>`;
         const bSel = sel.cmp === "update" ? { ...sel, u: sel.cv } : { ...sel, [axisKey[sel.cmp]]: sel.cv };
         const bFig = findFigure(sel.cmp === "update" ? allFigs : figs, bSel);
-        panels = `<div class="rs-compare">${panel("A", axisLabel(sel.cmp, current), a, sel.cmp === "update" ? { ...sel, u: current } : sel)}${panel("B", axisLabel(sel.cmp, sel.cv), bFig, bSel)}</div>`;
+        const skippedSamples = sel.cmp === "sample" ? opts.s.filter((v) => v !== "" && v !== current && !comparableSample(v)).length : 0;
+        panels = `${skippedSamples ? `<p class="rs-note" data-align="skipped">${skippedSamples} Sample${skippedSamples === 1 ? " is" : "s are"} not offered: different or unrecorded substrate.</p>` : ""}${alignNote(a, bFig, sel.cmp)}<div class="rs-compare">${panel("A", axisLabel(sel.cmp, current), a, sel.cmp === "update" ? { ...sel, u: current } : sel)}${panel("B", axisLabel(sel.cmp, sel.cv), bFig, bSel)}</div>`;
       } else {
         panels = panel("A", "", a, sel);
       }

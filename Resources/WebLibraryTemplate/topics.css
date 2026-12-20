@@ -1,6 +1,10 @@
 /* Research topic pages. Colours, radius and type come from styles.css; nothing here sets a new font or a size under 12px. */
 .rs-body { padding: 0; }
 .rs-body.rs-noscroll, body.rs-noscroll { overflow: hidden; }
+.rs-page [id] { scroll-margin-top: 12px; scroll-margin-bottom: 72px; }
+@media (min-width: 900px) {
+  .rs-page [id] { scroll-margin-top: 56px; scroll-margin-bottom: 16px; }
+}
 .rs-page { max-width: 1120px; margin: 0 auto; padding: 14px 14px 56px; }
 .rs-page h1 { font-size: 22px; line-height: 1.25; margin: 6px 0 6px; }
 .rs-page h2 { font-size: 17px; margin: 28px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -125,3 +129,15 @@
 .rs-late { color: var(--warn); }
 .rs-table .rs-chip { flex: none; align-self: flex-start; }
 .rs-table td[data-label="T"] { white-space: nowrap; }
+
+/* News */
+.rs-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.rs-tab { padding: 8px 14px; min-height: 36px; border: 1px solid var(--line-strong); border-radius: 999px; text-decoration: none; color: var(--muted) !important; }
+.rs-tab[aria-selected="true"] { color: var(--accent) !important; border-color: var(--accent-line); background: var(--accent-soft); font-weight: 600; }
+.rs-news-list { grid-template-columns: 1fr !important; }
+.rs-news-unread { border-left: 3px solid var(--accent); }
+.rs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.rs-news-fig { margin: 8px 0; max-width: 560px; }
+.rs-news-fig img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.rs-sample-off { color: var(--muted); }
+.rs-align { margin: 8px 0; }
