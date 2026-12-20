@@ -47,7 +47,13 @@ extension InboxAgentCommandLine {
             guard let shown = try service.show(topicID: id) else { throw AppError.validation("Topic \(id) does not exist in this Library") }
             data = try encoder.encode(shown)
         case "publish":
-            let result = try topicPublisher(library: libraryRoot, service: service, environment: environment).publish(topicID: words["--topic"] ?? "")
+            let result = try ResearchTopicSyncCoordinator.publishTopic(
+                topicID: words["--topic"] ?? "",
+                service: service,
+                scopeStore: scopeStore(environment),
+                syncStore: syncStore(environment),
+                publisher: topicPublisher(library: libraryRoot, service: service, environment: environment)
+            )
             exitCode = result.exitCode
             data = try encoder.encode(result)
         default:
@@ -75,17 +81,42 @@ extension InboxAgentCommandLine {
         let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
         defer { environment.lease.release() }
         if leaseState == .writable {
-            return try service.save(draft: draft, figuresFolder: figures)
+            let keepLocal = (draft.localOnly == true) || ResearchTopicSyncCoordinator.authorizationIssue(
+                topicID: draft.topic.id ?? "",
+                libraryRoot: libraryRoot,
+                scopeStore: scopeStore(environment),
+                webRepo: webRepoURL(environment),
+                isolation: environment.isolation
+            ) != nil
+            var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal)
+            try environment.afterSaveBeforeSyncHook?()
+            ResearchSyncDecision.recordAfterSave(
+                into: &result,
+                draft: draft,
+                service: service,
+                scopeStore: scopeStore(environment),
+                syncStore: syncStore(environment),
+                webRepo: webRepoURL(environment),
+                isolation: environment.isolation,
+                backgroundActive: BackgroundPhoneIntake.isRecentlyActive(isolation: environment.isolation)
+            )
+            return result
         }
         if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
             return ResearchSaveResult(state: "readOnly", topicID: draft.topic.id, problems: ["\(blockReason). Nothing was written."])
         }
         let requestsDir = environment.topicSaveRequestsDirectory
             ?? ResearchTopicSaveQueue.defaultRequestsDirectory(isolation: environment.isolation)
-        return try ResearchTopicSaveQueue.submitAndWait(
+        var result = try ResearchTopicSaveQueue.submitAndWait(
             draft: draft, figuresFolder: figures, libraryRoot: libraryRoot, requestsDirectory: requestsDir,
             timeout: environment.topicSaveWaitTimeout, processingLimit: environment.topicSaveProcessingLimit
         )
+        ResearchSyncDecision.applyAppRecordedDecision(
+            into: &result,
+            syncStore: syncStore(environment),
+            knownPaths: [libraryRoot.path, webRepoURL(environment)?.path, scopeStore(environment).workDirectory.path]
+        )
+        return result
     }
 
     /// The Library a topics command works on and its `--out` file, both checked against the isolated folders.

@@ -195,6 +195,9 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     var inputs: ResearchInputs
     var figures: [ResearchFigure]
     var coverage: [ResearchCoverage]
+    /// Optional Contract v1 field (#716): `true` when saved with `localOnly` or without a matching
+    /// publish authorization; omitted (`nil`) when eligible for sync (and in updates saved before #716).
+    var localOnly: Bool? = nil
 }
 
 // MARK: - What an agent hands in
@@ -217,6 +220,8 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var claims: [ResearchClaim]
     var synthesis: ResearchSynthesis
     var evidence: [ResearchEvidence]
+    /// When true, the update stays on this Mac (`savedHere`) and is never synced automatically or by a later publish.
+    var localOnly: Bool? = nil
 }
 
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
@@ -280,6 +285,9 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var writer: String?
     var written: [String] = []
     var problems: [String] = []
+    var syncState: String? = nil
+    var syncNote: String? = nil
+    var syncHoldReason: String? = nil
 }
 
 // MARK: - A draft may leave out what has a default

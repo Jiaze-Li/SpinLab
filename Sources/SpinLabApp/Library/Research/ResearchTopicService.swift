@@ -95,7 +95,7 @@ struct ResearchTopicService {
 
     // MARK: save
 
-    func save(draft: ResearchDraft, figuresFolder: URL?) throws -> ResearchSaveResult {
+    func save(draft: ResearchDraft, figuresFolder: URL?, keepLocal: Bool? = nil) throws -> ResearchSaveResult {
         if let reason = layoutRefusal() { return .init(state: "refused", problems: [reason]) }
         guard lease.holdsWritableLease(for: rootURL) else {
             var reason = "The Library is open in another SpinLab or cannot be opened for writing"
@@ -147,6 +147,7 @@ struct ResearchTopicService {
         let updateID = Self.newID("upd")
         let topicID = existing?.topic.id ?? Self.newID("top")
         let stamp = ISO8601DateFormatter().string(from: now())
+        let effectiveLocalOnly = (draft.localOnly == true) || (keepLocal == true)
         let update = ResearchUpdate(
             id: updateID, topicID: topicID, previousUpdateID: existing?.updates.last?.id, createdAt: stamp,
             contentDigest: digest,
@@ -154,7 +155,8 @@ struct ResearchTopicService {
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
             synthesis: Self.resolving(draft.synthesis, to: updateID),
             evidence: draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
-            figures: prepared.set.figures, coverage: prepared.set.coverage
+            figures: prepared.set.figures, coverage: prepared.set.coverage,
+            localOnly: effectiveLocalOnly ? true : nil
         )
         var topic: ResearchTopic?
         if existing == nil {

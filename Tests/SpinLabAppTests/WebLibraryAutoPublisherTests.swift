@@ -6,42 +6,100 @@ import Testing
 @Suite("Web Library Auto Publisher", .serialized)
 struct WebLibraryAutoPublisherTests {
     /// Stand-in for the app: counts publishes, and lets the test decide when the wait ends.
+    /// Uses `[weak self]` and observable-event continuations instead of wall time or yield counts (#597).
     @MainActor
     final class Harness {
         var running = false
         var started = 0
-        var waiters: [CheckedContinuation<Void, Error>] = []
+        var sleepCount = 0
+        private var waiters: [UUID: CheckedContinuation<Void, Error>] = [:]
+        private var latestWaiterID: UUID?
+        private var sleepObservers: [(Int, CheckedContinuation<Void, Never>)] = []
+        private var startObservers: [(Int, CheckedContinuation<Void, Never>)] = []
+
         lazy var publisher = WebLibraryAutoPublisher(
             delay: .seconds(5),
-            isPublishing: { [unowned self] in running },
-            startPublish: { [unowned self] in started += 1; running = true },
-            sleep: { [unowned self] _ in
+            isPublishing: { [weak self] in self?.running ?? false },
+            startPublish: { [weak self] in
+                guard let self else { return }
+                self.started += 1
+                self.running = true
+                self.notifyStartObservers()
+            },
+            sleep: { [weak self] _ in
+                let id = UUID()
                 try await withTaskCancellationHandler {
-                    try await withCheckedThrowingContinuation { waiters.append($0) }
+                    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                        guard let self else {
+                            continuation.resume(throwing: CancellationError())
+                            return
+                        }
+                        self.waiters[id] = continuation
+                        self.latestWaiterID = id
+                        self.sleepCount += 1
+                        self.notifySleepObservers()
+                    }
                 } onCancel: {
-                    Task { @MainActor in self.cancelAll() }
+                    Task { @MainActor [weak self] in
+                        self?.waiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
+                    }
                 }
             }
         )
 
-        /// Ends the wait that is still counting (the newest one).
-        func endWait() { waiters.popLast()?.resume() }
-        private func cancelAll() {
-            let old = waiters.dropLast()
-            waiters = Array(waiters.suffix(1))
-            for w in old { w.resume(throwing: CancellationError()) }
+        func waitForSleepCount(_ count: Int) async {
+            if sleepCount >= count { return }
+            await withCheckedContinuation { continuation in
+                sleepObservers.append((count, continuation))
+            }
         }
-        func settle() async { for _ in 0..<20 { await Task.yield() } }
+
+        func waitForStarted(_ count: Int) async {
+            if started >= count { return }
+            await withCheckedContinuation { continuation in
+                startObservers.append((count, continuation))
+            }
+        }
+
+        /// Ends the wait that is still counting (the newest one).
+        func endWait() {
+            guard let id = latestWaiterID, let waiter = waiters.removeValue(forKey: id) else { return }
+            waiter.resume()
+        }
+
+        private func notifySleepObservers() {
+            var remaining: [(Int, CheckedContinuation<Void, Never>)] = []
+            for (target, continuation) in sleepObservers {
+                if sleepCount >= target {
+                    continuation.resume()
+                } else {
+                    remaining.append((target, continuation))
+                }
+            }
+            sleepObservers = remaining
+        }
+
+        private func notifyStartObservers() {
+            var remaining: [(Int, CheckedContinuation<Void, Never>)] = []
+            for (target, continuation) in startObservers {
+                if started >= target {
+                    continuation.resume()
+                } else {
+                    remaining.append((target, continuation))
+                }
+            }
+            startObservers = remaining
+        }
     }
 
     @Test("A save starts one publish after the wait, not before")
     @MainActor func saveStartsOnePublish() async {
         let h = Harness()
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(1)
         #expect(h.started == 0)
         h.endWait()
-        await h.settle()
+        await h.waitForStarted(1)
         #expect(h.started == 1)
     }
 
@@ -49,14 +107,49 @@ struct WebLibraryAutoPublisherTests {
     @MainActor func savesInARowMakeOnePublish() async {
         let h = Harness()
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(1)
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(2)
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(3)
         h.endWait()
-        await h.settle()
+        await h.waitForStarted(1)
         #expect(h.started == 1)
+    }
+
+    @Test("Saves in a row become one publish under parallel load (#597)")
+    @MainActor func savesInARowMakeOnePublishUnderLoad() async {
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<50 {
+                group.addTask { @MainActor in
+                    let h = Harness()
+                    h.publisher.requestPublish()
+                    await h.waitForSleepCount(1)
+                    h.publisher.requestPublish()
+                    await h.waitForSleepCount(2)
+                    h.publisher.requestPublish()
+                    await h.waitForSleepCount(3)
+                    h.endWait()
+                    await h.waitForStarted(1)
+                    #expect(h.started == 1)
+                }
+            }
+        }
+    }
+
+    @Test("Deallocating Harness with pending sleep does not crash (#597)")
+    @MainActor func deallocatingHarnessWithPendingSleepDoesNotCrash() async {
+        var publisher: WebLibraryAutoPublisher?
+        do {
+            let h = Harness()
+            publisher = h.publisher
+            h.publisher.requestPublish()
+            await h.waitForSleepCount(1)
+        }
+        // `h` is deallocated here while `publisher`'s timer task is still suspended in `sleep`.
+        publisher?.requestPublish()
+        await Task.yield()
+        #expect(publisher != nil)
     }
 
     @Test("A save during a running publish gets one more publish when it ends")
@@ -64,17 +157,17 @@ struct WebLibraryAutoPublisherTests {
         let h = Harness()
         h.running = true
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(1)
         h.endWait()
-        await h.settle()
+        await Task.yield()
         #expect(h.started == 0)           // not started on top of the running one
         h.running = false
         h.publisher.publishFinished()
-        await h.settle()
+        await h.waitForStarted(1)
         #expect(h.started == 1)           // owed publish runs now
         h.running = false
         h.publisher.publishFinished()
-        await h.settle()
+        await Task.yield()
         #expect(h.started == 1)           // nothing more owed
     }
 
@@ -82,7 +175,7 @@ struct WebLibraryAutoPublisherTests {
     @MainActor func nothingOwedStartsNothing() async {
         let h = Harness()
         h.publisher.publishFinished()
-        await h.settle()
+        await Task.yield()
         #expect(h.started == 0)
     }
 
@@ -90,12 +183,12 @@ struct WebLibraryAutoPublisherTests {
     @MainActor func finishedDuringWaitLeavesItToTheTimer() async {
         let h = Harness()
         h.publisher.requestPublish()
-        await h.settle()
+        await h.waitForSleepCount(1)
         h.publisher.publishFinished()
-        await h.settle()
+        await Task.yield()
         #expect(h.started == 0)
         h.endWait()
-        await h.settle()
+        await h.waitForStarted(1)
         #expect(h.started == 1)
     }
 }
