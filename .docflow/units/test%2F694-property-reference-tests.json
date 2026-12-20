@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:11:24.088Z",
+  "task": {
+    "id": "test/694-property-reference-tests",
+    "branch": "test/694-property-reference-tests",
+    "title": "test/694-property-reference-tests",
+    "task": "Development branch: test/694-property-reference-tests",
+    "started": "2026-12-20T15:10:57+08:00",
+    "status": "In progress",
+    "current": "Plan: add reproducible property and reference tests (#694)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fc6cac55ae31976ef608e36fb4ccab61093ec934",
+        "branch": "test/694-property-reference-tests",
+        "timestamp": "2026-12-20T15:10:57+08:00",
+        "message": "Plan: add reproducible property and reference tests (#694)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
