@@ -66,13 +66,17 @@ struct ResearchTopicService {
     }
 
     /// Figures of stored updates that no longer are what SpinLab drew: the picture or its data differs from the recorded hash, or
-    /// the description from its seal. A figure saved before origins existed has none and is not judged. Publishing refuses on any.
+    /// the description from its seal. A figure without an origin is not one SpinLab drew and is a problem too. Publishing refuses on any.
     func figureProblems(of updates: [ResearchUpdate]) throws -> [String] {
         let key = try ResearchFigureSeal.key(at: figureSealKeyURL, create: false, fileManager: fileManager)
         var problems: [String] = []
         for update in updates {
             let folder = store.updateURL(topicID: update.topicID, updateID: update.id)
-            for figure in update.figures where figure.origin != nil {
+            for figure in update.figures {
+                guard figure.origin != nil else {
+                    problems.append("Update \(update.id): figure \(figure.id) was not drawn by SpinLab (it has no origin), so it is not published.")
+                    continue
+                }
                 let image: Data, data: Data
                 do {
                     image = try Data(contentsOf: folder.appending(path: figure.image))
