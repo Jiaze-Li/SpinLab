@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:51:05.103Z",
+  "updatedAt": "2026-12-20T08:51:08.491Z",
   "task": {
     "id": "trust-minimum-checks",
     "branch": "trust-minimum-checks",
@@ -19,7 +19,14 @@
         "message": "Plan Trust 自动补齐最低验收检查"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 732,
+      "state": "open",
+      "title": "Trust 自动补齐最低验收检查",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/732",
+      "merged": false,
+      "updatedAt": "2026-12-20T08:50:51Z"
+    },
     "completed": null,
     "outcome": null
   }
