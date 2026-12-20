@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:45:07.292Z",
+  "updatedAt": "2026-12-20T03:45:11.381Z",
   "task": {
     "id": "quality/trust-review-checkup-674",
     "branch": "quality/trust-review-checkup-674",
@@ -46,7 +46,7 @@
       "title": "在现有架构体检中加入 Trust 审查和上轮改进复验",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/689",
       "merged": false,
-      "updatedAt": "2026-12-20T03:32:14Z"
+      "updatedAt": "2026-12-20T03:44:55Z"
     },
     "completed": null,
     "outcome": null
