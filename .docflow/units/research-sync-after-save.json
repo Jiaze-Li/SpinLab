@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T05:25:17.864Z",
+  "task": {
+    "id": "research-sync-after-save",
+    "branch": "research-sync-after-save",
+    "title": "research-sync-after-save",
+    "task": "Development branch: research-sync-after-save",
+    "started": "2026-12-20T13:25:02+08:00",
+    "status": "In progress",
+    "current": "Plan: sync a saved research update by itself inside the authorized scope (#710)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d2cd1c6b0c28380cfd893b050fb786a3113783a2",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T13:25:02+08:00",
+        "message": "Plan: sync a saved research update by itself inside the authorized scope (#710)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
