@@ -183,6 +183,15 @@ def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[st
     dest = repo / RESEARCH / topic
     problems: list[str] = []
     if dest.exists():
+        remote_topic_path = dest / "topic.json"
+        if remote_topic_path.exists() and "topic.json" in staged:
+            try:
+                remote_ids = read_json(remote_topic_path).get("updateIDs", [])
+                staged_ids = json.loads(staged["topic.json"]).get("updateIDs", [])
+                if not isinstance(remote_ids, list) or not isinstance(staged_ids, list) or staged_ids[: len(remote_ids)] != remote_ids:
+                    problems.append("a newer update is already published; an older job will not overwrite it")
+            except (ValueError, AttributeError):
+                problems.append("the published topic.json could not be read")
         for path in sorted(dest.rglob("*")):
             rel = path.relative_to(dest).as_posix()
             if path.is_file() and rel.startswith("updates/"):
@@ -191,7 +200,7 @@ def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[st
                 elif staged[rel] != path.read_bytes():
                     problems.append(f"{rel} is published and would change")
     if problems:
-        raise Stop("refused", "A published update may never change. Nothing was sent.", problems)
+        raise Stop("refused", "A published update may never change or be overwritten by an older job. Nothing was sent.", problems)
     for rel, data in staged.items():
         target = dest / rel
         if rel == "status.json" and target.exists():

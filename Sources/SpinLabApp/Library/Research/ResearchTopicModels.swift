@@ -217,6 +217,8 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var claims: [ResearchClaim]
     var synthesis: ResearchSynthesis
     var evidence: [ResearchEvidence]
+    /// When true, the update stays on this Mac (`savedHere`) and is never synced automatically or by a later publish.
+    var localOnly: Bool? = nil
 }
 
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).
@@ -280,6 +282,8 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var writer: String?
     var written: [String] = []
     var problems: [String] = []
+    var syncState: String? = nil
+    var syncNote: String? = nil
 }
 
 // MARK: - A draft may leave out what has a default

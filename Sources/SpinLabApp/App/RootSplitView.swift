@@ -73,8 +73,22 @@ struct RootSplitView: View {
             }
         }
         .task {
+            let publishStore = appState.publish
             let worker = Task.detached(priority: .utility) {
-                await ResearchTopicSaveQueue.runLoop()
+                await ResearchTopicSaveQueue.runLoop(onSaved: { result, draft, libraryRoot in
+                    let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
+                    let record = PublishFeatureStore.recordResearchSaveForSync(
+                        result: result,
+                        draft: draft,
+                        libraryRoot: libraryRoot,
+                        webRepoPath: webRepo
+                    )
+                    if record?.syncState == .syncPending, let topicID = result.topicID {
+                        Task { @MainActor in
+                            publishStore.syncResearchTopic(topicID: topicID, libraryRoot: libraryRoot)
+                        }
+                    }
+                })
             }
             await withTaskCancellationHandler {
                 await worker.value

@@ -164,7 +164,8 @@ enum ResearchTopicSaveQueue {
         requestsDirectory: URL,
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) -> Bool {
         guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
         cleanupStale(in: requestsDirectory, fileManager: fileManager)
@@ -211,8 +212,11 @@ enum ResearchTopicSaveQueue {
             }
             defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
 
-            let result = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager)
-            writeResponse(result, requestID: requestID, in: requestsDirectory, fileManager: fileManager)
+            let outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager)
+            if ["saved", "alreadyStored"].contains(outcome.result.state), let draft = outcome.draft, let targetRoot = outcome.libraryRoot {
+                onSaved?(outcome.result, draft, targetRoot)
+            }
+            writeResponse(outcome.result, requestID: requestID, in: requestsDirectory, fileManager: fileManager)
             return true
         }
         return false
@@ -223,12 +227,12 @@ enum ResearchTopicSaveQueue {
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
         fileManager: FileManager
-    ) -> ResearchSaveResult {
+    ) -> (result: ResearchSaveResult, draft: ResearchDraft?, libraryRoot: URL?) {
         do {
             let requestData = try Data(contentsOf: processingURL.appending(path: "request.json"))
             let request = try JSONDecoder().decode(ResearchSaveRequest.self, from: requestData)
             guard request.schema == ResearchSaveRequest.schemaVersion else {
-                return ResearchSaveResult(state: "refused", problems: ["Unsupported research save request schema."])
+                return (ResearchSaveResult(state: "refused", problems: ["Unsupported research save request schema."]), nil, nil)
             }
             let targetRoot = URL(fileURLWithPath: request.libraryRoot, isDirectory: true)
             let figuresURL: URL? = request.hasFigures
@@ -241,9 +245,10 @@ enum ResearchTopicSaveQueue {
                 writer: "app",
                 fileManager: fileManager
             )
-            return try service.save(draft: request.draft, figuresFolder: figuresURL)
+            let result = try service.save(draft: request.draft, figuresFolder: figuresURL)
+            return (result, request.draft, targetRoot)
         } catch {
-            return ResearchSaveResult(state: "refused", problems: [error.localizedDescription])
+            return (ResearchSaveResult(state: "refused", problems: [error.localizedDescription]), nil, nil)
         }
     }
 
@@ -275,14 +280,16 @@ enum ResearchTopicSaveQueue {
     static func runLoop(
         requestsDirectory: URL = defaultRequestsDirectory(),
         lease: LibraryWriteLease = .shared,
-        pollInterval: Duration = appPollInterval
+        pollInterval: Duration = appPollInterval,
+        onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
         while !Task.isCancelled {
             while !Task.isCancelled && processNext(
                 requestsDirectory: requestsDirectory,
                 lease: lease,
-                assets: assets
+                assets: assets,
+                onSaved: onSaved
             ) {}
             try? await Task.sleep(for: pollInterval)
         }

@@ -19,6 +19,9 @@ struct ResearchPublishResult: Codable, Equatable, Sendable {
     var problems: [String] = []
     /// What this Mac lacks when running the same command again will not help (the publish helper, a system tool).
     var missing: String?
+    /// Unified sync state (#710) and page-readability status (#711 leaves this `"notVerified"`).
+    var syncState: ResearchSyncState? = nil
+    var pageReadable: String? = nil
 
     var exitCode: Int32 { state == "pageVerified" ? 0 : state == "pushed" ? 1 : 3 }
 }
@@ -36,11 +39,18 @@ struct ResearchTopicPublisher {
     var isolation: IsolatedLaunch.Configuration?
     var verifySeconds: Double = 60
     var verifyInterval: Double = 3
+    var processTimeoutSeconds: Double = 300
     var fileManager: FileManager = .default
     var now: () -> Date = { Date() }
 
     private func localOnly(_ reason: String, topic: String) -> ResearchPublishResult {
-        ResearchPublishResult(state: "localOnly", topicID: topic, reason: "\(reason) Nothing left this machine.")
+        ResearchPublishResult(
+            state: "localOnly",
+            topicID: topic,
+            reason: "\(reason) Nothing left this machine.",
+            syncState: .savedHere,
+            pageReadable: "notVerified"
+        )
     }
 
     func publish(topicID: String) throws -> ResearchPublishResult {
@@ -73,20 +83,23 @@ struct ResearchTopicPublisher {
             return localOnly(problem, topic: topicID)
         }
         guard let shown = try service.show(topicID: topicID) else {
-            return .init(state: "refused", topicID: topicID, reason: "Topic \(topicID) does not exist in this Library.")
+            return .init(state: "refused", topicID: topicID, reason: "Topic \(topicID) does not exist in this Library.", syncState: .savedHere, pageReadable: "notVerified")
         }
         let figureProblems = try service.figureProblems(of: shown.updates)
         if let first = figureProblems.first {
             return .init(
                 state: "refused", topicID: topicID,
-                reason: "A figure of this topic is not what SpinLab drew, so nothing was sent. \(first)", problems: figureProblems
+                reason: "A figure of this topic is not what SpinLab drew, so nothing was sent. \(first)", problems: figureProblems,
+                syncState: .savedHere, pageReadable: "notVerified"
             )
         }
         let scriptURL = publishRootURL.appending(path: "scripts/publish_research_topics.py")
         guard fileManager.fileExists(atPath: scriptURL.path) else {
-            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper is missing.", missing: "the publish helper script")
+            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper is missing.", missing: "the publish helper script", syncState: .syncPending, pageReadable: "notVerified")
         }
-        if let missing = WebLibraryPublishService().checkSystemTools() { return .init(state: "savedLocally", topicID: topicID, reason: missing, missing: missing) }
+        if let missing = WebLibraryPublishService().checkSystemTools() {
+            return .init(state: "savedLocally", topicID: topicID, reason: missing, missing: missing, syncState: .syncPending, pageReadable: "notVerified")
+        }
 
         let stage = fileManager.temporaryDirectory.appending(path: "spinlab-research-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fileManager.removeItem(at: stage) }
@@ -151,17 +164,103 @@ struct ResearchTopicPublisher {
         ]
         try fileManager.createDirectory(at: scopeStore.workDirectory, withIntermediateDirectories: true)
         let out = Pipe()
+        let err = Pipe()
         process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
+        process.standardError = err
+
+        let exitSemaphore = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exitSemaphore.signal() }
         do { try process.run() } catch {
-            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper could not start (\(error.localizedDescription)). Run the command again.")
+            return .init(
+                state: "savedLocally", topicID: topicID,
+                reason: "The publish helper could not start (\(Self.redactErrorText(error.localizedDescription, knownPaths: [service.rootURL.path, webRepo.path, scopeStore.workDirectory.path, stage.path]))). Run the command again.",
+                syncState: .syncPending, pageReadable: "notVerified"
+            )
         }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard var result = try? JSONDecoder().decode(ResearchPublishResult.self, from: Data(data.split(separator: UInt8(ascii: "\n")).last ?? [])) else {
-            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper gave no usable answer. Nothing is lost; run the command again.")
+
+        var outData = Data()
+        var errData = Data()
+        let readGroup = DispatchGroup()
+        readGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            outData = out.fileHandleForReading.readDataToEndOfFile()
+            readGroup.leave()
+        }
+        readGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            errData = err.fileHandleForReading.readDataToEndOfFile()
+            readGroup.leave()
+        }
+
+        let timedOut = exitSemaphore.wait(timeout: .now() + max(1, processTimeoutSeconds)) == .timedOut
+        if timedOut {
+            process.terminate()
+            _ = exitSemaphore.wait(timeout: .now() + 5)
+        }
+        readGroup.wait()
+
+        let knownPaths = [service.rootURL.path, webRepo.path, scopeStore.workDirectory.path, stage.path]
+        let stderrSummary = Self.stderrSummary(from: errData, knownPaths: knownPaths)
+
+        if timedOut {
+            let detail = stderrSummary.map { " (\($0))" } ?? ""
+            return .init(
+                state: "savedLocally", topicID: topicID,
+                reason: "The publish helper did not finish within \(Int(max(1, processTimeoutSeconds.rounded()))) s\(detail). Nothing is lost; run the command again.",
+                syncState: .syncPending, pageReadable: "notVerified"
+            )
+        }
+
+        guard var result = try? JSONDecoder().decode(ResearchPublishResult.self, from: Data(outData.split(separator: UInt8(ascii: "\n")).last ?? [])) else {
+            let detail = stderrSummary ?? "exit \(process.terminationStatus)"
+            return .init(
+                state: "savedLocally", topicID: topicID,
+                reason: "The publish helper failed: \(detail). Nothing is lost; run the command again.",
+                syncState: .syncPending, pageReadable: "notVerified"
+            )
         }
         result.topicID = result.topicID ?? topicID
+        if let reason = result.reason {
+            result.reason = Self.redactErrorText(reason, knownPaths: knownPaths)
+        }
+        if result.state != "pageVerified", let stderrSummary, !stderrSummary.isEmpty {
+            let existing = result.reason ?? ""
+            if !existing.contains(stderrSummary) {
+                result.reason = existing.isEmpty ? stderrSummary : "\(existing) (\(stderrSummary))"
+            }
+        }
+        result.syncState = Self.syncState(for: result.state)
+        result.pageReadable = result.pageReadable ?? "notVerified"
         return result
+    }
+
+    static func syncState(for publishState: String) -> ResearchSyncState {
+        switch publishState {
+        case "pageVerified": return .onlineDataMatches
+        case "pushed": return .pushed
+        case "savedLocally": return .syncPending
+        default: return .savedHere
+        }
+    }
+
+    static func stderrSummary(from data: Data, knownPaths: [String] = []) -> String? {
+        let raw = String(decoding: data, as: UTF8.self)
+        let lines = raw.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return nil }
+        let tail = lines.suffix(3).joined(separator: " | ")
+        let redacted = redactErrorText(tail, knownPaths: knownPaths)
+        return redacted.count > 300 ? String(redacted.prefix(297)) + "..." : redacted
+    }
+
+    static func redactErrorText(_ text: String, knownPaths: [String] = []) -> String {
+        var out = text
+        // Drop URL credentials (e.g. https://user:secret@host -> https://host).
+        out = out.replacingOccurrences(of: "(?<=://)[^/@\\s]+@", with: "", options: .regularExpression)
+        for path in knownPaths.sorted(by: { $0.count > $1.count }) where !path.isEmpty {
+            out = out.replacingOccurrences(of: path, with: "<local-path>")
+        }
+        // Redact any remaining /Users/<name> private home paths.
+        out = out.replacingOccurrences(of: "/Users/[^/\\s:\"']+", with: "~", options: .regularExpression)
+        return out
     }
 }

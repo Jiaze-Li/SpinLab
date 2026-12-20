@@ -55,11 +55,22 @@ enum BackgroundPhoneIntake {
         var lease: LibraryWriteLease = .shared
         var publisher: any WebLibraryPublishingCapability = WebLibraryPublishService()
         var publishRootURL: URL = PublishFeatureStore.defaultPublishRootURL
+        var researchPublishDirectory: URL? = nil
         var statusStore = StatusStore()
         var logger: AppLogger = .shared
         var now: () -> Date = Date.init
         /// After a failed publish the next try waits this long, so a broken web repository is not rebuilt every minute.
         var publishRetryDelay: TimeInterval = 600
+    }
+
+    static func isRecentlyActive(
+        statusStore: StatusStore = StatusStore(),
+        isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
+        now: () -> Date = Date.init
+    ) -> Bool {
+        guard isolation == nil else { return false }
+        guard let record = statusStore.load() else { return false }
+        return now().timeIntervalSince(record.ranAt) <= 180
     }
 
     /// What one run did, kept as the last-run record and printed.
@@ -112,11 +123,6 @@ enum BackgroundPhoneIntake {
             return record
         }
         let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
-        guard let token = env.tokenProvider.token() else {
-            record.state = "noToken"
-            record.detail = "The phone pickup token is not set up in the Keychain."
-            return record
-        }
         // The app window has the Library open: it collects and publishes itself.
         guard takeLease(env.lease, rootURL: rootURL) else {
             env.lease.release()
@@ -125,22 +131,51 @@ enum BackgroundPhoneIntake {
         }
         env.lease.release()
 
-        let opsTransport = env.makeOpsTransport(token)
-        let legacyTransport = env.makeLegacyTransport(token)
-        do {
-            if try await hasWaitingSubmissions(ops: opsTransport, legacy: legacyTransport) {
-                try await collect(rootURL: rootURL, settings: settings, ops: opsTransport, legacy: legacyTransport, env: env, record: &record)
+        if let token = env.tokenProvider.token() {
+            let opsTransport = env.makeOpsTransport(token)
+            let legacyTransport = env.makeLegacyTransport(token)
+            do {
+                if try await hasWaitingSubmissions(ops: opsTransport, legacy: legacyTransport) {
+                    try await collect(rootURL: rootURL, settings: settings, ops: opsTransport, legacy: legacyTransport, env: env, record: &record)
+                }
+            } catch {
+                env.lease.release()
+                record.state = "failed"
+                record.detail = error.localizedDescription
+                env.logger.warning(.library, "Background phone collection failed", metadata: ["error": error.localizedDescription])
             }
-        } catch {
-            env.lease.release()
-            record.state = "failed"
-            record.detail = error.localizedDescription
-            env.logger.warning(.library, "Background phone collection failed", metadata: ["error": error.localizedDescription])
-        }
-        if record.publishOwed {
-            await publish(settings: settings, rootURL: rootURL, env: env, record: &record)
+            if record.publishOwed {
+                await publish(settings: settings, rootURL: rootURL, env: env, record: &record)
+            }
+            recoverResearchTopics(settings: settings, rootURL: rootURL, env: env)
+        } else {
+            let recovered = recoverResearchTopics(settings: settings, rootURL: rootURL, env: env)
+            if !recovered {
+                record.state = "noToken"
+                record.detail = "The phone pickup token is not set up in the Keychain."
+            }
         }
         return record
+    }
+
+    @discardableResult
+    private static func recoverResearchTopics(settings: LibrarySettings, rootURL: URL, env: Environment) -> Bool {
+        let dir = env.researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: env.isolation)
+        let scopeStore = ResearchPublishScopeStore(directory: dir)
+        let syncStore = ResearchTopicSyncStore(directory: dir)
+        let service = ResearchTopicService(rootURL: rootURL, assets: LibraryAssetService(libraryStore: env.libraryStore), lease: env.lease)
+        let webRepo = settings.webLibraryRepoPath.flatMap { raw -> URL? in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed, isDirectory: true)
+        }
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: webRepo,
+            publishRootURL: env.publishRootURL, isolation: env.isolation
+        )
+        let results = (try? ResearchTopicSyncCoordinator.recoverPending(
+            libraryRoot: rootURL, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher, now: env.now
+        )) ?? []
+        return !results.isEmpty
     }
 
     private static func takeLease(_ lease: LibraryWriteLease, rootURL: URL) -> Bool {

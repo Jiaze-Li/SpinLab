@@ -57,6 +57,9 @@ struct ResearchSubmitResult: Codable, Equatable {
     var coverage: Coverage?
     var save: Save?
     var publish: ResearchPublishResult?
+    /// Unified sync state (#710) and page-readability status (#711 leaves this `"notVerified"`).
+    var syncState: ResearchSyncState? = nil
+    var pageReadable: String? = nil
     /// Evidence items that ended with no figure, with why: nothing was matched is not the same as nothing was drawn.
     var evidenceWithoutFigure: [EvidenceWithoutFigure] = []
     /// What is missing on this Mac when running the same command again will not help (for example the publish helper).
@@ -149,16 +152,39 @@ enum ResearchSubmitCommand {
             return try finish(result, output: output)
         }
 
-        // 3. Publish when a matching authorization exists; otherwise the update stays here with the reason.
+        // 3. Sync when eligible: if the open app saved it, observe the app's sync; otherwise run the one coordinator here.
         result.step = "publish"
-        let published = try InboxAgentCommandLine.topicPublisher(library: libraryRoot, service: service, environment: environment).publish(topicID: topicID)
+        let syncStore = InboxAgentCommandLine.syncStore(environment)
+        let published: ResearchPublishResult
+        if saved.writer == "app" {
+            published = waitForAppSync(
+                topicID: topicID,
+                updateID: saved.updateID,
+                syncStore: syncStore,
+                timeout: max(5, environment.researchPublishVerifySeconds + 15)
+            )
+        } else {
+            published = try ResearchTopicSyncCoordinator.publishTopic(
+                topicID: topicID,
+                service: service,
+                scopeStore: InboxAgentCommandLine.scopeStore(environment),
+                syncStore: syncStore,
+                publisher: InboxAgentCommandLine.topicPublisher(library: libraryRoot, service: service, environment: environment)
+            )
+        }
         result.publish = published
+        result.syncState = published.syncState ?? ResearchTopicPublisher.syncState(for: published.state)
+        result.pageReadable = published.pageReadable ?? "notVerified"
         result.state = published.state == "refused" ? "savedLocally" : published.state
         result.reason = published.reason
         result.missing = published.missing
         switch result.state {
         case "localOnly":
-            result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
+            if draft.localOnly == true {
+                result.next = ["Kept local on this Mac (`localOnly`)."]
+            } else {
+                result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
+            }
         case "savedLocally", "pushed":
             if published.missing != nil {
                 result.next = ["Saved here. Sending needs what `missing` names; running the same command again will not help."]
@@ -167,7 +193,12 @@ enum ResearchSubmitCommand {
                 result.next = ["Saved here, sending was refused: read `reason`; running the same command again will not change it."]
             } else {
                 result.retryable = true
-                result.next = ["Run the same command again: it finishes the sending and stores nothing twice."]
+                let bgActive = BackgroundPhoneIntake.isRecentlyActive(isolation: environment.isolation)
+                if saved.writer == "app" || bgActive {
+                    result.next = ["Sync is pending; run the same command again or `topics publish --topic \(topicID)` to finish sending without storing anything twice."]
+                } else {
+                    result.next = ["Sync is pending (no background collector is running). Run `topics publish --topic \(topicID)` or open SpinLab to finish sending."]
+                }
             }
         default: break
         }
@@ -177,6 +208,56 @@ enum ResearchSubmitCommand {
         }
         if ["pageVerified", "localOnly"].contains(result.state) { result.step = "done" }
         return try finish(result, output: output)
+    }
+
+    private static func waitForAppSync(
+        topicID: String,
+        updateID: String?,
+        syncStore: ResearchTopicSyncStore,
+        timeout: TimeInterval
+    ) -> ResearchPublishResult {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let record = try? syncStore.record(for: topicID) {
+                switch record.syncState {
+                case .savedHere:
+                    return .init(
+                        state: "localOnly", topicID: topicID, updateID: updateID,
+                        reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified"
+                    )
+                case .onlineDataMatches, .pageReadable:
+                    if record.syncedUpdateID == updateID || record.latestUpdateID != updateID {
+                        return .init(
+                            state: "pageVerified", topicID: topicID, updateID: updateID,
+                            topicLink: record.topicLink, updateLink: record.updateLink,
+                            syncState: record.syncState, pageReadable: "notVerified"
+                        )
+                    }
+                case .pushed:
+                    if record.lastAttemptAt != nil {
+                        return .init(
+                            state: "pushed", topicID: topicID, updateID: updateID,
+                            topicLink: record.topicLink, updateLink: record.updateLink,
+                            reason: record.lastError, syncState: .pushed, pageReadable: "notVerified"
+                        )
+                    }
+                case .syncPending:
+                    if record.lastAttemptAt != nil, let err = record.lastError {
+                        return .init(
+                            state: "savedLocally", topicID: topicID, updateID: updateID,
+                            reason: err, syncState: .syncPending, pageReadable: "notVerified"
+                        )
+                    }
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        let latest = try? syncStore.record(for: topicID)
+        return .init(
+            state: "savedLocally", topicID: topicID, updateID: updateID,
+            reason: latest?.lastError ?? "Sync is pending in SpinLab.",
+            syncState: latest?.syncState ?? .syncPending, pageReadable: "notVerified"
+        )
     }
 
     private static func finish(_ result: ResearchSubmitResult, output: URL?) throws -> (output: String?, exitCode: Int32) {
