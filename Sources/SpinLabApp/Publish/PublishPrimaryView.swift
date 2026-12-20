@@ -5,7 +5,7 @@ import SwiftUI
 /// retry controls, direct links, person-only authorization confirmation, and held-update release.
 struct PublishPrimaryView: View {
     @AppContext private var appState: any PublishAppContext
-    @State private var showingRequestSheet = false
+    @State private var requestPendingConfirmation: ResearchPublishScopeRequest?
     @State private var topicPendingRelease: PublishResearchTopicRow?
 
     private var publish: PublishFeatureStore { appState.publish }
@@ -33,18 +33,17 @@ struct PublishPrimaryView: View {
         .onChange(of: selectedWebRepoPath) { _, _ in
             publish.refreshResearchStatus()
         }
-        .sheet(isPresented: $showingRequestSheet) {
-            if let request = publish.pendingScopeRequest {
-                ConfirmScopeRequestSheet(
-                    request: request,
-                    topicRows: publish.researchTopicRows,
-                    onCancel: { showingRequestSheet = false },
-                    onConfirm: {
-                        showingRequestSheet = false
-                        publish.confirmPendingScopeRequest()
-                    }
-                )
-            }
+        .sheet(item: $requestPendingConfirmation) { request in
+            ConfirmScopeRequestSheet(
+                request: request,
+                openLibraryID: publish.researchSnapshot.openLibraryID,
+                topicRows: publish.researchTopicRows,
+                onCancel: { requestPendingConfirmation = nil },
+                onConfirm: {
+                    requestPendingConfirmation = nil
+                    publish.confirmPendingScopeRequest(matching: request)
+                }
+            )
         }
         .sheet(item: $topicPendingRelease) { topic in
             ReleaseHeldUpdatesSheet(
@@ -94,6 +93,12 @@ struct PublishPrimaryView: View {
                         : "Automatic Library sync is off. This switch never authorizes AI research drafts.",
                     id: "Publish.LibraryAutoSync"
                 )
+                if publish.hasPendingWholeLibraryAutoPublish {
+                    Text("Automatic Library sync is queued to run shortly.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("Publish.LibraryAutoSyncPending")
+                }
                 infoRow(label: "Publish Assets", value: publish.scriptTemplateVersionDisplay, id: nil)
                 if let preflightWarning = publish.preflightIssue(libraryPath: selectedLibraryPath, webRepoPath: selectedWebRepoPath) {
                     Text(preflightWarning)
@@ -217,12 +222,12 @@ struct PublishPrimaryView: View {
                             ),
                             id: nil
                         )
-                        Text("Nothing is sent for this request until you confirm it here.")
+                        Text("Nothing is sent for this request until you confirm it here. Once confirmed, AI drafts inside this scope go online without asking each time, and the web pages needed to show them are updated on that site as well.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         HStack(spacing: AppSpacing.sm) {
                             Button("Review request...") {
-                                showingRequestSheet = true
+                                requestPendingConfirmation = request
                             }
                             .font(.callout)
                             .buttonStyle(.borderedProminent)
@@ -393,7 +398,7 @@ struct PublishPrimaryView: View {
                     Text("Kept on this Mac (\(row.heldUpdates.count)):")
                         .font(.callout.weight(.semibold))
                     ForEach(row.heldUpdates) { held in
-                        Text("• \(held.summary) — \(held.reason)")
+                        Text("• \(held.title) — \(held.summary) (\(held.reason))")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -415,7 +420,7 @@ struct PublishPrimaryView: View {
                     }
                     .font(.callout)
                     .buttonStyle(.borderedProminent)
-                    .disabled(publish.activeResearchTopicID != nil)
+                    .disabled(publish.activeResearchTopicID != nil || publish.researchScope?.isConfirmedByPerson != true)
                     .accessibilityIdentifier("Publish.ReleaseTopic.\(row.id)")
                 }
 

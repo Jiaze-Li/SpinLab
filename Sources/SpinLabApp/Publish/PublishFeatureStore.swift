@@ -328,13 +328,14 @@ final class PublishFeatureStore {
     }
 
     /// Starts syncing one research topic in the background without touching whole-Library export.
-    func syncResearchTopic(topicID: String, libraryRoot: URL) {
+    @discardableResult
+    func syncResearchTopic(topicID: String, libraryRoot: URL) -> Task<Void, Never> {
         let publishRootURL = self.publishRootURL
         let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
         let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
         let isolation = IsolatedLaunch.active
         let dir = effectiveResearchPublishDirectory
-        Task.detached(priority: .utility) { [weak self] in
+        return Task.detached(priority: .utility) { [weak self] in
             let scopeStore = ResearchPublishScopeStore(directory: dir)
             let syncStore = ResearchTopicSyncStore(directory: dir)
             let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
@@ -364,10 +365,6 @@ final class PublishFeatureStore {
         researchTopicsExpanded = expanded
     }
 
-    func applyResearchSnapshot(_ snapshot: PublishResearchSnapshot) {
-        researchSnapshot = snapshot
-    }
-
     func refreshResearchStatus() {
         researchSnapshot = PublishResearchSnapshot.load(
             libraryRootPath: selectedLibraryRootPath(),
@@ -375,11 +372,24 @@ final class PublishFeatureStore {
         )
     }
 
+    private func openLibraryID() -> String? {
+        guard let rawLibrary = selectedLibraryRootPath()?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawLibrary.isEmpty else { return nil }
+        return try? LibraryIdentityService.readLibraryId(rootURL: URL(fileURLWithPath: rawLibrary, isDirectory: true))
+    }
+
     /// Called only from the Publish page's confirmation sheet (a person's action).
-    func confirmPendingScopeRequest() {
+    /// Confirms only if `expected` still matches the stored waiting request and belongs to the open Library.
+    func confirmPendingScopeRequest(matching expected: ResearchPublishScopeRequest) {
+        guard let currentID = openLibraryID(), !currentID.isEmpty, expected.libraryID == currentID else {
+            researchActionMessage = "This authorization request is for a different Library than the one currently open. Nothing was authorized."
+            researchActionIsError = true
+            refreshResearchStatus()
+            return
+        }
         let store = ResearchPublishScopeStore(directory: effectiveResearchPublishDirectory)
         do {
-            _ = try store.confirmPendingRequest()
+            _ = try store.confirmPendingRequest(matching: expected)
             researchActionMessage = "Authorization confirmed. AI drafts inside this scope will now sync automatically after saving."
             researchActionIsError = false
             refreshResearchStatus()
@@ -405,14 +415,17 @@ final class PublishFeatureStore {
         }
     }
 
-    /// Revokes the active authorization. Already published content stays online.
+    /// Revokes the active authorization and clears any waiting request. Already published content stays online.
     func revokeResearchAuthorization() {
         let store = ResearchPublishScopeStore(directory: effectiveResearchPublishDirectory)
         do {
             let cleared = try store.clear()
-            researchActionMessage = cleared
-                ? "Authorization revoked. Further sending has stopped. Already published content stays online."
-                : "No authorization was active."
+            let clearedPending = try store.clearPendingRequest()
+            if cleared || clearedPending {
+                researchActionMessage = "Authorization revoked. Further sending has stopped. Already published content stays online."
+            } else {
+                researchActionMessage = "No authorization was active."
+            }
             researchActionIsError = false
             refreshResearchStatus()
         } catch {
@@ -464,7 +477,10 @@ final class PublishFeatureStore {
                 if res.state == "pageVerified" {
                     resultMessage = ("Online data matches for this topic. Page readability is not verified yet.", false)
                 } else {
-                    resultMessage = (res.reason ?? "Sync state: \(PublishResearchPresentation.stateLabel(for: res.syncState ?? .syncPending)).", res.state == "refused")
+                    resultMessage = (
+                        res.reason ?? "Sync state: \(PublishResearchPresentation.stateLabel(for: res.syncState ?? .syncPending)).",
+                        res.state == "refused" || res.state == "localOnly"
+                    )
                 }
             } catch {
                 resultMessage = ("Retry failed: \(error.localizedDescription)", true)
@@ -483,6 +499,11 @@ final class PublishFeatureStore {
     @discardableResult
     func releaseHeldUpdates(topicID: String, updateIDs: [String]) -> Task<Void, Never>? {
         guard activeResearchTopicID == nil else { return nil }
+        guard !updateIDs.isEmpty else {
+            researchActionMessage = "No updates were selected to release. Nothing was released."
+            researchActionIsError = true
+            return nil
+        }
         guard let rawLibrary = selectedLibraryRootPath()?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawLibrary.isEmpty else {
             researchActionMessage = Self.noLibrarySelectedMessage

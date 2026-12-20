@@ -297,20 +297,59 @@ struct PublishFeatureStoreTests {
     func topicSyncNeverRequestsWholeLibraryAutoPublish() async throws {
         let publisher = GatedPublisher(exitCode: 0, lines: ["No web snapshot changes to publish"])
         let state = makeState(publisher)
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "SpinLab_TopicNoWholeLib_\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        state.library.librarySettings.rootPath = root.path
-        state.library.librarySettings.webLibraryRepoPath = root.path
-        state.publish.researchPublishDirectory = root.appending(path: "publish", directoryHint: .isDirectory)
+        let fixture = try ResearchTopicFixture.make()
+        defer { fixture.cleanup() }
+        let libraryID = "lib-\(UUID().uuidString.lowercased())"
+        let identity = fixture.root.appending(path: LibraryIdentityService.relativePath)
+        try FileManager.default.createDirectory(at: identity.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(LibraryIdentityRecord(
+            schemaVersion: 1,
+            libraryId: libraryID,
+            createdAt: "2026-01-01T00:00:00Z"
+        )).write(to: identity)
+        let publishDir = fixture.root.appending(path: "publish-dir", directoryHint: .isDirectory)
+        let webRepo = fixture.root.appending(path: "web-repo", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: publishDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: webRepo, withIntermediateDirectories: true)
+
+        let service = fixture.service()
+        let fig = try fixture.figureFolder(sampleUID: fixture.uids[0], datasetID: fixture.datasetIDs[0])
+        let saved = try service.save(draft: fixture.week1(), figuresFolder: fig)
+        let topicID = try #require(saved.topicID)
+        let updateID = try #require(saved.updateID)
+
+        let scopeStore = ResearchPublishScopeStore(directory: publishDir)
+        try scopeStore.save(ResearchPublishScope(
+            libraryID: libraryID,
+            remote: fixture.root.appending(path: "remote.git").path,
+            branch: "main",
+            site: "http://127.0.0.1:1/",
+            audience: "Synthetic test",
+            allTopics: true,
+            topicIDs: [],
+            authorizedAt: "2026-12-20T07:00:00Z",
+            confirmedByPerson: true
+        ))
+        let syncStore = ResearchTopicSyncStore(directory: publishDir)
+        try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
+            record.latestUpdateID = updateID
+            record.eligibleUpdateIDs = [updateID]
+            record.pendingUpdateID = updateID
+            record.syncState = .syncPending
+        }
+
+        state.library.librarySettings.rootPath = fixture.root.path
+        state.library.librarySettings.webLibraryRepoPath = webRepo.path
+        state.publish.researchPublishDirectory = publishDir
         state.publish.autoPublishEnabled = true
 
-        state.publish.syncResearchTopic(topicID: "top_example", libraryRoot: root)
+        let syncTask = state.publish.syncResearchTopic(topicID: topicID, libraryRoot: fixture.root)
+        await syncTask.value
         if let recovery = state.publish.recoverPendingResearchSyncs() {
             await recovery.value
         }
-        await Task.yield()
+        let after = try #require(try syncStore.record(for: topicID))
+        #expect(after.lastAttemptAt != nil)
         #expect(publisher.calls == 0)
         #expect(state.publish.hasPendingWholeLibraryAutoPublish == false)
     }

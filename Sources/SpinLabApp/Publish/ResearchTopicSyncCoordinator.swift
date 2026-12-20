@@ -373,8 +373,18 @@ enum ResearchTopicSyncCoordinator {
             )
         }
         let libraryID = (try? LibraryIdentityService.readLibraryId(rootURL: service.rootURL)) ?? ""
-        let targetIDs = updateIDs.isEmpty ? shown.topic.updateIDs : updateIDs
-        let validIDs = targetIDs.filter { shown.topic.updateIDs.contains($0) }
+        let validIDs = updateIDs.filter { shown.topic.updateIDs.contains($0) }
+        guard !validIDs.isEmpty else {
+            return .init(
+                state: "localOnly",
+                topicID: topicID,
+                updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                reason: "No updates were selected to release. Nothing was released and nothing left this machine.",
+                syncState: .savedHere,
+                pageReadable: "notVerified",
+                holdReason: .heldBack
+            )
+        }
         try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
             var released = record.releasedUpdateIDs ?? []
             for id in validIDs {

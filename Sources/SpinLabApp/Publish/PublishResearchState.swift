@@ -4,7 +4,10 @@ import SpinLabCore
 /// One held-back, local-only, or unrecorded update listed on the Publish page so a person can review and release it.
 struct PublishHeldUpdateItem: Equatable, Identifiable, Sendable {
     let id: String
+    let title: String
     let summary: String
+    let judgement: String
+    let figureCount: Int
     let reason: String
 }
 
@@ -13,17 +16,14 @@ struct PublishHeldUpdateItem: Equatable, Identifiable, Sendable {
 struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
     let id: String
     let title: String
-    let latestUpdateID: String
     let syncState: ResearchSyncState
     let pageReadableVerified: Bool
-    let holdReason: ResearchSyncHoldReason?
     let statusReason: String?
     let lastAttemptAt: String?
     let syncedAt: String?
     let topicLink: String?
     let updateLink: String?
     let heldUpdates: [PublishHeldUpdateItem]
-    let hasUnrecordedDecision: Bool
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,6 +51,7 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
 
 /// Snapshot of research publish authorization, waiting request, and per-topic sync rows.
 struct PublishResearchSnapshot: Equatable, Sendable {
+    var openLibraryID: String?
     var scope: ResearchPublishScope?
     var pendingRequest: ResearchPublishScopeRequest?
     var scopeLoadError: String?
@@ -94,6 +95,7 @@ struct PublishResearchSnapshot: Equatable, Sendable {
         if !trimmedLibrary.isEmpty {
             let rootURL = URL(fileURLWithPath: trimmedLibrary, isDirectory: true)
             libraryID = try? LibraryIdentityService.readLibraryId(rootURL: rootURL)
+            snapshot.openLibraryID = libraryID
             let svc = ResearchTopicService(rootURL: rootURL, assets: LibraryAssetService(libraryStore: LibraryStore()))
             service = svc
             if let refusal = svc.layoutRefusal() {
@@ -126,11 +128,17 @@ struct PublishResearchSnapshot: Equatable, Sendable {
             for updateID in topicUpdateIDs {
                 if released.contains(updateID) { continue }
                 let update = updatesByID[updateID]
+                let updateTitle = (update?.title.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled update"
                 let summary = update?.summary ?? "Saved update"
+                let judgement = PublishResearchPresentation.updateJudgement(for: update)
+                let figureCount = update?.figures.count ?? 0
                 if update?.localOnly == true {
                     heldItems.append(PublishHeldUpdateItem(
                         id: updateID,
+                        title: updateTitle,
                         summary: summary,
+                        judgement: judgement,
+                        figureCount: figureCount,
                         reason: "Marked local only when saved."
                     ))
                 } else if heldSet.contains(updateID) {
@@ -143,54 +151,53 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                     } else {
                         reason = "Held back from automatic sync."
                     }
-                    heldItems.append(PublishHeldUpdateItem(id: updateID, summary: summary, reason: reason))
+                    heldItems.append(PublishHeldUpdateItem(
+                        id: updateID,
+                        title: updateTitle,
+                        summary: summary,
+                        judgement: judgement,
+                        figureCount: figureCount,
+                        reason: reason
+                    ))
                 } else if record == nil || (!eligibleSet.contains(updateID) && record?.syncedUpdateID != updateID) {
                     hasUnrecorded = true
                     heldItems.append(PublishHeldUpdateItem(
                         id: updateID,
+                        title: updateTitle,
                         summary: summary,
+                        judgement: judgement,
+                        figureCount: figureCount,
                         reason: "Saved here without a recorded sync decision."
                     ))
                 }
             }
 
             let effectiveState: ResearchSyncState
-            let effectiveHoldReason: ResearchSyncHoldReason?
             let effectiveReason: String?
             if let record {
                 if hasUnrecorded && record.syncState != .savedHere {
                     effectiveState = .savedHere
-                    effectiveHoldReason = .decisionUnrecorded
-                    effectiveReason = "Contains an update saved without a recorded sync decision. Nothing leaves this Mac until a person releases or retries it."
+                    effectiveReason = "Contains an update saved without a recorded sync decision. Review and release it here before syncing."
                 } else {
                     effectiveState = record.syncState
-                    effectiveHoldReason = record.holdReason
                     effectiveReason = record.lastError
                 }
             } else {
                 effectiveState = .savedHere
-                effectiveHoldReason = .decisionUnrecorded
-                effectiveReason = "Saved in this Library without any sync record. You can release or retry it here."
+                effectiveReason = "Saved in this Library without any sync record. Review and release it here to sync."
             }
-
-            let latestID = record?.latestUpdateID.isEmpty == false
-                ? record!.latestUpdateID
-                : (topicUpdateIDs.last ?? "")
 
             rows.append(PublishResearchTopicRow(
                 id: topicSummary.id,
                 title: topicSummary.title,
-                latestUpdateID: latestID,
                 syncState: effectiveState,
                 pageReadableVerified: record?.pageReadableVerified ?? false,
-                holdReason: effectiveHoldReason,
                 statusReason: effectiveReason,
                 lastAttemptAt: record?.lastAttemptAt,
                 syncedAt: record?.syncedAt,
                 topicLink: record?.topicLink,
                 updateLink: record?.updateLink,
-                heldUpdates: heldItems,
-                hasUnrecordedDecision: hasUnrecorded
+                heldUpdates: heldItems
             ))
         }
 
@@ -202,24 +209,24 @@ struct PublishResearchSnapshot: Equatable, Sendable {
             let heldItems = record.heldLocalUpdateIDs.map { id in
                 PublishHeldUpdateItem(
                     id: id,
+                    title: "Saved update",
                     summary: "Saved update",
+                    judgement: "Not available",
+                    figureCount: 0,
                     reason: PublishResearchPresentation.holdReasonText(record.holdReason)
                 )
             }
             rows.append(PublishResearchTopicRow(
                 id: record.topicID,
                 title: record.topicID,
-                latestUpdateID: record.latestUpdateID,
                 syncState: record.syncState,
                 pageReadableVerified: record.pageReadableVerified,
-                holdReason: record.holdReason,
                 statusReason: record.lastError,
                 lastAttemptAt: record.lastAttemptAt,
                 syncedAt: record.syncedAt,
                 topicLink: record.topicLink,
                 updateLink: record.updateLink,
-                heldUpdates: heldItems,
-                hasUnrecordedDecision: record.holdReason == .decisionUnrecorded
+                heldUpdates: heldItems
             ))
         }
 
@@ -272,6 +279,29 @@ enum PublishResearchPresentation {
         case .decisionUnrecorded: return "Saved without a recorded sync decision."
         case nil: return "Kept on this Mac."
         }
+    }
+
+    static func updateJudgement(for update: ResearchUpdate?) -> String {
+        guard let update else { return "Not available" }
+        let kindText: String
+        switch update.kind {
+        case .newMeasurement: kindText = "New measurement"
+        case .recomputation: kindText = "Recomputation"
+        case .correction: kindText = "Correction"
+        }
+        guard !update.claims.isEmpty else { return kindText }
+        let supported = update.claims.filter { $0.state == .supported }.count
+        let uncertain = update.claims.filter { $0.state == .uncertain }.count
+        let conflicting = update.claims.filter { $0.state == .conflicting }.count
+        let withdrawn = update.claims.filter { $0.state == .withdrawn }.count
+        var parts: [String] = []
+        if supported > 0 { parts.append("\(supported) supported") }
+        if uncertain > 0 { parts.append("\(uncertain) uncertain") }
+        if conflicting > 0 { parts.append("\(conflicting) conflicting") }
+        if withdrawn > 0 { parts.append("\(withdrawn) withdrawn") }
+        let detail = parts.isEmpty ? "" : " (\(parts.joined(separator: ", ")))"
+        let noun = update.claims.count == 1 ? "claim" : "claims"
+        return "\(kindText) · \(update.claims.count) \(noun)\(detail)"
     }
 
     /// Formats an ISO-8601 timestamp as `MM-DD HH:mm` for the current year, or `YYYY-MM-DD HH:mm` for another year.

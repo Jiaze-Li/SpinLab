@@ -4,9 +4,20 @@ import SwiftUI
 /// Shows site, repository, branch, audience, and topics in plain words before a person confirms.
 struct ConfirmScopeRequestSheet: View {
     let request: ResearchPublishScopeRequest
+    let openLibraryID: String?
     let topicRows: [PublishResearchTopicRow]
     let onCancel: () -> Void
     let onConfirm: () -> Void
+
+    private var libraryMismatchMessage: String? {
+        guard let openLibraryID, !openLibraryID.isEmpty else {
+            return "No Library is currently open. Open the target Library before confirming this request."
+        }
+        guard openLibraryID == request.libraryID else {
+            return "This request is for a different Library than the one currently open. Nothing can be confirmed here."
+        }
+        return nil
+    }
 
     var body: some View {
         AdaptiveSheet(minWidth: 480) {
@@ -16,6 +27,13 @@ struct ConfirmScopeRequestSheet: View {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 Text("Review where AI research drafts will be sent. Nothing is authorized until you confirm below.")
                     .font(.callout)
+
+                if let mismatch = libraryMismatchMessage {
+                    Text(mismatch)
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("Publish.RequestLibraryMismatch")
+                }
 
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: AppSpacing.md, verticalSpacing: AppSpacing.sm) {
                     sheetRow(label: "Site", value: request.site)
@@ -59,6 +77,7 @@ struct ConfirmScopeRequestSheet: View {
                 Button("Confirm authorization", action: onConfirm)
                     .font(.callout)
                     .buttonStyle(.borderedProminent)
+                    .disabled(libraryMismatchMessage != nil)
                     .accessibilityIdentifier("Publish.ConfirmRequestButton")
             }
         }
@@ -123,8 +142,16 @@ struct ReleaseHeldUpdatesSheet: View {
                         .font(.callout.weight(.semibold))
                     ForEach(topic.heldUpdates) { item in
                         VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                            Text(item.summary)
+                            Text(item.title)
                                 .font(.callout.weight(.semibold))
+                            Text(item.summary)
+                                .font(.callout)
+                            Text("Judgement: \(item.judgement)")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Text("Figures: \(item.figureCount)")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
                             Text(item.reason)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)

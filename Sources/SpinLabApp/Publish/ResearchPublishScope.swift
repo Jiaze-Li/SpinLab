@@ -29,7 +29,7 @@ struct ResearchPublishScope: Codable, Equatable, Sendable {
 
 /// A waiting request created by `topics publish-scope set`. Nothing is sent until a person confirms it
 /// in SpinLab's Publish page (or, in isolated launches only, via `topics publish-scope confirm-isolated`).
-struct ResearchPublishScopeRequest: Codable, Equatable, Sendable {
+struct ResearchPublishScopeRequest: Codable, Equatable, Identifiable, Sendable {
     static let schemaName = "spinlab.research-publish-scope-request/v1"
     var schema = ResearchPublishScopeRequest.schemaName
     var libraryID: String
@@ -40,6 +40,10 @@ struct ResearchPublishScopeRequest: Codable, Equatable, Sendable {
     var allTopics: Bool
     var topicIDs: [String]
     var requestedAt: String
+
+    var id: String {
+        "\(requestedAt)|\(libraryID)|\(remote)|\(branch)|\(site)|\(audience)|\(allTopics ? "*" : topicIDs.joined(separator: ","))"
+    }
 
     func asConfirmedScope(at stamp: String) -> ResearchPublishScope {
         ResearchPublishScope(
@@ -111,9 +115,17 @@ struct ResearchPublishScopeStore {
     }
 
     /// Promotes the waiting request to a confirmed authorization and removes the request file.
-    func confirmPendingRequest(now: () -> Date = Date.init) throws -> ResearchPublishScope {
+    /// When `expected` is provided, confirms only if the stored waiting request still matches it exactly;
+    /// otherwise throws without authorizing anything.
+    func confirmPendingRequest(
+        matching expected: ResearchPublishScopeRequest? = nil,
+        now: () -> Date = Date.init
+    ) throws -> ResearchPublishScope {
         guard let request = try loadPendingRequest() else {
             throw AppError.validation("There is no waiting publish authorization request to confirm.")
+        }
+        if let expected, request != expected {
+            throw AppError.validation("The waiting authorization request changed while you were reviewing it. Nothing was authorized. Review the updated request and confirm again.")
         }
         let scope = request.asConfirmedScope(at: ISO8601DateFormatter().string(from: now()))
         try save(scope)
