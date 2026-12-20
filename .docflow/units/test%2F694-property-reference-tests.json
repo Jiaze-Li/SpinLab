@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:40:32.582Z",
+  "updatedAt": "2026-12-20T07:52:01.487Z",
   "task": {
     "id": "test/694-property-reference-tests",
     "branch": "test/694-property-reference-tests",
     "title": "test/694-property-reference-tests",
     "task": "Development branch: test/694-property-reference-tests",
     "started": "2026-12-20T15:10:57+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Add seeded property and reference tests for units, 3omega HFE, and data codec (#694)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 721,
-      "state": "open",
+      "state": "closed",
       "title": "Add reproducible property and reference tests for 3omega HFE, unit conversion and data codec (#694)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/721",
-      "merged": false,
-      "updatedAt": "2026-12-20T07:39:56Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T07:51:48Z",
+      "closedAt": "2026-12-20T07:51:48Z",
+      "updatedAt": "2026-12-20T07:51:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T07:51:48Z",
+    "outcome": "Merged"
   }
 }
