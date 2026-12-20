@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:00:44.057Z",
+  "updatedAt": "2026-12-20T07:26:10.580Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-sync-after-save",
     "started": "2026-12-20T13:25:02+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into research-sync-after-save",
+    "current": "Extract research sync decision helper and add missing acceptance 2 tests",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-20T14:52:23+08:00",
         "text": "Keep saved research updates savedHere when sync state cannot be recorded"
+      },
+      {
+        "at": "2026-12-20T15:21:09+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into research-sync-after-save"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "research-sync-after-save",
         "timestamp": "2026-12-20T14:52:23+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into research-sync-after-save"
+      },
+      {
+        "sha": "496fa392e7d435aa3cc9256ba57bf4ce1a0bad3e",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T15:21:09+08:00",
+        "message": "Extract research sync decision helper and add missing acceptance 2 tests"
       }
     ],
     "pr": {
