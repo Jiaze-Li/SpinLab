@@ -139,7 +139,9 @@ class World:
         return stage
 
     def publish(self, topic: str, stage: Path, *, remote: str | None = None, branch: str = "main", site: str | None = None,
-                verify: float = 8.0, web: Path | None = None, extra_args: list[str] | None = None) -> dict:
+                verify: float = 0.0, web: Path | None = None, extra_args: list[str] | None = None) -> dict:
+        # The post-receive hook deploys synchronously. Probe once (including real Chrome):
+        # the JSON-only fixture cannot gain missing PNGs by waiting. Retry cases pass their own budget.
         cmd = [sys.executable, str(SCRIPTS / "publish_research_topics.py"), "--web-repo", str(web or self.web),
                "--remote", remote or str(self.remote), "--branch", branch, "--site", site or self.site.url, "--topic", topic,
                "--stage", str(stage), "--work-dir", str(self.work), "--verify-seconds", str(verify), "--verify-interval", "0.3"]

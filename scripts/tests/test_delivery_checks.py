@@ -45,11 +45,15 @@ def test_scope(history, path, full):
     assert (FULL in history({path: "change"})) == full
 
 
+def required(checks):
+    return {c["id"]: c["argv"] for c in checks if isinstance(c, dict) and c["required"]}
+
+
 def test_mixed(history):
     assert ["swift", "test", "--filter", "ExampleTests"] in history({
         "Tests/ExampleTests.swift": "struct ExampleTests {}"})
     checks = history({"Sources/App.swift": "changed", "Resources/WebLibraryTemplate/index.html": "html"})
-    assert FULL in checks and ["pytest", "scripts/tests"] in checks
+    assert FULL in checks and required(checks) == {"python-suite": ["python3", "-m", "pytest", "scripts/tests"]}
 
 
 def test_no_base(history):
@@ -59,7 +63,20 @@ def test_no_base(history):
 
 def test_publish(history):
     checks = history({"Sources/SpinLabApp/Publish/ResearchSyncDecision.swift": "change"})
-    assert FULL in checks and ["pytest", "scripts/tests"] in checks
+    assert FULL in checks
+    assert required(checks) == {
+        "python-suite": ["python3", "-m", "pytest", "scripts/tests"],
+        "research-e2e": ["python3", "scripts/research_e2e.py"],
+    }
+    assert ["pytest", "scripts/tests"] not in checks
+
+
+def test_targeted_python_does_not_require_research(history):
+    path = "scripts/tests/test_guard.py"
+    checks = history({path: "change"})
+    assert ["python3", "-m", "pytest", path] in checks
+    assert required(checks) == {}
+    assert {c["id"] for c in checks if isinstance(c, dict)} == {"python-suite", "research-e2e"}
 
 
 @pytest.mark.parametrize("rename", [True, False])

@@ -25,9 +25,17 @@ def minimum(base, head):
     targeted = set()
     python = set()
     web = False
+    research = False
     non_swift = set()
     for path in sorted(paths):
         name = Path(path).name
+        research |= (
+            path.startswith(("scripts/research_e2e", "Resources/WebLibraryTemplate/topics",
+                             "Resources/WebLibraryTemplate/research-link."))
+            or name in {"publish_research_topics.py", "verify_research_page.mjs"}
+            or path.startswith(("Sources/", "Tests/")) and name.startswith("Research")
+            and name.endswith(".swift")
+        )
         web |= path.startswith("Sources/SpinLabApp/Publish/") or bool(re.search("web.?library|research.?topic|mobile|writeback|phone|export_static_library|new_sample|new-sample", path, re.I))
         if path == "Sources/SpinLabCore/AppVersion.swift" and version_only(base, head, path):
             continue
@@ -76,12 +84,16 @@ def minimum(base, head):
         checks.append(["./scripts/run_full_tests.sh"])
     elif targeted:
         checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
+    web |= research
     if web:
         if not full:
             checks.append(["swift", "build", "--build-tests"])
-        checks.append(["pytest", "scripts/tests"])
     elif python:
-        checks.append(["pytest", *sorted(python)])
+        checks.append(["python3", "-m", "pytest", *sorted(python)])
+    checks.extend([
+        {"id": "python-suite", "argv": ["python3", "-m", "pytest", "scripts/tests"], "required": web},
+        {"id": "research-e2e", "argv": ["python3", "scripts/research_e2e.py"], "required": research},
+    ])
     if any(p.startswith(("docs/", "specs/", ".github/workflows/")) or p.endswith(".md") or p not in files for p in paths):
         checks.append(["python3", "scripts/check_docs.py"])
     if any("/UI/" in p for p in paths):
