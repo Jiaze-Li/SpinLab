@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:51:08.491Z",
+  "updatedAt": "2026-12-20T09:00:53.729Z",
   "task": {
     "id": "trust-minimum-checks",
     "branch": "trust-minimum-checks",
@@ -8,15 +8,26 @@
     "task": "Development branch: trust-minimum-checks",
     "started": "2026-12-20T16:50:47+08:00",
     "status": "In progress",
-    "current": "Plan Trust 自动补齐最低验收检查",
+    "current": "Derive minimum Deliver checks from committed SpinLab inputs",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T16:52:12+08:00",
+        "text": "Plan Trust 自动补齐最低验收检查"
+      }
+    ],
     "commits": [
       {
         "sha": "7ccba9a9a32a17cebc331d80398e85023bafa991",
         "branch": "trust-minimum-checks",
         "timestamp": "2026-12-20T16:50:47+08:00",
         "message": "Plan Trust 自动补齐最低验收检查"
+      },
+      {
+        "sha": "19097fc9beab78ca7d774cc14e1f6ac89f3f6b0f",
+        "branch": "trust-minimum-checks",
+        "timestamp": "2026-12-20T16:52:12+08:00",
+        "message": "Derive minimum Deliver checks from committed SpinLab inputs"
       }
     ],
     "pr": {
