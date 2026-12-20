@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:21:15.719Z",
+  "updatedAt": "2026-12-20T07:25:29.462Z",
   "task": {
     "id": "fix/696-plot-axis-narrow-range",
     "branch": "fix/696-plot-axis-narrow-range",
     "title": "fix/696-plot-axis-narrow-range",
     "task": "Development branch: fix/696-plot-axis-narrow-range",
     "started": "2026-12-20T15:10:23+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep narrow-range plot axis tick labels distinguishable (#696)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 718,
-      "state": "open",
+      "state": "closed",
       "title": "Plot axis boundary: verify and guard narrow-range tick label precision (#696)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/718",
-      "merged": false,
-      "updatedAt": "2026-12-20T07:21:00Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T07:25:11Z",
+      "closedAt": "2026-12-20T07:25:11Z",
+      "updatedAt": "2026-12-20T07:25:12Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T07:25:11Z",
+    "outcome": "Merged"
   }
 }
