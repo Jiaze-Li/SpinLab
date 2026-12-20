@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T04:35:02.234Z",
+  "task": {
+    "id": "web-news-research-library",
+    "branch": "web-news-research-library",
+    "title": "web-news-research-library",
+    "task": "Development branch: web-news-research-library",
+    "started": "2026-12-20T12:34:39+08:00",
+    "status": "In progress",
+    "current": "Plan: News, Research and Library read the same topic updates (#709)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6c35dff6260f43a608bb0a5565fb10b0491f63c3",
+        "branch": "web-news-research-library",
+        "timestamp": "2026-12-20T12:34:39+08:00",
+        "message": "Plan: News, Research and Library read the same topic updates (#709)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
