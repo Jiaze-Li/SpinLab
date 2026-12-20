@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:00:23.146Z",
+  "updatedAt": "2026-12-20T08:00:23.103Z",
   "task": {
     "id": "fix/697-title-tokens-reuse",
     "branch": "fix/697-title-tokens-reuse",
@@ -46,7 +46,7 @@
       "title": "Reuse titleTokens across IV and XY Rotation plot computations (#697)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/719",
       "merged": false,
-      "updatedAt": "2026-12-20T07:33:06Z"
+      "updatedAt": "2026-12-20T08:00:04Z"
     },
     "completed": null,
     "outcome": null
