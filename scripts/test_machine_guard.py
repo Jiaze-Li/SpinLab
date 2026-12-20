@@ -358,6 +358,34 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
+def maybe_run_auto_cleanup(cwd: Path, lock_path: Path) -> None:
+    """Run lightweight, nonblocking test-artifact cleanup after releasing the machine lock."""
+    if os.environ.get("SPINLAB_SKIP_AUTO_CLEANUP") == "1":
+        return
+    cleanup_script = Path(__file__).resolve().parent / "cleanup_test_artifacts.py"
+    if not cleanup_script.is_file():
+        return
+    cmd = [
+        sys.executable,
+        "-u",
+        str(cleanup_script),
+        "clean",
+        "--quiet-if-empty",
+        "--machine-lock-path",
+        str(lock_path),
+    ]
+    override_tmpdir = os.environ.get("SPINLAB_CLEANUP_TMPDIR")
+    if override_tmpdir:
+        cmd.extend(["--tmpdir", override_tmpdir])
+    override_cleanup_lock = os.environ.get("SPINLAB_CLEANUP_LOCK_PATH")
+    if override_cleanup_lock:
+        cmd.extend(["--cleanup-lock-path", override_cleanup_lock])
+    try:
+        subprocess.run(cmd, cwd=str(cwd), timeout=15, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[machine-guard] auto-cleanup skipped: {exc}", flush=True)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     cwd = Path.cwd()
@@ -428,6 +456,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             except OSError:
                 pass
             os.close(lock_fd)
+            maybe_run_auto_cleanup(cwd, lock_path)
 
 
 if __name__ == "__main__":
