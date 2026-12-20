@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:37:32.936Z",
+  "updatedAt": "2026-12-20T07:47:29.985Z",
   "task": {
     "id": "chore/722-test-artifact-cleanup",
     "branch": "chore/722-test-artifact-cleanup",
@@ -8,12 +8,16 @@
     "task": "Development branch: chore/722-test-artifact-cleanup",
     "started": "2026-12-20T15:32:58+08:00",
     "status": "In progress",
-    "current": "Add safe test artifact cleanup script, producer markers, and post-run hook (#722)",
+    "current": "Bound auto cleanup, enforce 24h grace, and fail closed on ambiguous scans (#722)",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T15:37:04+08:00",
         "text": "Scope safe reclamation of abandoned SpinLab test files (#722)"
+      },
+      {
+        "at": "2026-12-20T15:46:59+08:00",
+        "text": "Add safe test artifact cleanup script, producer markers, and post-run hook (#722)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "chore/722-test-artifact-cleanup",
         "timestamp": "2026-12-20T15:37:04+08:00",
         "message": "Add safe test artifact cleanup script, producer markers, and post-run hook (#722)"
+      },
+      {
+        "sha": "d91f40cc80ad23bf01cae1ac478baf8e73668df3",
+        "branch": "chore/722-test-artifact-cleanup",
+        "timestamp": "2026-12-20T15:46:59+08:00",
+        "message": "Bound auto cleanup, enforce 24h grace, and fail closed on ambiguous scans (#722)"
       }
     ],
     "pr": {
