@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T12:30:03.186Z",
+  "updatedAt": "2026-12-20T14:22:38.477Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -8,7 +8,7 @@
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
     "status": "In progress",
-    "current": "Match research_e2e_pages selectors to #725 DOM and raise page check timeout to 45s (#710)",
+    "current": "Fix page-check stalls by failing fast on broken assets and raising test HTTP backlog",
     "next": "",
     "history": [
       {
@@ -38,6 +38,18 @@
       {
         "at": "2026-12-20T20:25:17+08:00",
         "text": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)"
+      },
+      {
+        "at": "2026-12-20T20:38:44+08:00",
+        "text": "Match research_e2e_pages selectors to #725 DOM and raise page check timeout to 45s (#710)"
+      },
+      {
+        "at": "2026-12-20T21:27:27+08:00",
+        "text": "Raise topic publish page-readability check timeout to 45s to match verify helper"
+      },
+      {
+        "at": "2026-12-20T21:53:31+08:00",
+        "text": "Raise Acceptance 2b sync polling wait to 60s to exceed the 45s page check timeout"
       }
     ],
     "commits": [
@@ -88,6 +100,24 @@
         "branch": "publish-page-person-confirms",
         "timestamp": "2026-12-20T20:25:17+08:00",
         "message": "Match research_e2e_pages selectors to #725 DOM and raise page check timeout to 45s (#710)"
+      },
+      {
+        "sha": "17d6286e874eb383f9d4896d2ab26657fc35c937",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T20:38:44+08:00",
+        "message": "Raise topic publish page-readability check timeout to 45s to match verify helper"
+      },
+      {
+        "sha": "2862b47e127a3c6489ad717987daccaf311093cc",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T21:27:27+08:00",
+        "message": "Raise Acceptance 2b sync polling wait to 60s to exceed the 45s page check timeout"
+      },
+      {
+        "sha": "b6e128f1df8801f8b8dd4802cbc4c4ba5adc4114",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T21:53:31+08:00",
+        "message": "Fix page-check stalls by failing fast on broken assets and raising test HTTP backlog"
       }
     ],
     "pr": {
