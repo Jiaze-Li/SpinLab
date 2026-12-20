@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T04:35:02.234Z",
+  "updatedAt": "2026-12-20T05:14:33.746Z",
   "task": {
     "id": "web-news-research-library",
     "branch": "web-news-research-library",
@@ -8,15 +8,26 @@
     "task": "Development branch: web-news-research-library",
     "started": "2026-12-20T12:34:39+08:00",
     "status": "In progress",
-    "current": "Plan: News, Research and Library read the same topic updates (#709)",
+    "current": "News is the home, Research is by question, Library lists a Sample's topics and updates separately",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T13:14:03+08:00",
+        "text": "Plan: News, Research and Library read the same topic updates (#709)"
+      }
+    ],
     "commits": [
       {
         "sha": "6c35dff6260f43a608bb0a5565fb10b0491f63c3",
         "branch": "web-news-research-library",
         "timestamp": "2026-12-20T12:34:39+08:00",
         "message": "Plan: News, Research and Library read the same topic updates (#709)"
+      },
+      {
+        "sha": "2db4e7b45d72397a2fbef73e95e0aa8ce711d0ba",
+        "branch": "web-news-research-library",
+        "timestamp": "2026-12-20T13:14:03+08:00",
+        "message": "News is the home, Research is by question, Library lists a Sample's topics and updates separately"
       }
     ],
     "pr": {
