@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:54:02.778Z",
+  "task": {
+    "id": "fix/715-test-storage-lifecycle",
+    "branch": "fix/715-test-storage-lifecycle",
+    "title": "fix/715-test-storage-lifecycle",
+    "task": "Development branch: fix/715-test-storage-lifecycle",
+    "started": "2026-12-20T15:53:44+08:00",
+    "status": "In progress",
+    "current": "Scope safe cleanup for test storage and lock directories (#715)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5594b444890c6a6378554adf477920990adfc12a",
+        "branch": "fix/715-test-storage-lifecycle",
+        "timestamp": "2026-12-20T15:53:44+08:00",
+        "message": "Scope safe cleanup for test storage and lock directories (#715)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
