@@ -288,6 +288,14 @@ changes. Add any further checks required by behavior, indirect dependencies
 or the task. The list cannot infer every indirect use or verify external
 prerequisites and skipped browser scenarios.
 
+The project exposes `python-suite` and `research-e2e` by ID. Research command,
+publication, page and end-to-end harness changes select the isolated two-device
+flow automatically. A task that needs this flow for other paths can request
+`--require-check research-e2e` at dispatch. Its real browser and hidden app
+process exercise synthetic data and a local site. This does not complete any
+queued native GUI acceptance. The full Python suite uses the active `python3`
+interpreter. Explicitly filtered commands and other environments remain separate.
+
 Choose the local closeout from what the change actually affects, before
 registering acceptance commands (diagnostic runs are not registered). A mixed
 change takes the strictest row. Stricter task or project acceptance still applies.
@@ -317,7 +325,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
   or operation flows), or static Web Library export (including
   `scripts/export_static_library.py` and `scripts/web_library_export/`) must
-  run `pytest scripts/tests` as part of closeout, in addition to the otherwise
+  run `python3 -m pytest scripts/tests` as part of closeout, in addition to the otherwise
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.

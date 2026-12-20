@@ -29,8 +29,13 @@ const requested = [];
 const transferred = new Map();
 let nextId = 1;
 let chromeEnded = null;
-chrome.on('exit', (code, signal) => { chromeEnded = `Chrome exited (code ${code}, signal ${signal})`; });
+chrome.on('exit', (code, signal) => {
+  chromeEnded = `Chrome exited (code ${code}, signal ${signal})`;
+  for (const command of pending.values()) command.fail(new Error(chromeEnded));
+  pending.clear();
+});
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
+  if (chromeEnded) return fail(new Error(`${method}: ${chromeEnded}`));
   const id = nextId++;
   // A command that is never answered (the page or the browser is gone) fails with the reason, never hangs.
   const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in 60 s; ${chromeEnded ?? 'Chrome is still running'}; load average ${loadavg().map((x) => x.toFixed(1)).join('/')}`)); }, 60000);
@@ -242,14 +247,29 @@ try {
     assert.match(await text('#topics-root'), /Sign of the 3ω R_AHE/);
     assert.match(await text('#topics-root'), /Temperature dependence/);
     await shot('09-sample-in-two-topics');
-    await send('Page.navigate', { url: `${base}/index.html?sample=${input.sample1}` }, sessionId);
-    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'the Library opens the linked Sample', 30000);
-    assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), input.sample1, 'the research page opens the right Sample');
-    await until(async () => /Research on /.test(await run(`document.getElementById('metadata-body').innerText`)), 'the Library shows its Research section');
-    assert.ok(await run(`!!document.querySelector('a[href="./topics.html"]')`), 'the Library links to the research pages');
+    const libraryURL = await run(`document.querySelector('#topics-root a[href^="./index.html?sample="]')?.href`);
+    assert.equal(libraryURL, `${base}/index.html?sample=${encodeURIComponent(input.sample1)}`, 'the link targets Sample 1');
+    await send('Page.navigate', { url: libraryURL }, sessionId);
+    const selected = await until(() => run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'the Library opens the linked Sample');
+    assert.equal(selected, input.sample1, 'the research page opens the right Sample');
+    const links = await until(() => run(`(() => {
+      const section = document.querySelector('#metadata-body [data-research-for]');
+      if (!section?.querySelector('[data-research-topics]')) return null;
+      return { sample: section.dataset.researchFor,
+        topics: [...section.querySelectorAll('[data-research-topics] a')].map(a => a.href),
+        updates: [...section.querySelectorAll('[data-research-updates] a')].map(a => a.href) };
+    })()`), 'the Library shows research for the selected Sample');
+    assert.equal(links.sample, input.sample1);
+    assert.ok(await run(`!!document.querySelector('a[href="./topics.html"]')`), 'the Library links to News');
+    const topicURL = `${base}/topics.html?topic=${T1}`;
+    assert.deepEqual(links.topics.sort(), [topicURL, `${base}/topics.html?topic=${input.topic2}`].sort());
+    assert.ok(links.updates.includes(`${topicURL}&update=${input.week1}`), 'the original update is linked');
     assert.ok((await run(`document.querySelectorAll('.sample-row').length`)) >= 20, 'the Library lists the Samples');
     await shot('10-library-sample');
-
+    await send('Page.navigate', { url: links.topics.find(url => url === topicURL) }, sessionId);
+    await until(() => run(`document.getElementById('topics-root')?.dataset.state === 'ready' && !!document.querySelector('#now-h')`), 'back to the topic from the Library');
+    assert.match(await text('#topics-root'), /Sample 15 disagrees with the rest/);
+    await shot('10b-back-to-topic');
     // 9. a judgement-only update reads well
     await open(`?topic=${T1}&update=${input.week4}`, 'update-judgement-only');
     assert.match(await text('#topics-root'), /no figures/i);
