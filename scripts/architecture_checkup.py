@@ -92,12 +92,6 @@ LEGACY_REPORT_RE = re.compile(rf"^#{{1,6}}[ \t]+[^\n]*{TITLE}", re.M)
 STALE_DAYS = 14
 ROADMAP_ISSUE = 323
 PLANNED_RE = re.compile(r"Planned #(\d+)")
-# Pilot (issue #636): batches PILOT_FIRST_BATCH..PILOT_LAST_BATCH carry extra steps in the
-# issue body; later batches do not. AGENTS.md names the pilot with PILOT_MARKER, and
-# the last pilot batch's report asks for that mention to be deleted (nothing fails if it stays).
-PILOT_FIRST_BATCH = 3
-PILOT_LAST_BATCH = 4
-PILOT_MARKER = "checkup-pilot"
 
 
 class LedgerError(RuntimeError):
@@ -435,23 +429,6 @@ def stale_section(candidates: list[dict] | None) -> str:
 """
 
 
-def pilot_section(k: int) -> str:
-    """Extra steps of the pilot for batch ``k``; empty (self-removing) outside the pilot batches."""
-    if not PILOT_FIRST_BATCH <= k <= PILOT_LAST_BATCH:
-        return ""
-    verdict = (f"\n- 这是试点最后一批：报告必须对本试点给出「保留 / 收缩 / 撤销」及理由。试点说明在第 {PILOT_LAST_BATCH} 批之后"
-               f"不再出现在体检单里；AGENTS.md 里含 `{PILOT_MARKER}` 的那句须在同一 PR 删除"
-               "（试点结束后这句不再有用，留着也不会让检查失败，但要一并清掉）。" if k == PILOT_LAST_BATCH else "")
-    return f"""
-## 试点步骤（第 {PILOT_FIRST_BATCH}–{PILOT_LAST_BATCH} 批，`{PILOT_MARKER}`）
-
-- 先核对上一次体检报告的承诺和缺失的证据：兑现了没有；没有就补做或开 issue 接手。
-- 再从本批挑研究影响或人的成本最大的一个异常，只用已有记录。评审耗时、排队（如托管 macOS runner 没抢到）、GUI 重试、返工、人工介入分开记，各与同类普通任务比较；不知道的成本留空。「没有新发现」是允许的结论。
-- 严重的研究风险和空转的任务当场处理。
-- 每批最多再做一项经授权、可撤销、有证据的维护改进。{verdict}
-"""
-
-
 def batch_marker(k: int, batch: list[dict]) -> str:
     return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} -->"
 
@@ -478,13 +455,14 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 | 指标 | 数值 |
 |---|---|
 {table}
-{stale_section(stale)}{delivery}{pilot_section(k)}
+{stale_section(stale)}{delivery}
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
 - 对照 `docs/DOCS_MAP.md` 看文档：标为 Checkup 或没有对应代码的文档逐份核对是否还和代码、做法一致；不再起作用的文档提议删除或改角色；「Undescribed code」里每一行的理由是否还成立。
 - 与上次体检的数字对比，说明变好还是变坏、原因是什么。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
+- 在同一份报告中写一小段「Trust 审查」。从本批变更或历史失败中找仍靠 AI 自觉或人工留意的重要风险，即使尚未出错也可提出。用证据说明现有保障、能否从设计上消除或用自动检查发现、收益是否值得成本。用历史反例或同类任务复核上轮改进，记录效果，证据不足写「待验证」。允许无新发现，不要求每批改动。
 - 不再起作用的规矩提议删除。
 - 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
 - 报告作为本 issue 的评论，第一行写 `{REPORT_MARKER}`（`--status` 只认带这一行的评论为报告；没有它，本单关闭后本批记为失败），写完关闭本 issue。
