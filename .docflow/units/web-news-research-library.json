@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T05:14:33.746Z",
+  "updatedAt": "2026-12-20T05:40:12.017Z",
   "task": {
     "id": "web-news-research-library",
     "branch": "web-news-research-library",
@@ -8,12 +8,16 @@
     "task": "Development branch: web-news-research-library",
     "started": "2026-12-20T12:34:39+08:00",
     "status": "In progress",
-    "current": "News is the home, Research is by question, Library lists a Sample's topics and updates separately",
+    "current": "Capture the Sample comparison, name Library Samples in the test, open comparison links at figures",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T13:14:03+08:00",
         "text": "Plan: News, Research and Library read the same topic updates (#709)"
+      },
+      {
+        "at": "2026-12-20T13:25:04+08:00",
+        "text": "News is the home, Research is by question, Library lists a Sample's topics and updates separately"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "web-news-research-library",
         "timestamp": "2026-12-20T13:14:03+08:00",
         "message": "News is the home, Research is by question, Library lists a Sample's topics and updates separately"
+      },
+      {
+        "sha": "226de562f8cc57135e0c5552c7e043c4135400b0",
+        "branch": "web-news-research-library",
+        "timestamp": "2026-12-20T13:25:04+08:00",
+        "message": "Capture the Sample comparison, name Library Samples in the test, open comparison links at figures"
       }
     ],
     "pr": {
