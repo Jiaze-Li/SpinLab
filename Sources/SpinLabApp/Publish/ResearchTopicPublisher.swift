@@ -178,18 +178,17 @@ struct ResearchTopicPublisher {
             )
         }
 
-        var outData = Data()
-        var errData = Data()
-        let readGroup = DispatchGroup()
-        readGroup.enter()
-        DispatchQueue.global(qos: .utility).async {
-            outData = out.fileHandleForReading.readDataToEndOfFile()
-            readGroup.leave()
+        let outBox = PipeDataBox()
+        let errBox = PipeDataBox()
+        let outDone = DispatchSemaphore(value: 0)
+        let errDone = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            outBox.data = out.fileHandleForReading.readDataToEndOfFile()
+            outDone.signal()
         }
-        readGroup.enter()
-        DispatchQueue.global(qos: .utility).async {
-            errData = err.fileHandleForReading.readDataToEndOfFile()
-            readGroup.leave()
+        Thread.detachNewThread {
+            errBox.data = err.fileHandleForReading.readDataToEndOfFile()
+            errDone.signal()
         }
 
         let timedOut = exitSemaphore.wait(timeout: .now() + max(1, processTimeoutSeconds)) == .timedOut
@@ -197,7 +196,10 @@ struct ResearchTopicPublisher {
             process.terminate()
             _ = exitSemaphore.wait(timeout: .now() + 5)
         }
-        readGroup.wait()
+        _ = outDone.wait(timeout: .now() + 10)
+        _ = errDone.wait(timeout: .now() + 10)
+        let outData = outBox.data
+        let errData = errBox.data
 
         let knownPaths = [service.rootURL.path, webRepo.path, scopeStore.workDirectory.path, stage.path]
         let stderrSummary = Self.stderrSummary(from: errData, knownPaths: knownPaths)
@@ -263,4 +265,8 @@ struct ResearchTopicPublisher {
         out = out.replacingOccurrences(of: "/Users/[^/\\s:\"']+", with: "~", options: .regularExpression)
         return out
     }
+}
+
+private final class PipeDataBox: @unchecked Sendable {
+    var data = Data()
 }

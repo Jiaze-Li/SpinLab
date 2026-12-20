@@ -5,7 +5,7 @@ import Testing
 
 /// Covers PR #716 acceptances 1–8 for post-save research topic sync, localOnly isolation,
 /// authorization re-checking, stderr redaction, and all 8 recovery scenarios.
-@Suite("Research topics: post-save sync & recovery")
+@Suite("Research topics: post-save sync & recovery", .serialized)
 struct ResearchTopicSyncTests {
     final class LocalSite {
         let root: URL
