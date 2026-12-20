@@ -43,10 +43,7 @@ enum XYRotationPlotComputation {
 
     /// Title tokens for a hit: its sample, its numeric template values and its test temperature.
     static func titleTokens(hit: WorkflowMeasurementSearchHit, numericDisplay: [String: String]) -> [String: String] {
-        var tokens: [String: String] = ["sample": hit.sampleBatchAndSubstrate]
-        for (key, value) in numericDisplay { tokens[key] = value }
-        if let testTemp = hit.conditions["temperature"], !testTemp.isEmpty { tokens["测试温度"] = testTemp }
-        return tokens
+        WorkbenchTitleResolver.tokens(hit: hit, numericDisplay: numericDisplay)
     }
 
     // MARK: - Plot data
