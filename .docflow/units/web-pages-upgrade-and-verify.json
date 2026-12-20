@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T10:54:03.945Z",
+  "updatedAt": "2026-12-20T11:07:00.007Z",
   "task": {
     "id": "web-pages-upgrade-and-verify",
     "branch": "web-pages-upgrade-and-verify",
     "title": "web-pages-upgrade-and-verify",
     "task": "Development branch: web-pages-upgrade-and-verify",
     "started": "2026-12-20T15:35:46+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep offline Service Worker intact on topic page upgrades and tighten readability checks",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 725,
-      "state": "open",
+      "state": "closed",
       "title": "Publishing a topic brings the pages it needs and checks that they can be read online",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/725",
-      "merged": false,
-      "updatedAt": "2026-12-20T10:53:39Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T11:06:44Z",
+      "closedAt": "2026-12-20T11:06:44Z",
+      "updatedAt": "2026-12-20T11:06:44Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T11:06:44Z",
+    "outcome": "Merged"
   }
 }
