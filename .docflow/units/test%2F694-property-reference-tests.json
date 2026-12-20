@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:11:44.130Z",
+  "updatedAt": "2026-12-20T07:40:16.033Z",
   "task": {
     "id": "test/694-property-reference-tests",
     "branch": "test/694-property-reference-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: test/694-property-reference-tests",
     "started": "2026-12-20T15:10:57+08:00",
     "status": "In progress",
-    "current": "Plan: add reproducible property and reference tests (#694)",
+    "current": "Add seeded property and reference tests for units, 3omega HFE, and data codec (#694)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:38:41+08:00",
+        "text": "Plan: add reproducible property and reference tests (#694)"
+      }
+    ],
     "commits": [
       {
         "sha": "fc6cac55ae31976ef608e36fb4ccab61093ec934",
         "branch": "test/694-property-reference-tests",
         "timestamp": "2026-12-20T15:10:57+08:00",
         "message": "Plan: add reproducible property and reference tests (#694)"
+      },
+      {
+        "sha": "d77e49770986a310151dda10914e3639189a19d9",
+        "branch": "test/694-property-reference-tests",
+        "timestamp": "2026-12-20T15:38:41+08:00",
+        "message": "Add seeded property and reference tests for units, 3omega HFE, and data codec (#694)"
       }
     ],
     "pr": {
