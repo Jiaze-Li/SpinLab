@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:32:30.771Z",
+  "updatedAt": "2026-12-20T03:45:07.292Z",
   "task": {
     "id": "quality/trust-review-checkup-674",
     "branch": "quality/trust-review-checkup-674",
@@ -8,12 +8,16 @@
     "task": "Development branch: quality/trust-review-checkup-674",
     "started": "2026-12-19T21:41:50+08:00",
     "status": "In progress",
-    "current": "Keep Trust review in routine checkups and retire the completed pilot (#707)",
+    "current": "Restore executable bit on the architecture checkup script",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T11:32:12+08:00",
         "text": "Include trust review in routine fixes and architecture checkups"
+      },
+      {
+        "at": "2026-12-20T11:44:52+08:00",
+        "text": "Keep Trust review in routine checkups and retire the completed pilot (#707)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "quality/trust-review-checkup-674",
         "timestamp": "2026-12-20T11:32:12+08:00",
         "message": "Keep Trust review in routine checkups and retire the completed pilot (#707)"
+      },
+      {
+        "sha": "41b5f4601f82124d087c362ad3a25b48de40b265",
+        "branch": "quality/trust-review-checkup-674",
+        "timestamp": "2026-12-20T11:44:52+08:00",
+        "message": "Restore executable bit on the architecture checkup script"
       }
     ],
     "pr": {
