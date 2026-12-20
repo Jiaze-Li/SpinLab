@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:30:13.186Z",
+  "updatedAt": "2026-12-20T07:36:02.084Z",
   "task": {
     "id": "fix/695-ahe-fault-isolation",
     "branch": "fix/695-ahe-fault-isolation",
     "title": "fix/695-ahe-fault-isolation",
     "task": "Development branch: fix/695-ahe-fault-isolation",
     "started": "2026-12-20T15:10:10+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove unused extractAHEMetricsPerSeries and update tests to partial extractor",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 717,
-      "state": "open",
+      "state": "closed",
       "title": "AHE fault isolation: keep plottable curves on metric failure and keep metrics on render failure (#695)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/717",
-      "merged": false,
-      "updatedAt": "2026-12-20T07:29:56Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T07:35:50Z",
+      "closedAt": "2026-12-20T07:35:50Z",
+      "updatedAt": "2026-12-20T07:35:50Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T07:35:50Z",
+    "outcome": "Merged"
   }
 }
