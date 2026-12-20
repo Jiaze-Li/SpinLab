@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:32:37.562Z",
+  "updatedAt": "2026-12-20T03:45:55.556Z",
   "task": {
     "id": "quality/workflow-isolation-reuse-691",
     "branch": "quality/workflow-isolation-reuse-691",
@@ -8,12 +8,16 @@
     "task": "Development branch: quality/workflow-isolation-reuse-691",
     "started": "2026-12-19T22:24:20+08:00",
     "status": "In progress",
-    "current": "Keep isolation and reuse prompts independent of the retired pilot block (#707)",
+    "current": "Restore executable bits on the architecture check and checkup scripts",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T11:32:17+08:00",
         "text": "Check workflow state isolation and surface shared Logic candidates during checkups"
+      },
+      {
+        "at": "2026-12-20T11:45:13+08:00",
+        "text": "Keep isolation and reuse prompts independent of the retired pilot block (#707)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "quality/workflow-isolation-reuse-691",
         "timestamp": "2026-12-20T11:32:17+08:00",
         "message": "Keep isolation and reuse prompts independent of the retired pilot block (#707)"
+      },
+      {
+        "sha": "effe75761eec2f6b4060153ee59c28552ac5eb06",
+        "branch": "quality/workflow-isolation-reuse-691",
+        "timestamp": "2026-12-20T11:45:13+08:00",
+        "message": "Restore executable bits on the architecture check and checkup scripts"
       }
     ],
     "pr": {
