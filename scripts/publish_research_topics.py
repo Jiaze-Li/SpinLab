@@ -540,7 +540,7 @@ def verify_page_readable(
                 "summary": str(update_json.get("summary") or ""),
                 "expectFigures": expect_figures,
                 "keyFigurePaths": key_figure_paths,
-                "timeoutMs": 45000,
+                "timeoutMs": 25000,
             }
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
                 json.dump(spec, tmp)

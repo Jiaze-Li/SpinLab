@@ -61,14 +61,22 @@ struct ResearchTopicSyncTests {
             // Start a local HTTP server on an ephemeral port.
             let portFile = root.appending(path: "port.txt")
             let pyScript = """
-            import functools, http.server, socketserver, sys
-            handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+            import functools, http.server, sys
             class QuietHandler(http.server.SimpleHTTPRequestHandler):
                 def __init__(self, *args, **kwargs):
                     super().__init__(*args, directory=sys.argv[1], **kwargs)
                 def log_message(self, format, *args):
                     pass
-            with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as httpd:
+            class TestHTTPServer(http.server.ThreadingHTTPServer):
+                # Chrome opens 6+ concurrent connections for CSS/JS/data; Python's default backlog (5) can reset them.
+                request_queue_size = 64
+                daemon_threads = True
+                def handle_error(self, request, client_address):
+                    _, exc, _ = sys.exc_info()
+                    if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+                        return
+                    super().handle_error(request, client_address)
+            with TestHTTPServer(("127.0.0.1", 0), QuietHandler) as httpd:
                 open(sys.argv[2], "w").write(str(httpd.server_address[1]))
                 httpd.serve_forever()
             """
@@ -1115,7 +1123,7 @@ struct ResearchTopicSyncTests {
 
         store.syncResearchTopic(topicID: eligibleTopicID, libraryRoot: s.f.root)
         let syncStore = InboxAgentCommandLine.syncStore(s.environment())
-        let synced = await MainActorPolling.wait(polls: 1200, interval: .milliseconds(50)) {
+        let synced = await MainActorPolling.wait(polls: 600, interval: .milliseconds(50)) {
             let state = try? syncStore.record(for: eligibleTopicID)?.syncState
             return state == .pageReadable || state == .onlineDataMatches
         }

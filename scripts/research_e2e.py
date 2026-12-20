@@ -76,7 +76,18 @@ class Site:
             def log_message(self, *args: object) -> None:
                 pass
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(folder)))
+        class _HTTPServer(http.server.ThreadingHTTPServer):
+            # Chrome opens 6+ concurrent connections for CSS/JS/data; Python's default backlog (5) can reset them.
+            request_queue_size = 64
+            daemon_threads = True
+
+            def handle_error(self, request: object, client_address: object) -> None:
+                _, exc, _ = sys.exc_info()
+                if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+                    return
+                super().handle_error(request, client_address)
+
+        self.server = _HTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(folder)))
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

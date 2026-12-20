@@ -27,7 +27,7 @@ const title = String(spec.title || '').trim();
 const summary = String(spec.summary || '').trim();
 const expectFigures = Boolean(spec.expectFigures);
 const keyFigurePaths = Array.isArray(spec.keyFigurePaths) ? spec.keyFigurePaths : [];
-const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 45000));
+const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 25000));
 
 function findChrome() {
   const candidates = [
@@ -168,6 +168,7 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
       }
       if (!info || info.__error) continue;
       if (!info.hasRoot && info.readyState === 'complete') break;
+      if (failedAssets.length > 0 && info.readyState === 'complete') break;
       if (info.hasRoot && info.state && info.state !== 'loading') {
         if (!checkImages || info.imgs.every((img) => img.complete)) break;
       }
