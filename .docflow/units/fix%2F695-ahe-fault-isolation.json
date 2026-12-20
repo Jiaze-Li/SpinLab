@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:20:02.448Z",
+  "updatedAt": "2026-12-20T07:30:10.655Z",
   "task": {
     "id": "fix/695-ahe-fault-isolation",
     "branch": "fix/695-ahe-fault-isolation",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/695-ahe-fault-isolation",
     "started": "2026-12-20T15:10:10+08:00",
     "status": "In progress",
-    "current": "Isolate AHE metric and render failures and share one preprocessing pass per run (#695)",
+    "current": "Remove unused extractAHEMetricsPerSeries and update tests to partial extractor",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T15:19:20+08:00",
         "text": "Plan: AHE fault isolation and single-pass preprocessing (#695)"
+      },
+      {
+        "at": "2026-12-20T15:29:19+08:00",
+        "text": "Isolate AHE metric and render failures and share one preprocessing pass per run (#695)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/695-ahe-fault-isolation",
         "timestamp": "2026-12-20T15:19:20+08:00",
         "message": "Isolate AHE metric and render failures and share one preprocessing pass per run (#695)"
+      },
+      {
+        "sha": "af102c8e27b6b5a6e933379f51cb0b17080304f7",
+        "branch": "fix/695-ahe-fault-isolation",
+        "timestamp": "2026-12-20T15:29:19+08:00",
+        "message": "Remove unused extractAHEMetricsPerSeries and update tests to partial extractor"
       }
     ],
     "pr": {
