@@ -14,9 +14,10 @@ struct V5114AHEMetricSourceTests {
             y: [-0.5, 0.0, 0.5],
             sampleID: "MetaY"
         )
-        let result = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [series]).get()
-        #expect(result["MetaY"] != nil, "metric must be keyed by sampleID 'MetaY'")
-        #expect(result["LabelX"] == nil, "metric must NOT be keyed by parsed label 'LabelX'")
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [series])
+        #expect(result.failedLabels.isEmpty)
+        #expect(result.metrics["MetaY"] != nil, "metric must be keyed by sampleID 'MetaY'")
+        #expect(result.metrics["LabelX"] == nil, "metric must NOT be keyed by parsed label 'LabelX'")
     }
 
     // INV-4b: series without sampleID produces extraction failure
@@ -28,11 +29,8 @@ struct V5114AHEMetricSourceTests {
             y: [1.0]
             // sampleID not set → nil
         )
-        let result = ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [series])
-        if case .failure(.unparseableLabels(let labels)) = result {
-            #expect(labels.contains("SomeLabel"))
-        } else {
-            Issue.record("Expected unparseableLabels failure for series without sampleID")
-        }
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [series])
+        #expect(result.metrics.isEmpty)
+        #expect(result.failedLabels.contains("SomeLabel"))
     }
 }

@@ -54,7 +54,7 @@ struct Task12AHEStoreCandidateTests {
 
     private func independentMetrics(_ store: AHEWorkspaceStore, key: String) throws -> AHEExtractedMetric {
         let corrected = AHEBackgroundCorrectionUseCase().correctedSeries(try #require(store.ingestionResult).series)
-        return try #require(try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: corrected).get()[key])
+        return try #require(ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: corrected).metrics[key])
     }
 
     @Test("a real Analyze run offers Hc and R_AHE equal to the unchanged extractor output, with source and conditions")

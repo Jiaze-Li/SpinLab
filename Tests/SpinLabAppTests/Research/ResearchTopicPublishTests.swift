@@ -40,8 +40,16 @@ struct ResearchTopicPublishTests {
             try FileManager.default.createDirectory(at: identity.deletingLastPathComponent(), withIntermediateDirectories: true)
             let id = "lib-\(UUID().uuidString.lowercased())"
             try JSONEncoder().encode(LibraryIdentityRecord(schemaVersion: 1, libraryId: id, createdAt: "2026-01-01T00:00:00Z")).write(to: identity)
-            return World(f: f, root: root, remote: remote, web: web, publishDirectory: root.appending(path: "publish"), settings: settings,
-                         topicID: try #require(saved.topicID), updateID: try #require(saved.updateID))
+            let publishDirectory = root.appending(path: "publish")
+            let topicID = try #require(saved.topicID)
+            let updateID = try #require(saved.updateID)
+            try ResearchTopicSyncStore(directory: publishDirectory).update(topicID: topicID, libraryID: id, initialUpdateID: updateID) { rec in
+                rec.eligibleUpdateIDs = [updateID]
+                rec.syncState = .syncPending
+                rec.pendingUpdateID = updateID
+            }
+            return World(f: f, root: root, remote: remote, web: web, publishDirectory: publishDirectory, settings: settings,
+                         topicID: topicID, updateID: updateID)
         }
 
         func cleanup() { f.cleanup(); try? FileManager.default.removeItem(at: root) }
