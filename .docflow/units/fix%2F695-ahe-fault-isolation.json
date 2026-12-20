@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:10:29.742Z",
+  "task": {
+    "id": "fix/695-ahe-fault-isolation",
+    "branch": "fix/695-ahe-fault-isolation",
+    "title": "fix/695-ahe-fault-isolation",
+    "task": "Development branch: fix/695-ahe-fault-isolation",
+    "started": "2026-12-20T15:10:10+08:00",
+    "status": "In progress",
+    "current": "Plan: AHE fault isolation and single-pass preprocessing (#695)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "bb45af8249c85300c02ea7162a876aeedccfc594",
+        "branch": "fix/695-ahe-fault-isolation",
+        "timestamp": "2026-12-20T15:10:10+08:00",
+        "message": "Plan: AHE fault isolation and single-pass preprocessing (#695)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
