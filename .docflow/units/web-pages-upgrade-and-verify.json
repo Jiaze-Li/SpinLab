@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:24:33.486Z",
+  "updatedAt": "2026-12-20T10:53:51.513Z",
   "task": {
     "id": "web-pages-upgrade-and-verify",
     "branch": "web-pages-upgrade-and-verify",
@@ -8,12 +8,16 @@
     "task": "Development branch: web-pages-upgrade-and-verify",
     "started": "2026-12-20T15:35:46+08:00",
     "status": "In progress",
-    "current": "Upgrade missing research web pages alone and verify rendered readability online",
+    "current": "Keep offline Service Worker intact on topic page upgrades and tighten readability checks",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T15:59:56+08:00",
         "text": "Plan: bring the web pages a topic needs and check that they can be read online (#711)"
+      },
+      {
+        "at": "2026-12-20T18:37:25+08:00",
+        "text": "Upgrade missing research web pages alone and verify rendered readability online"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "web-pages-upgrade-and-verify",
         "timestamp": "2026-12-20T15:59:56+08:00",
         "message": "Upgrade missing research web pages alone and verify rendered readability online"
+      },
+      {
+        "sha": "d0e1b5be7e71dc07e3cf52b998d3f542b1703e47",
+        "branch": "web-pages-upgrade-and-verify",
+        "timestamp": "2026-12-20T18:37:25+08:00",
+        "message": "Keep offline Service Worker intact on topic page upgrades and tighten readability checks"
       }
     ],
     "pr": {
