@@ -69,8 +69,9 @@ replaces the local full run, and its result is not merge evidence.
 - **Explicit bypass**: set `SPINLAB_SKIP_MACHINE_GUARD=1` (e.g., CI or explicit override) to skip
   the lock and Game Mode wait while still printing start/end machine context.
 - **Post-run artifact cleanup**: after releasing `full-test-run.lock`, the guard runs
-  `scripts/cleanup_test_artifacts.py clean --quiet-if-empty` (bounded to 15 s, nonblocking,
-  skip with `SPINLAB_SKIP_AUTO_CLEANUP=1`).
+  `scripts/cleanup_test_artifacts.py clean --marked-only --min-age-hours 24 --max-remove 20 --quiet-if-empty`
+  (bounded to 15 s, nonblocking, marked abandoned runs older than 24 h only, capped at 20 removals
+  per run; skip with `SPINLAB_SKIP_AUTO_CLEANUP=1`).
 
 ### Reclaiming Abandoned Test Artifacts
 
@@ -79,9 +80,10 @@ without disturbing live runs, shared build caches, queue evidence, or unknown pa
 
 - `python3 scripts/cleanup_test_artifacts.py status` — read-only inventory (counts and logical sizes).
 - `python3 scripts/cleanup_test_artifacts.py dry-run` — read-only plan showing what `clean` would remove.
-- `python3 scripts/cleanup_test_artifacts.py clean` — acquires a nonblocking lock, re-validates
-  ownership and inode identity right before each delete, reports removed counts/bytes, skipped
-  reasons, partial failures (non-zero exit), and remaining eligible items.
+- `python3 scripts/cleanup_test_artifacts.py clean` — acquires a nonblocking lock, enforces a 24 h
+  grace period (default `--min-age-hours 24`), re-validates ownership, liveness, grace period, and
+  inode identity right before each delete, reports removed counts/bytes, skipped reasons, scan
+  errors, partial failures (non-zero exit), and remaining eligible items.
 
 Scope is strictly limited to:
 - `$TMPDIR/spinlab-test-logs-*` (`scripts/run_tests_in_parallel.py` logs; removed automatically on passing runs unless `SPINLAB_KEEP_TEST_LOGS=1`)
@@ -89,11 +91,18 @@ Scope is strictly limited to:
 - `$TMPDIR/spinlab-test-watchdog/run-*` (`scripts/swift_test_watchdog.py` diagnostics)
 - `~/Library/Caches/spinlab-gui-work/*` directories carrying `.spinlab-gui-work-root`
 
-Always preserved: active/locked items (live PID, held `flock`, held machine lock, GUI lock, or
-active/unreadable GUI queue state), symlinks (top-level or nested), unmarked GUI work directories,
-arbitrary `spinlab-*` temp directories, `~/Library/Caches/spinlab-gui-queue`, coordination locks,
-and shared build caches. Reported `logical_bytes` reflect file sizes only and must not be used to
-infer reclaimed disk free space.
+Always preserved: active/locked items (live PID, live recorded process group `pgid` protecting
+orphaned children after parent exit, held `flock`, held machine lock, GUI lock, or
+active/unreadable GUI queue state), artifacts modified within the 24 h grace period (including any
+descendant file), incomplete/unreadable scans, ambiguous or unreadable lock files, corrupt/invalid
+markers, legacy entries containing any unknown/sentinel files, symlinks (top-level or nested),
+unmarked GUI work directories, arbitrary `spinlab-*` temp directories,
+`$TMPDIR/SpinLab*` uppercase test directories (no ownership marker or safe legacy proof),
+`~/Library/Application Support/com.spinlab.tests.<pid>` (owned by Swift `TestStorageLifecycle`,
+reported read-only; older dead-PID entries containing `locks/` or `library_settings.json.backup`
+are not yet in `TestStorageLifecycle`'s allowlist), `~/Library/Caches/spinlab-gui-queue`,
+coordination locks, and shared build caches. Reported `logical_bytes` reflect file sizes only and
+must not be used to infer reclaimed disk free space.
 
 ## Failure Classification Before Editing
 
