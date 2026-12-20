@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T05:25:21.457Z",
+  "updatedAt": "2026-12-20T06:06:05.793Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
@@ -8,15 +8,36 @@
     "task": "Development branch: research-sync-after-save",
     "started": "2026-12-20T13:25:02+08:00",
     "status": "In progress",
-    "current": "Plan: sync a saved research update by itself inside the authorized scope (#710)",
+    "current": "Avoid libdispatch thread-pool starvation in ResearchTopicPublisher pipe readers",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T13:53:48+08:00",
+        "text": "Plan: sync a saved research update by itself inside the authorized scope (#710)"
+      },
+      {
+        "at": "2026-12-20T14:00:42+08:00",
+        "text": "Sync saved research updates automatically inside authorized scope with recovery and #597 fix"
+      }
+    ],
     "commits": [
       {
         "sha": "d2cd1c6b0c28380cfd893b050fb786a3113783a2",
         "branch": "research-sync-after-save",
         "timestamp": "2026-12-20T13:25:02+08:00",
         "message": "Plan: sync a saved research update by itself inside the authorized scope (#710)"
+      },
+      {
+        "sha": "87af3049289918b244a82339db69f3b36ada4729",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T13:53:48+08:00",
+        "message": "Sync saved research updates automatically inside authorized scope with recovery and #597 fix"
+      },
+      {
+        "sha": "50fd1ea738112ccc7725a3f0bb80e647d4bc2ca3",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T14:00:42+08:00",
+        "message": "Avoid libdispatch thread-pool starvation in ResearchTopicPublisher pipe readers"
       }
     ],
     "pr": {
