@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T15:58:21.227Z",
+  "updatedAt": "2026-12-20T16:03:04.456Z",
   "task": {
     "id": "research-checks",
     "branch": "research-checks",
     "title": "research-checks",
     "task": "Development branch: research-checks",
     "started": "2026-12-20T23:04:47+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Verify Research links in both directions and run each required project check once",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 735,
-      "state": "open",
+      "state": "closed",
       "title": "Verify Research navigation and run required checks once",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/735",
-      "merged": false,
-      "updatedAt": "2026-12-20T15:57:54Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T16:02:27Z",
+      "closedAt": "2026-12-20T16:02:27Z",
+      "updatedAt": "2026-12-20T16:02:28Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T16:02:27Z",
+    "outcome": "Merged"
   }
 }
