@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:35:58.842Z",
+  "updatedAt": "2026-12-20T07:53:45.288Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -8,15 +8,26 @@
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
     "status": "In progress",
-    "current": "Plan: one Publish page, where only a person gives the authorization (#710)",
+    "current": "Unify Publish page for Library and Research with person-only authorization (#710)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:49:33+08:00",
+        "text": "Plan: one Publish page, where only a person gives the authorization (#710)"
+      }
+    ],
     "commits": [
       {
         "sha": "9364187a24e3d0be443030edbca195b11223aea6",
         "branch": "publish-page-person-confirms",
         "timestamp": "2026-12-20T15:35:38+08:00",
         "message": "Plan: one Publish page, where only a person gives the authorization (#710)"
+      },
+      {
+        "sha": "b53f360e20d49d3aefc8e8fe73d0d6772cac4e0f",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T15:49:33+08:00",
+        "message": "Unify Publish page for Library and Research with person-only authorization (#710)"
       }
     ],
     "pr": {
