@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T06:23:44.684Z",
+  "updatedAt": "2026-12-20T06:30:24.662Z",
   "task": {
     "id": "web-news-research-library",
     "branch": "web-news-research-library",
     "title": "web-news-research-library",
     "task": "Development branch: web-news-research-library",
     "started": "2026-12-20T12:34:39+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Use one judgement rule on Research list and topic page, and clear fixed nav when scrolling",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 712,
-      "state": "open",
+      "state": "closed",
       "title": "News, Research and Library read the same topic updates on phone and desktop",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/712",
-      "merged": false,
-      "updatedAt": "2026-12-20T06:23:30Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T06:30:12Z",
+      "closedAt": "2026-12-20T06:30:12Z",
+      "updatedAt": "2026-12-20T06:30:12Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T06:30:12Z",
+    "outcome": "Merged"
   }
 }
