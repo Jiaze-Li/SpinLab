@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T05:04:10.016Z",
+  "updatedAt": "2026-12-20T05:18:51.316Z",
   "task": {
     "id": "research-write-rules-figure-origin",
     "branch": "research-write-rules-figure-origin",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-write-rules-figure-origin",
     "started": "2026-12-20T12:34:44+08:00",
     "status": "In progress",
-    "current": "Report an unreadable figure seal key or stored figure file instead of dropping the error",
+    "current": "Refuse to publish a stored figure without an origin; test clean-up removes the seal key",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-20T13:03:48+08:00",
         "text": "Fix the Docs Map row for the science operations guide"
+      },
+      {
+        "at": "2026-12-20T13:15:37+08:00",
+        "text": "Report an unreadable figure seal key or stored figure file instead of dropping the error"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "research-write-rules-figure-origin",
         "timestamp": "2026-12-20T13:03:48+08:00",
         "message": "Report an unreadable figure seal key or stored figure file instead of dropping the error"
+      },
+      {
+        "sha": "ee30b82f54e6782ef637e453dfc86fb00db54e00",
+        "branch": "research-write-rules-figure-origin",
+        "timestamp": "2026-12-20T13:15:37+08:00",
+        "message": "Refuse to publish a stored figure without an origin; test clean-up removes the seal key"
       }
     ],
     "pr": {
