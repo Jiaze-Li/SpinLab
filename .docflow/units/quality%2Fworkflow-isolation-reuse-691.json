@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:45:58.738Z",
+  "updatedAt": "2026-12-20T03:58:29.750Z",
   "task": {
     "id": "quality/workflow-isolation-reuse-691",
     "branch": "quality/workflow-isolation-reuse-691",
     "title": "quality/workflow-isolation-reuse-691",
     "task": "Development branch: quality/workflow-isolation-reuse-691",
     "started": "2026-12-19T22:24:20+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Restore executable bits on the architecture check and checkup scripts",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 698,
-      "state": "open",
+      "state": "closed",
       "title": "先建工作流隔离与复用机制：拦截页面状态依赖，体检列出重复逻辑",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/698",
-      "merged": false,
-      "updatedAt": "2026-12-20T03:45:42Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T03:58:15Z",
+      "closedAt": "2026-12-20T03:58:15Z",
+      "updatedAt": "2026-12-20T03:58:15Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T03:58:15Z",
+    "outcome": "Merged"
   }
 }
