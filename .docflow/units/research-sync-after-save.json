@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T06:06:05.793Z",
+  "updatedAt": "2026-12-20T06:06:09.245Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
@@ -46,7 +46,7 @@
       "title": "A saved research update syncs by itself inside the authorized scope, and recovers",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/716",
       "merged": false,
-      "updatedAt": "2026-12-20T05:25:06Z"
+      "updatedAt": "2026-12-20T06:05:54Z"
     },
     "completed": null,
     "outcome": null
