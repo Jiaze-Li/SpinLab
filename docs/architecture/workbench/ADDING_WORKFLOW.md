@@ -11,6 +11,21 @@ New analysis features go to the agent command line, not the Workbench
 ([specs/02_STRUCTURE.md](../../../specs/02_STRUCTURE.md) §6). Use this guide to keep an
 existing workflow working, or when Jack asks for a Workbench workflow.
 
+## Prove independent outputs on the changed path
+
+Use [the measurement contract](../../../specs/02_STRUCTURE.md#independent-outputs-and-reuse)
+for the CLI as well as the page. Start with the existing computation entry points and their
+tests. Identify the required inputs of each output and the existing functions that provide
+them. When a similar function cannot be reused, explain the scientific difference in the PR.
+
+Use the real caller with a controlled failure at a dependency. For example, fail metric
+extraction after a valid curve has been prepared. Check the curve remains available, the
+dependent output is unavailable with a reason, and the run finishes. Reverse the failure
+where appropriate. Compare the healthy run with the existing reference. For asynchronous
+changes, complete an old run last and check it cannot replace the new results. For shared
+work, count calls with unchanged inputs and after an input change. A display edit should
+only redraw. Exercise the applicable cases in the existing test suite.
+
 ## Model
 
 A workflow is a new Workflow Assembly wired into a fixed set of registration surfaces.

@@ -3,6 +3,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -702,6 +703,29 @@ class ReviewAfterMergesTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_logic_review_distinguishes_shared_code_from_same_workflow_and_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIn("未验证", checkup.logic_review(root))
+
+            def add(path):
+                file = root / checkup.copies.WORKFLOWS / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("func fit() { model.run() }", encoding="utf-8")
+
+            add("IV/Logic/Sub/First.swift")
+            add("IV/Logic/Second.swift")
+            add("RT/State/Store.swift")
+            self.assertIn("未发现", checkup.logic_review(root))
+            add("RT/Logic/Other.swift")
+            report = checkup.logic_review(root)
+            self.assertIn("共 1 组", report)
+            self.assertIn("Other.swift:1", report)
+            self.assertNotIn("Store.swift", report)
+            self.assertEqual(checkup.copies.duplicates(checkup.copies.scan(root)), {})
+        with mock.patch.object(checkup.copies, "scan", side_effect=OSError):
+            self.assertIn("未验证", checkup.logic_review(root))
+
     def test_numbers_come_from_the_real_repository(self):
         numbers = checkup.baseline_numbers(SCRIPT.parents[1])
         self.assertGreater(numbers["Swift 文件数"], 0)
@@ -714,7 +738,9 @@ class ReportTests(unittest.TestCase):
 
     def test_body_names_the_batch_and_the_previous_checkup(self):
         batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(47)))
-        body = checkup.issue_body({"Swift 文件数": 3}, 2, batches, remainder, {"number": 400})
+        body = checkup.issue_body({"Swift 文件数": 3}, 2, batches, remainder, {"number": 400}, logic="example.swift:5")
+        self.assertIn("故障隔离与复用", body)
+        self.assertIn("example.swift:5", body)
         self.assertTrue(body.startswith("<!-- checkup-batch: 2 first=#1016 last=#1030 -->\n"))
         self.assertIn("#400（第 1 批）", body)
         self.assertIn("积压 1 个完整批次、余 2 个 PR", body)
