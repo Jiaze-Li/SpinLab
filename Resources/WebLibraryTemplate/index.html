@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>SpinLab Library</title>
+    <script>if (!location.search && !location.hash && !/index\.html$/.test(location.pathname)) location.replace("./topics.html");</script>
     <link rel="stylesheet" href="./styles.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./compare.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./compare-overview.css?v=__ASSET_VERSION__" />
@@ -15,7 +16,8 @@
         <h1>SpinLab Library</h1>
         <div class="topbar-right">
           <a class="report-toggle new-sample-link" href="./new-sample.html">New sample</a>
-          <a class="report-toggle new-sample-link" href="./topics.html">Research</a>
+          <a class="report-toggle new-sample-link" href="./topics.html">News</a>
+          <a class="report-toggle new-sample-link" href="./topics.html?view=research">Research</a>
           <div id="status" class="status"></div>
           <div id="global-counts" class="global-counts"></div>
           <div id="sync-info" class="sync-info" hidden></div>
@@ -88,6 +90,8 @@
       <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next image">›</button>
     </div>
 
+    <script src="./topics-core.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./site-nav.js?v=__ASSET_VERSION__" defer></script>
     <script src="./op-crypto.js?v=__ASSET_VERSION__" defer></script>
     <script src="./mobile-store.js?v=__ASSET_VERSION__" defer></script>
     <script src="./app-search.js?v=__ASSET_VERSION__" defer></script>

@@ -39,7 +39,8 @@ const pending = new Map();
 let nextId = 1;
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   const id = nextId++;
-  pending.set(id, { done, fail });
+  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, method === 'Runtime.evaluate' ? 5000 : 20000);
+  pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
 
@@ -47,7 +48,8 @@ async function until(fn, what, ms = 8000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
-    last = await fn();
+    // A page that is navigating does not answer Runtime.evaluate: that is "not yet", not a failure.
+    try { last = await fn(); } catch (error) { if (!/not answered in time/.test(String(error))) throw error; last = false; }
     if (last) return last;
     await sleep(60);
   }
@@ -71,14 +73,21 @@ try {
     if (msg.error) waiting.fail(new Error(msg.error.message)); else waiting.done(msg.result);
   };
 
-  for (const [sizeName, size] of Object.entries(SIZES)) {
+  for (const [sizeName, size] of Object.entries(SIZES).filter(([name]) => !process.env.RESEARCH_SIZE || name === process.env.RESEARCH_SIZE)) {
+    await send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'all' }).catch(() => {});
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     await send('Network.enable', {}, sessionId);
     await send('Network.setBypassServiceWorker', { bypass: true }, sessionId);
     await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.mobile }, sessionId);
     const run = async (expression) => {
-      const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      let out;
+      for (let attempt = 0; ; attempt += 1) {
+        try { out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); break; } catch (error) {
+          if (attempt >= 3 || !/not answered in time/.test(String(error))) throw new Error(`${error.message}: ${expression.slice(0, 120)}`);
+          await sleep(500); // the page was navigating
+        }
+      }
       if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
       return out.result.value;
     };
@@ -114,7 +123,7 @@ try {
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
-    const recent = await run(`({ cards: document.querySelectorAll('.rs-cards')[0].children.length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
+    const recent = await run(`({ cards: document.querySelectorAll('.rs-news-list > li').length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
     assert.equal(recent.cards, 5, "five updates across two topics");
     assert.ok(recent.badge);
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
@@ -124,11 +133,11 @@ try {
     // 2. topic home: the answer comes first, the figures last
     await open(`?topic=${A}`);
     const home = await run(`({ h2: [...document.querySelectorAll('h2')].map((h) => h.innerText),
-      first: document.querySelector('.rs-synth h3').innerText, badge: document.querySelector('.rs-draftline').innerText,
+      first: document.querySelector('#now-h').innerText, badge: document.querySelector('.rs-draftline').innerText,
       figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
       answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
-    assert.deepEqual(home.h2, ['Where this stands', 'What the latest update changed', 'Updates', 'All figures']);
-    assert.equal(home.first, 'What is known');
+    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Counter-evidence', 'Next steps', 'History', 'All figures']);
+    assert.equal(home.first, 'Current judgement');
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop);
     assert.ok(home.figuresInPage >= 1, 'the figure viewer shows a figure');
@@ -214,7 +223,7 @@ try {
     await open(`?topic=${A}&update=upd_a2_next_ten`);
     const upd = await run(`({ claims: document.querySelectorAll('.rs-claim').length, against: [...document.querySelectorAll('.rs-against')].map((x) => x.innerText),
       note: document.querySelector('.rs-note-warn')?.innerText ?? '', ownFigs: document.querySelectorAll('#rs-figures [data-fig]').length,
-      libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./?sample="]')].length })`);
+      libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./index.html?sample="]')].length })`);
     assert.equal(upd.claims, 4);
     assert.ok(upd.against.some((a) => /Overturns/.test(a)), 'the overturned claim is linked');
     assert.match(upd.note, /1 evidence item rests on Datasets that were revised/);
@@ -307,16 +316,17 @@ try {
 
     // 8. Sample view and the way back to the Library
     await open('?sample=PN3-a');
-    const sample = await run(`({ blocks: document.querySelectorAll('.rs-card').length, lib: document.querySelector('a[href^="./?sample="]')?.getAttribute('href') })`);
-    assert.equal(sample.blocks, 2, 'PN3 is in both topics');
-    assert.equal(sample.lib, './?sample=PN3-a');
+    const sample = await run(`({ topics: document.querySelectorAll('[data-section="topics"] .rs-card').length, updates: document.querySelectorAll('[data-section="updates"] .rs-card').length, lib: document.querySelector('a[href^="./index.html?sample="]')?.getAttribute('href') })`);
+    assert.equal(sample.topics, 2, 'PN3 is in both topics');
+    assert.ok(sample.updates >= 3, 'its updates are listed separately from its topics');
+    assert.equal(sample.lib, './index.html?sample=PN3-a');
     await shot('8-sample');
     await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a` }, sessionId);
     await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'Library opens the linked Sample');
     assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), 'PN3-a');
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
-    await until(async () => /Research on PN3-a/.test(await run(`document.getElementById('metadata-body').innerText`)), 'Library shows the Research section');
-    assert.equal(await run(`!!document.querySelector('a[href="./topics.html"]')`), true, 'Library links to the research pages');
+    await until(async () => await run(`!!document.querySelector('[data-research-updates]')`), 'Library shows the Research section');
+    assert.equal(await run(`!!document.querySelector('[data-research-topics] a[href*="topic="]') && !!document.querySelector('[data-research-updates] a[href*="update="]')`), true, 'Library lists the Sample\'s topics and updates separately');
 
     // 8b. The page follows SpinLab's publishes by itself (phone only; one run is enough): a new update appears and a new
     // script reloads the page, and neither costs the reader the selection or the place on the page.
@@ -396,6 +406,128 @@ try {
       assert.match(partial, /Update upd_p2 was not found/);
       assert.match(partial, /Update upd_p1 is not available|not available|damaged/i);
       await shot('9-damaged-topic');
+    }
+
+    // 10. The reading path of #709, clicked through: News -> Research -> comparison -> Library -> back, with old links.
+    {
+      const followed = [];
+      const nav = async (what, url, expect) => {
+        if (process.env.RESEARCH_TRACE) console.error('nav', sizeName, what);
+        await send('Page.navigate', { url: `${base}${url}` }, sessionId);
+        await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`!!document.querySelector('#topics-root:not([data-state="loading"]), #metadata-body, .new-sample-back')`)), `${what} (${url})`);
+        await sleep(300);
+        const ok = await run(expect);
+        followed.push({ size: sizeName, step: what, url, result: ok ? 'ok' : 'FAILED' });
+        assert.ok(ok, `${sizeName}: ${what} (${url})`);
+      };
+      const click = async (what, selector, expect) => {
+        if (process.env.RESEARCH_TRACE) console.error('click', sizeName, what);
+        const from = await run(`location.href`);
+        await run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+        await until(async () => (await run(`location.href`)) !== from || (await run(expect)), `${what}: ${selector}`);
+        await sleep(400);
+        await until(async () => (await run(`document.readyState`)) === 'complete', `${what} loaded`);
+        await until(async () => await run(`document.querySelector('#topics-root')?.dataset.state !== 'loading'`), `${what} drawn`);
+        const ok = await run(expect);
+        followed.push({ size: sizeName, step: what, url: await run(`location.pathname + location.search`), result: ok ? 'ok' : 'FAILED' });
+        assert.ok(ok, `${sizeName}: ${what}`);
+      };
+      await send('Page.navigate', { url: `${base}/` }, sessionId);
+      await until(async () => /topics\.html$/.test(await run(`location.pathname`)), 'the bare address opens News');
+      await sleep(800);
+      await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('topics-root').dataset.state`)) !== 'loading', 'News drawn after the redirect');
+      await run(`localStorage.clear()`);
+      // A. News: default home, newest first, key figure only where there is one, no figure downloaded for the rest.
+      await nav('News is the home', '/topics.html', `document.querySelectorAll('.rs-news-list > li').length === 5 && /Hc unit corrected/.test(document.querySelector('.rs-news-list h3').innerText) && document.querySelector('.site-nav [aria-current="page"]').innerText === 'News'`);
+      const mark = requested.length;
+      await nav('News again (figures requested)', '/topics.html', `true`);
+      const newsPngs = requested.slice(mark).filter((url) => /\.png(\?|$)/.test(url)).length;
+      assert.ok(newsPngs <= 5, `News requests only key figures (${newsPngs})`);
+      const imgs = await run(`document.querySelectorAll('.rs-news-list img').length`);
+      assert.ok(imgs >= 1 && imgs <= 4 && newsPngs <= imgs, `at most one key figure per entry, none for an update without figures (${imgs} images, ${newsPngs} requested)`);
+      assert.equal(await run(`[...document.querySelectorAll('.rs-news-list > li')].filter((li) => !li.querySelector('img')).length >= 1`), true, 'an update without figures still has its entry');
+      assert.equal(await run(`[...document.querySelectorAll('.rs-news-list > li')].every((li) => li.querySelector('h3 a') && li.querySelector('.rs-card-meta a') && li.querySelector('.rs-chip'))`), true, 'title, topic link and kind on every entry');
+      assert.match(await text('.rs-news-list'), /PN3-a|PN1-a/, 'the Samples of the batch are named');
+      assert.match(await text('.rs-news-list'), /Corrects an earlier judgement/, 'a correction points back');
+      const first = await run(`document.querySelector('.rs-news-list > li').getBoundingClientRect().width`);
+      if (sizeName === 'phone') {
+        assert.ok(first > size.width - 40, 'single column on a phone');
+        assert.equal(await run(`Math.round(document.querySelector('.site-nav').getBoundingClientRect().bottom)`), size.height, 'navigation at the bottom of a phone');
+      } else {
+        assert.equal(await run(`Math.round(document.querySelector('.site-nav').getBoundingClientRect().top)`), 0, 'navigation at the top of a wide screen');
+      }
+      await quality('news');
+      await shot('10a-news');
+      // B. Unread view and read state kept in this browser.
+      await click('Unread tab', 'a.rs-tab[data-show="unread"]', `/show=unread/.test(location.search) && document.querySelectorAll('.rs-news-list > li').length === 5`);
+      await click('Open the newest update', '.rs-news-list h3 a', `/update=/.test(location.search) && document.getElementById('topics-root').dataset.state === 'ready'`);
+      await run(`history.back()`);
+      await until(async () => /show=unread/.test(await run(`location.search`)) && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Back keeps the Unread view with the entry now read');
+      followed.push({ size: sizeName, step: 'Back to Unread keeps the view', url: await run(`location.pathname + location.search`), result: 'ok' });
+      await run(`location.reload()`);
+      await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Refresh keeps read state');
+      assert.match(await run(`localStorage.getItem('spinlab.news.read.v1')`), /top_harmonic_ahe\/upd_a3/, 'read state is keyed by topic and update id, so the same update published again is not new');
+      await nav('Unread view', '/topics.html?show=unread', `!!document.querySelector('[data-mark-all]')`);
+      await run(`setTimeout(() => document.querySelector('[data-mark-all]').click(), 0); true`);
+      await until(async () => await run(`!!document.querySelector('[data-empty="unread"]')`), 'Nothing unread after marking all read');
+      // C. Research is by question: News entry -> topic home with the fixed order.
+      await nav('Research list', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2 && document.querySelector('.site-nav [aria-current="page"]').innerText === 'Research' && /Now/.test(document.body.innerText)`);
+      await quality('research list');
+      await shot('10b-research-list');
+      await click('Open a topic', `.rs-cards h3 a[href*="topic=${A}"]`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
+      assert.equal(await run(`!!document.querySelector('.rs-badge')`), true, 'AI draft is always visible');
+      assert.equal(await run(`!!document.querySelector('[data-section="counter"]') && document.querySelector('[data-section="counter"]').innerText.length > 20`), true, 'counter-evidence has its own section');
+      assert.equal(await run(`!!document.querySelector('[data-section="changed"] .rs-against a')`), true, 'the latest change points at the claim it revises');
+      await shot('10c-topic');
+      // The corrected judgement keeps its old text and figures at its own update, marked and linked to the correction.
+      await nav('The corrected update keeps its old text and figures', `/topics.html?topic=${A}&update=upd_a1_first_ten`, `/PN7 does not follow the 0° reference/.test(document.body.innerText) && !!document.querySelector('.rs-revised a[href*="update="]') && document.querySelectorAll('#rs-figures img').length >= 1`);
+      await click('Follow the correction link', '.rs-revised a', `/update=/.test(location.search) && /claim-/.test(location.hash)`);
+      assert.match(await text('#sm-h ~ p'), /not on this site/, 'a Sample the site does not publish says so');
+      // D. Comparison: same substrate only, conditions stated, a missing figure stated, stacked on a phone and side by side on a computer.
+      await nav('Two Samples on the same substrate', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=sample`, `document.querySelector('[data-align]') !== null && document.querySelectorAll('.rs-compare .rs-panel').length === 2`);
+      const options = await run(`[...document.querySelectorAll('[data-cv] option')].map((o) => o.value)`);
+      assert.ok(!options.includes('smp_pn20'), 'a Sample on another substrate is not offered');
+      assert.match(await text('#rs-viewer'), /not offered: different or unrecorded substrate/);
+      assert.equal(await run(`document.querySelector('.rs-align').dataset.align`), 'same');
+      const geometry = await run(`(() => { const [a, b] = [...document.querySelectorAll('.rs-compare .rs-panel')].map((p) => p.getBoundingClientRect()); return { stacked: b.top >= a.bottom - 1, sideBySide: b.left >= a.right - 1 && Math.abs(b.top - a.top) < 4 }; })()`);
+      if (sizeName === 'phone') assert.ok(geometry.stacked && !geometry.sideBySide, 'comparison stacked on a phone'); else assert.ok(geometry.sideBySide, 'comparison side by side on a computer');
+      await shot('10d-compare');
+      await nav('Compare with a Sample that has no comparable figure', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn11&t=30&h=3&d=30deg&v=processed&cmp=sample&cv=smp_pn18`, `/missingReference|No reference|No figure/i.test(document.querySelector('.rs-nofig')?.innerText || '')`);
+      await nav('Compare two temperatures', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=temperature`, `document.querySelector('[data-align]') !== null`);
+      // E. Library: Sample record, its topics and its updates separately, and the way back.
+      await nav('Library keeps the Sample record', '/index.html?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a' && !!document.querySelector('#search') && !!document.querySelector('#chart-only') && !!document.querySelector('a[href="./new-sample.html"]')`);
+      await until(async () => await run(`!!document.querySelector('[data-research-updates] a')`), 'Library research lists');
+      assert.equal(await run(`document.querySelectorAll('[data-research-topics] li').length`), 2, 'both topics');
+      assert.ok((await run(`document.querySelectorAll('[data-research-updates] li').length`)) >= 3, 'its updates, listed separately');
+      await shot('10e-library');
+      await click('Library to an update', '[data-research-updates] a', `/update=/.test(location.search)`);
+      await nav('A Sample that is not published says so', '/topics.html?sample=PN9-a', `document.querySelector('[data-sample-state="unpublished"]') !== null`);
+      await shot('10f-unpublished');
+      // F. Old links keep working.
+      for (const [what, url, expect] of [
+        ['old topic link', `/topics.html?topic=${B}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`],
+        ['old update link', `/topics.html?topic=${A}&update=upd_a2_next_ten#claim-c3`, `document.getElementById('topics-root').dataset.state === 'ready' && /PN7 is not an outlier/.test(document.body.innerText)`],
+        ['old figure link', `/topics.html?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn01&t=30&d=30deg&h=3&v=processed#figures`, `document.querySelectorAll('#rs-viewer img').length === 1`],
+        ['old Sample link', '/topics.html?sample=PN3-a', `document.querySelectorAll('[data-section="topics"] .rs-card').length === 2`],
+        ['old Library Sample link', '/?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a'`],
+        ['old bookmark of the Library home (index.html)', '/index.html', `!!document.querySelector('#sample-list') && !!document.querySelector('.site-nav')`],
+      ]) await nav(what, url, expect);
+      // G. Refresh keeps the place.
+      await nav('Topic page for scrolling', `/topics.html?topic=${A}`, `true`);
+      await run(`window.scrollTo(0, 900)`);
+      await sleep(500);
+      await run(`location.reload()`);
+      await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('topics-root').dataset.state`)) === 'ready', 'refresh');
+      await sleep(600);
+      const kept = await run(`window.scrollY`);
+      assert.ok(Math.abs(kept - 900) < 120, `refresh keeps the place (scrollY ${kept})`);
+      followed.push({ size: sizeName, step: 'Refresh keeps the place', url: `/topics.html?topic=${A}`, result: `ok (scrollY ${kept})` });
+      // H. New sample entry from the navigation.
+      await nav('News to New sample', '/topics.html', `true`);
+      await run(`document.querySelector('.site-nav a[href="./new-sample.html"]').click()`);
+      await until(async () => { try { return /new-sample\.html$/.test(await run(`location.pathname`)); } catch { return false; } }, 'the global New sample entry opens the form', 30000);
+      followed.push({ size: sizeName, step: 'Global New sample entry', url: '/new-sample.html', result: 'ok' });
+      writeFileSync(join(captures, `links-followed-${sizeName}.json`), JSON.stringify(followed, null, 1));
     }
 
     results.push(`${sizeName}: ok`);

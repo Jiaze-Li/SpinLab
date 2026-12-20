@@ -23,7 +23,7 @@ import validate_web_library as validator  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 from test_web_library_publish_guards import _export, _make_library  # noqa: E402
 
-NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js"]
+NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
 
 
 @pytest.fixture(scope="module")
@@ -124,8 +124,10 @@ def test_page_check_rejects_a_stuck_topics_page() -> None:
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
 def test_research_pages_in_real_chrome_at_phone_and_computer_size(site: Path, tmp_path: Path) -> None:
     captures = Path(os.environ.get("SPINLAB_RESEARCH_CAPTURES", tmp_path / "captures"))
-    result = subprocess.run(["node", str(SCRIPTS / "tests" / "research_topics_browser.mjs"), str(site), str(captures)],
-                            capture_output=True, text=True, timeout=300)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "RESEARCH_TOPICS_PASS phone: ok, desktop: ok" in result.stdout
+    # One browser per screen size: a page that is still navigating when the next size starts made the run flaky.
+    for size in ("phone", "desktop"):
+        result = subprocess.run(["node", str(SCRIPTS / "tests" / "research_topics_browser.mjs"), str(site), str(captures)],
+                                capture_output=True, text=True, timeout=400, env={**os.environ, "RESEARCH_SIZE": size})
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert f"RESEARCH_TOPICS_PASS {size}: ok" in result.stdout
     assert json.loads((site / "research" / "index.json").read_text(encoding="utf-8"))["topics"]
