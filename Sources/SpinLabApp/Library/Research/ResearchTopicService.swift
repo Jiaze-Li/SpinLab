@@ -73,9 +73,12 @@ struct ResearchTopicService {
         for update in updates {
             let folder = store.updateURL(topicID: update.topicID, updateID: update.id)
             for figure in update.figures where figure.origin != nil {
-                guard let image = try? Data(contentsOf: folder.appending(path: figure.image)),
-                      let data = try? Data(contentsOf: folder.appending(path: figure.data)) else {
-                    problems.append("Update \(update.id): figure \(figure.id) has a missing file.")
+                let image: Data, data: Data
+                do {
+                    image = try Data(contentsOf: folder.appending(path: figure.image))
+                    data = try Data(contentsOf: folder.appending(path: figure.data))
+                } catch {
+                    problems.append("Update \(update.id): figure \(figure.id) cannot be read (\(error.localizedDescription)).")
                     continue
                 }
                 if let problem = ResearchFigureSeal.problem(for: figure, image: image, data: data, key: key, requireSeal: false) {

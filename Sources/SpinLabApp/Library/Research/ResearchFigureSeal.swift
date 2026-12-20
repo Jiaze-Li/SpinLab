@@ -20,7 +20,11 @@ enum ResearchFigureSeal {
 
     /// The key, created on first use when `create` is set; nil when there is none (and none may be made).
     static func key(at url: URL, create: Bool, fileManager: FileManager = .default) throws -> SymmetricKey? {
-        if let data = try? Data(contentsOf: url), data.count == 32 { return SymmetricKey(data: data) }
+        if fileManager.fileExists(atPath: url.path) {
+            let data = try Data(contentsOf: url)
+            if data.count == 32 { return SymmetricKey(data: data) }
+            throw AppError.validation("The key that marks SpinLab's figures is damaged: \(url.lastPathComponent).")
+        }
         guard create else { return nil }
         let made = SymmetricKey(size: .bits256)
         let data = made.withUnsafeBytes { Data($0) }
