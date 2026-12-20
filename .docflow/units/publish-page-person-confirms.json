@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T14:22:38.477Z",
+  "updatedAt": "2026-12-20T14:30:51.788Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
     "title": "publish-page-person-confirms",
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Fix page-check stalls by failing fast on broken assets and raising test HTTP backlog",
     "next": "",
     "history": [
@@ -122,13 +122,15 @@
     ],
     "pr": {
       "number": 724,
-      "state": "open",
+      "state": "closed",
       "title": "One Publish page for Library and Research, where only a person gives the authorization",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/724",
-      "merged": false,
-      "updatedAt": "2026-12-20T14:22:22Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T14:30:36Z",
+      "closedAt": "2026-12-20T14:30:36Z",
+      "updatedAt": "2026-12-20T14:30:36Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T14:30:36Z",
+    "outcome": "Merged"
   }
 }
