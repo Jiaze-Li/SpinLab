@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:54:02.778Z",
+  "updatedAt": "2026-12-20T07:54:15.206Z",
   "task": {
     "id": "fix/715-test-storage-lifecycle",
     "branch": "fix/715-test-storage-lifecycle",
@@ -19,7 +19,14 @@
         "message": "Scope safe cleanup for test storage and lock directories (#715)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 726,
+      "state": "open",
+      "title": "Reclaim test storage with recognized lock and backup files (#715)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/726",
+      "merged": false,
+      "updatedAt": "2026-12-20T07:53:48Z"
+    },
     "completed": null,
     "outcome": null
   }
