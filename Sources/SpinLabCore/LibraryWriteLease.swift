@@ -219,6 +219,6 @@ package final class LibraryWriteLease: @unchecked Sendable {
     package static func defaultLockDirectory() -> URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
-        return AppInternalPaths.userDataDirectory(in: appSupport).appending(path: "locks", directoryHint: .isDirectory)
+        return AppInternalPaths.userDataDirectory(in: appSupport).appending(path: AppInternalPaths.locksName, directoryHint: .isDirectory)
     }
 }

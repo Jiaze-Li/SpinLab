@@ -362,8 +362,11 @@ loggers resolve to a per-process `Application Support/com.spinlab.tests.<pid>` f
 - At start, a test process removes folders of dead processes that are older than 1 hour (24 hours
   for log-only folders, of which only the newest is kept). A folder is removed only if its name is
   exactly `com.spinlab.tests.<digits>`, it is a real directory owned by the current user, its
-  top-level entries are all known test artifacts, and its pid is not a running test process.
-  Anything else is left in place.
+  entries match known test artifacts, and its pid is absent. Any live process protects its folder.
+- Cleanup holds nonblocking exclusive locks through removal and checks file identity. It leaves
+  links, unknown children, ambiguous owners and busy files alone. A settings backup requires
+  its settings file and recognizable settings JSON. Library lease files must be empty or carry
+  the folder pid and a known holder. Removal never recursively sweeps a directory.
 
 ## Test efficiency
 

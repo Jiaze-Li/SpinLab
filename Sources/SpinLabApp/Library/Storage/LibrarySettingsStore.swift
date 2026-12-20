@@ -15,7 +15,7 @@ final class LibrarySettingsStore {
     convenience init() {
         if let isolation = IsolatedLaunch.active {
             self.init(
-                settingsURL: isolation.configDirectory.appending(path: "library_settings.json"),
+                settingsURL: isolation.configDirectory.appending(path: AppInternalPaths.settingsName),
                 isolation: isolation
             )
             return
@@ -24,7 +24,7 @@ final class LibrarySettingsStore {
             let tempDir = FileManager.default.temporaryDirectory
                 .appending(path: "spinlab-test-settings-\(UUID().uuidString)", directoryHint: .isDirectory)
             self.init(
-                settingsURL: tempDir.appending(path: "library_settings.json"),
+                settingsURL: tempDir.appending(path: AppInternalPaths.settingsName),
                 isolation: nil
             )
             self.ephemeralDirectoryURL = tempDir
@@ -33,7 +33,7 @@ final class LibrarySettingsStore {
         let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
         let spinLabURL = AppInternalPaths.userDataDirectory(in: appSupportURL)
-        let url = spinLabURL.appending(path: "library_settings.json")
+        let url = spinLabURL.appending(path: AppInternalPaths.settingsName)
         self.init(settingsURL: url, isolation: nil)
     }
 
@@ -121,7 +121,7 @@ final class LibrarySettingsStore {
         }
 
         if fileManager.fileExists(atPath: settingsURL.path) {
-            let backupURL = settingsURL.appendingPathExtension("backup")
+            let backupURL = settingsURL.appendingPathExtension(AppInternalPaths.backupExtension)
             do {
                 if fileManager.fileExists(atPath: backupURL.path) {
                     try fileManager.removeItem(at: backupURL)
