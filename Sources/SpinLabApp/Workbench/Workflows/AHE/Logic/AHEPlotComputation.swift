@@ -84,9 +84,14 @@ enum AHEPlotComputation {
         } else {
             let partial = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: correctedSeries)
             metrics = partial.metrics
-            metricFailureReason = partial.failedLabels.isEmpty
-                ? nil
-                : metricErrorDescription(.unparseableLabels(partial.failedLabels))
+            var warnings: [String] = []
+            if !partial.failedLabels.isEmpty {
+                warnings.append(metricErrorDescription(.unparseableLabels(partial.failedLabels)))
+            }
+            if !partial.insufficient.isEmpty {
+                warnings.append("Hc and R_AHE require at least two paired points: \(partial.insufficient.joined(separator: ", "))")
+            }
+            metricFailureReason = warnings.isEmpty ? nil : warnings.joined(separator: ". ")
         }
         var verdicts = BuildAHEResultCandidatesUseCase().execute(
             selections: selections,

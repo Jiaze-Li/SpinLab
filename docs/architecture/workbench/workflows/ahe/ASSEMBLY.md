@@ -38,11 +38,16 @@ restore):
 3. `ExtractAHEMetricsUseCase` per series (keyed by `sampleID`): Hc = mean of |largest positive|
    and |most negative| mid-level crossings (mean |crossing| if only one side; nearest point to
    mid-level if none); R_AHE = half the difference of the median plateaus beyond 80 % of |H|max,
-   else half the y range.
+   else half the y range. A curve with fewer than two paired points remains available
+   for plotting. It produces a warning and contributes no metrics to either save path.
+   A computed zero remains valid.
 4. `BuildAHEResultCandidatesUseCase` offers a sample's Hc / R_AHE for Sample Result assignment
    only when that sample has exactly one curve.
 5. `BuildAHEPlotPayloadUseCase` builds the single-tab payload; the field axis display unit
    follows [PLOT_DISPLAY_SPEC.md](../../PLOT_DISPLAY_SPEC.md).
+
+Cancelling a run advances its render revision and clears both busy flags immediately.
+Late results and errors cannot replace a newer run or a pack loading error.
 
 ## Plot
 

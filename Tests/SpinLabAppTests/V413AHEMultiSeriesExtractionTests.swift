@@ -74,21 +74,23 @@ struct V413AHEMultiSeriesExtractionTests {
     // MARK: - Single-series extraction (baseline parity)
 
     @Test("extractSingleSeriesMetrics returns correct Hc and R_AHE for ideal step")
-    func singleSeriesIdealStep() {
+    func singleSeriesIdealStep() throws {
         let series = makeAHESeries(sampleKey: "SK-A", hMax: 1.0, amplitude: 0.5, yOffset: 10.0)
-        let (hc, rAHE) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series)
+        let (hc, rAHE) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series))
         // Hc should be near 0 for a step function centered at H=0
         #expect(hc < 0.1)
         // R_AHE should be near 0.5 (half the total jump)
         #expect(abs(rAHE - 0.5) < 0.15)
     }
 
-    @Test("extractSingleSeriesMetrics returns (0,0) for single-point series")
+    @Test("extractSingleSeriesMetrics distinguishes insufficient data from genuine zeros")
     func singlePoint() {
         let series = WorkbenchPlotSeries(label: "SK-A | ch1", x: [0.5], y: [1.0])
-        let (hc, rAHE) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series)
-        #expect(hc == 0.0)
-        #expect(rAHE == 0.0)
+        #expect(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series) == nil)
+        let flat = WorkbenchPlotSeries(label: "flat", x: [0, 1], y: [1, 1], sampleID: "flat")
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [flat])
+        #expect(result.metrics["flat"]?.hc == 0)
+        #expect(result.metrics["flat"]?.rAHE == 0)
     }
 
     // MARK: - Multi-series extraction

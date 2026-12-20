@@ -308,10 +308,8 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     func clearPlot() {
-        invalidateResultCandidates()
+        cancelInflightWork()
         resultAssignmentMessage = nil
-        plotTask?.cancel()
-        plotTask = nil
         tabs.clearAll()
         currentRunTrace = nil
         warningLog.clear()
@@ -319,12 +317,10 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         cachedCorrectedSeries = nil
         analysisCapture = nil
         openedFormalPlotTarget = nil
-        isDisplayRendering = false
         persistenceOutcome = nil
         pendingMetricOverride = nil
         pendingRAHEOverride = nil
         lastExtractedMetrics = [:]
-        isPlotRendering = false
         plotMessage = nil
         saveMessage = nil
         cachedInputFiles = []
@@ -595,6 +591,9 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         invalidateResultCandidates()
         plotTask?.cancel()
         plotTask = nil
+        _renderRevision &+= 1
+        isPlotRendering = false
+        isDisplayRendering = false
     }
 
     func restoreFromPack(config: AHEPackConfig, result: AHEPackResult, pack: AnalysisPack,

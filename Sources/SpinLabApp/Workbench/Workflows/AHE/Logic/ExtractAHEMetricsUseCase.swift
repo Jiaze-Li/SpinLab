@@ -6,19 +6,23 @@ struct ExtractAHEMetricsUseCase {
     /// Extracts independent metrics for every parseable series while collecting labels that failed.
     static func extractPartialMetricsPerSeries(
         from series: [WorkbenchPlotSeries]
-    ) -> (metrics: [String: AHEExtractedMetric], failedLabels: [String]) {
+    ) -> (metrics: [String: AHEExtractedMetric], failedLabels: [String], insufficient: [String]) {
         var result: [String: AHEExtractedMetric] = [:]
         var failedLabels: [String] = []
+        var insufficient: [String] = []
         for s in series {
             guard let key = s.sampleID else {
                 failedLabels.append(s.label.isEmpty ? "<empty>" : s.label)
                 continue
             }
             guard result[key] == nil else { continue }
-            let (hc, rAHE) = extractSingleSeriesMetrics(s)
+            guard let (hc, rAHE) = extractSingleSeriesMetrics(s) else {
+                insufficient.append(key)
+                continue
+            }
             result[key] = AHEExtractedMetric(sampleKey: key, hc: hc, rAHE: rAHE)
         }
-        return (result, failedLabels)
+        return (result, failedLabels, insufficient)
     }
 
     static func parseSampleKey(from label: String) -> String? {
@@ -29,8 +33,8 @@ struct ExtractAHEMetricsUseCase {
 
     static func extractSingleSeriesMetrics(
         _ series: WorkbenchPlotSeries
-    ) -> (hc: Double, rAHE: Double) {
-        guard series.x.count > 1 else { return (0.0, 0.0) }
+    ) -> (hc: Double, rAHE: Double)? {
+        guard series.x.count > 1, series.x.count == series.y.count else { return nil }
         let xs = series.x
         let rawYs = series.y
 

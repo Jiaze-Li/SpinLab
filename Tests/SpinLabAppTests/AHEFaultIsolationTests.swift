@@ -225,26 +225,122 @@ struct AHEFaultIsolationTests {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         store.librarySessionProvider = { "session-1" }
         let correctionCalls = CallCounter()
+        let first = DispatchSemaphore(value: 0)
+        let second = DispatchSemaphore(value: 0)
         store.backgroundCorrector = { series in
-            if correctionCalls.increment() == 1 {
-                Thread.sleep(forTimeInterval: 0.25)
-            }
+            let gate = correctionCalls.increment() == 1 ? first : second
+            _ = gate.wait(timeout: .now() + 10)
             return AHEBackgroundCorrectionUseCase().correctedSeries(series)
         }
 
         store.cachedSearchResults = [hitA, hitB]
         store.runAnalysis(selectedHitsSnapshot: snapshot([hitA]))
-        // Wait briefly so run A is already inside background correction, then supersede with run B.
-        try await Task.sleep(nanoseconds: 50_000_000)
+        let old = store.plotTask
+        let enteredA = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { correctionCalls.value == 1 }
+        #expect(enteredA)
         store.runAnalysis(selectedHitsSnapshot: snapshot([hitB]))
-        try await settle(store)
-        // Allow run A's background thread to finish returning late.
-        try await Task.sleep(nanoseconds: 350_000_000)
-
+        let enteredB = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { correctionCalls.value == 2 }
+        #expect(enteredB)
+        first.signal()
+        await old?.value
+        #expect(store.isPlotRendering)
+        second.signal()
+        await store.plotTask?.value
         #expect(!store.isPlotRendering)
         #expect(!store.isDisplayRendering)
         #expect(store.lastExtractedMetrics[hitB.sampleKey] != nil)
         #expect(store.lastExtractedMetrics[hitA.sampleKey] == nil)
         #expect(store.lastRenderedSampleKeys == [hitB.sampleKey])
+    }
+    @Test(arguments: [0,1,2])
+    func insufficientPairs(mode: Int) async throws {
+        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let a = hit(file: dir.appending(path: "a.dat"))
+        let b = hit(file: dir.appending(path: "b.dat"), key: "B|o|STO|111")
+        let data = loop().split(separator: "\n").prefix(7).joined(separator: "\n")
+        try (data + (mode == 0 ? "" : "\n,1,4449,80.0,,0,0.2,500,,,,,,,,,,,25,0.2,,,")).write(toFile: a.measurementFilePath, atomically: true, encoding: .utf8)
+        try loop().write(toFile: b.measurementFilePath, atomically: true, encoding: .utf8)
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        store.librarySessionProvider = { "test" }
+        store.lastLibraryRootPath = dir.path
+        store.cachedSearchResults = mode == 2 ? [a,b] : [a]
+        store.runAnalysis(selectedHitsSnapshot: snapshot(store.cachedSearchResults))
+        await store.plotTask?.value
+        #expect(store.lastExtractedMetrics[a.sampleKey] == nil)
+        #expect(store.resultOffer(sampleKey: a.sampleKey, metric: .hc).candidates.isEmpty)
+        #expect(store.activeChartPNG != nil)
+        #expect(store.plotMessage?.contains("two") == true)
+        if mode == 2 { #expect(store.lastExtractedMetrics[b.sampleKey] != nil) }
+        #expect(store.resultOffer(sampleKey: a.sampleKey, metric: .rAHE).candidates.isEmpty)
+        if store.activeChartPNG != nil {
+            var done = false
+            store.persistToLibrary { done = true }
+            _ = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { done }
+            try #require(done)
+            guard case .success = store.persistenceOutcome else {
+                Issue.record("Expected temporary library save to succeed")
+                return
+            }
+            let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: dir))
+            let dataStore = LibraryMeasurementDataStore(layout: layout)
+            let records = try dataStore.loadForMutation(sampleKey: a.sampleKey).records
+            #expect(records.isEmpty)
+            if mode == 2 {
+                let valid = try dataStore.loadForMutation(sampleKey: b.sampleKey).records
+                #expect(valid.count == 2)
+                #expect(!store.resultOffer(sampleKey: b.sampleKey, metric: .hc).candidates.isEmpty)
+            }
+        }
+    }
+
+    @Test(arguments: [false,true])
+    func cancelledRun(render: Bool) async throws {
+        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "a.dat")
+        try loop().write(to: file, atomically: true, encoding: .utf8)
+        let store = AHEWorkspaceStore(workflowID: "ahe")
+        let gate = DispatchSemaphore(value: 0)
+        let entered = CallCounter()
+        if render {
+            store.renderPipeline = { input in
+                if entered.increment() == 1 {
+                    _ = gate.wait(timeout: .now() + 10)
+                    throw InjectedRenderError(message: "late")
+                }
+                return try WorkbenchRenderPipeline.render(input)
+            }
+        } else {
+            store.backgroundCorrector = { series in
+                if entered.increment() == 1 { _ = gate.wait(timeout: .now() + 10) }
+                return AHEBackgroundCorrectionUseCase().correctedSeries(series)
+            }
+        }
+        store.cachedSearchResults = [hit(file: file)]
+        let input = snapshot(store.cachedSearchResults)
+        store.runAnalysis(selectedHitsSnapshot: input)
+        let old = store.plotTask
+        let paused = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { entered.value == 1 }
+        #expect(paused)
+        store.loadPack(id: UUID()) { _,_ in }
+        #expect(!store.isPlotRendering)
+        gate.signal()
+        await old?.value
+        #expect(store.analysisMessage == "Pack not found.")
+        #expect(!store.isPlotRendering)
+        #expect(store.plotMessage?.contains("late") != true)
+        store.runAnalysis(selectedHitsSnapshot: input)
+        await store.plotTask?.value
+        #expect(store.activeChartPNG != nil)
+        try FileManager.default.removeItem(at: file)
+        store.cachedSearchResults = [hit(file: file, key: "B|o|STO|111")]
+        store.runAnalysis(selectedHitsSnapshot: snapshot(store.cachedSearchResults))
+        await store.plotTask?.value
+        store.rerenderForStyleChange()
+        await store.plotTask?.value
+        #expect(store.activeChartManifestPayload?.series.isEmpty != false)
+        #expect(store.lastRenderedSampleKeys.isEmpty)
+        #expect(store.lastExtractedMetrics.isEmpty)
+        #expect(store.resultOffer(sampleKey: hit(file: file).sampleKey, metric: .hc).candidates.isEmpty)
+        #expect(store.buildActiveChartMetrics().isEmpty)
     }
 }
