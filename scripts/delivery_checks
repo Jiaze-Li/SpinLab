@@ -28,7 +28,7 @@ def minimum(base, head):
     non_swift = set()
     for path in sorted(paths):
         name = Path(path).name
-        web |= bool(re.search("web.?library|mobile|writeback|phone|export_static_library|new_sample|new-sample", path, re.I))
+        web |= path.startswith("Sources/SpinLabApp/Publish/") or bool(re.search("web.?library|research.?topic|mobile|writeback|phone|export_static_library|new_sample|new-sample", path, re.I))
         if path == "Sources/SpinLabCore/AppVersion.swift" and version_only(base, head, path):
             continue
         if path.startswith("Tests/") and name.endswith("Tests.swift") and path in files:

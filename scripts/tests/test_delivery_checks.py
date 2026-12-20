@@ -55,3 +55,20 @@ def test_mixed(history):
 def test_no_base(history):
     git("update-ref", "-d", "refs/remotes/origin/main")
     assert subprocess.run([PROVIDER]).returncode != 0
+
+
+def test_publish(history):
+    checks = history({"Sources/SpinLabApp/Publish/ResearchSyncDecision.swift": "change"})
+    assert FULL in checks and ["pytest", "scripts/tests"] in checks
+
+
+@pytest.mark.parametrize("rename", [True, False])
+def test_removed_suite(history, rename):
+    path = "Tests/ExampleTests.swift"
+    history({path: "struct ExampleTests {}"})
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    if rename:
+        git("mv", path, "Tests/RenamedTests.swift")
+    else:
+        git("rm", path)
+    assert FULL in history({})
