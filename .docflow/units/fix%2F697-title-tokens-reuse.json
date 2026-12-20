@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:33:20.032Z",
+  "updatedAt": "2026-12-20T08:00:23.146Z",
   "task": {
     "id": "fix/697-title-tokens-reuse",
     "branch": "fix/697-title-tokens-reuse",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/697-title-tokens-reuse",
     "started": "2026-12-20T15:10:48+08:00",
     "status": "In progress",
-    "current": "Share titleTokens helper between IV and XY Rotation plot computations (#697)",
+    "current": "Merge remote-tracking branch 'origin/main' into fix/697-title-tokens-reuse",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T15:32:26+08:00",
         "text": "Plan: share titleTokens between IV and XY Rotation computations (#697)"
+      },
+      {
+        "at": "2026-12-20T15:55:31+08:00",
+        "text": "Share titleTokens helper between IV and XY Rotation plot computations (#697)"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/697-title-tokens-reuse",
         "timestamp": "2026-12-20T15:32:26+08:00",
         "message": "Share titleTokens helper between IV and XY Rotation plot computations (#697)"
+      },
+      {
+        "sha": "99d67e57ca89ed29642559e7e13162bb168d7c15",
+        "branch": "fix/697-title-tokens-reuse",
+        "timestamp": "2026-12-20T15:55:31+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/697-title-tokens-reuse"
       }
     ],
     "pr": {
