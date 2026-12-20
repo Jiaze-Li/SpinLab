@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:33:14.992Z",
+  "task": {
+    "id": "chore/722-test-artifact-cleanup",
+    "branch": "chore/722-test-artifact-cleanup",
+    "title": "chore/722-test-artifact-cleanup",
+    "task": "Development branch: chore/722-test-artifact-cleanup",
+    "started": "2026-12-20T15:32:58+08:00",
+    "status": "In progress",
+    "current": "Scope safe reclamation of abandoned SpinLab test files (#722)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cc8dde03e445180c65e57b14a1d668b711e23312",
+        "branch": "chore/722-test-artifact-cleanup",
+        "timestamp": "2026-12-20T15:32:58+08:00",
+        "message": "Scope safe reclamation of abandoned SpinLab test files (#722)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
