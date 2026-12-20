@@ -11,10 +11,14 @@ import SpinLabDomain
 enum AHEPlotComputation {
 
     typealias StandardInputResolver = IngestAHESelectionsUseCase.StandardInputResolver
+    typealias BackgroundCorrector = @Sendable ([WorkbenchPlotSeries]) -> [WorkbenchPlotSeries]
+    typealias MetricExtractor = @Sendable ([WorkbenchPlotSeries]) -> Result<[String: AHEExtractedMetric], AHEMetricExtractionError>
 
     /// Everything one Analyze computes before the plot is drawn.
     struct Analysis: Sendable {
         let ingestion: AHEIngestionResult
+        /// Single immutable background-corrected pass shared by metrics, verdicts and plotting.
+        let correctedSeries: [WorkbenchPlotSeries]
         let resolvedInputs: [String: AHEResolvedInput]
         /// Sample keys that kept at least one series, in series order.
         let sampleKeys: [String]
@@ -22,6 +26,8 @@ enum AHEPlotComputation {
         let sampleLabelsBySampleKey: [String: String]
         /// Hc and R_AHE per sample, from the background-corrected series.
         let metrics: [String: AHEExtractedMetric]
+        /// Non-nil when metric extraction failed (partially or completely); curves remain plottable.
+        let metricFailureReason: String?
         /// Whether each sample's metrics may become Sample Result candidates.
         let candidateVerdicts: [String: AHECandidateAvailability]
     }
@@ -34,7 +40,9 @@ enum AHEPlotComputation {
         selections: [AHEPlotSelectionItem],
         numericDisplayBySample: [String: [String: String]] = [:],
         sampleLabelsBySampleKey: [String: String] = [:],
-        resolveStandardInput: StandardInputResolver? = nil
+        resolveStandardInput: StandardInputResolver? = nil,
+        correctBackground: BackgroundCorrector = { AHEBackgroundCorrectionUseCase().correctedSeries($0) },
+        extractMetrics: MetricExtractor? = nil
     ) throws -> Analysis {
         let (ingestion, resolvedInputs) = try IngestAHESelectionsUseCase().executeResolvingInputs(
             selections: selections,
@@ -61,23 +69,54 @@ enum AHEPlotComputation {
         for key in sampleKeys { labels[key] = sampleLabelsBySampleKey[key] ?? "" }
         // Metrics must come from the ordinary-Hall-background-corrected series, never the raw or
         // stacked/display-offset one — see AHEBackgroundCorrectionUseCase and BuildAHEPlotPayloadUseCase.
-        let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: correctedSeries).get()
-        let verdicts = BuildAHEResultCandidatesUseCase().execute(
+        let correctedSeries = correctBackground(ingestion.series)
+        let metrics: [String: AHEExtractedMetric]
+        let metricFailureReason: String?
+        if let extractMetrics {
+            switch extractMetrics(correctedSeries) {
+            case .success(let extracted):
+                metrics = extracted
+                metricFailureReason = nil
+            case .failure(let error):
+                metrics = [:]
+                metricFailureReason = metricErrorDescription(error)
+            }
+        } else {
+            let partial = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: correctedSeries)
+            metrics = partial.metrics
+            metricFailureReason = partial.failedLabels.isEmpty
+                ? nil
+                : metricErrorDescription(.unparseableLabels(partial.failedLabels))
+        }
+        var verdicts = BuildAHEResultCandidatesUseCase().execute(
             selections: selections,
             correctedSeries: correctedSeries,
             metrics: metrics,
             resolvedInputs: resolvedInputs
         )
+        if let metricFailureReason {
+            for key in sampleKeys where metrics[key] == nil {
+                verdicts[key] = .unavailable(reason: metricFailureReason)
+            }
+        }
         return Analysis(
             ingestion: ingestion,
+            correctedSeries: correctedSeries,
             resolvedInputs: resolvedInputs,
             sampleKeys: sampleKeys,
             conditionsBySampleKey: conditions,
             sampleLabelsBySampleKey: labels,
             metrics: metrics,
+            metricFailureReason: metricFailureReason,
             candidateVerdicts: verdicts
         )
+    }
+
+    private static func metricErrorDescription(_ error: AHEMetricExtractionError) -> String {
+        switch error {
+        case .unparseableLabels(let labels):
+            return "Metric extraction failed for unparseable label(s): \(labels.joined(separator: ", "))."
+        }
     }
 
     // MARK: - Title
@@ -115,7 +154,8 @@ enum AHEPlotComputation {
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = [],
         minGapFraction: Double = 0,
-        displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
+        displayUnits: [WorkbenchPhysicalQuantity: String] = [:],
+        correctedSeries: [WorkbenchPlotSeries]? = nil
     ) -> AHEPlotPayloads {
         BuildAHEPlotPayloadUseCase().executePayloads(
             ingestion: ingestion,
@@ -124,7 +164,8 @@ enum AHEPlotComputation {
             seriesOrder: seriesOrder,
             hiddenSeriesKeys: hiddenSeriesKeys,
             minGapFraction: minGapFraction,
-            displayUnits: displayUnits
+            displayUnits: displayUnits,
+            correctedSeries: correctedSeries
         )
     }
 }

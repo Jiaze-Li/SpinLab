@@ -45,7 +45,8 @@ struct BuildAHEPlotPayloadUseCase {
         seriesOrder: [String]? = nil,
         hiddenSeriesKeys: [String] = [],
         minGapFraction: Double = 0.0,
-        displayUnits: [WorkbenchPhysicalQuantity: String] = [:]
+        displayUnits: [WorkbenchPhysicalQuantity: String] = [:],
+        correctedSeries precorrectedSeries: [WorkbenchPlotSeries]? = nil
     ) -> AHEPlotPayloads {
         let fieldUnit = WorkbenchMagneticFieldDisplayPolicy.preferredUnit(
             canonicalTeslaValues: ingestion.series.flatMap(\.x)
@@ -53,9 +54,9 @@ struct BuildAHEPlotPayloadUseCase {
         let xUnit = displayUnits[.externalMagneticField] ?? fieldUnit.symbol
         let yUnit = displayUnits[.raheCombined] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: .raheCombined) ?? "Ω"
 
-        // Ordinary-Hall linear background correction must run before any display-only
-        // transform (unit conversion, stacking/gap) — see AHEBackgroundCorrectionUseCase.
-        let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
+        // Reuse the run's single background-corrected pass when supplied; otherwise correct here
+        // before any display-only transform (unit conversion, stacking/gap).
+        let correctedSeries = precorrectedSeries ?? AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
 
         let displaySeries: [WorkbenchPlotSeries] = correctedSeries.map { series in
             var converted = series
