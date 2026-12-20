@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:47:32.460Z",
+  "updatedAt": "2026-12-20T07:59:36.960Z",
   "task": {
     "id": "chore/722-test-artifact-cleanup",
     "branch": "chore/722-test-artifact-cleanup",
     "title": "chore/722-test-artifact-cleanup",
     "task": "Development branch: chore/722-test-artifact-cleanup",
     "started": "2026-12-20T15:32:58+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Bound auto cleanup, enforce 24h grace, and fail closed on ambiguous scans (#722)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 723,
-      "state": "open",
+      "state": "closed",
       "title": "Clean up abandoned SpinLab test files while preserving active jobs (#722)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/723",
-      "merged": false,
-      "updatedAt": "2026-12-20T07:47:15Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T07:59:23Z",
+      "closedAt": "2026-12-20T07:59:23Z",
+      "updatedAt": "2026-12-20T07:59:23Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T07:59:23Z",
+    "outcome": "Merged"
   }
 }
