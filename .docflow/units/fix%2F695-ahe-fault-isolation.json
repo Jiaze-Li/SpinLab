@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:19:52.789Z",
+  "updatedAt": "2026-12-20T07:20:02.448Z",
   "task": {
     "id": "fix/695-ahe-fault-isolation",
     "branch": "fix/695-ahe-fault-isolation",
@@ -36,7 +36,7 @@
       "title": "AHE fault isolation: keep plottable curves on metric failure and keep metrics on render failure (#695)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/717",
       "merged": false,
-      "updatedAt": "2026-12-20T07:10:14Z"
+      "updatedAt": "2026-12-20T07:19:42Z"
     },
     "completed": null,
     "outcome": null
