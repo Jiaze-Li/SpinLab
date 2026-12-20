@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T04:34:58.465Z",
+  "task": {
+    "id": "research-write-rules-figure-origin",
+    "branch": "research-write-rules-figure-origin",
+    "title": "research-write-rules-figure-origin",
+    "task": "Development branch: research-write-rules-figure-origin",
+    "started": "2026-12-20T12:34:44+08:00",
+    "status": "In progress",
+    "current": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ecd411f161223c821fd0591e5db985f8c52c1bfa",
+        "branch": "research-write-rules-figure-origin",
+        "timestamp": "2026-12-20T12:34:44+08:00",
+        "message": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
