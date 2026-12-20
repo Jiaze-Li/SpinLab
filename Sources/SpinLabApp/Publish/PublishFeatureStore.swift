@@ -274,6 +274,7 @@ final class PublishFeatureStore {
         let record: ResearchTopicSyncRecord?
         let syncState: ResearchSyncState
         let syncNote: String?
+        let syncHoldReason: ResearchSyncHoldReason?
     }
 
     /// Called synchronously right after `ResearchTopicSaveQueue` saves an update inside the open app,
@@ -292,29 +293,20 @@ final class PublishFeatureStore {
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
         let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
         let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        do {
-            guard let record = try ResearchTopicSyncCoordinator.afterSave(
-                saveResult: result,
-                draft: draft,
-                service: service,
-                scopeStore: scopeStore,
-                syncStore: syncStore,
-                webRepo: webRepo,
-                isolation: isolation
-            ) else {
-                return ResearchSyncSaveOutcome(record: nil, syncState: .savedHere, syncNote: nil)
-            }
-            let note = record.syncState == .savedHere ? record.lastError : nil
-            return ResearchSyncSaveOutcome(record: record, syncState: record.syncState, syncNote: note)
-        } catch {
-            let knownPaths: [String] = ([libraryRoot.path, webRepo?.path, dir.path] as [String?]).compactMap { $0 }
-            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
-            return ResearchSyncSaveOutcome(
-                record: nil,
-                syncState: .savedHere,
-                syncNote: "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine."
-            )
-        }
+        var updated = result
+        let record = ResearchSyncDecision.recordAfterSave(
+            into: &updated,
+            draft: draft,
+            service: service,
+            scopeStore: scopeStore,
+            syncStore: syncStore,
+            webRepo: webRepo,
+            isolation: isolation,
+            backgroundActive: true
+        )
+        let state = updated.syncState.flatMap(ResearchSyncState.init(rawValue:)) ?? .savedHere
+        let holdReason = updated.syncHoldReason.flatMap(ResearchSyncHoldReason.init(rawValue:))
+        return ResearchSyncSaveOutcome(record: record, syncState: state, syncNote: updated.syncNote, syncHoldReason: holdReason)
     }
 
     /// Starts syncing one research topic in the background without touching whole-Library export.

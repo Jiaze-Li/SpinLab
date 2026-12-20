@@ -26,6 +26,8 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var libraryID: String
     var latestUpdateID: String
     var syncState: ResearchSyncState
+    /// Structured reason when `syncState == .savedHere`, so callers do not match words in `lastError`.
+    var holdReason: ResearchSyncHoldReason? = nil
     /// Left `false` until #711 verifies that the rendered HTML page and figures are readable.
     var pageReadableVerified: Bool = false
     var pendingUpdateID: String?

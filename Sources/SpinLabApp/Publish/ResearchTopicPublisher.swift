@@ -22,6 +22,8 @@ struct ResearchPublishResult: Codable, Equatable, Sendable {
     /// Unified sync state (#710) and page-readability status (#711 leaves this `"notVerified"`).
     var syncState: ResearchSyncState? = nil
     var pageReadable: String? = nil
+    /// Structured reason when `state == "localOnly"`, so callers do not match words in `reason`.
+    var holdReason: ResearchSyncHoldReason? = nil
 
     var exitCode: Int32 { state == "pageVerified" ? 0 : state == "pushed" ? 1 : 3 }
 }

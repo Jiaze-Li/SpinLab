@@ -155,7 +155,7 @@ enum ResearchSubmitCommand {
         // 3. Sync when eligible: if the open app saved it, observe the app's sync; otherwise run the one coordinator here.
         result.step = "publish"
         let syncStore = InboxAgentCommandLine.syncStore(environment)
-        let published: ResearchPublishResult
+        var published: ResearchPublishResult
         if saved.writer == "app" {
             if saved.syncState == ResearchSyncState.savedHere.rawValue, let note = saved.syncNote {
                 published = .init(
@@ -176,13 +176,9 @@ enum ResearchSubmitCommand {
                     timeout: max(5, environment.researchPublishVerifySeconds + 15)
                 )
             }
-        } else if saved.syncState == ResearchSyncState.savedHere.rawValue,
-                  let note = saved.syncNote,
-                  note.contains("sync decision could not be recorded") {
-            published = .init(
-                state: "localOnly", topicID: topicID, updateID: saved.updateID,
-                reason: note, syncState: .savedHere, pageReadable: "notVerified"
-            )
+        } else if saved.syncHoldReason == ResearchSyncHoldReason.decisionUnrecorded.rawValue {
+            published = ResearchSyncDecision.unrecordedPublishResult(topicID: topicID, updateID: saved.updateID)
+            if let note = saved.syncNote { published.reason = note }
         } else {
             published = try ResearchTopicSyncCoordinator.publishTopic(
                 topicID: topicID,
@@ -202,7 +198,7 @@ enum ResearchSubmitCommand {
         case "localOnly":
             if draft.localOnly == true {
                 result.next = ["Kept local on this Mac (`localOnly`). Only the researcher can release it, and this is not possible yet."]
-            } else if published.reason?.contains("release") == true {
+            } else if published.holdReason == .heldBack || published.holdReason == .decisionUnrecorded {
                 result.next = ["Nothing left this Mac. Only the researcher can release a held-back update, and this is not possible yet."]
             } else {
                 result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
@@ -251,7 +247,8 @@ enum ResearchSubmitCommand {
                     case .savedHere:
                         return .init(
                             state: "localOnly", topicID: topicID, updateID: updateID,
-                            reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified"
+                            reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified",
+                            holdReason: record.holdReason
                         )
                     case .onlineDataMatches, .pageReadable:
                         if record.syncedUpdateID == updateID {
@@ -285,11 +282,7 @@ enum ResearchSubmitCommand {
             Thread.sleep(forTimeInterval: 0.1)
         }
         if let lastReadError {
-            return .init(
-                state: "localOnly", topicID: topicID, updateID: updateID,
-                reason: "The update is saved, but its sync decision could not be recorded (\(lastReadError)). Nothing left this machine.",
-                syncState: .savedHere, pageReadable: "notVerified"
-            )
+            return ResearchSyncDecision.unrecordedPublishResult(topicID: topicID, updateID: updateID, detail: lastReadError)
         }
         do {
             if let latest = try syncStore.record(for: topicID),
@@ -298,22 +291,15 @@ enum ResearchSubmitCommand {
                 return .init(
                     state: "savedLocally", topicID: topicID, updateID: updateID,
                     reason: latest.lastError ?? "Sync is pending in SpinLab.",
-                    syncState: latest.syncState, pageReadable: "notVerified"
+                    syncState: latest.syncState, pageReadable: "notVerified",
+                    holdReason: latest.holdReason
                 )
             }
         } catch {
-            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: redactPaths)
-            return .init(
-                state: "localOnly", topicID: topicID, updateID: updateID,
-                reason: "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine.",
-                syncState: .savedHere, pageReadable: "notVerified"
-            )
+            let redacted = ResearchSyncDecision.redactedError(error, knownPaths: redactPaths)
+            return ResearchSyncDecision.unrecordedPublishResult(topicID: topicID, updateID: updateID, detail: redacted)
         }
-        return .init(
-            state: "localOnly", topicID: topicID, updateID: updateID,
-            reason: "The update is saved, but its sync decision could not be recorded. Nothing left this machine.",
-            syncState: .savedHere, pageReadable: "notVerified"
-        )
+        return ResearchSyncDecision.unrecordedPublishResult(topicID: topicID, updateID: updateID)
     }
 
     private static func finish(_ result: ResearchSubmitResult, output: URL?) throws -> (output: String?, exitCode: Int32) {

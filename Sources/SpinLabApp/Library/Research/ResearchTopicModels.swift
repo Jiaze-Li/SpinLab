@@ -287,6 +287,7 @@ struct ResearchSaveResult: Codable, Equatable, Sendable {
     var problems: [String] = []
     var syncState: String? = nil
     var syncNote: String? = nil
+    var syncHoldReason: String? = nil
 }
 
 // MARK: - A draft may leave out what has a default

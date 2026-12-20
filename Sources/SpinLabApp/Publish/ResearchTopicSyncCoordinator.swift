@@ -89,6 +89,7 @@ enum ResearchTopicSyncCoordinator {
                 record.eligibleUpdateIDs.removeAll { $0 == updateID || storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
+                record.holdReason = draft.localOnly == true ? .localOnly : .heldBack
                 record.lastError = draft.localOnly == true
                     ? "Marked local only. Nothing left this machine. \(releaseNote)"
                     : heldReason(topicID: topicID, heldIDs: [updateID])
@@ -114,6 +115,7 @@ enum ResearchTopicSyncCoordinator {
                 record.eligibleUpdateIDs.removeAll { storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
+                record.holdReason = .unauthorized
                 record.lastError = "\(issue) Nothing left this machine."
                 record.lastAttemptAt = stamp
             }
@@ -137,6 +139,7 @@ enum ResearchTopicSyncCoordinator {
             if !blocked.isEmpty {
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
+                record.holdReason = .heldBack
                 record.lastError = heldReason(topicID: topicID, heldIDs: blocked)
                 record.lastAttemptAt = stamp
                 return
@@ -145,11 +148,13 @@ enum ResearchTopicSyncCoordinator {
                record.syncState == .onlineDataMatches,
                record.syncedUpdateID == updateID {
                 record.pendingUpdateID = nil
+                record.holdReason = nil
                 record.lastError = nil
                 return
             }
             record.pendingUpdateID = updateID
             record.syncState = .syncPending
+            record.holdReason = nil
             record.lastError = nil
         }
     }
@@ -186,12 +191,13 @@ enum ResearchTopicSyncCoordinator {
                 if record.latestUpdateID.isEmpty { record.latestUpdateID = expectedUpdateID }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
+                record.holdReason = .unauthorized
                 record.lastError = reason
                 record.lastAttemptAt = stamp
             }
             return .init(
                 state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
-                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+                reason: reason, syncState: .savedHere, pageReadable: "notVerified", holdReason: .unauthorized
             )
         }
 
@@ -199,12 +205,11 @@ enum ResearchTopicSyncCoordinator {
         do {
             existing = try syncStore.record(for: topicID)
         } catch {
-            let knownPaths: [String] = ([service.rootURL.path, publisher.webRepo?.path, syncStore.directory.path, scopeStore.workDirectory.path] as [String?]).compactMap { $0 }
-            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
-            let reason = "The sync state record cannot be read (\(redacted)). Nothing left this machine. \(releaseNote)"
-            return .init(
-                state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
-                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+            let detail = ResearchSyncDecision.redactedError(error, knownPaths: [service.rootURL.path, publisher.webRepo?.path, syncStore.directory.path, scopeStore.workDirectory.path])
+            return ResearchSyncDecision.unrecordedPublishResult(
+                topicID: topicID,
+                updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                detail: detail
             )
         }
 
@@ -212,7 +217,7 @@ enum ResearchTopicSyncCoordinator {
             let reason = heldReason(topicID: topicID, heldIDs: shown.topic.updateIDs)
             return .init(
                 state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
-                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+                reason: reason, syncState: .savedHere, pageReadable: "notVerified", holdReason: .heldBack
             )
         }
 
@@ -228,12 +233,13 @@ enum ResearchTopicSyncCoordinator {
                 if record.latestUpdateID.isEmpty { record.latestUpdateID = expectedUpdateID }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
+                record.holdReason = .heldBack
                 record.lastError = reason
                 record.lastAttemptAt = stamp
             }
             return .init(
                 state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
-                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+                reason: reason, syncState: .savedHere, pageReadable: "notVerified", holdReason: .heldBack
             )
         }
 

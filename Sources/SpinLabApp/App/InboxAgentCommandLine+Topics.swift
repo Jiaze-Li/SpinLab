@@ -90,39 +90,16 @@ extension InboxAgentCommandLine {
             ) != nil
             var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal)
             try environment.afterSaveBeforeSyncHook?()
-            if ["saved", "alreadyStored"].contains(result.state) {
-                do {
-                    if let record = try ResearchTopicSyncCoordinator.afterSave(
-                        saveResult: result,
-                        draft: draft,
-                        service: service,
-                        scopeStore: scopeStore(environment),
-                        syncStore: syncStore(environment),
-                        webRepo: webRepoURL(environment),
-                        isolation: environment.isolation
-                    ) {
-                        result.syncState = record.syncState.rawValue
-                        if record.syncState == .syncPending, let topicID = result.topicID {
-                            let bgActive = BackgroundPhoneIntake.isRecentlyActive(isolation: environment.isolation)
-                            result.syncNote = bgActive
-                                ? "Sync is pending and will be picked up automatically."
-                                : "Sync is pending (no background collector is running; run `topics publish --topic \(topicID)` or open SpinLab to finish)."
-                        } else if record.syncState == .savedHere {
-                            result.syncNote = record.lastError
-                        }
-                    }
-                } catch {
-                    let knownPaths: [String] = ([
-                        libraryRoot.path,
-                        webRepoURL(environment)?.path,
-                        syncStore(environment).directory.path,
-                        scopeStore(environment).workDirectory.path
-                    ] as [String?]).compactMap { $0 }
-                    let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
-                    result.syncState = ResearchSyncState.savedHere.rawValue
-                    result.syncNote = "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine."
-                }
-            }
+            ResearchSyncDecision.recordAfterSave(
+                into: &result,
+                draft: draft,
+                service: service,
+                scopeStore: scopeStore(environment),
+                syncStore: syncStore(environment),
+                webRepo: webRepoURL(environment),
+                isolation: environment.isolation,
+                backgroundActive: BackgroundPhoneIntake.isRecentlyActive(isolation: environment.isolation)
+            )
             return result
         }
         if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
@@ -134,29 +111,11 @@ extension InboxAgentCommandLine {
             draft: draft, figuresFolder: figures, libraryRoot: libraryRoot, requestsDirectory: requestsDir,
             timeout: environment.topicSaveWaitTimeout, processingLimit: environment.topicSaveProcessingLimit
         )
-        if ["saved", "alreadyStored"].contains(result.state), let topicID = result.topicID {
-            do {
-                if let record = try syncStore(environment).record(for: topicID),
-                   let updateID = result.updateID,
-                   record.latestUpdateID == updateID {
-                    result.syncState = record.syncState.rawValue
-                    if record.syncState == .savedHere { result.syncNote = record.lastError }
-                } else {
-                    result.syncState = ResearchSyncState.savedHere.rawValue
-                    result.syncNote = result.syncNote ?? "The update is saved, but its sync decision could not be recorded. Nothing left this machine."
-                }
-            } catch {
-                let knownPaths: [String] = ([
-                    libraryRoot.path,
-                    webRepoURL(environment)?.path,
-                    syncStore(environment).directory.path,
-                    scopeStore(environment).workDirectory.path
-                ] as [String?]).compactMap { $0 }
-                let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
-                result.syncState = ResearchSyncState.savedHere.rawValue
-                result.syncNote = result.syncNote ?? "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine."
-            }
-        }
+        ResearchSyncDecision.applyAppRecordedDecision(
+            into: &result,
+            syncStore: syncStore(environment),
+            knownPaths: [libraryRoot.path, webRepoURL(environment)?.path, scopeStore(environment).workDirectory.path]
+        )
         return result
     }
 

@@ -93,6 +93,7 @@ struct RootSplitView: View {
                         webRepoPath: webRepo
                     )
                     result.syncState = outcome.syncState.rawValue
+                    result.syncHoldReason = outcome.syncHoldReason?.rawValue
                     if let note = outcome.syncNote {
                         result.syncNote = note
                     }

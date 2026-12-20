@@ -1019,6 +1019,167 @@ struct ResearchTopicSyncTests {
         #expect(sub2.result.reason?.contains("sync decision could not be recorded") == true)
         #expect(sub2.result.reason?.contains(s.root.path) == false)
     }
+
+    @Test("Acceptance 2a: refused save and temporary analyze figures start no sync and write no sync record")
+    func refusedSaveAndTemporaryAnalysisStartNoSync() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+
+        // Refused save: invalid sample UID fails validation before committing anything.
+        var bad = s.f.week1()
+        bad.evidence = [
+            .init(
+                id: "ev-bad",
+                sampleUID: "missing-sample-uid",
+                datasets: [.init(id: "missing-ds", revision: 1)]
+            )
+        ]
+        bad.claims[0].evidence = ["ev-bad"]
+        let badURL = try s.writeDraft(bad, name: "bad.json")
+        let refused = try s.saveCLI(draftURL: badURL)
+        #expect(refused.exitCode == 3)
+        #expect(refused.result.state == "refused")
+        #expect(refused.result.syncState == nil)
+        #expect(refused.result.syncHoldReason == nil)
+
+        let syncStore = InboxAgentCommandLine.syncStore(s.environment())
+        let syncAfterRefused = try syncStore.loadAll()
+        #expect(syncAfterRefused.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research").path))
+
+        // Temporary analysis (`analyze figures`) writes only to its `--out` folder.
+        let tempOut = s.root.appending(path: "temp-figures", directoryHint: .isDirectory)
+        let analyzed = try InboxAgentCommandLine.run(
+            command: "analyze",
+            arguments: [
+                "SpinLab", "--inbox-agent", "analyze", "figures",
+                "--sample", s.f.uids[0],
+                "--out", tempOut.path,
+                "--library", s.f.root.path,
+            ],
+            environment: s.environment()
+        )
+        // Exit code 0 (drawn) or 3 (nothing drawable in minimal fixture) are both valid read-only completions.
+        #expect(analyzed.exitCode == 0 || analyzed.exitCode == 3)
+        #expect(FileManager.default.fileExists(atPath: tempOut.appending(path: ThreeOmegaStandardFigureRun.reportFileName).path))
+
+        let syncAfterAnalyze = try syncStore.loadAll()
+        #expect(syncAfterAnalyze.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research").path))
+    }
+
+    @Test("Acceptance 2b: ordinary Library change starts whole-Library publish without sending a topic, and topic sync starts no whole-Library export")
+    @MainActor
+    func ordinaryLibraryChangeAndTopicSyncStaySeparate() async throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+
+        // Topic 1 is saved as localOnly so it exists in the Library without being eligible to sync.
+        var d1 = s.f.week1()
+        d1.topic = .init(id: nil, title: "Held local topic", question: "Should not leave")
+        d1.localOnly = true
+        let u1 = try s.writeDraft(d1, name: "d1.json")
+        let fig1 = try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0])
+        let save1 = try s.saveCLI(draftURL: u1, figures: fig1)
+        #expect(save1.exitCode == 0)
+        let heldTopicID = try #require(save1.result.topicID)
+
+        let counter = WholeLibraryPublishCounter()
+        let publisher = CountingWebLibraryPublisher(counter: counter)
+        let store = PublishFeatureStore(
+            publisher: publisher,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            validatePathsOnDisk: false
+        )
+        store.autoPublishEnabled = true
+        store.selectedLibraryRootPath = { s.f.root.path }
+        store.selectedWebRepoPath = { s.web.path }
+        store.researchPublishDirectory = s.publishDirectory
+
+        // Ordinary Library change starts whole-Library publish; held topic must NOT arrive at the isolated target.
+        store.libraryChanged()
+        let firstCount = await counter.waitForCount(atLeast: 1, timeout: .seconds(10))
+        #expect(firstCount == 1)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(heldTopicID)").path))
+
+        // Topic 2 is eligible and saved; syncing it sends only topic 2 and starts no second whole-Library export.
+        var d2 = s.f.week1()
+        d2.topic = .init(id: nil, title: "Eligible topic", question: "Syncs alone")
+        d2.title = "Eligible topic update"
+        let u2 = try s.writeDraft(d2, name: "d2.json")
+        let fig2 = try s.f.figureFolder(sampleUID: s.f.uids[1], datasetID: s.f.datasetIDs[1])
+        let save2 = try s.saveCLI(draftURL: u2, figures: fig2)
+        #expect(save2.exitCode == 0)
+        let eligibleTopicID = try #require(save2.result.topicID)
+
+        store.syncResearchTopic(topicID: eligibleTopicID, libraryRoot: s.f.root)
+        let syncStore = InboxAgentCommandLine.syncStore(s.environment())
+        let synced = await MainActorPolling.wait(polls: 600, interval: .milliseconds(50)) {
+            (try? syncStore.record(for: eligibleTopicID)?.syncState) == .onlineDataMatches
+        }
+        #expect(synced)
+        #expect(FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(eligibleTopicID)/topic.json").path))
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(heldTopicID)").path))
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "data/samples.json").path))
+        #expect(await counter.current() == 1)
+    }
+}
+
+private actor WholeLibraryPublishCounter {
+    private var count = 0
+    private var waiters: [(target: Int, continuation: CheckedContinuation<Int, Never>)] = []
+
+    func increment() {
+        count += 1
+        let ready = waiters.filter { count >= $0.target }
+        waiters.removeAll { count >= $0.target }
+        for waiter in ready {
+            waiter.continuation.resume(returning: count)
+        }
+    }
+
+    func current() -> Int { count }
+
+    func waitForCount(atLeast target: Int, timeout: Duration) async -> Int {
+        if count >= target { return count }
+        return await withTaskGroup(of: Int.self) { group in
+            group.addTask {
+                await withCheckedContinuation { continuation in
+                    Task { await self.register(target: target, continuation: continuation) }
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return await self.current()
+            }
+            let first = await group.next() ?? count
+            group.cancelAll()
+            return first
+        }
+    }
+
+    private func register(target: Int, continuation: CheckedContinuation<Int, Never>) {
+        if count >= target {
+            continuation.resume(returning: count)
+        } else {
+            waiters.append((target, continuation))
+        }
+    }
+}
+
+private final class CountingWebLibraryPublisher: WebLibraryPublishingCapability, @unchecked Sendable {
+    let counter: WholeLibraryPublishCounter
+    init(counter: WholeLibraryPublishCounter) { self.counter = counter }
+
+    func publishWebLibrary(
+        publishRootURL: URL,
+        libraryRootURL: URL,
+        webRepoURL: URL,
+        onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
+    ) async throws -> Int32 {
+        await counter.increment()
+        return 0
+    }
 }
 
 private struct EmptyTokenProvider: PhoneAccessTokenProviding {
