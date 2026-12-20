@@ -95,6 +95,12 @@ try {
       const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
       writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
     };
+    // The whole element, also the part below the fold (a stacked comparison is taller than a phone screen).
+    const shotOf = async (label, selector) => {
+      const box = await run(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`);
+      const image = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...box, scale: 1 } }, sessionId);
+      writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
+    };
     let opened = [];
     const open = async (query, dir = '') => {
       const mark = requested.length;
@@ -491,14 +497,21 @@ try {
       assert.equal(await run(`document.querySelector('.rs-align').dataset.align`), 'same');
       const geometry = await run(`(() => { const [a, b] = [...document.querySelectorAll('.rs-compare .rs-panel')].map((p) => p.getBoundingClientRect()); return { stacked: b.top >= a.bottom - 1, sideBySide: b.left >= a.right - 1 && Math.abs(b.top - a.top) < 4 }; })()`);
       if (sizeName === 'phone') assert.ok(geometry.stacked && !geometry.sideBySide, 'comparison stacked on a phone'); else assert.ok(geometry.sideBySide, 'comparison side by side on a computer');
-      await shot('10d-compare');
+      assert.equal(await run(`(() => { const r = document.querySelector('#rs-viewer').getBoundingClientRect(); return window.scrollY > 0 && r.top >= -2 && r.top < window.innerHeight / 2; })()`), true, 'a saved comparison link opens at the figures');
+      await shot('10d-compare-opened');
+      await shotOf('10d-compare', '#rs-viewer');
       await nav('Compare with a Sample that has no comparable figure', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn11&t=30&h=3&d=30deg&v=processed&cmp=sample&cv=smp_pn18`, `/missingReference|No reference|No figure/i.test(document.querySelector('.rs-nofig')?.innerText || '')`);
+      await shotOf('10d-compare-missing-reference', '#rs-viewer');
+      await nav('Compare with a Sample measured under other conditions', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn11&t=30&h=3&d=30deg&v=processed&cmp=sample&cv=smp_pn13`, `/33 Hz differs from the reference/.test(document.querySelector('.rs-nofig')?.innerText || '')`);
+      await shotOf('10d-compare-not-comparable', '#rs-viewer');
       await nav('Compare two temperatures', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=temperature`, `document.querySelector('[data-align]') !== null`);
       // E. Library: Sample record, its topics and its updates separately, and the way back.
       await nav('Library keeps the Sample record', '/index.html?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a' && !!document.querySelector('#search') && !!document.querySelector('#chart-only') && !!document.querySelector('a[href="./new-sample.html"]')`);
       await until(async () => await run(`!!document.querySelector('[data-research-updates] a')`), 'Library research lists');
       assert.equal(await run(`document.querySelectorAll('[data-research-topics] li').length`), 2, 'both topics');
       assert.ok((await run(`document.querySelectorAll('[data-research-updates] li').length`)) >= 3, 'its updates, listed separately');
+      const names = await run(`[...document.querySelectorAll('.sample-row .sample-row-name')].map((x) => x.innerText.trim())`);
+      assert.ok(names.length >= 4 && names.every((n) => n && !/undefined/i.test(n)), `every Library Sample has a name (${JSON.stringify(names)})`);
       await shot('10e-library');
       await click('Library to an update', '[data-research-updates] a', `/update=/.test(location.search)`);
       await nav('A Sample that is not published says so', '/topics.html?sample=PN9-a', `document.querySelector('[data-sample-state="unpublished"]') !== null`);

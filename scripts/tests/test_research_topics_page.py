@@ -40,6 +40,12 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
     work = tmp_path_factory.mktemp("research_site")
     library = work / "lib"
     _make_library(library)
+    # The shared helper writes Samples without a displayName; the page shows that name, so give each one (synthetic).
+    index_path = library / "index" / "library_index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    for entry in index["samples"]:
+        entry["displayName"] = entry["id"]
+    index_path.write_text(json.dumps(index), encoding="utf-8")
     out = work / "public"
     _export(library, out)
     fixture.build(out)

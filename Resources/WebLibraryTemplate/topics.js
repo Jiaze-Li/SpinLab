@@ -260,6 +260,8 @@
     }
     if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
     else if (history.state?.scroll) window.scrollTo(0, history.state.scroll);
+    // A saved comparison link opens at the figures, not at the top of the topic page.
+    else if (p.get("cmp") && p.get("topic")) document.getElementById("rs-viewer")?.scrollIntoView();
   }
 
   history.scrollRestoration = "manual";
