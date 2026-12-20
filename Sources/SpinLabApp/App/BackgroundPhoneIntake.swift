@@ -172,10 +172,17 @@ enum BackgroundPhoneIntake {
             service: service, scopeStore: scopeStore, webRepo: webRepo,
             publishRootURL: env.publishRootURL, isolation: env.isolation
         )
-        let results = (try? ResearchTopicSyncCoordinator.recoverPending(
-            libraryRoot: rootURL, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher, now: env.now
-        )) ?? []
-        return !results.isEmpty
+        do {
+            let results = try ResearchTopicSyncCoordinator.recoverPending(
+                libraryRoot: rootURL, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher, now: env.now
+            )
+            return !results.isEmpty
+        } catch {
+            env.logger.warning(.library, "Background research topic sync recovery failed", metadata: [
+                "error": error.localizedDescription
+            ])
+            return false
+        }
     }
 
     private static func takeLease(_ lease: LibraryWriteLease, rootURL: URL) -> Bool {

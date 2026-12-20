@@ -165,6 +165,7 @@ enum ResearchTopicSaveQueue {
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
         fileManager: FileManager = .default,
+        shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
         onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) -> Bool {
         guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
@@ -212,7 +213,7 @@ enum ResearchTopicSaveQueue {
             }
             defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
 
-            let outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager)
+            let outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager, shouldKeepLocal: shouldKeepLocal)
             if ["saved", "alreadyStored"].contains(outcome.result.state), let draft = outcome.draft, let targetRoot = outcome.libraryRoot {
                 onSaved?(outcome.result, draft, targetRoot)
             }
@@ -226,7 +227,8 @@ enum ResearchTopicSaveQueue {
         processingURL: URL,
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
-        fileManager: FileManager
+        fileManager: FileManager,
+        shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)?
     ) -> (result: ResearchSaveResult, draft: ResearchDraft?, libraryRoot: URL?) {
         do {
             let requestData = try Data(contentsOf: processingURL.appending(path: "request.json"))
@@ -245,7 +247,8 @@ enum ResearchTopicSaveQueue {
                 writer: "app",
                 fileManager: fileManager
             )
-            let result = try service.save(draft: request.draft, figuresFolder: figuresURL)
+            let keepLocal = shouldKeepLocal?(request.draft, targetRoot)
+            let result = try service.save(draft: request.draft, figuresFolder: figuresURL, keepLocal: keepLocal)
             return (result, request.draft, targetRoot)
         } catch {
             return (ResearchSaveResult(state: "refused", problems: [error.localizedDescription]), nil, nil)
@@ -281,6 +284,7 @@ enum ResearchTopicSaveQueue {
         requestsDirectory: URL = defaultRequestsDirectory(),
         lease: LibraryWriteLease = .shared,
         pollInterval: Duration = appPollInterval,
+        shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
         onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
@@ -289,6 +293,7 @@ enum ResearchTopicSaveQueue {
                 requestsDirectory: requestsDirectory,
                 lease: lease,
                 assets: assets,
+                shouldKeepLocal: shouldKeepLocal,
                 onSaved: onSaved
             ) {}
             try? await Task.sleep(for: pollInterval)

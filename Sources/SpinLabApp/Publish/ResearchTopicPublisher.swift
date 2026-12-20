@@ -42,6 +42,7 @@ struct ResearchTopicPublisher {
     var processTimeoutSeconds: Double = 300
     var fileManager: FileManager = .default
     var now: () -> Date = { Date() }
+    var beforeStageHook: (() throws -> Void)? = nil
 
     private func localOnly(_ reason: String, topic: String) -> ResearchPublishResult {
         ResearchPublishResult(
@@ -53,7 +54,7 @@ struct ResearchTopicPublisher {
         )
     }
 
-    func publish(topicID: String) throws -> ResearchPublishResult {
+    func publish(topicID: String, expectedUpdateIDs: [String]? = nil) throws -> ResearchPublishResult {
         if let reason = service.layoutRefusal() { return .init(state: "refused", topicID: topicID, reason: reason) }
         let scope: ResearchPublishScope?
         do { scope = try scopeStore.load() } catch {
@@ -82,8 +83,19 @@ struct ResearchTopicPublisher {
         if let problem = ResearchPublishScopeRules.isolationProblem(remote: scope.remote, site: scope.site, webRepo: webRepo, isolation: isolation) {
             return localOnly(problem, topic: topicID)
         }
+        try beforeStageHook?()
         guard let shown = try service.show(topicID: topicID) else {
             return .init(state: "refused", topicID: topicID, reason: "Topic \(topicID) does not exist in this Library.", syncState: .savedHere, pageReadable: "notVerified")
+        }
+        if let expectedUpdateIDs, shown.topic.updateIDs != expectedUpdateIDs {
+            return .init(
+                state: "localOnly",
+                topicID: topicID,
+                updateID: shown.topic.updateIDs.last,
+                reason: "Topic \(topicID) changed while preparing to publish (contains an unchecked update). Nothing left this machine.",
+                syncState: .savedHere,
+                pageReadable: "notVerified"
+            )
         }
         let figureProblems = try service.figureProblems(of: shown.updates)
         if let first = figureProblems.first {
@@ -103,19 +115,19 @@ struct ResearchTopicPublisher {
 
         let stage = fileManager.temporaryDirectory.appending(path: "spinlab-research-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fileManager.removeItem(at: stage) }
-        try buildStage(at: stage, shown: shown)
+        try buildStage(at: stage, shown: shown, expectedUpdateIDs: expectedUpdateIDs)
         return try run(script: scriptURL, stage: stage, scope: scope, webRepo: webRepo, topicID: topicID)
     }
 
     // MARK: stage
 
-    private func buildStage(at stage: URL, shown: ResearchTopicShow) throws {
+    private func buildStage(at stage: URL, shown: ResearchTopicShow, expectedUpdateIDs: [String]? = nil) throws {
         let topicID = shown.topic.id
         let source = ResearchTopicStore(rootURL: service.rootURL, fileManager: fileManager).topicURL(topicID)
         let target = stage.appending(path: topicID, directoryHint: .isDirectory)
         try fileManager.createDirectory(at: target.appending(path: "updates"), withIntermediateDirectories: true)
         try fileManager.copyItem(at: source.appending(path: "topic.json"), to: target.appending(path: "topic.json"))
-        for update in shown.topic.updateIDs {
+        for update in (expectedUpdateIDs ?? shown.topic.updateIDs) {
             try fileManager.copyItem(at: source.appending(path: "updates/\(update)"), to: target.appending(path: "updates/\(update)"))
         }
         let encoder = ResearchTopicStore.makeEncoder()

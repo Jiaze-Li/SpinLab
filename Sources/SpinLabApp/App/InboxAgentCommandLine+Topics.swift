@@ -81,7 +81,15 @@ extension InboxAgentCommandLine {
         let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
         defer { environment.lease.release() }
         if leaseState == .writable {
-            var result = try service.save(draft: draft, figuresFolder: figures)
+            let keepLocal = (draft.localOnly == true) || ResearchTopicSyncCoordinator.authorizationIssue(
+                topicID: draft.topic.id ?? "",
+                libraryRoot: libraryRoot,
+                scopeStore: scopeStore(environment),
+                webRepo: webRepoURL(environment),
+                isolation: environment.isolation
+            ) != nil
+            var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal)
+            try environment.afterSaveBeforeSyncHook?()
             if let record = try ResearchTopicSyncCoordinator.afterSave(
                 saveResult: result,
                 draft: draft,

@@ -33,6 +33,8 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     /// Updates kept local (`localOnly: true` or saved without matching authorization) that must
     /// never be carried out silently by a later publish of the same topic.
     var heldLocalUpdateIDs: [String] = []
+    /// Updates explicitly recorded as eligible to sync (#716).
+    var eligibleUpdateIDs: [String] = []
     var lastError: String?
     var lastAttemptAt: String?
     var syncedAt: String?

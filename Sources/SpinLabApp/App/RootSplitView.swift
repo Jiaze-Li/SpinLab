@@ -75,7 +75,16 @@ struct RootSplitView: View {
         .task {
             let publishStore = appState.publish
             let worker = Task.detached(priority: .utility) {
-                await ResearchTopicSaveQueue.runLoop(onSaved: { result, draft, libraryRoot in
+                await ResearchTopicSaveQueue.runLoop(
+                    shouldKeepLocal: { draft, libraryRoot in
+                        let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
+                        return PublishFeatureStore.shouldKeepResearchSaveLocal(
+                            draft: draft,
+                            libraryRoot: libraryRoot,
+                            webRepoPath: webRepo
+                        )
+                    },
+                    onSaved: { result, draft, libraryRoot in
                     let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
                     let record = PublishFeatureStore.recordResearchSaveForSync(
                         result: result,

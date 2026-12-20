@@ -72,16 +72,26 @@ enum ResearchTopicSyncCoordinator {
 
         let libraryID = (try? LibraryIdentityService.readLibraryId(rootURL: service.rootURL)) ?? ""
         let stamp = ISO8601DateFormatter().string(from: now())
+        let shown = try service.show(topicID: topicID)
+        let storedUpdates = shown?.updates ?? []
+        let storedLocalOnlyIDs = Set(storedUpdates.filter { $0.localOnly == true }.map(\.id))
+        let thisUpdateStoredLocalOnly = storedLocalOnlyIDs.contains(updateID)
 
-        if draft.localOnly == true {
+        if draft.localOnly == true || thisUpdateStoredLocalOnly {
             return try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
                 record.latestUpdateID = updateID
+                for id in storedLocalOnlyIDs where !record.heldLocalUpdateIDs.contains(id) {
+                    record.heldLocalUpdateIDs.append(id)
+                }
                 if !record.heldLocalUpdateIDs.contains(updateID) {
                     record.heldLocalUpdateIDs.append(updateID)
                 }
+                record.eligibleUpdateIDs.removeAll { $0 == updateID || storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
-                record.lastError = "Marked local only. Nothing left this machine."
+                record.lastError = draft.localOnly == true
+                    ? "Marked local only. Nothing left this machine. \(releaseNote)"
+                    : heldReason(topicID: topicID, heldIDs: [updateID])
                 record.lastAttemptAt = stamp
             }
         }
@@ -95,9 +105,13 @@ enum ResearchTopicSyncCoordinator {
         ) {
             return try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
                 record.latestUpdateID = updateID
+                for id in storedLocalOnlyIDs where !record.heldLocalUpdateIDs.contains(id) {
+                    record.heldLocalUpdateIDs.append(id)
+                }
                 if saveResult.state == "saved", !record.heldLocalUpdateIDs.contains(updateID) {
                     record.heldLocalUpdateIDs.append(updateID)
                 }
+                record.eligibleUpdateIDs.removeAll { storedLocalOnlyIDs.contains($0) }
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
                 record.lastError = "\(issue) Nothing left this machine."
@@ -105,16 +119,25 @@ enum ResearchTopicSyncCoordinator {
             }
         }
 
-        let shown = try service.show(topicID: topicID)
         let topicUpdateIDs = shown?.topic.updateIDs ?? [updateID]
 
         return try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
             record.latestUpdateID = updateID
-            let held = topicUpdateIDs.filter { record.heldLocalUpdateIDs.contains($0) }
-            if !held.isEmpty {
+            for id in storedLocalOnlyIDs where !record.heldLocalUpdateIDs.contains(id) {
+                record.heldLocalUpdateIDs.append(id)
+            }
+            record.eligibleUpdateIDs.removeAll { record.heldLocalUpdateIDs.contains($0) }
+            if !record.heldLocalUpdateIDs.contains(updateID), !record.eligibleUpdateIDs.contains(updateID) {
+                record.eligibleUpdateIDs.append(updateID)
+            }
+            let blocked = topicUpdateIDs.filter { id in
+                record.heldLocalUpdateIDs.contains(id)
+                    || (!record.eligibleUpdateIDs.contains(id) && record.syncedUpdateID != id)
+            }
+            if !blocked.isEmpty {
                 record.pendingUpdateID = nil
                 record.syncState = .savedHere
-                record.lastError = heldReason(topicID: topicID, heldIDs: held)
+                record.lastError = heldReason(topicID: topicID, heldIDs: blocked)
                 record.lastAttemptAt = stamp
                 return
             }
@@ -172,10 +195,33 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
-        let existing = try syncStore.record(for: topicID)
-        let held = shown.topic.updateIDs.filter { existing?.heldLocalUpdateIDs.contains($0) == true }
-        if !held.isEmpty {
-            let reason = heldReason(topicID: topicID, heldIDs: held)
+        let existing: ResearchTopicSyncRecord?
+        do {
+            existing = try syncStore.record(for: topicID)
+        } catch {
+            let reason = "The sync state record cannot be read (\(error.localizedDescription)). Nothing left this machine. \(releaseNote)"
+            return .init(
+                state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+            )
+        }
+
+        guard let existing else {
+            let reason = heldReason(topicID: topicID, heldIDs: shown.topic.updateIDs)
+            return .init(
+                state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                reason: reason, syncState: .savedHere, pageReadable: "notVerified"
+            )
+        }
+
+        let storedLocalOnlyIDs = Set(shown.updates.filter { $0.localOnly == true }.map(\.id))
+        let blocked = shown.topic.updateIDs.filter { id in
+            storedLocalOnlyIDs.contains(id)
+                || existing.heldLocalUpdateIDs.contains(id)
+                || (!existing.eligibleUpdateIDs.contains(id) && existing.syncedUpdateID != id)
+        }
+        if !blocked.isEmpty {
+            let reason = heldReason(topicID: topicID, heldIDs: blocked)
             _ = try? syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
                 if record.latestUpdateID.isEmpty { record.latestUpdateID = expectedUpdateID }
                 record.pendingUpdateID = nil
@@ -189,7 +235,7 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
-        var result = try publisher.publish(topicID: topicID)
+        var result = try publisher.publish(topicID: topicID, expectedUpdateIDs: shown.topic.updateIDs)
         result.updateID = result.updateID ?? (expectedUpdateID.isEmpty ? nil : expectedUpdateID)
         result.syncState = result.syncState ?? ResearchTopicPublisher.syncState(for: result.state)
         result.pageReadable = result.pageReadable ?? "notVerified"
@@ -201,10 +247,15 @@ enum ResearchTopicSyncCoordinator {
                 record.updateLink = result.updateLink ?? (expectedUpdateID.isEmpty ? nil : "\(link)&update=\(expectedUpdateID)")
             }
             if !record.latestUpdateID.isEmpty, record.latestUpdateID != expectedUpdateID {
-                // A newer update was saved while this publish ran; never mark the newer judgement synced.
-                record.syncState = .syncPending
-                record.pendingUpdateID = record.latestUpdateID
-                record.lastError = result.state == "pageVerified" ? nil : result.reason
+                // A newer update was saved while this publish ran; never mark the newer judgement synced,
+                // and never lift a localOnly/held judgement to syncPending.
+                if record.syncState != .savedHere {
+                    record.syncState = .syncPending
+                    record.pendingUpdateID = record.latestUpdateID
+                }
+                if result.state != "pageVerified" {
+                    record.lastError = result.reason
+                }
                 return
             }
             record.latestUpdateID = expectedUpdateID
@@ -224,6 +275,7 @@ enum ResearchTopicSyncCoordinator {
     }
 
     /// Recovers every topic with `syncPending` or `pushed` state for `libraryRoot`.
+    /// A failure on one topic is recorded on that topic and recovery continues with the remaining topics.
     @discardableResult
     static func recoverPending(
         libraryRoot: URL,
@@ -233,23 +285,44 @@ enum ResearchTopicSyncCoordinator {
         publisher: ResearchTopicPublisher,
         now: () -> Date = Date.init
     ) throws -> [ResearchPublishResult] {
-        let libraryID = try LibraryIdentityService.readLibraryId(rootURL: libraryRoot)
+        let libraryID = (try LibraryIdentityService.readLibraryId(rootURL: libraryRoot)) ?? ""
         let pending = try syncStore.pendingTopics(for: libraryID)
+        let knownPaths: [String] = [libraryRoot.path, publisher.webRepo?.path, scopeStore.workDirectory.path].compactMap { $0 }
         var results: [ResearchPublishResult] = []
         for record in pending {
-            results.append(try publishTopic(
-                topicID: record.topicID,
-                service: service,
-                scopeStore: scopeStore,
-                syncStore: syncStore,
-                publisher: publisher,
-                now: now
-            ))
+            do {
+                results.append(try publishTopic(
+                    topicID: record.topicID,
+                    service: service,
+                    scopeStore: scopeStore,
+                    syncStore: syncStore,
+                    publisher: publisher,
+                    now: now
+                ))
+            } catch {
+                let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
+                let stamp = ISO8601DateFormatter().string(from: now())
+                _ = try? syncStore.update(topicID: record.topicID, libraryID: libraryID, initialUpdateID: record.latestUpdateID) { item in
+                    item.syncState = .syncPending
+                    item.lastError = redacted
+                    item.lastAttemptAt = stamp
+                }
+                results.append(.init(
+                    state: "savedLocally",
+                    topicID: record.topicID,
+                    updateID: record.pendingUpdateID ?? (record.latestUpdateID.isEmpty ? nil : record.latestUpdateID),
+                    reason: redacted,
+                    syncState: .syncPending,
+                    pageReadable: "notVerified"
+                ))
+            }
         }
         return results
     }
 
+    private static let releaseNote = "Only the researcher can release a held-back update, and this is not possible yet (coming in the Publish page)."
+
     private static func heldReason(topicID: String, heldIDs: [String]) -> String {
-        "Topic \(topicID) contains update(s) kept local (\(heldIDs.joined(separator: ", "))) and will not be carried out by a later publish. Nothing left this machine."
+        "Topic \(topicID) contains update(s) kept local or without a recorded sync decision (\(heldIDs.joined(separator: ", "))) and will not be carried out by a later publish. Nothing left this machine. \(releaseNote)"
     }
 }

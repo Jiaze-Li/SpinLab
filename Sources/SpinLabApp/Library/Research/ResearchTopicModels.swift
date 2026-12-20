@@ -195,6 +195,9 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     var inputs: ResearchInputs
     var figures: [ResearchFigure]
     var coverage: [ResearchCoverage]
+    /// Optional Contract v1 field (#716): `true` when saved with `localOnly` or without a matching
+    /// publish authorization; `false` when saved eligible for sync. `nil` in updates saved before #716.
+    var localOnly: Bool? = nil
 }
 
 // MARK: - What an agent hands in

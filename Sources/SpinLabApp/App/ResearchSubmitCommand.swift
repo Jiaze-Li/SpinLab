@@ -181,7 +181,9 @@ enum ResearchSubmitCommand {
         switch result.state {
         case "localOnly":
             if draft.localOnly == true {
-                result.next = ["Kept local on this Mac (`localOnly`)."]
+                result.next = ["Kept local on this Mac (`localOnly`). Only the researcher can release it, and this is not possible yet."]
+            } else if published.reason?.contains("release") == true {
+                result.next = ["Nothing left this Mac. Only the researcher can release a held-back update, and this is not possible yet."]
             } else {
                 result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
             }
@@ -210,7 +212,7 @@ enum ResearchSubmitCommand {
         return try finish(result, output: output)
     }
 
-    private static func waitForAppSync(
+    static func waitForAppSync(
         topicID: String,
         updateID: String?,
         syncStore: ResearchTopicSyncStore,
@@ -226,7 +228,7 @@ enum ResearchSubmitCommand {
                         reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified"
                     )
                 case .onlineDataMatches, .pageReadable:
-                    if record.syncedUpdateID == updateID || record.latestUpdateID != updateID {
+                    if record.syncedUpdateID == updateID {
                         return .init(
                             state: "pageVerified", topicID: topicID, updateID: updateID,
                             topicLink: record.topicLink, updateLink: record.updateLink,

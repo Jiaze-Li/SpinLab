@@ -91,6 +91,7 @@ enum InboxAgentCommandLine {
         var researchPublishVerifyInterval: Double = 3
         var trialStore: InboxAgentTrialStore = .live()
         var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+        var afterSaveBeforeSyncHook: (() throws -> Void)? = nil
     }
 
     /// Returns the JSON to print (nil when it was written to `--out`) and the exit code.
