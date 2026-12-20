@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T05:40:12.017Z",
+  "updatedAt": "2026-12-20T06:23:44.684Z",
   "task": {
     "id": "web-news-research-library",
     "branch": "web-news-research-library",
@@ -8,7 +8,7 @@
     "task": "Development branch: web-news-research-library",
     "started": "2026-12-20T12:34:39+08:00",
     "status": "In progress",
-    "current": "Capture the Sample comparison, name Library Samples in the test, open comparison links at figures",
+    "current": "Use one judgement rule on Research list and topic page, and clear fixed nav when scrolling",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-20T13:25:04+08:00",
         "text": "News is the home, Research is by question, Library lists a Sample's topics and updates separately"
+      },
+      {
+        "at": "2026-12-20T13:54:23+08:00",
+        "text": "Capture the Sample comparison, name Library Samples in the test, open comparison links at figures"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "web-news-research-library",
         "timestamp": "2026-12-20T13:25:04+08:00",
         "message": "Capture the Sample comparison, name Library Samples in the test, open comparison links at figures"
+      },
+      {
+        "sha": "9240b81a590291008750ed508738c2574fe15a0d",
+        "branch": "web-news-research-library",
+        "timestamp": "2026-12-20T13:54:23+08:00",
+        "message": "Use one judgement rule on Research list and topic page, and clear fixed nav when scrolling"
       }
     ],
     "pr": {
