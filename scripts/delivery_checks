@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Minimum local closeout from TESTING_STRATEGY, evaluated on committed inputs."""
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode()
+
+
+def version_only(base, head, path):
+    def normalized(ref):
+        return re.sub(r'(?m)^    package static let library = "v\d+\.\d+\.\d+"$',
+                      "VERSION", git("show", f"{ref}:{path}"))
+    return normalized(base) == normalized(head)
+
+
+def minimum(base, head):
+    paths = set(git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")) - {""}
+    files = set(git("ls-tree", "-rz", "--name-only", head).split("\0"))
+    checks = []
+    full = False
+    targeted = set()
+    python = set()
+    web = False
+    non_swift = set()
+    for path in sorted(paths):
+        name = Path(path).name
+        web |= path.startswith("Sources/SpinLabApp/Publish/") or bool(re.search("web.?library|research.?topic|mobile|writeback|phone|export_static_library|new_sample|new-sample", path, re.I))
+        if path == "Sources/SpinLabCore/AppVersion.swift" and version_only(base, head, path):
+            continue
+        if path.startswith("Tests/") and name.endswith("Tests.swift") and path in files:
+            source = git("show", f"{head}:{path}")
+            suites = re.findall(r"(?m)^(?:final )?(?:class|struct) (\w+Tests)\b", source)
+            if suites and not re.search("Support|Fixture|Isolation|Harness", path) and not re.search(r"(?m)^(?:extension|func|enum|protocol) ", source):
+                targeted.update(suites)
+                continue
+        if not path.endswith(".swift"):
+            non_swift.add(name)
+        if path.startswith(("docs/", "specs/", ".github/workflows/")) or (name.endswith(".md") and "/" not in path):
+            continue
+        if path.startswith("scripts/"):
+            test = f"scripts/tests/test_{Path(name).stem}.py"
+            if path.startswith("scripts/tests/test_") and path.endswith(".py") and path in files:
+                python.add(path)
+            elif test in files:
+                python.add(test)
+            shell = f"scripts/test_{Path(name).stem.removeprefix('check_')}.sh"
+            if shell in files and path != shell and name != "app_build_state.sh":
+                checks.append(["bash", shell])
+            if path == "scripts/check_architecture.py":
+                checks.append(["python3", path])
+            if (path.startswith("scripts/tests/") or name in {
+                "delivery_checks", "architecture_checkup.py", "check_duplicate_implementations.py",
+                "build_desktop_app.sh", "install_git_hooks.sh", "app_build_state.sh",
+            } or name.startswith("check_") or name.endswith("_baseline.json")):
+                continue
+        full = True
+
+    if non_swift and not full:
+        # Inspect both snapshots so a removed dependency cannot disappear silently.
+        for ref in {base, head}:
+            result = subprocess.run(["git", "grep", "-F", "-f", "-", ref, "--", "Sources", "Tests"],
+                                    input="\n".join(sorted(non_swift)) + "\n", text=True, stdout=subprocess.PIPE)
+            if result.returncode not in (0, 1):
+                result.check_returncode()
+            for line in result.stdout.splitlines():
+                fields = line.split(":", 2)
+                if len(fields) != 3 or not fields[2].lstrip().startswith("//"):
+                    full = True
+                    break
+
+    if full:
+        checks.append(["./scripts/run_full_tests.sh"])
+    elif targeted:
+        checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
+    if web:
+        if not full:
+            checks.append(["swift", "build", "--build-tests"])
+        checks.append(["pytest", "scripts/tests"])
+    elif python:
+        checks.append(["pytest", *sorted(python)])
+    if any(p.startswith(("docs/", "specs/", ".github/workflows/")) or p.endswith(".md") or p not in files for p in paths):
+        checks.append(["python3", "scripts/check_docs.py"])
+    if any("/UI/" in p for p in paths):
+        checks.append(["./scripts/check_ui_rules.sh"])
+    if any("/Workbench/" in p for p in paths):
+        checks.append(["./scripts/check_controls_contract.sh"])
+    if "scripts/app_build_state.sh" in paths:
+        checks.append(["bash", "scripts/test_app_build_state.sh", "--closeout"])
+    if any(not p.endswith(".md") for p in paths):
+        checks.append(["./scripts/check_required_actions.sh"])
+    return checks
+
+
+if __name__ == "__main__":
+    print(json.dumps(minimum(git("merge-base", "origin/main", "HEAD").strip(), "HEAD")))
