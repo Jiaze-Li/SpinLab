@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:11:12.890Z",
+  "updatedAt": "2026-12-20T07:36:36.182Z",
   "task": {
     "id": "fix/714-lvm-parser-reuse",
     "branch": "fix/714-lvm-parser-reuse",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/714-lvm-parser-reuse",
     "started": "2026-12-20T15:10:53+08:00",
     "status": "In progress",
-    "current": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)",
+    "current": "Extract shared stateless ZurichLVMParserSupport helpers for IV, 3omega and XY Rotation (#714)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:34:20+08:00",
+        "text": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)"
+      }
+    ],
     "commits": [
       {
         "sha": "5d2fbc1ff2b0c86c53eb4ac4165793c767507557",
         "branch": "fix/714-lvm-parser-reuse",
         "timestamp": "2026-12-20T15:10:53+08:00",
         "message": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)"
+      },
+      {
+        "sha": "1ba84a385b61b541cb0b4d1fd15eb9e58df0d68e",
+        "branch": "fix/714-lvm-parser-reuse",
+        "timestamp": "2026-12-20T15:34:20+08:00",
+        "message": "Extract shared stateless ZurichLVMParserSupport helpers for IV, 3omega and XY Rotation (#714)"
       }
     ],
     "pr": {
