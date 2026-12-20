@@ -92,12 +92,6 @@ LEGACY_REPORT_RE = re.compile(rf"^#{{1,6}}[ \t]+[^\n]*{TITLE}", re.M)
 STALE_DAYS = 14
 ROADMAP_ISSUE = 323
 PLANNED_RE = re.compile(r"Planned #(\d+)")
-# Pilot (issue #636): batches PILOT_FIRST_BATCH..PILOT_LAST_BATCH carry extra steps in the
-# issue body; later batches do not. AGENTS.md names the pilot with PILOT_MARKER, and
-# the last pilot batch's report asks for that mention to be deleted (nothing fails if it stays).
-PILOT_FIRST_BATCH = 3
-PILOT_LAST_BATCH = 4
-PILOT_MARKER = "checkup-pilot"
 
 
 class LedgerError(RuntimeError):
@@ -435,23 +429,6 @@ def stale_section(candidates: list[dict] | None) -> str:
 """
 
 
-def pilot_section(k: int) -> str:
-    """Extra steps of the pilot for batch ``k``; empty (self-removing) outside the pilot batches."""
-    if not PILOT_FIRST_BATCH <= k <= PILOT_LAST_BATCH:
-        return ""
-    verdict = (f"\n- 这是试点最后一批：报告必须对本试点给出「保留 / 收缩 / 撤销」及理由。试点说明在第 {PILOT_LAST_BATCH} 批之后"
-               f"不再出现在体检单里；AGENTS.md 里含 `{PILOT_MARKER}` 的那句须在同一 PR 删除"
-               "（试点结束后这句不再有用，留着也不会让检查失败，但要一并清掉）。" if k == PILOT_LAST_BATCH else "")
-    return f"""
-## 试点步骤（第 {PILOT_FIRST_BATCH}–{PILOT_LAST_BATCH} 批，`{PILOT_MARKER}`）
-
-- 先核对上一次体检报告的承诺和缺失的证据：兑现了没有；没有就补做或开 issue 接手。
-- 再从本批挑研究影响或人的成本最大的一个异常，只用已有记录。评审耗时、排队（如托管 macOS runner 没抢到）、GUI 重试、返工、人工介入分开记，各与同类普通任务比较；不知道的成本留空。「没有新发现」是允许的结论。
-- 严重的研究风险和空转的任务当场处理。
-- 每批最多再做一项经授权、可撤销、有证据的维护改进。{verdict}
-"""
-
-
 def batch_marker(k: int, batch: list[dict]) -> str:
     return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} -->"
 
@@ -478,7 +455,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 | 指标 | 数值 |
 |---|---|
 {table}
-{stale_section(stale)}{delivery}{pilot_section(k)}
+{stale_section(stale)}{delivery}
 ## 怎么做
 
 - 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
