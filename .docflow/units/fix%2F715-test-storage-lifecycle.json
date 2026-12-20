@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T08:09:12.203Z",
+  "updatedAt": "2026-12-20T08:09:17.547Z",
   "task": {
     "id": "fix/715-test-storage-lifecycle",
     "branch": "fix/715-test-storage-lifecycle",
@@ -36,7 +36,7 @@
       "title": "Reclaim test storage with recognized lock and backup files (#715)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/726",
       "merged": false,
-      "updatedAt": "2026-12-20T07:53:48Z"
+      "updatedAt": "2026-12-20T08:09:01Z"
     },
     "completed": null,
     "outcome": null
