@@ -57,10 +57,28 @@ struct ResearchSubmitResult: Codable, Equatable {
     var coverage: Coverage?
     var save: Save?
     var publish: ResearchPublishResult?
+    /// Evidence items that ended with no figure, with why: nothing was matched is not the same as nothing was drawn.
+    var evidenceWithoutFigure: [EvidenceWithoutFigure] = []
+    /// What is missing on this Mac when running the same command again will not help (for example the publish helper).
+    var missing: String?
+    /// Whether the same command run again can finish what is unfinished; nil when nothing is unfinished.
+    var retryable: Bool?
+    /// What can be done next, in words an agent can pass on.
+    var next: [String] = []
+
+    struct EvidenceWithoutFigure: Codable, Equatable {
+        var evidenceID: String
+        var reason: String
+    }
 
     /// 0: finished as far as the authorization goes (`pageVerified`, or `localOnly` because nothing allows sending);
-    /// 1: saved but the rest is unfinished, run the same command again (`pushed`, `savedLocally`); 3: nothing saved.
-    var exitCode: Int32 { ["pageVerified", "localOnly"].contains(state) ? 0 : ["pushed", "savedLocally"].contains(state) ? 1 : 3 }
+    /// 1: saved but the rest is unfinished, run the same command again (`pushed`, `savedLocally`); 4: saved, but something
+    /// is missing here or refused and running again will not help (`missing` or `reason` says what); 3: nothing saved.
+    var exitCode: Int32 {
+        if ["pageVerified", "localOnly"].contains(state) { return 0 }
+        guard ["pushed", "savedLocally"].contains(state) else { return 3 }
+        return missing == nil && retryable != false ? 1 : 4
+    }
 }
 
 /// The command behind `topics submit`; a type of its own so the agent command line stays small.
@@ -93,15 +111,13 @@ enum ResearchSubmitCommand {
         // 1. Figures and coverage. Without a selection the update is judgement only: nothing is analysed for the agent.
         if !selection.isEmpty {
             do {
-                let folder = work.appending(path: "figures-run", directoryHint: .isDirectory)
-                let report = try ThreeOmegaStandardFigureRun.run(
-                    selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
+                let drawn = try drawFigures(
+                    selection: selection, request: request, parameters: ["views": words["--views"] ?? "default", "with": words["--with"] ?? "none", "offset": words["--offset"] ?? "default"],
+                    libraryRoot: libraryRoot, service: service, into: work.appending(path: "figures-run", directoryHint: .isDirectory)
                 )
-                let reportData = try Data(contentsOf: folder.appending(path: ThreeOmegaStandardFigureRun.reportFileName))
-                var set = try JSONDecoder().decode(ResearchFigureSet.self, from: reportData)
-                set.schema = ResearchContract.figureSetSchema
-                try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
+                let (set, report, folder) = (drawn.set, drawn.report, drawn.folder)
                 draft.evidence = attachingFigures(to: draft.evidence, from: set.figures)
+                result.evidenceWithoutFigure = withoutFigure(draft.evidence)
                 figuresFolder = folder
                 result.figures = .init(
                     state: report.state, images: report.budget.actual.images, imageBytes: report.budget.actual.imageBytes,
@@ -114,6 +130,8 @@ enum ResearchSubmitCommand {
                 result.coverage = coverage(of: set.coverage, samples: report.samples)
             } catch {
                 result.reason = "The standard figures could not be drawn: \(error.localizedDescription). Nothing was saved."
+                result.retryable = true
+                result.next = ["Run the same command again; if it fails again, report the reason."]
                 return try finish(result, output: output)
             }
         }
@@ -137,6 +155,22 @@ enum ResearchSubmitCommand {
         result.publish = published
         result.state = published.state == "refused" ? "savedLocally" : published.state
         result.reason = published.reason
+        result.missing = published.missing
+        switch result.state {
+        case "localOnly":
+            result.next = ["Nothing left this Mac. Only the researcher can authorize sending (`topics publish-scope set`); do not set it."]
+        case "savedLocally", "pushed":
+            if published.missing != nil {
+                result.next = ["Saved here. Sending needs what `missing` names; running the same command again will not help."]
+            } else if published.state == "refused" {
+                result.retryable = false
+                result.next = ["Saved here, sending was refused: read `reason`; running the same command again will not change it."]
+            } else {
+                result.retryable = true
+                result.next = ["Run the same command again: it finishes the sending and stores nothing twice."]
+            }
+        default: break
+        }
         if let link = published.topicLink, let updateID = saved.updateID {
             result.topicLink = link
             result.updateLink = "\(link)&update=\(updateID)"
@@ -150,6 +184,44 @@ enum ResearchSubmitCommand {
         guard let output else { return (String(decoding: data, as: UTF8.self), result.exitCode) }
         try data.write(to: output, options: .atomic)
         return (nil, result.exitCode)
+    }
+
+    /// The figures of a selection as SpinLab draws them, with `figures.json` next to them, each figure carrying its origin
+    /// (tool, method, parameters, hashes and seal). The one place that makes a figure folder the save step accepts.
+    static func drawFigures(
+        selection: ThreeOmegaReadOnlyAnalysis.Selection, request: ThreeOmegaStandardFigureSet.Request, parameters: [String: String],
+        libraryRoot: URL, service: ResearchTopicService, into folder: URL
+    ) throws -> (set: ResearchFigureSet, report: ThreeOmegaStandardFigureContract.Report, folder: URL) {
+        let report = try ThreeOmegaStandardFigureRun.run(
+            selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
+        )
+        let set = try sealedFigureSet(in: folder, parameters: parameters, keyURL: service.figureSealKeyURL)
+        return (set, report, folder)
+    }
+
+    /// `report.json` of a figures run as the figure set the save step reads: the schema, and every figure with its origin and
+    /// seal. Written as `figures.json` next to the files. Nothing but SpinLab's own run reaches the key.
+    static func sealedFigureSet(in folder: URL, parameters: [String: String], keyURL: URL) throws -> ResearchFigureSet {
+        let reportData = try Data(contentsOf: folder.appending(path: ThreeOmegaStandardFigureRun.reportFileName))
+        var set = try JSONDecoder().decode(ResearchFigureSet.self, from: reportData)
+        set.schema = ResearchContract.figureSetSchema
+        guard let key = try ResearchFigureSeal.key(at: keyURL, create: true) else {
+            throw AppError.validation("The key that marks SpinLab's figures could not be made.")
+        }
+        try ResearchFigureSeal.sign(&set, folder: folder, tool: "topics submit", parameters: parameters, key: key)
+        try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
+        return set
+    }
+
+    /// Evidence that still names no figure after the loop figures were attached, and why none matched.
+    static func withoutFigure(_ evidence: [ResearchEvidence]) -> [ResearchSubmitResult.EvidenceWithoutFigure] {
+        evidence.filter(\.figures.isEmpty).map { item in
+            let missing = [item.harmonic == nil ? "harmonic" : nil, item.temperatureK == nil ? "temperatureK" : nil, item.device == nil ? "device" : nil].compactMap { $0 }
+            let reason = missing.isEmpty
+                ? "No drawn loop figure of this Sample, harmonic, temperature (within 0.2 K) and device matched it; see coverage.notDrawn for why a combination has no figure."
+                : "The evidence item has no \(missing.joined(separator: ", ")), so no figure was matched; name the figures or give them."
+            return .init(evidenceID: item.id, reason: reason)
+        }
     }
 
     /// Evidence that names no figure gets the loop figures of the same Sample, harmonic and temperature that show its device, so the draft

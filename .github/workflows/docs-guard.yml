@@ -50,8 +50,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # Every agent command is in the effects table of docs/SCIENCE_OPERATIONS.md (#705).
+      - name: Agent command effects
+        run: python3 scripts/check_agent_command_effects.py
+
       - name: Test docs guard
         run: |
+          python3 -m unittest scripts/tests/test_check_agent_command_effects.py
           python3 -m unittest scripts/tests/test_check_docs.py
           python3 -m unittest scripts/tests/test_check_pr_issue_link.py
           python3 -m unittest scripts/tests/test_check_docs_map.py

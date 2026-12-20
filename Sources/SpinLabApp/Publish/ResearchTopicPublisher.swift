@@ -17,6 +17,8 @@ struct ResearchPublishResult: Codable, Equatable, Sendable {
     var commit: String?
     var reason: String?
     var problems: [String] = []
+    /// What this Mac lacks when running the same command again will not help (the publish helper, a system tool).
+    var missing: String?
 
     var exitCode: Int32 { state == "pageVerified" ? 0 : state == "pushed" ? 1 : 3 }
 }
@@ -73,11 +75,18 @@ struct ResearchTopicPublisher {
         guard let shown = try service.show(topicID: topicID) else {
             return .init(state: "refused", topicID: topicID, reason: "Topic \(topicID) does not exist in this Library.")
         }
+        let figureProblems = try service.figureProblems(of: shown.updates)
+        if let first = figureProblems.first {
+            return .init(
+                state: "refused", topicID: topicID,
+                reason: "A figure of this topic is not what SpinLab drew, so nothing was sent. \(first)", problems: figureProblems
+            )
+        }
         let scriptURL = publishRootURL.appending(path: "scripts/publish_research_topics.py")
         guard fileManager.fileExists(atPath: scriptURL.path) else {
-            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper is missing at \(scriptURL.path).")
+            return .init(state: "savedLocally", topicID: topicID, reason: "The publish helper is missing.", missing: "the publish helper script")
         }
-        if let missing = WebLibraryPublishService().checkSystemTools() { return .init(state: "savedLocally", topicID: topicID, reason: missing) }
+        if let missing = WebLibraryPublishService().checkSystemTools() { return .init(state: "savedLocally", topicID: topicID, reason: missing, missing: missing) }
 
         let stage = fileManager.temporaryDirectory.appending(path: "spinlab-research-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fileManager.removeItem(at: stage) }

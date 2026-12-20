@@ -2621,6 +2621,18 @@
         "id": "fig_hcVsT_processed_1w_all_allT",
         "image": "figures/fig_hcVsT_processed_1w_all_allT.png",
         "kind": "hcVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "hcVsT",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
@@ -2654,6 +2666,18 @@
         "id": "fig_hcVsT_processed_2w_all_allT",
         "image": "figures/fig_hcVsT_processed_2w_all_allT.png",
         "kind": "hcVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "hcVsT",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
@@ -2691,6 +2715,18 @@
         "id": "fig_hcVsT_processed_3w_all_allT",
         "image": "figures/fig_hcVsT_processed_3w_all_allT.png",
         "kind": "hcVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "hcVsT",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
@@ -2726,6 +2762,18 @@
         "id": "fig_loopOverlay_raw_1w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "raw",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2761,6 +2809,18 @@
         "id": "fig_loopOverlay_processed_1w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2797,6 +2857,19 @@
         "id": "fig_loopOverlay_fit_1w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2832,6 +2905,18 @@
         "id": "fig_loopOverlay_raw_2w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "raw",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2867,6 +2952,18 @@
         "id": "fig_loopOverlay_processed_2w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2903,6 +3000,19 @@
         "id": "fig_loopOverlay_fit_2w_0deg+30deg_30K",
         "image": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2942,6 +3052,18 @@
         "id": "fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K",
         "image": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "raw",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -2981,6 +3103,18 @@
         "id": "fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K",
         "image": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "processed",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -3021,6 +3155,19 @@
         "id": "fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K",
         "image": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.png",
         "kind": "loopOverlay",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "loopOverlay",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "repeats": 2,
         "sampleUID": "smp_A",
         "temperatureK": 30,
@@ -3055,6 +3202,19 @@
         "id": "fig_raheVsT_fit_1w_all_allT",
         "image": "figures/fig_raheVsT_fit_1w_all_allT.png",
         "kind": "raheVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "raheVsT",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
@@ -3089,6 +3249,19 @@
         "id": "fig_raheVsT_fit_2w_all_allT",
         "image": "figures/fig_raheVsT_fit_2w_all_allT.png",
         "kind": "raheVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "raheVsT",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",
@@ -3127,6 +3300,19 @@
         "id": "fig_raheVsT_fit_3w_all_allT",
         "image": "figures/fig_raheVsT_fit_3w_all_allT.png",
         "kind": "raheVsT",
+        "origin": {
+          "dataSHA256": "<varies>",
+          "imageSHA256": "<varies>",
+          "method": "HFE",
+          "parameters": {
+            "kind": "raheVsT",
+            "view": "fit",
+            "views": "golden"
+          },
+          "seal": "<varies>",
+          "source": "spinlab",
+          "tool": "topics submit"
+        },
         "referenceDevice": "0deg",
         "repeats": 2,
         "sampleUID": "smp_A",

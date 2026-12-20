@@ -121,6 +121,20 @@ struct ResearchFigureConditions: Codable, Equatable, Sendable {
     var method: String?
 }
 
+/// Where a figure came from (#693). Optional in Contract v1: an update saved before it existed has none and stays readable.
+/// `source` is `spinlab` for a figure that SpinLab drew from a Dataset (`tool` is the command, `method` and `parameters` say
+/// how, `datasets` of the figure say from which Dataset revision). The two hashes and the `seal` tie the pictures and the
+/// figure's metadata together, so a replaced picture no longer matches (see `ResearchFigureSeal`).
+struct ResearchFigureOrigin: Codable, Equatable, Sendable {
+    var source: String
+    var tool: String
+    var method: String?
+    var parameters: [String: String] = [:]
+    var imageSHA256: String
+    var dataSHA256: String
+    var seal: String
+}
+
 struct ResearchFigure: Codable, Equatable, Sendable {
     var id: String
     var kind: ResearchFigureKind
@@ -142,6 +156,7 @@ struct ResearchFigure: Codable, Equatable, Sendable {
     var width: Int?
     var height: Int?
     var featured: Bool = false
+    var origin: ResearchFigureOrigin?
 }
 
 enum ResearchCoverageState: String, Codable, Sendable {

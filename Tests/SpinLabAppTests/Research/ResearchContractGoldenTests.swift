@@ -20,7 +20,7 @@ struct ResearchContractGoldenTests {
 
     static let goldenURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "TestData/ResearchContract/research-contract-v1.json", directoryHint: .notDirectory)
-    static let varying: Set<String> = ["createdAt", "contentDigest", "appVersion", "elapsedSeconds", "budget"]
+    static let varying: Set<String> = ["createdAt", "contentDigest", "appVersion", "elapsedSeconds", "budget", "seal", "imageSHA256", "dataSHA256"]
 
     @Test("The fixed example produces exactly the golden Contract v1 JSON")
     func goldenContract() throws {
@@ -66,11 +66,8 @@ struct ResearchContractGoldenTests {
             selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: ThreeOmegaStandardFigureSet.View.allCases, versusTemperature: true),
             rootURL: e.root, service: e.service, outputFolder: figuresFolder
         )
-        // Part B's report is part A's figure-set input, field for field (the contract says so): decode it as one.
-        let reportData = try Data(contentsOf: figuresFolder.appending(path: ThreeOmegaStandardFigureRun.reportFileName))
-        var set = try JSONDecoder().decode(ResearchFigureSet.self, from: reportData)
-        set.schema = ResearchContract.figureSetSchema
-        try ResearchTopicStore.makeEncoder().encode(set).write(to: figuresFolder.appending(path: "figures.json"))
+        // Part B's report is part A's figure-set input, field for field (the contract says so); SpinLab adds each figure's origin.
+        _ = try ResearchSubmitCommand.sealedFigureSet(in: figuresFolder, parameters: ["views": "golden"], keyURL: ResearchFigureSeal.defaultKeyURL())
 
         let fit30 = try #require(report.figures.first { $0.kind == "loopOverlay" && $0.view == "fit" && $0.harmonic == 3 && $0.devices?.contains("30deg") == true })
         let draft = ResearchDraft(

@@ -37,9 +37,7 @@ struct ResearchRecomputeTests {
         let figures = scratch.appending(path: "figures", directoryHint: .isDirectory)
         _ = try ThreeOmegaStandardFigureRun.run(selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: ThreeOmegaStandardFigureSet.View.allCases, versusTemperature: true),
                                                 rootURL: e.root, service: e.service, outputFolder: figures)
-        var set = try JSONDecoder().decode(ResearchFigureSet.self, from: Data(contentsOf: figures.appending(path: ThreeOmegaStandardFigureRun.reportFileName)))
-        set.schema = ResearchContract.figureSetSchema
-        try ResearchTopicStore.makeEncoder().encode(set).write(to: figures.appending(path: "figures.json"))
+        _ = try ResearchSubmitCommand.sealedFigureSet(in: figures, parameters: ["views": "test"], keyURL: ResearchFigureSeal.defaultKeyURL())
         func evidence(_ id: String, device: String, dataset: String, value: Double) -> ResearchEvidence {
             .init(id: id, sampleUID: e.s.uidA, sample: nil, device: device, harmonic: 3, temperatureK: 30, currentRmsA: 0.002, frequencyHz: nil,
                   datasets: [.init(id: dataset, revision: 1)], quantity: "R_AHE", method: "HFE", value: value, unit: "Ω")
