@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T04:34:58.465Z",
+  "updatedAt": "2026-12-20T04:35:04.526Z",
   "task": {
     "id": "research-write-rules-figure-origin",
     "branch": "research-write-rules-figure-origin",
@@ -19,7 +19,14 @@
         "message": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 713,
+      "state": "open",
+      "title": "One description of what research commands write, and standard figures only from SpinLab",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/713",
+      "merged": false,
+      "updatedAt": "2026-12-20T04:34:48Z"
+    },
     "completed": null,
     "outcome": null
   }
