@@ -189,8 +189,8 @@ enum ResearchSubmitCommand {
             )
         }
         result.publish = published
-        result.syncState = published.syncState ?? ResearchTopicPublisher.syncState(for: published.state)
         result.pageReadable = published.pageReadable ?? "notVerified"
+        result.syncState = published.syncState ?? ResearchTopicPublisher.syncState(for: published.state, pageReadable: result.pageReadable)
         result.state = published.state == "refused" ? "savedLocally" : published.state
         result.reason = published.reason
         result.missing = published.missing
@@ -252,10 +252,12 @@ enum ResearchSubmitCommand {
                         )
                     case .onlineDataMatches, .pageReadable:
                         if record.syncedUpdateID == updateID {
+                            let readable = record.pageReadableVerified ? "readable" : "notVerified"
                             return .init(
                                 state: "pageVerified", topicID: topicID, updateID: updateID,
                                 topicLink: record.topicLink, updateLink: record.updateLink,
-                                syncState: record.syncState, pageReadable: "notVerified"
+                                reason: record.pageReadableVerified ? nil : record.lastError,
+                                syncState: record.syncState, pageReadable: readable
                             )
                         }
                     case .pushed:

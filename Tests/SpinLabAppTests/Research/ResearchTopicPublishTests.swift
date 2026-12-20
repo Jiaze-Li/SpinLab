@@ -267,7 +267,17 @@ struct ResearchTopicPublishTests {
         #expect(result.updateLink == "http://127.0.0.1:9/topics.html?topic=\(w.topicID)&update=\(w.updateID)")
 
         let changed = try World.git(["diff", "--name-only", before, "main"], in: w.remote).split(separator: "\n").map(String.init)
-        #expect(!changed.isEmpty && changed.allSatisfy { $0 == "public/research/index.json" || $0.hasPrefix("public/research/\(w.topicID)/") })
+        let allowedPageFiles: Set<String> = [
+            "public/topics.html", "public/topics.css", "public/topics-core.js", "public/topics-claims.js",
+            "public/topics-figures.js", "public/topics-news.js", "public/topics.js", "public/site-nav.js",
+            "public/research-link.js", "public/mobile-store.js", "public/styles.css", "public/sw.js", "public/_headers",
+        ]
+        #expect(!changed.isEmpty && changed.allSatisfy {
+            $0 == "public/research/index.json" || $0.hasPrefix("public/research/\(w.topicID)/") || allowedPageFiles.contains($0)
+        })
+        #expect(result.pageUpgrade?.state == "upgraded")
+        #expect(changed.contains("public/topics.html"))
+        #expect(!changed.contains("public/index.html"))
         #expect(changed.contains("public/research/\(w.topicID)/status.json") && changed.contains("public/research/\(w.topicID)/updates/\(w.updateID)/figures/fig_1.png"))
         #expect(try World.git(["rev-list", "--count", "\(before)..main"], in: w.remote).trimmingCharacters(in: .whitespacesAndNewlines) == "1")
         #expect(try World.git(["status", "--porcelain=v2", "--branch"], in: w.web) == checkoutBefore)

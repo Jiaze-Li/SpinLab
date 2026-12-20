@@ -1,8 +1,44 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 from pathlib import Path
+
+# Monotonic version of the research-topic web page template (topics.html and its assets).
+# Kept equal to <meta name="spinlab-research-page-version" content="N"> in Resources/WebLibraryTemplate/topics.html.
+# Raise both and update RESEARCH_PAGE_TEMPLATE_DIGEST whenever a file in RESEARCH_PAGE_FILES changes
+# incompatibly (or update only RESEARCH_PAGE_TEMPLATE_DIGEST after confirming a non-breaking change).
+# An older SpinLab refuses to overwrite a site with a higher version (no downgrade).
+RESEARCH_PAGE_VERSION = 1
+RESEARCH_PAGE_TEMPLATE_DIGEST = "3eefb5a72b736081ddce52170f55f6c755eb3b25ea337134728069f125baec1b"
+RESEARCH_PAGE_VERSION_META_RE = re.compile(
+    r"""<meta[^>]+name=["']spinlab-research-page-version["'][^>]+content=["'](\d+)["']""",
+    re.IGNORECASE,
+)
+
+# Subset of WEB_TEMPLATE_FILES needed for standalone research-page upgrade (without touching
+# index.html, new-sample.html, growth.html, data/, assets/, or phone write-back data).
+RESEARCH_PAGE_FILES = [
+    "topics.html",
+    "topics.css",
+    "topics-core.js",
+    "topics-claims.js",
+    "topics-figures.js",
+    "topics-news.js",
+    "topics.js",
+    "site-nav.js",
+    "research-link.js",
+    "mobile-store.js",
+    "styles.css",
+    "sw.js",
+    "_headers",
+]
+
+# Files shared with older pages that must not be overwritten during a topic publish when they
+# already exist on the site (replacing sw.js evicts the cache of ?v=<old> scripts used offline by
+# untouched index.html, new-sample.html and growth.html).
+RESEARCH_PAGE_PRESERVE_IF_EXISTS = frozenset({"sw.js", "_headers"})
 
 # Every file in Resources/WebLibraryTemplate that ends up in the published public/ folder.
 WEB_TEMPLATE_FILES = [
@@ -92,3 +128,22 @@ def write_web_library_templates(output_dir: Path, template_dir: Path | None = No
     resolved_dir = template_dir or web_library_template_dir()
     for name in WEB_TEMPLATE_FILES:
         (output_dir / name).write_text(render_web_template(name, resolved_dir), encoding="utf-8")
+
+
+def parse_research_page_version(html_text: str) -> int | None:
+    """Return the monotonic research page version declared in topics.html, or None if absent/legacy."""
+    match = RESEARCH_PAGE_VERSION_META_RE.search(html_text or "")
+    if match:
+        return int(match.group(1))
+    reverse = re.search(
+        r"""<meta[^>]+content=["'](\d+)["'][^>]+name=["']spinlab-research-page-version["']""",
+        html_text or "",
+        re.IGNORECASE,
+    )
+    return int(reverse.group(1)) if reverse else None
+
+
+def render_research_page_files(template_dir: Path | None = None) -> dict[str, bytes]:
+    """Render every file in RESEARCH_PAGE_FILES from the single template source of truth."""
+    resolved_dir = template_dir or web_library_template_dir()
+    return {name: render_web_template(name, resolved_dir).encode("utf-8") for name in RESEARCH_PAGE_FILES}
