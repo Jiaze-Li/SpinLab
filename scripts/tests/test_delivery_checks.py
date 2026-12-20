@@ -1,0 +1,57 @@
+"""Exercise the installed provider contract on real, isolated Git histories."""
+import json
+from pathlib import Path
+import subprocess
+
+import pytest
+
+PROVIDER = Path(__file__).resolve().parents[1] / "delivery_checks"
+FULL = ["./scripts/run_full_tests.sh"]
+
+
+def git(*args):
+    subprocess.run(["git", *args], check=True)
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "test@example.org")
+    Path("Sources").mkdir()
+    Path("Sources/App.swift").write_text('let path = "runtime.md"')
+    git("add", "Sources")
+    git("commit", "-qm", "base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def change(files):
+        for path, contents in files.items():
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_text(contents)
+            git("add", path)
+        git("commit", "-qm", "change")
+        return json.loads(subprocess.check_output([PROVIDER]))
+    return change
+
+
+@pytest.mark.parametrize("path,full", [
+    ("Sources/Logic.swift", True), ("Package.swift", True),
+    ("docs/runtime.md", True), ("docs/guide.md", False),
+    ("Tests/Support/Helpers.swift", True), ("scripts/run_full_tests.sh", True),
+    ("scripts/tests/test_guard.py", False), ("unknown", True),
+])
+def test_scope(history, path, full):
+    assert (FULL in history({path: "change"})) == full
+
+
+def test_mixed(history):
+    assert ["swift", "test", "--filter", "ExampleTests"] in history({
+        "Tests/ExampleTests.swift": "struct ExampleTests {}"})
+    checks = history({"Sources/App.swift": "changed", "Resources/WebLibraryTemplate/index.html": "html"})
+    assert FULL in checks and ["pytest", "scripts/tests"] in checks
+
+
+def test_no_base(history):
+    git("update-ref", "-d", "refs/remotes/origin/main")
+    assert subprocess.run([PROVIDER]).returncode != 0

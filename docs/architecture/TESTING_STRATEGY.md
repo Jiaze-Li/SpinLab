@@ -280,6 +280,14 @@ No per-test registry, expiration dates, quotas or automatic deletion.
 
 ## Closeout Scope
 
+Deliver reads [the minimum check list](../../scripts/delivery_checks) from
+the committed diff since the merge base with origin/main before running
+missing checks and again at the gate. It includes full Swift for product
+changes and unknown inputs, and selects named suites for isolated test
+changes. Add any further checks required by behavior, indirect dependencies
+or the task. The list cannot infer every indirect use or verify external
+prerequisites and skipped browser scenarios.
+
 Choose the local closeout from what the change actually affects, before
 registering acceptance commands (diagnostic runs are not registered). A mixed
 change takes the strictest row. Stricter task or project acceptance still applies.
