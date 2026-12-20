@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T10:48:24.239Z",
+  "updatedAt": "2026-12-20T10:52:26.474Z",
   "task": {
     "id": "fix/ahe-728-729",
     "branch": "fix/ahe-728-729",
     "title": "fix/ahe-728-729",
     "task": "Development branch: fix/ahe-728-729",
     "started": "2026-12-20T18:22:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Reject insufficient AHE metrics and retire cancelled render revisions",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 733,
-      "state": "open",
+      "state": "closed",
       "title": "AHE: guard single-point metrics and isolate cancelled or failed runs",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/733",
-      "merged": false,
-      "updatedAt": "2026-12-20T10:48:07Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T10:52:02Z",
+      "closedAt": "2026-12-20T10:52:02Z",
+      "updatedAt": "2026-12-20T10:52:03Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T10:52:02Z",
+    "outcome": "Merged"
   }
 }
