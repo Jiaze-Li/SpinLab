@@ -57,6 +57,16 @@ struct TestStorageLifecycleTests {
         }
     }
 
+    @Test("a folder holding the research figure seal key is a known test folder and is reaped")
+    func sealKeyFolderIsReaped() throws {
+        try withBase { base in
+            let stale = try makeFolder(base, pid: 4001, entries: ["research-figure-seal.key"])
+            let result = TestStorageLifecycle.reapStale(in: base, currentPID: 1, now: now, isProcessAlive: { _ in false })
+            #expect(result.removed == ["com.spinlab.tests.4001"])
+            #expect(!fm.fileExists(atPath: stale.path))
+        }
+    }
+
     @Test("dry run reports without deleting")
     func dryRunDeletesNothing() throws {
         try withBase { base in

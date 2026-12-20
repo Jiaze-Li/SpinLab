@@ -13,6 +13,10 @@ struct ResearchTopicService {
     var now: () -> Date = { Date() }
     var faultHook: ((ResearchStoreFaultPoint) throws -> Void)?
     var fileManager: FileManager = .default
+    /// Where the key of the figure seal is kept; nil is SpinLab's own data folder (`ResearchFigureSeal.defaultKeyURL`).
+    var sealKeyURL: URL?
+
+    var figureSealKeyURL: URL { sealKeyURL ?? ResearchFigureSeal.defaultKeyURL(fileManager: fileManager) }
 
     private var store: ResearchTopicStore { ResearchTopicStore(rootURL: rootURL, fileManager: fileManager, faultHook: faultHook) }
 
@@ -59,6 +63,34 @@ struct ResearchTopicService {
             }
         }
         return rows
+    }
+
+    /// Figures of stored updates that no longer are what SpinLab drew: the picture or its data differs from the recorded hash, or
+    /// the description from its seal. A figure without an origin is not one SpinLab drew and is a problem too. Publishing refuses on any.
+    func figureProblems(of updates: [ResearchUpdate]) throws -> [String] {
+        let key = try ResearchFigureSeal.key(at: figureSealKeyURL, create: false, fileManager: fileManager)
+        var problems: [String] = []
+        for update in updates {
+            let folder = store.updateURL(topicID: update.topicID, updateID: update.id)
+            for figure in update.figures {
+                guard figure.origin != nil else {
+                    problems.append("Update \(update.id): figure \(figure.id) was not drawn by SpinLab (it has no origin), so it is not published.")
+                    continue
+                }
+                let image: Data, data: Data
+                do {
+                    image = try Data(contentsOf: folder.appending(path: figure.image))
+                    data = try Data(contentsOf: folder.appending(path: figure.data))
+                } catch {
+                    problems.append("Update \(update.id): figure \(figure.id) cannot be read (\(error.localizedDescription)).")
+                    continue
+                }
+                if let problem = ResearchFigureSeal.problem(for: figure, image: image, data: data, key: key, requireSeal: false) {
+                    problems.append("Update \(update.id): \(problem)")
+                }
+            }
+        }
+        return problems
     }
 
     // MARK: save
@@ -176,6 +208,7 @@ struct ResearchTopicService {
         }
         var files: [String: Data] = [:]
         var failed = false
+        let sealKey = try ResearchFigureSeal.key(at: figureSealKeyURL, create: false, fileManager: fileManager)
         for index in set.figures.indices {
             let figure = set.figures[index]
             guard figure.id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
@@ -203,6 +236,11 @@ struct ResearchTopicService {
             }
             do { _ = try JSONSerialization.jsonObject(with: bytes[1]) } catch {
                 problems.append("Figure \(figure.id): \(figure.data) is not valid JSON.")
+                failed = true
+            }
+            // Only SpinLab's own figures are standard figures: the seal ties the picture, its data and its description together.
+            if let problem = ResearchFigureSeal.problem(for: figure, image: bytes[0], data: bytes[1], key: sealKey, requireSeal: true) {
+                problems.append(problem)
                 failed = true
             }
             set.figures[index].image = "figures/\(figure.id).png"

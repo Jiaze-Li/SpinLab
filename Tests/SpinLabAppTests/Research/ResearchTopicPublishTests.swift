@@ -134,6 +134,39 @@ struct ResearchTopicPublishTests {
         #expect(throws: AppError.self) { _ = try w.run(["publish-scope", "widen"]) }
     }
 
+    @Test("A stored figure whose picture was replaced is refused at publishing: nothing leaves, the remote does not move")
+    func replacedStoredFigureIsNotPublished() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        try w.set()
+        let head = try w.remoteHead()
+        let picture = w.f.root.appending(path: "records/research/\(w.topicID)/updates/\(w.updateID)/figures/fig_1.png")
+        try ResearchFigureOriginTests.otherPNG.write(to: picture)
+        let out = try w.run(["publish", "--topic", w.topicID])
+        let result = try decode(ResearchPublishResult.self, out.output)
+        #expect(out.exitCode == 3 && result.state == "refused", "\(result)")
+        #expect(result.problems.contains { $0.contains("fig_1") })
+        #expect(try w.remoteHead() == head)
+    }
+
+    @Test("A stored figure without an origin is refused at publishing with a plain reason; the update is still readable")
+    func figureWithoutOriginIsNotPublished() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        try w.set()
+        let head = try w.remoteHead()
+        let file = w.f.root.appending(path: "records/research/\(w.topicID)/updates/\(w.updateID)/update.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var figures = try #require(json["figures"] as? [[String: Any]])
+        #expect(!figures.isEmpty)
+        for index in figures.indices { figures[index].removeValue(forKey: "origin") }
+        json["figures"] = figures
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        let out = try w.run(["publish", "--topic", w.topicID])
+        let result = try decode(ResearchPublishResult.self, out.output)
+        #expect(out.exitCode == 3 && result.state == "refused", "\(result)")
+        #expect(result.problems.contains { $0.contains("not drawn by SpinLab") })
+        #expect(try w.remoteHead() == head)
+    }
+
     @Test("Without a matching authorization nothing leaves the machine: localOnly, with the plain reason")
     func localOnlyCases() throws {
         let w = try World.make(); defer { w.cleanup() }

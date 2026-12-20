@@ -164,6 +164,9 @@ struct ResearchTopicFixture {
             set.coverage.append(.init(sampleUID: sampleUID, temperatureK: 30, harmonic: 3, device: "30deg", state: .drawn, figures: ["fig_\(index)"]))
         }
         set.inputs = .init(selected: 1, analyzed: 1, items: [.init(datasetID: datasetID, sampleUID: sampleUID, status: .analyzed)])
+        // A folder as `topics submit` leaves it: every figure carries SpinLab's origin and seal.
+        let key = try #require(try ResearchFigureSeal.key(at: ResearchFigureSeal.defaultKeyURL(), create: true))
+        try ResearchFigureSeal.sign(&set, folder: folder, tool: "topics submit", parameters: ["views": "test"], key: key)
         try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
         return folder
     }

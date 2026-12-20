@@ -92,6 +92,14 @@ struct ResearchTopicSubmitTests {
         #expect(stored.figures.count == result.figures?.images && stored.coverage.count == 3)
         #expect(stored.evidence[0].figures.count == 1, "the processed loops of 3ω at 30 K that show the 30° device: \(stored.evidence[0].figures)")
         #expect(stored.samples.first?.webSampleID == w.e.s.sampleA.id)
+        #expect(result.evidenceWithoutFigure.isEmpty && result.retryable == nil)
+        // Every figure leads back to its Dataset revision, method and parameters, and says SpinLab drew it (#693).
+        #expect(stored.figures.allSatisfy { $0.origin?.source == "spinlab" && $0.origin?.tool == "topics submit" && !$0.datasets.isEmpty })
+        #expect(stored.figures.allSatisfy { $0.origin?.parameters["views"] != nil && $0.origin?.parameters["kind"] == $0.kind.rawValue })
+        // The default answer carries IDs, counts and links, no paths of this Mac and no data columns (#693).
+        let answer = try #require(first.output)
+        #expect(!answer.contains(w.e.root.path) && !answer.contains(w.scratch.path) && !answer.contains("\"x\""))
+        print("SUBMIT-MEASURE answerBytes=\(answer.utf8.count) calls=1 coverageDrawn=\(coverage.byState["drawn"] ?? 0)/\(coverage.total) figures=\(result.figures?.images ?? 0)")
 
         // The same command again: the stored update, no second one.
         let again = try Self.decode(try w.run(["--draft", draft.path, "--sample", w.e.s.uidA]))
@@ -99,6 +107,17 @@ struct ResearchTopicSubmitTests {
 
         // Nothing but research records was written.
         #expect(try T().snapshot(w.e.root).filter { !$0.key.contains("/records/research/") } == before)
+    }
+
+    @Test("Evidence that matched no drawn figure is listed with why, instead of going out with zero figures unnoticed")
+    func unmatchedEvidenceIsListed() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        var draft = w.draft()
+        draft.evidence[0].temperatureK = 99
+        let result = try Self.decode(try w.run(["--draft", try w.write(draft).path, "--sample", w.e.s.uidA]))
+        #expect(result.save?.state == "saved")
+        #expect(result.evidenceWithoutFigure.map(\.evidenceID) == ["e1"])
+        #expect(result.evidenceWithoutFigure.first?.reason.contains("matched") == true)
     }
 
     @Test("Without a selection the update is judgement only: no figures, no analysis")
