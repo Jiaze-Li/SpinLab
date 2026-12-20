@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T05:00:23.986Z",
+  "updatedAt": "2026-12-20T05:04:09.739Z",
   "task": {
     "id": "research-write-rules-figure-origin",
     "branch": "research-write-rules-figure-origin",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-write-rules-figure-origin",
     "started": "2026-12-20T12:34:44+08:00",
     "status": "In progress",
-    "current": "Fix the Docs Map row for the science operations guide",
+    "current": "Report an unreadable figure seal key or stored figure file instead of dropping the error",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-20T13:00:02+08:00",
         "text": "Standard research figures only from SpinLab, and one table of what each agent command writes"
+      },
+      {
+        "at": "2026-12-20T13:03:48+08:00",
+        "text": "Fix the Docs Map row for the science operations guide"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "research-write-rules-figure-origin",
         "timestamp": "2026-12-20T13:00:02+08:00",
         "message": "Fix the Docs Map row for the science operations guide"
+      },
+      {
+        "sha": "8f0d479b196e34c14ccff2b0b6e99d28e015abf8",
+        "branch": "research-write-rules-figure-origin",
+        "timestamp": "2026-12-20T13:03:48+08:00",
+        "message": "Report an unreadable figure seal key or stored figure file instead of dropping the error"
       }
     ],
     "pr": {
