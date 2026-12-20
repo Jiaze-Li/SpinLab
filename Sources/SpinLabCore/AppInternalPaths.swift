@@ -3,6 +3,9 @@ import Foundation
 /// Application Support paths for app-internal state (NOT user-editable rule files).
 /// Rule JSON files live in the user-configured Rules Book directory (see RulesBookSettings).
 package struct AppInternalPaths {
+    package static let settingsName = "library_settings.json"
+    package static let backupExtension = "backup"
+    package static let locksName = "locks"
     package let appSupportDirectoryURL: URL
 
     package var ruleSetStateURL: URL {
@@ -110,11 +113,10 @@ package enum TestStorageLifecycle {
 
     private static let knownEntries: Set<String> = [
         "rule_set_state.json", "rules_book.json", ".migration_state.json", ".migration_failed.json",
-        "config", "registry", "projects.json", "pending_imports.json", "archived_records.json",
-        "interaction_snapshot.json", "library_settings.json", "inbox_agent_trial.json",
-        "research-save-requests", "research-figure-seal.key", "logs", ".DS_Store"
+        "projects.json", "pending_imports.json", "archived_records.json",
+        "interaction_snapshot.json", "inbox_agent_trial.json", "library_warnings.log",
+        "research-figure-seal.key", ".DS_Store"
     ]
-    private static let knownEntryPrefixes = ["config.v515-"]
 
     package static var ownFolderName: String {
         folderPrefix + String(ProcessInfo.processInfo.processIdentifier)
@@ -132,7 +134,7 @@ package enum TestStorageLifecycle {
         let fm = FileManager.default
         let pid = ProcessInfo.processInfo.processIdentifier
         // Anything already under this pid's name predates this process (pid reuse): discard it.
-        removeIfStaleTestFolder(base.appendingPathComponent(ownFolderName, isDirectory: true), fileManager: fm)
+        _ = ScratchFolder(base.appending(path: ownFolderName), fm)?.remove()
         reapStale(in: base, currentPID: pid)
         if !exitHookInstalled {
             exitHookInstalled = true
@@ -151,17 +153,7 @@ package enum TestStorageLifecycle {
     private static func cleanUpOwnFolder(in base: URL) {
         let fm = FileManager.default
         let own = base.appendingPathComponent(ownFolderName, isDirectory: true)
-        guard isOwnedTestFolder(own, fileManager: fm) else { return }
-        // Keep only the logs, and only when they recorded an error, so a failing run stays diagnosable.
-        let events = own.appendingPathComponent("logs/app_events.log")
-        let hasErrors = (try? String(contentsOf: events, encoding: .utf8))?.contains("\"level\":\"error\"") == true
-        if hasErrors, let children = try? fm.contentsOfDirectory(atPath: own.path) {
-            for name in children where name != "logs" {
-                try? fm.removeItem(at: own.appendingPathComponent(name))
-            }
-        } else {
-            try? fm.removeItem(at: own)
-        }
+        _ = ScratchFolder(own, fm)?.remove(retainingErrors: true)
     }
 
     /// Removes folders left by dead test processes. Returns the removed and the kept names.
@@ -177,28 +169,33 @@ package enum TestStorageLifecycle {
         var removed: [String] = []
         var kept: [String] = []
         let names = (try? fm.contentsOfDirectory(atPath: base.path)) ?? []
-        var diagnostics: [(name: String, modified: Date)] = []
+        var diagnostics: [(name: String, modified: Date, inode: ino_t)] = []
         for name in names.sorted() where name.hasPrefix(folderPrefix) {
             let url = base.appendingPathComponent(name, isDirectory: true)
             guard let pid = pid(fromFolderName: name), pid != currentPID, !isProcessAlive(pid),
-                  isOwnedTestFolder(url, fileManager: fm),
+                  let folder = ScratchFolder(url, fm),
                   let modified = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
             else { kept.append(name); continue }
             let logsOnly = (try? fm.contentsOfDirectory(atPath: url.path)) == ["logs"]
             let minAge = logsOnly ? diagnosticRetention : staleAge
             if logsOnly, now.timeIntervalSince(modified) < minAge {
-                diagnostics.append((name, modified))
+                diagnostics.append((name, modified, folder.inode))
                 continue
             }
             guard now.timeIntervalSince(modified) >= minAge else { kept.append(name); continue }
-            if !dryRun { try? fm.removeItem(at: url) }
+            guard !isProcessAlive(pid), dryRun || folder.remove() else { kept.append(name); continue }
             removed.append(name)
         }
         // Diagnostics: keep only the most recent log-only folder so runs do not accumulate.
         let newest = diagnostics.max { $0.modified < $1.modified }?.name
-        for (name, _) in diagnostics {
+        for (name, modified, inode) in diagnostics {
             if name == newest { kept.append(name); continue }
-            if !dryRun { try? fm.removeItem(at: base.appendingPathComponent(name, isDirectory: true)) }
+            let url = base.appending(path: name)
+            guard let pid = pid(fromFolderName: name), !isProcessAlive(pid),
+                  let folder = ScratchFolder(url, fm), folder.inode == inode,
+                  (try? fm.contentsOfDirectory(atPath: url.path)) == ["logs"],
+                  (try? fm.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date == modified,
+                  dryRun || folder.remove() else { kept.append(name); continue }
             removed.append(name)
         }
         return (removed.sorted(), kept.sorted())
@@ -208,43 +205,127 @@ package enum TestStorageLifecycle {
         guard name.hasPrefix(folderPrefix) else { return nil }
         let digits = name.dropFirst(folderPrefix.count)
         guard !digits.isEmpty, digits.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
-        return Int32(digits)
+        guard let pid = Int32(digits), pid > 0, String(pid) == digits else { return nil }
+        return pid
     }
 
-    /// True while `pid` may still be a test process. A pid that the system has since reused for an
-    /// unrelated program (readable executable path that is not a test host) counts as gone, so its
-    /// leftover folder is not protected forever. When unsure, the process is treated as alive.
+    /// Even a reused pid may belong to a concurrent user. Only ESRCH proves absence.
     package static func processIsAlive(_ pid: Int32) -> Bool {
-        guard kill(pid, 0) == 0 || errno == EPERM else { return false }
-        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
-        return mayBeTestProcess(executablePath: length > 0 ? String(cString: buffer) : nil)
+        kill(pid, 0) == 0 || errno != ESRCH
     }
 
-    /// Decision for a pid that exists. An unknown executable path means "may be a test process".
-    package static func mayBeTestProcess(executablePath path: String?) -> Bool {
-        // Fail closed: only an executable under a system location that is not a test host proves reuse.
-        guard let path else { return true }
-        let isSystemProgram = ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/"].contains { path.hasPrefix($0) }
-        let isTestHost = ["swiftpm-testing-helper", "xctest", "PackageTests", "swift-test", "swift-build"]
-            .contains { path.contains($0) }
-        return !isSystemProgram || isTestHost
-    }
+    /// Pin and lock every entry through removal. Never recursively delete a path:
+    /// new children make rmdir fail, and replaced names fail the identity check.
+    private final class ScratchFolder {
+        struct Entry {
+            let parent: Int32
+            let name: String
+            let fd: Int32
+            let info: stat
+            let isDirectory: Bool
+            let inLogs: Bool
 
-    /// A real (non-symlink) directory owned by this user whose top-level entries are all known test artifacts.
-    package static func isOwnedTestFolder(_ url: URL, fileManager fm: FileManager) -> Bool {
-        guard pid(fromFolderName: url.lastPathComponent) != nil,
-              let attrs = try? fm.attributesOfItem(atPath: url.path),
-              attrs[.type] as? FileAttributeType == .typeDirectory,
-              (attrs[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
-              let children = try? fm.contentsOfDirectory(atPath: url.path)
-        else { return false }
-        return children.allSatisfy { child in
-            knownEntries.contains(child) || knownEntryPrefixes.contains { child.hasPrefix($0) }
+            func unchanged(checkTime: Bool = true) -> Bool {
+                var current = stat()
+                return fstatat(parent, name, &current, AT_SYMLINK_NOFOLLOW) == 0
+                    && current.st_dev == info.st_dev && current.st_ino == info.st_ino
+                    && (!checkTime || (current.st_ctimespec.tv_sec == info.st_ctimespec.tv_sec
+                        && current.st_ctimespec.tv_nsec == info.st_ctimespec.tv_nsec))
+                    && current.st_uid == getuid() && (isDirectory || current.st_nlink == 1)
+            }
+
+            func read(limit: Int) -> Data? {
+                guard info.st_size <= limit else { return nil }
+                var bytes = [UInt8](repeating: 0, count: Int(info.st_size) + 1)
+                guard pread(fd, &bytes, bytes.count, 0) == info.st_size else { return nil }
+                return Data(bytes.dropLast())
+            }
         }
-    }
 
-    private static func removeIfStaleTestFolder(_ url: URL, fileManager fm: FileManager) {
-        if isOwnedTestFolder(url, fileManager: fm) { try? fm.removeItem(at: url) }
+        private let base: Int32
+        private var entries: [Entry] = []
+        private var hasErrors = false
+        var inode: ino_t { entries[0].info.st_ino }
+
+        deinit {
+            for entry in entries { close(entry.fd) }
+            if base >= 0 { close(base) }
+        }
+
+        init?(_ url: URL, _ fm: FileManager) {
+            base = open(url.deletingLastPathComponent().path, O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard base >= 0, let pid = pid(fromFolderName: url.lastPathComponent),
+                  let root = pin(base, url.lastPathComponent, directory: true),
+                  let names = try? fm.contentsOfDirectory(atPath: url.path) else { return nil }
+            let settings = AppInternalPaths.settingsName
+            let backup = settings + "." + AppInternalPaths.backupExtension
+            for name in names {
+                switch name {
+                case "logs", AppInternalPaths.locksName, "registry", "config", "research-save-requests":
+                    let logs = name == "logs"
+                    guard let dir = pin(root.fd, name, directory: true, logs: logs),
+                          let children = try? fm.contentsOfDirectory(atPath: url.appending(path: name).path)
+                    else { return nil }
+                    for child in children {
+                        if logs {
+                            guard ["app_events.log", "app_events.log.1", "import_audit.log"].contains(child)
+                                || child.wholeMatch(of: #/import_audit\.log\.[0-9]+/#) != nil,
+                                  let file = pin(dir.fd, child, logs: true) else { return nil }
+                            if child == "app_events.log" {
+                                guard let data = file.read(limit: 16 << 20) else { return nil }
+                                hasErrors = data.range(of: Data(#""level":"error""#.utf8)) != nil
+                            }
+                        } else {
+                            guard name == AppInternalPaths.locksName,
+                                  child.wholeMatch(of: #/library-[0-9a-f]{32}\.lock/#) != nil,
+                                  let file = pin(dir.fd, child), let data = file.read(limit: 64),
+                                  data.isEmpty || [LibraryWriteLease.Holder.app, .background].contains(where: {
+                                      data == Data("\($0.rawValue) \(pid)\n".utf8)
+                                  }) else { return nil }
+                        }
+                    }
+                case settings, backup:
+                    guard names.contains(settings), let file = pin(root.fd, name),
+                          let data = file.read(limit: 4 << 20),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          object["allowedBatchPrefixes"] is [String],
+                          object.keys.allSatisfy(Self.settingsKeys.contains) else { return nil }
+                default:
+                    guard knownEntries.contains(name), pin(root.fd, name) != nil else { return nil }
+                }
+            }
+        }
+
+        private static let settingsKeys: Set<String> = [
+            "rootPath", "rootBookmarkData", "registryInternalPath", "registrySourcePath", "backupPath",
+            "backupLastSyncedAt", "allowedBatchPrefixes", "lastRefreshAt", "obsidianExperimentVaultPath",
+            "webLibraryRepoPath", "archiveRootsByPrefix"
+        ]
+
+        private func pin(_ parent: Int32, _ name: String, directory: Bool = false, logs: Bool = false) -> Entry? {
+            var info = stat()
+            guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
+                  info.st_uid == getuid(), info.st_mode & S_IFMT == (directory ? S_IFDIR : S_IFREG),
+                  directory || info.st_nlink == 1 else { return nil }
+            let fd = openat(parent, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            var opened = stat()
+            guard fstat(fd, &opened) == 0, opened.st_dev == info.st_dev, opened.st_ino == info.st_ino,
+                  flock(fd, LOCK_EX | LOCK_NB) == 0 else { close(fd); return nil }
+            let entry = Entry(parent: parent, name: name, fd: fd, info: opened, isDirectory: directory, inLogs: logs)
+            entries.append(entry)
+            return entry
+        }
+
+        func remove(retainingErrors: Bool = false) -> Bool {
+            guard entries.allSatisfy({ $0.unchanged() }) else { return false }
+            for entry in entries.reversed() {
+                if retainingErrors && hasErrors && (entry.inLogs || entry.parent == base) { continue }
+                guard entry.unchanged(checkTime: !entry.isDirectory),
+                      unlinkat(entry.parent, entry.name, entry.isDirectory ? AT_REMOVEDIR : 0) == 0
+                else { return false }
+            }
+            return true
+        }
     }
 }

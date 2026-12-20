@@ -57,10 +57,18 @@ struct TestStorageLifecycleTests {
         }
     }
 
-    @Test("a folder holding the research figure seal key is a known test folder and is reaped")
-    func sealKeyFolderIsReaped() throws {
+    @Test("producer names stay in sync with the cleanup inventory")
+    func producerNamesAreReaped() throws {
         try withBase { base in
-            let stale = try makeFolder(base, pid: 4001, entries: ["research-figure-seal.key"])
+            let stale = try makeFolder(base, pid: 4001, entries: [
+                ResearchFigureSeal.keyFileName, InboxAgentTrialStore.fileName
+            ])
+            let paths = AppInternalPaths(appSupportDirectoryURL: stale)
+            for file in [paths.rulesBookSettingsURL, paths.ruleSetStateURL, paths.migrationStateURL, paths.migrationFailedURL] {
+                try Data().write(to: file)
+            }
+            try fm.createDirectory(at: stale.appending(path: ResearchTopicSaveQueue.folderName), withIntermediateDirectories: false)
+            try fm.setAttributes([.modificationDate: now.addingTimeInterval(-7200)], ofItemAtPath: stale.path)
             let result = TestStorageLifecycle.reapStale(in: base, currentPID: 1, now: now, isProcessAlive: { _ in false })
             #expect(result.removed == ["com.spinlab.tests.4001"])
             #expect(!fm.fileExists(atPath: stale.path))
@@ -160,25 +168,96 @@ struct TestStorageLifecycleTests {
         }
     }
 
-    @Test("pid liveness: reused system programs and dead pids are stale; test hosts and unknown state are not")
-    func processLivenessDecision() throws {
-        // Pure decision, including the fail-closed unknown case.
-        #expect(TestStorageLifecycle.mayBeTestProcess(executablePath: nil))
-        #expect(TestStorageLifecycle.mayBeTestProcess(executablePath: "/Applications/Xcode.app/Contents/SharedFrameworks/xctest"))
-        #expect(TestStorageLifecycle.mayBeTestProcess(executablePath: "/usr/libexec/swift/pm/swiftpm-testing-helper"))
-        #expect(TestStorageLifecycle.mayBeTestProcess(executablePath: "/Users/x/SpinLab.app/Contents/MacOS/SpinLab"))
-        #expect(!TestStorageLifecycle.mayBeTestProcess(executablePath: "/usr/sbin/cfprefsd"))
-        #expect(!TestStorageLifecycle.mayBeTestProcess(executablePath: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"))
+    @Test("producer artifacts are protected during use and removed on exit or recovery")
+    func producerLifecycle() throws {
+        try withBase { base in
+            let pid = Int(getpid())
+            let own = try makeFolder(base, pid: pid, entries: [])
+            let store = LibrarySettingsStore(settingsURL: own.appending(path: AppInternalPaths.settingsName))
+            try store.save(.default)
+            try store.save(.default)
+            #expect(fm.fileExists(atPath: own.appending(path: "library_settings.json.backup").path))
+            let lease = LibraryWriteLease(lockDirectory: own.appending(path: AppInternalPaths.locksName))
+            try #require(lease.acquire(rootURL: base) == .writable)
+            defer { lease.release() }
+            TestStorageLifecycle.cleanUpOwnFolders(in: [base])
+            #expect(fm.fileExists(atPath: store.settingsURL.path))
+            func reap() -> [String] {
+                TestStorageLifecycle.reapStale(in: base, currentPID: -1,
+                    now: now.addingTimeInterval(7200), isProcessAlive: { _ in false }).removed
+            }
+            #expect(reap().isEmpty)
+            let crashed = base.appending(path: "copy")
+            try fm.copyItem(at: own, to: crashed)
+            lease.release()
+            TestStorageLifecycle.cleanUpOwnFolders(in: [base])
+            #expect(!fm.fileExists(atPath: own.path))
+            // A crash leaves the holder text but releases the kernel lock.
+            try fm.moveItem(at: crashed, to: own)
+            #expect(reap() == [own.lastPathComponent])
+            #expect(reap().isEmpty)
+            #expect(try fm.contentsOfDirectory(atPath: base.path).isEmpty)
+        }
+    }
 
-        // Real processes: this test process is alive; a different live program holding a pid is a reused pid;
-        // a pid that has exited is dead.
+    @Test("unrecognized lock and backup shapes, links and replacements are preserved")
+    func ambiguousArtifacts() throws {
+        try withBase { base in
+            let target = base.appending(path: "external")
+            try Data("private".utf8).write(to: target)
+            let own = try makeFolder(base, pid: 8001, entries: [])
+            let locks = own.appending(path: "locks")
+            try fm.createDirectory(at: locks, withIntermediateDirectories: false)
+            let lock = locks.appending(path: "library-" + String(repeating: "a", count: 32) + ".lock")
+            func checkKept() {
+                let result = TestStorageLifecycle.reapStale(in: base, currentPID: 1,
+                    now: now.addingTimeInterval(7200), isProcessAlive: { _ in false })
+                #expect(result.kept == [own.lastPathComponent])
+            }
+            try fm.createSymbolicLink(at: lock, withDestinationURL: target)
+            checkKept()
+            try fm.removeItem(at: lock)
+            try Data("app 8002\n".utf8).write(to: lock)
+            checkKept()
+            try Data().write(to: lock)
+            let unknown = locks.appending(path: "unknown")
+            try Data().write(to: unknown)
+            checkKept()
+            try fm.removeItem(at: unknown)
+            let settings = LibrarySettingsStore(settingsURL: own.appending(path: "library_settings.json"))
+            try settings.save(.default)
+            let backup = own.appending(path: "library_settings.json.backup")
+            try fm.linkItem(at: target, to: backup)
+            checkKept()
+            try fm.removeItem(at: backup)
+            try Data("unknown".utf8).write(to: backup)
+            checkKept()
+            try fm.removeItem(at: backup)
+            var calls = 0
+            let result = TestStorageLifecycle.reapStale(in: base, currentPID: 1,
+                now: now.addingTimeInterval(7200), isProcessAlive: { _ in
+                    calls += 1
+                    if calls == 2 {
+                        try? fm.moveItem(at: own, to: base.appending(path: "old"))
+                        try? fm.createDirectory(at: own, withIntermediateDirectories: false)
+                    }
+                    return false
+                })
+            #expect(result.removed.isEmpty)
+            #expect(fm.fileExists(atPath: own.path))
+            #expect(try Data(contentsOf: target) == Data("private".utf8))
+        }
+    }
+
+    @Test("all live processes are protected, including non-test executables")
+    func processLivenessDecision() throws {
         #expect(TestStorageLifecycle.processIsAlive(ProcessInfo.processInfo.processIdentifier))
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/sleep")
         child.arguments = ["30"]
         try child.run()
         let childPID = child.processIdentifier
-        #expect(!TestStorageLifecycle.processIsAlive(childPID))
+        #expect(TestStorageLifecycle.processIsAlive(childPID))
         child.terminate()
         child.waitUntilExit()
         #expect(!TestStorageLifecycle.processIsAlive(childPID))
