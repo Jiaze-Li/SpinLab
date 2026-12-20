@@ -163,6 +163,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift` — searches Library measurements and standard Datasets for a workflow's hits
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchTitleResolver.swift` — resolves title templates against the tokens the current data provides
 - `Sources/SpinLabApp/Workbench/Shell/Logic/WorkbenchV2InputRegistry.swift` — registers which workflows can consume standard Datasets
+- `Sources/SpinLabApp/Workbench/Shell/Logic/ZurichLVMParserSupport.swift` — stateless shared helpers (`deriveIRms`, `mapLoadError`, `parseTemperatureToken`) used by the Zurich-LVM workflow parsers
 - `Sources/SpinLabApp/Workbench/Shell/State/AnalysisVault.swift` — owns saved analysis packs in memory with optional disk persistence
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchFeatureStore.swift` — coordinates Workbench routing, search, selection, and workspace stores
 - `Sources/SpinLabApp/Workbench/Shell/State/WorkbenchAppContext.swift` — declares what the Workbench reads from the running app; App implements it

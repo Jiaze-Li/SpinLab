@@ -68,7 +68,7 @@ struct IVLVMParser {
         let stem = fileURL.deletingPathExtension().lastPathComponent
         // Phase 4a: never fabricate a 0 K sweep. If neither the sidecar override nor the filename
         // fallback can resolve a temperature, reject the file rather than silently defaulting.
-        guard let temperatureK = temperatureOverride ?? _parseTemperature(stem: stem) else {
+        guard let temperatureK = temperatureOverride ?? ZurichLVMParserSupport.parseTemperatureToken(stem: stem) else {
             throw ParseError.temperatureNotFound(fileURL)
         }
         let fieldT = fieldOverride ?? 0.0
@@ -77,7 +77,11 @@ struct IVLVMParser {
         do {
             loaded = try ZurichLVMLoader(marker: marker).load(fileURL: fileURL)
         } catch let error as ZurichLVMLoader.LoadError {
-            throw Self._mapLoadError(error)
+            throw ZurichLVMParserSupport.mapLoadError(
+                error,
+                markerNotFound: ParseError.markerNotFound,
+                noDataRows: ParseError.noDataRows
+            )
         }
 
         let interpreted = Self._applyIVUnitInterpretation(to: loaded)
@@ -174,24 +178,5 @@ struct IVLVMParser {
             measurementFilePath: fileURL.path,
             sampleMetadata: nil
         )
-    }
-
-    private static func _mapLoadError(_ error: ZurichLVMLoader.LoadError) -> ParseError {
-        switch error {
-        case .markerNotFound(let path): return .markerNotFound(path)
-        case .noDataRows(let url): return .noDataRows(url)
-        }
-    }
-
-    // MARK: - Private
-
-    private func _parseTemperature(stem: String) -> Double? {
-        let pattern = #"(?:^|[_\s])(\d+(?:\.\d+)?)\s*K(?:[_\s]|$)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let match = regex.firstMatch(in: stem, range: NSRange(stem.startIndex..., in: stem)),
-              let range = Range(match.range(at: 1), in: stem),
-              let value = Double(stem[range])
-        else { return nil }
-        return value
     }
 }
