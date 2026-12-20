@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T04:35:04.526Z",
+  "updatedAt": "2026-12-20T04:59:46.654Z",
   "task": {
     "id": "research-write-rules-figure-origin",
     "branch": "research-write-rules-figure-origin",
@@ -8,15 +8,26 @@
     "task": "Development branch: research-write-rules-figure-origin",
     "started": "2026-12-20T12:34:44+08:00",
     "status": "In progress",
-    "current": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)",
+    "current": "Standard research figures only from SpinLab, and one table of what each agent command writes",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T12:55:57+08:00",
+        "text": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)"
+      }
+    ],
     "commits": [
       {
         "sha": "ecd411f161223c821fd0591e5db985f8c52c1bfa",
         "branch": "research-write-rules-figure-origin",
         "timestamp": "2026-12-20T12:34:44+08:00",
         "message": "Plan: one description of research writes, and standard figures only from SpinLab (#705, #693)"
+      },
+      {
+        "sha": "e8b82d1cb33e833f63330d96c8ea4a1d73b591fc",
+        "branch": "research-write-rules-figure-origin",
+        "timestamp": "2026-12-20T12:55:57+08:00",
+        "message": "Standard research figures only from SpinLab, and one table of what each agent command writes"
       }
     ],
     "pr": {
