@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T10:53:51.513Z",
+  "updatedAt": "2026-12-20T10:54:03.945Z",
   "task": {
     "id": "web-pages-upgrade-and-verify",
     "branch": "web-pages-upgrade-and-verify",
@@ -46,7 +46,7 @@
       "title": "Publishing a topic brings the pages it needs and checks that they can be read online",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/725",
       "merged": false,
-      "updatedAt": "2026-12-20T08:24:16Z"
+      "updatedAt": "2026-12-20T10:53:39Z"
     },
     "completed": null,
     "outcome": null
