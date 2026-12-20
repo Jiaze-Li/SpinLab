@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T06:06:09.245Z",
+  "updatedAt": "2026-12-20T06:36:28.977Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-sync-after-save",
     "started": "2026-12-20T13:25:02+08:00",
     "status": "In progress",
-    "current": "Avoid libdispatch thread-pool starvation in ResearchTopicPublisher pipe readers",
+    "current": "Omit localOnly on eligible research updates and seed sync decision in publish test fixture",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-20T14:00:42+08:00",
         "text": "Sync saved research updates automatically inside authorized scope with recovery and #597 fix"
+      },
+      {
+        "at": "2026-12-20T14:21:58+08:00",
+        "text": "Avoid libdispatch thread-pool starvation in ResearchTopicPublisher pipe readers"
+      },
+      {
+        "at": "2026-12-20T14:30:17+08:00",
+        "text": "Fail closed on research sync records, close publish race, and recover topic syncs independently"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "research-sync-after-save",
         "timestamp": "2026-12-20T14:00:42+08:00",
         "message": "Avoid libdispatch thread-pool starvation in ResearchTopicPublisher pipe readers"
+      },
+      {
+        "sha": "7aa9d75a1886c40ab6dd2ac42d851f4df9415d32",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T14:21:58+08:00",
+        "message": "Fail closed on research sync records, close publish race, and recover topic syncs independently"
+      },
+      {
+        "sha": "f1ccf5972305ab46f02549fb0575e7a3a4b94547",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T14:30:17+08:00",
+        "message": "Omit localOnly on eligible research updates and seed sync decision in publish test fixture"
       }
     ],
     "pr": {
