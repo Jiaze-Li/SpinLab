@@ -19,7 +19,14 @@
         "message": "Plan AHE regression coverage for #728 and #729"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 733,
+      "state": "open",
+      "title": "AHE: guard single-point metrics and isolate cancelled or failed runs",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/733",
+      "merged": false,
+      "updatedAt": "2026-12-20T10:22:50Z"
+    },
     "completed": null,
     "outcome": null
   }
