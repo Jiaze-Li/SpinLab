@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:11:08.777Z",
+  "updatedAt": "2026-12-20T07:11:12.890Z",
   "task": {
     "id": "fix/714-lvm-parser-reuse",
     "branch": "fix/714-lvm-parser-reuse",
@@ -19,7 +19,14 @@
         "message": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 720,
+      "state": "open",
+      "title": "Share _deriveIRms, _mapLoadError and _parseTemperature across LVM parsers (#714)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/720",
+      "merged": false,
+      "updatedAt": "2026-12-20T07:10:56Z"
+    },
     "completed": null,
     "outcome": null
   }
