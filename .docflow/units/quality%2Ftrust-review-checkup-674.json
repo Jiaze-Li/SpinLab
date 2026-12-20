@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:45:11.381Z",
+  "updatedAt": "2026-12-20T03:50:11.957Z",
   "task": {
     "id": "quality/trust-review-checkup-674",
     "branch": "quality/trust-review-checkup-674",
     "title": "quality/trust-review-checkup-674",
     "task": "Development branch: quality/trust-review-checkup-674",
     "started": "2026-12-19T21:41:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Restore executable bit on the architecture checkup script",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 689,
-      "state": "open",
+      "state": "closed",
       "title": "在现有架构体检中加入 Trust 审查和上轮改进复验",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/689",
-      "merged": false,
-      "updatedAt": "2026-12-20T03:44:55Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T03:49:49Z",
+      "closedAt": "2026-12-20T03:49:49Z",
+      "updatedAt": "2026-12-20T03:49:49Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T03:49:49Z",
+    "outcome": "Merged"
   }
 }
