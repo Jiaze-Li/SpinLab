@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T09:15:08.270Z",
+  "updatedAt": "2026-12-20T09:22:28.268Z",
   "task": {
     "id": "trust-minimum-checks",
     "branch": "trust-minimum-checks",
@@ -8,7 +8,7 @@
     "task": "Development branch: trust-minimum-checks",
     "started": "2026-12-20T16:50:47+08:00",
     "status": "In progress",
-    "current": "Map local regression suite as covered code, not a remote workflow",
+    "current": "Include Publish and research topics in web acceptance and protect removed suite fallback",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-20T17:06:01+08:00",
         "text": "Derive minimum Deliver checks from committed SpinLab inputs"
+      },
+      {
+        "at": "2026-12-20T17:17:41+08:00",
+        "text": "Map local regression suite as covered code, not a remote workflow"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "trust-minimum-checks",
         "timestamp": "2026-12-20T17:06:01+08:00",
         "message": "Map local regression suite as covered code, not a remote workflow"
+      },
+      {
+        "sha": "cad9646e5ad52ccea4849b48565ef59f6a0bb8fb",
+        "branch": "trust-minimum-checks",
+        "timestamp": "2026-12-20T17:17:41+08:00",
+        "message": "Include Publish and research topics in web acceptance and protect removed suite fallback"
       }
     ],
     "pr": {
