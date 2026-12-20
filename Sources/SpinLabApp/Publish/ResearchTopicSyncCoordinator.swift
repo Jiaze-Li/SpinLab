@@ -145,7 +145,7 @@ enum ResearchTopicSyncCoordinator {
                 return
             }
             if saveResult.state == "alreadyStored",
-               record.syncState == .onlineDataMatches,
+               record.syncState == .onlineDataMatches || record.syncState == .pageReadable,
                record.syncedUpdateID == updateID {
                 record.pendingUpdateID = nil
                 record.holdReason = nil
@@ -267,8 +267,11 @@ enum ResearchTopicSyncCoordinator {
                 return
             }
             record.latestUpdateID = expectedUpdateID
-            record.syncState = ResearchTopicPublisher.syncState(for: result.state)
-            record.lastError = result.state == "pageVerified" ? nil : result.reason
+            let resolvedPageReadable = result.pageReadable ?? "notVerified"
+            let isPageReadable = result.state == "pageVerified" && resolvedPageReadable == "readable"
+            record.syncState = ResearchTopicPublisher.syncState(for: result.state, pageReadable: resolvedPageReadable)
+            record.pageReadableVerified = isPageReadable
+            record.lastError = isPageReadable ? nil : result.reason
             if result.state == "pageVerified" {
                 record.syncedUpdateID = expectedUpdateID
                 record.pendingUpdateID = nil
