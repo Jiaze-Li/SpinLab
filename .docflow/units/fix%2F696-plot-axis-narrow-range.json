@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:10:42.701Z",
+  "task": {
+    "id": "fix/696-plot-axis-narrow-range",
+    "branch": "fix/696-plot-axis-narrow-range",
+    "title": "fix/696-plot-axis-narrow-range",
+    "task": "Development branch: fix/696-plot-axis-narrow-range",
+    "started": "2026-12-20T15:10:23+08:00",
+    "status": "In progress",
+    "current": "Plan: verify PlotAxisLayout narrow-range tick label precision (#696)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "17fecd658055c2e3f9a4c36bb6a615778017b907",
+        "branch": "fix/696-plot-axis-narrow-range",
+        "timestamp": "2026-12-20T15:10:23+08:00",
+        "message": "Plan: verify PlotAxisLayout narrow-range tick label precision (#696)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
