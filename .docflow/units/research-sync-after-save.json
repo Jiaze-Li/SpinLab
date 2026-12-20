@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:26:10.580Z",
+  "updatedAt": "2026-12-20T07:34:48.624Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
     "title": "research-sync-after-save",
     "task": "Development branch: research-sync-after-save",
     "started": "2026-12-20T13:25:02+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Extract research sync decision helper and add missing acceptance 2 tests",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 716,
-      "state": "open",
+      "state": "closed",
       "title": "A saved research update syncs by itself inside the authorized scope, and recovers",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/716",
-      "merged": false,
-      "updatedAt": "2026-12-20T07:25:55Z"
+      "merged": true,
+      "mergedAt": "2026-12-20T07:34:30Z",
+      "closedAt": "2026-12-20T07:34:30Z",
+      "updatedAt": "2026-12-20T07:34:30Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-20T07:34:30Z",
+    "outcome": "Merged"
   }
 }
