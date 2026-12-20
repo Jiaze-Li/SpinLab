@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T11:50:28.761Z",
+  "updatedAt": "2026-12-20T12:16:06.074Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -8,7 +8,7 @@
     "task": "Development branch: publish-page-person-confirms",
     "started": "2026-12-20T15:35:38+08:00",
     "status": "In progress",
-    "current": "Expect pageReadable after verified sync in release and unseen tests (#710)",
+    "current": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-20T19:42:02+08:00",
         "text": "Keep unauthorized draft held back after authorization in research_e2e.py (#710)"
+      },
+      {
+        "at": "2026-12-20T20:11:31+08:00",
+        "text": "Expect pageReadable after verified sync in release and unseen tests (#710)"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "publish-page-person-confirms",
         "timestamp": "2026-12-20T19:42:02+08:00",
         "message": "Expect pageReadable after verified sync in release and unseen tests (#710)"
+      },
+      {
+        "sha": "6c28d519d4b438ad636e1ff0ebd8beb9bc1de10d",
+        "branch": "publish-page-person-confirms",
+        "timestamp": "2026-12-20T20:11:31+08:00",
+        "message": "Let Publish page Retry sync unrecorded updates and fix page check timeouts (#710)"
       }
     ],
     "pr": {
