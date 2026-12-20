@@ -413,6 +413,56 @@ enum ResearchTopicSyncCoordinator {
         )
     }
 
+    /// Retry entry for a person clicking **Retry** on SpinLab's Publish page.
+    /// Re-checks authorization first. If the topic has no sync record yet (and reading the sync store
+    /// succeeded cleanly) and none of its updates are marked `localOnly`, releases and syncs those
+    /// unrecorded updates under the confirmed authorization. Never called by an agent command
+    /// (`publishTopic` stays fail-closed for CLI callers).
+    static func retryFromPublishPage(
+        topicID: String,
+        service: ResearchTopicService,
+        scopeStore: ResearchPublishScopeStore,
+        syncStore: ResearchTopicSyncStore,
+        publisher: ResearchTopicPublisher,
+        now: () -> Date = Date.init
+    ) throws -> ResearchPublishResult {
+        let existing: ResearchTopicSyncRecord?
+        do {
+            existing = try syncStore.record(for: topicID)
+        } catch {
+            return try publishTopic(
+                topicID: topicID,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                publisher: publisher,
+                now: now
+            )
+        }
+        if existing == nil,
+           let shown = try service.show(topicID: topicID),
+           !shown.topic.updateIDs.isEmpty,
+           shown.updates.allSatisfy({ $0.localOnly != true }) {
+            return try releaseHeldUpdates(
+                topicID: topicID,
+                updateIDs: shown.topic.updateIDs,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                publisher: publisher,
+                now: now
+            )
+        }
+        return try publishTopic(
+            topicID: topicID,
+            service: service,
+            scopeStore: scopeStore,
+            syncStore: syncStore,
+            publisher: publisher,
+            now: now
+        )
+    }
+
     private static let releaseNote = "A person can release it from SpinLab's Publish page."
 
     private static func heldReason(topicID: String, heldIDs: [String]) -> String {

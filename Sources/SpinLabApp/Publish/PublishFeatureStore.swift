@@ -467,7 +467,7 @@ final class PublishFeatureStore {
             )
             let resultMessage: (String, Bool)
             do {
-                let res = try ResearchTopicSyncCoordinator.publishTopic(
+                let res = try ResearchTopicSyncCoordinator.retryFromPublishPage(
                     topicID: topicID,
                     service: service,
                     scopeStore: scopeStore,
@@ -475,7 +475,11 @@ final class PublishFeatureStore {
                     publisher: publisher
                 )
                 if res.state == "pageVerified" {
-                    resultMessage = ("Online data matches for this topic. Page readability is not verified yet.", false)
+                    let readability = PublishResearchPresentation.pageReadableText(
+                        for: res.pageReadable ?? "notVerified",
+                        verified: res.pageReadable == "readable"
+                    )
+                    resultMessage = ("Online data matches for this topic. \(readability)", false)
                 } else {
                     resultMessage = (
                         res.reason ?? "Sync state: \(PublishResearchPresentation.stateLabel(for: res.syncState ?? .syncPending)).",
@@ -541,7 +545,11 @@ final class PublishFeatureStore {
                     publisher: publisher
                 )
                 if res.state == "pageVerified" {
-                    resultMessage = ("Released and synced. Online data matches (page readability is not verified yet).", false)
+                    let readability = PublishResearchPresentation.pageReadableText(
+                        for: res.pageReadable ?? "notVerified",
+                        verified: res.pageReadable == "readable"
+                    )
+                    resultMessage = ("Released and synced. Online data matches. \(readability)", false)
                 } else {
                     resultMessage = (res.reason ?? "Release state: \(PublishResearchPresentation.stateLabel(for: res.syncState ?? .syncPending)).", res.state == "refused" || res.state == "localOnly")
                 }

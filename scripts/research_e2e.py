@@ -437,6 +437,13 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     (out / "results").mkdir(exist_ok=True)
     (out / "results" / "00-whole-publish.txt").write_text((whole.stdout + whole.stderr)[-4000:])
     git("pull", "-q", "origin", "main", cwd=w.checkout, check_rc=False)
+    # Remove topics.html so week 1 exercises the standalone page-upgrade path on an existing site.
+    legacy_topics = w.checkout / "public" / "topics.html"
+    if legacy_topics.exists():
+        legacy_topics.unlink()
+        git("add", "-u", "public/topics.html", cwd=w.checkout)
+        git("commit", "-q", "-m", "Simulate site predating topics.html", cwd=w.checkout)
+        git("push", "-q", "origin", "main", cwd=w.checkout)
 
     before_tree = tree_hashes(w.lib)
     topic1 = {"title": "Sign of the 3ω R_AHE at 30 K", "question": "Is the 3ω R_AHE of these films positive at 30 K and 2 mA?"}
@@ -468,7 +475,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     rc, r_unauth_retry, _ = w.spin("submit-unauthorized-after-scope", "topics", "submit", "--draft", str(d_unauth), "--library", lib_url)
     check("unauthorized draft stays local after authorization is confirmed later",
           r_unauth_retry and r_unauth_retry["state"] == "localOnly" and r_unauth_retry["save"]["state"] == "alreadyStored"
-          and not (w.site.dir / f"research/{r_unauth['topicID']}").exists(), json.dumps(r_unauth_retry)[:400])
+          and not (w.deploy / "public" / f"research/{r_unauth['topicID']}").exists(), json.dumps(r_unauth_retry)[:400])
 
     # ---- week 1 (authorized): saves, upgrades pages alone, publishes and verifies readability online --------------
     draft1 = agent.week1(topic1["title"], topic1["question"])

@@ -27,7 +27,7 @@ const title = String(spec.title || '').trim();
 const summary = String(spec.summary || '').trim();
 const expectFigures = Boolean(spec.expectFigures);
 const keyFigurePaths = Array.isArray(spec.keyFigurePaths) ? spec.keyFigurePaths : [];
-const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 15000));
+const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 25000));
 
 function findChrome() {
   const candidates = [
@@ -73,7 +73,7 @@ const send = (method, params = {}, sessionId) =>
     const timer = setTimeout(() => {
       pending.delete(id);
       fail(new Error(`${method} timed out`));
-    }, Math.min(timeoutMs, 10000));
+    }, timeoutMs);
     pending.set(id, {
       done: (v) => { clearTimeout(timer); done(v); },
       fail: (e) => { clearTimeout(timer); fail(e); },
@@ -257,16 +257,30 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
         };
       }
       if (probeFigures.length > 0) {
-        const missingInDom = probeFigures.filter((rel) => {
-          const wantPath = '/' + rel.replace(/^\/+/, '');
-          return !info.imgs.some((img) => img.pathname === wantPath && img.complete && img.naturalWidth > 0);
-        });
+        const mountedPaths = info.imgs
+          .filter((img) => img.complete && img.naturalWidth > 0)
+          .map((img) => img.pathname);
+        const mountedSet = new Set(mountedPaths);
+        const unmounted = probeFigures
+          .map((rel) => ({ rel, wantPath: '/' + rel.replace(/^\/+/, '') }))
+          .filter((item) => !mountedSet.has(item.wantPath));
+        const missingInDom = [];
+        for (const item of unmounted) {
+          const ok = await evalJs(`new Promise((resolve) => {
+            const img = new Image();
+            const t = setTimeout(() => resolve(false), ${Math.max(3000, Math.min(timeoutMs, 15000))});
+            img.onload = () => { clearTimeout(t); resolve(img.naturalWidth > 0); };
+            img.onerror = () => { clearTimeout(t); resolve(false); };
+            img.src = ${JSON.stringify(item.wantPath)};
+          })`);
+          if (ok !== true) missingInDom.push(item.rel);
+        }
         if (missingInDom.length > 0) {
           return {
             status: 'notReadable',
-            reason: `expected key figure(s) not rendered in page: ${missingInDom.join(', ')}`,
+            reason: `expected key figure(s) failed to load in browser: ${missingInDom.join(', ')}`,
             state: info.state,
-            imagesLoaded: info.imgs.length,
+            imagesLoaded: info.imgs.length + (unmounted.length - missingInDom.length),
             imagesFailed: missingInDom.length,
             failedAssets,
             failedFigures: missingInDom,

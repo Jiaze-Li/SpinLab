@@ -1237,6 +1237,54 @@ struct ResearchTopicSyncTests {
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)").path))
     }
 
+    @Test("Publish page Retry syncs an unrecorded update when authorized, re-checks auth, and never bypasses localOnly")
+    func retryFromPublishPageOnUnrecordedAndLocalOnly() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        let service = s.f.service()
+        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        let syncStore = ResearchTopicSyncStore(directory: s.publishDirectory)
+        let publisher = ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: s.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 5, verifyInterval: 0.1
+        )
+
+        // 1. Unrecorded update (saved directly with no sync record) stays local without authorization.
+        let fig = try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0])
+        let saved = try service.save(draft: s.f.week1(), figuresFolder: fig)
+        let topicID = try #require(saved.topicID)
+
+        let unauthRetry = try ResearchTopicSyncCoordinator.retryFromPublishPage(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(unauthRetry.state == "localOnly" && unauthRetry.holdReason == .unauthorized)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)").path))
+
+        // 2. Same unrecorded update under confirmed authorization syncs via Publish page Retry.
+        try s.authorize()
+        let authRetry = try ResearchTopicSyncCoordinator.retryFromPublishPage(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(authRetry.state == "pageVerified")
+        let record = try #require(try syncStore.record(for: topicID))
+        #expect(record.syncState == .pageReadable)
+        #expect(record.pageReadableStatus == "readable")
+
+        // 3. A localOnly draft without a sync record is NEVER bypassed by Retry, even when authorized.
+        var localDraft = s.f.week1()
+        localDraft.topic.id = nil
+        localDraft.topic.title = "Local-only topic"
+        localDraft.topic.question = "Should Retry bypass localOnly?"
+        localDraft.localOnly = true
+        let localSaved = try service.save(draft: localDraft, figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let localTopicID = try #require(localSaved.topicID)
+        let localRetry = try ResearchTopicSyncCoordinator.retryFromPublishPage(
+            topicID: localTopicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher
+        )
+        #expect(localRetry.state == "localOnly" && localRetry.holdReason == .heldBack)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(localTopicID)").path))
+    }
+
     @Test("Confirming a replaced pending request authorizes nothing and keeps the new request")
     func confirmReplacedPendingRequestRefuses() throws {
         let s = try LocalSite(); defer { s.cleanup() }
