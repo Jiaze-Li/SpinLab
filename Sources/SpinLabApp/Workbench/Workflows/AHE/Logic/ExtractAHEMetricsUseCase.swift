@@ -3,16 +3,6 @@ import Foundation
 /// Extracts AHE Hc and R_AHE metrics from sweep series with label-derived metadata.
 struct ExtractAHEMetricsUseCase {
 
-    static func extractAHEMetricsPerSeries(
-        from series: [WorkbenchPlotSeries]
-    ) -> Result<[String: AHEExtractedMetric], AHEMetricExtractionError> {
-        let partial = extractPartialMetricsPerSeries(from: series)
-        guard partial.failedLabels.isEmpty else {
-            return .failure(.unparseableLabels(partial.failedLabels))
-        }
-        return .success(partial.metrics)
-    }
-
     /// Extracts independent metrics for every parseable series while collecting labels that failed.
     static func extractPartialMetricsPerSeries(
         from series: [WorkbenchPlotSeries]
