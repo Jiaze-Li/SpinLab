@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:54:15.206Z",
+  "updatedAt": "2026-12-20T08:09:12.203Z",
   "task": {
     "id": "fix/715-test-storage-lifecycle",
     "branch": "fix/715-test-storage-lifecycle",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/715-test-storage-lifecycle",
     "started": "2026-12-20T15:53:44+08:00",
     "status": "In progress",
-    "current": "Scope safe cleanup for test storage and lock directories (#715)",
+    "current": "Reclaim verified test leases and settings backups while protecting live and unknown files",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T16:02:16+08:00",
+        "text": "Scope safe cleanup for test storage and lock directories (#715)"
+      }
+    ],
     "commits": [
       {
         "sha": "5594b444890c6a6378554adf477920990adfc12a",
         "branch": "fix/715-test-storage-lifecycle",
         "timestamp": "2026-12-20T15:53:44+08:00",
         "message": "Scope safe cleanup for test storage and lock directories (#715)"
+      },
+      {
+        "sha": "d184b96d935a6cda1b287cf56c4a5ceb0d432255",
+        "branch": "fix/715-test-storage-lifecycle",
+        "timestamp": "2026-12-20T16:02:16+08:00",
+        "message": "Reclaim verified test leases and settings backups while protecting live and unknown files"
       }
     ],
     "pr": {
