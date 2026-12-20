@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T06:36:33.872Z",
+  "updatedAt": "2026-12-20T07:00:41.977Z",
   "task": {
     "id": "research-sync-after-save",
     "branch": "research-sync-after-save",
@@ -8,7 +8,7 @@
     "task": "Development branch: research-sync-after-save",
     "started": "2026-12-20T13:25:02+08:00",
     "status": "In progress",
-    "current": "Omit localOnly on eligible research updates and seed sync decision in publish test fixture",
+    "current": "Merge remote-tracking branch 'origin/main' into research-sync-after-save",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-20T14:30:17+08:00",
         "text": "Fail closed on research sync records, close publish race, and recover topic syncs independently"
+      },
+      {
+        "at": "2026-12-20T14:52:20+08:00",
+        "text": "Omit localOnly on eligible research updates and seed sync decision in publish test fixture"
+      },
+      {
+        "at": "2026-12-20T14:52:23+08:00",
+        "text": "Keep saved research updates savedHere when sync state cannot be recorded"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "research-sync-after-save",
         "timestamp": "2026-12-20T14:30:17+08:00",
         "message": "Omit localOnly on eligible research updates and seed sync decision in publish test fixture"
+      },
+      {
+        "sha": "8e892e1a5ef6da254c7cb4c73c561199498ce8b3",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T14:52:20+08:00",
+        "message": "Keep saved research updates savedHere when sync state cannot be recorded"
+      },
+      {
+        "sha": "2ac3c12895d1a6cdba6e1b1c2809a6ef12ecf342",
+        "branch": "research-sync-after-save",
+        "timestamp": "2026-12-20T14:52:23+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into research-sync-after-save"
       }
     ],
     "pr": {
