@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T09:00:53.729Z",
+  "updatedAt": "2026-12-20T09:15:04.667Z",
   "task": {
     "id": "trust-minimum-checks",
     "branch": "trust-minimum-checks",
@@ -8,12 +8,16 @@
     "task": "Development branch: trust-minimum-checks",
     "started": "2026-12-20T16:50:47+08:00",
     "status": "In progress",
-    "current": "Derive minimum Deliver checks from committed SpinLab inputs",
+    "current": "Map local regression suite as covered code, not a remote workflow",
     "next": "",
     "history": [
       {
         "at": "2026-12-20T16:52:12+08:00",
         "text": "Plan Trust 自动补齐最低验收检查"
+      },
+      {
+        "at": "2026-12-20T17:06:01+08:00",
+        "text": "Derive minimum Deliver checks from committed SpinLab inputs"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "trust-minimum-checks",
         "timestamp": "2026-12-20T16:52:12+08:00",
         "message": "Derive minimum Deliver checks from committed SpinLab inputs"
+      },
+      {
+        "sha": "5da8ad5e34a1e662c948cc66f3ae3b448435ecf4",
+        "branch": "trust-minimum-checks",
+        "timestamp": "2026-12-20T17:06:01+08:00",
+        "message": "Map local regression suite as covered code, not a remote workflow"
       }
     ],
     "pr": {
