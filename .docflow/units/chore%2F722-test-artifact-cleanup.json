@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:33:21.277Z",
+  "updatedAt": "2026-12-20T07:37:32.936Z",
   "task": {
     "id": "chore/722-test-artifact-cleanup",
     "branch": "chore/722-test-artifact-cleanup",
@@ -8,15 +8,26 @@
     "task": "Development branch: chore/722-test-artifact-cleanup",
     "started": "2026-12-20T15:32:58+08:00",
     "status": "In progress",
-    "current": "Scope safe reclamation of abandoned SpinLab test files (#722)",
+    "current": "Add safe test artifact cleanup script, producer markers, and post-run hook (#722)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:37:04+08:00",
+        "text": "Scope safe reclamation of abandoned SpinLab test files (#722)"
+      }
+    ],
     "commits": [
       {
         "sha": "cc8dde03e445180c65e57b14a1d668b711e23312",
         "branch": "chore/722-test-artifact-cleanup",
         "timestamp": "2026-12-20T15:32:58+08:00",
         "message": "Scope safe reclamation of abandoned SpinLab test files (#722)"
+      },
+      {
+        "sha": "d3ce613fe2803cd7c007ae1cff997cdc26d1aa15",
+        "branch": "chore/722-test-artifact-cleanup",
+        "timestamp": "2026-12-20T15:37:04+08:00",
+        "message": "Add safe test artifact cleanup script, producer markers, and post-run hook (#722)"
       }
     ],
     "pr": {
