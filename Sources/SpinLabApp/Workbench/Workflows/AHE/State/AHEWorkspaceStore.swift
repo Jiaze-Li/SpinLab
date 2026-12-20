@@ -116,12 +116,16 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var isDisplayRendering: Bool = false
     /// Test seam: how a V2 selection is read. Default: `LibraryAssetService.resolveMeasurementInput`.
     @ObservationIgnored var standardInputResolverFactory: ((String) -> IngestAHESelectionsUseCase.StandardInputResolver)?
+    @ObservationIgnored var backgroundCorrector: AHEPlotComputation.BackgroundCorrector = { AHEBackgroundCorrectionUseCase().correctedSeries($0) }
+    @ObservationIgnored var metricExtractor: AHEPlotComputation.MetricExtractor?
+    @ObservationIgnored var renderPipeline: @Sendable (WorkbenchRenderPipeline.Input) throws -> WorkbenchRenderPipeline.Output = { try WorkbenchRenderPipeline.render($0) }
     /// Why selected V2 hits were not turned into curves (shown with the run's warnings).
     @ObservationIgnored private var preflightWarnings: [String] = []
 
     // MARK: - Ingestion cache (for style-only re-render)
 
     private(set) var ingestionResult: AHEIngestionResult?
+    @ObservationIgnored private(set) var cachedCorrectedSeries: [WorkbenchPlotSeries]?
 
     // MARK: - Related charts (hover popover)
 
@@ -228,41 +232,36 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=AHE tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
-
+        let corrected = cachedCorrectedSeries ?? backgroundCorrector(ingestion.series)
+        if cachedCorrectedSeries == nil { cachedCorrectedSeries = corrected }
         let tabState = tabs.activeState
         let capturedGlobalPlotDefaults = globalPlotDefaults
         let capturedShowPlotGrid = tabs.showPlotGrid
         let capturedSeriesRenderMode = tabs.seriesRenderMode
         let capturedChartStyleOverrides = tabs.chartStyleOverrides
         let capturedLegendAnchor = tabs.legendAnchor
+        let capturedRenderPipeline = renderPipeline
         let resolvedTitle = AHEPlotComputation.title(
             template: titleTemplate, titleOverride: tabState.titleOverride, tokens: titleDataTokens
         )
         let payloads = AHEPlotComputation.payloads(
             ingestion: ingestion, title: resolvedTitle, seriesOrder: tabState.seriesOrder,
-            hiddenSeriesKeys: tabState.hiddenSeriesKeys, minGapFraction: minGapFraction, displayUnits: displayUnitSettings.units
+            hiddenSeriesKeys: tabState.hiddenSeriesKeys, minGapFraction: minGapFraction,
+            displayUnits: displayUnitSettings.units, correctedSeries: corrected
         )
         let input = tabs.buildPipelineInput(
             payload: payloads.displayPayload,
             globalPlotDefaults: capturedGlobalPlotDefaults,
             tabState: WorkbenchTabDisplayStateSnapshot(
-                titleOverride: tabState.titleOverride,
-                xLabelOverride: tabState.xLabelOverride,
-                yLabelOverride: tabState.yLabelOverride,
-                seriesLabelOverrides: tabState.seriesLabelOverrides,
-                legendPoint: tabState.legendPoint?.cgPoint,
-                hiddenSeriesKeys: tabState.hiddenSeriesKeys,
-                hiddenPointLabelsBySeries: tabState.hiddenPointLabelIndicesBySeries,
-                seriesOrder: tabState.seriesOrder,
-                axisRangeOverride: tabState.axisRangeOverride,
-                tickOverride: tabState.tickOverride,
+                titleOverride: tabState.titleOverride, xLabelOverride: tabState.xLabelOverride,
+                yLabelOverride: tabState.yLabelOverride, seriesLabelOverrides: tabState.seriesLabelOverrides,
+                legendPoint: tabState.legendPoint?.cgPoint, hiddenSeriesKeys: tabState.hiddenSeriesKeys,
+                hiddenPointLabelsBySeries: tabState.hiddenPointLabelIndicesBySeries, seriesOrder: tabState.seriesOrder,
+                axisRangeOverride: tabState.axisRangeOverride, tickOverride: tabState.tickOverride,
                 showPointTags: tabState.showPointTags
             ),
-            showPlotGrid: capturedShowPlotGrid,
-            seriesRenderMode: capturedSeriesRenderMode,
-            chartStyleOverrides: capturedChartStyleOverrides,
-            legendAnchor: capturedLegendAnchor,
-            for: .ahe
+            showPlotGrid: capturedShowPlotGrid, seriesRenderMode: capturedSeriesRenderMode,
+            chartStyleOverrides: capturedChartStyleOverrides, legendAnchor: capturedLegendAnchor, for: .ahe
         )
 
         plotTask?.cancel()
@@ -273,7 +272,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             guard let self else { return }
             do {
                 let output = try await Task.detached(priority: .userInitiated) {
-                    try WorkbenchRenderPipeline.render(input)
+                    try capturedRenderPipeline(input)
                 }.value
                 guard !Task.isCancelled, self._renderRevision == revision else { return }
                 self.tabs.applyPipelineOutput(
@@ -309,22 +308,19 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     func clearPlot() {
-        invalidateResultCandidates()
+        cancelInflightWork()
         resultAssignmentMessage = nil
-        plotTask?.cancel()
-        plotTask = nil
         tabs.clearAll()
         currentRunTrace = nil
         warningLog.clear()
         ingestionResult = nil
+        cachedCorrectedSeries = nil
         analysisCapture = nil
         openedFormalPlotTarget = nil
-        isDisplayRendering = false
         persistenceOutcome = nil
         pendingMetricOverride = nil
         pendingRAHEOverride = nil
         lastExtractedMetrics = [:]
-        isPlotRendering = false
         plotMessage = nil
         saveMessage = nil
         cachedInputFiles = []
@@ -393,21 +389,12 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Save to Library
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Render first."
-            return
-        }
-        guard let payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available."
-            return
-        }
+        guard let png = activeChartPNG else { saveMessage = "No chart to save. Render first."; return }
+        guard let payload = activeChartManifestPayload else { saveMessage = "No manifest payload available."; return }
         executeSave(
             input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
+                png: png, payload: payload, sampleKeys: activeChartSampleKeys,
+                libraryRootPath: lastLibraryRootPath, metrics: buildActiveChartMetrics()
             ),
             onComplete: onComplete
         )
@@ -578,21 +565,12 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
 
     func buildPackConfig() -> AHEPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
-        let searchContext = AnalysisPackSearchContext(
-            cachedSearchResults: cachedSearchResults,
-            selectionReading: selectionReading,
-            workflowID: workflowID
-        )
+        let result = AnalysisPackSearchContext(cachedSearchResults: cachedSearchResults, selectionReading: selectionReading, workflowID: workflowID)
         return AHEPackConfig(
-            titleTemplate: titleTemplate,
-            showPlotGrid: tabs.showPlotGrid,
-            minGapFraction: minGapFraction,
-            legendAnchor: tabs.legendAnchor,
-            seriesRenderMode: tabs.seriesRenderMode,
-            chartStyleOverrides: splitOverrides.local,
-            tabStates: tabs.snapshotStates(keyFor: { $0.rawValue }),
-            cachedSearchResults: searchContext.cachedSearchResults,
-            selectedSearchResultIDs: searchContext.selectedSearchResultIDs,
+            titleTemplate: titleTemplate, showPlotGrid: tabs.showPlotGrid, minGapFraction: minGapFraction,
+            legendAnchor: tabs.legendAnchor, seriesRenderMode: tabs.seriesRenderMode,
+            chartStyleOverrides: splitOverrides.local, tabStates: tabs.snapshotStates(keyFor: { $0.rawValue }),
+            cachedSearchResults: result.cachedSearchResults, selectedSearchResultIDs: result.selectedSearchResultIDs,
             searchQueryText: ""
         )
     }
@@ -613,6 +591,9 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         invalidateResultCandidates()
         plotTask?.cancel()
         plotTask = nil
+        _renderRevision &+= 1
+        isPlotRendering = false
+        isDisplayRendering = false
     }
 
     func restoreFromPack(config: AHEPackConfig, result: AHEPackResult, pack: AnalysisPack,
@@ -641,6 +622,7 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
 
         // Restore results
         ingestionResult = result.ingestionResult
+        cachedCorrectedSeries = nil
 
         // Restore cached persistence state
         cachedInputFiles = pack.filePaths
@@ -751,101 +733,104 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
 
         let seriesCount = selections.count
         let capturedDisplayUnits = displayUnitSettings.units
+        let capturedBackgroundCorrector = backgroundCorrector
+        let capturedMetricExtractor = metricExtractor
+        let capturedRenderPipeline = renderPipeline
         plotTask = Task { [weak self] in
             guard let self else { return }
+            let analysis: AHEPlotComputation.Analysis
+            let payload: AHEPlotPayloads
             do {
-                // Stage 1 (detached, off the main actor): ingestion + payload assembly.
-                // I/O- and CPU-heavy; does not touch `tabs` and needs no display-override state.
-                let (analysis, payload) = try await Task.detached(priority: .userInitiated) {
+                (analysis, payload) = try await Task.detached(priority: .userInitiated) {
                     let analysis = try AHEPlotComputation.analyze(
-                        selections: selections,
-                        numericDisplayBySample: capturedNumericDisplay,
+                        selections: selections, numericDisplayBySample: capturedNumericDisplay,
                         sampleLabelsBySampleKey: capturedSampleInfoByKey.mapValues(\.sampleLabel),
-                        resolveStandardInput: resolver
+                        resolveStandardInput: resolver, correctBackground: capturedBackgroundCorrector,
+                        extractMetrics: capturedMetricExtractor
                     )
                     let resolvedTitle = AHEPlotComputation.title(
-                        template: capturedTemplate,
-                        titleOverride: capturedTabState.titleOverride,
+                        template: capturedTemplate, titleOverride: capturedTabState.titleOverride,
                         tokens: AHEPlotComputation.titleTokens(
-                            sampleKeys: analysis.sampleKeys,
-                            sampleLabelsByKey: analysis.sampleLabelsBySampleKey,
+                            sampleKeys: analysis.sampleKeys, sampleLabelsByKey: analysis.sampleLabelsBySampleKey,
                             numericDisplayByKey: capturedSampleInfoByKey.mapValues(\.numericDisplay),
                             conditionsByKey: analysis.conditionsBySampleKey
                         )
                     )
                     let payloads = AHEPlotComputation.payloads(
                         ingestion: analysis.ingestion, title: resolvedTitle, seriesOrder: capturedTabState.seriesOrder,
-                        hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys, minGapFraction: capturedMinGapFraction, displayUnits: capturedDisplayUnits
+                        hiddenSeriesKeys: capturedTabState.hiddenSeriesKeys, minGapFraction: capturedMinGapFraction,
+                        displayUnits: capturedDisplayUnits, correctedSeries: analysis.correctedSeries
                     )
                     return (analysis, payloads)
                 }.value
-                let ingestion = analysis.ingestion
-                guard !Task.isCancelled, self._renderRevision == revision else { return }
-
-                // Stage 2 (main actor): build the render Input through the same centralized,
-                // policy-aware TabRenderManager.buildPipelineInput/preparedState path RT uses.
-                // .clearDisplayOverridesIfSourceChanged is applied here — before the Input (and
-                // therefore before axisRangeOverride) exists — so a stale override from the
-                // previous source can never be baked into the first render of new data.
-                let input = self.tabs.buildPipelineInput(
-                    payload: payload.displayPayload,
-                    globalPlotDefaults: self.globalPlotDefaults,
-                    policy: .clearDisplayOverridesIfSourceChanged,
-                    for: .ahe
-                )
-
-                // Stage 3 (detached): pixel rendering — CPU-heavy, kept off the main actor.
-                let pipelineOutput = try await Task.detached(priority: .userInitiated) {
-                    try WorkbenchRenderPipeline.render(input)
-                }.value
-                guard !Task.isCancelled, self._renderRevision == revision else { return }
-                self.ingestionResult = ingestion
-                self.tabs.applyPipelineOutput(
-                    pipelineOutput,
-                    displayPayload: payload.displayPayload,
-                    manifestPayload: payload.manifestPayload,
-                    for: .ahe,
-                    policy: .clearDisplayOverridesIfSourceChanged
-                )
-                for w in pipelineOutput.warnings {
-                    self.appendWarning(source: "Legend", message: w)
-                }
-                for w in runPreflightWarnings + ingestion.warnings {
-                    self.appendWarning(source: "Ingestion", message: w)
-                }
-                self.analysisCapture = Self.makeCapture(
-                    selections: selections, ingestion: ingestion, resolvedInputs: analysis.resolvedInputs, libraryRootPath: capturedLibraryRoot
-                )
-                // Opening a different set of data or channels ends the explicit replace target.
-                if let opened = self.openedFormalPlotTarget,
-                   Set(self.analysisCapture?.inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) } ?? []) != Set(opened.expectedInputs) {
-                    self.openedFormalPlotTarget = nil
-                }
-                self.isDisplayRendering = false
-                self.lastExtractedMetrics = analysis.metrics
-                self.invalidateResultCandidates()
-                self.candidateVerdicts = analysis.candidateVerdicts
-                self.candidateVerdictsRunToken = self.resultRunToken
-                // Session captured at run start; if the Library changed meanwhile, the verdicts stay unusable.
-                self.candidateLibrarySession = runLibrarySession
-                self.lastRenderedSampleKeys = analysis.sampleKeys
-                self.lastRenderedConditionsBySampleKey = analysis.conditionsBySampleKey
-                self.lastRenderedSampleLabelsByKey = analysis.sampleLabelsBySampleKey
-                self.cachedInputFiles = selections.map(\.inputKey)
-                self.commitRunTrace()
-                self.isPlotRendering = false
-                self.plotMessage = "Rendered \(seriesCount) series."
-                self.refreshRelatedCharts()
             } catch is CancellationError {
                 guard self._renderRevision == revision else { return }
                 self.invalidateResultCandidates()
-                self.isPlotRendering = false
+                self.isDisplayRendering = false; self.isPlotRendering = false
+                return
             } catch {
                 guard self._renderRevision == revision else { return }
                 self.invalidateResultCandidates()
                 self.tabs.clearOutputs()
                 self.analysisCapture = nil
+                self.isDisplayRendering = false; self.isPlotRendering = false
+                self.plotMessage = "Plot failed: \(error.localizedDescription)"
+                return
+            }
+            guard !Task.isCancelled, self._renderRevision == revision else { return }
+            // Commit analysis outputs before rendering so a render failure preserves succeeded metrics.
+            let ingestion = analysis.ingestion
+            self.ingestionResult = ingestion
+            self.cachedCorrectedSeries = analysis.correctedSeries
+            for w in runPreflightWarnings + ingestion.warnings { self.appendWarning(source: "Ingestion", message: w) }
+            if let metricFailure = analysis.metricFailureReason { self.appendWarning(source: "Metrics", message: metricFailure) }
+            self.analysisCapture = Self.makeCapture(
+                selections: selections, ingestion: ingestion, resolvedInputs: analysis.resolvedInputs, libraryRootPath: capturedLibraryRoot
+            )
+            if let opened = self.openedFormalPlotTarget,
+               Set(self.analysisCapture?.inputs.map { PlotInputKey(datasetID: $0.datasetID, channelID: $0.channelID) } ?? []) != Set(opened.expectedInputs) {
+                self.openedFormalPlotTarget = nil
+            }
+            self.lastExtractedMetrics = analysis.metrics
+            self.invalidateResultCandidates()
+            self.candidateVerdicts = analysis.candidateVerdicts
+            self.candidateVerdictsRunToken = self.resultRunToken
+            self.candidateLibrarySession = runLibrarySession
+            self.lastRenderedSampleKeys = analysis.sampleKeys
+            self.lastRenderedConditionsBySampleKey = analysis.conditionsBySampleKey
+            self.lastRenderedSampleLabelsByKey = analysis.sampleLabelsBySampleKey
+            self.cachedInputFiles = selections.map(\.inputKey)
+            let input = self.tabs.buildPipelineInput(
+                payload: payload.displayPayload, globalPlotDefaults: self.globalPlotDefaults,
+                policy: .clearDisplayOverridesIfSourceChanged, for: .ahe
+            )
+            do {
+                let pipelineOutput = try await Task.detached(priority: .userInitiated) {
+                    try capturedRenderPipeline(input)
+                }.value
+                guard !Task.isCancelled, self._renderRevision == revision else { return }
+                self.tabs.applyPipelineOutput(
+                    pipelineOutput, displayPayload: payload.displayPayload,
+                    manifestPayload: payload.manifestPayload, for: .ahe,
+                    policy: .clearDisplayOverridesIfSourceChanged
+                )
+                for w in pipelineOutput.warnings { self.appendWarning(source: "Legend", message: w) }
+                self.isDisplayRendering = false
+                self.commitRunTrace()
                 self.isPlotRendering = false
+                self.plotMessage = analysis.metricFailureReason.map {
+                    "Rendered \(seriesCount) series (metric warning: \($0))"
+                } ?? "Rendered \(seriesCount) series."
+                self.refreshRelatedCharts()
+            } catch is CancellationError {
+                guard self._renderRevision == revision else { return }
+                self.invalidateResultCandidates()
+                self.isDisplayRendering = false; self.isPlotRendering = false
+            } catch {
+                guard self._renderRevision == revision else { return }
+                self.tabs.clearOutputs()
+                self.isDisplayRendering = false; self.isPlotRendering = false
+                self.appendWarning(source: "Render", message: error.localizedDescription)
                 self.plotMessage = "Plot failed: \(error.localizedDescription)"
             }
         }

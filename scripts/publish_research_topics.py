@@ -27,15 +27,30 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from web_library_export.templates import (  # noqa: E402
+    RESEARCH_PAGE_FILES,
+    RESEARCH_PAGE_PRESERVE_IF_EXISTS,
+    RESEARCH_PAGE_VERSION,
+    parse_research_page_version,
+    render_research_page_files,
+    web_library_template_dir,
+)
+
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 RESEARCH = "public/research"
 MAX_PUSH_ATTEMPTS = 3
+PAGE_FILE_PATHS = frozenset(f"public/{name}" for name in RESEARCH_PAGE_FILES)
 GIT_ENV = {
     **os.environ,
     "GIT_TERMINAL_PROMPT": "0",
@@ -233,8 +248,123 @@ def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[st
         dump(index_path, index)
 
 
-def allowed_path(path: str, topic: str) -> bool:
-    return path == f"{RESEARCH}/index.json" or path.startswith(f"{RESEARCH}/{topic}/")
+def page_files_snapshot(repo: Path) -> dict[str, str]:
+    """Return {public/<name>: sha256} for every existing file in RESEARCH_PAGE_FILES."""
+    out: dict[str, str] = {}
+    for name in RESEARCH_PAGE_FILES:
+        path = repo / "public" / name
+        if path.is_file():
+            out[f"public/{name}"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return out
+
+
+def upgrade_pages_if_needed(
+    repo: Path,
+    template_dir: Path | None = None,
+    allow_upgrade: bool = True,
+) -> tuple[dict[str, Any], dict[str, str], dict[str, str]]:
+    """Upgrade only missing or outdated research web page files from the template source of truth.
+
+    Never downgrades a site whose topics.html declares a higher spinlab-research-page-version.
+    Never touches index.html, new-sample.html, growth.html, data/, assets/, older updates or phone write-back.
+    """
+    before = page_files_snapshot(repo)
+    resolved_dir = template_dir or web_library_template_dir()
+    if not resolved_dir.exists() or not (resolved_dir / "topics.html").exists():
+        info = {
+            "state": "missingTemplate",
+            "localVersion": None,
+            "siteVersion": None,
+            "changedFiles": [],
+            "reason": "The web page template directory is missing on this Mac.",
+        }
+        return info, before, before
+
+    local_topics_html = (resolved_dir / "topics.html").read_text(encoding="utf-8")
+    local_version = parse_research_page_version(local_topics_html)
+    if local_version is None:
+        local_version = RESEARCH_PAGE_VERSION
+
+    site_topics_path = repo / "public" / "topics.html"
+    site_version: int | None = None
+    missing_files = [name for name in RESEARCH_PAGE_FILES if not (repo / "public" / name).is_file()]
+    if site_topics_path.is_file():
+        site_html = site_topics_path.read_text(encoding="utf-8", errors="replace")
+        site_version = parse_research_page_version(site_html)
+        if site_version is not None and site_version > local_version:
+            info = {
+                "state": "skippedNewer",
+                "localVersion": local_version,
+                "siteVersion": site_version,
+                "changedFiles": [],
+                "reason": (
+                    f"The site has newer research pages (version {site_version}) than this SpinLab "
+                    f"(version {local_version}); nothing was downgraded."
+                ),
+            }
+            return info, before, before
+
+    needs_upgrade = (
+        not site_topics_path.is_file()
+        or site_version is None
+        or site_version < local_version
+        or bool(missing_files)
+    )
+    if not needs_upgrade:
+        info = {
+            "state": "notNeeded",
+            "localVersion": local_version,
+            "siteVersion": site_version,
+            "changedFiles": [],
+            "reason": "",
+        }
+        return info, before, before
+
+    if not allow_upgrade:
+        info = {
+            "state": "outsideScope",
+            "localVersion": local_version,
+            "siteVersion": site_version,
+            "changedFiles": [],
+            "reason": (
+                f"The site needs research page files (missing={missing_files or 'none'}, "
+                f"siteVersion={site_version}, localVersion={local_version}), but page upgrade is disabled."
+            ),
+        }
+        return info, before, before
+
+    rendered = render_research_page_files(resolved_dir)
+    changed: list[str] = []
+    for name, content in rendered.items():
+        target = repo / "public" / name
+        rel = f"public/{name}"
+        if name in RESEARCH_PAGE_PRESERVE_IF_EXISTS and target.is_file():
+            continue  # preserve existing Service Worker / headers so older offline pages keep working
+        if site_version is not None and site_version == local_version and target.is_file():
+            continue  # compatible version already on disk: only write missing files
+        if target.is_file() and target.read_bytes() == content:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        changed.append(rel)
+
+    after = page_files_snapshot(repo)
+    info = {
+        "state": "upgraded" if changed else "notNeeded",
+        "localVersion": local_version,
+        "siteVersion": site_version,
+        "changedFiles": sorted(changed),
+        "reason": "" if not changed else f"Updated {len(changed)} research page file(s) from template v{local_version}.",
+    }
+    return info, before, after
+
+
+def allowed_path(path: str, topic: str, allowed_page_files: set[str] | None = None) -> bool:
+    if path == f"{RESEARCH}/index.json" or path.startswith(f"{RESEARCH}/{topic}/"):
+        return True
+    if allowed_page_files and path in allowed_page_files and path in PAGE_FILE_PATHS:
+        return True
+    return False
 
 
 def changed_paths(repo: Path, *spec: str) -> list[tuple[str, str]]:
@@ -243,35 +373,51 @@ def changed_paths(repo: Path, *spec: str) -> list[tuple[str, str]]:
     return list(zip(out[0::2], out[1::2]))
 
 
-def commit_topic(repo: Path, branch: str, topic: str) -> str | None:
-    """Commit what was built; None when there is nothing new. Checks the real commit before anyone pushes it."""
-    git(repo, "add", "-A", "--", RESEARCH)
-    stray = [p for _, p in changed_paths(repo, "--cached") if not allowed_path(p, topic)]
+def commit_topic(
+    repo: Path,
+    branch: str,
+    topic: str,
+    allowed_page_files: set[str] | None = None,
+) -> tuple[str | None, list[str]]:
+    """Commit what was built; (None, []) when there is nothing new. Checks the real commit before anyone pushes it."""
+    add_targets = [RESEARCH]
+    if allowed_page_files:
+        add_targets.extend(sorted(p for p in allowed_page_files if p in PAGE_FILE_PATHS))
+    git(repo, "add", "-A", "--", *add_targets)
+    stray = [p for _, p in changed_paths(repo, "--cached") if not allowed_path(p, topic, allowed_page_files)]
     leftovers = git(repo, "status", "--porcelain", "-z").stdout.split("\0")
-    outside = [x[3:] for x in leftovers if x and not allowed_path(x[3:], topic)]
+    outside = [x[3:] for x in leftovers if x and not allowed_path(x[3:], topic, allowed_page_files)]
     if stray or outside:
-        raise Stop("refused", "The commit would contain files other than this topic; nothing was sent.", sorted(set(stray + outside)))
-    if not changed_paths(repo, "--cached"):
-        return None
-    git(repo, "commit", "--quiet", "-m", f"Publish research topic {topic}", "-m", "Only public/research/ changes.")
+        raise Stop("refused", "The commit would contain files other than this topic and its web pages; nothing was sent.", sorted(set(stray + outside)))
+    staged_paths = [p for _, p in changed_paths(repo, "--cached")]
+    if not staged_paths:
+        return None, []
+    summary = (
+        f"Publish research topic {topic} and update web pages"
+        if any(p in PAGE_FILE_PATHS for p in staged_paths)
+        else f"Publish research topic {topic}"
+    )
+    body = "Only public/research/ and compatible research web page files change."
+    git(repo, "commit", "--quiet", "-m", summary, "-m", body)
     base = f"refs/remotes/origin/{branch}"
     commit = git(repo, "rev-parse", "HEAD").stdout.strip()
     paths = changed_paths(repo, base, "HEAD")
     count = git(repo, "rev-list", "--count", f"{base}..HEAD").stdout.strip()
     parent = git(repo, "rev-parse", "HEAD^").stdout.strip()
-    if parent != git(repo, "rev-parse", base).stdout.strip() or count != "1" or any(not allowed_path(p, topic) for _, p in paths):
-        raise Stop("refused", "The commit does not only add this topic under public/research/; nothing was sent.", [p for _, p in paths])
+    if parent != git(repo, "rev-parse", base).stdout.strip() or count != "1" or any(not allowed_path(p, topic, allowed_page_files) for _, p in paths):
+        raise Stop("refused", "The commit does not only add this topic and allowed web pages; nothing was sent.", [p for _, p in paths])
     before = json.loads(git(repo, "show", f"{base}:{RESEARCH}/index.json", check=False).stdout or '{"topics": []}')
     after = read_json(repo / RESEARCH / "index.json")
     ids = lambda value: [t.get("id") for t in value.get("topics", [])]  # noqa: E731
     if set(ids(after)) != set(ids(before)) | {topic}:
         raise Stop("refused", "The index would drop or add a topic other than this one; nothing was sent.")
-    return commit
+    return commit, sorted(p for _, p in paths)
 
 
 # --- 5. the page --------------------------------------------------------------------------------------------------
 
 def verify_page(site: str, topic: str, update: str, expected: bytes, seconds: float, interval: float) -> tuple[bool, str]:
+    """Check whether the live site serves this update's update.json with the exact SHA-256 digest."""
     url = f"{site.rstrip('/')}/research/{topic}/updates/{update}/update.json"
     want = hashlib.sha256(expected).hexdigest()
     end = time.monotonic() + seconds
@@ -288,12 +434,152 @@ def verify_page(site: str, topic: str, update: str, expected: bytes, seconds: fl
             reason = ("the site answered with a web page (a sign-in or error page), not the update"
                       if body.lstrip()[:1] == b"<" else "the site still serves an older or different copy of the update")
         except urllib.error.HTTPError as error:
-            reason = f"the site answered HTTP {error.code} for the update"
+            if error.code in (401, 403):
+                reason = f"the site requires sign-in or blocks access (HTTP {error.code})"
+            else:
+                reason = f"the site answered HTTP {error.code} for the update"
         except (urllib.error.URLError, OSError, ValueError) as error:
             reason = f"the site could not be reached ({redact(str(getattr(error, 'reason', error)))})"
         if time.monotonic() + interval > end:
             return False, reason
         time.sleep(interval)
+
+
+def _extract_key_figure_paths(topic: str, update: str, update_json: dict[str, Any]) -> tuple[bool, list[str]]:
+    """Return (expect_figures, key_figure_paths) for an update.
+
+    Key figures are those marked `featured: true` (matching topics-news.js). An update with no
+    figures at all returns (False, []). An update with figures but none marked featured still
+    expects rendered figures in the update view.
+    """
+    figures = update_json.get("figures")
+    if not isinstance(figures, list) or not figures:
+        return False, []
+    featured: list[str] = []
+    for fig in figures:
+        if not isinstance(fig, dict):
+            continue
+        img = fig.get("image")
+        if fig.get("featured") and isinstance(img, str) and img and not img.startswith(("/", "\\")) and ".." not in img.split("/"):
+            featured.append(f"research/{topic}/updates/{update}/{img}")
+    return True, featured
+
+
+def _probe_topics_html(site: str) -> tuple[str, str]:
+    """Quick HTTP probe of topics.html before invoking headless Chrome.
+
+    Returns ("ok", ""), ("notVerified", reason), or ("notReadable", reason).
+    """
+    url = f"{site.rstrip('/')}/topics.html"
+    request = urllib.request.Request(
+        f"{url}?spinlab-check={int(time.time())}",
+        headers={"Cache-Control": "no-cache", "User-Agent": "spinlab-publish-check"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            html = response.read(4 * 1024 * 1024).decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return "notVerified", f"the site requires sign-in or blocks access (HTTP {error.code})"
+        return "notReadable", f"topics.html answered HTTP {error.code}"
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        return "notVerified", f"topics.html could not be reached ({redact(str(getattr(error, 'reason', error)))})"
+    if not html.strip():
+        return "notReadable", "topics.html is blank"
+    if 'id="topics-root"' not in html and "id='topics-root'" not in html:
+        if re.search(r'type=["\']password["\']|sign[\s-]?in|log[\s-]?in|cloudflare access', html, re.IGNORECASE):
+            return "notVerified", "topics.html answered with a sign-in page"
+        return "notReadable", "topics.html answered with a wrong or home page (missing #topics-root)"
+    if "topics.js" not in html:
+        return "notReadable", "topics.html does not load topics.js"
+    return "ok", ""
+
+
+def verify_page_readable(
+    site: str,
+    topic: str,
+    update: str,
+    update_bytes: bytes,
+    seconds: float,
+    interval: float,
+) -> tuple[str, str, dict[str, Any], bool]:
+    """Verify the rendered topic and update pages and key figures online (#711).
+
+    Returns (page_readable_status, reason, page_check_details, ran_chrome).
+    Statuses: "readable", "notReadable", "notVerified".
+    """
+    try:
+        update_json = json.loads(update_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return "notReadable", "the staged update.json could not be parsed", {}, False
+    expect_figures, key_figure_paths = _extract_key_figure_paths(topic, update, update_json)
+    end = time.monotonic() + max(0.0, seconds)
+    last_status = "notVerified"
+    last_reason = "not checked yet"
+    last_checks: dict[str, Any] = {}
+    ran_chrome = False
+    helper = SCRIPT_DIR / "verify_research_page.mjs"
+    node = shutil.which("node")
+
+    while True:
+        probe_status, probe_reason = _probe_topics_html(site)
+        if probe_status != "ok":
+            last_status, last_reason, last_checks = probe_status, probe_reason, {"topicsHtml": probe_status}
+            if probe_status == "notVerified" and (
+                "sign-in" in probe_reason.lower() or "HTTP 401" in probe_reason or "HTTP 403" in probe_reason
+            ):
+                return last_status, last_reason, last_checks, ran_chrome
+        elif not node or not helper.is_file():
+            return "notVerified", "Headless browser check helper or node is not available on this Mac.", {"topicsHtml": "ok"}, False
+        else:
+            spec = {
+                "site": site,
+                "topicID": topic,
+                "updateID": update,
+                "title": str(update_json.get("title") or ""),
+                "summary": str(update_json.get("summary") or ""),
+                "expectFigures": expect_figures,
+                "keyFigurePaths": key_figure_paths,
+                "timeoutMs": 12000,
+            }
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+                json.dump(spec, tmp)
+                spec_path = Path(tmp.name)
+            try:
+                ran_chrome = True
+                proc = subprocess.run(
+                    [node, str(helper), str(spec_path)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                line = (proc.stdout or "").strip().splitlines()
+                parsed = json.loads(line[-1]) if line else {}
+                last_status = str(parsed.get("status") or "notVerified")
+                last_reason = redact(str(parsed.get("reason") or ""))
+                last_checks = parsed.get("checks") or {}
+                if last_status == "readable":
+                    return "readable", "", last_checks, True
+                if last_status == "notVerified":
+                    return "notVerified", last_reason, last_checks, True
+            except (subprocess.TimeoutExpired, ValueError, OSError) as error:
+                last_status = "notVerified"
+                last_reason = f"page check did not finish ({redact(str(error))[:200]})"
+                last_checks = {}
+            finally:
+                spec_path.unlink(missing_ok=True)
+        if time.monotonic() + interval > end:
+            return last_status, last_reason, last_checks, ran_chrome
+        time.sleep(interval)
+
+
+def _checked_where(site: str, ran_chrome: bool) -> dict[str, str]:
+    is_local = bool(re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/|$)", site, re.IGNORECASE))
+    return {
+        "localRendering": "checked" if ran_chrome else "notRun",
+        "isolatedSite": "checked" if (is_local and ran_chrome) else ("notRun" if is_local else "notApplicable"),
+        "realPhone": "notVerified",
+    }
 
 
 # --- main ---------------------------------------------------------------------------------------------------------
@@ -311,9 +597,15 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     update = (topic_json.get("updateIDs") or [None])[-1]
     if update is None or f"updates/{update}/update.json" not in staged:
         raise Stop("refused", "The topic has no complete update to publish.")
-    result: dict[str, Any] = {"topicID": topic, "updateID": update,
-                              "topicLink": f"{args.site.rstrip('/')}/topics.html?topic={topic}",
-                              "updateLink": f"{args.site.rstrip('/')}/topics.html?topic={topic}&update={update}"}
+    update_bytes = staged[f"updates/{update}/update.json"]
+    result: dict[str, Any] = {
+        "topicID": topic,
+        "updateID": update,
+        "topicLink": f"{args.site.rstrip('/')}/topics.html?topic={topic}",
+        "updateLink": f"{args.site.rstrip('/')}/topics.html?topic={topic}&update={update}",
+        "pageReadable": "notVerified",
+        "changedFiles": [],
+    }
 
     check_checkout(Path(args.web_repo), args.remote, args.branch)
     key = hashlib.sha1(f"{args.remote}\n{args.branch}".encode()).hexdigest()[:12]
@@ -322,14 +614,26 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     try:
         repo = work / f"clone-{key}"
         commit: str | None = None
+        template_override = Path(args.template_dir).expanduser().resolve() if args.template_dir else None
         for attempt in range(MAX_PUSH_ATTEMPTS):
             online = sync_clone(repo, args.remote, args.branch)
             build_topic(repo, topic, staged, entry)
-            commit = commit_topic(repo, args.branch, topic)
+            page_upgrade, page_before, page_after = upgrade_pages_if_needed(
+                repo,
+                template_dir=template_override,
+                allow_upgrade=not args.skip_page_upgrade,
+            )
+            result["pageUpgrade"] = page_upgrade
+            result["pageFilesBefore"] = sorted(page_before.keys())
+            result["pageFilesAfter"] = sorted(page_after.keys())
+            allowed_pages = set(page_upgrade.get("changedFiles") or [])
+            commit, committed_files = commit_topic(repo, args.branch, topic, allowed_page_files=allowed_pages)
             if commit is None:
                 result["changed"] = False
+                result["changedFiles"] = []
                 break
             result["changed"] = True
+            result["changedFiles"] = committed_files
             result["commit"] = commit
             pushed = git(repo, "push", "--quiet", "origin", f"HEAD:refs/heads/{args.branch}", timeout=120, check=False)
             if pushed.returncode == 0:
@@ -347,10 +651,25 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         lock.release()
 
-    ok, why = verify_page(args.site, topic, update, staged[f"updates/{update}/update.json"], args.verify_seconds, args.verify_interval)
-    result["state"] = "pageVerified" if ok else "pushed"
+    started = time.monotonic()
+    ok, why = verify_page(args.site, topic, update, update_bytes, args.verify_seconds, args.verify_interval)
     if not ok:
+        result["state"] = "pushed"
+        result["pageReadable"] = "notVerified"
+        result["checkedWhere"] = _checked_where(args.site, ran_chrome=False)
         result["reason"] = f"The commit is on the remote, but the page is not confirmed: {why}. Run the command again later to check."
+        return result
+
+    result["state"] = "pageVerified"
+    remaining = max(0.0, args.verify_seconds - (time.monotonic() - started))
+    readable, read_why, page_checks, ran_chrome = verify_page_readable(
+        args.site, topic, update, update_bytes, remaining, args.verify_interval
+    )
+    result["pageReadable"] = readable
+    result["pageCheck"] = page_checks
+    result["checkedWhere"] = _checked_where(args.site, ran_chrome=ran_chrome)
+    if readable != "readable" and read_why:
+        result["reason"] = f"Online data matches, but page readability is {readable}: {read_why}."
     return result
 
 
@@ -366,6 +685,8 @@ def main() -> int:
     parser.add_argument("--verify-seconds", type=float, default=60.0)
     parser.add_argument("--verify-interval", type=float, default=3.0)
     parser.add_argument("--lock-seconds", type=float, default=120.0)
+    parser.add_argument("--template-dir", help="Override Web Library template directory (for tests)")
+    parser.add_argument("--skip-page-upgrade", action="store_true", help="Do not upgrade research page template files")
     args = parser.parse_args()
     if re.match(r"(?i)^https?://[^/]*@", args.remote):
         parser.error("the remote may not contain sign-in details")
@@ -379,6 +700,7 @@ def main() -> int:
         result = {"topicID": args.topic, "state": "savedLocally", "reason": f"Unexpected problem: {redact(str(error))[:300]}. Run the command again."}
     result.setdefault("schema", "spinlab.research-publish/v1")
     result.setdefault("problems", [])
+    result.setdefault("pageReadable", "notVerified")
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0
 

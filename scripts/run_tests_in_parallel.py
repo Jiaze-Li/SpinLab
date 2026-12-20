@@ -90,6 +90,14 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
     return [c for c in chunks if c]
 
 
+def _write_marker(directory: Path, kind: str) -> None:
+    try:
+        from cleanup_test_artifacts import write_artifact_marker
+        write_artifact_marker(directory, kind)
+    except Exception:
+        pass
+
+
 def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, float, Path]:
     """Run one chunk under the watchdog with its usual limits (SPINLAB_WATCHDOG_MAX_SEC, default
     900 s; SPINLAB_WATCHDOG_IDLE_SEC, default 240 s; both reach the chunk through the inherited
@@ -98,6 +106,7 @@ def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, fl
     A chunk the watchdog kills returns its non-zero code (124 idle, 125 max time), which main()
     makes the run's status, so a kill always fails the run and is never hidden."""
     tmp = Path(tempfile.mkdtemp(prefix=f"spinlab-tests-{k}-"))
+    _write_marker(tmp, "parallel-test-tmp")
     env = dict(os.environ, TMPDIR=str(tmp) + "/")
     regex = "^" + re.escape(MODULE) + r"\.(" + "|".join(re.escape(t) for t in types) + r")(/|\.|$)"
     log = logdir / f"chunk{k:02d}.log"
@@ -129,6 +138,7 @@ def main() -> int:
     expected = sum(per_type.values())
     chunks = make_chunks(per_type, workers * CHUNKS_PER_WORKER)
     logdir = Path(tempfile.mkdtemp(prefix="spinlab-test-logs-"))
+    _write_marker(logdir, "parallel-test-logs")
     print(f"[tests] {expected} tests in {len(per_type)} types, {len(chunks)} chunks on {workers} workers; logs in {logdir}", flush=True)
 
     results: dict[int, tuple[int, int, int, float, Path]] = {}
@@ -157,6 +167,8 @@ def main() -> int:
     print(f"[tests] {ran} of {expected} tests ran, {verdict}", flush=True)
     # Same wording as one `swift test` run, so existing summaries that grep for it keep working.
     print(f"{mark} Test run with {ran} tests in {len(chunks)} test processes {verdict}.", flush=True)
+    if status == 0 and os.environ.get("SPINLAB_KEEP_TEST_LOGS") != "1":
+        shutil.rmtree(logdir, ignore_errors=True)
     return status
 
 

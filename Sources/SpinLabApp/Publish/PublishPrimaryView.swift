@@ -374,11 +374,9 @@ struct PublishPrimaryView: View {
                 }
             }
 
-            Text(row.pageReadableVerified
-                ? "Page readable: verified."
-                : "Page readable: not verified.")
+            Text(row.pageReadableLabel)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(row.pageReadableStatus == "notReadable" ? Color.red : Color.secondary)
 
             if let synced = PublishResearchPresentation.displayTimestamp(row.syncedAt) {
                 infoRow(label: "Last synced", value: synced, id: nil)

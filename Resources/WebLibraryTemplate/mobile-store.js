@@ -376,6 +376,7 @@
   let lastInputAt = 0;
   let newVersionSeen = false;
   let checking = false;
+  let recheckRequested = false;
 
   function onRefresh(callback) {
     if (typeof callback === "function") refreshCallbacks.push(callback);
@@ -406,29 +407,37 @@
   }
 
   async function checkForUpdates() {
-    if (checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    if (document.visibilityState !== "visible" || navigator.onLine === false) return;
+    if (checking) {
+      // Do not silently drop a check requested while another check is in flight (e.g. visibilitychange + timer).
+      recheckRequested = true;
+      return;
+    }
     checking = true;
     try {
-      if (!newVersionSeen && OWN_VERSION) {
-        const live = await publishedVersion().catch(() => null);
-        newVersionSeen = Boolean(live && live !== OWN_VERSION);
-      }
-      if (newVersionSeen) {
-        if (!(await personIsBusy())) {
-          for (const callback of beforeReloadCallbacks) {
-            try { callback(); } catch { /* keeping the place is best effort */ }
+      do {
+        recheckRequested = false;
+        if (!newVersionSeen && OWN_VERSION) {
+          const live = await publishedVersion().catch(() => null);
+          newVersionSeen = Boolean(live && live !== OWN_VERSION);
+        }
+        if (newVersionSeen) {
+          if (!(await personIsBusy())) {
+            for (const callback of beforeReloadCallbacks) {
+              try { callback(); } catch { /* keeping the place is best effort */ }
+            }
+            location.reload();
+            return;
           }
-          location.reload();
-          return;
         }
-      }
-      for (const callback of refreshCallbacks) {
-        try {
-          await callback();
-        } catch {
-          // A page's own refresh failing never stops the next check.
+        for (const callback of refreshCallbacks) {
+          try {
+            await callback();
+          } catch {
+            // A page's own refresh failing never stops the next check.
+          }
         }
-      }
+      } while (recheckRequested && document.visibilityState === "visible" && navigator.onLine !== false);
     } finally {
       checking = false;
     }

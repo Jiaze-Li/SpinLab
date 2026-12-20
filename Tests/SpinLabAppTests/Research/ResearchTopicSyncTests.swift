@@ -390,8 +390,8 @@ struct ResearchTopicSyncTests {
             publisher: InboxAgentCommandLine.topicPublisher(library: s.f.root, service: service, environment: env)
         )
         #expect(pub.state == "pageVerified")
-        #expect(pub.syncState == .onlineDataMatches)
-        #expect(pub.pageReadable == "notVerified")
+        #expect(pub.syncState == .pageReadable)
+        #expect(pub.pageReadable == "readable")
     }
 
     @Test("Recovery 2 (app closed) & 3 (quit and reopened): topics save leaves syncPending, BackgroundPhoneIntake and reopen recover")
@@ -420,8 +420,8 @@ struct ResearchTopicSyncTests {
         let bgRecord = await BackgroundPhoneIntake.run(environment: bgEnv)
         #expect(bgRecord.state == "idle")
         let synced = try #require(try InboxAgentCommandLine.syncStore(s.environment()).record(for: topicID))
-        #expect(synced.syncState == .onlineDataMatches)
-        #expect(synced.pageReadableVerified == false)
+        #expect(synced.syncState == .pageReadable)
+        #expect(synced.pageReadableVerified == true)
     }
 
     @Test("Recovery 4 (interrupted after save) & 5 (offline and back) & 6 (same request replayed)")
@@ -446,7 +446,7 @@ struct ResearchTopicSyncTests {
         #expect(sub2.exitCode == 0)
         #expect(sub2.result.save?.state == "alreadyStored")
         #expect(sub2.result.state == "pageVerified")
-        #expect(sub2.result.syncState == .onlineDataMatches)
+        #expect(sub2.result.syncState == .pageReadable)
 
         let shown = try s.f.service().show(topicID: topicID)
         #expect(shown?.topic.updateIDs.count == 1)
@@ -574,7 +574,7 @@ struct ResearchTopicSyncTests {
             isolation: nil
         ))
         #expect(after.lastError == nil)
-        #expect(after.syncState == .onlineDataMatches)
+        #expect(after.syncState == .pageReadable)
         let waited = ResearchSubmitCommand.waitForAppSync(
             topicID: topicID,
             updateID: upd1,
@@ -802,7 +802,7 @@ struct ResearchTopicSyncTests {
         await task?.value
 
         let rec = try #require(try InboxAgentCommandLine.syncStore(s.environment()).record(for: topicID))
-        #expect(rec.syncState == .onlineDataMatches)
+        #expect(rec.syncState == .pageReadable)
         #expect(FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)/topic.json").path))
     }
 
@@ -854,7 +854,7 @@ struct ResearchTopicSyncTests {
         let failedRec = rec1.lastError != nil ? rec1 : rec2
         let okRec = rec1.lastError == nil ? rec1 : rec2
         #expect(failedRec.lastError?.contains("Injected failure") == true)
-        #expect(okRec.syncState == .onlineDataMatches)
+        #expect(okRec.syncState == .pageReadable)
     }
 
     // MARK: - Round 3 regression tests (points 1–2)
@@ -1116,13 +1116,15 @@ struct ResearchTopicSyncTests {
         store.syncResearchTopic(topicID: eligibleTopicID, libraryRoot: s.f.root)
         let syncStore = InboxAgentCommandLine.syncStore(s.environment())
         let synced = await MainActorPolling.wait(polls: 600, interval: .milliseconds(50)) {
-            (try? syncStore.record(for: eligibleTopicID)?.syncState) == .onlineDataMatches
+            let state = try? syncStore.record(for: eligibleTopicID)?.syncState
+            return state == .pageReadable || state == .onlineDataMatches
         }
         #expect(synced)
         #expect(FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(eligibleTopicID)/topic.json").path))
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(heldTopicID)").path))
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "data/samples.json").path))
         #expect(await counter.current() == 1)
+        #expect(store.hasPendingWholeLibraryAutoPublish == false)
     }
 
     @Test("Releasing a held-back update requires confirmation, keeps update.json immutable, and syncs under current authorization")
@@ -1275,46 +1277,6 @@ struct ResearchTopicSyncTests {
         #expect(try scopeStore.loadPendingRequest() == nil)
     }
 
-    @MainActor
-    @Test("Confirming a request for another Library refuses and authorizes nothing; revoke clears pending request")
-    func confirmWrongLibraryRefusesAndRevokeClearsPending() throws {
-        let s = try LocalSite(); defer { s.cleanup() }
-        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
-        let otherLibRequest = ResearchPublishScopeRequest(
-            libraryID: "lib-different-other",
-            remote: s.remote.path,
-            branch: "main",
-            site: s.siteURL,
-            audience: "Group A",
-            allTopics: true,
-            topicIDs: [],
-            requestedAt: "2026-12-20T07:00:00Z"
-        )
-        try scopeStore.savePendingRequest(otherLibRequest)
-
-        var env = AppEnvironment.live()
-        env.webLibraryPublisher = CountingWebLibraryPublisher(counter: WholeLibraryPublishCounter())
-        let state = SpinLabAppState(environment: env)
-        state.publish.validatePathsOnDisk = false
-        state.library.librarySettings.rootPath = s.f.root.path
-        state.library.librarySettings.webLibraryRepoPath = s.web.path
-        state.publish.researchPublishDirectory = s.publishDirectory
-        state.publish.refreshResearchStatus()
-
-        state.publish.confirmPendingScopeRequest(matching: otherLibRequest)
-        #expect(try scopeStore.load() == nil)
-        #expect(state.publish.researchActionIsError == true)
-        #expect(state.publish.researchActionMessage?.contains("different Library") == true)
-        #expect(try scopeStore.loadPendingRequest() == otherLibRequest)
-
-        // Revoking clears both active authorization and any waiting request.
-        try s.authorize()
-        #expect(try scopeStore.load() != nil)
-        state.publish.revokeResearchAuthorization()
-        #expect(try scopeStore.load() == nil)
-        #expect(try scopeStore.loadPendingRequest() == nil)
-    }
-
     @Test("Releasing with an empty list releases nothing, and an update saved after the sheet opened stays held")
     func releaseEmptyListAndPostOpenUpdateStayHeld() throws {
         let s = try LocalSite(); defer { s.cleanup() }
@@ -1405,6 +1367,28 @@ private actor WholeLibraryPublishCounter {
             waiters.append((target, continuation))
         }
     }
+    @Test("syncState separates onlineDataMatches from pageReadable while keeping pageVerified exitCode 0")
+    func syncStateSeparatesOnlineDataFromPageReadable() throws {
+        #expect(ResearchTopicPublisher.syncState(for: "pageVerified", pageReadable: "readable") == .pageReadable)
+        #expect(ResearchTopicPublisher.syncState(for: "pageVerified", pageReadable: "notReadable") == .onlineDataMatches)
+        #expect(ResearchTopicPublisher.syncState(for: "pageVerified", pageReadable: "notVerified") == .onlineDataMatches)
+        #expect(ResearchTopicPublisher.syncState(for: "pageVerified", pageReadable: nil) == .onlineDataMatches)
+        #expect(ResearchTopicPublisher.syncState(for: "pushed", pageReadable: "notVerified") == .pushed)
+        #expect(ResearchTopicPublisher.syncState(for: "savedLocally", pageReadable: "notVerified") == .syncPending)
+        #expect(ResearchTopicPublisher.syncState(for: "localOnly", pageReadable: "notVerified") == .savedHere)
+
+        let verifiedUnreadable = ResearchPublishResult(
+            state: "pageVerified", topicID: "t", updateID: "u",
+            syncState: .onlineDataMatches, pageReadable: "notReadable"
+        )
+        #expect(verifiedUnreadable.exitCode == 0)
+
+        let verifiedReadable = ResearchPublishResult(
+            state: "pageVerified", topicID: "t", updateID: "u",
+            syncState: .pageReadable, pageReadable: "readable"
+        )
+        #expect(verifiedReadable.exitCode == 0)
+    }
 }
 
 private final class CountingWebLibraryPublisher: WebLibraryPublishingCapability, @unchecked Sendable {
@@ -1424,4 +1408,47 @@ private final class CountingWebLibraryPublisher: WebLibraryPublishingCapability,
 
 private struct EmptyTokenProvider: PhoneAccessTokenProviding {
     func token() -> PhoneAccessToken? { nil }
+}
+
+@MainActor
+@Suite("Research topics: app state authorization & revoke", .serialized, .rulesGlobalState)
+struct ResearchTopicAppStateAuthTests {
+    @Test("Confirming a request for another Library refuses and authorizes nothing; revoke clears pending request")
+    func confirmWrongLibraryRefusesAndRevokeClearsPending() throws {
+        let s = try ResearchTopicSyncTests.LocalSite(); defer { s.cleanup() }
+        let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        let otherLibRequest = ResearchPublishScopeRequest(
+            libraryID: "lib-different-other",
+            remote: s.remote.path,
+            branch: "main",
+            site: s.siteURL,
+            audience: "Group A",
+            allTopics: true,
+            topicIDs: [],
+            requestedAt: "2026-12-20T07:00:00Z"
+        )
+        try scopeStore.savePendingRequest(otherLibRequest)
+
+        var env = AppEnvironment.live()
+        env.webLibraryPublisher = CountingWebLibraryPublisher(counter: WholeLibraryPublishCounter())
+        let state = SpinLabAppState(environment: env)
+        state.publish.validatePathsOnDisk = false
+        state.library.librarySettings.rootPath = s.f.root.path
+        state.library.librarySettings.webLibraryRepoPath = s.web.path
+        state.publish.researchPublishDirectory = s.publishDirectory
+        state.publish.refreshResearchStatus()
+
+        state.publish.confirmPendingScopeRequest(matching: otherLibRequest)
+        #expect(try scopeStore.load() == nil)
+        #expect(state.publish.researchActionIsError == true)
+        #expect(state.publish.researchActionMessage?.contains("different Library") == true)
+        #expect(try scopeStore.loadPendingRequest() == otherLibRequest)
+
+        // Revoking clears both active authorization and any waiting request.
+        try s.authorize()
+        #expect(try scopeStore.load() != nil)
+        state.publish.revokeResearchAuthorization()
+        #expect(try scopeStore.load() == nil)
+        #expect(try scopeStore.loadPendingRequest() == nil)
+    }
 }

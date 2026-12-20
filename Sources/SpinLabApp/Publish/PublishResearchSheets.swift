@@ -149,6 +149,11 @@ struct ReleaseHeldUpdatesSheet: View {
                             Text("Judgement: \(item.judgement)")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
+                            ForEach(item.claims) { claim in
+                                Text("• [\(claim.stateLabel)] \(claim.text)")
+                                    .font(.callout)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             Text("Figures: \(item.figureCount)")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)

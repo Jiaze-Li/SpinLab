@@ -68,6 +68,41 @@ replaces the local full run, and its result is not merge evidence.
   nice level, elapsed time and exit code.
 - **Explicit bypass**: set `SPINLAB_SKIP_MACHINE_GUARD=1` (e.g., CI or explicit override) to skip
   the lock and Game Mode wait while still printing start/end machine context.
+- **Post-run artifact cleanup**: after releasing `full-test-run.lock`, the guard runs
+  `scripts/cleanup_test_artifacts.py clean --marked-only --min-age-hours 24 --max-remove 20 --quiet-if-empty`
+  (bounded to 15 s, nonblocking, marked abandoned runs older than 24 h only, capped at 20 removals
+  per run; skip with `SPINLAB_SKIP_AUTO_CLEANUP=1`).
+
+### Reclaiming Abandoned Test Artifacts
+
+Use `scripts/cleanup_test_artifacts.py` to inspect and reclaim disposable SpinLab test artifacts
+without disturbing live runs, shared build caches, queue evidence, or unknown paths:
+
+- `python3 scripts/cleanup_test_artifacts.py status` — read-only inventory (counts and logical sizes).
+- `python3 scripts/cleanup_test_artifacts.py dry-run` — read-only plan showing what `clean` would remove.
+- `python3 scripts/cleanup_test_artifacts.py clean` — acquires a nonblocking lock, enforces a 24 h
+  grace period (default `--min-age-hours 24`), re-validates ownership, liveness, grace period, and
+  inode identity right before each delete, reports removed counts/bytes, skipped reasons, scan
+  errors, partial failures (non-zero exit), and remaining eligible items.
+
+Scope is strictly limited to:
+- `$TMPDIR/spinlab-test-logs-*` (`scripts/run_tests_in_parallel.py` logs; removed automatically on passing runs unless `SPINLAB_KEEP_TEST_LOGS=1`)
+- `$TMPDIR/spinlab-tests-*` (`scripts/run_tests_in_parallel.py` chunk `TMPDIR`s)
+- `$TMPDIR/spinlab-test-watchdog/run-*` (`scripts/swift_test_watchdog.py` diagnostics)
+- `~/Library/Caches/spinlab-gui-work/*` directories carrying `.spinlab-gui-work-root`
+
+Always preserved: active/locked items (live PID, live recorded process group `pgid` protecting
+orphaned children after parent exit, held `flock`, held machine lock, GUI lock, or
+active/unreadable GUI queue state), artifacts modified within the 24 h grace period (including any
+descendant file), incomplete/unreadable scans, ambiguous or unreadable lock files, corrupt/invalid
+markers, legacy entries containing any unknown/sentinel files, symlinks (top-level or nested),
+unmarked GUI work directories, arbitrary `spinlab-*` temp directories,
+`$TMPDIR/SpinLab*` uppercase test directories (no ownership marker or safe legacy proof),
+`~/Library/Application Support/com.spinlab.tests.<pid>` (owned by Swift `TestStorageLifecycle`,
+reported read-only; older dead-PID entries containing `locks/` or `library_settings.json.backup`
+are not yet in `TestStorageLifecycle`'s allowlist), `~/Library/Caches/spinlab-gui-queue`,
+coordination locks, and shared build caches. Reported `logical_bytes` reflect file sizes only and
+must not be used to infer reclaimed disk free space.
 
 ## Failure Classification Before Editing
 
@@ -245,6 +280,14 @@ No per-test registry, expiration dates, quotas or automatic deletion.
 
 ## Closeout Scope
 
+Deliver reads [the minimum check list](../../scripts/delivery_checks) from
+the committed diff since the merge base with origin/main before running
+missing checks and again at the gate. It includes full Swift for product
+changes and unknown inputs, and selects named suites for isolated test
+changes. Add any further checks required by behavior, indirect dependencies
+or the task. The list cannot infer every indirect use or verify external
+prerequisites and skipped browser scenarios.
+
 Choose the local closeout from what the change actually affects, before
 registering acceptance commands (diagnostic runs are not registered). A mixed
 change takes the strictest row. Stricter task or project acceptance still applies.
@@ -362,8 +405,11 @@ loggers resolve to a per-process `Application Support/com.spinlab.tests.<pid>` f
 - At start, a test process removes folders of dead processes that are older than 1 hour (24 hours
   for log-only folders, of which only the newest is kept). A folder is removed only if its name is
   exactly `com.spinlab.tests.<digits>`, it is a real directory owned by the current user, its
-  top-level entries are all known test artifacts, and its pid is not a running test process.
-  Anything else is left in place.
+  entries match known test artifacts, and its pid is absent. Any live process protects its folder.
+- Cleanup holds nonblocking exclusive locks through removal and checks file identity. It leaves
+  links, unknown children, ambiguous owners and busy files alone. A settings backup requires
+  its settings file and recognizable settings JSON. Library lease files must be empty or carry
+  the folder pid and a known holder. Removal never recursively sweeps a directory.
 
 ## Test efficiency
 

@@ -8,7 +8,15 @@ import Vision
 @MainActor
 @Suite("Publish page offline rendering", .serialized, .rulesGlobalState)
 struct PublishPageViewTests {
-    private static let pagesOutputDir = URL(fileURLWithPath: "/Users/jack/.claude/jobs/f5de1b2c/tmp/pr724/pages", isDirectory: true)
+    /// Optional directory for saving rendered PNGs when `SPINLAB_PUBLISH_PAGE_CAPTURES` is set.
+    private static var pagesOutputDir: URL? {
+        guard let raw = ProcessInfo.processInfo.environment["SPINLAB_PUBLISH_PAGE_CAPTURES"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        return URL(fileURLWithPath: raw, isDirectory: true)
+    }
 
     private struct RenderedInspection {
         let size: CGSize
@@ -31,8 +39,6 @@ struct PublishPageViewTests {
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         host.layoutSubtreeIfNeeded()
 
-        // Write PNG for offline visual inspection (not GUI acceptance).
-        try FileManager.default.createDirectory(at: Self.pagesOutputDir, withIntermediateDirectories: true)
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
             return RenderedInspection(size: host.fittingSize, recognizedText: "")
         }
@@ -40,7 +46,11 @@ struct PublishPageViewTests {
         guard let png = rep.representation(using: .png, properties: [:]) else {
             return RenderedInspection(size: host.fittingSize, recognizedText: "")
         }
-        try png.write(to: Self.pagesOutputDir.appending(path: "\(name).png"), options: .atomic)
+        // Write PNG only when explicitly requested via env var (offline visual inspection, not GUI acceptance).
+        if let outputDir = Self.pagesOutputDir {
+            try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+            try png.write(to: outputDir.appending(path: "\(name).png"), options: .atomic)
+        }
 
         // Read the actual rendered pixels via Vision OCR so assertions verify what is visibly drawn.
         let request = VNRecognizeTextRequest()
@@ -134,15 +144,16 @@ struct PublishPageViewTests {
         #expect(r2.contains("Dismiss request"))
         #expect(!r2.contains("Revoke authorization"))
 
-        // 3. Authorized and synced
+        // 3. Authorized and synced (page readable verified)
         let dir3 = baseDir.appending(path: "s3-synced", directoryHint: .isDirectory)
         try ResearchPublishScopeStore(directory: dir3).save(confirmedScope)
         try ResearchTopicSyncStore(directory: dir3).update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { rec in
             rec.latestUpdateID = updateID
             rec.syncedUpdateID = updateID
             rec.eligibleUpdateIDs = [updateID]
-            rec.syncState = .onlineDataMatches
-            rec.pageReadableVerified = false
+            rec.syncState = .pageReadable
+            rec.pageReadableVerified = true
+            rec.pageReadableStatus = "readable"
             rec.syncedAt = "2026-12-20T07:05:00Z"
             rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
         }
@@ -150,11 +161,51 @@ struct PublishPageViewTests {
         let r3 = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3), name: "03-authorized-synced")
         #expect(r3.contains("Authorized by you"))
         #expect(r3.contains("Revoke authorization"))
-        #expect(r3.contains("Online data matches"))
-        #expect(r3.contains("Page readable: not verified."))
+        #expect(r3.contains("Page readable: verified."))
         #expect(r3.contains("Open page"))
         #expect(!r3.contains("Review request..."))
         #expect(!r3.contains("Release..."))
+
+        // 3b. Online data matches, page not readable vs not verified are shown distinctly with reason
+        let dir3b = baseDir.appending(path: "s3b-not-readable", directoryHint: .isDirectory)
+        try ResearchPublishScopeStore(directory: dir3b).save(confirmedScope)
+        try ResearchTopicSyncStore(directory: dir3b).update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { rec in
+            rec.latestUpdateID = updateID
+            rec.syncedUpdateID = updateID
+            rec.eligibleUpdateIDs = [updateID]
+            rec.syncState = .onlineDataMatches
+            rec.pageReadableVerified = false
+            rec.pageReadableStatus = "notReadable"
+            rec.lastError = "Key figure image failed to load."
+            rec.syncedAt = "2026-12-20T07:06:00Z"
+            rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
+        }
+        let s3b = makeState(libraryRootPath: fixture.root.path, publishDir: dir3b)
+        let r3b = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3b), name: "03b-not-readable")
+        #expect(r3b.contains("Online data matches"))
+        #expect(r3b.contains("Page readable: not readable."))
+        #expect(r3b.contains("Key figure image failed to load."))
+        #expect(!r3b.contains("Page readable: not verified."))
+
+        let dir3c = baseDir.appending(path: "s3c-not-verified", directoryHint: .isDirectory)
+        try ResearchPublishScopeStore(directory: dir3c).save(confirmedScope)
+        try ResearchTopicSyncStore(directory: dir3c).update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { rec in
+            rec.latestUpdateID = updateID
+            rec.syncedUpdateID = updateID
+            rec.eligibleUpdateIDs = [updateID]
+            rec.syncState = .onlineDataMatches
+            rec.pageReadableVerified = false
+            rec.pageReadableStatus = "notVerified"
+            rec.lastError = "Browser check unavailable."
+            rec.syncedAt = "2026-12-20T07:07:00Z"
+            rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
+        }
+        let s3c = makeState(libraryRootPath: fixture.root.path, publishDir: dir3c)
+        let r3c = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3c), name: "03c-not-verified")
+        #expect(r3c.contains("Online data matches"))
+        #expect(r3c.contains("Page readable: not verified."))
+        #expect(r3c.contains("Browser check unavailable."))
+        #expect(!r3c.contains("Page readable: not readable."))
 
         // 4. Failed
         let dir4 = baseDir.appending(path: "s4-failed", directoryHint: .isDirectory)
@@ -228,6 +279,8 @@ struct PublishPageViewTests {
         #expect(releaseRender.contains("Release Held-Back Updates"))
         #expect(releaseRender.contains(fixture.week1().title))
         #expect(releaseRender.contains("Judgement:"))
+        #expect(releaseRender.contains("Supported"))
+        #expect(releaseRender.contains(fixture.week1().claims[0].text))
         #expect(releaseRender.contains("Figures:"))
         #expect(releaseRender.contains("Release and sync"))
     }

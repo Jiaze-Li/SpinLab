@@ -97,9 +97,9 @@ struct V566AHEOrdinaryHallCorrectionTests {
         let cleanSeries = WorkbenchPlotSeries(label: "S", x: H, y: yStepOnly, sourceRef: "/tmp/a.csv", sampleID: "s1")
         let contaminatedSeries = WorkbenchPlotSeries(label: "S", x: H, y: yWithBackground, sourceRef: "/tmp/a.csv", sampleID: "s1")
 
-        let (_, rAHEClean) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(cleanSeries)
+        let (_, rAHEClean) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(cleanSeries))
         let corrected = AHEBackgroundCorrectionUseCase().correctedSeries([contaminatedSeries])[0]
-        let (_, rAHECorrected) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(corrected)
+        let (_, rAHECorrected) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(corrected))
 
         #expect(abs(rAHECorrected - rAHEClean) < 0.5)
     }
@@ -117,7 +117,7 @@ struct V566AHEOrdinaryHallCorrectionTests {
         )
 
         let correctedSeries = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
-        let (_, rAHEUnstacked) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(correctedSeries[0])
+        let (_, rAHEUnstacked) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(correctedSeries[0]))
 
         let stackedPayloads = BuildAHEPlotPayloadUseCase().executePayloads(
             ingestion: ingestion, title: "T", minGapFraction: 0.15

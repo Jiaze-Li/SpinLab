@@ -11,8 +11,8 @@ import SpinLabCore
 /// - `pushed`: committed and pushed to the authorized remote; online data is not yet confirmed.
 /// - `onlineDataMatches`: the site serves this update's `update.json` matching its SHA-256 (what
 ///   `pageVerified` in `topics publish` / `topics submit` means today).
-/// - `pageReadable`: the published topic/update page and its figures are readable online; left
-///   unverified (`pageReadableVerified == false`) until #711.
+/// - `pageReadable`: the published topic/update page and its key figures are verified readable online
+///   (`pageReadableVerified == true`).
 enum ResearchSyncState: String, Codable, Equatable, Sendable {
     case savedHere
     case syncPending
@@ -28,8 +28,11 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var syncState: ResearchSyncState
     /// Structured reason when `syncState == .savedHere`, so callers do not match words in `lastError`.
     var holdReason: ResearchSyncHoldReason? = nil
-    /// Left `false` until #711 verifies that the rendered HTML page and figures are readable.
+    /// `true` once the rendered topic/update page and key figures are verified readable online (#711).
     var pageReadableVerified: Bool = false
+    /// Tri-state result from #725 (`"readable"`, `"notReadable"`, `"notVerified"`).
+    /// Optional so older `sync-state.json` records decode cleanly.
+    var pageReadableStatus: String? = nil
     var pendingUpdateID: String?
     var syncedUpdateID: String?
     /// Updates kept local (`localOnly: true` or saved without matching authorization) that must

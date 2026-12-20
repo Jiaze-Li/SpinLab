@@ -465,6 +465,17 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     rc, r, _ = w.spin("submit-week1-retry", "topics", "submit", "--draft", str(d1), "--sample", uids1, "--library", lib_url)
     check("the same command again: no second update, published and the page verified", r and r["save"]["state"] == "alreadyStored"
           and r["state"] == "pageVerified" and r["updateID"] == update1 and rc == 0, json.dumps(r)[:500])
+    pub1 = (r or {}).get("publish") or {}
+    check("week 1 first publish upgrades missing web pages alone without touching other files",
+          (pub1.get("pageUpgrade") or {}).get("state") == "upgraded"
+          and "public/topics.html" in (pub1.get("changedFiles") or [])
+          and "public/index.html" not in (pub1.get("changedFiles") or []), json.dumps(pub1.get("pageUpgrade")))
+    check("week 1 page readable verified online on both links; real phone stays notVerified",
+          r and r.get("pageReadable") == "readable" and r.get("syncState") == "pageReadable"
+          and (pub1.get("checkedWhere") or {}).get("realPhone") == "notVerified", json.dumps({
+              "pageReadable": r and r.get("pageReadable"), "syncState": r and r.get("syncState"),
+              "checkedWhere": pub1.get("checkedWhere"), "reason": r and r.get("reason")
+          }))
     link1 = r["updateLink"]
     topic_link = r["topicLink"]
     week1_files = {p: sha(w.site.get(p)) for p in published_files(w, topic_id, update1)}

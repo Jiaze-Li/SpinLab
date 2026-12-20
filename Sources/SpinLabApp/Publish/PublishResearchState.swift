@@ -1,12 +1,20 @@
 import Foundation
 import SpinLabCore
 
+/// One claim shown inside the release confirmation sheet so a person can judge the actual content.
+struct PublishHeldClaimItem: Equatable, Identifiable, Sendable {
+    let id: String
+    let text: String
+    let stateLabel: String
+}
+
 /// One held-back, local-only, or unrecorded update listed on the Publish page so a person can review and release it.
 struct PublishHeldUpdateItem: Equatable, Identifiable, Sendable {
     let id: String
     let title: String
     let summary: String
     let judgement: String
+    let claims: [PublishHeldClaimItem]
     let figureCount: Int
     let reason: String
 }
@@ -18,6 +26,8 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
     let title: String
     let syncState: ResearchSyncState
     let pageReadableVerified: Bool
+    /// Tri-state from #725: `"readable"`, `"notReadable"`, or `"notVerified"`.
+    let pageReadableStatus: String
     let statusReason: String?
     let lastAttemptAt: String?
     let syncedAt: String?
@@ -34,6 +44,10 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
         PublishResearchPresentation.stateLabel(for: syncState)
     }
 
+    var pageReadableLabel: String {
+        PublishResearchPresentation.pageReadableText(for: pageReadableStatus, verified: pageReadableVerified)
+    }
+
     var directLink: URL? {
         guard let raw = (updateLink ?? topicLink)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else { return nil }
@@ -45,7 +59,8 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
     }
 
     var isFailure: Bool {
-        (syncState == .syncPending || syncState == .pushed) && statusReason != nil && !statusReason!.isEmpty
+        if pageReadableStatus == "notReadable" { return true }
+        return (syncState == .syncPending || syncState == .pushed) && statusReason != nil && !statusReason!.isEmpty
     }
 }
 
@@ -131,6 +146,7 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                 let updateTitle = (update?.title.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled update"
                 let summary = update?.summary ?? "Saved update"
                 let judgement = PublishResearchPresentation.updateJudgement(for: update)
+                let claims = PublishResearchPresentation.claimItems(for: update)
                 let figureCount = update?.figures.count ?? 0
                 if update?.localOnly == true {
                     heldItems.append(PublishHeldUpdateItem(
@@ -138,6 +154,7 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                         title: updateTitle,
                         summary: summary,
                         judgement: judgement,
+                        claims: claims,
                         figureCount: figureCount,
                         reason: "Marked local only when saved."
                     ))
@@ -156,6 +173,7 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                         title: updateTitle,
                         summary: summary,
                         judgement: judgement,
+                        claims: claims,
                         figureCount: figureCount,
                         reason: reason
                     ))
@@ -166,6 +184,7 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                         title: updateTitle,
                         summary: summary,
                         judgement: judgement,
+                        claims: claims,
                         figureCount: figureCount,
                         reason: "Saved here without a recorded sync decision."
                     ))
@@ -187,11 +206,13 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                 effectiveReason = "Saved in this Library without any sync record. Review and release it here to sync."
             }
 
+            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record)
             rows.append(PublishResearchTopicRow(
                 id: topicSummary.id,
                 title: topicSummary.title,
                 syncState: effectiveState,
                 pageReadableVerified: record?.pageReadableVerified ?? false,
+                pageReadableStatus: resolvedReadableStatus,
                 statusReason: effectiveReason,
                 lastAttemptAt: record?.lastAttemptAt,
                 syncedAt: record?.syncedAt,
@@ -212,15 +233,18 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                     title: "Saved update",
                     summary: "Saved update",
                     judgement: "Not available",
+                    claims: [],
                     figureCount: 0,
                     reason: PublishResearchPresentation.holdReasonText(record.holdReason)
                 )
             }
+            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record)
             rows.append(PublishResearchTopicRow(
                 id: record.topicID,
                 title: record.topicID,
                 syncState: record.syncState,
                 pageReadableVerified: record.pageReadableVerified,
+                pageReadableStatus: resolvedReadableStatus,
                 statusReason: record.lastError,
                 lastAttemptAt: record.lastAttemptAt,
                 syncedAt: record.syncedAt,
@@ -278,6 +302,47 @@ enum PublishResearchPresentation {
         case .unauthorized: return "Saved without a confirmed authorization."
         case .decisionUnrecorded: return "Saved without a recorded sync decision."
         case nil: return "Kept on this Mac."
+        }
+    }
+
+    static func resolvedPageReadableStatus(for record: ResearchTopicSyncRecord?) -> String {
+        guard let record else { return "notVerified" }
+        if record.pageReadableVerified || record.syncState == .pageReadable {
+            return "readable"
+        }
+        if let status = record.pageReadableStatus, !status.isEmpty {
+            return status
+        }
+        return "notVerified"
+    }
+
+    static func pageReadableText(for status: String, verified: Bool) -> String {
+        if verified || status == "readable" {
+            return "Page readable: verified."
+        }
+        if status == "notReadable" {
+            return "Page readable: not readable."
+        }
+        return "Page readable: not verified."
+    }
+
+    static func claimStateLabel(for state: ResearchClaimState) -> String {
+        switch state {
+        case .supported: return "Supported"
+        case .uncertain: return "Uncertain"
+        case .conflicting: return "Conflicting"
+        case .withdrawn: return "Withdrawn"
+        }
+    }
+
+    static func claimItems(for update: ResearchUpdate?) -> [PublishHeldClaimItem] {
+        guard let update else { return [] }
+        return update.claims.map { claim in
+            PublishHeldClaimItem(
+                id: claim.id,
+                text: claim.text,
+                stateLabel: claimStateLabel(for: claim.state)
+            )
         }
     }
 

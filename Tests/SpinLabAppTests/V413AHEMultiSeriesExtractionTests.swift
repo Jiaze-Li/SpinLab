@@ -74,31 +74,35 @@ struct V413AHEMultiSeriesExtractionTests {
     // MARK: - Single-series extraction (baseline parity)
 
     @Test("extractSingleSeriesMetrics returns correct Hc and R_AHE for ideal step")
-    func singleSeriesIdealStep() {
+    func singleSeriesIdealStep() throws {
         let series = makeAHESeries(sampleKey: "SK-A", hMax: 1.0, amplitude: 0.5, yOffset: 10.0)
-        let (hc, rAHE) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series)
+        let (hc, rAHE) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series))
         // Hc should be near 0 for a step function centered at H=0
         #expect(hc < 0.1)
         // R_AHE should be near 0.5 (half the total jump)
         #expect(abs(rAHE - 0.5) < 0.15)
     }
 
-    @Test("extractSingleSeriesMetrics returns (0,0) for single-point series")
+    @Test("extractSingleSeriesMetrics distinguishes insufficient data from genuine zeros")
     func singlePoint() {
         let series = WorkbenchPlotSeries(label: "SK-A | ch1", x: [0.5], y: [1.0])
-        let (hc, rAHE) = ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series)
-        #expect(hc == 0.0)
-        #expect(rAHE == 0.0)
+        #expect(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series) == nil)
+        let flat = WorkbenchPlotSeries(label: "flat", x: [0, 1], y: [1, 1], sampleID: "flat")
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [flat])
+        #expect(result.metrics["flat"]?.hc == 0)
+        #expect(result.metrics["flat"]?.rAHE == 0)
     }
 
     // MARK: - Multi-series extraction
 
-    @Test("extractAHEMetricsPerSeries returns one metric per distinct sampleKey")
+    @Test("extractPartialMetricsPerSeries returns one metric per distinct sampleKey")
     func multiSeriesDistinctKeys() throws {
         let s1 = makeAHESeries(sampleKey: "SK-A", hMax: 1.0, amplitude: 0.5, yOffset: 5.0)
         let s2 = makeAHESeries(sampleKey: "SK-B", hMax: 1.0, amplitude: 1.0, yOffset: 8.0)
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [s1, s2]).get()
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [s1, s2])
+        let metrics = result.metrics
 
+        #expect(result.failedLabels.isEmpty)
         #expect(metrics.count == 2)
         #expect(metrics["SK-A"] != nil)
         #expect(metrics["SK-B"] != nil)
@@ -106,43 +110,39 @@ struct V413AHEMultiSeriesExtractionTests {
         #expect(metrics["SK-B"]!.rAHE > metrics["SK-A"]!.rAHE)
     }
 
-    @Test("extractAHEMetricsPerSeries deduplicates same sampleKey (multi-channel)")
+    @Test("extractPartialMetricsPerSeries deduplicates same sampleKey (multi-channel)")
     func multiSeriesSameKey() throws {
         let s1 = makeAHESeries(sampleKey: "SK-A", channel: "ch1")
         let s2 = makeAHESeries(sampleKey: "SK-A", channel: "ch2")
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [s1, s2]).get()
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [s1, s2])
+        let metrics = result.metrics
 
+        #expect(result.failedLabels.isEmpty)
         #expect(metrics.count == 1)
         #expect(metrics["SK-A"] != nil)
     }
 
-    // MARK: - Unparseable label → failure with label list
+    // MARK: - Unparseable label → collected failedLabels while preserving valid metrics
 
-    @Test("extractAHEMetricsPerSeries returns failure with unparseable label list")
+    @Test("extractPartialMetricsPerSeries collects unparseable label while keeping valid metric")
     func unparseableLabelReturnsFailure() {
         let good = makeAHESeries(sampleKey: "SK-A")
         // unparseable = nil sampleID + empty label (没有任何样品标识)
         let bad = WorkbenchPlotSeries(label: "", x: [0.0], y: [0.0])
-        let result = ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [good, bad])
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [good, bad])
 
-        if case .failure(let error) = result {
-            #expect(error == .unparseableLabels(["<empty>"]))
-        } else {
-            Issue.record("Expected .failure(.unparseableLabels), got .success")
-        }
+        #expect(result.metrics["SK-A"] != nil)
+        #expect(result.failedLabels == ["<empty>"])
     }
 
-    @Test("extractAHEMetricsPerSeries collects all unparseable labels")
+    @Test("extractPartialMetricsPerSeries collects all unparseable labels")
     func multipleUnparseableLabels() {
         let bad1 = WorkbenchPlotSeries(label: "", x: [0.0], y: [0.0])
         let bad2 = WorkbenchPlotSeries(label: "", x: [0.0], y: [0.0])
-        let result = ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: [bad1, bad2])
+        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [bad1, bad2])
 
-        if case .failure(let error) = result {
-            #expect(error == .unparseableLabels(["<empty>", "<empty>"]))
-        } else {
-            Issue.record("Expected .failure(.unparseableLabels), got .success")
-        }
+        #expect(result.metrics.isEmpty)
+        #expect(result.failedLabels == ["<empty>", "<empty>"])
     }
 
     // MARK: - Persist consistency guards (migrated to SaveActiveChartToLibraryUseCase)

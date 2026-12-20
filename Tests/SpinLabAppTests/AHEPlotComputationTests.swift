@@ -49,7 +49,7 @@ struct AHEPlotComputationTests {
                 selections: items, resolveStandardInput: nil
             )
             let corrected = AHEBackgroundCorrectionUseCase().correctedSeries(ingestion.series)
-            let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: corrected).get()
+            let metrics = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: corrected).metrics
             let verdicts = BuildAHEResultCandidatesUseCase().execute(
                 selections: items, correctedSeries: corrected, metrics: metrics, resolvedInputs: resolved
             )

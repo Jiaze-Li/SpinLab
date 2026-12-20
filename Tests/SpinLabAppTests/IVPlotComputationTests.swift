@@ -126,4 +126,52 @@ struct IVPlotComputationTests {
         #expect(tokens["厚度"] == "5nm")
         #expect(tokens["测试温度"] == "5K")
     }
+
+    @Test("IV and XY Rotation share identical titleTokens semantics across edge cases")
+    func titleTokensParityWithXYRotation() {
+        func makeHit(conditions: [String: String]) -> WorkflowMeasurementSearchHit {
+            WorkflowMeasurementSearchHit(
+                sidecarPath: "/tmp/a.csv.spinlab.json",
+                measurementFilePath: "/tmp/a.csv",
+                sourceFilePath: "/tmp/a.csv",
+                workflowID: "iv",
+                workflowDisplayName: "IV",
+                workflowCanonicalID: "iv",
+                batchID: "PN120",
+                sampleKey: "PN120|a|STO|001",
+                sampleSubstrate: "STO001",
+                conditions: conditions,
+                channels: [],
+                appliedAt: .distantPast
+            )
+        }
+
+        let baseHit = makeHit(conditions: [:])
+        let defaultSample = baseHit.sampleBatchAndSubstrate
+
+        let cases: [(conditions: [String: String], numericDisplay: [String: String], expected: [String: String])] = [
+            // Standard hit
+            (["temperature": "5K"], ["厚度": "5nm"], ["sample": defaultSample, "厚度": "5nm", "测试温度": "5K"]),
+            // Empty temperature omitted
+            (["temperature": ""], ["厚度": "5nm"], ["sample": defaultSample, "厚度": "5nm"]),
+            // Missing temperature omitted
+            ([:], ["厚度": "5nm"], ["sample": defaultSample, "厚度": "5nm"]),
+            // numericDisplay overrides sample
+            (["temperature": "5K"], ["sample": "override", "厚度": "5nm"], ["sample": "override", "厚度": "5nm", "测试温度": "5K"]),
+            // non-empty condition temperature overrides numericDisplay 测试温度
+            (["temperature": "10K"], ["测试温度": "300K"], ["sample": defaultSample, "测试温度": "10K"]),
+            // empty condition temperature preserves numericDisplay 测试温度
+            (["temperature": ""], ["测试温度": "300K"], ["sample": defaultSample, "测试温度": "300K"]),
+        ]
+
+        for entry in cases {
+            let hit = makeHit(conditions: entry.conditions)
+            let shared = WorkbenchTitleResolver.tokens(hit: hit, numericDisplay: entry.numericDisplay)
+            let iv = IVPlotComputation.titleTokens(hit: hit, numericDisplay: entry.numericDisplay)
+            let xy = XYRotationPlotComputation.titleTokens(hit: hit, numericDisplay: entry.numericDisplay)
+            #expect(shared == entry.expected)
+            #expect(iv == shared)
+            #expect(xy == shared)
+        }
+    }
 }

@@ -106,7 +106,7 @@ done
 
 PUBLISH_BUNDLE_DIR="${APP_BUNDLE_PATH}/Contents/Resources/Publish"
 mkdir -p "${PUBLISH_BUNDLE_DIR}/scripts/tests" "${PUBLISH_BUNDLE_DIR}/config"
-for script_name in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py check_web_library_changes.py publish_research_topics.py; do
+for script_name in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py check_web_library_changes.py publish_research_topics.py verify_research_page.mjs; do
   cp "${ROOT_DIR}/scripts/${script_name}" "${PUBLISH_BUNDLE_DIR}/scripts/${script_name}"
   chmod +x "${PUBLISH_BUNDLE_DIR}/scripts/${script_name}"
 done

@@ -137,8 +137,8 @@ struct WP4AHEClosedLoopTests {
         #expect(v2.result.defaultAxisMapping == v1.defaultAxisMapping && v2.result.warnings == v1.warnings)
 
         // Metrics through the unchanged science code.
-        let m2 = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: AHEBackgroundCorrectionUseCase().correctedSeries(v2.result.series)).get()
-        let m1 = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: AHEBackgroundCorrectionUseCase().correctedSeries(v1.series)).get()
+        let m2 = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: AHEBackgroundCorrectionUseCase().correctedSeries(v2.result.series)).metrics
+        let m1 = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: AHEBackgroundCorrectionUseCase().correctedSeries(v1.series)).metrics
         #expect(m2.count == m1.count)
         for (key, metric) in m1 {
             let other = try #require(m2[key])
@@ -187,7 +187,7 @@ struct WP4AHEClosedLoopTests {
         let selections = Self.selections(hit)
         let run = try IngestAHESelectionsUseCase().executeResolvingInputs(selections: selections, resolveStandardInput: Self.resolver(e))
         let corrected = AHEBackgroundCorrectionUseCase().correctedSeries(run.result.series)
-        let metrics = try ExtractAHEMetricsUseCase.extractAHEMetricsPerSeries(from: corrected).get()
+        let metrics = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: corrected).metrics
         let verdicts = BuildAHEResultCandidatesUseCase().execute(
             selections: selections, correctedSeries: corrected, metrics: metrics, resolvedInputs: run.resolvedInputs
         )
