@@ -1168,8 +1168,9 @@ struct ResearchTopicSyncTests {
         #expect(try Data(contentsOf: updateFile) == updateBytesBefore)
         let record = try #require(try syncStore.record(for: topicID))
         #expect(record.releasedUpdateIDSet.contains(updateID))
-        #expect(record.syncState == .onlineDataMatches)
-        #expect(record.pageReadableVerified == false)
+        #expect(record.syncState == .pageReadable)
+        #expect(record.pageReadableVerified == true)
+        #expect(record.pageReadableStatus == "readable")
     }
 
     @Test("An update saved without any sync record is visible in the Publish snapshot and can be released")
@@ -1206,7 +1207,9 @@ struct ResearchTopicSyncTests {
         #expect(res.state == "pageVerified")
         let after = PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory)
         let rowAfter = try #require(after.rows.first { $0.id == topicID })
-        #expect(rowAfter.syncState == .onlineDataMatches)
+        #expect(rowAfter.syncState == .pageReadable)
+        #expect(rowAfter.pageReadableVerified == true)
+        #expect(rowAfter.pageReadableStatus == "readable")
         #expect(rowAfter.heldUpdates.isEmpty)
     }
 
