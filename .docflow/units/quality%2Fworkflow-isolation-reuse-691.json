@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T03:32:40.019Z",
+  "updatedAt": "2026-12-20T03:32:37.562Z",
   "task": {
     "id": "quality/workflow-isolation-reuse-691",
     "branch": "quality/workflow-isolation-reuse-691",
@@ -36,7 +36,7 @@
       "title": "先建工作流隔离与复用机制：拦截页面状态依赖，体检列出重复逻辑",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/698",
       "merged": false,
-      "updatedAt": "2026-12-19T14:24:40Z"
+      "updatedAt": "2026-12-20T03:32:20Z"
     },
     "completed": null,
     "outcome": null
