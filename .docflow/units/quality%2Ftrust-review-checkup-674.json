@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T13:42:06.840Z",
+  "updatedAt": "2026-12-20T03:32:27.610Z",
   "task": {
     "id": "quality/trust-review-checkup-674",
     "branch": "quality/trust-review-checkup-674",
@@ -8,15 +8,26 @@
     "task": "Development branch: quality/trust-review-checkup-674",
     "started": "2026-12-19T21:41:50+08:00",
     "status": "In progress",
-    "current": "Include trust review in routine fixes and architecture checkups",
+    "current": "Keep Trust review in routine checkups and retire the completed pilot (#707)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T11:32:12+08:00",
+        "text": "Include trust review in routine fixes and architecture checkups"
+      }
+    ],
     "commits": [
       {
         "sha": "68fae788f27e3d645713b1db5b8901fe25ba2596",
         "branch": "quality/trust-review-checkup-674",
         "timestamp": "2026-12-19T21:41:50+08:00",
         "message": "Include trust review in routine fixes and architecture checkups"
+      },
+      {
+        "sha": "059e3cfacf2ff3e0e0ad51e8b0c3a686f44ae677",
+        "branch": "quality/trust-review-checkup-674",
+        "timestamp": "2026-12-20T11:32:12+08:00",
+        "message": "Keep Trust review in routine checkups and retire the completed pilot (#707)"
       }
     ],
     "pr": {
