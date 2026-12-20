@@ -476,10 +476,49 @@ try {
       await nav('Unread view', '/topics.html?show=unread', `!!document.querySelector('[data-mark-all]')`);
       await run(`setTimeout(() => document.querySelector('[data-mark-all]').click(), 0); true`);
       await until(async () => await run(`!!document.querySelector('[data-empty="unread"]')`), 'Nothing unread after marking all read');
+      const checkScrollClear = async (selector, label) => {
+        const pos = await run(`(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          const nav = document.querySelector('.site-nav');
+          if (!el || !nav) return null;
+          const r = el.getBoundingClientRect();
+          const n = nav.getBoundingClientRect();
+          return { y: window.scrollY, top: r.top, bottom: r.bottom, navTop: n.top, navBottom: n.bottom, vh: window.innerHeight };
+        })()`);
+        assert.ok(pos && pos.y > 0, `${label}: scrolled (${JSON.stringify(pos)})`);
+        if (sizeName === 'phone') {
+          assert.ok(pos.top >= 0 && pos.top < Math.min(pos.vh / 2, pos.navTop - 20), `${label}: clear of bottom nav on phone (${JSON.stringify(pos)})`);
+        } else {
+          assert.ok(pos.top >= pos.navBottom - 1 && pos.top < pos.vh / 2, `${label}: clear of top nav on desktop (${JSON.stringify(pos)})`);
+        }
+      };
       // C. Research is by question: News entry -> topic home with the fixed order.
       await nav('Research list', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2 && document.querySelector('.site-nav [aria-current="page"]').innerText === 'Research' && /Now/.test(document.body.innerText)`);
+      const listCards = await run(`[...document.querySelectorAll('.rs-cards > li')].map((li) => ({ href: li.querySelector('h3 a').getAttribute('href'), now: li.querySelector('.rs-label')?.parentElement?.innerText.replace(/^Now\\s+/, '').trim() || '', empty: !!li.querySelector('.rs-muted') }))`);
       await quality('research list');
       await shot('10b-research-list');
+      for (const card of listCards) {
+        await nav(`Compare card vs topic page (${card.href})`, `/${card.href.replace(/^\.\//, '')}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
+        const firstRef = await run(`document.querySelector('[data-section="judgement"] .rs-ref')?.innerText.split('\\n')[0].trim() || ''`);
+        if (card.now) assert.ok(firstRef && card.now.includes(firstRef.split(' ').slice(1).join(' ')), `card judgement matches topic page (${card.now} vs ${firstRef})`);
+        else assert.match(await text('[data-section="judgement"]'), /Nothing is established yet/);
+      }
+      if (existsSync(join(site, 'judgement_cases', 'topics.html'))) {
+        await nav('Judgement edge cases list', '/judgement_cases/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 3`);
+        const edgeCards = await run(`[...document.querySelectorAll('.rs-cards > li')].map((li) => ({ href: li.querySelector('h3 a').getAttribute('href'), text: li.innerText }))`);
+        for (const card of edgeCards) {
+          await nav(`Judgement edge topic (${card.href})`, `/judgement_cases/${card.href.replace(/^\.\//, '')}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
+          const topicJudgement = await text('[data-section="judgement"]');
+          if (/top_missing_first_known/.test(card.href)) {
+            assert.match(card.text, /Second known claim is established/, 'card uses first valid known claim when known[0] is missing');
+            assert.match(topicJudgement, /Second known claim is established/, 'topic page shows the same established claim');
+          } else {
+            assert.match(card.text, /No established judgement yet/, 'card says no established judgement when synthesis is absent or has no known claim');
+            assert.match(topicJudgement, /Nothing is established yet/, 'topic page agrees when synthesis is absent or has no known claim');
+          }
+        }
+      }
+      await nav('Research list again', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2`);
       await click('Open a topic', `.rs-cards h3 a[href*="topic=${A}"]`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
       assert.equal(await run(`!!document.querySelector('.rs-badge')`), true, 'AI draft is always visible');
       assert.equal(await run(`!!document.querySelector('[data-section="counter"]') && document.querySelector('[data-section="counter"]').innerText.length > 20`), true, 'counter-evidence has its own section');
@@ -488,6 +527,7 @@ try {
       // The corrected judgement keeps its old text and figures at its own update, marked and linked to the correction.
       await nav('The corrected update keeps its old text and figures', `/topics.html?topic=${A}&update=upd_a1_first_ten`, `/PN7 does not follow the 0° reference/.test(document.body.innerText) && !!document.querySelector('.rs-revised a[href*="update="]') && document.querySelectorAll('#rs-figures img').length >= 1`);
       await click('Follow the correction link', '.rs-revised a', `/update=/.test(location.search) && /claim-/.test(location.hash)`);
+      await checkScrollClear(await run(`location.hash`), 'correction claim hash');
       assert.match(await text('#sm-h ~ p'), /not on this site/, 'a Sample the site does not publish says so');
       // D. Comparison: same substrate only, conditions stated, a missing figure stated, stacked on a phone and side by side on a computer.
       await nav('Two Samples on the same substrate', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=sample`, `document.querySelector('[data-align]') !== null && document.querySelectorAll('.rs-compare .rs-panel').length === 2`);
@@ -497,7 +537,7 @@ try {
       assert.equal(await run(`document.querySelector('.rs-align').dataset.align`), 'same');
       const geometry = await run(`(() => { const [a, b] = [...document.querySelectorAll('.rs-compare .rs-panel')].map((p) => p.getBoundingClientRect()); return { stacked: b.top >= a.bottom - 1, sideBySide: b.left >= a.right - 1 && Math.abs(b.top - a.top) < 4 }; })()`);
       if (sizeName === 'phone') assert.ok(geometry.stacked && !geometry.sideBySide, 'comparison stacked on a phone'); else assert.ok(geometry.sideBySide, 'comparison side by side on a computer');
-      assert.equal(await run(`(() => { const r = document.querySelector('#rs-viewer').getBoundingClientRect(); return window.scrollY > 0 && r.top >= -2 && r.top < window.innerHeight / 2; })()`), true, 'a saved comparison link opens at the figures');
+      await checkScrollClear('#rs-viewer', 'saved comparison link (#rs-viewer)');
       await shot('10d-compare-opened');
       await shotOf('10d-compare', '#rs-viewer');
       await nav('Compare with a Sample that has no comparable figure', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn11&t=30&h=3&d=30deg&v=processed&cmp=sample&cv=smp_pn18`, `/missingReference|No reference|No figure/i.test(document.querySelector('.rs-nofig')?.innerText || '')`);
@@ -517,14 +557,17 @@ try {
       await nav('A Sample that is not published says so', '/topics.html?sample=PN9-a', `document.querySelector('[data-sample-state="unpublished"]') !== null`);
       await shot('10f-unpublished');
       // F. Old links keep working.
-      for (const [what, url, expect] of [
-        ['old topic link', `/topics.html?topic=${B}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`],
-        ['old update link', `/topics.html?topic=${A}&update=upd_a2_next_ten#claim-c3`, `document.getElementById('topics-root').dataset.state === 'ready' && /PN7 is not an outlier/.test(document.body.innerText)`],
-        ['old figure link', `/topics.html?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn01&t=30&d=30deg&h=3&v=processed#figures`, `document.querySelectorAll('#rs-viewer img').length === 1`],
-        ['old Sample link', '/topics.html?sample=PN3-a', `document.querySelectorAll('[data-section="topics"] .rs-card').length === 2`],
-        ['old Library Sample link', '/?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a'`],
-        ['old bookmark of the Library home (index.html)', '/index.html', `!!document.querySelector('#sample-list') && !!document.querySelector('.site-nav')`],
-      ]) await nav(what, url, expect);
+      for (const [what, url, expect, hashTarget] of [
+        ['old topic link', `/topics.html?topic=${B}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`, null],
+        ['old update link', `/topics.html?topic=${A}&update=upd_a2_next_ten#claim-c3`, `document.getElementById('topics-root').dataset.state === 'ready' && /PN7 is not an outlier/.test(document.body.innerText)`, '#claim-c3'],
+        ['old figure link', `/topics.html?topic=${A}&update=upd_a1_first_ten&k=loopOverlay&s=smp_pn01&t=30&d=30deg&h=3&v=processed#figures`, `document.querySelectorAll('#rs-viewer img').length === 1`, '#figures'],
+        ['old Sample link', '/topics.html?sample=PN3-a', `document.querySelectorAll('[data-section="topics"] .rs-card').length === 2`, null],
+        ['old Library Sample link', '/?sample=PN3-a', `document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN3-a'`, null],
+        ['old bookmark of the Library home (index.html)', '/index.html', `!!document.querySelector('#sample-list') && !!document.querySelector('.site-nav')`, null],
+      ]) {
+        await nav(what, url, expect);
+        if (hashTarget) await checkScrollClear(hashTarget, what);
+      }
       // G. Refresh keeps the place.
       await nav('Topic page for scrolling', `/topics.html?topic=${A}`, `true`);
       await run(`window.scrollTo(0, 900)`);

@@ -62,6 +62,48 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         shutil.copy(out / name, partial / name)
     shutil.copytree(out / "research", partial / "research", ignore=shutil.ignore_patterns("*.png"))
     (partial / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_R2 / "update.json").write_text("{broken", encoding="utf-8")
+    # Synthetic topics for judgement parity: broken first known ref, missing synthesis, and uncertain/conflict only.
+    judgement_cases = out / "judgement_cases"
+    judgement_cases.mkdir()
+    for name in NEW_FILES + ["styles.css"]:
+        shutil.copy(out / name, judgement_cases / name)
+    jc_research = judgement_cases / "research"
+    jc_research.mkdir()
+    case_specs = [
+        ("top_missing_first_known", "Missing first known ref", "Does a valid second known claim still show?",
+         [{"id": "c2", "state": "supported", "change": "new", "text": "Second known claim is established.",
+           "scope": "30 K", "limits": [], "evidence": [], "counterEvidence": []}],
+         {"known": [{"updateID": "upd_1", "claimID": "missing_c"}, {"updateID": "upd_1", "claimID": "c2"}],
+          "uncertain": [], "conflicts": [], "next": []}),
+        ("top_no_synthesis", "No synthesis in newest update", "What happens when synthesis is omitted?", [], None),
+        ("top_uncertain_only", "Uncertain and conflicting only", "What happens when nothing is known?",
+         [{"id": "u1", "state": "uncertain", "change": "new", "text": "Only uncertain point.",
+           "scope": "", "limits": [], "evidence": [], "counterEvidence": []}],
+         {"known": [], "uncertain": [{"updateID": "upd_1", "claimID": "u1"}],
+          "conflicts": [{"text": "Two runs disagree.", "claims": []}], "next": []}),
+    ]
+    jc_index = {"schema": "spinlab.research-index/v1", "generatedAt": "2026-12-16T09:00:00Z", "topics": []}
+    for tid, title, question, claims, syn in case_specs:
+        tdir = jc_research / tid
+        udir = tdir / "updates" / "upd_1"
+        udir.mkdir(parents=True)
+        update = {"schema": "spinlab.research-update/v1", "id": "upd_1", "topicID": tid,
+                  "createdAt": "2026-12-16T08:00:00Z", "kind": "newMeasurement", "title": title,
+                  "summary": title, "author": {"kind": "agent", "name": "test"}, "appVersion": "7.24.0",
+                  "claims": claims, "evidence": [], "figures": [], "coverage": [], "samples": [],
+                  "inputs": {"selected": 0, "analyzed": 0, "excluded": 0, "failed": 0, "items": []}}
+        if syn is not None:
+            update["synthesis"] = syn
+        (udir / "update.json").write_text(json.dumps(update, indent=1), encoding="utf-8")
+        (tdir / "topic.json").write_text(json.dumps({
+            "schema": "spinlab.research-topic/v1", "id": tid, "title": title,
+            "question": question, "createdAt": "2026-12-16T08:00:00Z", "updateIDs": ["upd_1"],
+        }, indent=1), encoding="utf-8")
+        (tdir / "status.json").write_text(json.dumps({
+            "schema": "spinlab.research-status/v1", "checkedAt": "2026-12-16T08:00:00Z", "datasets": {},
+        }, indent=1), encoding="utf-8")
+        jc_index["topics"].append({"id": tid, "title": title, "question": question, "updates": ["upd_1"]})
+    (jc_research / "index.json").write_text(json.dumps(jc_index, indent=1), encoding="utf-8")
     return out
 
 

@@ -1,6 +1,10 @@
 /* Research topic pages. Colours, radius and type come from styles.css; nothing here sets a new font or a size under 12px. */
 .rs-body { padding: 0; }
 .rs-body.rs-noscroll, body.rs-noscroll { overflow: hidden; }
+.rs-page [id] { scroll-margin-top: 12px; scroll-margin-bottom: 72px; }
+@media (min-width: 900px) {
+  .rs-page [id] { scroll-margin-top: 56px; scroll-margin-bottom: 16px; }
+}
 .rs-page { max-width: 1120px; margin: 0 auto; padding: 14px 14px 56px; }
 .rs-page h1 { font-size: 22px; line-height: 1.25; margin: 6px 0 6px; }
 .rs-page h2 { font-size: 17px; margin: 28px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }

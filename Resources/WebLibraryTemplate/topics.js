@@ -33,11 +33,10 @@
     root.innerHTML = `${head}<p class="rs-lede">One page per physical question, with the judgement as it stands now.</p>
       <ul class="rs-cards">${topics.map((t, i) => {
         const l = loaded[i];
-        const latest = l.updates ? [...l.updates].reverse().find((u) => u.data) : null;
-        const known = latest?.data?.synthesis?.known?.[0];
-        const found = known ? R.findClaim({ updates: l.updates }, known) : {};
+        const { latest, known } = currentJudgement(l);
+        const lead = known[0]?.claim;
         return `<li class="rs-card"><h3><a href="${esc(R.href({ topic: t.id }))}">${esc(t.title)}</a></h3><p>${esc(t.question)}</p>
-          ${found.claim ? `<p><span class="rs-label">Now</span> ${chip(found.claim.state, R.STATE[found.claim.state] || found.claim.state)} ${esc(found.claim.text)}</p>` : latest ? `<p class="rs-muted">No established judgement yet.</p>` : l.problem ? alertBox(l.problem) : ""}
+          ${lead ? `<p><span class="rs-label">Now</span> ${chip(lead.state, R.STATE[lead.state] || lead.state)} ${esc(lead.text)}</p>` : latest ? `<p class="rs-muted">No established judgement yet.</p>` : l.problem ? alertBox(l.problem) : ""}
           <div class="rs-card-meta">${(t.updates || []).length} update${(t.updates || []).length === 1 ? "" : "s"}${latest ? ` · last ${esc(R.date(latest.data.createdAt))}` : ""}</div></li>`;
       }).join("")}</ul>`;
     state("ready");
@@ -45,6 +44,16 @@
 
   // ---- shared pieces ------------------------------------------------------------------------------
   const topicContext = (loaded) => ({ topicId: loaded.topic.id, updates: loaded.updates, status: loaded.status });
+
+  // One rule for "Current judgement" on both the Research list and the topic page.
+  function currentJudgement(loaded) {
+    const readable = (loaded.updates || []).filter((u) => u.data);
+    const latest = readable[readable.length - 1] || null;
+    if (!latest) return { readable, latest: null, syn: {}, known: [] };
+    const syn = latest.data.synthesis || {};
+    const known = (syn.known || []).map((r) => ({ ref: r, ...R.findClaim({ updates: loaded.updates }, r) })).filter((f) => f.claim);
+    return { readable, latest, syn, known };
+  }
 
   function statusNotice(loaded) {
     if (loaded.status.status === "error") return alertBox(`Dataset status could not be checked. ${loaded.status.message}`);
@@ -82,8 +91,7 @@
       return state("error");
     }
     const ctx = topicContext(loaded);
-    const readable = loaded.updates.filter((u) => u.data);
-    const latest = readable[readable.length - 1];
+    const { readable, latest, syn, known } = currentJudgement(loaded);
     setTitle(loaded.topic.title);
     const title = header(loaded.topic.title, [["Research", RESEARCH_HREF]],
       `<p class="rs-question">${esc(loaded.topic.question)}</p>`);
@@ -93,7 +101,6 @@
     }
     const stale = latest !== loaded.updates[loaded.updates.length - 1];
     const flagged = changedCount(ctx, latest);
-    const syn = latest.data.synthesis || {};
     const changes = CHANGE_HEADS.map(([change, name]) => {
       const claims = (latest.data.claims || []).filter((c) => (c.change || "new") === change);
       return claims.length ? `<h3>${name}</h3>${claims.map((c) => R.renderClaim(ctx, latest, c)).join("")}` : "";
@@ -101,7 +108,6 @@
     const withFigures = readable.some((u) => (u.data.figures || []).length || (u.data.coverage || []).length);
     // The claims the synthesis names, wherever they come from (an older update's claim stays what it was).
     const found = (refs) => (refs || []).map((r) => ({ ref: r, ...R.findClaim(ctx, r) })).filter((f) => f.claim);
-    const known = found(syn.known);
     const uncertain = found(syn.uncertain);
     // Key evidence: the first evidence items of each established claim (the rest sit behind its own page).
     const keyEvidence = known.map((f) => R.evidenceBlock(ctx, f.update, (f.claim.evidence || []).slice(0, 3), `${f.claim.text.length > 70 ? `${f.claim.text.slice(0, 67)}…` : f.claim.text} — key evidence`, true)).join("");
