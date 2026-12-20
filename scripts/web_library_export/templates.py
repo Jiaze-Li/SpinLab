@@ -33,6 +33,8 @@ WEB_TEMPLATE_FILES = [
     "topics-figures.js",
     "topics.js",
     "research-link.js",
+    "topics-news.js",
+    "site-nav.js",
     "_headers",
 ]
 

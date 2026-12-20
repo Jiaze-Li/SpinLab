@@ -23,7 +23,7 @@ import validate_web_library as validator  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 from test_web_library_publish_guards import _export, _make_library  # noqa: E402
 
-NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js"]
+NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
 
 
 @pytest.fixture(scope="module")
@@ -40,6 +40,12 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
     work = tmp_path_factory.mktemp("research_site")
     library = work / "lib"
     _make_library(library)
+    # The shared helper writes Samples without a displayName; the page shows that name, so give each one (synthetic).
+    index_path = library / "index" / "library_index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    for entry in index["samples"]:
+        entry["displayName"] = entry["id"]
+    index_path.write_text(json.dumps(index), encoding="utf-8")
     out = work / "public"
     _export(library, out)
     fixture.build(out)
@@ -56,6 +62,48 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         shutil.copy(out / name, partial / name)
     shutil.copytree(out / "research", partial / "research", ignore=shutil.ignore_patterns("*.png"))
     (partial / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_R2 / "update.json").write_text("{broken", encoding="utf-8")
+    # Synthetic topics for judgement parity: broken first known ref, missing synthesis, and uncertain/conflict only.
+    judgement_cases = out / "judgement_cases"
+    judgement_cases.mkdir()
+    for name in NEW_FILES + ["styles.css"]:
+        shutil.copy(out / name, judgement_cases / name)
+    jc_research = judgement_cases / "research"
+    jc_research.mkdir()
+    case_specs = [
+        ("top_missing_first_known", "Missing first known ref", "Does a valid second known claim still show?",
+         [{"id": "c2", "state": "supported", "change": "new", "text": "Second known claim is established.",
+           "scope": "30 K", "limits": [], "evidence": [], "counterEvidence": []}],
+         {"known": [{"updateID": "upd_1", "claimID": "missing_c"}, {"updateID": "upd_1", "claimID": "c2"}],
+          "uncertain": [], "conflicts": [], "next": []}),
+        ("top_no_synthesis", "No synthesis in newest update", "What happens when synthesis is omitted?", [], None),
+        ("top_uncertain_only", "Uncertain and conflicting only", "What happens when nothing is known?",
+         [{"id": "u1", "state": "uncertain", "change": "new", "text": "Only uncertain point.",
+           "scope": "", "limits": [], "evidence": [], "counterEvidence": []}],
+         {"known": [], "uncertain": [{"updateID": "upd_1", "claimID": "u1"}],
+          "conflicts": [{"text": "Two runs disagree.", "claims": []}], "next": []}),
+    ]
+    jc_index = {"schema": "spinlab.research-index/v1", "generatedAt": "2026-12-16T09:00:00Z", "topics": []}
+    for tid, title, question, claims, syn in case_specs:
+        tdir = jc_research / tid
+        udir = tdir / "updates" / "upd_1"
+        udir.mkdir(parents=True)
+        update = {"schema": "spinlab.research-update/v1", "id": "upd_1", "topicID": tid,
+                  "createdAt": "2026-12-16T08:00:00Z", "kind": "newMeasurement", "title": title,
+                  "summary": title, "author": {"kind": "agent", "name": "test"}, "appVersion": "7.24.0",
+                  "claims": claims, "evidence": [], "figures": [], "coverage": [], "samples": [],
+                  "inputs": {"selected": 0, "analyzed": 0, "excluded": 0, "failed": 0, "items": []}}
+        if syn is not None:
+            update["synthesis"] = syn
+        (udir / "update.json").write_text(json.dumps(update, indent=1), encoding="utf-8")
+        (tdir / "topic.json").write_text(json.dumps({
+            "schema": "spinlab.research-topic/v1", "id": tid, "title": title,
+            "question": question, "createdAt": "2026-12-16T08:00:00Z", "updateIDs": ["upd_1"],
+        }, indent=1), encoding="utf-8")
+        (tdir / "status.json").write_text(json.dumps({
+            "schema": "spinlab.research-status/v1", "checkedAt": "2026-12-16T08:00:00Z", "datasets": {},
+        }, indent=1), encoding="utf-8")
+        jc_index["topics"].append({"id": tid, "title": title, "question": question, "updates": ["upd_1"]})
+    (jc_research / "index.json").write_text(json.dumps(jc_index, indent=1), encoding="utf-8")
     return out
 
 
@@ -124,8 +172,10 @@ def test_page_check_rejects_a_stuck_topics_page() -> None:
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
 def test_research_pages_in_real_chrome_at_phone_and_computer_size(site: Path, tmp_path: Path) -> None:
     captures = Path(os.environ.get("SPINLAB_RESEARCH_CAPTURES", tmp_path / "captures"))
-    result = subprocess.run(["node", str(SCRIPTS / "tests" / "research_topics_browser.mjs"), str(site), str(captures)],
-                            capture_output=True, text=True, timeout=300)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "RESEARCH_TOPICS_PASS phone: ok, desktop: ok" in result.stdout
+    # One browser per screen size: a page that is still navigating when the next size starts made the run flaky.
+    for size in ("phone", "desktop"):
+        result = subprocess.run(["node", str(SCRIPTS / "tests" / "research_topics_browser.mjs"), str(site), str(captures)],
+                                capture_output=True, text=True, timeout=400, env={**os.environ, "RESEARCH_SIZE": size})
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert f"RESEARCH_TOPICS_PASS {size}: ok" in result.stdout
     assert json.loads((site / "research" / "index.json").read_text(encoding="utf-8"))["topics"]

@@ -181,7 +181,7 @@ def main() -> int:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            url = f"http://127.0.0.1:{server.server_address[1]}/{CHECK_PAGE}"
+            url = f"http://127.0.0.1:{server.server_address[1]}/{CHECK_PAGE}?view=library"
             dom = dump_dom(chrome, url, Path(tmp) / "profile")
             topics_dom = dump_dom(chrome, f"http://127.0.0.1:{server.server_address[1]}/topics.html", Path(tmp) / "profile-topics")
         finally:

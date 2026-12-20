@@ -72,6 +72,8 @@ for required_script in \
   "WebLibraryTemplate/topics-figures.js" \
   "WebLibraryTemplate/topics.js" \
   "WebLibraryTemplate/research-link.js" \
+  "WebLibraryTemplate/topics-news.js" \
+  "WebLibraryTemplate/site-nav.js" \
   "WebLibraryTemplate/_headers"
 do
   if [[ ! -f "$publish_dir/$required_script" ]]; then
