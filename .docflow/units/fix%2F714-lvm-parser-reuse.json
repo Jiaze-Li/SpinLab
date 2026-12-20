@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20T07:11:08.777Z",
+  "task": {
+    "id": "fix/714-lvm-parser-reuse",
+    "branch": "fix/714-lvm-parser-reuse",
+    "title": "fix/714-lvm-parser-reuse",
+    "task": "Development branch: fix/714-lvm-parser-reuse",
+    "started": "2026-12-20T15:10:53+08:00",
+    "status": "In progress",
+    "current": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "5d2fbc1ff2b0c86c53eb4ac4165793c767507557",
+        "branch": "fix/714-lvm-parser-reuse",
+        "timestamp": "2026-12-20T15:10:53+08:00",
+        "message": "Plan: deduplicate shared LVM parser helpers across 3omega, XY Rotation and IV (#714)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
