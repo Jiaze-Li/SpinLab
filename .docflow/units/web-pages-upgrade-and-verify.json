@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T07:36:17.088Z",
+  "updatedAt": "2026-12-20T08:24:30.715Z",
   "task": {
     "id": "web-pages-upgrade-and-verify",
     "branch": "web-pages-upgrade-and-verify",
@@ -8,15 +8,26 @@
     "task": "Development branch: web-pages-upgrade-and-verify",
     "started": "2026-12-20T15:35:46+08:00",
     "status": "In progress",
-    "current": "Plan: bring the web pages a topic needs and check that they can be read online (#711)",
+    "current": "Upgrade missing research web pages alone and verify rendered readability online",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-20T15:59:56+08:00",
+        "text": "Plan: bring the web pages a topic needs and check that they can be read online (#711)"
+      }
+    ],
     "commits": [
       {
         "sha": "f19a38beca4f804600d98e8db46ae32877e9e763",
         "branch": "web-pages-upgrade-and-verify",
         "timestamp": "2026-12-20T15:35:46+08:00",
         "message": "Plan: bring the web pages a topic needs and check that they can be read online (#711)"
+      },
+      {
+        "sha": "ab438dd446c57afa0857c0bf7a2c11bf3759a416",
+        "branch": "web-pages-upgrade-and-verify",
+        "timestamp": "2026-12-20T15:59:56+08:00",
+        "message": "Upgrade missing research web pages alone and verify rendered readability online"
       }
     ],
     "pr": {
