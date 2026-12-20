@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T12:16:06.074Z",
+  "updatedAt": "2026-12-20T12:16:23.572Z",
   "task": {
     "id": "publish-page-person-confirms",
     "branch": "publish-page-person-confirms",
@@ -86,7 +86,7 @@
       "title": "One Publish page for Library and Research, where only a person gives the authorization",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/724",
       "merged": false,
-      "updatedAt": "2026-12-20T11:49:57Z"
+      "updatedAt": "2026-12-20T12:15:50Z"
     },
     "completed": null,
     "outcome": null
