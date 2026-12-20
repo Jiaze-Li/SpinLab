@@ -196,7 +196,7 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     var figures: [ResearchFigure]
     var coverage: [ResearchCoverage]
     /// Optional Contract v1 field (#716): `true` when saved with `localOnly` or without a matching
-    /// publish authorization; `false` when saved eligible for sync. `nil` in updates saved before #716.
+    /// publish authorization; omitted (`nil`) when eligible for sync (and in updates saved before #716).
     var localOnly: Bool? = nil
 }
 

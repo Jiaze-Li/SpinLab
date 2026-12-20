@@ -270,6 +270,12 @@ final class PublishFeatureStore {
         ) != nil
     }
 
+    struct ResearchSyncSaveOutcome: Sendable {
+        let record: ResearchTopicSyncRecord?
+        let syncState: ResearchSyncState
+        let syncNote: String?
+    }
+
     /// Called synchronously right after `ResearchTopicSaveQueue` saves an update inside the open app,
     /// before the response file is written, so `sync-state.json` is up to date when the caller wakes.
     nonisolated static func recordResearchSaveForSync(
@@ -279,22 +285,36 @@ final class PublishFeatureStore {
         webRepoPath: String?,
         isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
         directory: URL? = nil
-    ) -> ResearchTopicSyncRecord? {
+    ) -> ResearchSyncSaveOutcome {
         let dir = directory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
         let scopeStore = ResearchPublishScopeStore(directory: dir)
         let syncStore = ResearchTopicSyncStore(directory: dir)
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
         let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
         let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        return try? ResearchTopicSyncCoordinator.afterSave(
-            saveResult: result,
-            draft: draft,
-            service: service,
-            scopeStore: scopeStore,
-            syncStore: syncStore,
-            webRepo: webRepo,
-            isolation: isolation
-        )
+        do {
+            guard let record = try ResearchTopicSyncCoordinator.afterSave(
+                saveResult: result,
+                draft: draft,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                webRepo: webRepo,
+                isolation: isolation
+            ) else {
+                return ResearchSyncSaveOutcome(record: nil, syncState: .savedHere, syncNote: nil)
+            }
+            let note = record.syncState == .savedHere ? record.lastError : nil
+            return ResearchSyncSaveOutcome(record: record, syncState: record.syncState, syncNote: note)
+        } catch {
+            let knownPaths: [String] = ([libraryRoot.path, webRepo?.path, dir.path] as [String?]).compactMap { $0 }
+            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
+            return ResearchSyncSaveOutcome(
+                record: nil,
+                syncState: .savedHere,
+                syncNote: "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine."
+            )
+        }
     }
 
     /// Starts syncing one research topic in the background without touching whole-Library export.

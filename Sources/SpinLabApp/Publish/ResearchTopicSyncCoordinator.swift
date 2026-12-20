@@ -199,7 +199,9 @@ enum ResearchTopicSyncCoordinator {
         do {
             existing = try syncStore.record(for: topicID)
         } catch {
-            let reason = "The sync state record cannot be read (\(error.localizedDescription)). Nothing left this machine. \(releaseNote)"
+            let knownPaths: [String] = ([service.rootURL.path, publisher.webRepo?.path, syncStore.directory.path, scopeStore.workDirectory.path] as [String?]).compactMap { $0 }
+            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: knownPaths)
+            let reason = "The sync state record cannot be read (\(redacted)). Nothing left this machine. \(releaseNote)"
             return .init(
                 state: "localOnly", topicID: topicID, updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
                 reason: reason, syncState: .savedHere, pageReadable: "notVerified"

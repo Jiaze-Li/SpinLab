@@ -86,13 +86,17 @@ struct RootSplitView: View {
                     },
                     onSaved: { result, draft, libraryRoot in
                     let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
-                    let record = PublishFeatureStore.recordResearchSaveForSync(
+                    let outcome = PublishFeatureStore.recordResearchSaveForSync(
                         result: result,
                         draft: draft,
                         libraryRoot: libraryRoot,
                         webRepoPath: webRepo
                     )
-                    if record?.syncState == .syncPending, let topicID = result.topicID {
+                    result.syncState = outcome.syncState.rawValue
+                    if let note = outcome.syncNote {
+                        result.syncNote = note
+                    }
+                    if outcome.record?.syncState == .syncPending, let topicID = result.topicID {
                         Task { @MainActor in
                             publishStore.syncResearchTopic(topicID: topicID, libraryRoot: libraryRoot)
                         }

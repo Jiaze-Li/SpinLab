@@ -166,7 +166,7 @@ enum ResearchTopicSaveQueue {
         assets: LibraryAssetService,
         fileManager: FileManager = .default,
         shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
-        onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
+        onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) -> Bool {
         guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
         cleanupStale(in: requestsDirectory, fileManager: fileManager)
@@ -213,9 +213,9 @@ enum ResearchTopicSaveQueue {
             }
             defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
 
-            let outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager, shouldKeepLocal: shouldKeepLocal)
+            var outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager, shouldKeepLocal: shouldKeepLocal)
             if ["saved", "alreadyStored"].contains(outcome.result.state), let draft = outcome.draft, let targetRoot = outcome.libraryRoot {
-                onSaved?(outcome.result, draft, targetRoot)
+                onSaved?(&outcome.result, draft, targetRoot)
             }
             writeResponse(outcome.result, requestID: requestID, in: requestsDirectory, fileManager: fileManager)
             return true
@@ -285,7 +285,7 @@ enum ResearchTopicSaveQueue {
         lease: LibraryWriteLease = .shared,
         pollInterval: Duration = appPollInterval,
         shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
-        onSaved: (@Sendable (ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
+        onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) async {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
         while !Task.isCancelled {

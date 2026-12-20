@@ -157,11 +157,31 @@ enum ResearchSubmitCommand {
         let syncStore = InboxAgentCommandLine.syncStore(environment)
         let published: ResearchPublishResult
         if saved.writer == "app" {
-            published = waitForAppSync(
-                topicID: topicID,
-                updateID: saved.updateID,
-                syncStore: syncStore,
-                timeout: max(5, environment.researchPublishVerifySeconds + 15)
+            if saved.syncState == ResearchSyncState.savedHere.rawValue, let note = saved.syncNote {
+                published = .init(
+                    state: "localOnly", topicID: topicID, updateID: saved.updateID,
+                    reason: note, syncState: .savedHere, pageReadable: "notVerified"
+                )
+            } else {
+                published = waitForAppSync(
+                    topicID: topicID,
+                    updateID: saved.updateID,
+                    syncStore: syncStore,
+                    knownPaths: ([
+                        libraryRoot.path,
+                        InboxAgentCommandLine.webRepoURL(environment)?.path,
+                        syncStore.directory.path,
+                        InboxAgentCommandLine.scopeStore(environment).workDirectory.path
+                    ] as [String?]).compactMap { $0 },
+                    timeout: max(5, environment.researchPublishVerifySeconds + 15)
+                )
+            }
+        } else if saved.syncState == ResearchSyncState.savedHere.rawValue,
+                  let note = saved.syncNote,
+                  note.contains("sync decision could not be recorded") {
+            published = .init(
+                state: "localOnly", topicID: topicID, updateID: saved.updateID,
+                reason: note, syncState: .savedHere, pageReadable: "notVerified"
             )
         } else {
             published = try ResearchTopicSyncCoordinator.publishTopic(
@@ -216,49 +236,83 @@ enum ResearchSubmitCommand {
         topicID: String,
         updateID: String?,
         syncStore: ResearchTopicSyncStore,
+        knownPaths: [String] = [],
         timeout: TimeInterval
     ) -> ResearchPublishResult {
         let deadline = Date().addingTimeInterval(timeout)
+        let redactPaths = knownPaths + [syncStore.directory.path]
+        var lastReadError: String?
         while Date() < deadline {
-            if let record = try? syncStore.record(for: topicID) {
-                switch record.syncState {
-                case .savedHere:
-                    return .init(
-                        state: "localOnly", topicID: topicID, updateID: updateID,
-                        reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified"
-                    )
-                case .onlineDataMatches, .pageReadable:
-                    if record.syncedUpdateID == updateID {
+            do {
+                if let record = try syncStore.record(for: topicID),
+                   let updateID,
+                   record.latestUpdateID == updateID {
+                    switch record.syncState {
+                    case .savedHere:
                         return .init(
-                            state: "pageVerified", topicID: topicID, updateID: updateID,
-                            topicLink: record.topicLink, updateLink: record.updateLink,
-                            syncState: record.syncState, pageReadable: "notVerified"
+                            state: "localOnly", topicID: topicID, updateID: updateID,
+                            reason: record.lastError, syncState: .savedHere, pageReadable: "notVerified"
                         )
-                    }
-                case .pushed:
-                    if record.lastAttemptAt != nil {
-                        return .init(
-                            state: "pushed", topicID: topicID, updateID: updateID,
-                            topicLink: record.topicLink, updateLink: record.updateLink,
-                            reason: record.lastError, syncState: .pushed, pageReadable: "notVerified"
-                        )
-                    }
-                case .syncPending:
-                    if record.lastAttemptAt != nil, let err = record.lastError {
-                        return .init(
-                            state: "savedLocally", topicID: topicID, updateID: updateID,
-                            reason: err, syncState: .syncPending, pageReadable: "notVerified"
-                        )
+                    case .onlineDataMatches, .pageReadable:
+                        if record.syncedUpdateID == updateID {
+                            return .init(
+                                state: "pageVerified", topicID: topicID, updateID: updateID,
+                                topicLink: record.topicLink, updateLink: record.updateLink,
+                                syncState: record.syncState, pageReadable: "notVerified"
+                            )
+                        }
+                    case .pushed:
+                        if record.lastAttemptAt != nil {
+                            return .init(
+                                state: "pushed", topicID: topicID, updateID: updateID,
+                                topicLink: record.topicLink, updateLink: record.updateLink,
+                                reason: record.lastError, syncState: .pushed, pageReadable: "notVerified"
+                            )
+                        }
+                    case .syncPending:
+                        if record.lastAttemptAt != nil, let err = record.lastError {
+                            return .init(
+                                state: "savedLocally", topicID: topicID, updateID: updateID,
+                                reason: err, syncState: .syncPending, pageReadable: "notVerified"
+                            )
+                        }
                     }
                 }
+                lastReadError = nil
+            } catch {
+                lastReadError = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: redactPaths)
             }
             Thread.sleep(forTimeInterval: 0.1)
         }
-        let latest = try? syncStore.record(for: topicID)
+        if let lastReadError {
+            return .init(
+                state: "localOnly", topicID: topicID, updateID: updateID,
+                reason: "The update is saved, but its sync decision could not be recorded (\(lastReadError)). Nothing left this machine.",
+                syncState: .savedHere, pageReadable: "notVerified"
+            )
+        }
+        do {
+            if let latest = try syncStore.record(for: topicID),
+               let updateID,
+               latest.latestUpdateID == updateID {
+                return .init(
+                    state: "savedLocally", topicID: topicID, updateID: updateID,
+                    reason: latest.lastError ?? "Sync is pending in SpinLab.",
+                    syncState: latest.syncState, pageReadable: "notVerified"
+                )
+            }
+        } catch {
+            let redacted = ResearchTopicPublisher.redactErrorText(error.localizedDescription, knownPaths: redactPaths)
+            return .init(
+                state: "localOnly", topicID: topicID, updateID: updateID,
+                reason: "The update is saved, but its sync decision could not be recorded (\(redacted)). Nothing left this machine.",
+                syncState: .savedHere, pageReadable: "notVerified"
+            )
+        }
         return .init(
-            state: "savedLocally", topicID: topicID, updateID: updateID,
-            reason: latest?.lastError ?? "Sync is pending in SpinLab.",
-            syncState: latest?.syncState ?? .syncPending, pageReadable: "notVerified"
+            state: "localOnly", topicID: topicID, updateID: updateID,
+            reason: "The update is saved, but its sync decision could not be recorded. Nothing left this machine.",
+            syncState: .savedHere, pageReadable: "notVerified"
         )
     }
 

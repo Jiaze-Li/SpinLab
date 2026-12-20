@@ -536,7 +536,8 @@ struct ResearchTopicSyncTests {
             timeout: 0.05
         )
         #expect(result.state != "pageVerified")
-        #expect(result.state == "savedLocally")
+        #expect(result.state == "localOnly")
+        #expect(result.syncState == ResearchSyncState.savedHere)
     }
 
     @Test("Point 2 (F-10e15c6d): old failure does not make a successful retry look like savedLocally")
@@ -853,6 +854,170 @@ struct ResearchTopicSyncTests {
         let okRec = rec1.lastError == nil ? rec1 : rec2
         #expect(failedRec.lastError?.contains("Injected failure") == true)
         #expect(okRec.syncState == .onlineDataMatches)
+    }
+
+    // MARK: - Round 3 regression tests (points 1–2)
+
+    @Test("Round 3 Point 1: app-open save and submit never reuse previous update's sync record when sync-state.json is unwritable or damaged")
+    func appOpenUnwritableOrDamagedSyncStateDoesNotReusePreviousRecord() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+
+        // 1. Save & publish upd_1 so sync-state.json holds upd_1 = onlineDataMatches.
+        let u1 = try s.writeDraft(s.f.week1(), name: "d1.json")
+        let sub1 = try s.submit(draftURL: u1)
+        #expect(sub1.result.state == "pageVerified")
+        let topicID = try #require(sub1.result.topicID)
+
+        // 2. Make publishDirectory read-only so syncStore.record(for:) still reads upd_1,
+        //    but afterSave fails to write upd_2's decision.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: s.publishDirectory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: s.publishDirectory.path) }
+
+        var d2 = s.f.week1()
+        d2.topic = .init(id: topicID, title: nil, question: nil)
+        d2.title = "Round 3 app-open unwritable sync state"
+        let u2 = try s.writeDraft(d2, name: "d2.json")
+
+        let requestsDir = s.root.appending(path: "save-requests")
+        let sharedLockDir = s.root.appending(path: "shared-lease")
+        let appLease = LibraryWriteLease(lockDirectory: sharedLockDir)
+        _ = appLease.acquire(rootURL: s.f.root)
+        defer { appLease.release() }
+        var cliEnv = s.environment()
+        cliEnv.topicSaveRequestsDirectory = requestsDir
+        cliEnv.lease = LibraryWriteLease(lockDirectory: sharedLockDir)
+
+        let runWithApp: (_ args: [String]) throws -> (output: String?, exitCode: Int32) = { args in
+            let done = DispatchSemaphore(value: 0)
+            let appThread = Thread {
+                for _ in 0..<500 {
+                    if ResearchTopicSaveQueue.processNext(
+                        requestsDirectory: requestsDir,
+                        lease: appLease,
+                        assets: LibraryAssetService(libraryStore: LibraryStore()),
+                        onSaved: { result, savedDraft, libRoot in
+                            let outcome = PublishFeatureStore.recordResearchSaveForSync(
+                                result: result,
+                                draft: savedDraft,
+                                libraryRoot: libRoot,
+                                webRepoPath: s.web.path,
+                                directory: s.publishDirectory
+                            )
+                            result.syncState = outcome.syncState.rawValue
+                            if let note = outcome.syncNote {
+                                result.syncNote = note
+                            }
+                        }
+                    ) {
+                        done.signal()
+                        return
+                    }
+                    Thread.sleep(forTimeInterval: 0.01)
+                }
+                done.signal()
+            }
+            appThread.qualityOfService = .userInitiated
+            appThread.start()
+            defer { done.wait() }
+            return try InboxAgentCommandLine.run(command: "topics", arguments: args, environment: cliEnv)
+        }
+
+        let saveOut = try runWithApp([
+            "SpinLab", "--inbox-agent", "topics", "save",
+            "--draft", u2.path, "--library", s.f.root.path
+        ])
+        #expect(saveOut.exitCode == 0)
+        let saved = try JSONDecoder().decode(ResearchSaveResult.self, from: Data(try #require(saveOut.output).utf8))
+        #expect(saved.state == "saved")
+        #expect(saved.writer == "app")
+        #expect(saved.syncState == "savedHere")
+        #expect(saved.syncNote?.contains("sync decision could not be recorded") == true)
+        #expect(saved.syncNote?.contains(s.root.path) == false)
+
+        // Same draft via `topics submit` (alreadyStored) must also report localOnly/savedHere, not pageVerified.
+        let subOut = try runWithApp([
+            "SpinLab", "--inbox-agent", "topics", "submit",
+            "--draft", u2.path, "--library", s.f.root.path
+        ])
+        #expect(subOut.exitCode == 0)
+        let submitted = try JSONDecoder().decode(ResearchSubmitResult.self, from: Data(try #require(subOut.output).utf8))
+        #expect(submitted.save?.state == "alreadyStored")
+        #expect(submitted.state == "localOnly")
+        #expect(submitted.syncState == ResearchSyncState.savedHere)
+        #expect(submitted.reason?.contains("sync decision could not be recorded") == true)
+        #expect(submitted.reason?.contains(s.root.path) == false)
+
+        // 3. Direct waitForAppSync on damaged sync-state.json must return localOnly/savedHere with redacted reason.
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: s.publishDirectory.path)
+        let syncFile = InboxAgentCommandLine.syncStore(cliEnv).fileURL
+        try Data("{damaged-json".utf8).write(to: syncFile)
+        let waited = ResearchSubmitCommand.waitForAppSync(
+            topicID: topicID,
+            updateID: "upd_missing",
+            syncStore: InboxAgentCommandLine.syncStore(cliEnv),
+            timeout: 0.05
+        )
+        #expect(waited.state == "localOnly")
+        #expect(waited.syncState == ResearchSyncState.savedHere)
+        #expect(waited.reason?.contains("sync decision could not be recorded") == true)
+        #expect(waited.reason?.contains(s.root.path) == false)
+    }
+
+    @Test("Round 3 Point 2: app-closed save and submit succeed as savedHere when sync-state.json is damaged or unwritable")
+    func appClosedDamagedOrUnwritableSyncStateReturnsSavedHere() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+
+        // Case A: damaged sync-state.json before first save.
+        let syncFile = InboxAgentCommandLine.syncStore(s.environment()).fileURL
+        try FileManager.default.createDirectory(at: syncFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{damaged-json".utf8).write(to: syncFile)
+
+        let u1 = try s.writeDraft(s.f.week1(), name: "d1.json")
+        let saved1 = try s.saveCLI(draftURL: u1)
+        #expect(saved1.exitCode == 0)
+        #expect(saved1.result.state == "saved")
+        #expect(saved1.result.syncState == "savedHere")
+        #expect(saved1.result.syncNote?.contains("sync decision could not be recorded") == true)
+        #expect(saved1.result.syncNote?.contains(s.root.path) == false)
+        let topicID = try #require(saved1.result.topicID)
+
+        // Same draft via submit (alreadyStored) must not throw and must send nothing.
+        let sub1 = try s.submit(draftURL: u1, sampleIndex: nil)
+        #expect(sub1.exitCode == 0)
+        #expect(sub1.result.save?.state == "alreadyStored")
+        #expect(sub1.result.state == "localOnly")
+        #expect(sub1.result.syncState == ResearchSyncState.savedHere)
+        #expect(sub1.result.reason?.contains(s.root.path) == false)
+        #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)/topic.json").path))
+
+        // Case B: valid sync-state.json for upd_1, then unwritable publishDirectory for upd_2.
+        try FileManager.default.removeItem(at: syncFile)
+        let subOk = try s.submit(draftURL: u1, sampleIndex: nil)
+        #expect(subOk.result.state == "pageVerified")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: s.publishDirectory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: s.publishDirectory.path) }
+
+        var d2 = s.f.week1()
+        d2.topic = .init(id: topicID, title: nil, question: nil)
+        d2.title = "Round 3 app-closed unwritable sync state"
+        let u2 = try s.writeDraft(d2, name: "d2.json")
+        let saved2 = try s.saveCLI(draftURL: u2)
+        #expect(saved2.exitCode == 0)
+        #expect(saved2.result.state == "saved")
+        #expect(saved2.result.syncState == "savedHere")
+        #expect(saved2.result.syncNote?.contains("sync decision could not be recorded") == true)
+        #expect(saved2.result.syncNote?.contains(s.root.path) == false)
+
+        let sub2 = try s.submit(draftURL: u2, sampleIndex: nil)
+        #expect(sub2.exitCode == 0)
+        #expect(sub2.result.save?.state == "alreadyStored")
+        #expect(sub2.result.state == "localOnly")
+        #expect(sub2.result.syncState == ResearchSyncState.savedHere)
+        #expect(sub2.result.reason?.contains("sync decision could not be recorded") == true)
+        #expect(sub2.result.reason?.contains(s.root.path) == false)
     }
 }
 
