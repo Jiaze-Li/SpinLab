@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -254,6 +254,85 @@ prepare_flow_fixture() {
       print -r -- "good log" > "$drop/good/good.log"
       print -r -- "inbox_drop" > "$fx_dir/config/seed_inbox_drop.txt"
       ;;
+    publish_page)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      python3 -I - "$fx_dir" <<'PY'
+import json, os, subprocess, sys
+fx = sys.argv[1]
+cfg = os.path.join(fx, "config")
+lib = os.path.join(fx, "library")
+remote = os.path.join(cfg, "remote.git")
+web = os.path.join(cfg, "web")
+rp = os.path.join(cfg, "research-publish")
+os.makedirs(rp, exist_ok=True)
+subprocess.check_call(["git", "init", "--bare", "-b", "main", remote], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.check_call(["git", "clone", "-q", remote, web], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+with open(os.path.join(web, "index.html"), "w") as f: f.write("hello")
+subprocess.check_call(["git", "-C", web, "config", "user.name", "gui-test"])
+subprocess.check_call(["git", "-C", web, "config", "user.email", "gui-test@example.com"])
+subprocess.check_call(["git", "-C", web, "add", "-A"])
+subprocess.check_call(["git", "-C", web, "commit", "-q", "-m", "Seed"])
+subprocess.check_call(["git", "-C", web, "push", "-q", "-u", "origin", "main"])
+settings_path = os.path.join(cfg, "library_settings.json")
+settings = json.load(open(settings_path)) if os.path.exists(settings_path) else {}
+settings["rootPath"] = lib
+settings["webLibraryRepoPath"] = web
+with open(settings_path, "w") as f: json.dump(settings, f, indent=2)
+lib_id = "lib-gui-publish-test"
+id_dir = os.path.join(lib, "records", "identity")
+os.makedirs(id_dir, exist_ok=True)
+with open(os.path.join(id_dir, "library_id.json"), "w") as f:
+    json.dump({"schemaVersion": 1, "libraryId": lib_id, "createdAt": "2026-12-20T00:00:00Z"}, f)
+for tid, title, upd, summary, local_only in [
+    ("top_gui_held", "Held draft study", "upd_held_1", "Local draft update", True),
+    ("top_gui_failed", "Retried study", "upd_fail_1", "Failed sync update", False),
+]:
+    tdir = os.path.join(lib, "records", "research", tid)
+    udir = os.path.join(tdir, "updates", upd)
+    os.makedirs(udir, exist_ok=True)
+    with open(os.path.join(tdir, "topic.json"), "w") as f:
+        json.dump({
+            "schema": "spinlab.research-topic/v1", "id": tid, "title": title,
+            "question": "Synthetic GUI test question", "createdAt": "2026-12-20T00:00:00Z",
+            "updateIDs": [upd],
+        }, f, indent=2)
+    with open(os.path.join(udir, "update.json"), "w") as f:
+        json.dump({
+            "schema": "spinlab.research-update/v1", "id": upd, "topicID": tid,
+            "createdAt": "2026-12-20T00:00:00Z", "summary": summary,
+            "judgment": {"statement": "Synthetic", "scope": "test", "confidence": "low"},
+            "changes": [], "claims": [], "evidence": [], "sampleIDs": [],
+            "figures": [], "coverage": {"total": 0, "byState": {}, "notDrawn": []},
+            "localOnly": local_only,
+        }, f, indent=2)
+with open(os.path.join(rp, "pending-scope-request.json"), "w") as f:
+    json.dump({
+        "schema": "spinlab.research-publish-scope-request/v1",
+        "libraryID": lib_id, "remote": remote, "branch": "main",
+        "site": "http://127.0.0.1:9/", "audience": "Synthetic GUI test group",
+        "allTopics": True, "topicIDs": [], "requestedAt": "2026-12-20T07:00:00Z",
+    }, f, indent=2)
+with open(os.path.join(rp, "sync-state.json"), "w") as f:
+    json.dump({
+        "schema": "spinlab.research-sync-state/v1",
+        "topics": {
+            "top_gui_held": {
+                "topicID": "top_gui_held", "libraryID": lib_id, "latestUpdateID": "upd_held_1",
+                "syncState": "savedHere", "holdReason": "localOnly",
+                "pageReadableVerified": False, "heldLocalUpdateIDs": ["upd_held_1"],
+                "eligibleUpdateIDs": [], "lastError": "Marked local only when saved.",
+            },
+            "top_gui_failed": {
+                "topicID": "top_gui_failed", "libraryID": lib_id, "latestUpdateID": "upd_fail_1",
+                "syncState": "syncPending", "pageReadableVerified": False,
+                "pendingUpdateID": "upd_fail_1", "heldLocalUpdateIDs": [],
+                "eligibleUpdateIDs": ["upd_fail_1"], "lastError": "Remote was unreachable on the last try.",
+                "lastAttemptAt": "2026-12-20T07:05:00Z",
+            },
+        },
+    }, f, indent=2)
+PY
+      ;;
     archive_folders_failure)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
@@ -341,6 +420,16 @@ run_one_flow() {
     )
     # objective record of the settings file while each launch runs (file_watch.py, started by run_flow.sh)
     sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
+  fi
+
+  if [[ "$flow_name" == publish_page ]]; then
+    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+    mkdir -p "$shots_root/launch1"
+    sess_args+=(
+      --preset library
+      --flow "$HERE/publish_page_flow.js"
+      --shots "$shots_root/launch1"
+    )
   fi
 
   if [[ "$flow_name" == archive_folders_failure ]]; then

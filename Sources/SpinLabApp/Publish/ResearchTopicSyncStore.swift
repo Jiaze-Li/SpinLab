@@ -30,6 +30,9 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var holdReason: ResearchSyncHoldReason? = nil
     /// `true` once the rendered topic/update page and key figures are verified readable online (#711).
     var pageReadableVerified: Bool = false
+    /// Tri-state result from #725 (`"readable"`, `"notReadable"`, `"notVerified"`).
+    /// Optional so older `sync-state.json` records decode cleanly.
+    var pageReadableStatus: String? = nil
     var pendingUpdateID: String?
     var syncedUpdateID: String?
     /// Updates kept local (`localOnly: true` or saved without matching authorization) that must
@@ -37,11 +40,16 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var heldLocalUpdateIDs: [String] = []
     /// Updates explicitly recorded as eligible to sync (#716).
     var eligibleUpdateIDs: [String] = []
+    /// Updates explicitly released by a person in SpinLab's Publish page (#710, #724).
+    /// Optional so existing `sync-state.json` records decode cleanly.
+    var releasedUpdateIDs: [String]? = nil
     var lastError: String?
     var lastAttemptAt: String?
     var syncedAt: String?
     var topicLink: String?
     var updateLink: String?
+
+    var releasedUpdateIDSet: Set<String> { Set(releasedUpdateIDs ?? []) }
 }
 
 /// Lasting per-topic sync state stored in SpinLab's own data folder (`research-publish/sync-state.json`),

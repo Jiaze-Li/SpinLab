@@ -21,7 +21,10 @@ enum ResearchTopicSyncCoordinator {
             return "The publish authorization cannot be read (\(error.localizedDescription))."
         }
         guard let scope else {
-            return "No publish authorization is recorded. Only the researcher can give one, with `topics publish-scope set`."
+            return "No publish authorization is confirmed. Only a person can confirm one in SpinLab's Publish page."
+        }
+        guard scope.isConfirmedByPerson else {
+            return "The publish authorization has not been confirmed by a person in SpinLab's Publish page."
         }
         let libraryID: String?
         do { libraryID = try LibraryIdentityService.readLibraryId(rootURL: libraryRoot) } catch {
@@ -74,7 +77,9 @@ enum ResearchTopicSyncCoordinator {
         let stamp = ISO8601DateFormatter().string(from: now())
         let shown = try service.show(topicID: topicID)
         let storedUpdates = shown?.updates ?? []
-        let storedLocalOnlyIDs = Set(storedUpdates.filter { $0.localOnly == true }.map(\.id))
+        let existingRecord = try? syncStore.record(for: topicID)
+        let alreadyReleased = existingRecord?.releasedUpdateIDSet ?? []
+        let storedLocalOnlyIDs = Set(storedUpdates.filter { $0.localOnly == true && !alreadyReleased.contains($0.id) }.map(\.id))
         let thisUpdateStoredLocalOnly = storedLocalOnlyIDs.contains(updateID)
 
         if draft.localOnly == true || thisUpdateStoredLocalOnly {
@@ -221,11 +226,14 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
-        let storedLocalOnlyIDs = Set(shown.updates.filter { $0.localOnly == true }.map(\.id))
+        let released = existing.releasedUpdateIDSet
+        let storedLocalOnlyIDs = Set(shown.updates.filter { $0.localOnly == true && !released.contains($0.id) }.map(\.id))
         let blocked = shown.topic.updateIDs.filter { id in
-            storedLocalOnlyIDs.contains(id)
+            !released.contains(id) && (
+                storedLocalOnlyIDs.contains(id)
                 || existing.heldLocalUpdateIDs.contains(id)
                 || (!existing.eligibleUpdateIDs.contains(id) && existing.syncedUpdateID != id)
+            )
         }
         if !blocked.isEmpty {
             let reason = heldReason(topicID: topicID, heldIDs: blocked)
@@ -271,6 +279,7 @@ enum ResearchTopicSyncCoordinator {
             let isPageReadable = result.state == "pageVerified" && resolvedPageReadable == "readable"
             record.syncState = ResearchTopicPublisher.syncState(for: result.state, pageReadable: resolvedPageReadable)
             record.pageReadableVerified = isPageReadable
+            record.pageReadableStatus = resolvedPageReadable
             record.lastError = isPageReadable ? nil : result.reason
             if result.state == "pageVerified" {
                 record.syncedUpdateID = expectedUpdateID
@@ -331,7 +340,130 @@ enum ResearchTopicSyncCoordinator {
         return results
     }
 
-    private static let releaseNote = "Only the researcher can release a held-back update, and this is not possible yet (coming in the Publish page)."
+    /// Releases held-back or unrecorded updates for `topicID` after a person confirms in SpinLab's
+    /// Publish page, then immediately syncs the topic under the current authorization.
+    /// Never called by an agent command.
+    static func releaseHeldUpdates(
+        topicID: String,
+        updateIDs: [String],
+        service: ResearchTopicService,
+        scopeStore: ResearchPublishScopeStore,
+        syncStore: ResearchTopicSyncStore,
+        publisher: ResearchTopicPublisher,
+        now: () -> Date = Date.init
+    ) throws -> ResearchPublishResult {
+        if let reason = service.layoutRefusal() {
+            return .init(state: "refused", topicID: topicID, reason: reason, syncState: .savedHere, pageReadable: "notVerified")
+        }
+        guard let shown = try service.show(topicID: topicID) else {
+            return .init(state: "refused", topicID: topicID, reason: "Topic \(topicID) does not exist in this Library.", syncState: .savedHere, pageReadable: "notVerified")
+        }
+        let expectedUpdateID = shown.topic.updateIDs.last ?? ""
+        if let issue = authorizationIssue(
+            topicID: topicID,
+            libraryRoot: service.rootURL,
+            scopeStore: scopeStore,
+            webRepo: publisher.webRepo,
+            isolation: publisher.isolation
+        ) {
+            return .init(
+                state: "localOnly",
+                topicID: topicID,
+                updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                reason: "\(issue) Nothing was released and nothing left this machine.",
+                syncState: .savedHere,
+                pageReadable: "notVerified",
+                holdReason: .unauthorized
+            )
+        }
+        let libraryID = (try? LibraryIdentityService.readLibraryId(rootURL: service.rootURL)) ?? ""
+        let validIDs = updateIDs.filter { shown.topic.updateIDs.contains($0) }
+        guard !validIDs.isEmpty else {
+            return .init(
+                state: "localOnly",
+                topicID: topicID,
+                updateID: expectedUpdateID.isEmpty ? nil : expectedUpdateID,
+                reason: "No updates were selected to release. Nothing was released and nothing left this machine.",
+                syncState: .savedHere,
+                pageReadable: "notVerified",
+                holdReason: .heldBack
+            )
+        }
+        try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
+            var released = record.releasedUpdateIDs ?? []
+            for id in validIDs {
+                if !released.contains(id) { released.append(id) }
+                if !record.eligibleUpdateIDs.contains(id) { record.eligibleUpdateIDs.append(id) }
+                record.heldLocalUpdateIDs.removeAll { $0 == id }
+            }
+            record.releasedUpdateIDs = released
+            if record.latestUpdateID.isEmpty { record.latestUpdateID = expectedUpdateID }
+            record.pendingUpdateID = expectedUpdateID.isEmpty ? nil : expectedUpdateID
+            record.syncState = .syncPending
+            record.holdReason = nil
+            record.lastError = nil
+        }
+        return try publishTopic(
+            topicID: topicID,
+            service: service,
+            scopeStore: scopeStore,
+            syncStore: syncStore,
+            publisher: publisher,
+            now: now
+        )
+    }
+
+    /// Retry entry for a person clicking **Retry** on SpinLab's Publish page.
+    /// Re-checks authorization first. If the topic has no sync record yet (and reading the sync store
+    /// succeeded cleanly) and none of its updates are marked `localOnly`, releases and syncs those
+    /// unrecorded updates under the confirmed authorization. Never called by an agent command
+    /// (`publishTopic` stays fail-closed for CLI callers).
+    static func retryFromPublishPage(
+        topicID: String,
+        service: ResearchTopicService,
+        scopeStore: ResearchPublishScopeStore,
+        syncStore: ResearchTopicSyncStore,
+        publisher: ResearchTopicPublisher,
+        now: () -> Date = Date.init
+    ) throws -> ResearchPublishResult {
+        let existing: ResearchTopicSyncRecord?
+        do {
+            existing = try syncStore.record(for: topicID)
+        } catch {
+            return try publishTopic(
+                topicID: topicID,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                publisher: publisher,
+                now: now
+            )
+        }
+        if existing == nil,
+           let shown = try service.show(topicID: topicID),
+           !shown.topic.updateIDs.isEmpty,
+           shown.updates.allSatisfy({ $0.localOnly != true }) {
+            return try releaseHeldUpdates(
+                topicID: topicID,
+                updateIDs: shown.topic.updateIDs,
+                service: service,
+                scopeStore: scopeStore,
+                syncStore: syncStore,
+                publisher: publisher,
+                now: now
+            )
+        }
+        return try publishTopic(
+            topicID: topicID,
+            service: service,
+            scopeStore: scopeStore,
+            syncStore: syncStore,
+            publisher: publisher,
+            now: now
+        )
+    }
+
+    private static let releaseNote = "A person can release it from SpinLab's Publish page."
 
     private static func heldReason(topicID: String, heldIDs: [String]) -> String {
         "Topic \(topicID) contains update(s) kept local or without a recorded sync decision (\(heldIDs.joined(separator: ", "))) and will not be carried out by a later publish. Nothing left this machine. \(releaseNote)"

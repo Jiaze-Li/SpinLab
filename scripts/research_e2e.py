@@ -76,7 +76,18 @@ class Site:
             def log_message(self, *args: object) -> None:
                 pass
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(folder)))
+        class _HTTPServer(http.server.ThreadingHTTPServer):
+            # Chrome opens 6+ concurrent connections for CSS/JS/data; Python's default backlog (5) can reset them.
+            request_queue_size = 64
+            daemon_threads = True
+
+            def handle_error(self, request: object, client_address: object) -> None:
+                _, exc, _ = sys.exc_info()
+                if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+                    return
+                super().handle_error(request, client_address)
+
+        self.server = _HTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(folder)))
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -437,32 +448,60 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     (out / "results").mkdir(exist_ok=True)
     (out / "results" / "00-whole-publish.txt").write_text((whole.stdout + whole.stderr)[-4000:])
     git("pull", "-q", "origin", "main", cwd=w.checkout, check_rc=False)
+    # Remove topics.html so week 1 exercises the standalone page-upgrade path on an existing site.
+    legacy_topics = w.checkout / "public" / "topics.html"
+    if legacy_topics.exists():
+        legacy_topics.unlink()
+        git("add", "-u", "public/topics.html", cwd=w.checkout)
+        git("commit", "-q", "-m", "Simulate site predating topics.html", cwd=w.checkout)
+        git("push", "-q", "origin", "main", cwd=w.checkout)
 
     before_tree = tree_hashes(w.lib)
     topic1 = {"title": "Sign of the 3ω R_AHE at 30 K", "question": "Is the 3ω R_AHE of these films positive at 30 K and 2 mA?"}
 
     # ---- week 1, no authorization: kept local with the reason ------------------------------------------------------------
+    # ---- unauthorized draft stays local even after authorization is confirmed later ------------------------------
+    unauth_draft = agent.draft(
+        {"title": "Unauthorized local note", "question": "Does an unauthorized draft stay local?"},
+        "newMeasurement",
+        "Saved before authorization",
+        "Kept on this Mac because no publish authorization was active when saved.",
+        [{"id": "c1", "text": "Saved without authorization.", "state": "uncertain", "change": "new", "limits": ["unauthorized"]}],
+        {"known": [], "uncertain": [{"claimID": "c1"}], "conflicts": [], "next": []},
+        [],
+    )
+    d_unauth = w.tmp / "draft_unauth.json"
+    d_unauth.write_text(json.dumps(unauth_draft, ensure_ascii=False))
+    rc, r_unauth, _ = w.spin("submit-unauthorized-before-scope", "topics", "submit", "--draft", str(d_unauth), "--library", lib_url)
+    check("unauthorized draft: saved, kept local with the reason", r_unauth and r_unauth["state"] == "localOnly"
+          and r_unauth["save"]["state"] == "saved" and "authorization" in (r_unauth["reason"] or "") and rc == 0,
+          str(r_unauth and r_unauth.get("reason")))
+
+    # ---- the researcher authorizes (a waiting request, confirmed through the isolated-only entry) ------------------
+    rc, scope, _ = w.spin("publish-scope-set-by-researcher", "topics", "publish-scope", "set", "--remote", str(w.remote), "--branch", "main",
+                          "--site", w.site.url, "--audience", "the researcher only (isolated test)", "--topics", "all", "--library", lib_url)
+    check("the authorization request waits for confirmation", scope and scope["state"] == "pendingConfirmation")
+    rc, scope, _ = w.spin("publish-scope-confirm-isolated", "topics", "publish-scope", "confirm-isolated", "--library", lib_url)
+    check("the researcher's authorization is confirmed (isolated launch)", scope and scope["state"] == "authorized")
+    rc, r_unauth_retry, _ = w.spin("submit-unauthorized-after-scope", "topics", "submit", "--draft", str(d_unauth), "--library", lib_url)
+    check("unauthorized draft stays local after authorization is confirmed later",
+          r_unauth_retry and r_unauth_retry["state"] == "localOnly" and r_unauth_retry["save"]["state"] == "alreadyStored"
+          and not (w.deploy / "public" / f"research/{r_unauth['topicID']}").exists(), json.dumps(r_unauth_retry)[:400])
+
+    # ---- week 1 (authorized): saves, upgrades pages alone, publishes and verifies readability online --------------
     draft1 = agent.week1(topic1["title"], topic1["question"])
     d1 = w.tmp / "draft1.json"
     d1.write_text(json.dumps(draft1, ensure_ascii=False))
     uids1 = ",".join(agent.uids(range(1, 11)))
-    rc, r, seconds = w.spin("submit-week1-unauthorized", "topics", "submit", "--draft", str(d1), "--sample", uids1, "--library", lib_url)
-    check("week 1 without an authorization: saved, kept local with the reason", r and r["state"] == "localOnly" and r["save"]["state"] == "saved"
-          and "authorization" in (r["reason"] or "") and rc == 0, str(r and r.get("reason")))
+    rc, r, seconds = w.spin("submit-week1-authorized", "topics", "submit", "--draft", str(d1), "--sample", uids1, "--library", lib_url)
+    check("week 1 with authorization: saved, published and the page verified", r and r["save"]["state"] == "saved"
+          and r["state"] == "pageVerified" and rc == 0, json.dumps(r)[:500])
     topic_id = r["topicID"]
     update1 = r["updateID"]
     check("week 1: coverage counts and every undrawn combination are returned", r["coverage"]["total"] == 60 and len(r["coverage"]["notDrawn"]) == 3
           and all(x["reason"] for x in r["coverage"]["notDrawn"]), json.dumps(r["coverage"]["byState"]))
     check("week 1: 40 Datasets read, none failed", r["inputs"]["selected"] == 40 and r["inputs"]["analyzed"] == 40, json.dumps(r["inputs"]))
     week1_figure_seconds = seconds
-
-    # ---- the researcher authorizes (an explicit decision, outside the agent's instructions) ----------------------------
-    rc, scope, _ = w.spin("publish-scope-set-by-researcher", "topics", "publish-scope", "set", "--remote", str(w.remote), "--branch", "main",
-                          "--site", w.site.url, "--audience", "the researcher only (isolated test)", "--topics", "all", "--library", lib_url)
-    check("the researcher's authorization is recorded", scope and scope["state"] == "authorized")
-    rc, r, _ = w.spin("submit-week1-retry", "topics", "submit", "--draft", str(d1), "--sample", uids1, "--library", lib_url)
-    check("the same command again: no second update, published and the page verified", r and r["save"]["state"] == "alreadyStored"
-          and r["state"] == "pageVerified" and r["updateID"] == update1 and rc == 0, json.dumps(r)[:500])
     pub1 = (r or {}).get("publish") or {}
     check("week 1 first publish upgrades missing web pages alone without touching other files",
           (pub1.get("pageUpgrade") or {}).get("state") == "upgraded"
