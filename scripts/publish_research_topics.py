@@ -423,17 +423,23 @@ class AccessDenied(Exception):
 
 
 class PageRedirect(urllib.request.HTTPRedirectHandler):
+    # Python 3.9 does not register 308 as a redirect.
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # Pages canonicalizes /topics.html to /topics. Only this exact same-origin
         # rewrite can inherit the credentials, never an Access login redirect.
         source = urllib.parse.urlsplit(req.full_url)
         if source.path == "/topics.html" and source._replace(path="/topics").geturl() == newurl:
+            # Keep the HTML probe identity. urllib otherwise substitutes its default user agent.
             target = urllib.request.Request(newurl)
             for key, value in req.header_items():
-                if key.lower().startswith("cf-access-client-"):
+                if key.lower() in ("user-agent", "cache-control", "cf-access-client-id", "cf-access-client-secret"):
                     target.add_unredirected_header(key, value)
             return target
-        raise AccessDenied()
+        destination = urllib.parse.urlsplit(newurl)
+        category = "same-origin" if (destination.scheme, destination.netloc) == (source.scheme, source.netloc) else "external"
+        raise AccessDenied(f"Blocked {category} redirect (HTTP {code}).")
 
 
 def _open(request, access):
@@ -454,7 +460,8 @@ def _open(request, access):
         return opener.open(request, timeout=10)
     except urllib.error.HTTPError as error:
         if 300 <= error.code < 400 or error.code in (401, 403):
-            raise AccessDenied() from None
+            route = "canonical page" if urllib.parse.urlsplit(error.url).path == "/topics" else "original request"
+            raise AccessDenied(f"HTTP {error.code} on {route}.") from None
         raise
 
 
@@ -522,6 +529,8 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
     try:
         with _open(request, access) as response:
             html = response.read(4 * 1024 * 1024).decode("utf-8", errors="replace")
+    except AccessDenied as error:
+        raise AccessDenied(f"HTML check: {error}") from None
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return "notVerified", f"the site requires sign-in or blocks access (HTTP {error.code})"
@@ -602,7 +611,7 @@ def verify_page_readable(
                 line = (proc.stdout or "").strip().splitlines()
                 parsed = json.loads(line[-1]) if line else {}
                 if parsed.get("accessDenied"):
-                    raise AccessDenied()
+                    raise AccessDenied("Browser check.")
                 last_status = str(parsed.get("status") or "notVerified")
                 last_reason = redact(str(parsed.get("reason") or ""))
                 last_checks = parsed.get("checks") or {}

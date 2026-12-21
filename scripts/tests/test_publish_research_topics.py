@@ -900,6 +900,9 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
             path = self.path.split("?")[0]
             valid = (self.headers.get("CF-Access-Client-Id") == token["id"] and
                      self.headers.get("CF-Access-Client-Secret") == token["secret"])
+            if path == "/topics" and "?spinlab-check=" in self.path:
+                valid = (valid and self.headers.get("User-Agent") == "spinlab-publish-check"
+                         and self.headers.get("Cache-Control") == "no-cache")
             requests.append((path, valid))
             if path in denied or not valid:
                 self.send_response(denied.get(path, 403))
@@ -953,12 +956,18 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
         assert token["secret"] not in json.dumps(result)
         args.verify_seconds = 30
         for path, status in [(f"/research/{B}/updates/{fixture.UPD_B1}/update.json", 403),
-                             ("/topics.html", 302), ("/topics.js", 307)]:
+                             ("/topics.html", 302), ("/topics", 403), ("/topics.js", 307)]:
             requests.clear()
             denied.clear()
             denied[path] = status
             result = publisher.run(args)
             assert result["accessDenied"] and result["pageReadable"] == "notVerified", result
+            if path == "/topics":
+                assert "HTML check: HTTP 403 on canonical page" in result["reason"]
+            elif path == "/topics.html":
+                assert "Blocked external redirect (HTTP 302)" in result["reason"]
+            elif path == "/topics.js":
+                assert "Browser check" in result["reason"]
             assert sum(p == path for p, _ in requests) == 1
             assert token["secret"] not in json.dumps(result)
         assert "/must-not-follow" not in world.site.requests
