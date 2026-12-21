@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T05:52:13.195Z",
+  "updatedAt": "2026-12-21T05:52:21.379Z",
   "task": {
     "id": "research-access-verification",
     "branch": "research-access-verification",
@@ -19,7 +19,14 @@
         "message": "Plan authenticated Research page verification without republishing (#737)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 738,
+      "state": "open",
+      "title": "Verify published Research updates behind Cloudflare Access without republishing",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/738",
+      "merged": false,
+      "updatedAt": "2026-12-21T05:52:01Z"
+    },
     "completed": null,
     "outcome": null
   }
