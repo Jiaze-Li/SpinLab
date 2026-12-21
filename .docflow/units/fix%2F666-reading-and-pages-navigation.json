@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T08:48:11.397Z",
+  "updatedAt": "2026-12-21T09:00:00.209Z",
   "task": {
     "id": "fix/666-reading-and-pages-navigation",
     "branch": "fix/666-reading-and-pages-navigation",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/666-reading-and-pages-navigation",
     "started": "2026-12-21T16:47:56+08:00",
     "status": "In progress",
-    "current": "Fix Pages navigation and upgrade complete v1 research sites through topic publish",
+    "current": "Lead with the finding and its cited plot in the responsive News and Research reader",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-21T16:59:37+08:00",
+        "text": "Fix Pages navigation and upgrade complete v1 research sites through topic publish"
+      }
+    ],
     "commits": [
       {
         "sha": "be218fdb0658374415a232f6841449af07484642",
         "branch": "fix/666-reading-and-pages-navigation",
         "timestamp": "2026-12-21T16:47:56+08:00",
         "message": "Fix Pages navigation and upgrade complete v1 research sites through topic publish"
+      },
+      {
+        "sha": "3d0d4a6e8fd5b203471304b7cb0a0be9b52fb5e1",
+        "branch": "fix/666-reading-and-pages-navigation",
+        "timestamp": "2026-12-21T16:59:37+08:00",
+        "message": "Lead with the finding and its cited plot in the responsive News and Research reader"
       }
     ],
     "pr": null,
