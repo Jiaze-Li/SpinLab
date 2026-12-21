@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-21T06:04:03.080Z",
+  "task": {
+    "id": "afm-fixture-input-319",
+    "branch": "afm-fixture-input-319",
+    "title": "afm-fixture-input-319",
+    "task": "Development branch: afm-fixture-input-319",
+    "started": "2026-12-21T14:03:45+08:00",
+    "status": "In progress",
+    "current": "Plan a test-only input location for existing AFM fixtures (#319)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "eacdb52c8debac46cce856855fbc605a55dbb3e8",
+        "branch": "afm-fixture-input-319",
+        "timestamp": "2026-12-21T14:03:45+08:00",
+        "message": "Plan a test-only input location for existing AFM fixtures (#319)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
