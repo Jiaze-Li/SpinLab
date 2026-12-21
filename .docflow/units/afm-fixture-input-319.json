@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:11:40.187Z",
+  "updatedAt": "2026-12-21T06:12:00.342Z",
   "task": {
     "id": "afm-fixture-input-319",
     "branch": "afm-fixture-input-319",
@@ -36,7 +36,7 @@
       "title": "Allow the AFM tests to read the same original fixtures from a separate directory",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/739",
       "merged": false,
-      "updatedAt": "2026-12-21T06:03:48Z"
+      "updatedAt": "2026-12-21T06:11:28Z"
     },
     "completed": null,
     "outcome": null
