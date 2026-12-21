@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T05:52:21.379Z",
+  "updatedAt": "2026-12-21T06:08:48.655Z",
   "task": {
     "id": "research-access-verification",
     "branch": "research-access-verification",
@@ -8,15 +8,26 @@
     "task": "Development branch: research-access-verification",
     "started": "2026-12-21T13:51:57+08:00",
     "status": "In progress",
-    "current": "Plan authenticated Research page verification without republishing (#737)",
+    "current": "Verify protected Research pages with the existing desktop token without republishing",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-21T13:58:40+08:00",
+        "text": "Plan authenticated Research page verification without republishing (#737)"
+      }
+    ],
     "commits": [
       {
         "sha": "578c5cac68c4dbce69f094dc4629bb6e45df3a38",
         "branch": "research-access-verification",
         "timestamp": "2026-12-21T13:51:57+08:00",
         "message": "Plan authenticated Research page verification without republishing (#737)"
+      },
+      {
+        "sha": "5991b4e330e29ff1c58a7d01363264926324c010",
+        "branch": "research-access-verification",
+        "timestamp": "2026-12-21T13:58:40+08:00",
+        "message": "Verify protected Research pages with the existing desktop token without republishing"
       }
     ],
     "pr": {
