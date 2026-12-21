@@ -21,7 +21,19 @@ const B = 'top_hc_vs_t';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const requested = [];
 const server = http.createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  const url = new URL(req.url, 'http://127.0.0.1');
+  let path = decodeURIComponent(url.pathname);
+  // Exercise the deployed routes as well as an ordinary static server.
+  if (path.startsWith('/pages/')) {
+    path = path.slice('/pages'.length);
+    if (/^\/(index|topics|new-sample)\.html$/.test(path)) {
+      const target = path === '/index.html' ? '/' : path.slice(0, -5);
+      res.writeHead(301, { Location: '/pages' + target + url.search });
+      res.end();
+      return;
+    }
+    if (path === '/topics' || path === '/new-sample') path += '.html';
+  }
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
@@ -125,6 +137,27 @@ try {
       return q;
     };
     const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
+
+    // One selected section must agree with the actual rendered destination after redirects.
+    await open('', '/pages');
+    const active = async (label) => assert.deepEqual(
+      await run(`Array.from(document.querySelectorAll('.site-nav [aria-current="page"]'), a => a.innerText)`),
+      [label], `${sizeName}: current section after Pages redirect`);
+    await active('News');
+    const follow = async (label, selector) => {
+      await run(`Array.from(document.querySelectorAll('.site-nav a')).find(a => a.innerText === ${JSON.stringify(label)}).click()`);
+      await until(async () => await run(`!!document.querySelector(${JSON.stringify(selector)}) && document.readyState === 'complete'`), label);
+      await active(label);
+    };
+    await follow('Research', '.rs-cards:not(.rs-news-list) > li');
+    await follow('Library', '#table-count:not(:empty)');
+    assert.ok(await run(`document.querySelector('#table-count').innerText === '6 of 6' && !location.search.includes('sample=')`));
+    await follow('New sample', '.new-sample-back');
+    await follow('News', '.rs-news-list > li');
+    await run(`document.querySelector('.rs-news-list h3 a').click()`);
+    await until(async () => await run(`!!document.querySelector('#cl-h')`), 'News report');
+    await active('News');
+    await run(`localStorage.clear()`);
 
     // 1. recent updates
     await open('');

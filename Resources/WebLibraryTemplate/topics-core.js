@@ -133,7 +133,7 @@
     return `./topics.html${text ? `?${text}` : ""}`;
   };
   R.libraryHref = (sample) => `./index.html?sample=${encodeURIComponent(sample)}`;
-  R.LIBRARY = "./index.html";
+  R.LIBRARY = "./index.html?view=library";
 
   // The Samples this site publishes (the Library's own list). Null when it cannot be read: then nothing is claimed about
   // any Sample. The export is never widened for a Sample the Library does not hold.

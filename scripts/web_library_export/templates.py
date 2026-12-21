@@ -10,8 +10,8 @@ from pathlib import Path
 # Raise both and update RESEARCH_PAGE_TEMPLATE_DIGEST whenever a file in RESEARCH_PAGE_FILES changes
 # incompatibly (or update only RESEARCH_PAGE_TEMPLATE_DIGEST after confirming a non-breaking change).
 # An older SpinLab refuses to overwrite a site with a higher version (no downgrade).
-RESEARCH_PAGE_VERSION = 1
-RESEARCH_PAGE_TEMPLATE_DIGEST = "3eefb5a72b736081ddce52170f55f6c755eb3b25ea337134728069f125baec1b"
+RESEARCH_PAGE_VERSION = 2
+RESEARCH_PAGE_TEMPLATE_DIGEST = "6759fbd8de359b1d589b5abce7b2bf499d92cdad91e81379924e67dbb7581862"
 RESEARCH_PAGE_VERSION_META_RE = re.compile(
     r"""<meta[^>]+name=["']spinlab-research-page-version["'][^>]+content=["'](\d+)["']""",
     re.IGNORECASE,
