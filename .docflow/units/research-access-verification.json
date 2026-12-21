@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:28:39.457Z",
+  "updatedAt": "2026-12-21T06:32:46.188Z",
   "task": {
     "id": "research-access-verification",
     "branch": "research-access-verification",
     "title": "research-access-verification",
     "task": "Development branch: research-access-verification",
     "started": "2026-12-21T13:51:57+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into research-access-verification",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 738,
-      "state": "open",
+      "state": "closed",
       "title": "Verify published Research updates behind Cloudflare Access without republishing",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/738",
-      "merged": false,
-      "updatedAt": "2026-12-21T06:28:26Z"
+      "merged": true,
+      "mergedAt": "2026-12-21T06:32:31Z",
+      "closedAt": "2026-12-21T06:32:31Z",
+      "updatedAt": "2026-12-21T06:32:31Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-21T06:32:31Z",
+    "outcome": "Merged"
   }
 }
