@@ -58,11 +58,13 @@ class Site:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.override: dict[str, bytes] = {}
+        self.requests: list[str] = []
         outer = self
 
         class Handler(http.server.SimpleHTTPRequestHandler):
             def do_GET(self) -> None:  # noqa: N802
                 path = self.path.split("?")[0]
+                outer.requests.append(path)
                 if path in outer.override:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html")
@@ -864,3 +866,103 @@ def test_page_readability_cases_sign_in_cache_blank_missing_script_missing_figur
             assert r_repeat["changed"] is False and world.remote_head() == head_before
     finally:
         custom.close()
+
+
+def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A local TLS server stands in for Access. Only a matching pair may read any file."""
+    import ssl
+    import urllib.error
+    import urllib.request
+    import publish_research_topics as publisher
+
+    stage = _stage_with_real_png(world, B, fixture.UPD_B1)
+    world.publish(B, stage)
+    head = world.remote_head()
+    public = world.deploy / "public"
+    outside = world.site.url + "outside-origin"
+    with (public / "topics.html").open("a") as html:
+        html.write(f'<img src="{outside}">')
+    cert, key = world.root / "test.crt", world.root / "test.key"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+                    "-out", str(cert), "-keyout", str(key)], capture_output=True, check=True)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    trusted = ssl.create_default_context(cafile=str(cert))
+    monkeypatch.setattr(ssl, "create_default_context", lambda **_: trusted)
+    monkeypatch.setenv("NODE_EXTRA_CA_CERTS", str(cert))
+    token = {"id": "synthetic.client.id", "secret": "synthetic.secret.value"}
+    requests = []
+    denied = {}
+
+    class Protected(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            valid = (self.headers.get("CF-Access-Client-Id") == token["id"] and
+                     self.headers.get("CF-Access-Client-Secret") == token["secret"])
+            requests.append((path, valid))
+            if path in denied or not valid:
+                self.send_response(denied.get(path, 403))
+                self.send_header("Location", world.site.url + "must-not-follow")
+                self.end_headers()
+                return
+            if path == "/topics.html":
+                self.send_response(308)
+                self.send_header("Location", self.path.replace("/topics.html", "/topics", 1))
+                self.end_headers()
+                return
+            if path == "/topics":
+                self.path = "/topics.html"
+            super().do_GET()
+
+        def log_message(self, *args):
+            pass
+
+    server = _HTTPServer(("127.0.0.1", 0), partial(Protected, directory=str(public)))
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    origin = f"https://127.0.0.1:{server.server_port}"
+    args = type("Args", (), dict(site=origin, access=dict(token, site=origin), topic=B, stage=stage,
+                                  verify_only=fixture.UPD_B1, verify_seconds=0, verify_interval=0.1))
+    run = subprocess.run
+
+    def inspect_command(cmd, **kwargs):
+        assert token["secret"] not in str(cmd)
+        assert token["id"] not in str(cmd)
+        assert token["secret"] not in Path(cmd[2]).read_text()
+        result = run(cmd, **kwargs)
+        assert token["secret"] not in result.stdout + result.stderr
+        return result
+
+    monkeypatch.setattr(subprocess, "run", inspect_command)
+    try:
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(origin + "/topics.html", context=trusted)
+        assert exc.value.code == 403
+        requests.clear()
+        result = publisher.run(args)
+        assert result["pageReadable"] == "readable", result
+        assert result["pageCheck"] == {"updatePage": "readable", "topicPage": "readable"}
+        assert all(valid for _, valid in requests)
+        assert requests.count(("/topics", True)) >= 3
+        assert any(path.endswith("key.png") for path, _ in requests)
+        assert result["changed"] is False
+        with monkeypatch.context() as context:
+            context.setattr(subprocess, "run", run)
+            assert world.remote_head() == head
+        assert token["secret"] not in json.dumps(result)
+        args.verify_seconds = 30
+        for path, status in [(f"/research/{B}/updates/{fixture.UPD_B1}/update.json", 403),
+                             ("/topics.html", 302), ("/topics.js", 307)]:
+            requests.clear()
+            denied.clear()
+            denied[path] = status
+            result = publisher.run(args)
+            assert result["accessDenied"] and result["pageReadable"] == "notVerified", result
+            assert sum(p == path for p, _ in requests) == 1
+            assert token["secret"] not in json.dumps(result)
+        assert "/must-not-follow" not in world.site.requests
+        assert "/outside-origin" not in world.site.requests
+    finally:
+        server.shutdown()
+        server.server_close()

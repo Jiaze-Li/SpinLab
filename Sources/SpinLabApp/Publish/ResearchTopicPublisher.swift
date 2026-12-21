@@ -19,6 +19,7 @@ struct ResearchPublishResult: Codable, Equatable, Sendable {
     var problems: [String] = []
     /// What this Mac lacks when running the same command again will not help (the publish helper, a system tool).
     var missing: String?
+    var accessDenied: Bool? = nil
     /// Unified sync state (#710) and page-readability status (#711: `"readable"`, `"notReadable"`, `"notVerified"`).
     var syncState: ResearchSyncState? = nil
     var pageReadable: String? = nil
@@ -80,7 +81,7 @@ struct ResearchTopicPublisher {
         )
     }
 
-    func publish(topicID: String, expectedUpdateIDs: [String]? = nil) throws -> ResearchPublishResult {
+    func publish(topicID: String, expectedUpdateIDs: [String]? = nil, verifyOnly: String? = nil) throws -> ResearchPublishResult {
         if let reason = service.layoutRefusal() { return .init(state: "refused", topicID: topicID, reason: reason) }
         let scope: ResearchPublishScope?
         do { scope = try scopeStore.load() } catch {
@@ -142,7 +143,7 @@ struct ResearchTopicPublisher {
         let stage = fileManager.temporaryDirectory.appending(path: "spinlab-research-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fileManager.removeItem(at: stage) }
         try buildStage(at: stage, shown: shown, expectedUpdateIDs: expectedUpdateIDs)
-        return try run(script: scriptURL, stage: stage, scope: scope, webRepo: webRepo, topicID: topicID)
+        return try run(script: scriptURL, stage: stage, scope: scope, webRepo: webRepo, topicID: topicID, verifyOnly: verifyOnly)
     }
 
     // MARK: stage
@@ -191,7 +192,14 @@ struct ResearchTopicPublisher {
 
     // MARK: helper
 
-    private func run(script: URL, stage: URL, scope: ResearchPublishScope, webRepo: URL, topicID: String) throws -> ResearchPublishResult {
+    /// The pickup credential is bound to one built-in origin, never a user-supplied hostname.
+    static func accessInput(site: String, confirmed: Bool, store: PhoneAccessTokenProviding) throws -> Data? {
+        let origin = URLSessionPendingSampleTransport.defaultSiteURL.absoluteString
+        guard confirmed, site == origin || site == origin + "/", let token = store.token() else { return nil }
+        return try JSONEncoder().encode(["site": origin, "id": token.clientId, "secret": token.clientSecret])
+    }
+
+    private func run(script: URL, stage: URL, scope: ResearchPublishScope, webRepo: URL, topicID: String, verifyOnly: String?) throws -> ResearchPublishResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = [
@@ -200,6 +208,17 @@ struct ResearchTopicPublisher {
             "--topic", topicID, "--stage", stage.path, "--work-dir", scopeStore.workDirectory.path,
             "--verify-seconds", String(verifySeconds), "--verify-interval", String(verifyInterval),
         ]
+        if let verifyOnly { process.arguments?.append(contentsOf: ["--verify-only", verifyOnly]) }
+        let access = try Self.accessInput(site: scope.site, confirmed: scope.isConfirmedByPerson && isolation == nil,
+                                          store: KeychainPhoneAccessTokenStore())
+        let input = Pipe()
+        if access != nil {
+            process.arguments?.append("--access-stdin")
+            process.standardInput = input
+            var env = ProcessInfo.processInfo.environment
+            for key in ["SSLKEYLOGFILE", "NODE_DEBUG", "NODE_OPTIONS", "PYTHONINSPECT"] { env.removeValue(forKey: key) }
+            process.environment = env
+        }
         try fileManager.createDirectory(at: scopeStore.workDirectory, withIntermediateDirectories: true)
         let out = Pipe()
         let err = Pipe()
@@ -214,6 +233,11 @@ struct ResearchTopicPublisher {
                 reason: "The publish helper could not start (\(Self.redactErrorText(error.localizedDescription, knownPaths: [service.rootURL.path, webRepo.path, scopeStore.workDirectory.path, stage.path]))). Run the command again.",
                 syncState: .syncPending, pageReadable: "notVerified"
             )
+        }
+
+        if let access {
+            defer { try? input.fileHandleForWriting.close() }
+            try input.fileHandleForWriting.write(contentsOf: access)
         }
 
         let outBox = PipeDataBox()
@@ -240,7 +264,7 @@ struct ResearchTopicPublisher {
         let errData = errBox.data
 
         let knownPaths = [service.rootURL.path, webRepo.path, scopeStore.workDirectory.path, stage.path]
-        let stderrSummary = Self.stderrSummary(from: errData, knownPaths: knownPaths)
+        let stderrSummary = access == nil ? Self.stderrSummary(from: errData, knownPaths: knownPaths) : nil
 
         if timedOut {
             let detail = stderrSummary.map { " (\($0))" } ?? ""

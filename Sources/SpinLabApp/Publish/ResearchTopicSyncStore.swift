@@ -82,7 +82,7 @@ struct ResearchTopicSyncStore {
     func pendingTopics(for libraryID: String?) throws -> [ResearchTopicSyncRecord] {
         let all = try loadAll().values
         return all.filter { record in
-            guard record.syncState == .syncPending || record.syncState == .pushed else { return false }
+            guard record.syncState == .syncPending || (record.syncState == .pushed && record.pendingUpdateID != nil) else { return false }
             if let libraryID, !libraryID.isEmpty {
                 return record.libraryID == libraryID
             }

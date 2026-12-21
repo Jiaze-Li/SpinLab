@@ -25,12 +25,14 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -416,7 +418,47 @@ def commit_topic(
 
 # --- 5. the page --------------------------------------------------------------------------------------------------
 
-def verify_page(site: str, topic: str, update: str, expected: bytes, seconds: float, interval: float) -> tuple[bool, str]:
+class AccessDenied(Exception):
+    """Never include server-supplied text or request headers in this error."""
+
+
+class PageRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Pages canonicalizes /topics.html to /topics. Only this exact same-origin
+        # rewrite can inherit the credentials, never an Access login redirect.
+        source = urllib.parse.urlsplit(req.full_url)
+        if source.path == "/topics.html" and source._replace(path="/topics").geturl() == newurl:
+            target = urllib.request.Request(newurl)
+            for key, value in req.header_items():
+                if key.lower().startswith("cf-access-client-"):
+                    target.add_unredirected_header(key, value)
+            return target
+        raise AccessDenied()
+
+
+def _open(request, access):
+    if access is None:
+        return urllib.request.urlopen(request, timeout=10)
+    origin = access["site"]
+    if not origin.startswith("https://") or not request.full_url.startswith(origin + "/"):
+        raise AccessDenied()
+    for name, value in [("Id", access["id"]), ("Secret", access["secret"])]:
+        if not re.fullmatch(r"[!-~]+", value):
+            raise AccessDenied()
+        request.add_unredirected_header("CF-Access-Client-" + name, value)
+    # Some macOS Python installations have no default CA bundle.
+    context = ssl.create_default_context(cafile="/etc/ssl/cert.pem" if sys.platform == "darwin" else None)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), PageRedirect(),
+                                         urllib.request.HTTPSHandler(context=context))
+    try:
+        return opener.open(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        if 300 <= error.code < 400 or error.code in (401, 403):
+            raise AccessDenied() from None
+        raise
+
+
+def verify_page(site: str, topic: str, update: str, expected: bytes, seconds: float, interval: float, access=None) -> tuple[bool, str]:
     """Check whether the live site serves this update's update.json with the exact SHA-256 digest."""
     url = f"{site.rstrip('/')}/research/{topic}/updates/{update}/update.json"
     want = hashlib.sha256(expected).hexdigest()
@@ -427,19 +469,21 @@ def verify_page(site: str, topic: str, update: str, expected: bytes, seconds: fl
         n += 1
         request = urllib.request.Request(f"{url}?spinlab-check={n}-{int(time.time())}", headers={"Cache-Control": "no-cache", "User-Agent": "spinlab-publish-check"})
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with _open(request, access) as response:
                 body = response.read(64 * 1024 * 1024)
             if hashlib.sha256(body).hexdigest() == want:
                 return True, ""
+            if body.lstrip()[:1] == b"<" and re.search(br"sign[ -]?in|cloudflare access|type=.password", body, re.I):
+                raise AccessDenied()
             reason = ("the site answered with a web page (a sign-in or error page), not the update"
                       if body.lstrip()[:1] == b"<" else "the site still serves an older or different copy of the update")
         except urllib.error.HTTPError as error:
             if error.code in (401, 403):
-                reason = f"the site requires sign-in or blocks access (HTTP {error.code})"
+                raise AccessDenied() from None
             else:
                 reason = f"the site answered HTTP {error.code} for the update"
         except (urllib.error.URLError, OSError, ValueError) as error:
-            reason = f"the site could not be reached ({redact(str(getattr(error, 'reason', error)))})"
+            reason = "The protected site could not be reached." if access else f"the site could not be reached ({redact(str(getattr(error, 'reason', error)))})"
         if time.monotonic() + interval > end:
             return False, reason
         time.sleep(interval)
@@ -465,7 +509,7 @@ def _extract_key_figure_paths(topic: str, update: str, update_json: dict[str, An
     return True, featured
 
 
-def _probe_topics_html(site: str) -> tuple[str, str]:
+def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
     """Quick HTTP probe of topics.html before invoking headless Chrome.
 
     Returns ("ok", ""), ("notVerified", reason), or ("notReadable", reason).
@@ -476,14 +520,14 @@ def _probe_topics_html(site: str) -> tuple[str, str]:
         headers={"Cache-Control": "no-cache", "User-Agent": "spinlab-publish-check"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with _open(request, access) as response:
             html = response.read(4 * 1024 * 1024).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
             return "notVerified", f"the site requires sign-in or blocks access (HTTP {error.code})"
         return "notReadable", f"topics.html answered HTTP {error.code}"
     except (urllib.error.URLError, OSError, ValueError) as error:
-        return "notVerified", f"topics.html could not be reached ({redact(str(getattr(error, 'reason', error)))})"
+        return "notVerified", "The protected page could not be reached." if access else f"topics.html could not be reached ({redact(str(getattr(error, 'reason', error)))})"
     if not html.strip():
         return "notReadable", "topics.html is blank"
     if 'id="topics-root"' not in html and "id='topics-root'" not in html:
@@ -502,6 +546,7 @@ def verify_page_readable(
     update_bytes: bytes,
     seconds: float,
     interval: float,
+    access=None,
 ) -> tuple[str, str, dict[str, Any], bool]:
     """Verify the rendered topic and update pages and key figures online (#711).
 
@@ -522,13 +567,13 @@ def verify_page_readable(
     node = shutil.which("node")
 
     while True:
-        probe_status, probe_reason = _probe_topics_html(site)
+        probe_status, probe_reason = _probe_topics_html(site, access)
         if probe_status != "ok":
             last_status, last_reason, last_checks = probe_status, probe_reason, {"topicsHtml": probe_status}
             if probe_status == "notVerified" and (
                 "sign-in" in probe_reason.lower() or "HTTP 401" in probe_reason or "HTTP 403" in probe_reason
             ):
-                return last_status, last_reason, last_checks, ran_chrome
+                raise AccessDenied(probe_reason)
         elif not node or not helper.is_file():
             return "notVerified", "Headless browser check helper or node is not available on this Mac.", {"topicsHtml": "ok"}, False
         else:
@@ -548,13 +593,16 @@ def verify_page_readable(
             try:
                 ran_chrome = True
                 proc = subprocess.run(
-                    [node, str(helper), str(spec_path)],
+                    [node, str(helper), str(spec_path)] + (["--access-stdin"] if access else []),
+                    input=json.dumps(access) if access else "",
                     capture_output=True,
                     text=True,
                     timeout=60,
                 )
                 line = (proc.stdout or "").strip().splitlines()
                 parsed = json.loads(line[-1]) if line else {}
+                if parsed.get("accessDenied"):
+                    raise AccessDenied()
                 last_status = str(parsed.get("status") or "notVerified")
                 last_reason = redact(str(parsed.get("reason") or ""))
                 last_checks = parsed.get("checks") or {}
@@ -607,6 +655,25 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "changedFiles": [],
     }
 
+    if args.verify_only is not None:
+        if args.verify_only != update:
+            raise Stop("refused", "The staged update changed before verification.")
+        result["changed"] = False
+    else:
+        _publish(args, topic, staged, entry, result)
+    result["state"] = "pushed"
+    try:
+        return _verify(args, topic, update, update_bytes, result)
+    except AccessDenied as denied:
+        result["checkedWhere"] = _checked_where(args.site, ran_chrome=False)
+        result["accessDenied"] = True
+        result["reason"] = "Verification failed: access denied or sign-in required. Check the Cloudflare Access policy and desktop credential before retrying."
+        if str(denied):
+            result["reason"] += " " + str(denied)
+        return result
+
+
+def _publish(args, topic, staged, entry, result):
     check_checkout(Path(args.web_repo), args.remote, args.branch)
     key = hashlib.sha1(f"{args.remote}\n{args.branch}".encode()).hexdigest()[:12]
     work = Path(args.work_dir)
@@ -651,8 +718,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         lock.release()
 
+
+def _verify(args, topic, update, update_bytes, result):
     started = time.monotonic()
-    ok, why = verify_page(args.site, topic, update, update_bytes, args.verify_seconds, args.verify_interval)
+    ok, why = verify_page(args.site, topic, update, update_bytes, args.verify_seconds, args.verify_interval, args.access)
     if not ok:
         result["state"] = "pushed"
         result["pageReadable"] = "notVerified"
@@ -663,7 +732,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     result["state"] = "pageVerified"
     remaining = max(0.0, args.verify_seconds - (time.monotonic() - started))
     readable, read_why, page_checks, ran_chrome = verify_page_readable(
-        args.site, topic, update, update_bytes, remaining, args.verify_interval
+        args.site, topic, update, update_bytes, remaining, args.verify_interval, args.access
     )
     result["pageReadable"] = readable
     result["pageCheck"] = page_checks
@@ -687,7 +756,18 @@ def main() -> int:
     parser.add_argument("--lock-seconds", type=float, default=120.0)
     parser.add_argument("--template-dir", help="Override Web Library template directory (for tests)")
     parser.add_argument("--skip-page-upgrade", action="store_true", help="Do not upgrade research page template files")
+    parser.add_argument("--verify-only", metavar="UPDATE")
+    parser.add_argument("--access-stdin", action="store_true")
     args = parser.parse_args()
+    args.access = None
+    if args.access_stdin:
+        try:
+            args.access = json.load(sys.stdin)
+            origin = args.access["site"]
+            if not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", origin) or args.site not in (origin, origin + "/"):
+                raise ValueError()
+        except (KeyError, ValueError, TypeError):
+            parser.error("Invalid verification site or credential input")
     if re.match(r"(?i)^https?://[^/]*@", args.remote):
         parser.error("the remote may not contain sign-in details")
     if args.remote.startswith("-") or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", args.branch):
@@ -697,7 +777,10 @@ def main() -> int:
     except Stop as stop:
         result = {"topicID": args.topic, "state": stop.state, "reason": redact(stop.reason), "problems": [redact(p) for p in stop.problems]}
     except Exception as error:  # a crash is a result too: nothing is hidden, nothing was force-pushed
-        result = {"topicID": args.topic, "state": "savedLocally", "reason": f"Unexpected problem: {redact(str(error))[:300]}. Run the command again."}
+        if args.access is not None:
+            result = {"topicID": args.topic, "state": "savedLocally", "reason": "Protected verification helper failed."}
+        else:
+            result = {"topicID": args.topic, "state": "savedLocally", "reason": f"Unexpected problem: {redact(str(error))[:300]}. Run the command again."}
     result.setdefault("schema", "spinlab.research-publish/v1")
     result.setdefault("problems", [])
     result.setdefault("pageReadable", "notVerified")
