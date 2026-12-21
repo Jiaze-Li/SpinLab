@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:50:13.155Z",
+  "updatedAt": "2026-12-21T06:54:37.031Z",
   "task": {
     "id": "research-access-pages",
     "branch": "research-access-pages",
     "title": "research-access-pages",
     "task": "Development branch: research-access-pages",
     "started": "2026-12-21T14:35:31+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Preserve the Research HTML probe identity through protected Pages redirects",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 740,
-      "state": "open",
+      "state": "closed",
       "title": "Complete authenticated Research verification through the deployed Pages route",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/740",
-      "merged": false,
-      "updatedAt": "2026-12-21T06:49:59Z"
+      "merged": true,
+      "mergedAt": "2026-12-21T06:54:14Z",
+      "closedAt": "2026-12-21T06:54:14Z",
+      "updatedAt": "2026-12-21T06:54:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-21T06:54:14Z",
+    "outcome": "Merged"
   }
 }
