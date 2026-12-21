@@ -204,7 +204,10 @@ enum ResearchSubmitCommand {
                 result.next = ["Nothing left this Mac. Only a person can confirm publish authorization in SpinLab's Publish page."]
             }
         case "savedLocally", "pushed":
-            if published.missing != nil {
+            if published.accessDenied == true {
+                result.retryable = false
+                result.next = ["Check Cloudflare Access and the desktop credential before verifying this update again."]
+            } else if published.missing != nil {
                 result.next = ["Saved here. Sending needs what `missing` names; running the same command again will not help."]
             } else if published.state == "refused" {
                 result.retryable = false
@@ -265,7 +268,7 @@ enum ResearchSubmitCommand {
                             return .init(
                                 state: "pushed", topicID: topicID, updateID: updateID,
                                 topicLink: record.topicLink, updateLink: record.updateLink,
-                                reason: record.lastError, syncState: .pushed, pageReadable: "notVerified"
+                                reason: record.lastError, accessDenied: record.pendingUpdateID == nil, syncState: .pushed, pageReadable: "notVerified"
                             )
                         }
                     case .syncPending:

@@ -8,6 +8,7 @@
 //   - when expectFigures is true: every rendered <img> loads (complete && naturalWidth > 0) and no key figure fails
 //   - zero-figure updates are judged by rendered text
 // Prints one JSON object to stdout. Exit code 0 always (caller reads status).
+import { get } from 'node:https';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +29,69 @@ const summary = String(spec.summary || '').trim();
 const expectFigures = Boolean(spec.expectFigures);
 const keyFigurePaths = Array.isArray(spec.keyFigurePaths) ? spec.keyFigurePaths : [];
 const timeoutMs = Math.max(3000, Number(spec.timeoutMs || 25000));
+
+// Keep the token out of Chrome (including redirects, service workers and profile files).
+// Only the verifier's own direct TLS GET sees it. Never forward browser headers, cookies
+// or redirect destinations, and never proxy a request to another origin.
+const access = process.argv[3] === '--access-stdin' ? JSON.parse(readFileSync(0, 'utf8')) : null;
+let accessDenied = false;
+async function fulfillPrivate({ requestId, request }, sessionId) {
+  const fail = () => send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, sessionId);
+  const url = new URL(request.url);
+  if (accessDenied || request.method !== 'GET' || url.protocol !== 'https:' ||
+      url.origin !== access.site || siteOrigin !== access.site || url.username || url.password ||
+      url.pathname.startsWith('/api/')) return fail();
+  const response = await new Promise((resolve, reject) => {
+    const req = get(url, {
+      agent: false,
+      rejectUnauthorized: true,
+      headers: {
+        'CF-Access-Client-Id': access.id,
+        'CF-Access-Client-Secret': access.secret,
+        'Accept-Encoding': 'identity',
+        'Cache-Control': 'no-cache',
+      },
+    }, resolve);
+    req.on('error', reject);
+    req.setTimeout(10000, () => req.destroy(new Error('request timed out')));
+  });
+  const code = response.statusCode;
+  // Preserve the canonical Pages URL so relative paths are resolved by Chrome.
+  if (code >= 300 && code < 400 && url.pathname === '/topics.html' && response.headers.location) {
+    const destination = new URL(response.headers.location, url);
+    if (destination.href === siteOrigin + '/topics' + url.search) {
+      response.destroy();
+      return send('Fetch.fulfillRequest', {
+        requestId, responseCode: code, responseHeaders: [{ name: 'Location', value: destination.href }],
+      }, sessionId);
+    }
+  }
+  if ((code >= 300 && code < 400) || code === 401 || code === 403) {
+    accessDenied = true;
+    response.destroy();
+    return fail();
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response) {
+    size += chunk.length;
+    if (size > 64 * 1024 * 1024) return fail();
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  const responseHeaders = [{ name: 'Cache-Control', value: 'no-store' }];
+  for (const name of ['content-type', 'content-security-policy', 'x-content-type-options', 'content-encoding']) {
+    const value = response.headers[name];
+    if (value) responseHeaders.push({ name, value });
+  }
+  if ([access.id, access.secret].some(key => bytes.includes(key) || responseHeaders.some(h => h.value.includes(key)))) {
+    accessDenied = true;
+    return fail();
+  }
+  return send('Fetch.fulfillRequest', {
+    requestId, responseCode: code, responseHeaders, body: bytes.toString('base64'),
+  }, sessionId);
+}
 
 function findChrome() {
   const candidates = [
@@ -131,6 +195,7 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
     let info = null;
     while (Date.now() < deadline) {
       await sleep(120);
+      if (accessDenied) return { status: "notVerified" };
       if (mainDocStatus === 401 || mainDocStatus === 403) {
         return { status: 'notVerified', reason: `access control (HTTP ${mainDocStatus})`, failedAssets, failedFigures };
       }
@@ -336,6 +401,16 @@ try {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Network.enable', {}, sessionId);
   await send('Network.setBypassServiceWorker', { bypass: true }, sessionId);
+  if (access) {
+    listeners.add(msg => {
+      if (msg.sessionId !== sessionId || msg.method !== 'Fetch.requestPaused') return;
+      fulfillPrivate(msg.params, sessionId).catch(() => {
+        send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId).catch(() => {});
+      });
+    });
+    await send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] }, sessionId);
+  }
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
 
   const updateUrl = `${site}/topics.html?topic=${encodeURIComponent(topicID)}&update=${encodeURIComponent(updateID)}`;
@@ -356,9 +431,18 @@ try {
     status = topicCheck.status;
     reason = `topic page: ${topicCheck.reason || 'not readable'}`;
   }
-  console.log(JSON.stringify({ status, reason, checks: { updatePage: updateCheck, topicPage: topicCheck } }));
+  if (accessDenied || /sign-in|access control/i.test(reason)) {
+    console.log(JSON.stringify({ status: 'notVerified', accessDenied: true }));
+  } else if (access) {
+    console.log(JSON.stringify({ status, reason: reason ? 'Protected page did not pass the rendering check.' : '',
+      checks: { updatePage: updateCheck.status, topicPage: topicCheck?.status } }));
+  } else {
+    console.log(JSON.stringify({ status, reason, checks: { updatePage: updateCheck, topicPage: topicCheck } }));
+  }
 } catch (error) {
-  console.log(JSON.stringify({ status: 'notVerified', reason: `Browser check could not run (${String(error.message || error).slice(0, 200)}).`, checks: {} }));
+  if (accessDenied) console.log(JSON.stringify({ status: 'notVerified', accessDenied: true }));
+  else if (access) console.log(JSON.stringify({ status: 'notVerified', reason: 'Protected page check failed.' }));
+  else console.log(JSON.stringify({ status: 'notVerified', reason: `Browser check could not run (${String(error.message || error).slice(0, 200)}).`, checks: {} }));
 } finally {
   try { ws?.close(); } catch {}
   try { chrome.kill(); } catch {}

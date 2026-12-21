@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -16,7 +16,7 @@ extension InboxAgentCommandLine {
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
         if action == "submit" { return try ResearchSubmitCommand.run(arguments: arguments, index: index, environment: environment) }
-        let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic"]][action] ?? []
+        let own: Set<String> = ["list": [], "show": ["--topic"], "save": ["--draft", "--figures"], "publish": ["--topic", "--verify-only"]][action] ?? []
         let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: topicsUsage)
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
         if action == "save", words["--draft"] == nil { throw AppError.validation("topics save needs --draft <draft.json>. Usage: \(topicsUsage)") }
@@ -52,7 +52,8 @@ extension InboxAgentCommandLine {
                 service: service,
                 scopeStore: scopeStore(environment),
                 syncStore: syncStore(environment),
-                publisher: topicPublisher(library: libraryRoot, service: service, environment: environment)
+                publisher: topicPublisher(library: libraryRoot, service: service, environment: environment),
+                verifyOnly: words["--verify-only"]
             )
             exitCode = result.exitCode
             data = try encoder.encode(result)

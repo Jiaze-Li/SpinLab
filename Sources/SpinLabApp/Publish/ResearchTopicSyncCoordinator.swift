@@ -172,6 +172,7 @@ enum ResearchTopicSyncCoordinator {
         scopeStore: ResearchPublishScopeStore,
         syncStore: ResearchTopicSyncStore,
         publisher: ResearchTopicPublisher,
+        verifyOnly: String? = nil,
         now: () -> Date = Date.init
     ) throws -> ResearchPublishResult {
         if let reason = service.layoutRefusal() {
@@ -226,6 +227,15 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
+        if let verifyOnly {
+            guard !verifyOnly.isEmpty, expectedUpdateID == verifyOnly, existing.latestUpdateID == verifyOnly,
+                  existing.libraryID == libraryID,
+                  [.pushed, .onlineDataMatches, .pageReadable].contains(existing.syncState),
+                  let site = try scopeStore.load()?.site,
+                  existing.updateLink == site.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/topics.html?topic=\(topicID)&update=\(verifyOnly)" else {
+                return .init(state: "refused", topicID: topicID, reason: "Only the latest pushed update at the authorized site can be verified.")
+            }
+        }
         let released = existing.releasedUpdateIDSet
         let storedLocalOnlyIDs = Set(shown.updates.filter { $0.localOnly == true && !released.contains($0.id) }.map(\.id))
         let blocked = shown.topic.updateIDs.filter { id in
@@ -251,12 +261,16 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
-        var result = try publisher.publish(topicID: topicID, expectedUpdateIDs: shown.topic.updateIDs)
+        var result = try publisher.publish(topicID: topicID, expectedUpdateIDs: shown.topic.updateIDs, verifyOnly: verifyOnly)
+        if verifyOnly != nil && !["pushed", "pageVerified"].contains(result.state) { return result }
         result.updateID = result.updateID ?? (expectedUpdateID.isEmpty ? nil : expectedUpdateID)
         result.syncState = result.syncState ?? ResearchTopicPublisher.syncState(for: result.state)
         result.pageReadable = result.pageReadable ?? "notVerified"
 
-        _ = try? syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
+        var recorded = false
+        let updated = try? syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
+            if verifyOnly != nil && record != existing { return }
+            recorded = true
             record.lastAttemptAt = stamp
             if let link = result.topicLink {
                 record.topicLink = link
@@ -285,11 +299,14 @@ enum ResearchTopicSyncCoordinator {
                 record.syncedUpdateID = expectedUpdateID
                 record.pendingUpdateID = nil
                 record.syncedAt = stamp
-            } else if result.state == "localOnly" || result.state == "refused" || result.missing != nil {
+            } else if result.state == "localOnly" || result.state == "refused" || result.missing != nil || result.accessDenied == true {
                 record.pendingUpdateID = nil
             } else {
                 record.pendingUpdateID = expectedUpdateID
             }
+        }
+        if verifyOnly != nil && (!recorded || updated == nil) {
+            throw AppError.validation("The sync record changed or could not be saved. Check the current status before verifying again.")
         }
         return result
     }
