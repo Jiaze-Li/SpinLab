@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-21T05:52:13.195Z",
+  "task": {
+    "id": "research-access-verification",
+    "branch": "research-access-verification",
+    "title": "research-access-verification",
+    "task": "Development branch: research-access-verification",
+    "started": "2026-12-21T13:51:57+08:00",
+    "status": "In progress",
+    "current": "Plan authenticated Research page verification without republishing (#737)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "578c5cac68c4dbce69f094dc4629bb6e45df3a38",
+        "branch": "research-access-verification",
+        "timestamp": "2026-12-21T13:51:57+08:00",
+        "message": "Plan authenticated Research page verification without republishing (#737)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
