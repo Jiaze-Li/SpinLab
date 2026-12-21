@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:35:55.081Z",
+  "updatedAt": "2026-12-21T06:35:53.238Z",
   "task": {
     "id": "research-access-pages",
     "branch": "research-access-pages",
@@ -19,7 +19,14 @@
         "message": "Plan verification of protected Pages redirects and browser rendering (#737)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 740,
+      "state": "open",
+      "title": "Complete authenticated Research verification through the deployed Pages route",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/740",
+      "merged": false,
+      "updatedAt": "2026-12-21T06:35:35Z"
+    },
     "completed": null,
     "outcome": null
   }
