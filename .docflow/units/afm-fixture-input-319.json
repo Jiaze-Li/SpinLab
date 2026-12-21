@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:04:03.080Z",
+  "updatedAt": "2026-12-21T06:11:40.187Z",
   "task": {
     "id": "afm-fixture-input-319",
     "branch": "afm-fixture-input-319",
@@ -8,15 +8,26 @@
     "task": "Development branch: afm-fixture-input-319",
     "started": "2026-12-21T14:03:45+08:00",
     "status": "In progress",
-    "current": "Plan a test-only input location for existing AFM fixtures (#319)",
+    "current": "Allow AFM tests to read original samples from a separate input directory",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-21T14:08:15+08:00",
+        "text": "Plan a test-only input location for existing AFM fixtures (#319)"
+      }
+    ],
     "commits": [
       {
         "sha": "eacdb52c8debac46cce856855fbc605a55dbb3e8",
         "branch": "afm-fixture-input-319",
         "timestamp": "2026-12-21T14:03:45+08:00",
         "message": "Plan a test-only input location for existing AFM fixtures (#319)"
+      },
+      {
+        "sha": "86494f9c78ce2d23a9b9d7c61e669057ec3b0575",
+        "branch": "afm-fixture-input-319",
+        "timestamp": "2026-12-21T14:08:15+08:00",
+        "message": "Allow AFM tests to read original samples from a separate input directory"
       }
     ],
     "pr": {
