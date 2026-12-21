@@ -10,7 +10,9 @@ enum AFMLocalSample: String {
     case lno14 = "LNO14/samples/LNO14||STO|001/measurements/afm/LNO14_AFM.ibw"
     case lno23 = "LNO23/samples/LNO23||STO|001/measurements/afm/LNO23_CONTACT_0000_AFM.ibw"
 
-    static let root = "/Users/jack/Downloads/data/batches/LNO"
+    // Override only the input directory. Missing required files must still fail.
+    static let root = ProcessInfo.processInfo.environment["SPINLAB_AFM_SAMPLE_ROOT"]
+        ?? "/Users/jack/Downloads/data/batches/LNO"
 
     var url: URL { URL(fileURLWithPath: "\(Self.root)/\(rawValue)") }
     var isPresent: Bool { FileManager.default.fileExists(atPath: url.path) }
