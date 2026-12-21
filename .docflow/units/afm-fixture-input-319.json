@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21T06:12:00.342Z",
+  "updatedAt": "2026-12-21T06:15:58.804Z",
   "task": {
     "id": "afm-fixture-input-319",
     "branch": "afm-fixture-input-319",
     "title": "afm-fixture-input-319",
     "task": "Development branch: afm-fixture-input-319",
     "started": "2026-12-21T14:03:45+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Allow AFM tests to read original samples from a separate input directory",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 739,
-      "state": "open",
+      "state": "closed",
       "title": "Allow the AFM tests to read the same original fixtures from a separate directory",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/739",
-      "merged": false,
-      "updatedAt": "2026-12-21T06:11:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-21T06:15:44Z",
+      "closedAt": "2026-12-21T06:15:44Z",
+      "updatedAt": "2026-12-21T06:15:44Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-21T06:15:44Z",
+    "outcome": "Merged"
   }
 }
