@@ -3,12 +3,10 @@
 (function () {
   // The host removes .html and canonicalizes index.html to /. Identify the
   // rendered document instead. A report belongs to News even with a topic ID.
-  const p = new URLSearchParams(location.search);
   let here = "library";
   if (document.getElementById("topics-root")) {
-    const report = p.get("topic") && p.get("update");
-    const research = p.get("sample") || (!report && (p.get("topic") || p.get("view") === "research"));
-    here = research ? "research" : "news";
+    const route = window.Research.route(window.Research.params());
+    here = route === "report" || route === "news" ? "news" : "research";
   } else if (document.getElementById("sample-form")) here = "new";
   const items = [["news", "News", "./topics.html"], ["research", "Research", "./topics.html?view=research"],
     ["library", "Library", "./index.html?view=library"], ["new", "New sample", "./new-sample.html"]];
@@ -16,6 +14,10 @@
   nav.className = "site-nav";
   nav.setAttribute("aria-label", "Sections");
   nav.innerHTML = items.map(([key, label, href]) => `<a href="${href}"${key === here ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+  const brand = document.createElement("span");
+  brand.className = "site-brand";
+  brand.textContent = "SpinLab";
+  nav.prepend(brand);
   document.body.appendChild(nav);
   document.body.classList.add("has-site-nav");
 })();

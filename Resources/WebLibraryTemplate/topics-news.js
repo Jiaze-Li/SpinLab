@@ -15,22 +15,21 @@
   const id = (topicId, updateId) => `${topicId}/${updateId}`;
   R.newsMarkRead = (topicId, updateId) => { const set = readSet(); set.add(id(topicId, updateId)); writeSet(set); };
 
-  // The key figure of an update: the one it marks featured, else none (no figure is picked for it).
-  const keyFigure = (data) => (data?.figures || []).find((f) => f.featured && R.safeRel(f.image));
-
   function card(entry, data, isRead) {
     const { topic, update } = entry;
-    const fig = keyFigure(data);
+    const fig = R.leadFigure(data);
+    const copy = R.readingCopy(update);
     const samples = (data?.samples || []);
     const corrected = (data?.claims || []).flatMap((c) => c.against || []).find((r) => r.updateID !== update.id);
     return `<li class="rs-card rs-news${isRead ? "" : " rs-news-unread"}" data-update="${esc(id(topic.id, update.id))}" data-read="${isRead ? "1" : "0"}">
-      <div class="rs-card-meta">${isRead ? "" : `<span class="rs-dot" aria-label="Unread"></span> `}<a href="${esc(R.href({ topic: topic.id }))}">${esc(topic.title)}</a> · ${esc(R.date(update.createdAt))} ${R.chip("change", R.KIND[update.kind] || update.kind || "Update")}</div>
-      <h3><a data-news="1" href="${esc(R.updateHref(topic.id, update.id))}">${esc(update.title)}</a></h3>
-      <p>${esc(update.summary)}</p>
+      <div class="rs-copy"><div class="rs-card-meta">${isRead ? "" : `<span class="rs-dot" aria-label="Unread"></span> `}<a href="${esc(R.href({ topic: topic.id }))}">${esc(topic.title)}</a> · ${esc(R.date(update.createdAt))} ${R.chip("change", R.KIND[update.kind] || update.kind || "Update")}</div>
+      <h3><a data-news="1" href="${esc(R.updateHref(topic.id, update.id))}">${esc(copy.headline)}</a></h3>
+      <p>${esc(copy.body)}</p>
       ${corrected ? `<p class="rs-card-meta">Corrects an earlier judgement: <a href="${esc(R.updateHref(topic.id, corrected.updateID) + `#claim-${corrected.claimID}`)}">see the original</a></p>` : ""}
       ${data ? "" : `<p class="rs-note rs-note-warn">The details of this update could not be read; its page explains why.</p>`}
-      ${fig ? `<figure class="rs-news-fig"><a data-news="1" href="${esc(R.figureHref(topic.id, update.id, fig))}"><img loading="lazy" src="./research/${esc(topic.id)}/updates/${esc(update.id)}/${esc(fig.image)}" alt="${esc(fig.caption)}"${fig.width ? ` width="${esc(fig.width)}" height="${esc(fig.height)}"` : ""} /></a><figcaption class="rs-card-meta">${esc(fig.caption)}</figcaption></figure>` : ""}
       ${samples.length ? `<p class="rs-card-meta">Samples: ${samples.map((s) => R.sampleChip(s)).join(", ")}</p>` : ""}
+      <a class="rs-read" data-news="1" href="${esc(R.updateHref(topic.id, update.id))}">Read report <span aria-hidden="true">→</span></a></div>
+      ${fig ? `<figure class="rs-news-fig"><a data-news="1" href="${esc(R.figureHref(topic.id, update.id, fig))}"><img loading="lazy" src="./research/${esc(topic.id)}/updates/${esc(update.id)}/${esc(fig.image)}" alt="${esc(fig.caption)}"${fig.width ? ` width="${esc(fig.width)}" height="${esc(fig.height)}"` : ""} /></a><figcaption class="rs-card-meta">${esc(R.plotLabel(fig))}</figcaption></figure>` : ""}
       </li>`;
   }
 
@@ -60,7 +59,6 @@
     const unreadCount = all.filter((e) => !read.has(id(e.topic.id, e.update.id))).length;
     const tab = (name, label, on) => `<a class="rs-tab" role="tab" aria-selected="${on}" data-show="${name}" href="${esc(R.href({ show: name === "all" ? null : name, n: null }, location.search))}">${label}</a>`;
     d.root.innerHTML = `${head}
-      <p class="rs-lede">What is new, newest first. Each entry keeps what it said when it was written.</p>
       <div class="rs-tabs" role="tablist" aria-label="Which updates">${tab("all", `All (${all.length})`, !unreadOnly)}${tab("unread", `Unread (${unreadCount})`, unreadOnly)}
         ${unreadCount ? `<button type="button" class="rs-btn" data-mark-all>Mark all read</button>` : ""}</div>
       ${shown.length ? `<ol class="rs-cards rs-news-list">${shown.map((e, i) => card(e, details[i].status === "ok" ? details[i].data : null, read.has(id(e.topic.id, e.update.id)))).join("")}</ol>`

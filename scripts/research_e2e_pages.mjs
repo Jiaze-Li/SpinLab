@@ -181,6 +181,7 @@ try {
     assert.equal(await run(`document.querySelectorAll('#rs-viewer img').length`), 0, 'no figure is invented');
     await shot('04-missing-reference');
     await open(`?topic=${T1}&update=${input.week1}&k=loopOverlay&s=${input.sampleIDs[4]}&t=30&h=1&d=${encodeURIComponent('0deg + 30deg + 60deg')}&v=processed#figures`, 'missing-harmonic');
+    await run(`document.querySelector('.rs-coverage summary').click()`);
     // The 60° device is drawn in the 3ω figure only; the 1ω figure of the other two says which device has no 1ω.
     assert.match(await text('#rs-coverage'), /no 1ω/i);
     await quality('missing');
@@ -214,6 +215,7 @@ try {
 
     // 6. week 2 alone: Samples 11-20 only, the counterexample and the mismatch
     await open(`?topic=${T1}&update=${input.week2}`, 'update-week2');
+    await run(`document.querySelector('.rs-coverage summary').click()`);
     const names2 = await run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort()`);
     assert.deepEqual(names2, week2Prefixes, 'the week 2 page lists Samples 11–20 only');
     await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);

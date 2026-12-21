@@ -102,8 +102,8 @@
       <p class="rs-claim-text">${esc(claim.text)}</p>
       ${revisedMark(ctx, update.id, claim.id)}
       ${against}
-      ${claim.scope ? `<p class="rs-scope"><span class="rs-label">Holds for</span> ${esc(claim.scope)}</p>` : ""}
-      ${limits ? `<div class="rs-label">Limits</div>${limits}` : ""}
+      ${limits}
+      ${claim.scope ? `<details class="rs-details rs-scope"><summary>Measurement conditions</summary><p>${esc(claim.scope)}</p></details>` : ""}
       ${evidenceList(ctx, update, claim.counterEvidence || [], "Counterexamples", openCounter)}
       ${evidenceList(ctx, update, claim.evidence || [], "Evidence", false)}
     </article>`;
@@ -119,6 +119,6 @@
     const older = ref.updateID !== latestId;
     return `<li class="rs-ref"><div>${chip(found.claim.state, R.STATE[found.claim.state] || found.claim.state)} <span class="rs-ref-text">${esc(found.claim.text)}</span></div>
       ${revisedMark(ctx, ref.updateID, ref.claimID)}
-      <div class="rs-ref-meta">${found.claim.scope ? `${esc(found.claim.scope)} · ` : ""}<a href="${esc(R.updateHref(ctx.topicId, ref.updateID) + `#claim-${ref.claimID}`)}">${older ? `From ${esc(R.date(found.update.data.createdAt))}: ` : ""}claim, limits and evidence</a></div></li>`;
+      <div class="rs-ref-meta"><a href="${esc(R.updateHref(ctx.topicId, ref.updateID) + `#claim-${ref.claimID}`)}">${older ? `From ${esc(R.date(found.update.data.createdAt))}: ` : ""}claim, limits and evidence</a></div></li>`;
   };
 })();

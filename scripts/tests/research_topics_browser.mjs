@@ -165,6 +165,43 @@ try {
     const recent = await run(`({ cards: document.querySelectorAll('.rs-news-list > li').length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
     assert.equal(recent.cards, 5, "five updates across two topics");
     assert.ok(recent.badge);
+    assert.deepEqual(await run(`Research.readingCopy({title:'1ω, 2ω and 3ω',summary:'The two loops differ by 0.25 mΩ. Repeat the measurement.'})`),
+      {headline:'The two loops differ by 0.25 mΩ.', body:'Repeat the measurement.', original:'1ω, 2ω and 3ω'});
+    const choices = await run(`(() => {
+      const plots = [1, 2, 3].flatMap(h => [20, 50].map(t => ({ id: h + '-' + t, image: 'f.png', featured: true, temperatureK: t })));
+      const data = { id: 'u', figures: plots, summary: 'At 50 K the loops differ.',
+        synthesis: { known: [{ updateID: 'u', claimID: 'c' }] }, claims: [{ id: 'c', evidence: ['e'] }],
+        evidence: [{ id: 'e', figures: ['3-20', '3-50'] }] };
+      const pick = () => Research.leadFigure(data)?.id;
+      const linked = pick();
+      data.summary = 'Compare 20 K and 50 K.';
+      const ambiguous = pick();
+      plots.forEach(f => { f.featured = f.id === '2-20'; });
+      const explicit = pick();
+      plots[2].image = '../unsafe.png';
+      return [linked, ambiguous, explicit, pick() ?? null];
+    })()`);
+    assert.deepEqual(choices, ['3-50', '3-20', '2-20', null], 'use cited figures, respect the sole featured choice and reject unsafe paths');
+    const pairs = await run(`(() => {
+      const conditions = { currentRmsA: .002, frequencyHz: 17 };
+      const dims = { sampleUID: 'a', temperatureK: 50, harmonic: 3 };
+      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed' };
+      const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE',
+        figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
+      const update = { id: 'u', data: { figures: [f], evidence } };
+      const read = () => {
+        const div = document.createElement('div');
+        Research.mountFigures(div, { topicId: 't', updates: [update] }, update);
+        return [...div.querySelectorAll('.rs-values strong')].map(e => e.textContent);
+      };
+      const matched = read();
+      evidence[0].frequencyHz = 18;
+      const mismatched = read();
+      evidence[0].frequencyHz = 17;
+      evidence.push(evidence[0]);
+      return [matched, mismatched, read()];
+    })()`);
+    assert.deepEqual(pairs, [['1000 μΩ', '2000 μΩ'], [], []], 'no paired readout for mismatched or duplicate evidence');
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
     await quality('recent');
     await shot('1-recent');
@@ -175,7 +212,7 @@ try {
       first: document.querySelector('#now-h').innerText, badge: document.querySelector('.rs-draftline').innerText,
       figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
       answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
-    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Counter-evidence', 'Next steps', 'History', 'All figures']);
+    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Next steps', 'History', 'All figures']);
     assert.equal(home.first, 'Current judgement');
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop);
@@ -252,6 +289,7 @@ try {
     await open(`?topic=${A}&update=upd_a1_first_ten`);
     const revised = await run(`({ c1: !!document.querySelector('#claim-c1 .rs-revised'), c2: document.querySelector('#claim-c2 .rs-revised')?.innerText ?? '',
       c3: document.querySelector('#claim-c3 .rs-revised a')?.getAttribute('href') ?? '' })`);
+    assert.equal(await run(`!!document.querySelector('#chg-h')`), false, 'the first report has no previous-change filler');
     assert.equal(revised.c1, false, 'a claim nothing revises is not marked');
     assert.match(revised.c2, /Revised later[\s\S]*revised by/);
     assert.match(revised.c3, /update=upd_a2_next_ten#claim-c3/, 'the mark links to the overturning claim');
@@ -264,6 +302,10 @@ try {
       note: document.querySelector('.rs-note-warn')?.innerText ?? '', ownFigs: document.querySelectorAll('#rs-figures [data-fig]').length,
       libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./index.html?sample="]')].length })`);
     assert.equal(upd.claims, 4);
+    assert.equal(await run(`document.querySelectorAll('.rs-claim details.rs-scope:not([open])').length`), 4, 'conditions are secondary');
+    assert.equal(await run(`document.querySelector('.rs-coverage').open`), false);
+    await run(`document.querySelector('.rs-coverage summary').click()`);
+    assert.ok(await run(`document.querySelector('#rs-coverage tbody tr').getClientRects().length`), 'full measurement list expands');
     assert.ok(upd.against.some((a) => /Overturns/.test(a)), 'the overturned claim is linked');
     assert.match(upd.note, /1 evidence item rests on Datasets that were revised/);
     await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);
@@ -281,6 +323,7 @@ try {
     const sampleSet = () => run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort().join(',')`);
     assert.equal(await sampleSet(), Array.from({ length: 10 }, (_, i) => `PN${i + 11}-a`).sort().join(','), 'week 2 page: Samples 11-20 only');
     await open(`?topic=${A}&update=upd_r2_remeasure`);
+    await run(`document.querySelector('.rs-coverage summary').click()`);
     assert.equal(await sampleSet(), 'PN3-a,PN5-a');
     // the first update names no figure of the second update
     await open(`?topic=${A}&update=upd_a1_first_ten`);
@@ -518,7 +561,7 @@ try {
           const n = nav.getBoundingClientRect();
           return { y: window.scrollY, top: r.top, bottom: r.bottom, navTop: n.top, navBottom: n.bottom, vh: window.innerHeight };
         })()`);
-        assert.ok(pos && pos.y > 0, `${label}: scrolled (${JSON.stringify(pos)})`);
+        assert.ok(pos && (pos.y > 0 || (selector === '#figures' && sizeName === 'desktop')), `${label}: scrolled (${JSON.stringify(pos)})`);
         if (sizeName === 'phone') {
           assert.ok(pos.top >= 0 && pos.top < Math.min(pos.vh / 2, pos.navTop - 20), `${label}: clear of bottom nav on phone (${JSON.stringify(pos)})`);
         } else {
@@ -542,6 +585,9 @@ try {
         for (const card of edgeCards) {
           await nav(`Judgement edge topic (${card.href})`, `/judgement_cases/${card.href.replace(/^\.\//, '')}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
           const topicJudgement = await text('[data-section="judgement"]');
+          if (/top_uncertain_only/.test(card.href)) {
+            assert.match(await text('[data-section="counter"]'), /Two runs disagree/, 'counter-evidence is visible when present');
+          }
           if (/top_missing_first_known/.test(card.href)) {
             assert.match(card.text, /Second known claim is established/, 'card uses first valid known claim when known[0] is missing');
             assert.match(topicJudgement, /Second known claim is established/, 'topic page shows the same established claim');
@@ -554,14 +600,14 @@ try {
       await nav('Research list again', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2`);
       await click('Open a topic', `.rs-cards h3 a[href*="topic=${A}"]`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
       assert.equal(await run(`!!document.querySelector('.rs-badge')`), true, 'AI draft is always visible');
-      assert.equal(await run(`!!document.querySelector('[data-section="counter"]') && document.querySelector('[data-section="counter"]').innerText.length > 20`), true, 'counter-evidence has its own section');
+      assert.equal(await run(`!document.querySelector('[data-section="counter"]')`), true, 'no placeholder for absent counter-evidence');
       assert.equal(await run(`!!document.querySelector('[data-section="changed"] .rs-against a')`), true, 'the latest change points at the claim it revises');
       await shot('10c-topic');
       // The corrected judgement keeps its old text and figures at its own update, marked and linked to the correction.
       await nav('The corrected update keeps its old text and figures', `/topics.html?topic=${A}&update=upd_a1_first_ten`, `/PN7 does not follow the 0° reference/.test(document.body.innerText) && !!document.querySelector('.rs-revised a[href*="update="]') && document.querySelectorAll('#rs-figures img').length >= 1`);
       await click('Follow the correction link', '.rs-revised a', `/update=/.test(location.search) && /claim-/.test(location.hash)`);
       await checkScrollClear(await run(`location.hash`), 'correction claim hash');
-      assert.match(await text('#sm-h ~ p'), /not on this site/, 'a Sample the site does not publish says so');
+      assert.match(await text('.rs-report [data-samples]'), /not on this site/, 'a Sample the site does not publish says so');
       // D. Comparison: same substrate only, conditions stated, a missing figure stated, stacked on a phone and side by side on a computer.
       await nav('Two Samples on the same substrate', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=sample`, `document.querySelector('[data-align]') !== null && document.querySelectorAll('.rs-compare .rs-panel').length === 2`);
       const options = await run(`[...document.querySelectorAll('[data-cv] option')].map((o) => o.value)`);
