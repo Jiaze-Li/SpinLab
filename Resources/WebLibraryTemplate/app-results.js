@@ -81,6 +81,8 @@
       if (draftCache.has(key)) continue;
       try {
         const saved = await store.loadDraft(key);
+        // Typed or confirmed while the saved draft was being read: that is newer, keep it.
+        if (draftCache.has(key)) continue;
         const savedBaseline = saved?.baseline && typeof saved.baseline === "object" ? saved.baseline : null;
         draftCache.set(key, {
           text: typeof saved?.text === "string" ? saved.text : null,
@@ -89,7 +91,7 @@
         });
         if (typeof saved?.text === "string") changed = true;
       } catch {
-        draftCache.set(key, { text: null, baseline: null, loaded: true });
+        if (!draftCache.has(key)) draftCache.set(key, { text: null, baseline: null, loaded: true });
       }
     }
     if (changed && selectedSample()?.sampleUID === sample.sampleUID) {
