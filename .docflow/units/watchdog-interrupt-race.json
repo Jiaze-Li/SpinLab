@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T09:18:27.617Z",
+  "task": {
+    "id": "watchdog-interrupt-race",
+    "branch": "watchdog-interrupt-race",
+    "title": "watchdog-interrupt-race",
+    "task": "Development branch: watchdog-interrupt-race",
+    "started": "2026-12-22T17:18:05+08:00",
+    "status": "In progress",
+    "current": "Stop the test run when it is interrupted while starting (#755)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "519830da70b4b0f39c6ccae227b1a549c935ef11",
+        "branch": "watchdog-interrupt-race",
+        "timestamp": "2026-12-22T17:18:05+08:00",
+        "message": "Stop the test run when it is interrupted while starting (#755)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
