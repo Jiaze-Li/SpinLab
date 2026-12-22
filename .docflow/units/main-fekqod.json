@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T15:25:52.555Z",
+  "updatedAt": "2026-12-22T17:39:32.027Z",
   "task": {
     "id": "main-fekqod",
     "branch": "main-fekqod",
@@ -8,7 +8,7 @@
     "task": "Development branch: main-fekqod",
     "started": "2026-12-22T08:36:33Z",
     "status": "In progress",
-    "current": "Say when Chrome quits during the page test, and give the slow-start test time on a busy Mac",
+    "current": "Name the tests that failed and then passed, not everything in their group (#753)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,18 @@
       {
         "at": "2026-12-22T23:25:30+08:00",
         "text": "Bring the faster test runs up to date with main and its Mac check setup"
+      },
+      {
+        "at": "2026-12-22T23:55:09+08:00",
+        "text": "Say when Chrome quits during the page test, and give the slow-start test time on a busy Mac"
+      },
+      {
+        "at": "2026-12-23T00:31:37+08:00",
+        "text": "Keep other tests' rules out of the sample creation tests, and say how Chrome ended"
+      },
+      {
+        "at": "2026-12-23T01:00:27+08:00",
+        "text": "Merge main into the test-run speed-up"
       }
     ],
     "commits": [
@@ -48,6 +60,24 @@
         "branch": "main-fekqod",
         "timestamp": "2026-12-22T23:25:30+08:00",
         "message": "Say when Chrome quits during the page test, and give the slow-start test time on a busy Mac"
+      },
+      {
+        "sha": "d4c99351ceff99c93eb60de55fc8d7a301a3be74",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-22T23:55:09+08:00",
+        "message": "Keep other tests' rules out of the sample creation tests, and say how Chrome ended"
+      },
+      {
+        "sha": "025f06184b7f0f72da8665f1384d6941341860fc",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-23T00:31:37+08:00",
+        "message": "Merge main into the test-run speed-up"
+      },
+      {
+        "sha": "18f9302afae5046fc565886a0d524bd1c1448b0f",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-23T01:00:27+08:00",
+        "message": "Name the tests that failed and then passed, not everything in their group (#753)"
       }
     ],
     "pr": {
