@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T06:52:54.508Z",
+  "task": {
+    "id": "direct-delivery-rules",
+    "branch": "direct-delivery-rules",
+    "title": "direct-delivery-rules",
+    "task": "Development branch: direct-delivery-rules",
+    "started": "2026-12-22T14:52:36+08:00",
+    "status": "In progress",
+    "current": "Let agents carry a requested change through merge without the retired Deliver workflow",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ed704988a7548564d80ed046095797c1fa1a6035",
+        "branch": "direct-delivery-rules",
+        "timestamp": "2026-12-22T14:52:36+08:00",
+        "message": "Let agents carry a requested change through merge without the retired Deliver workflow"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
