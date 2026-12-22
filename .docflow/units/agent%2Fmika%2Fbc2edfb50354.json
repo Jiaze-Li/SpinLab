@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:15:23.928Z",
+  "updatedAt": "2026-12-22T07:15:29.425Z",
   "task": {
     "id": "agent/mika/bc2edfb50354",
     "branch": "agent/mika/bc2edfb50354",
@@ -19,7 +19,14 @@
         "message": "Clear the Inbox discard plan with pending imports and let users keep files independently"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 746,
+      "state": "open",
+      "title": "Clear stale Inbox discard plans and allow keeping files",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/746",
+      "merged": false,
+      "updatedAt": "2026-12-22T07:15:13Z"
+    },
     "completed": null,
     "outcome": null
   }
