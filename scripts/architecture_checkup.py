@@ -475,7 +475,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
             "实际收益和更简单的替代，建议保留、简化、移除或待验证。记录这次复盘独有的发现和额外耗时，未知就注明。"
         )
         if k == 10:
-            trial += " 汇总三批的发现与成本，建议保留、缩减或停止复盘；下一批自动停止试行。"
+            trial += " 本单关闭后停止试行，系统会另开评估单汇总三批的发现与成本。"
     return f"""{batch_marker(k, batch)}
 由 `scripts/architecture_checkup.py` 自动开出：从体检 #524 开单起，按合并进 main 的顺序每 {EVERY} 个 PR 一批，本单负责第 {k} 批（#{batch[0]['number']} … #{batch[-1]['number']}，共 {len(batch)} 个）。{since}{queue}
 
@@ -664,9 +664,35 @@ def process_review_reminders(dry: bool) -> None:
         print(f"review-after-merges #{num}: marked {REVIEW_DUE_LABEL} ({len(prs)} of {target})")
 
 
+def open_trial_evaluation(claims: dict[int, dict], dry: bool) -> None:
+    """The serialized trigger creates this ordinary issue before opening batch 11."""
+    last = claims.get(10)
+    if not last or _is_open(last) or 11 in claims:
+        return
+    marker = f"<!-- workflow-trial-evaluation: #{last['number']} -->"
+    # Include closed evaluations on retries, without relying on GitHub search indexing.
+    items = gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues?state=all&since={_created_at(last)}&per_page=100")
+    if any("pull_request" not in i and marker in (i.get("body") or "") for i in items):
+        return
+    reports = "、".join(f"第 {k} 批 #{claims[k]['number']}" if k in claims else f"第 {k} 批缺失"
+                       for k in (8, 9, 10))
+    body = f"""{marker}
+真实流程复盘试行已停止。请核对体检报告（{reports}），在本单评论中给出评估。
+
+- 逐批列出常规体检遗漏、复盘独有的发现及影响，附证据。区分无新增发现和缺少报告或证据。
+- 比较实际收益、额外耗时、维护复杂度、继续与停止的风险及更简单的做法。未知成本注明未知。
+- 建议保留、缩减或停止，说明理由。证据不足写待验证。记录结论后关闭，本单不会自动恢复试行。
+"""
+    if dry:
+        print(body)
+    else:
+        print(gh("issue", "create", "--title", "评估第 8–10 批真实流程复盘的收益与成本", "--body", body).strip())
+
+
 def open_due_checkup(dry: bool) -> int:
     """Open the checkup issue for the lowest unclaimed full batch, if one is due."""
     batches, remainder, checkups, claims = read_ledger()
+    open_trial_evaluation(claims, dry)
     k = next_batch(batches, claims, checkups)
     open_now = [i["number"] for i in checkups if _is_open(i)]
     print(f"merge ledger: {len(batches)} full batches of {EVERY}, remainder {len(remainder)}; "
@@ -777,6 +803,8 @@ class ReplayGitHub:
             self._fail_once(endpoint.split("?")[0].replace("repos/{owner}/{repo}/", ""))
             if f"labels={LABEL}" in endpoint:
                 return json.dumps([[dict(i) for i in self.issues if LABEL in _issue_labels(i)]])
+            if "issues?state=all&since=" in endpoint:
+                return json.dumps([self.issues])
             if "issues?state=open" in endpoint:
                 return json.dumps([[dict(i) for i in self.issues if _is_open(i)]])
             match = re.search(r"issues/(\d+)/comments", endpoint)
@@ -792,7 +820,7 @@ class ReplayGitHub:
             body = args[args.index("--body") + 1]
             self.issues.append({"number": number, "title": args[args.index("--title") + 1], "state": "open",
                                 "created_at": self.tick(), "body": body, "comments": 0,
-                                "labels": [{"name": args[args.index("--label") + 1]}]})
+                                "labels": [{"name": args[args.index("--label") + 1]}] if "--label" in args else []})
             self.writes.append(f"issue create #{number}")
             print(f"[replay, not sent] issue create #{number}: {body.splitlines()[0]}")
             return f"https://github.com/replay/issues/{number}"
