@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T06:52:54.508Z",
+  "updatedAt": "2026-12-22T06:53:36.137Z",
   "task": {
     "id": "direct-delivery-rules",
     "branch": "direct-delivery-rules",
@@ -19,7 +19,14 @@
         "message": "Let agents carry a requested change through merge without the retired Deliver workflow"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 744,
+      "state": "open",
+      "title": "Let agents carry a requested change through merge without the retired Deliver workflow",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/744",
+      "merged": false,
+      "updatedAt": "2026-12-22T06:53:20Z"
+    },
     "completed": null,
     "outcome": null
   }
