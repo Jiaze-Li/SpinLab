@@ -120,13 +120,34 @@ struct V514InboxFeatureStoreTests {
 
     // MARK: - clearPendingImports
 
-    @Test("clearPendingImports empties queue and clears selection")
+    private static let discard = InboxPageDiscardGroup(
+        root: FileManager.default.temporaryDirectory,
+        files: [.init(path: "empty.csv", role: "analysisInput", bytes: 0, state: "local", discard: "emptyMeasurement")]
+    )
+
+    @Test("Clear Imports resets the queue, selection and discard plan together")
     func clearPendingImports() {
         let p1 = Self.makePending(fileName: "a.dat")
         let store = Self.makeStore(pendingImports: [p1])
+        store.addPendingDiscards([Self.discard])
+        #expect(store.pendingDiscards == [Self.discard])
         store.clearPendingImports()
+        #expect(store.pendingDiscards.isEmpty)
         #expect(store.pendingImports.isEmpty)
         #expect(store.selectedPendingImportID == nil)
+    }
+
+    @Test("Keep Files cancels discards with or without pending imports", arguments: [true, false])
+    func keepFiles(hasImports: Bool) {
+        let items = hasImports ? [Self.makePending()] : []
+        let store = Self.makeStore(pendingImports: items)
+        store.addPendingDiscards([Self.discard])
+        #expect(store.pendingDiscards == [Self.discard])
+        store.cancelPendingDiscards()
+        #expect(store.pendingDiscards.isEmpty)
+        #expect(store.lastDiscardSummary == nil)
+        #expect(store.pendingImports.map(\.id) == items.map(\.id))
+        #expect(store.selectedPendingImportID == items.first?.id)
     }
 
     // MARK: - replacePendingImports

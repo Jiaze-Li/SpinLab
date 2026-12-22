@@ -4,12 +4,15 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 
 ## Choosing the Minimum Sufficient Verification
 
+SpinLab is used mainly through AI agents, so a change is verified by command by default. Real GUI acceptance is required only for the last row, the steps a person must take in the app or that can lose data (Jack, 2026-12-22). When a change fits several rows, each of them applies.
+
 | Change type | Verification method | Notes |
 | --- | --- | --- |
 | Calculations, parsing, grouping, sorting, persistence model | Deterministic `swift test` | Zero user interference, fastest feedback |
 | Plot pixels, figure layout math, sheet geometry | Offline rendering / `CGImage` / `NSHostingView` tests (e.g. `AFMFigureFormatTests`, `AdaptiveSheetGeometryTests`) | Zero user interference, avoids launching the desktop app |
-| Existing user flow regression (save/reopen, multi-page, real AppKit layout) | Single-command `run_session.sh` replaying an existing scripted flow | Reuses one session-scoped virtual display across dual launches |
-| New visible UI or interaction not covered above | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
+| Behavior an agent command reaches (`--inbox-agent`) | Run the command on an isolated Library with synthetic data ([isolated launch](../../docs/architecture/ISOLATED_LAUNCH.md)) and check its numbers, figures and what it wrote | Proves the behavior, not the button that also triggers it |
+| Interface change outside the last row: a control, page, sheet or multi-step interaction | `swift test` for what the control does, plus offline rendering or geometry tests when layout changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
+| Interface step that gives or widens the publish authorization or releases a held-back update, adopts a result, or deletes or writes data | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Required even when a command does the same write. When unsure whether a change belongs here, it does. Zero model polling; never use ad-hoc clicks as final evidence |
 
 ## Scope of Automated GUI Acceptance (#605, approved by Jack 2026-12-18)
 
@@ -27,13 +30,13 @@ Real GUI acceptance runs in a disposable Tart guest (2 vCPU / 4 GB, clone of a p
 ```zsh
 python3 scripts/gui_validation/gui_queue.py enqueue --pr 542 --sha HEAD     # prints PENDING_ACCEPTANCE (exit 3); works with the disk unplugged
 python3 scripts/gui_validation/gui_queue.py run [--wait-busy 600]            # one batch = one VM for every pending task, then shut down + delete the clone + unmount
-python3 scripts/gui_validation/gui_queue.py check --pr 542 --sha HEAD       # exit 0 only with valid evidence: this is the deliver gate
+python3 scripts/gui_validation/gui_queue.py check --pr 542 --sha HEAD       # exit 0 only with valid evidence: this is the GUI acceptance gate
 python3 scripts/gui_validation/gui_queue.py status [--pr 542]                # tasks, attempts, superseded_by, failures
 python3 scripts/gui_validation/gui_queue.py retry --id <task>                # failed -> pending (same commit only)
 python3 scripts/gui_validation/gui_queue.py unblock --pr 542 --flows <flow> --reason "<what changed>"   # lift a stop (controller only)
 ```
 
-Register the gate with the delivery tool: `delivery.js check -- python3 scripts/gui_validation/gui_queue.py check --pr <N> --sha HEAD`. A PR that needs GUI acceptance cannot be delivered while this check fails (queued, failed, stale or never queued).
+Run `python3 scripts/gui_validation/gui_queue.py check --pr NUMBER --sha HEAD` with the actual PR number. Record the exit status, full commit SHA and evidence links in the acceptance map. A PR that needs GUI acceptance cannot be delivered while this check fails (queued, failed, stale or never queued).
 
 - **State** lives in `~/Library/Caches/spinlab-gui-queue` (override `SPINLAB_GUI_QUEUE_DIR`): one JSON per task, evidence per task, `batch.json` for the running batch. No daemon and no timer: every command runs once and exits.
 - **Configuration** is the untracked `config.json` in that folder (machine paths never go in the repo): `bin` (tart binary), `home` (Tart storage folder on the external volume), `image` (sparse image holding it), `master_vm`, `storage_marker` (a path that exists only while the storage is online; the image path works).

@@ -12,7 +12,7 @@ import Testing
 struct AFMEndToEndRealFileTests {
 
     private static let candidatePaths: [String] = [
-        "/Users/jack/Downloads/data/batches/LNO/LNO22/samples/LNO22||STO|001/measurements/afm/LNO22_CONTACT_0000_AFM.ibw",
+        AFMLocalSample.lno22.url.path,
         "/Users/jack/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/OneDrive - National University of Singapore.noindex/OneDrive - National University of Singapore/Desktop/Y1 MRAM/experiment results/sample data/LiJiaze AFM/LSMO/LSMO13_CONTACT_0000.ibw",
     ]
 

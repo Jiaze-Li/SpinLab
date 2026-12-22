@@ -1,10 +1,10 @@
 // Headless Chrome E2E regression harness for mobile New Sample persistence, reusable parameters, and receipt compaction.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
+import { startChrome } from './start_chrome.mjs';
 
 const [legacyPublicDir, v2PublicDir, chromePath] = process.argv.slice(2);
 if (!legacyPublicDir || !v2PublicDir || !chromePath) {
@@ -72,28 +72,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-new-sample-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-], { stdio: ['ignore', 'pipe', 'pipe'] });
-
-let wsUrl = null;
-const start = Date.now();
-while (!wsUrl && Date.now() - start < 10000) {
-  await new Promise((r) => setTimeout(r, 100));
-  const portFile = join(profileDir, 'DevToolsActivePort');
-  if (existsSync(portFile)) {
-    const lines = readFileSync(portFile, 'utf8').trim().split('\n');
-    if (lines.length >= 2) wsUrl = `ws://127.0.0.1:${lines[0]}${lines[1]}`;
-  }
-}
-assert.ok(wsUrl, 'Chrome DevToolsActivePort must appear');
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir);
 
 class CDP {
   constructor(url) {

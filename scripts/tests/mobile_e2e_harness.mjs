@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,28 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-], { stdio: ['ignore', 'pipe', 'pipe'] });
-
-let wsUrl = null;
-const start = Date.now();
-while (!wsUrl && Date.now() - start < 10000) {
-  await new Promise((r) => setTimeout(r, 100));
-  const stderrFile = join(profileDir, 'DevToolsActivePort');
-  if (existsSync(stderrFile)) {
-    const lines = readFileSync(stderrFile, 'utf8').trim().split('\n');
-    if (lines.length >= 2) wsUrl = `ws://127.0.0.1:${lines[0]}${lines[1]}`;
-  }
-}
-assert.ok(wsUrl, 'Chrome DevToolsActivePort must appear');
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir);
 
 class CDP {
   constructor(url) {

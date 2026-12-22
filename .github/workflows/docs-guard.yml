@@ -68,3 +68,30 @@ jobs:
           python3 -m pip install --quiet pytest matplotlib
           python3 -m pytest -q scripts/tests/test_phone_writeback_contract.py \
             scripts/tests/test_research_contract_fixture.py
+
+      # The installed bundle and private Web Library functions are checked locally.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Web export, publishing and mobile persistence
+        run: |
+          google-chrome --version
+          python3 -m pytest -q -rs \
+            scripts/tests/test_export_static_library_chart_assets.py \
+            scripts/tests/test_growth_projection_export.py \
+            scripts/tests/test_mobile_new_sample_persistence.py \
+            scripts/tests/test_new_sample_form.py \
+            scripts/tests/test_result_projection_export.py \
+            scripts/tests/test_start_chrome.py \
+            scripts/tests/test_web_growth_edit_page.py \
+            scripts/tests/test_web_library_publish_guards.py \
+            scripts/tests/test_web_search_layers.py \
+            --deselect=scripts/tests/test_web_library_publish_guards.py::test_packaged_spinlab_app_bundle_publishes_without_source_tree
+
+      - name: Test runner, machine guard and disposition list
+        run: |
+          python3 -m pytest -q -rs \
+            scripts/tests/test_run_tests_in_parallel.py \
+            scripts/tests/test_test_machine_guard.py \
+            scripts/tests/test_threeomega_disposition_list.py

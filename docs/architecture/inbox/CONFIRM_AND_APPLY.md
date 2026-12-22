@@ -12,7 +12,7 @@ From a pending item to a committed Library write. The product contract (staged p
 
 ## Discarded files (page)
 
-Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the agent CLI's scan (`InboxAgentMeasurementScanner`, `discardsEmpty` off for a folder inside a personal archive folder) so page and CLI decide the same ([rule](../../../specs/01_PRODUCT_RULES.md), [CLI](AGENT_CLI.md)). Planned files are kept in `InboxFeatureStore.pendingDiscards`, listed by the Inbox page with their reason, and left out of the import. **Move to Trash** (after a confirmation) runs `InboxAgentDiscardRunner`, which moves a file only if it still has the planned bytes. Files dropped one by one (not as a folder) are not planned.
+Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the agent CLI's scan (`InboxAgentMeasurementScanner`, `discardsEmpty` off for a folder inside a personal archive folder) so page and CLI decide the same ([rule](../../../specs/01_PRODUCT_RULES.md), [CLI](AGENT_CLI.md)). Planned files are kept in `InboxFeatureStore.pendingDiscards`, listed by the Inbox page with their reason, and left out of the import. **Move to Trash** (after a confirmation) runs `InboxAgentDiscardRunner`, which moves a file only if it still has the planned bytes. A single dropped empty measurement can also produce a plan. **Keep Files** cancels the plan without changing the pending imports or moving any files.
 
 ## Which items Apply takes
 
@@ -45,7 +45,7 @@ An item stays in the queue until every target has stored its Source and reached 
 
 ## Clear Imports
 
-**Clear Imports** empties the pending queue and the per-item interaction state (`PendingCleanupService`); **Clear Selected** removes one item. Neither deletes any file: pending items point at the user's original files, and nothing in a Library is touched.
+**Clear Imports** empties the pending queue, discard plan and per-item interaction state (`PendingCleanupService`); **Clear Selected** removes one item. Neither deletes any file: pending items point at the user's original files, and nothing in a Library is touched.
 
 ## Audit log
 

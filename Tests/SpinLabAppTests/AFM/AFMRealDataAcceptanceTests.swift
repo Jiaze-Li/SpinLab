@@ -12,7 +12,7 @@ enum AFMLocalSample: String {
 
     // Override only the input directory. Missing required files must still fail.
     static let root = ProcessInfo.processInfo.environment["SPINLAB_AFM_SAMPLE_ROOT"]
-        ?? "/Users/jack/Downloads/data/batches/LNO"
+        ?? "/Users/jack/.local/share/spinlab-test-fixtures/afm"
 
     var url: URL { URL(fileURLWithPath: "\(Self.root)/\(rawValue)") }
     var isPresent: Bool { FileManager.default.fileExists(atPath: url.path) }

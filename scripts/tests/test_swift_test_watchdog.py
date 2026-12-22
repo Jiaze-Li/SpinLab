@@ -7,11 +7,14 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATCHDOG = REPO_ROOT / "scripts" / "swift_test_watchdog.py"
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import swift_test_watchdog as wd  # noqa: E402
+
+REAL_POPEN = subprocess.Popen
 
 
 def is_pid_alive(pid: int) -> bool:
@@ -195,9 +198,10 @@ class SwiftTestWatchdogTests(unittest.TestCase):
     def test_sigint_interruption_cleans_up_owned_processes(self) -> None:
         pid_file = self.tmp_path / "pids_sigint.json"
         wait_script = (
-            "import json, subprocess, sys, time\n"
+            "import json, os, subprocess, sys, time\n"
             f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
-            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            f"with open({str(pid_file)!r} + '.tmp', 'w') as f: json.dump({{'parent': os.getpid(), 'child': p.pid}}, f)\n"
+            f"os.replace({str(pid_file)!r} + '.tmp', {str(pid_file)!r})\n"
             "print('ready', flush=True)\n"
             "time.sleep(60)\n"
         )
@@ -238,6 +242,34 @@ class SwiftTestWatchdogTests(unittest.TestCase):
                 proc.stdout.close()
             if proc.stderr:
                 proc.stderr.close()
+
+    def test_interrupt_while_the_child_starts_is_handled(self) -> None:
+        started = []
+
+        def interrupted_start(*args, **kwargs):
+            child = REAL_POPEN(*args, **kwargs)
+            if kwargs.get("start_new_session"):
+                started.append(child.pid)
+                os.kill(os.getpid(), signal.SIGINT)
+            return child
+
+        args = wd.parse_args([
+            "--term-grace-sec", "0.5", "--artifact-dir", str(self.artifact_root), "--", "sleep", "60",
+        ])
+        before = signal.getsignal(signal.SIGINT)
+        with mock.patch.object(wd.subprocess, "Popen", interrupted_start):
+            rc = wd.run_watchdog(args)
+        self.assertEqual(rc, 128 + signal.SIGINT)
+        self.assertEqual(len(started), 1)
+        self.assertFalse(is_pid_alive(started[0]))
+        self.assertEqual(signal.getsignal(signal.SIGINT), before)
+
+    def test_a_command_that_cannot_start_restores_the_handlers(self) -> None:
+        before = signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)
+        args = wd.parse_args(["--artifact-dir", str(self.artifact_root), "--", str(self.tmp_path / "missing")])
+        with self.assertRaises(FileNotFoundError):
+            wd.run_watchdog(args)
+        self.assertEqual((signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)), before)
 
     def test_detect_phase_treats_swift_test_with_swiftc_as_build(self) -> None:
         procs_building = [
