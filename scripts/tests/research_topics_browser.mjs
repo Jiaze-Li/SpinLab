@@ -56,13 +56,23 @@ const server = http.createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
-const { chrome, wsUrl } = await startChrome(chromePath, profile);
+const { chrome, wsUrl, output } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let ws;
 const pending = new Map();
 let nextId = 1;
+// Without this, a Chrome that quit looks like a page that does not answer.
+let gone = null;
+const lost = (reason) => {
+  gone ??= new Error(reason);
+  for (const waiting of pending.values()) waiting.fail(gone);
+  pending.clear();
+};
+// `exit`, not `close`: a helper that still holds stderr delays `close`.
+chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal}${code === 0 ? '; something asked it to quit, on a Mac see "Chrome in the page tests" in TESTING_STRATEGY.md' : ''}). Its output:\n${output()}\nwhile running`));
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
+  if (gone) { fail(gone); return; }
   const id = nextId++;
   const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, method === 'Runtime.evaluate' ? 5000 : 20000);
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
@@ -74,8 +84,8 @@ async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
-    // A page that is navigating does not answer Runtime.evaluate: that is "not yet", not a failure.
-    try { last = await fn(); } catch (error) { if (!/not answered in time/.test(String(error))) throw error; last = false; }
+    // A page that is navigating leaves Runtime.evaluate unanswered or refuses it: that is "not yet", not a failure.
+    try { last = await fn(); } catch (error) { if (!/not answered in time|Inspected target navigated|Execution context was destroyed/.test(String(error))) throw error; last = false; }
     if (last) return last;
     await sleep(60);
   }
@@ -86,6 +96,8 @@ const results = [];
 try {
   ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
+  // The connection closes just before the exit is known: give the exit, which says more, a moment to arrive.
+  ws.onclose = ({ code }) => setTimeout(() => lost(`the connection to Chrome closed (code ${code}) but Chrome is still running`), 2000).unref();
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.method === 'Network.requestWillBeSent') requested.push(msg.params.request.url);

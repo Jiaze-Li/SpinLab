@@ -29,12 +29,31 @@ add the full local Python suite, including cases that require private dependenci
 
 | Where | What runs |
 |---|---|
-| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. |
+| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS jobs of `Controls Contract` (see [Which Mac](#which-mac)) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. These macOS jobs are skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since the build starts from the previous one). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request.
+
+### Rerun after a failure
+
+`./scripts/run_full_tests.sh` without arguments remembers a failed run in its worktree:
+
+- **Code changed since:** every test runs, the groups that failed first. If one of those groups fails
+  again, no further group starts, because the fix did not work.
+- **Same code** (same commit, file contents, Swift version, `SPINLAB_*` settings and test list, at
+  most two hours later, nothing edited between the build and the end of the failed run): only the
+  groups that have not passed run. The result says how many tests passed in the earlier run, and
+  together the two runs cover every test once, so a pass is valid for acceptance. A test that
+  failed and then passes on the same code is printed as `INTERMITTENT`: record it as
+  [Failure Classification](#failure-classification-before-editing) requires, because a rerun of a
+  few groups loads the Mac less than a full run and can hide a failure that needs load.
+- When the same place fails a second time, find the cause before running again. A longer time limit
+  is a fix only once the cause is known to be slowness.
+
+`SPINLAB_TEST_ALL_CHUNKS=1` ignores the earlier run and runs everything; use it to check a fix for a
+failure that needs load.
 
 ### Which Mac
 
@@ -53,6 +72,10 @@ side and leave Jack's Mac free. Jack's Mac, the self-hosted runner `spinlab-mac`
 - **"Re-run all jobs"** starts on GitHub's Macs again, unless GitHub had none in the attempt before; only
   the first attempt is moved automatically.
   Cancel a run that is still waiting before re-running it. "Re-run failed jobs" keeps the Mac it had.
+
+### Chrome in the page tests
+
+The page tests start the installed Google Chrome without a window. If Chrome is not allowed to run in the background (System Settings, General, Login Items & Extensions), macOS may ask such a Chrome to quit in the middle of a test, and the test reports `Chrome exited (code 0`. To confirm, look in the system log for `is not allowed to run non-foreground` from `loginwindow` at that moment. Allowing Chrome there is the Mac owner's decision. It is not a page failure, and a longer wait does not help.
 
 ### Cloud Test
 
@@ -346,7 +369,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
   or operation flows), or static Web Library export (including
   `scripts/export_static_library.py` and `scripts/web_library_export/`) must
-  run `python3 -m pytest scripts/tests` as part of closeout, in addition to the otherwise
+  run `python3 scripts/run_python_tests.py` (all of `scripts/tests`, up to four files at once) as part of closeout, in addition to the otherwise
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.

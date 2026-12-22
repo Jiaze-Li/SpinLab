@@ -1,4 +1,5 @@
-// Starts headless Chrome for the browser tests and returns it with its DevTools address.
+// Starts headless Chrome for the browser tests and returns it with its DevTools address and `output()`,
+// the last of what Chrome printed.
 // When Chrome does not come up, the error says whether it exited or was still starting, and shows
 // what Chrome itself printed. It stops waiting as soon as Chrome has exited, and removes the profile.
 import { spawn } from 'node:child_process';
@@ -7,7 +8,8 @@ import { join } from 'node:path';
 
 const LOG_CHARS = 4000;
 
-export async function startChrome(chromePath, profileDir, ms = 10000) {
+// The limit only ends a start that will never succeed; a busy GitHub machine has needed more than 10 s.
+export async function startChrome(chromePath, profileDir, ms = 30000) {
   const chrome = spawn(chromePath, [
     '--headless=new',
     '--disable-features=MacAppCodeSignClone',
@@ -32,7 +34,7 @@ export async function startChrome(chromePath, profileDir, ms = 10000) {
   while (!ended && Date.now() - start < ms) {
     if (existsSync(portFile)) {
       const [port, path] = readFileSync(portFile, 'utf8').trim().split('\n');
-      if (port && path) return { chrome, wsUrl: `ws://127.0.0.1:${port}${path}` };
+      if (port && path) return { chrome, wsUrl: `ws://127.0.0.1:${port}${path}`, output: () => log.trim() || '(none)' };
     }
     await new Promise((done) => setTimeout(done, 100));
   }

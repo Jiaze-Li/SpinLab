@@ -92,6 +92,7 @@ jobs:
       - name: Test runner, machine guard and disposition list
         run: |
           python3 -m pytest -q -rs \
+            scripts/tests/test_run_python_tests.py \
             scripts/tests/test_run_tests_in_parallel.py \
             scripts/tests/test_test_machine_guard.py \
             scripts/tests/test_threeomega_disposition_list.py

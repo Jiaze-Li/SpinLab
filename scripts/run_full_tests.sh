@@ -7,7 +7,9 @@
 # (scripts/swift_test_watchdog.py), and prints how long each step took. With no arguments the
 # tests run in several test processes at once (scripts/run_tests_in_parallel.py: every test
 # exactly once, and the run fails if fewer ran than `swift test list` lists), because one process
-# keeps under one CPU core busy. SPINLAB_TEST_WORKERS=1 runs them in one process instead.
+# keeps under one CPU core busy. After a failed run, the next one with no arguments runs only the
+# groups that have not passed when the code is unchanged, and the failed groups first when it changed
+# (SPINLAB_TEST_ALL_CHUNKS=1 runs everything regardless). SPINLAB_TEST_WORKERS=1 runs them in one process instead.
 # Arguments (for example --filter) are passed to one plain `swift test` run.
 #
 # ControlsContractGuardTests is skipped: its one test only runs scripts/check_controls_contract.sh
@@ -30,6 +32,9 @@ shift
 
 watchdog() { python3 -u "$script_dir/swift_test_watchdog.py" -- "$@"; }
 
+# Read before the build, so a rerun can prove that its test binary holds the same code.
+code="$(python3 "$script_dir/run_tests_in_parallel.py" --print-code)"
+
 build_start=$SECONDS
 watchdog swift build --build-tests
 build_sec=$((SECONDS - build_start))
@@ -38,7 +43,7 @@ echo "[run_full_tests] build took ${build_sec}s"
 test_start=$SECONDS
 status=0
 if [[ $# -eq 0 && "${SPINLAB_TEST_WORKERS:-}" != "1" ]]; then
-  python3 -u "$script_dir/run_tests_in_parallel.py" --skip ControlsContractGuardTests || status=$?
+  python3 -u "$script_dir/run_tests_in_parallel.py" --skip ControlsContractGuardTests --code "$code" || status=$?
 else
   watchdog swift test --skip-build --skip ControlsContractGuardTests "$@" || status=$?
 fi

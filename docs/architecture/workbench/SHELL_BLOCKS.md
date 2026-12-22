@@ -264,6 +264,7 @@ Layout is spatial placement only and is not an architecture layer.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFitView.swift` — the HFE lines the fit view of the batch figures draws next to each loop
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaLoopExtraction.swift` — R_AHE by HFE, R_AHE by WA and Hc as three separate tools on plain loop values
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaContactSheet.swift` — tiles the pictures of a batch into contact sheet pages
+- `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaHarmonicReport.swift` — Builds the per-angle display curves, window voltages and exploratory 1ω check that a sealed research figure carries.
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaStandardFigureSet+VersusTemperature.swift` — builds R_AHE and Hc against temperature per Sample and harmonic through the Sample comparison
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaSampleComparison.swift` — groups fitted 3ω sweeps by device, temperature and current and reports participation and repeats
 - `Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaPlotRenderer+DualAxis.swift` — renders the 3ω temperature-dependence dual-axis plot

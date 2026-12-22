@@ -41,6 +41,8 @@ def run_guard(
     env.pop("SPINLAB_SKIP_MACHINE_GUARD", None)
     env.pop("SPINLAB_GAME_MODE_CMD", None)
     env.pop("SPINLAB_TEST_LOCK_FILE", None)
+    # The cleanup scans this machine's real temporary folder; test_cleanup_test_artifacts.py covers it.
+    env["SPINLAB_SKIP_AUTO_CLEANUP"] = "1"
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
@@ -174,23 +176,17 @@ class GameModeWaitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             lock = Path(td) / "test.lock"
             flag = Path(td) / "gm_state"
-            flag.write_text("on", encoding="utf-8")
-
-            def flip_later() -> None:
-                time.sleep(0.45)
-                flag.write_text("off", encoding="utf-8")
-
-            t = threading.Thread(target=flip_later)
-            t.start()
+            # "on" until the guard has read it once, then "off": no race with a slow start.
+            read_state = Path(td) / "read_state.sh"
+            read_state.write_text(f'cat "{flag}" 2>/dev/null || echo on\necho off > "{flag}"\n', encoding="utf-8")
             res = run_guard(
                 [
                     "--lock-file", str(lock),
                     "--game-mode-poll-sec", "0.1",
-                    "--game-mode-cmd", f"cat {flag}",
+                    "--game-mode-cmd", f"sh {read_state}",
                     "--", sys.executable, "-c", "print('ran-after-wait')",
                 ]
             )
-            t.join()
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertIn("waiting for Game Mode", res.stdout)
             self.assertIn("ran-after-wait", res.stdout)
@@ -253,6 +249,7 @@ class LockCoordinationTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                env={**os.environ, "SPINLAB_SKIP_AUTO_CLEANUP": "1"},
             )
             time.sleep(0.2)
             p2 = subprocess.Popen(
@@ -266,6 +263,7 @@ class LockCoordinationTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                env={**os.environ, "SPINLAB_SKIP_AUTO_CLEANUP": "1"},
             )
             out1, err1 = p1.communicate(timeout=15)
             out2, err2 = p2.communicate(timeout=15)

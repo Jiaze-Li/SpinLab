@@ -40,6 +40,10 @@ def history(tmp_path, monkeypatch):
     ("docs/runtime.md", True), ("docs/guide.md", False),
     ("Tests/Support/Helpers.swift", True), ("scripts/run_full_tests.sh", True),
     ("scripts/tests/test_guard.py", False), ("unknown", True),
+    ("scripts/gui_validation/README.md", False), ("scripts/runtime.md", True),
+    ("Resources/README.md", True), ("Tests/README.md", True),
+    ("scripts/ci_needs_build.sh", False), ("scripts/research_e2e_pages.mjs", False),
+    ("scripts/publish_research_topics.py", True), ("scripts/test_machine_guard.py", True),
 ])
 def test_scope(history, path, full):
     assert (FULL in history({path: "change"})) == full
@@ -53,7 +57,7 @@ def test_mixed(history):
     assert ["swift", "test", "--filter", "ExampleTests"] in history({
         "Tests/ExampleTests.swift": "struct ExampleTests {}"})
     checks = history({"Sources/App.swift": "changed", "Resources/WebLibraryTemplate/index.html": "html"})
-    assert FULL in checks and required(checks) == {"python-suite": ["python3", "-m", "pytest", "scripts/tests"]}
+    assert FULL in checks and required(checks) == {"python-suite": ["python3", "scripts/run_python_tests.py"]}
 
 
 def test_no_base(history):
@@ -65,7 +69,7 @@ def test_publish(history):
     checks = history({"Sources/SpinLabApp/Publish/ResearchSyncDecision.swift": "change"})
     assert FULL in checks
     assert required(checks) == {
-        "python-suite": ["python3", "-m", "pytest", "scripts/tests"],
+        "python-suite": ["python3", "scripts/run_python_tests.py"],
         "research-e2e": ["python3", "scripts/research_e2e.py"],
     }
     assert ["pytest", "scripts/tests"] not in checks
