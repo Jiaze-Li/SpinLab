@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:32:05.735Z",
+  "updatedAt": "2026-12-22T17:36:57.797Z",
   "task": {
     "id": "fix/742-publish-only-released-updates",
     "branch": "fix/742-publish-only-released-updates",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/742-publish-only-released-updates",
     "started": "2026-12-23T00:15:18+08:00",
     "status": "In progress",
-    "current": "Give the Publish page GUI check a readable Library and have it check the release preview",
+    "current": "Merge main with the angle report into the publish fix, and list the report in the Code Map",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T00:31:41+08:00",
         "text": "Publish only the checked updates, and show all of a held update before release"
+      },
+      {
+        "at": "2026-12-23T01:36:37+08:00",
+        "text": "Give the Publish page GUI check a readable Library and have it check the release preview"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/742-publish-only-released-updates",
         "timestamp": "2026-12-23T00:31:41+08:00",
         "message": "Give the Publish page GUI check a readable Library and have it check the release preview"
+      },
+      {
+        "sha": "96140c0d47d1b40d7e8247fa38ae8f0149e57c1b",
+        "branch": "fix/742-publish-only-released-updates",
+        "timestamp": "2026-12-23T01:36:37+08:00",
+        "message": "Merge main with the angle report into the publish fix, and list the report in the Code Map"
       }
     ],
     "pr": {
