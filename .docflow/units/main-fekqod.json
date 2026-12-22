@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T14:25:21.770Z",
+  "updatedAt": "2026-12-22T15:25:50.197Z",
   "task": {
     "id": "main-fekqod",
     "branch": "main-fekqod",
@@ -8,7 +8,7 @@
     "task": "Development branch: main-fekqod",
     "started": "2026-12-22T08:36:33Z",
     "status": "In progress",
-    "current": "Bring the faster test runs up to date with main and its Mac check setup",
+    "current": "Say when Chrome quits during the page test, and give the slow-start test time on a busy Mac",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-22T22:24:35+08:00",
         "text": "Do not ask for the full Swift suite for documentation under scripts or standalone scripts"
+      },
+      {
+        "at": "2026-12-22T23:25:30+08:00",
+        "text": "Bring the faster test runs up to date with main and its Mac check setup"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "main-fekqod",
         "timestamp": "2026-12-22T22:24:35+08:00",
         "message": "Bring the faster test runs up to date with main and its Mac check setup"
+      },
+      {
+        "sha": "161bfec24cf798a5389d5c063e73fb4ccab2e40f",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-22T23:25:30+08:00",
+        "message": "Say when Chrome quits during the page test, and give the slow-start test time on a busy Mac"
       }
     ],
     "pr": {
