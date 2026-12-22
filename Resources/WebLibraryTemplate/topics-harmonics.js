@@ -43,7 +43,7 @@
     return { ...report, stale: refs.some(ref => R.datasetMark(ctx.status, ref)) };
   }
 
-  function build(figures, results, data) {
+  function build(figures, results, data, alone) {
     const samples = new Map((data.samples || []).map(s => [s.uid, s]));
     const groups = new Map(), allDevices = new Set(), allTemps = new Set();
     const usable = figures.map((f, i) => ({ f, i, i0: f.conditions?.currentRmsA, f0: f.conditions?.frequencyHz })).filter(({ f, i0, f0 }) =>
@@ -56,7 +56,7 @@
       const id = key(f.sampleUID, temp, current, frequency);
       const row = groups.get(id) || { sample: f.sampleUID, temp, current, frequency, plots: {}, devices: new Set() };
       // Two candidate panels with the same identity are ambiguous. Never choose by arrival order.
-      row.plots[f.harmonic] = f.harmonic in row.plots ? null : results[i];
+      row.plots[f.harmonic] = f.harmonic in row.plots ? { ambiguous: true, traces: [], pairs: [] } : results[i];
       f.devices.forEach(d => { row.devices.add(d); allDevices.add(d); });
       allTemps.add(temp);
       groups.set(id, row);
@@ -78,7 +78,14 @@
         series.get(id).readings.set(row.temp, row);
       }
     }
-    return { samples, names, short, devices, colors, temps, rows, series: [...series.values()] };
+    // A device measured alone has nothing to overlay. Name it, so that it does not look unmeasured.
+    const single = new Map();
+    for (const f of alone) {
+      const id = JSON.stringify([f.sampleUID, f.temperatureK, f.devices[0]]);
+      const entry = single.get(id) || { sample: f.sampleUID, temp: f.temperatureK, device: f.devices[0], harmonics: new Set() };
+      single.set(id, { ...entry, harmonics: entry.harmonics.add(f.harmonic) });
+    }
+    return { samples, names, short, devices, colors, temps, rows, series: [...series.values()], single: [...single.values()] };
   }
 
   function result(entry, temp, harmonic) {
@@ -94,8 +101,10 @@
     const control = pair(1);
     if (control?.passes === false) return false;
     if (control?.passes !== true) return null;
+    // The value itself also needs its own comparison with the 0° device: without one there is no number.
     const p = pair(harmonic);
-    const v = harmonic === 2 ? p?.correlation : p?.deltaVolts;
+    if (!p) return null;
+    const v = harmonic === 2 ? p.correlation : p.deltaVolts;
     if (!Number.isFinite(v) || (harmonic === 2 && Math.abs(v) > 1)) return null;
     return harmonic === 3 ? v * 1e6 : v;
   }
@@ -105,6 +114,7 @@
     const traces = row.plots[h]?.traces || [];
     const caption = `<figcaption>${title} <small>${unit}</small></figcaption>`;
     if (row.plots[h]?.unloaded) return `<figure>${caption}<p class="hr-empty">Could not load</p></figure>`;
+    if (row.plots[h]?.ambiguous) return `<figure>${caption}<p class="hr-empty">Several figures at these conditions, see Standard plots</p></figure>`;
     if (!traces.length) return `<figure>${caption}<p class="hr-empty">Unavailable</p></figure>`;
     let xmax = 0, ymax = 0;
     for (const trace of traces) {
@@ -124,7 +134,7 @@
       <g fill="currentColor" text-anchor="middle" font-size="13">${ticks}</g>
       <g stroke-width="2.4" stroke-linejoin="round" fill="none">${lines}</g></svg>`;
     return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${row.temp} K">${svg}</button>`}
-      ${missing.length ? `<small>Missing ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;
+      ${missing.length ? `<small>No usable ${title} signal for ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;
   }
 
   function legend(model, rows) {
@@ -142,7 +152,7 @@
     if (Object.values(row.plots).some(p => p?.unloaded)) notes.push("Some curves could not be loaded; reload the page");
     if (row.plots[1]?.unloaded) return notes;
     if (!row.devices.has("0deg")) return [...notes, "No 0° reference, not ranked"];
-    if (!row.plots[1]) return [...notes, "No 1ω check, not ranked"];
+    if (!row.plots[1] || row.plots[1].ambiguous) return [...notes, "No 1ω check, not ranked"];
     const checks = new Map(row.plots[1].pairs.filter(p => p?.devices?.[0] === "0deg").map(p => [p.devices[1], p]));
     for (const d of others) {
       const p = checks.get(d);
@@ -161,17 +171,19 @@
     const plots = rows.map(row => {
       const omitted = [...new Set(rows.flatMap(r => [...r.devices]))].filter(d => !row.devices.has(d));
       const marks = (Object.values(row.plots).some(p => p?.stale) ? " · Dataset changed" : "") +
-        (omitted.length ? " · No data for " + esc(omitted.map(label).join(", ")) : "");
+        (omitted.length ? ` · No loop of ${esc(omitted.map(label).join(", "))} at these conditions` : "");
       const warning = rankingNotes(row).map(n => ` · ${esc(n)}`).join("");
       return `<div class="hr-temp"><strong>${row.temp} K</strong> <span>${units(row)}</span><small>${marks}${warning}</small></div>
         <div class="hr-plots">${[1, 2, 3].map(h => graph(model, row, h, model.rows.indexOf(row))).join("")}</div>`;
     }).join("");
+    const alone = model.single.filter(s => s.sample === uid).map(s =>
+      `<p class="rs-muted">${esc(s.temp ?? "?")} K · ${esc([...s.harmonics].sort().map(h => h + "ω").join(", "))}: only ${esc(label(s.device))} measured, see Standard plots</p>`).join("");
     const empty = (update.data.coverage || []).filter(r => r.sampleUID === uid && r.state !== "drawn");
     const notes = empty.map(r => `<li>${esc(r.temperatureK ?? "?")} K · ${esc(r.harmonic ?? "?")}ω · ${esc(r.reason || r.state)}</li>`).join("");
     const analysis = (update.data.claims || []).filter(c => (update.data.evidence || []).some(e =>
       e.sampleUID === uid && (c.evidence || []).includes(e.id))).map(c => `<p>${esc(c.text)} <a href="#claim-${esc(c.id)}">Evidence</a></p>`).join("");
     return `${box}${full ? analysis || '<p class="rs-muted">No finding recorded for this sample.</p>' : ""}
-      ${plots || '<p>No comparable loops.</p>'}
+      ${plots || '<p>No comparable loops.</p>'}${alone}
       ${plots ? '<p class="hr-axis">μ₀H (T) · Constant offset only · Independent panel scales</p>' : ""}
       ${full ? `${notes ? `<ul>${notes}</ul>` : ""}${R.sampleChip(sample)}` : ""}`;
   }
@@ -272,7 +284,9 @@
       results.push(...await Promise.all(figures.slice(i, i + 8).map(f => read(ctx, update, f).catch(() => null))));
     }
     if (!results.some(r => r?.traces.length)) throw new Error("Missing harmonic data");
-    const model = build(figures, results, update.data);
+    const alone = (update.data.figures || []).filter(f => f.kind === "loopOverlay" && f.view === "processed" &&
+      [1, 2, 3].includes(f.harmonic) && Array.isArray(f.devices) && f.devices.length === 1 && typeof f.devices[0] === "string");
+    const model = build(figures, results, update.data, alone);
     if (model.rows.length) mount(root, model, update);
   };
 })();
