@@ -83,6 +83,7 @@ jobs:
             scripts/tests/test_mobile_new_sample_persistence.py \
             scripts/tests/test_new_sample_form.py \
             scripts/tests/test_result_projection_export.py \
+            scripts/tests/test_start_chrome.py \
             scripts/tests/test_web_growth_edit_page.py \
             scripts/tests/test_web_library_publish_guards.py \
             scripts/tests/test_web_search_layers.py \

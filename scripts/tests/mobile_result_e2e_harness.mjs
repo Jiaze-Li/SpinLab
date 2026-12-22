@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,31 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-res-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-], { stdio: ['ignore', 'ignore', 'pipe'] });
-
-const wsUrl = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Chrome DevTools WS timeout')), 15000);
-  chrome.stderr.on('data', (chunk) => {
-    const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/);
-    if (match) {
-      clearTimeout(timer);
-      resolve(match[1]);
-    }
-  });
-  chrome.on('exit', (code) => {
-    clearTimeout(timer);
-    reject(new Error(`Chrome exited early (${code})`));
-  });
-});
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 15000);
 
 class CDP {
   constructor(url) {

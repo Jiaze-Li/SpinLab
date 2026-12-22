@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,36 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-note-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-]);
-
-let wsUrl = null;
-for (let attempt = 0; attempt < 50; attempt += 1) {
-  await new Promise((r) => setTimeout(r, 150));
-  const activePortPath = join(profileDir, 'DevToolsActivePort');
-  if (!existsSync(activePortPath)) continue;
-  const [devPort] = readFileSync(activePortPath, 'utf8').trim().split('\n');
-  const res = await fetch(`http://127.0.0.1:${devPort}/json/version`);
-  if (res.ok) {
-    const info = await res.json();
-    wsUrl = info.webSocketDebuggerUrl;
-    break;
-  }
-}
-if (!wsUrl) {
-  chrome.kill('SIGKILL');
-  server.close();
-  rmSync(profileDir, { recursive: true, force: true });
-  throw new Error('Failed to start headless Chrome DevTools');
-}
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 7500);
 
 class CDP {
   constructor(url) {
