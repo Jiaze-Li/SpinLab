@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T08:52:21.967Z",
+  "updatedAt": "2026-12-22T14:24:59.058Z",
   "task": {
     "id": "main-fekqod",
     "branch": "main-fekqod",
@@ -8,12 +8,16 @@
     "task": "Development branch: main-fekqod",
     "started": "2026-12-22T08:36:33Z",
     "status": "In progress",
-    "current": "Do not ask for the full Swift suite for documentation under scripts or standalone scripts",
+    "current": "Bring the faster test runs up to date with main and its Mac check setup",
     "next": "",
     "history": [
       {
         "at": "2026-12-22T08:52:04Z",
         "text": "Repeat only what is needed after a failed full test run, and run the Python suite in parallel"
+      },
+      {
+        "at": "2026-12-22T22:24:35+08:00",
+        "text": "Do not ask for the full Swift suite for documentation under scripts or standalone scripts"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "main-fekqod",
         "timestamp": "2026-12-22T08:52:04Z",
         "message": "Do not ask for the full Swift suite for documentation under scripts or standalone scripts"
+      },
+      {
+        "sha": "ebd742bbbd35c1c646460a9377c6a2466715e734",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-22T22:24:35+08:00",
+        "message": "Bring the faster test runs up to date with main and its Mac check setup"
       }
     ],
     "pr": {
