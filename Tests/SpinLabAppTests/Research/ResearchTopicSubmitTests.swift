@@ -96,6 +96,29 @@ struct ResearchTopicSubmitTests {
         // Every figure leads back to its Dataset revision, method and parameters, and says SpinLab drew it (#693).
         #expect(stored.figures.allSatisfy { $0.origin?.source == "spinlab" && $0.origin?.tool == "topics submit" && !$0.datasets.isEmpty })
         #expect(stored.figures.allSatisfy { $0.origin?.parameters["views"] != nil && $0.origin?.parameters["kind"] == $0.kind.rawValue })
+        let third = try #require(stored.figures.first { $0.harmonic == 3 && $0.view.rawValue == "processed" })
+        #expect(third.origin?.parameters["harmonicReport"] == "v1")
+        let sidecar = w.e.root.appending(path: "records/research/\(topicID)/updates/\(updateID)/\(third.data)")
+        let values = try JSONDecoder().decode(ThreeOmegaStandardFigureContract.FigureData.self, from: Data(contentsOf: sidecar))
+        let supplement = try #require(values.harmonicReport)
+        #expect(supplement.component == "X")
+        #expect(Set(supplement.traces.map(\.device)) == ["0deg", "30deg"])
+        // Computing it again from the same Datasets finds no change, in the harmonic reports either; a stored number that differs is found.
+        func recompute() throws -> ThreeOmegaResearchRecompute.Report {
+            try ThreeOmegaResearchRecompute.run(topicID: topicID, updateID: updateID, rootURL: w.e.root, service: LibraryAssetService(libraryStore: LibraryStore()))
+        }
+        let same = try recompute()
+        #expect(same.changes.isEmpty && same.checked.figures == stored.figures.count, "\(same.changes)")
+        #expect(!same.notCompared.contains { $0.contains("harmonic report") }, "\(same.notCompared)")
+        let original = try Data(contentsOf: sidecar)
+        var altered = values
+        let trace = supplement.traces[0]
+        altered.harmonicReport = .init(component: supplement.component, traces: [.init(
+            device: trace.device, datasetID: trace.datasetID, revision: trace.revision, fieldT: trace.fieldT, volts: trace.volts.map { $0 * 1.01 }
+        )] + supplement.traces.dropFirst(), pairs: supplement.pairs)
+        try JSONEncoder().encode(altered).write(to: sidecar)
+        #expect(try recompute().changes.map(\.quantity) == ["display voltage traces"])
+        try original.write(to: sidecar)
         // The default answer carries IDs, counts and links, no paths of this Mac and no data columns (#693).
         let answer = try #require(first.output)
         #expect(!answer.contains(w.e.root.path) && !answer.contains(w.scratch.path) && !answer.contains("\"x\""))

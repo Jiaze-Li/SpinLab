@@ -123,6 +123,8 @@ equal to the fit's). `ThreeOmegaContactSheet` tiles the pictures of a batch. `Th
 `WorkbenchPlotSeries.colorSlot` lets a fixed thing (0°) keep its colour.
 `ThreeOmegaResearchRecompute` reads and fits the Datasets of a saved research update the same way, without drawing, and compares the numbers it stored with today's ([Agent command line](../../../inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)).
 
+`ThreeOmegaHarmonicReport` supplements processed loop overlays for research submissions before sealing. Each eligible sweep contributes its field and voltage trace (1ω X, 2ω Y or 3ω X). The reader requires a unique matching transverse Y channel on the retained rows for 2ω. The existing X extraction remains independent. Multiple devices share one panel per harmonic and measurement condition. Every sweep stays visible even when a repeated device or incompatible field range prevents a pair statistic. The [report reader](../../../../WEB_LIBRARY.md#harmonic-batch-reports) uses 0° as the reference for the overview. Recompute checks the supplement when present in the saved figure.
+
 ## Pack
 
 `ThreeOmegaPackConfig`: `device`, `geometry`, `fitRanges`, `v3Method`, `rahe1Method`,

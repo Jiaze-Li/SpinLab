@@ -15,6 +15,7 @@ import Testing
 ///
 /// Every number is invented. Sample 15 has the opposite sign, Samples 18–20 were measured at 5 mA instead of 2 mA, Sample 9 has
 /// no 0° device at 70 K, Sample 5 has a 60° device that recorded 3ω only, and Samples 2 and 12 have sweeps of 2001 rows.
+/// One more Sample after those has 0°, 30° and 60° devices with a recorded 2ω Y, for the harmonic batch report.
 @Suite("Research end-to-end fixture", .rulesGlobalState)
 struct ResearchEndToEndFixtureTests {
     typealias R = P5bThreeOmegaStandardReadTests
@@ -67,6 +68,11 @@ struct ResearchEndToEndFixtureTests {
                         scale: shape.scale, offset: offset, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
                 : T.csv(salt: fixture.datasets.count, temperature: String(Int(temperature)), current: currentMA, fields: fields,
                         scale: shape.scale, offset: offset, hcOe: shape.hc, hcDownFactor: shape.down, noise: shape.noise)
+            try store(csv, n, device: device, temperature: temperature, currentMA: currentMA, rows: (fields ?? T.fields).count, scale: scale)
+        }
+
+        func store(_ csv: Data, _ n: Int, device: String, temperature: Double, currentMA: Double, rows: Int, scale: Double) throws {
+            let sample = fixture.samples[n - 1]
             let name = "PPMS_20261029_\(100000 + fixture.datasets.count).csv"
             let file = try WP1SourceIngestTests.writeFile(csv, name: name)
             let source = try e.service.ingestSource(
@@ -81,7 +87,7 @@ struct ResearchEndToEndFixtureTests {
             ).sourceID
             let result = try P2a.standardize(e, source, name: name, adapter: DelimitedTextStandardizationAdapter())
             fixture.datasets.append(.init(
-                n: n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: (fields ?? T.fields).count,
+                n: n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: rows,
                 scale: scale, sourceID: source, datasetID: try #require(result.datasetIDs.first, "Sample \(n) \(device) \(temperature) K was not standardized")
             ))
         }
@@ -95,6 +101,30 @@ struct ResearchEndToEndFixtureTests {
         }
         try add(5, device: "60deg", temperature: 30, harmonics3Only: true)
 
+        // The harmonic batch Sample. 60° is stored first, temperatures are measured ones, the two film orientations have
+        // opposite 2ω Y, and the 3ω X of 60° is smaller than that of 0°. 30 K: the 60° device has a twice as large 1ω loop.
+        // 70 K: every device passes. 80 K: 0° was swept twice. 90 K: there is no 0° device, and 30° recorded a constant 2ω Y.
+        let batch = try AssetTestSupport.makeSample(store: e.s.store, root: e.root, batch: "PN990")
+        fixture.samples.append(.init(n: fixture.samples.count + 1, uid: try #require(batch.sampleUID), id: batch.id, name: batch.displayName))
+        let batchNumber = fixture.samples.count
+        for (nominal, devices) in [(30.0, ["60deg", "30deg", "0deg"]), (70, ["60deg", "30deg", "0deg"]), (80, ["60deg", "0deg", "0deg"]), (90, ["60deg", "30deg"])] {
+            for (index, device) in devices.enumerated() {
+                let measured = nominal + Double(index) * 0.02 - 0.01
+                let first = device == "60deg" && nominal == 30 ? 2.0 : 1.0
+                let y = device == "0deg" ? 1.0 : -1.0
+                let third = device == "60deg" ? 0.5 : 1.0
+                let csv = Self.rewrite(T.csv(salt: fixture.datasets.count, temperature: String(Int(nominal)))) { cells in
+                    let sign = (cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) > 0 ? 1.0 : -1.0
+                    cells["target_temperature_k"] = R.g(measured)
+                    cells["temperature_k"] = R.g(measured)
+                    cells["sr830_8_x_v"] = R.g((cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) * first)
+                    cells["sr830_9_y_v"] = R.g(nominal == 90 && device == "30deg" ? 1e-7 : sign * y * 2e-7)
+                    cells["sr830_10_x_v"] = R.g((cells["sr830_10_x_v"].flatMap(Double.init) ?? 0) * third)
+                }
+                try store(csv, batchNumber, device: device, temperature: measured, currentMA: 2, rows: T.fields.count, scale: 1)
+            }
+        }
+
         let library = out.appending(path: "library", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: e.root, to: library)
@@ -102,6 +132,18 @@ struct ResearchEndToEndFixtureTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(fixture).write(to: out.appending(path: "fixture.json"))
+    }
+
+    /// The same CSV with some cells of every data row changed.
+    static func rewrite(_ csv: Data, _ change: (inout [String: String]) -> Void) -> Data {
+        let lines = String(decoding: csv, as: UTF8.self).components(separatedBy: "\r\n").filter { !$0.isEmpty }
+        let header = lines[0].components(separatedBy: ",")
+        let rows = lines.dropFirst().map { line -> String in
+            var cells = Dictionary(uniqueKeysWithValues: zip(header, line.components(separatedBy: ",")))
+            change(&cells)
+            return header.map { cells[$0] ?? "" }.joined(separator: ",")
+        }
+        return Data((([lines[0]] + rows).joined(separator: "\r\n") + "\r\n").utf8)
     }
 
     @Test("Correct one Dataset of that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "revise"))

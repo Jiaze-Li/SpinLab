@@ -157,6 +157,7 @@ enum ThreeOmegaStandardFigureContract {
         /// Values that do not exist (HFE with too few high-field points, Hc with no single crossing): stay absent.
         var absent: [String]
         var notes: [String]
+        var harmonicReport: ThreeOmegaHarmonicReport? = nil
     }
 
     struct SweepFacts: Codable, Hashable, Sendable {
