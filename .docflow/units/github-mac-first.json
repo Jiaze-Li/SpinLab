@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:39:23.793Z",
+  "updatedAt": "2026-12-22T16:42:07.980Z",
   "task": {
     "id": "github-mac-first",
     "branch": "github-mac-first",
@@ -8,15 +8,26 @@
     "task": "Development branch: github-mac-first",
     "started": "2026-12-23T00:38:55+08:00",
     "status": "In progress",
-    "current": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)",
+    "current": "Retry GitHub server errors when moving a check to the other Mac (#772)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T00:41:50+08:00",
+        "text": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)"
+      }
+    ],
     "commits": [
       {
         "sha": "ed3605b074b8e928e59d21edcfa850adc50fbe6f",
         "branch": "github-mac-first",
         "timestamp": "2026-12-23T00:38:55+08:00",
         "message": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)"
+      },
+      {
+        "sha": "4692114bd39bd9fcd6c717aec4c9ca56df72a309",
+        "branch": "github-mac-first",
+        "timestamp": "2026-12-23T00:41:50+08:00",
+        "message": "Retry GitHub server errors when moving a check to the other Mac (#772)"
       }
     ],
     "pr": {
