@@ -142,7 +142,7 @@ Record checks and evidence in the task or PR under [Default delivery](../../AGEN
 
 1. **Plan and preflight.** Identify affected behavior, dependencies, existing
    coverage and required environments before running tests; when GUI acceptance
-   is required, preflight the isolated GUI environment up front. Determine and
+   is required ([which changes](../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification)), preflight the isolated GUI environment up front. Determine and
    register the complete set of required acceptance checks up front
    (including full `swift test` when applicable)—do not speed up by delaying
    registration, omitting checks or relaxing gates. Reuse trustworthy baseline
