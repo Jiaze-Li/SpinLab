@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T16:39:17.404Z",
+  "task": {
+    "id": "github-mac-first",
+    "branch": "github-mac-first",
+    "title": "github-mac-first",
+    "task": "Development branch: github-mac-first",
+    "started": "2026-12-23T00:38:55+08:00",
+    "status": "In progress",
+    "current": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ed3605b074b8e928e59d21edcfa850adc50fbe6f",
+        "branch": "github-mac-first",
+        "timestamp": "2026-12-23T00:38:55+08:00",
+        "message": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
