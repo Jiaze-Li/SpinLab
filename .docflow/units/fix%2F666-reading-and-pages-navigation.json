@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T15:00:08.829Z",
+  "updatedAt": "2026-12-22T15:33:03.156Z",
   "task": {
     "id": "fix/666-reading-and-pages-navigation",
     "branch": "fix/666-reading-and-pages-navigation",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/666-reading-and-pages-navigation",
     "started": "2026-12-21T16:47:56+08:00",
     "status": "In progress",
-    "current": "Describe how the angle report groups conditions and explains an unranked loop",
+    "current": "Never show a curve that failed to load as missing, and give the angle report the full width",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-22T22:52:58+08:00",
         "text": "Describe harmonic report inputs in the CLI and Workbench assembly guides"
+      },
+      {
+        "at": "2026-12-22T23:24:12+08:00",
+        "text": "Describe how the angle report groups conditions and explains an unranked loop"
+      },
+      {
+        "at": "2026-12-22T23:30:03+08:00",
+        "text": "Take the 3ω angle difference from Workbench's own background-corrected values"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "fix/666-reading-and-pages-navigation",
         "timestamp": "2026-12-22T22:52:58+08:00",
         "message": "Describe how the angle report groups conditions and explains an unranked loop"
+      },
+      {
+        "sha": "967e8ce2467ab5b5c2ccf01808f32214719ff757",
+        "branch": "fix/666-reading-and-pages-navigation",
+        "timestamp": "2026-12-22T23:24:12+08:00",
+        "message": "Take the 3ω angle difference from Workbench's own background-corrected values"
+      },
+      {
+        "sha": "c01409054a311d9951a19f2fa97f1d9990562e73",
+        "branch": "fix/666-reading-and-pages-navigation",
+        "timestamp": "2026-12-22T23:30:03+08:00",
+        "message": "Never show a curve that failed to load as missing, and give the angle report the full width"
       }
     ],
     "pr": {
