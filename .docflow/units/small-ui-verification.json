@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:33:55.736Z",
+  "updatedAt": "2026-12-22T08:06:23.028Z",
   "task": {
     "id": "small-ui-verification",
     "branch": "small-ui-verification",
     "title": "small-ui-verification",
     "task": "Development branch: small-ui-verification",
     "started": "2026-12-22T15:27:17+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Leave the interface verification rule to its own change",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 748,
-      "state": "open",
-      "title": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder",
+      "state": "closed",
+      "title": "Keep the AFM test samples in a lasting folder so full test runs find them",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/748",
-      "merged": false,
-      "updatedAt": "2026-12-22T07:33:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-22T08:06:06Z",
+      "closedAt": "2026-12-22T08:06:06Z",
+      "updatedAt": "2026-12-22T08:06:06Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-22T08:06:06Z",
+    "outcome": "Merged"
   }
 }
