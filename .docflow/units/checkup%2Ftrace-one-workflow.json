@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:55:50.253Z",
+  "updatedAt": "2026-12-22T16:55:56.279Z",
   "task": {
     "id": "checkup/trace-one-workflow",
     "branch": "checkup/trace-one-workflow",
@@ -8,7 +8,7 @@
     "task": "Development branch: checkup/trace-one-workflow",
     "started": "2026-12-23T00:35:38+08:00",
     "status": "In progress",
-    "current": "Open one independent evaluation issue when the workflow trial ends",
+    "current": "Replay trial close, retries, dry run and a queued eleventh checkup",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-23T00:55:35+08:00",
         "text": "Trace one visible result back to its source and keep private data out of reports"
+      },
+      {
+        "at": "2026-12-23T00:55:37+08:00",
+        "text": "Open one independent evaluation issue when the workflow trial ends"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "checkup/trace-one-workflow",
         "timestamp": "2026-12-23T00:55:35+08:00",
         "message": "Open one independent evaluation issue when the workflow trial ends"
+      },
+      {
+        "sha": "a8f5a4e9c0705c82037e60f5e61ed1e6be7954cf",
+        "branch": "checkup/trace-one-workflow",
+        "timestamp": "2026-12-23T00:55:37+08:00",
+        "message": "Replay trial close, retries, dry run and a queued eleventh checkup"
       }
     ],
     "pr": {
