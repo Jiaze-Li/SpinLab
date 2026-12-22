@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T16:15:47.203Z",
+  "task": {
+    "id": "fix/742-publish-only-released-updates",
+    "branch": "fix/742-publish-only-released-updates",
+    "title": "fix/742-publish-only-released-updates",
+    "task": "Development branch: fix/742-publish-only-released-updates",
+    "started": "2026-12-23T00:15:18+08:00",
+    "status": "In progress",
+    "current": "Publish only the checked updates, and show all of a held update before release",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8b55d22242b0753299dfd3a51b14360a9e3aed88",
+        "branch": "fix/742-publish-only-released-updates",
+        "timestamp": "2026-12-23T00:15:18+08:00",
+        "message": "Publish only the checked updates, and show all of a held update before release"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
