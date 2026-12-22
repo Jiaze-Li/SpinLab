@@ -332,6 +332,35 @@ try {
   assert.equal(op520?.baseline?.expected_unit, 'Ω', 'Draft baseline unit must remain Ω, not silently adopt kΩ');
   assert.equal(op520?.baseline?.expected_name, 'Rxx', 'Draft baseline name must be recorded');
 
+  // 7. A number typed while the saved draft is still being read must stay in the box (#763).
+  const tab3 = await openTab(`${baseUrl}/index.html`);
+  const typed = await cdp.evalExpr(tab3.sessionId, `(async () => {
+    const store = window.SpinLabMobileStore, real = store.loadDraft;
+    const waitFor = async (what, ok) => {
+      const end = Date.now() + 5000;
+      while (!ok()) { if (Date.now() > end) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 20)); }
+    };
+    let release, read = 0, done = 0;
+    const held = new Promise((r) => { release = r; });
+    store.loadDraft = async (key) => {
+      const saved = await real.call(store, key);
+      if (!key.startsWith('result:')) return saved;
+      read += 1; await held; done += 1; return saved;
+    };
+    const other = state.library.samples.find((s) => s.id !== state.selectedKey);
+    selectSample(other.id);
+    await waitFor('the saved draft was read', () => read > 0);
+    const box = () => document.querySelector('[data-result-input="rdef_rxx"]');
+    box().value = '640';
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+    release();
+    await waitFor('the saved draft arrived', () => done === read);
+    await new Promise((r) => setTimeout(r, 50));
+    renderMetadata();
+    return box().value;
+  })()`);
+  assert.equal(typed, '640', 'A number typed before the saved draft arrives must not be erased');
+
   console.log('MOBILE_RESULT_CHROME_E2E_PASS');
 } finally {
   cdp.close();

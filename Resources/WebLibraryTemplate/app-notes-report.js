@@ -481,10 +481,13 @@ async function loadSelectedSampleNote() {
   const store = noteStoreApi();
   if (store && lib?.layoutVersion === 2 && lib.libraryId && sample.sampleUID) {
     const key = noteDraftKey(lib.libraryId, sample.sampleUID);
+    const before = noteDraftCache.get(key);
     try {
       const saved = await store.loadDraft(key);
       if (token !== state.note.requestToken || state.selectedKey !== sample.id) return;
-      if (typeof saved?.text === "string") {
+      if (noteDraftCache.get(key) !== before) {
+        // Typed or cancelled while the saved draft was being read: that is newer, keep it.
+      } else if (typeof saved?.text === "string") {
         noteDraftCache.set(key, {
           text: saved.text,
           baseline: saved.baseline || null,
@@ -495,7 +498,7 @@ async function loadSelectedSampleNote() {
         noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
       }
     } catch {
-      noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
+      if (noteDraftCache.get(key) === before) noteDraftCache.set(key, { text: null, baseline: null, loaded: true });
     }
     await refreshNoteOutboxAndPoll();
     return;

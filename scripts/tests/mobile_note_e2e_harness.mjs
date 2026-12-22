@@ -252,6 +252,38 @@ try {
   await new Promise((r) => setTimeout(r, 400));
   const statusText = await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-note-op-id] .result-outbox-status')?.textContent || ''`);
   assert.ok(statusText.includes('Saved in SpinLab'), `Expected Saved in SpinLab, got: ${statusText}`);
+
+  // 6. A note typed while an older saved draft is still being read must not be replaced by it (#763).
+  const tab3 = await openTab(`${baseUrl}/index.html`);
+  const typed = await cdp.evalExpr(tab3.sessionId, `(async () => {
+    const store = window.SpinLabMobileStore, real = store.loadDraft;
+    const waitFor = async (what, ok) => {
+      const end = Date.now() + 5000;
+      while (!ok()) { if (Date.now() > end) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 20)); }
+    };
+    const other = state.library.samples.find((s) => s.id !== state.selectedKey);
+    const key = noteDraftKey(state.library.libraryId, other.sampleUID);
+    await store.saveDraft(key, { text: 'older draft', baseline: null });
+    let release, read = false, done = false;
+    const held = new Promise((r) => { release = r; });
+    store.loadDraft = async (k) => {
+      const saved = await real.call(store, k);
+      if (k !== key) return saved;
+      read = true; await held; done = true; return saved;
+    };
+    selectSample(other.id);
+    await waitFor('the saved draft was read', () => read);
+    enterNoteEditMode();
+    const box = () => document.querySelector('[data-note-editor]');
+    box().value = 'typed now';
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+    release();
+    await waitFor('the saved draft arrived', () => done);
+    await new Promise((r) => setTimeout(r, 50));
+    renderMetadata();
+    return box().value;
+  })()`);
+  assert.equal(typed, 'typed now', 'A note typed before the saved draft arrives must not be replaced');
 } finally {
   cdp.close();
   chrome.kill('SIGKILL');
