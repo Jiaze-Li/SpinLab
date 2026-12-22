@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:38:45.111Z",
+  "updatedAt": "2026-12-22T09:38:52.340Z",
   "task": {
     "id": "pr-checks-on-own-mac",
     "branch": "pr-checks-on-own-mac",
@@ -19,7 +19,14 @@
         "message": "Run the Mac checks of pull requests on Jack's own Mac (#650)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 762,
+      "state": "open",
+      "title": "Run the Mac checks of pull requests on Jack's own Mac",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/762",
+      "merged": false,
+      "updatedAt": "2026-12-22T09:38:35Z"
+    },
     "completed": null,
     "outcome": null
   }
