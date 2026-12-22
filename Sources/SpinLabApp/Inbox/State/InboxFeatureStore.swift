@@ -93,7 +93,13 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         inboxRoutingState.clearPendingState()
     }
 
+    func cancelPendingDiscards() {
+        pendingDiscards.removeAll()
+        lastDiscardSummary = nil
+    }
+
     func clearPendingImports() {
+        cancelPendingDiscards()
         selectedPendingImportID = nil
         clearPendingState()
         _ = replacePendingImports([])

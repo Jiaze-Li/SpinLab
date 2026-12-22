@@ -35,6 +35,8 @@ struct InboxDiscardedFilesBox: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .frame(maxHeight: 260)
+                        Button("Keep Files") { appState.inbox.cancelPendingDiscards() }
+                            .accessibilityIdentifier("Inbox.Discarded.Keep")
                         Button("Move \(count) File(s) to Trash", role: .destructive) { isConfirming = true }
                             .accessibilityIdentifier("Inbox.Discarded.Trash")
                     }

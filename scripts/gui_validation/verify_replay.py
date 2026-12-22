@@ -52,6 +52,11 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 180000,
     },
+    "inbox_keep": {
+        "phases": ["launch1"],
+        "screenshots": {"launch1": ["01_planned.png", "02_kept.png"]},
+        "max_duration_ms": 180000,
+    },
     "inbox_discard": {
         "phases": ["launch1"],
         "screenshots": {
@@ -286,8 +291,8 @@ def verify_manifest(manifest, allow_dirty=False):
             verify_archive_folders(run_dir, f"flow {flow_name}", failures)
         if flow_name == "archive_folders_failure":
             verify_archive_failure(run_dir, f"flow {flow_name}", failures)
-        if flow_name == "inbox_discard":
-            verify_inbox_discard(run_dir, f"flow {flow_name}", failures)
+        if flow_name in ("inbox_discard", "inbox_keep"):
+            verify_inbox_discard(run_dir, f"flow {flow_name}", failures, keep=flow_name == "inbox_keep")
 
         # Phase metrics, focus, VD, and screenshots
         shots_by_phase = frec.get("shots_dirs") or {}
@@ -650,7 +655,7 @@ INBOX_DISCARDED = ["PN999_SRO110_0deg_123w.csv", "PN999_SRO110_0deg_123w_full.cs
 INBOX_KEPT = ["good/PN999_SRO110_60deg_123w.csv", "good/good.log"]
 
 
-def verify_inbox_discard(run_dir, label, failures):
+def verify_inbox_discard(run_dir, label, failures, *, keep=False):
     try:
         post = json.load(open(os.path.join(run_dir, "post_confirm.json"), "r", encoding="utf-8"))
     except Exception as exc:
@@ -658,7 +663,10 @@ def verify_inbox_discard(run_dir, label, failures):
         return
     left = post.get("drop_left") or []
     for name in INBOX_DISCARDED:
-        if any(os.path.basename(p) == name for p in left):
+        present = any(os.path.basename(p) == name for p in left)
+        if keep and not present:
+            failures.append(f"{label}: Keep Files removed {name}")
+        if not keep and present:
             failures.append(f"{label}: discarded file {name} is still in the input folder")
     for rel in INBOX_KEPT:
         if rel not in left:
@@ -667,6 +675,8 @@ def verify_inbox_discard(run_dir, label, failures):
         failures.append(f"{label}: the valid run nested in the empty run's folder is missing")
     if (post.get("valid_csv_bytes") or {}).get("good/PN999_SRO110_60deg_123w.csv", 0) <= 0:
         failures.append(f"{label}: the valid CSV is missing or empty")
+    if keep:
+        return
     if post.get("stored_for_empty_run"):
         failures.append(f"{label}: something was stored for the empty run: {post['stored_for_empty_run']}")
     trash = post.get("trash")
