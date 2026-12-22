@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T09:30:56.883Z",
+  "task": {
+    "id": "chrome-start-reason",
+    "branch": "chrome-start-reason",
+    "title": "chrome-start-reason",
+    "task": "Development branch: chrome-start-reason",
+    "started": "2026-12-22T17:30:28+08:00",
+    "status": "In progress",
+    "current": "Say why headless Chrome did not start in the page tests (#759)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "00e8738b7f8c91e71193f81d7a88a4d8365f9cbb",
+        "branch": "chrome-start-reason",
+        "timestamp": "2026-12-22T17:30:28+08:00",
+        "message": "Say why headless Chrome did not start in the page tests (#759)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
