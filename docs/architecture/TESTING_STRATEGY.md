@@ -73,6 +73,10 @@ side and leave Jack's Mac free. Jack's Mac, the self-hosted runner `spinlab-mac`
   the first attempt is moved automatically.
   Cancel a run that is still waiting before re-running it. "Re-run failed jobs" keeps the Mac it had.
 
+### Chrome in the page tests
+
+The page tests start the installed Google Chrome without a window. If Chrome is not allowed to run in the background (System Settings, General, Login Items & Extensions), macOS may ask such a Chrome to quit in the middle of a test, and the test reports `Chrome exited (code 0`. To confirm, look in the system log for `is not allowed to run non-foreground` from `loginwindow` at that moment. Allowing Chrome there is the Mac owner's decision. It is not a page failure, and a longer wait does not help.
+
 ### Cloud Test
 
 Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a

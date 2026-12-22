@@ -95,7 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-note-e2e-'));
-const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 7500);
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir);
 
 class CDP {
   constructor(url) {

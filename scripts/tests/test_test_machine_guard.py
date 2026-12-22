@@ -41,6 +41,8 @@ def run_guard(
     env.pop("SPINLAB_SKIP_MACHINE_GUARD", None)
     env.pop("SPINLAB_GAME_MODE_CMD", None)
     env.pop("SPINLAB_TEST_LOCK_FILE", None)
+    # The cleanup scans this machine's real temporary folder; test_cleanup_test_artifacts.py covers it.
+    env["SPINLAB_SKIP_AUTO_CLEANUP"] = "1"
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
@@ -247,6 +249,7 @@ class LockCoordinationTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                env={**os.environ, "SPINLAB_SKIP_AUTO_CLEANUP": "1"},
             )
             time.sleep(0.2)
             p2 = subprocess.Popen(
@@ -260,6 +263,7 @@ class LockCoordinationTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                env={**os.environ, "SPINLAB_SKIP_AUTO_CLEANUP": "1"},
             )
             out1, err1 = p1.communicate(timeout=15)
             out2, err2 = p2.communicate(timeout=15)

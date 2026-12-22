@@ -8,7 +8,8 @@ import { join } from 'node:path';
 
 const LOG_CHARS = 4000;
 
-export async function startChrome(chromePath, profileDir, ms = 10000) {
+// The limit only ends a start that will never succeed; a busy GitHub machine has needed more than 10 s.
+export async function startChrome(chromePath, profileDir, ms = 30000) {
   const chrome = spawn(chromePath, [
     '--headless=new',
     '--disable-features=MacAppCodeSignClone',

@@ -69,7 +69,8 @@ const lost = (reason) => {
   for (const waiting of pending.values()) waiting.fail(gone);
   pending.clear();
 };
-chrome.on('close', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal}). Its output:\n${output()}\nwhile running`));
+// `exit`, not `close`: a helper that still holds stderr delays `close`.
+chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal}${code === 0 ? '; something asked it to quit, on a Mac see "Chrome in the page tests" in TESTING_STRATEGY.md' : ''}). Its output:\n${output()}\nwhile running`));
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   if (gone) { fail(gone); return; }
   const id = nextId++;
