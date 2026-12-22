@@ -90,11 +90,12 @@
     return changed;
   };
   async function loadJson(rel, schemaPrefix) {
-    let response;
-    // A dropped connection (a phone changing network) is tried again before it is reported.
-    for (let attempt = 0; !response; attempt += 1) {
+    let response, text;
+    // A connection dropped before or during the answer (a phone changing network) is tried again before it is reported.
+    for (let attempt = 0; text === undefined; attempt += 1) {
       try {
         response = await fetch(ROOT + rel, { cache: "no-cache" });
+        text = await response.text();
       } catch (error) {
         if (attempt >= 2) return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
         await new Promise((done) => setTimeout(done, 300 * (attempt + 1)));
@@ -102,7 +103,6 @@
     }
     if (response.status === 404) return { status: "missing", rel };
     if (!response.ok) return { status: "error", rel, message: `Could not load research/${rel}: server answered ${response.status}.` };
-    const text = await response.text();
     // Some hosts answer an unknown path with the home page; that is "not published", not damage.
     if (text.trimStart().startsWith("<")) return { status: "missing", rel };
     let data;

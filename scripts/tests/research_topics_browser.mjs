@@ -20,8 +20,10 @@ const B = 'top_hc_vs_t';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const requested = [];
-// Paths whose connection is cut: a number is how many times, so a retry gets through; Infinity never does.
+// Paths whose answer is cut off halfway: a number is how many times, so a retry gets through; Infinity never does.
+// Halfway, because Chrome itself repeats a request that got no answer at all, but only on a reused connection.
 const cut = new Map();
+let lateScript = null; // a script path answered late, as on a slow connection
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   let path = decodeURIComponent(url.pathname);
@@ -36,12 +38,20 @@ const server = http.createServer((req, res) => {
     }
     if (path === '/topics' || path === '/new-sample') path += '.html';
   }
-  const cuts = cut.get(path) ?? 0;
-  if (cuts > 0) { cut.set(path, cuts - 1); req.socket.destroy(); return; }
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-  res.end(readFileSync(file));
+  const cuts = cut.get(path) ?? 0;
+  if (cuts > 0) {
+    cut.set(path, cuts - 1);
+    const body = readFileSync(file);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    res.write(body.subarray(0, body.length >> 1), () => req.socket.destroy());
+    return;
+  }
+  setTimeout(() => {
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(readFileSync(file));
+  }, path === lateScript ? 1500 : 0);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -59,7 +69,8 @@ const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
 
-async function until(fn, what, ms = 8000) {
+// The limit only ends a wait that will never succeed; it is long because this Mac may be compiling at the same time.
+async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
@@ -101,6 +112,13 @@ try {
       }
       if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
       return out.result.value;
+    };
+    // Leaving the page is never part of an evaluated answer: the answer would be lost with the page, and run() would leave twice.
+    const goBack = () => run(`setTimeout(() => history.back(), 50) && true`);
+    const reload = async () => {
+      await run(`window.__beforeReload = true`);
+      await send('Page.reload', {}, sessionId);
+      await until(() => run(`window.__beforeReload === undefined`), 'the reloaded page');
     };
     const shot = async (label) => {
       const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
@@ -201,7 +219,7 @@ try {
     }
     // A curve file that does not arrive is not a measurement that is missing.
     const curves = `/harmonics/research/${A}/updates/upd_a1_first_ten/figures/`;
-    cut.set(curves + 'fig_90_1.json', 4);
+    cut.set(curves + 'fig_90_1.json', 2);
     cut.set(curves + 'fig_70_3.json', Infinity);
     await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
     cut.clear();
@@ -398,12 +416,12 @@ try {
     assert.equal(await run(`document.getElementById('rs-zoom').hidden`), false, 'zoom opens');
     assert.match(await run(`location.search`), /[?&]z=A/);
     await shot('4a-zoom');
-    await run(`history.back()`);
+    await goBack();
     await until(async () => (await run(`document.getElementById('rs-zoom').hidden`)) === true, 'zoom closed by Back');
     const afterBack = await run(`({ y: Math.round(window.scrollY), t: document.querySelector('[data-dim="t"]').value, v: document.querySelector('[data-dim="v"]').value })`);
     assert.deepEqual({ t: afterBack.t, v: afterBack.v }, { t: '60', v: 'raw' }, 'selection kept after zoom + Back');
     assert.ok(Math.abs(afterBack.y - y0) <= 2, 'place kept after Back');
-    await run(`history.back()`);
+    await goBack();
     await until(async () => (await run(`document.querySelector('[data-dim="v"]').value`)) === 'processed' || (await run(`document.querySelector('[data-dim="v"]').value`)) !== 'raw', 'Back steps to the earlier selection');
     // reload from the address keeps the selection
     await run(`document.querySelector('[data-dim="t"]').value = '60'; document.querySelector('[data-dim="t"]').dispatchEvent(new Event('change', { bubbles: true }))`);
@@ -460,6 +478,12 @@ try {
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
     await until(async () => await run(`!!document.querySelector('[data-research-updates]')`), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('[data-research-topics] a[href*="topic="]') && !!document.querySelector('[data-research-updates] a[href*="update="]')`), true, 'Library lists the Sample\'s topics and updates separately');
+
+    // 8a. A script that loads late still gets its section on the first render.
+    lateScript = '/research-link.js';
+    await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a&late=1` }, sessionId);
+    await until(async () => await run(`location.search.includes('late=1') && !!document.querySelector('[data-research-updates]')`), 'Library shows the Research section although its script loaded late');
+    lateScript = null;
 
     // 8b. The page follows SpinLab's publishes by itself (phone only; one run is enough): a new update appears and a new
     // script reloads the page, and neither costs the reader the selection or the place on the page.
@@ -594,10 +618,10 @@ try {
       // B. Unread view and read state kept in this browser.
       await click('Unread tab', 'a.rs-tab[data-show="unread"]', `/show=unread/.test(location.search) && document.querySelectorAll('.rs-news-list > li').length === 5`);
       await click('Open the newest update', '.rs-news-list h3 a', `/update=/.test(location.search) && document.getElementById('topics-root').dataset.state === 'ready'`);
-      await run(`history.back()`);
+      await goBack();
       await until(async () => /show=unread/.test(await run(`location.search`)) && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Back keeps the Unread view with the entry now read');
       followed.push({ size: sizeName, step: 'Back to Unread keeps the view', url: await run(`location.pathname + location.search`), result: 'ok' });
-      await run(`location.reload()`);
+      await reload();
       await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Refresh keeps read state');
       assert.match(await run(`localStorage.getItem('spinlab.news.read.v1')`), /top_harmonic_ahe\/upd_a3/, 'read state is keyed by topic and update id, so the same update published again is not new');
       await nav('Unread view', '/topics.html?show=unread', `!!document.querySelector('[data-mark-all]')`);
@@ -702,7 +726,7 @@ try {
       await nav('Topic page for scrolling', `/topics.html?topic=${A}`, `true`);
       await run(`window.scrollTo(0, 900)`);
       await sleep(500);
-      await run(`location.reload()`);
+      await reload();
       await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('topics-root').dataset.state`)) === 'ready', 'refresh');
       await sleep(600);
       const kept = await run(`window.scrollY`);
