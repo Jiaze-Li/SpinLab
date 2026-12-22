@@ -36,7 +36,16 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let ws;
 const pending = new Map();
 let nextId = 1;
+// Without this, a Chrome that quit looks like a page that does not answer.
+let gone = null;
+const lost = (reason) => {
+  gone ??= new Error(reason);
+  for (const waiting of pending.values()) waiting.fail(gone);
+  pending.clear();
+};
+chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal})`));
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
+  if (gone) { fail(gone); return; }
   const id = nextId++;
   const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, method === 'Runtime.evaluate' ? 5000 : 20000);
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
@@ -59,6 +68,7 @@ const results = [];
 try {
   ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
+  ws.onclose = ({ code }) => lost(`the connection to Chrome closed (code ${code})`);
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.method === 'Network.requestWillBeSent') requested.push(msg.params.request.url);

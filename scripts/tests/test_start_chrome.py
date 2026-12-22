@@ -41,7 +41,8 @@ def test_a_crash_is_reported_at_once_with_its_output(tmp_path):
 
 
 def test_a_slow_start_is_told_apart_from_a_crash(tmp_path):
-    out, _, profile = start(tmp_path, "echo 'waiting for the display' >&2\nexec sleep 20\n", 500)
+    # Long enough for the stand-in itself to start and print on a busy Mac; half a second was not.
+    out, _, profile = start(tmp_path, "echo 'waiting for the display' >&2\nexec sleep 20\n", 5000)
     assert "was still starting after" in out and "waiting for the display" in out
     assert not profile.exists()
 
