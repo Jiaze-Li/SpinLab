@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:31:16.597Z",
+  "updatedAt": "2026-12-22T09:51:18.063Z",
   "task": {
     "id": "chrome-start-reason",
     "branch": "chrome-start-reason",
@@ -8,15 +8,26 @@
     "task": "Development branch: chrome-start-reason",
     "started": "2026-12-22T17:30:28+08:00",
     "status": "In progress",
-    "current": "Say why headless Chrome did not start in the page tests (#759)",
+    "current": "Show the page state when the phone result test misses its message (#759)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-22T17:51:00+08:00",
+        "text": "Say why headless Chrome did not start in the page tests (#759)"
+      }
+    ],
     "commits": [
       {
         "sha": "00e8738b7f8c91e71193f81d7a88a4d8365f9cbb",
         "branch": "chrome-start-reason",
         "timestamp": "2026-12-22T17:30:28+08:00",
         "message": "Say why headless Chrome did not start in the page tests (#759)"
+      },
+      {
+        "sha": "f39281a0dc96fa26d1d7000a4dcd3a60ed546335",
+        "branch": "chrome-start-reason",
+        "timestamp": "2026-12-22T17:51:00+08:00",
+        "message": "Show the page state when the phone result test misses its message (#759)"
       }
     ],
     "pr": {
