@@ -23,7 +23,7 @@ import validate_web_library as validator  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 from test_web_library_publish_guards import _export, _make_library  # noqa: E402
 
-NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
+NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +104,47 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         }, indent=1), encoding="utf-8")
         jc_index["topics"].append({"id": tid, "title": title, "question": question, "updates": ["upd_1"]})
     (jc_research / "index.json").write_text(json.dumps(jc_index, indent=1), encoding="utf-8")
+    _harmonic_case(out)
     return out
+
+
+def _harmonic_case(site: Path) -> None:
+    """An independent sealed-sidecar shape. Use separate copies so old update tests still exercise v1."""
+    case = site / "harmonics"
+    case.mkdir()
+    for name in NEW_FILES + ["styles.css"]:
+        shutil.copy(site / name, case / name)
+    topic = case / "research" / fixture.TOPIC_A
+    shutil.copytree(site / "research" / fixture.TOPIC_A, topic)
+    folder = topic / "updates" / fixture.UPD_A1
+    update = json.loads((folder / "update.json").read_text())
+    base = next(f for f in update["figures"] if f["view"] == "processed")
+    update["samples"] = [s for s in update["samples"] if s["uid"] == base["sampleUID"]]
+    update["coverage"], update["figures"] = [], []
+    for temp in (30, 70, 90):
+        devices = ["0deg", "30deg", "60deg"] if temp != 30 else ["0deg", "30deg"]
+        for harmonic in (1, 2, 3):
+            fid = f"fig_{temp}_{harmonic}"
+            refs = [{"id": f"dst_{temp}_{i}", "revision": 1} for i in range(len(devices))]
+            f = dict(base, id=fid, temperatureK=temp, devices=devices, harmonic=harmonic, datasets=refs,
+                     device=None, referenceDevice=None, data=f"figures/{fid}.json", featured=True,
+                     origin={"source": "spinlab", "parameters": {"harmonicReport": "v1"}})
+            update["figures"].append(f)
+            update["coverage"].append(dict(sampleUID=f["sampleUID"], temperatureK=temp, harmonic=harmonic,
+                                           devices=devices, state="drawn", figures=[fid]))
+            traces = [dict(device=device, datasetID=ref["id"], revision=1, fieldT=[1, 0, -1, 0, 1],
+                           volts=[value * (1 + i) * 1e-6 for value in [1, 1, -1, -1, 1]])
+                      for i, (device, ref) in enumerate(zip(devices, refs))]
+            pairs = [dict(devices=[devices[0], d], passes=i != 2 or temp != 70, correlation=-0.98,
+                          deltaVolts=i * 1e-6) for i, d in enumerate(devices[1:], 1)]
+            report = dict(schema="spinlab.harmonic-report/v1", component="Y" if harmonic == 2 else "X",
+                          traces=traces, pairs=pairs)
+            if harmonic == 2 and temp == 30:
+                report["component"] = "X"  # A mismatched channel must not appear as Y.
+            sidecar = dict(schema="spinlab.figure-data/v1", figureID=fid, kind="loopOverlay",
+                           view="processed", harmonicReport=report)
+            (folder / f["data"]).write_text(json.dumps(sidecar))
+    (folder / "update.json").write_text(json.dumps(update))
 
 
 def test_new_pages_are_template_files_and_in_the_service_worker_shell() -> None:
@@ -114,7 +154,7 @@ def test_new_pages_are_template_files_and_in_the_service_worker_shell() -> None:
     for name in NEW_FILES:
         if name != "research-link.js":
             assert f"./{name}" in shell, name
-    for name in ("topics-core.js", "topics-claims.js", "topics-figures.js", "topics.js", "topics.css"):
+    for name in ("topics-core.js", "topics-claims.js", "topics-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "topics.css"):
         assert f"./{name}?v=__ASSET_VERSION__" in shell
 
 

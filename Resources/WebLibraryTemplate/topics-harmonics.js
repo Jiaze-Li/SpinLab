@@ -1,0 +1,234 @@
+// One immutable update. All measured devices share each panel. Only the ranking uses a reference.
+// The signed figure sidecars own the signal selection, analytical results and screening decisions.
+(function () {
+  "use strict";
+  const R = window.Research;
+  const { esc } = R;
+  const channels = [null, ["1ω X", "mV", 1e3], ["2ω Y", "nV", 1e9], ["3ω X", "μV", 1e6]];
+  const palette = ["#2878d0", "#d76623", "#168573", "#9657ca", "#c44c85", "#8c7627", "#4b67bc", "#538235", "#ad5260", "#658798"];
+  const label = device => device.replace(/deg$/, "°");
+  const number = value => Number(value.toPrecision(4));
+  const values = v => Array.isArray(v) && v.length > 1 && v.every(Number.isFinite);
+  const key = (sample, t, current, frequency) => JSON.stringify([sample, t, current, frequency]);
+  const units = (row) => `${number(row.current * 1000)} mA · ${number(row.frequency)} Hz`;
+  const byAngle = (a, b) => Number(b === "0deg") - Number(a === "0deg") || parseFloat(a) - parseFloat(b) || a.localeCompare(b);
+
+  // Never give an ordinary X loop an inferred component label or fall back from Y to X.
+  async function read(ctx, update, f) {
+    if (!/^fig_[\w-]+$/.test(f.id) || f.data !== "figures/" + f.id + ".json") return null;
+    const response = await R.getJson(`${ctx.topicId}/updates/${update.id}/${f.data}`, "spinlab.figure-data/");
+    const data = response.data, report = data?.harmonicReport;
+    if (response.status !== "ok" || data.figureID !== f.id || data.kind !== f.kind || data.view !== f.view ||
+        report?.schema !== "spinlab.harmonic-report/v1" || report.component !== (f.harmonic === 2 ? "Y" : "X") ||
+        !Array.isArray(report.traces) || !Array.isArray(report.pairs)) return null;
+    const refs = f.datasets || [];
+    if (!report.traces.every(c => c && f.devices.includes(c.device) &&
+        refs.some(ref => ref.id === c.datasetID && ref.revision === c.revision) &&
+        values(c.fieldT) && values(c.volts) && c.fieldT.length === c.volts.length)) return null;
+    return { ...report, stale: refs.some(ref => R.datasetMark(ctx.status, ref)) };
+  }
+
+  function build(figures, results, data) {
+    const samples = new Map((data.samples || []).map(s => [s.uid, s]));
+    const groups = new Map(), allDevices = new Set(), allTemps = new Set();
+    figures.forEach((f, i) => {
+      const current = f.conditions?.currentRmsA, frequency = f.conditions?.frequencyHz;
+      if (!samples.has(f.sampleUID) || !Number.isFinite(f.temperatureK) ||
+          !Number.isFinite(current) || !Number.isFinite(frequency) || current <= 0 || frequency <= 0) return;
+      const id = key(f.sampleUID, f.temperatureK, current, frequency);
+      const row = groups.get(id) || { sample: f.sampleUID, temp: f.temperatureK, current, frequency, plots: {}, devices: new Set() };
+      // Two candidate panels with the same identity are ambiguous. Never choose by arrival order.
+      row.plots[f.harmonic] = f.harmonic in row.plots ? null : results[i];
+      f.devices.forEach(d => { row.devices.add(d); allDevices.add(d); });
+      allTemps.add(f.temperatureK);
+      groups.set(id, row);
+    });
+    const rows = [...groups.values()].sort((a, b) => b.temp - a.temp || a.current - b.current || a.frequency - b.frequency);
+    const devices = [...allDevices].sort(byAngle);
+    const colors = new Map(devices.map((d, i) => [d, palette[i % palette.length]]));
+    const temps = [...allTemps].sort((a, b) => b - a);
+    const names = new Map([...samples].map(([uid, sample]) => [uid, sample.name || sample.batch || uid]));
+    const series = new Map();
+    for (const row of rows) {
+      const others = [...row.devices].filter(d => d !== "0deg").sort(byAngle);
+      for (const device of others) {
+        const id = key(row.sample, device, row.current, row.frequency);
+        if (!series.has(id)) series.set(id, { ...row, device, readings: new Map() });
+        series.get(id).readings.set(row.temp, row);
+      }
+    }
+    return { samples, names, devices, colors, temps, rows, series: [...series.values()] };
+  }
+
+  function result(entry, temp, harmonic) {
+    const row = entry.readings.get(temp);
+    if (!row) return null;
+    const pair = h => {
+      const plot = row.plots[h];
+      if (!plot || plot.stale) return null;
+      const matches = plot.pairs.filter(p => p?.devices?.[0] === "0deg" && p.devices[1] === entry.device);
+      return matches.length === 1 ? matches[0] : null;
+    };
+    const control = pair(1);
+    if (control?.passes === false) return false;
+    if (control?.passes !== true) return null;
+    const p = pair(harmonic);
+    const v = harmonic === 2 ? p?.correlation : p?.deltaVolts;
+    if (!Number.isFinite(v) || (harmonic === 2 && Math.abs(v) > 1)) return null;
+    return harmonic === 3 ? v * 1e6 : v;
+  }
+
+  function graph(model, row, h, index, big = false) {
+    const [title, unit, factor] = channels[h];
+    const traces = row.plots[h]?.traces || [];
+    const caption = `<figcaption>${title} <small>${unit}</small></figcaption>`;
+    if (!traces.length) return `<figure>${caption}<p class="hr-empty">Unavailable</p></figure>`;
+    let xmax = 0, ymax = 0;
+    for (const trace of traces) {
+      for (const x of trace.fieldT) xmax = Math.max(xmax, Math.abs(x));
+      for (const y of trace.volts) ymax = Math.max(ymax, Math.abs(y));
+    }
+    if (!xmax) return `<figure>${caption}<p class="hr-empty">No field range</p></figure>`;
+    const lines = traces.map(c => {
+      const points = c.fieldT.map((x, i) => `${(196 + 140 * x / xmax).toFixed(2)},${(92 - 74 * c.volts[i] / (ymax || 1)).toFixed(2)}`).join(" ");
+      return `<polyline data-device="${esc(c.device)}" stroke="${model.colors.get(c.device)}" points="${points}"/>`;
+    }).join("");
+    const missing = [...row.devices].filter(d => !traces.some(c => c.device === d));
+    const ticks = [-1, 0, 1].map(i => `<text x="${196 + i * 140}" y="193">${number(i * xmax)}</text>
+      ${i && !ymax ? "" : `<text x="49" y="${97 - 74 * i}" text-anchor="end">${number(i * ymax * factor)}</text>`}`).join("");
+    const svg = `<svg role="img" aria-label="${title} at ${row.temp} K" viewBox="-14 0 370 200">
+      <path d="M56 18H336V166H56Z M196 18V166 M56 92H336" stroke="var(--line-strong)" fill="none"/>
+      <g fill="currentColor" text-anchor="middle" font-size="13">${ticks}</g>
+      <g stroke-width="2.4" stroke-linejoin="round" fill="none">${lines}</g></svg>`;
+    return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${row.temp} K">${svg}</button>`}
+      ${missing.length ? `<small>Missing ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;
+  }
+
+  function legend(model, rows) {
+    return `<div class="hr-legend">Device angle ${model.devices.filter(d => rows.some(r => r.devices.has(d))).map(d =>
+      `<span style="--trace:${model.colors.get(d)}">${esc(label(d))}</span>`).join("")}</div>`;
+  }
+
+  function samplePanel(model, update, uid, full) {
+    const rows = model.rows.filter(r => r.sample === uid);
+    const sample = model.samples.get(uid);
+    const box = `<div class="hr-head"><h3>${esc(model.names.get(uid))}</h3>${legend(model, rows)}</div>`;
+    const plots = rows.map(row => {
+      const omitted = [...new Set(rows.flatMap(r => [...r.devices]))].filter(d => !row.devices.has(d));
+      const marks = (Object.values(row.plots).some(p => p?.stale) ? " · Dataset changed" : "") +
+        (omitted.length ? " · No data for " + esc(omitted.map(label).join(", ")) : "");
+      const failed = row.plots[1]?.pairs.filter(p => p?.passes === false && p.devices?.[0] === "0deg").map(p => label(p.devices[1])) || [];
+      const warning = failed.length ? ` · 1ω mismatch vs 0° at ${esc(failed.join(", "))}` : "";
+      return `<div class="hr-temp"><strong>${row.temp} K</strong> <span>${units(row)}</span><small>${marks}${warning}</small></div>
+        <div class="hr-plots">${[1, 2, 3].map(h => graph(model, row, h, model.rows.indexOf(row))).join("")}</div>`;
+    }).join("");
+    const empty = (update.data.coverage || []).filter(r => r.sampleUID === uid && r.state !== "drawn");
+    const notes = empty.map(r => `<li>${esc(r.temperatureK ?? "?")} K · ${esc(r.harmonic ?? "?")}ω · ${esc(r.reason || r.state)}</li>`).join("");
+    const analysis = (update.data.claims || []).filter(c => (update.data.evidence || []).some(e =>
+      e.sampleUID === uid && (c.evidence || []).includes(e.id))).map(c => `<p>${esc(c.text)} <a href="#claim-${esc(c.id)}">Evidence</a></p>`).join("");
+    return `${box}${full ? analysis || '<p class="rs-muted">No finding recorded for this sample.</p>' : ""}
+      ${plots || '<p>No comparable loops.</p>'}
+      ${plots ? '<p class="hr-axis">μ₀H (T) · Constant offset only · Independent panel scales</p>' : ""}
+      ${full ? `${notes ? `<ul>${notes}</ul>` : ""}${R.sampleChip(sample)}` : ""}`;
+  }
+
+  function mount(root, model, update) {
+    const host = document.createElement("div");
+    host.className = "hr-report";
+    const ids = [...model.samples.keys()];
+    const first = R.leadFigure(update.data)?.sampleUID;
+    let uid = model.rows.some(r => r.sample === first) ? first : model.rows[0].sample;
+    let harmonic = 3, sort = model.temps[0];
+    const multi = new Set(model.rows.map(r => JSON.stringify([r.current, r.frequency]))).size > 1;
+    const si = document.createElement("details");
+    si.className = "hr-report hr-si";
+    si.innerHTML = `<summary>Details · All ${ids.length} samples</summary><div></div>`;
+    const fill = () => {
+      if (!si.lastElementChild.children.length) si.lastElementChild.innerHTML = ids.map((id, i) =>
+        `<article class="hr-card" id="hr-s${i}">${samplePanel(model, update, id, true)}</article>`).join("");
+    };
+    si.addEventListener("toggle", () => { if (si.open) fill(); });
+    const render = () => {
+      const second = harmonic === 2, metric = e => result(e, sort, harmonic);
+      const entries = [...model.series].sort((a, b) => (Number.isFinite(metric(a)) ? metric(a) : Infinity) -
+        (Number.isFinite(metric(b)) ? metric(b) : Infinity) || model.names.get(a.sample).localeCompare(model.names.get(b.sample)));
+      const max = second ? 1 : entries.reduce((m, e) => model.temps.reduce((n, t) => Math.max(n, Math.abs(result(e, t, harmonic) || 0)), m), 0);
+      const cell = v => {
+        if (!Number.isFinite(v)) return `<span>${v === false ? "—" : "N/A"}</span>`;
+        const width = Math.abs(v) / (max || 1) * 50;
+        return `<span class="hr-value"><i><b style="width:${width}%;left:${v < 0 ? 50 - width : 50}%;background:var(--hr-${v < 0 ? "neg" : "pos"})"></b></i>${v > 0 ? "+" : ""}${v.toFixed(3)}</span>`;
+      };
+      const scroll = host.querySelector(".hr-scroll")?.scrollLeft || 0;
+      host.innerHTML = `<div class="hr-card">
+        <div class="hr-head"><h3>${second ? "2ω Y correlation" : "Δ3ω X"}</h3><div>${[3, 2].map(h =>
+          `<button data-metric="${h}" aria-pressed="${h === harmonic}">${channels[h][0]}</button>`).join("")}</div></div>
+        <p>${second ? "Loop correlation (r) vs 0°" : "Device − 0° · Zero-field window (μV)"}</p>
+        <div class="hr-legend"><span style="--trace:var(--hr-neg)">${second ? "Opposite" : "Lower"}</span>
+          <span style="--trace:var(--hr-pos)">${second ? "Aligned" : "Higher"}</span></div>
+        <div class="hr-scroll"><div class="hr-table" style="--count:${model.temps.length}">
+          <div class="hr-rank"><strong>Device</strong>${model.temps.map(t =>
+            `<button data-sort="${t}" aria-pressed="${t === sort}">${t} K${t === sort ? " ↑" : ""}</button>`).join("")}</div>
+          ${entries.map(e => `<button class="hr-rank" data-sample="${ids.indexOf(e.sample)}" aria-pressed="${uid === e.sample}">
+            <strong>${esc(model.names.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
+            ${model.temps.map(temp => cell(result(e, temp, harmonic))).join("")}</button>`).join("")}
+        </div></div><p>— Failed 1ω check · N/A No reliable comparison</p>
+        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check requires r ≥ 0.99 and offset-corrected RMS mismatch ≤ 5% of the mean peak-to-peak span. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
+        <div class="hr-card hr-selected">${samplePanel(model, update, uid, false)}<button data-si>View sample analysis ↓</button></div>`;
+      host.querySelector(".hr-scroll").scrollLeft = scroll;
+      if (model.temps.length > 2) host.querySelector(".hr-scroll").setAttribute("aria-label", "Scroll for more temperatures");
+    };
+    const zoom = (row, h) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "hr-report hr-dialog";
+      dialog.innerHTML = `<form method="dialog"><button>Close ×</button></form><h3>${esc(model.names.get(row.sample))} · ${row.temp} K</h3>
+        ${legend(model, [row])}${graph(model, row, h, 0, true)}<p>Magnetic field μ₀H (T)</p>`;
+      root.append(dialog);
+      dialog.onclose = () => dialog.remove();
+      dialog.showModal();
+    };
+    const click = event => {
+      const b = event.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-zoom")) return zoom(model.rows[+b.dataset.zoom], +b.dataset.channel);
+      if (b.hasAttribute("data-si")) {
+        si.open = true;
+        fill();
+        si.querySelector("#hr-s" + ids.indexOf(uid)).scrollIntoView();
+        return;
+      }
+      if (b.dataset.metric) harmonic = +b.dataset.metric;
+      else if (b.dataset.sort) sort = +b.dataset.sort;
+      else if (b.dataset.sample) uid = ids[+b.dataset.sample];
+      else return;
+      render();
+      if (b.dataset.sample && matchMedia("(max-width:899px)").matches) host.querySelector(".hr-selected").scrollIntoView();
+    };
+    host.addEventListener("click", click);
+    si.addEventListener("click", click);
+    render();
+    const section = root.querySelector(".rs-plot");
+    const standard = document.createElement("details");
+    standard.className = "rs-details";
+    standard.innerHTML = "<summary>Standard plots and coverage</summary>";
+    standard.open = Boolean(R.params().get("k") || location.hash === "#figures");
+    section.replaceWith(host, standard);
+    standard.append(section);
+    root.append(si);
+    root.classList.add("hr-page");
+  }
+
+  R.mountHarmonics = async (root, ctx, update) => {
+    const figures = (update.data.figures || []).filter(f => f.kind === "loopOverlay" && f.view === "processed" &&
+      [1, 2, 3].includes(f.harmonic) && f.origin?.source === "spinlab" && f.origin?.parameters?.harmonicReport === "v1" &&
+      Array.isArray(f.devices) && f.devices.length >= 2 && f.devices.every(d => typeof d === "string" && /^-?\d+(?:\.\d+)?deg$/.test(d)));
+    if (!figures.length) return;
+    const results = [];
+    // Keep outstanding sidecar requests bounded on large batches.
+    for (let i = 0; i < figures.length; i += 8) {
+      results.push(...await Promise.all(figures.slice(i, i + 8).map(f => read(ctx, update, f).catch(() => null))));
+    }
+    if (!results.some(r => r?.traces.length)) throw new Error("Missing harmonic data");
+    const model = build(figures, results, update.data);
+    if (model.rows.length) mount(root, model, update);
+  };
+})();

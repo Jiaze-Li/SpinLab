@@ -205,6 +205,11 @@
         ${skipped.length ? `<details class="rs-details"><summary>Not analysed (${skipped.length})</summary><ul class="rs-limits">${skipped.map((i) => `<li>${esc(i.datasetID)}: ${esc(i.status)}${(i.reasons || []).length ? ` — ${esc(i.reasons.join("; "))}` : ""}</li>`).join("")}</ul></details>` : ""}</details>
     ${d.synthesis ? `<details class="rs-details"><summary>Research at the time of this report</summary>${synthesisHtml(ctx, update)}</details>` : ""}`;
     R.mountFigures(root.querySelector("#rs-figures"), ctx, update);
+    try {
+      await R.mountHarmonics(root, ctx, update);
+    } catch {
+      root.querySelector(".rs-copy")?.insertAdjacentHTML("beforeend", alertBox("Could not load the harmonic report. Standard figures remain available."));
+    }
     state("ready");
   }
 

@@ -71,6 +71,8 @@ enum ThreeOmegaStandardFigureSet {
         var processed: [Double]
         var warnings: [String]
         var extraction: Extraction?
+        // Original transverse voltage on this sweep's retained rows. Never used for fitting.
+        var reportVolts: [Double]? = nil
     }
 
     /// What reading one Dataset at one harmonic came to.
@@ -136,7 +138,8 @@ enum ThreeOmegaStandardFigureSet {
         func base(_ harmonic: Int, raw: [Double], processed: [Double]) -> Sweep {
             Sweep(
                 datasetID: reading.input.datasetID, revision: revision, device: s.device, harmonic: harmonic, temperatureK: s.temperatureK,
-                currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, warnings: reading.warnings
+                currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, warnings: reading.warnings,
+                reportVolts: harmonic == 1 ? s.v1 : (harmonic == 2 ? reading.quadratureVolts : s.vN)
             )
         }
         var out: [Int: Sweep] = [:]

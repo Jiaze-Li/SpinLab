@@ -159,6 +159,29 @@ try {
     await active('News');
     await run(`localStorage.clear()`);
 
+    // A new device joins every measured panel automatically, without a pair picker.
+    await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
+    await active('News');
+    const report = await run(`(() => {
+      const card = document.querySelector('.hr-selected');
+      const angles = node => [...node.querySelectorAll('polyline')].map(line => line.dataset.device);
+      return [card.querySelectorAll('figure').length, angles(card.querySelector('figure')),
+        card.querySelectorAll('.hr-empty').length, card.querySelector('.hr-legend').innerText,
+        document.querySelectorAll('.hr-rank[data-sample]').length, document.querySelector('.hr-table').innerText];
+    })()`);
+    assert.deepEqual(report.slice(0, 3), [9, ['0deg', '30deg', '60deg'], 1]);
+    assert.match(report[3], /60°/);
+    assert.equal(report[4], 2);
+    assert.match(report[5], /—/);
+    assert.match(report[5], /N\/A/);
+    await run(`document.querySelector('[data-metric="2"]').click()`);
+    assert.match(await text('.hr-table'), /-0.980/);
+    await run(`document.querySelector('[data-zoom]').click()`);
+    assert.equal(await run(`document.querySelectorAll('dialog[open] polyline').length`), 3);
+    await run(`document.querySelector('dialog[open]').close(); document.querySelector('[data-si]').click()`);
+    assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 9);
+    assert.equal((await quality('harmonic report')).errors, 0);
+
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');

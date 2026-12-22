@@ -102,6 +102,7 @@ enum ThreeOmegaResearchRecompute {
         if !readable.isEmpty {
             let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service, extractions: true)
             rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: Figures.View.allCases, versusTemperature: true))
+            ThreeOmegaHarmonicReport.attach(to: &rebuilt.figures, reads: loaded.reads)
             for item in loaded.inputs.items where item.status == "failed" {
                 report.notCompared.append("Dataset \(item.datasetID ?? "?") could not be read again: \(item.reasons.joined(separator: "; "))")
             }
@@ -229,7 +230,40 @@ enum ThreeOmegaResearchRecompute {
         }
     }
 
+    private static func compareReport(
+        _ original: ThreeOmegaHarmonicReport, _ fresh: ThreeOmegaHarmonicReport?,
+        figureID: String, basis: String, into report: inout Report
+    ) {
+        let location = "figure \(figureID) harmonic report"
+        guard let fresh, original.schema == fresh.schema, original.component == fresh.component else {
+            report.notCompared.append("\(location): the stored component is unavailable.")
+            return
+        }
+        func changed(_ a: [Double], _ b: [Double]) -> Bool {
+            guard a.count == b.count else { return true }
+            let scale = max(a.map { abs($0) }.max() ?? 0, b.map { abs($0) }.max() ?? 0)
+            return zip(a, b).contains { abs($0.0 - $0.1) > scale * relativeTolerance }
+        }
+        let tracesChanged = original.traces.count != fresh.traces.count || original.traces.contains { trace in
+            guard let current = fresh.traces.first(where: { $0.datasetID == trace.datasetID && $0.device == trace.device }) else { return true }
+            return changed(trace.fieldT, current.fieldT) || changed(trace.volts, current.volts)
+        }
+        let metricsChanged = original.pairs.count != fresh.pairs.count || original.pairs.contains { pair in
+            guard let current = fresh.pairs.first(where: { $0.devices == pair.devices }) else { return true }
+            return pair.passes != current.passes || difference(recorded: pair.mismatch, recomputed: current.mismatch) != nil
+                || difference(recorded: pair.correlation, recomputed: current.correlation) != nil
+                || difference(recorded: pair.deltaVolts, recomputed: current.deltaVolts) != nil
+        }
+        for (quantity, differs) in [("display voltage traces", tracesChanged), ("screening metrics", metricsChanged)] where differs {
+            report.changes.append(Change(location: location, quantity: quantity, datasetID: nil, recorded: nil, recomputed: nil,
+                                         recordedText: "stored", recomputedText: "changed", relativeDifference: nil, basis: basis))
+        }
+    }
+
     static func compare(_ stored: C.FigureData, _ now: C.FigureData, figureID: String, basis: String, into report: inout Report) {
+        if let original = stored.harmonicReport {
+            compareReport(original, now.harmonicReport, figureID: figureID, basis: basis, into: &report)
+        }
         for sweep in stored.sweeps {
             report.checked.sweeps += 1
             guard let fresh = now.sweeps.first(where: { $0.datasetID == sweep.datasetID }) else {

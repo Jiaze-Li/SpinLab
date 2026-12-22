@@ -17,7 +17,9 @@
 
   function card(entry, data, isRead) {
     const { topic, update } = entry;
-    const fig = R.leadFigure(data);
+    const batch = data?.figures?.some(f => f.origin?.parameters?.harmonicReport === "v1" && f.view === "processed");
+    // The standard second-harmonic thumbnail is X. Only the report has the Y trace.
+    const fig = R.leadFigure(batch ? { ...data, figures: data.figures.filter(f => f.harmonic !== 2) } : data);
     const copy = R.readingCopy(update);
     const samples = (data?.samples || []);
     const corrected = (data?.claims || []).flatMap((c) => c.against || []).find((r) => r.updateID !== update.id);
@@ -27,9 +29,9 @@
       <p>${esc(copy.body)}</p>
       ${corrected ? `<p class="rs-card-meta">Corrects an earlier judgement: <a href="${esc(R.updateHref(topic.id, corrected.updateID) + `#claim-${corrected.claimID}`)}">see the original</a></p>` : ""}
       ${data ? "" : `<p class="rs-note rs-note-warn">The details of this update could not be read; its page explains why.</p>`}
-      ${samples.length ? `<p class="rs-card-meta">Samples: ${samples.map((s) => R.sampleChip(s)).join(", ")}</p>` : ""}
+      ${batch && samples.length > 3 ? `<p class="rs-card-meta">${samples.length} samples · Harmonic report</p>` : samples.length ? `<p class="rs-card-meta">Samples: ${samples.map((s) => R.sampleChip(s)).join(", ")}</p>` : ""}
       <a class="rs-read" data-news="1" href="${esc(R.updateHref(topic.id, update.id))}">Read report <span aria-hidden="true">→</span></a></div>
-      ${fig ? `<figure class="rs-news-fig"><a data-news="1" href="${esc(R.figureHref(topic.id, update.id, fig))}"><img loading="lazy" src="./research/${esc(topic.id)}/updates/${esc(update.id)}/${esc(fig.image)}" alt="${esc(fig.caption)}"${fig.width ? ` width="${esc(fig.width)}" height="${esc(fig.height)}"` : ""} /></a><figcaption class="rs-card-meta">${esc(R.plotLabel(fig))}</figcaption></figure>` : ""}
+      ${fig ? `<figure class="rs-news-fig"><a data-news="1" href="${esc(batch ? R.updateHref(topic.id, update.id) : R.figureHref(topic.id, update.id, fig))}"><img loading="lazy" src="./research/${esc(topic.id)}/updates/${esc(update.id)}/${esc(fig.image)}" alt="${esc(fig.caption)}"${fig.width ? ` width="${esc(fig.width)}" height="${esc(fig.height)}"` : ""} /></a><figcaption class="rs-card-meta">${esc(R.plotLabel(fig))}</figcaption></figure>` : ""}
       </li>`;
   }
 

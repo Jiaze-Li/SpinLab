@@ -57,13 +57,16 @@ enum ThreeOmegaStandardFigureRun {
 
     static func run(
         selection: ThreeOmegaReadOnlyAnalysis.Selection, request: Figures.Request, rootURL: URL, service: LibraryAssetService,
-        outputFolder: URL
+        outputFolder: URL, includeHarmonicReport: Bool = false
     ) throws -> C.Report {
         let started = Date()
         try prepare(outputFolder)
         let loaded = try load(selection: selection, rootURL: rootURL, service: service, extractions: request.needsExtractions)
         let inputs = loaded.inputs
-        let built = Figures.build(samples: loaded.samples, reads: loaded.reads, request: request)
+        var built = Figures.build(samples: loaded.samples, reads: loaded.reads, request: request)
+        if includeHarmonicReport {
+            ThreeOmegaHarmonicReport.attach(to: &built.figures, reads: loaded.reads)
+        }
         var report = C.Report(state: "done", views: request.views.map(\.rawValue), inputs: inputs, samples: loaded.samples, figures: [], coverage: built.coverage)
         report.notes = built.notes + ["Harmonics above 3 are not part of the standard set; the window average is never drawn in place of a missing high-field extrapolation."]
         try draw(built.figures, into: outputFolder, report: &report)
