@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "test_machine_guard.py"
 SPEC = importlib.util.spec_from_file_location("test_machine_guard", SCRIPT)
@@ -126,6 +128,28 @@ class NiceWrapperTests(unittest.TestCase):
 
     def test_zero_disables_nice(self):
         self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 0), ["echo", "hi"])
+
+
+class InterruptTests(unittest.TestCase):
+    def test_interrupt_while_the_child_starts_reaches_the_child(self) -> None:
+        real_popen = subprocess.Popen
+        started = []
+
+        def interrupted_start(*args, **kwargs):
+            child = real_popen(*args, **kwargs)
+            started.append(child)
+            os.kill(os.getpid(), signal.SIGINT)
+            return child
+
+        try:
+            with mock.patch.object(mod.subprocess, "Popen", interrupted_start):
+                rc = mod.run_child(["sleep", "20"])
+            self.assertEqual(rc, -signal.SIGINT)
+        finally:
+            for child in started:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
 
 
 class GameModeWaitTests(unittest.TestCase):

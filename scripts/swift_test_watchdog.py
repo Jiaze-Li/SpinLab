@@ -401,22 +401,28 @@ def run_watchdog(args: argparse.Namespace) -> int:
 
     interrupted_sig: Optional[int] = None
 
-    proc = subprocess.Popen(
-        args.command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        start_new_session=True,
-        bufsize=0,
-    )
-    root_pid = proc.pid
-    root_pgid = proc.pid  # start_new_session=True guarantees pgid == pid
-
     def handle_signal(signum: int, _frame: object) -> None:
         nonlocal interrupted_sig
         interrupted_sig = signum
 
+    # Installed before the child starts: an interrupt in between would end the watchdog and leave the
+    # child running. The loop below acts on it as soon as the child exists.
     prev_sigint = signal.signal(signal.SIGINT, handle_signal)
     prev_sigterm = signal.signal(signal.SIGTERM, handle_signal)
+    try:
+        proc = subprocess.Popen(
+            args.command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+            bufsize=0,
+        )
+    except BaseException:
+        signal.signal(signal.SIGINT, prev_sigint)
+        signal.signal(signal.SIGTERM, prev_sigterm)
+        raise
+    root_pid = proc.pid
+    root_pgid = proc.pid  # start_new_session=True guarantees pgid == pid
 
     sel = selectors.DefaultSelector()
     hang_reason: Optional[str] = None
