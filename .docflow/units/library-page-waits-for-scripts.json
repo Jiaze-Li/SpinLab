@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:06:33.846Z",
+  "updatedAt": "2026-12-22T16:06:41.596Z",
   "task": {
     "id": "library-page-waits-for-scripts",
     "branch": "library-page-waits-for-scripts",
@@ -19,7 +19,14 @@
         "message": "Show every section of a Sample even when a page script loads late (#766)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 768,
+      "state": "open",
+      "title": "Show every section of a Sample even when a page script loads late",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/768",
+      "merged": false,
+      "updatedAt": "2026-12-22T16:06:23Z"
+    },
     "completed": null,
     "outcome": null
   }
