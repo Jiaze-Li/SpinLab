@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:39:17.404Z",
+  "updatedAt": "2026-12-22T16:39:23.793Z",
   "task": {
     "id": "github-mac-first",
     "branch": "github-mac-first",
@@ -19,7 +19,14 @@
         "message": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup (#772)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 773,
+      "state": "open",
+      "title": "Run pull request Mac checks on GitHub first, with Jack's Mac as backup",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/773",
+      "merged": false,
+      "updatedAt": "2026-12-22T16:39:01Z"
+    },
     "completed": null,
     "outcome": null
   }
