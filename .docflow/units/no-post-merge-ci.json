@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:17:59.977Z",
+  "updatedAt": "2026-12-22T09:18:08.098Z",
   "task": {
     "id": "no-post-merge-ci",
     "branch": "no-post-merge-ci",
@@ -19,7 +19,14 @@
         "message": "Finish a change once it is merged and installed, without chasing CI on main"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 757,
+      "state": "open",
+      "title": "Finish a change once it is merged and installed, without chasing CI on main",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/757",
+      "merged": false,
+      "updatedAt": "2026-12-22T09:17:47Z"
+    },
     "completed": null,
     "outcome": null
   }
