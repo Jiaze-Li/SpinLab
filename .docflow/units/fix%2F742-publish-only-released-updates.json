@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:17:57.875Z",
+  "updatedAt": "2026-12-22T16:31:57.881Z",
   "task": {
     "id": "fix/742-publish-only-released-updates",
     "branch": "fix/742-publish-only-released-updates",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/742-publish-only-released-updates",
     "started": "2026-12-23T00:15:18+08:00",
     "status": "In progress",
-    "current": "Publish only the checked updates, and show all of a held update before release",
+    "current": "Give the Publish page GUI check a readable Library and have it check the release preview",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T00:31:41+08:00",
+        "text": "Publish only the checked updates, and show all of a held update before release"
+      }
+    ],
     "commits": [
       {
         "sha": "8b55d22242b0753299dfd3a51b14360a9e3aed88",
         "branch": "fix/742-publish-only-released-updates",
         "timestamp": "2026-12-23T00:15:18+08:00",
         "message": "Publish only the checked updates, and show all of a held update before release"
+      },
+      {
+        "sha": "6baa55cd8c34058ca68ec596903894ccd886f04d",
+        "branch": "fix/742-publish-only-released-updates",
+        "timestamp": "2026-12-23T00:31:41+08:00",
+        "message": "Give the Publish page GUI check a readable Library and have it check the release preview"
       }
     ],
     "pr": {
