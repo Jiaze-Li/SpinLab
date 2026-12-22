@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T17:40:10.866Z",
+  "updatedAt": "2026-12-22T18:02:22.308Z",
   "task": {
     "id": "main-fekqod",
     "branch": "main-fekqod",
@@ -8,7 +8,7 @@
     "task": "Development branch: main-fekqod",
     "started": "2026-12-22T08:36:33Z",
     "status": "In progress",
-    "current": "Merge main into the test-run speed-up, with GitHub's Macs first",
+    "current": "Say when Chrome was told to quit, and keep page and guard tests from failing on a busy machine",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-23T01:39:29+08:00",
         "text": "Name the tests that failed and then passed, not everything in their group (#753)"
+      },
+      {
+        "at": "2026-12-23T02:02:04+08:00",
+        "text": "Merge main into the test-run speed-up, with GitHub's Macs first"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "main-fekqod",
         "timestamp": "2026-12-23T01:39:29+08:00",
         "message": "Merge main into the test-run speed-up, with GitHub's Macs first"
+      },
+      {
+        "sha": "8b3ef4e2a000bdec9cddb93066cc26115e559962",
+        "branch": "main-fekqod",
+        "timestamp": "2026-12-23T02:02:04+08:00",
+        "message": "Say when Chrome was told to quit, and keep page and guard tests from failing on a busy machine"
       }
     ],
     "pr": {
