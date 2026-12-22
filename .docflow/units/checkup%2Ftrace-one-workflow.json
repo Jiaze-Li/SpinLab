@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:35:55.897Z",
+  "updatedAt": "2026-12-22T16:36:12.114Z",
   "task": {
     "id": "checkup/trace-one-workflow",
     "branch": "checkup/trace-one-workflow",
@@ -30,7 +30,14 @@
         "message": "Test the trial window, final assessment and return to regular checkups"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 771,
+      "state": "open",
+      "title": "在第 8–10 批 Trust 审查中试行真实流程复盘",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/771",
+      "merged": false,
+      "updatedAt": "2026-12-22T16:35:55Z"
+    },
     "completed": null,
     "outcome": null
   }
