@@ -47,7 +47,8 @@ def minimum(base, head):
                 continue
         if not path.endswith(".swift"):
             non_swift.add(name)
-        if path.startswith(("docs/", "specs/", ".github/workflows/")) or (name.endswith(".md") and "/" not in path):
+        if path.startswith(("docs/", "specs/", ".github/workflows/")) or (
+                name.endswith(".md") and not path.startswith(("Sources/", "Tests/", "Resources/"))):
             continue
         if path.startswith("scripts/"):
             test = f"scripts/tests/test_{Path(name).stem}.py"
@@ -63,6 +64,7 @@ def minimum(base, head):
             if (path.startswith("scripts/tests/") or name in {
                 "delivery_checks", "architecture_checkup.py", "check_duplicate_implementations.py",
                 "build_desktop_app.sh", "install_git_hooks.sh", "app_build_state.sh",
+                "ci_needs_build.sh", "run_python_tests.py", "research_e2e.py", "research_e2e_pages.mjs",
             } or name.startswith("check_") or name.endswith("_baseline.json")):
                 continue
         full = True
