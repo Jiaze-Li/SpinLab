@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T08:38:34.376Z",
+  "updatedAt": "2026-12-22T08:38:48.916Z",
   "task": {
     "id": "main-fekqod",
     "branch": "main-fekqod",
@@ -19,7 +19,14 @@
         "message": "Repeat only what is needed after a failed full test run, and run the Python suite in parallel"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 754,
+      "state": "open",
+      "title": "Repeat only what is needed after a failed full test run, and run the Python suite in parallel",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/754",
+      "merged": false,
+      "updatedAt": "2026-12-22T08:38:32Z"
+    },
     "completed": null,
     "outcome": null
   }
