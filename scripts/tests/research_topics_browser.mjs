@@ -48,8 +48,8 @@ async function until(fn, what, ms = 8000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
-    // A page that is navigating does not answer Runtime.evaluate: that is "not yet", not a failure.
-    try { last = await fn(); } catch (error) { if (!/not answered in time/.test(String(error))) throw error; last = false; }
+    // A page that is navigating leaves Runtime.evaluate unanswered or refuses it: that is "not yet", not a failure.
+    try { last = await fn(); } catch (error) { if (!/not answered in time|Inspected target navigated|Execution context was destroyed/.test(String(error))) throw error; last = false; }
     if (last) return last;
     await sleep(60);
   }

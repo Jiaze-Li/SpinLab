@@ -91,7 +91,7 @@ def minimum(base, head):
     elif python:
         checks.append(["python3", "-m", "pytest", *sorted(python)])
     checks.extend([
-        {"id": "python-suite", "argv": ["python3", "-m", "pytest", "scripts/tests"], "required": web},
+        {"id": "python-suite", "argv": ["python3", "scripts/run_python_tests.py"], "required": web},
         {"id": "research-e2e", "argv": ["python3", "scripts/research_e2e.py"], "required": research},
     ])
     if any(p.startswith(("docs/", "specs/", ".github/workflows/")) or p.endswith(".md") or p not in files for p in paths):
