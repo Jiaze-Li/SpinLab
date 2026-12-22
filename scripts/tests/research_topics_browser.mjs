@@ -168,16 +168,16 @@ try {
         card.querySelectorAll('.hr-empty').length, card.querySelector('.hr-legend').innerText,
         document.querySelectorAll('.hr-rank[data-sample]').length, document.querySelector('.hr-table').innerText];
     })()`);
-    assert.deepEqual(report.slice(0, 3), [12, ['0deg', '30deg', '60deg'], 2]);
+    assert.deepEqual(report.slice(0, 3), [9, ['0deg', '30deg', '60deg'], 2]);
     assert.match(report[3], /60°/);
     assert.equal(report[4], 2);
     assert.match(report[5], /—/);
     assert.match(report[5], /N\/A/);
     assert.match(await text('.hr-selected'), /1ω mismatch vs 0° at 60° \(r = -0\.980, difference 8\.2%\), not ranked/, 'a failed check says why');
     assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`),
-      ['90 K', '70 K', '50 K', '30 K'], 'temperatures measured within the tolerance are one column');
-    const at50 = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelectorAll(':scope > span')[2].innerText)`);
-    assert.deepEqual(at50, ['N/A', 'N/A'], 'a passing 1ω check alone gives no 3ω number');
+      ['90 K', '70 K', '30 K'], 'temperatures measured within the tolerance are one column');
+    const at90 = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelectorAll(':scope > span')[0].innerText)`);
+    assert.deepEqual(at90, ['N/A', 'N/A'], 'a passing 1ω check alone gives no 3ω number');
     const selected = await text('.hr-selected');
     assert.match(selected, /No usable 3ω X signal for 60°/);
     assert.match(selected, /Several figures at these conditions, see Standard plots/);
@@ -188,7 +188,7 @@ try {
     await run(`document.querySelector('[data-zoom]').click()`);
     assert.equal(await run(`document.querySelectorAll('dialog[open] polyline').length`), 3);
     await run(`document.querySelector('dialog[open]').close(); document.querySelector('[data-si]').click()`);
-    assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 12);
+    assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 9);
     assert.equal((await quality('harmonic report')).errors, 0);
     if (sizeName !== 'phone') {
       const [below, clipped] = await run(`(() => {
@@ -206,7 +206,7 @@ try {
     await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
     cut.clear();
     const lost = await run(`[...document.querySelectorAll('.hr-selected .hr-empty')].map(p => p.innerText)`);
-    assert.deepEqual(lost, ['Could not load', 'Several figures at these conditions, see Standard plots', 'Unavailable'], 'a retried file is drawn, a lost one is not called missing');
+    assert.deepEqual(lost, ['Several figures at these conditions, see Standard plots', 'Could not load', 'Unavailable'], 'a retried file is drawn, a lost one is not called missing');
     assert.match(await text('.hr-selected'), /Some curves could not be loaded; reload the page/);
     assert.match(await text('.hr-table'), /Not loaded/);
 

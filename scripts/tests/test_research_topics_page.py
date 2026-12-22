@@ -121,7 +121,7 @@ def _harmonic_case(site: Path) -> None:
     base = next(f for f in update["figures"] if f["view"] == "processed")
     update["samples"] = [s for s in update["samples"] if s["uid"] == base["sampleUID"]]
     update["coverage"], update["figures"] = [], []
-    for temp in (30, 50, 70, 90):
+    for temp in (30, 70, 90):
         devices = ["0deg", "30deg", "60deg"] if temp != 30 else ["0deg", "30deg"]
         for harmonic in (1, 2, 3):
             fid = f"fig_{temp}_{harmonic}"
@@ -139,7 +139,7 @@ def _harmonic_case(site: Path) -> None:
                       for i, (device, ref) in enumerate(zip(devices, refs))]
             pairs = [dict(devices=[devices[0], d], passes=i != 2 or temp != 70, correlation=-0.98, mismatch=0.082,
                           deltaVolts=i * 1e-6) for i, d in enumerate(devices[1:], 1)]
-            if temp == 50 and harmonic == 3:  # The 1ω check passes, but 3ω has no comparison and no signal of one device.
+            if temp == 90 and harmonic == 3:  # The 1ω check passes, but 3ω has no comparison and no signal of one device.
                 traces, pairs = traces[:2], []
             report = dict(schema="spinlab.harmonic-report/v1", component="Y" if harmonic == 2 else "X",
                           traces=traces, pairs=pairs)
@@ -148,7 +148,7 @@ def _harmonic_case(site: Path) -> None:
             sidecar = dict(schema="spinlab.figure-data/v1", figureID=fid, kind="loopOverlay",
                            view="processed", harmonicReport=report)
             (folder / f["data"]).write_text(json.dumps(sidecar))
-            if temp == 50 and harmonic == 2:  # A second figure of the same conditions: neither may be picked.
+            if temp == 90 and harmonic == 2:  # A second figure of the same conditions: neither may be picked.
                 twin = dict(f, id=fid + "_twin", data=f"figures/{fid}_twin.json")
                 update["figures"].append(twin)
                 (folder / twin["data"]).write_text(json.dumps(dict(sidecar, figureID=twin["id"])))
