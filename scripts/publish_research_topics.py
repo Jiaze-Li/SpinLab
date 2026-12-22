@@ -196,7 +196,35 @@ def stage_files(stage_topic: Path) -> dict[str, bytes]:
     return files
 
 
+def check_same_updates(topic: str, staged: dict[str, bytes], entry: dict[str, Any]) -> None:
+    """topic.json, the staged update folders and the index entry must name exactly the same updates. An update saved while
+    the stage was being built was never checked for release, so nothing of it (not even its title) may go out."""
+    try:
+        listed = json.loads(staged["topic.json"])["updateIDs"]
+        indexed = [line["id"] for line in entry["updates"]]
+        latest = entry.get("latestUpdateID")
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise Stop("refused", "The staged topic or its index entry cannot be read. Nothing was sent.")
+    folders = {rel.split("/")[1] for rel in staged if rel.startswith("updates/")}
+    problems: list[str] = []
+    if not isinstance(listed, list) or not listed:
+        problems.append("topic.json lists no updates")
+    else:
+        if entry.get("id") != topic:
+            problems.append("the index entry is for another topic")
+        if indexed != listed:
+            problems.append("the index entry does not list the same updates as topic.json")
+        if latest != listed[-1]:
+            problems.append("the index entry names another latest update than topic.json")
+        if folders != set(listed):
+            problems.append("the staged update folders are not the updates in topic.json")
+    if problems:
+        raise Stop("refused", "The staged topic and its index entry do not agree, so an unchecked update could go out. "
+                   "Nothing was sent; run the command again.", problems)
+
+
 def build_topic(repo: Path, topic: str, staged: dict[str, bytes], entry: dict[str, Any]) -> None:
+    check_same_updates(topic, staged, entry)
     dest = repo / RESEARCH / topic
     problems: list[str] = []
     if dest.exists():

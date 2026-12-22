@@ -48,6 +48,20 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
     var syncedAt: String?
     var topicLink: String?
     var updateLink: String?
+    /// The target that `syncState`, the verification, `syncedAt` and the links are about (#742).
+    /// Optional so older records decode; a record without one is not verified for any known target.
+    var target: ResearchSyncTarget? = nil
+
+    /// Points the record at `newTarget`. What was verified for another (or an unknown) target does not carry over.
+    mutating func setTarget(_ newTarget: ResearchSyncTarget) {
+        guard target != newTarget else { return }
+        target = newTarget
+        pageReadableVerified = false
+        pageReadableStatus = nil
+        syncedAt = nil
+        topicLink = nil
+        updateLink = nil
+    }
 
     var releasedUpdateIDSet: Set<String> { Set(releasedUpdateIDs ?? []) }
 }

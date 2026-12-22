@@ -95,11 +95,7 @@ struct ResearchTopicStore {
         var topics: [ResearchTopicSummary] = []
         for id in try topicIDs() {
             let (topic, updates) = try load(id)
-            topics.append(ResearchTopicSummary(
-                id: topic.id, title: topic.title, question: topic.question, createdAt: topic.createdAt,
-                latestUpdateID: updates.last?.id,
-                updates: updates.map { .init(id: $0.id, title: $0.title, kind: $0.kind, createdAt: $0.createdAt, summary: $0.summary) }
-            ))
+            topics.append(ResearchTopicSummary(topic: topic, updates: updates))
         }
         return ResearchTopicList(topics: topics.sorted { ($0.updates.last?.createdAt ?? $0.createdAt) > ($1.updates.last?.createdAt ?? $1.createdAt) })
     }

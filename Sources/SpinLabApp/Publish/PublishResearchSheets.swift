@@ -109,8 +109,14 @@ struct ReleaseHeldUpdatesSheet: View {
                 .font(AppFontScale.sectionHeader)
         } content: {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
-                Text("Review what would go online for \"\(topic.displayTitle)\". After release, the topic syncs under the current authorization.")
+                Text("Review everything that would go online for \"\(topic.displayTitle)\". After release, the topic syncs under the current authorization.")
                     .font(.callout)
+
+                if let question = topic.question, !question.isEmpty {
+                    Text("Question: \(question)")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if let scope, scope.isConfirmedByPerson {
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: AppSpacing.md, verticalSpacing: AppSpacing.xs) {
@@ -137,7 +143,7 @@ struct ReleaseHeldUpdatesSheet: View {
                         .foregroundStyle(.orange)
                 }
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                LazyVStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Updates to release:")
                         .font(.callout.weight(.semibold))
                     ForEach(topic.heldUpdates) { item in
@@ -161,6 +167,12 @@ struct ReleaseHeldUpdatesSheet: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
+                        ForEach(item.sections) { section in
+                            HeldUpdateSectionView(section: section)
+                        }
+                        ForEach(item.figures) { figure in
+                            HeldUpdateFigureView(figure: figure)
+                        }
                     }
                 }
 
@@ -182,6 +194,74 @@ struct ReleaseHeldUpdatesSheet: View {
                     .disabled(scope?.isConfirmedByPerson != true)
                     .accessibilityIdentifier("Publish.ConfirmReleaseButton")
             }
+        }
+    }
+}
+
+/// One group of the full content of a held update. Never folded: a person must see it before releasing.
+private struct HeldUpdateSectionView: View {
+    let section: PublishHeldPreviewSection
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+            Text(section.title)
+                .font(.callout.weight(.semibold))
+            ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, AppSpacing.xs)
+    }
+}
+
+/// One figure as it would go online: the picture, what is said about it and its data file.
+private struct HeldUpdateFigureView: View {
+    let figure: PublishHeldFigureItem
+    @State private var image: NSImage?
+    @State private var isLoaded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+            Text("Figure \(figure.id)")
+                .font(.callout.weight(.semibold))
+            Group {
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityLabel("Figure \(figure.id)")
+                } else if isLoaded {
+                    Text("This picture could not be read.")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(figure.aspectRatio.map { CGFloat($0) }, contentMode: .fit)
+                }
+            }
+            ForEach(Array(figure.lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let dataURL = figure.dataURL {
+                Button("Open data file") { NSWorkspace.shared.open(dataURL) }
+                    .font(.callout)
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(.top, AppSpacing.xs)
+        .task(id: figure.imageURL) {
+            if let url = figure.imageURL {
+                image = await WorkflowThumbnailCache.shared.loadThumbnailAsync(url: url, key: "held-update::\(url.path)", maxPixelSize: 1200)
+            }
+            isLoaded = true
         }
     }
 }

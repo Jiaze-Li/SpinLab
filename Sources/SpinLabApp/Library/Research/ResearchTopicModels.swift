@@ -251,6 +251,18 @@ struct ResearchTopicSummary: Codable, Equatable, Sendable {
     var updates: [UpdateLine]
 }
 
+extension ResearchTopicSummary {
+    /// The summary of a topic and its updates as they were read together. Publishing builds the web index entry from the
+    /// same snapshot it checked, so an update saved in the meantime cannot appear in it (#742).
+    init(topic: ResearchTopic, updates: [ResearchUpdate]) {
+        self.init(
+            id: topic.id, title: topic.title, question: topic.question, createdAt: topic.createdAt,
+            latestUpdateID: updates.last?.id,
+            updates: updates.map { .init(id: $0.id, title: $0.title, kind: $0.kind, createdAt: $0.createdAt, summary: $0.summary) }
+        )
+    }
+}
+
 struct ResearchTopicList: Codable, Equatable, Sendable {
     var schema = ResearchContract.listSchema
     var topics: [ResearchTopicSummary]
