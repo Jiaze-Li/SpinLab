@@ -30,11 +30,25 @@ add the full local Python suite, including cases that require private dependenci
 | Where | What runs |
 |---|---|
 | Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. |
-| GitHub, macOS (`Controls Contract`) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. These macOS jobs are skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since a pull request starts from main's cached build). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| macOS jobs of `Controls Contract` (Jack's Mac for pull requests, see [Which Mac](#which-mac)) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. These macOS jobs are skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since the build starts from the previous one). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request.
+
+### Which Mac
+
+`scripts/ci_mac_runner.sh` chooses the Mac for the two macOS jobs of `Controls Contract`:
+
+- **A pull request from this repository** runs on Jack's Mac, the self-hosted runner `spinlab-mac`,
+  because GitHub's Macs are often not available. The checkout keeps `.build` between runs, the two
+  jobs run one after the other, and their heavy steps take turns with local full runs under
+  `scripts/test_machine_guard.py`. The Mac's own Xcode is used, not the version pinned for GitHub.
+- **Pushes to main, the daily run, manual runs and pull requests from forks** run on GitHub's Macs. They
+  are clean machines, so they catch what passes only on Jack's Mac, and no merge waits for them.
+- **When Jack's Mac is off or asleep** the check waits for it. To use GitHub's Mac instead, add the
+  label `github-mac` to the pull request and choose "Re-run all jobs" ("Re-run failed jobs" keeps the
+  old choice). If the run is still waiting, cancel it first.
 
 ### Cloud Test
 
@@ -49,7 +63,7 @@ dispatch with `runner: github`) to use a GitHub macOS runner, which reuses main'
 branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes; its
 queue is GitHub's (5 to 15 minutes, or cancelled after 15 minutes without a runner) and real-data AFM
 tests and tests that need local fonts fail there. The workflow runs only in this repository and has no
-pull request trigger, so forks cannot reach the Mac. It is a development aid, not a check: it never
+pull request trigger, so a fork cannot start it. It is a development aid, not a check: it never
 replaces the local full run, and its result is not merge evidence.
 
 `./scripts/run_full_tests.sh` coordinates runs on a shared Mac via `scripts/test_machine_guard.py`:
