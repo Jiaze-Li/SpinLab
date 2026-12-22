@@ -1,6 +1,7 @@
 /* A report is one update. Research and the legacy single-plot viewer keep their own layout. */
 .rs-page.hr-page { max-width: 1440px; }
-.hr-page .rs-report:has(.hr-report) { display:block; }
+/* The id is here to outweigh the two-column rule of the single-plot report in topics.css. */
+.rs-page.hr-page .rs-report:has(#rs-figures, .hr-report) { display:block; }
 .hr-page .rs-copy { max-width: none; }
 .hr-page .rs-summary { max-width: 86ch; }
 .hr-page [data-samples] { display: none; }

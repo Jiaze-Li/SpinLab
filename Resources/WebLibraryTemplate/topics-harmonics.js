@@ -31,7 +31,9 @@
     if (!/^fig_[\w-]+$/.test(f.id) || f.data !== "figures/" + f.id + ".json") return null;
     const response = await R.getJson(`${ctx.topicId}/updates/${update.id}/${f.data}`, "spinlab.figure-data/");
     const data = response.data, report = data?.harmonicReport;
-    if (response.status !== "ok" || data.figureID !== f.id || data.kind !== f.kind || data.view !== f.view ||
+    // A file that did not arrive says nothing about what was measured: never show it as missing data.
+    if (response.status !== "ok") return { unloaded: true, traces: [], pairs: [] };
+    if (data.figureID !== f.id || data.kind !== f.kind || data.view !== f.view ||
         report?.schema !== "spinlab.harmonic-report/v1" || report.component !== (f.harmonic === 2 ? "Y" : "X") ||
         !Array.isArray(report.traces) || !Array.isArray(report.pairs)) return null;
     const refs = f.datasets || [];
@@ -82,6 +84,7 @@
   function result(entry, temp, harmonic) {
     const row = entry.readings.get(temp);
     if (!row) return null;
+    if (row.plots[1]?.unloaded || row.plots[harmonic]?.unloaded) return undefined;
     const pair = h => {
       const plot = row.plots[h];
       if (!plot || plot.stale) return null;
@@ -101,6 +104,7 @@
     const [title, unit, factor] = channels[h];
     const traces = row.plots[h]?.traces || [];
     const caption = `<figcaption>${title} <small>${unit}</small></figcaption>`;
+    if (row.plots[h]?.unloaded) return `<figure>${caption}<p class="hr-empty">Could not load</p></figure>`;
     if (!traces.length) return `<figure>${caption}<p class="hr-empty">Unavailable</p></figure>`;
     let xmax = 0, ymax = 0;
     for (const trace of traces) {
@@ -135,6 +139,8 @@
     const devices = [...row.devices].sort(byAngle), others = devices.filter(d => d !== "0deg");
     const repeated = devices.filter(d => sweeps(d) > 1);
     const notes = repeated.map(d => `${label(d)} has ${sweeps(d)} sweeps, all shown, not ranked`);
+    if (Object.values(row.plots).some(p => p?.unloaded)) notes.push("Some curves could not be loaded; reload the page");
+    if (row.plots[1]?.unloaded) return notes;
     if (!row.devices.has("0deg")) return [...notes, "No 0° reference, not ranked"];
     if (!row.plots[1]) return [...notes, "No 1ω check, not ranked"];
     const checks = new Map(row.plots[1].pairs.filter(p => p?.devices?.[0] === "0deg").map(p => [p.devices[1], p]));
@@ -192,7 +198,7 @@
         (Number.isFinite(metric(b)) ? metric(b) : Infinity) || model.names.get(a.sample).localeCompare(model.names.get(b.sample)));
       const max = second ? 1 : entries.reduce((m, e) => model.temps.reduce((n, t) => Math.max(n, Math.abs(result(e, t, harmonic) || 0)), m), 0);
       const cell = v => {
-        if (!Number.isFinite(v)) return `<span>${v === false ? "—" : "N/A"}</span>`;
+        if (!Number.isFinite(v)) return `<span>${v === false ? "—" : v === undefined ? "Not loaded" : "N/A"}</span>`;
         const width = Math.abs(v) / (max || 1) * 50;
         return `<span class="hr-value"><i><b style="width:${width}%;left:${v < 0 ? 50 - width : 50}%;background:var(--hr-${v < 0 ? "neg" : "pos"})"></b></i>${v > 0 ? "+" : ""}${v.toFixed(3)}</span>`;
       };

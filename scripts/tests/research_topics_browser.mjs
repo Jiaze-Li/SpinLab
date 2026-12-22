@@ -20,6 +20,8 @@ const B = 'top_hc_vs_t';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const requested = [];
+// Paths whose connection is cut: a number is how many times, so a retry gets through; Infinity never does.
+const cut = new Map();
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   let path = decodeURIComponent(url.pathname);
@@ -34,6 +36,8 @@ const server = http.createServer((req, res) => {
     }
     if (path === '/topics' || path === '/new-sample') path += '.html';
   }
+  const cuts = cut.get(path) ?? 0;
+  if (cuts > 0) { cut.set(path, cuts - 1); req.socket.destroy(); return; }
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
@@ -179,6 +183,25 @@ try {
     await run(`document.querySelector('dialog[open]').close(); document.querySelector('[data-si]').click()`);
     assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 9);
     assert.equal((await quality('harmonic report')).errors, 0);
+    if (sizeName !== 'phone') {
+      const [below, clipped] = await run(`(() => {
+        const copy = document.querySelector('.rs-copy').getBoundingClientRect(), report = document.querySelector('div.hr-report').getBoundingClientRect();
+        const scroll = document.querySelector('.hr-scroll');
+        return [report.top >= copy.bottom && report.left <= copy.left + 1, scroll.scrollWidth - scroll.clientWidth];
+      })()`);
+      assert.ok(below, 'the ranking and the curves use the full width under the text');
+      assert.ok(clipped <= 0, `the ranking is cut off by ${clipped}px`);
+    }
+    // A curve file that does not arrive is not a measurement that is missing.
+    const curves = `/harmonics/research/${A}/updates/upd_a1_first_ten/figures/`;
+    cut.set(curves + 'fig_90_1.json', 4);
+    cut.set(curves + 'fig_70_3.json', Infinity);
+    await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
+    cut.clear();
+    const lost = await run(`[...document.querySelectorAll('.hr-selected .hr-empty')].map(p => p.innerText)`);
+    assert.deepEqual(lost, ['Could not load', 'Unavailable'], 'a retried file is drawn, a lost one is not called missing');
+    assert.match(await text('.hr-selected'), /Some curves could not be loaded; reload the page/);
+    assert.match(await text('.hr-table'), /Not loaded/);
 
     // 1. recent updates
     await open('');

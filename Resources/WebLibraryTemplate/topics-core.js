@@ -91,10 +91,14 @@
   };
   async function loadJson(rel, schemaPrefix) {
     let response;
-    try {
-      response = await fetch(ROOT + rel, { cache: "no-cache" });
-    } catch (error) {
-      return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
+    // A dropped connection (a phone changing network) is tried again before it is reported.
+    for (let attempt = 0; !response; attempt += 1) {
+      try {
+        response = await fetch(ROOT + rel, { cache: "no-cache" });
+      } catch (error) {
+        if (attempt >= 2) return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
+        await new Promise((done) => setTimeout(done, 300 * (attempt + 1)));
+      }
     }
     if (response.status === 404) return { status: "missing", rel };
     if (!response.ok) return { status: "error", rel, message: `Could not load research/${rel}: server answered ${response.status}.` };
