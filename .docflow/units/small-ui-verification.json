@@ -19,7 +19,14 @@
         "message": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 748,
+      "state": "open",
+      "title": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/748",
+      "merged": false,
+      "updatedAt": "2026-12-22T07:27:22Z"
+    },
     "completed": null,
     "outcome": null
   }
