@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:56:55.990Z",
+  "updatedAt": "2026-12-22T09:58:18.419Z",
   "task": {
     "id": "fix/666-reading-and-pages-navigation",
     "branch": "fix/666-reading-and-pages-navigation",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/666-reading-and-pages-navigation",
     "started": "2026-12-21T16:47:56+08:00",
     "status": "In progress",
-    "current": "Publish a data-driven harmonic report with every measured angle in each panel",
+    "current": "Describe harmonic report inputs in the CLI and Workbench assembly guides",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-22T17:56:29+08:00",
         "text": "Lead with the finding and its cited plot in the responsive News and Research reader"
+      },
+      {
+        "at": "2026-12-22T17:58:00+08:00",
+        "text": "Publish a data-driven harmonic report with every measured angle in each panel"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/666-reading-and-pages-navigation",
         "timestamp": "2026-12-22T17:56:29+08:00",
         "message": "Publish a data-driven harmonic report with every measured angle in each panel"
+      },
+      {
+        "sha": "159bfb0ddab1fcab89c474caef5d120ad07880ff",
+        "branch": "fix/666-reading-and-pages-navigation",
+        "timestamp": "2026-12-22T17:58:00+08:00",
+        "message": "Describe harmonic report inputs in the CLI and Workbench assembly guides"
       }
     ],
     "pr": {
