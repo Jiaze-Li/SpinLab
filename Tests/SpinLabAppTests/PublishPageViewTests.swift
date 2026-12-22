@@ -156,6 +156,7 @@ struct PublishPageViewTests {
             rec.pageReadableStatus = "readable"
             rec.syncedAt = "2026-12-20T07:05:00Z"
             rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
+            rec.target = confirmedScope.target
         }
         let s3 = makeState(libraryRootPath: fixture.root.path, publishDir: dir3)
         let r3 = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3), name: "03-authorized-synced")
@@ -179,6 +180,7 @@ struct PublishPageViewTests {
             rec.lastError = "Key figure image failed to load."
             rec.syncedAt = "2026-12-20T07:06:00Z"
             rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
+            rec.target = confirmedScope.target
         }
         let s3b = makeState(libraryRootPath: fixture.root.path, publishDir: dir3b)
         let r3b = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3b), name: "03b-not-readable")
@@ -199,6 +201,7 @@ struct PublishPageViewTests {
             rec.lastError = "Browser check unavailable."
             rec.syncedAt = "2026-12-20T07:07:00Z"
             rec.topicLink = "https://example.com/topics.html?topic=\(topicID)"
+            rec.target = confirmedScope.target
         }
         let s3c = makeState(libraryRootPath: fixture.root.path, publishDir: dir3c)
         let r3c = try renderAndInspect(PublishPrimaryView().environment(\.appContext, s3c), name: "03c-not-verified")
@@ -274,7 +277,7 @@ struct PublishPageViewTests {
                 onRelease: {}
             ),
             name: "08-sheet-release-held",
-            height: 520
+            height: 1400
         )
         #expect(releaseRender.contains("Release Held-Back Updates"))
         #expect(releaseRender.contains(fixture.week1().title))
@@ -283,5 +286,9 @@ struct PublishPageViewTests {
         #expect(releaseRender.contains(fixture.week1().claims[0].text))
         #expect(releaseRender.contains("Figures:"))
         #expect(releaseRender.contains("Release and sync"))
+        #expect(releaseRender.contains("Question:"))
+        #expect(releaseRender.contains("Limits: Samples 1-10 only"))
+        #expect(releaseRender.contains("Next: Measure Samples 11-20"))
+        #expect(releaseRender.contains("Evidence"))
     }
 }

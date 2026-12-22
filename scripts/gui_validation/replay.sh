@@ -257,7 +257,7 @@ prepare_flow_fixture() {
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       python3 -I - "$fx_dir" <<'PY'
-import json, os, subprocess, sys
+import json, os, shutil, subprocess, sys
 fx = sys.argv[1]
 cfg = os.path.join(fx, "config")
 lib = os.path.join(fx, "library")
@@ -278,10 +278,12 @@ settings = json.load(open(settings_path)) if os.path.exists(settings_path) else 
 settings["rootPath"] = lib
 settings["webLibraryRepoPath"] = web
 with open(settings_path, "w") as f: json.dump(settings, f, indent=2)
+# Research topics live in a V2 Library: turn the synthetic library preset into an empty one.
+shutil.rmtree(os.path.join(lib, "batches"))
+for folder in ("records/samples", "records/batches", "index"): os.makedirs(os.path.join(lib, folder), exist_ok=True)
+with open(os.path.join(lib, "_spinlab", "layout_version.json"), "w") as f: json.dump({"version": 2}, f)
 lib_id = "lib-gui-publish-test"
-id_dir = os.path.join(lib, "records", "identity")
-os.makedirs(id_dir, exist_ok=True)
-with open(os.path.join(id_dir, "library_id.json"), "w") as f:
+with open(os.path.join(lib, "_spinlab", "library_identity.json"), "w") as f:
     json.dump({"schemaVersion": 1, "libraryId": lib_id, "createdAt": "2026-12-20T00:00:00Z"}, f)
 for tid, title, upd, summary, local_only in [
     ("top_gui_held", "Held draft study", "upd_held_1", "Local draft update", True),
@@ -299,10 +301,15 @@ for tid, title, upd, summary, local_only in [
     with open(os.path.join(udir, "update.json"), "w") as f:
         json.dump({
             "schema": "spinlab.research-update/v1", "id": upd, "topicID": tid,
-            "createdAt": "2026-12-20T00:00:00Z", "summary": summary,
-            "judgment": {"statement": "Synthetic", "scope": "test", "confidence": "low"},
-            "changes": [], "claims": [], "evidence": [], "sampleIDs": [],
-            "figures": [], "coverage": {"total": 0, "byState": {}, "notDrawn": []},
+            "createdAt": "2026-12-20T00:00:00Z", "contentDigest": "synthetic", "kind": "newMeasurement",
+            "title": title + " update", "summary": summary, "author": {"kind": "agent", "name": "gui-test"}, "appVersion": "test",
+            "claims": [{"id": "c1", "text": "Synthetic claim", "state": "uncertain", "change": "new", "against": [],
+                        "limits": ["MARKER_LIMIT"], "counterEvidence": [], "evidence": ["e1"]}],
+            "synthesis": {"known": [], "uncertain": [{"updateID": upd, "claimID": "c1"}], "conflicts": [], "next": ["MARKER_NEXT"]},
+            "evidence": [{"id": "e1", "sampleUID": "smp_gui", "quantity": "MARKER_EVIDENCE", "value": 0.125, "unit": "Ohm",
+                          "datasets": [], "parameters": {}, "figures": []}],
+            "samples": [], "inputs": {"selected": 0, "analyzed": 0, "excluded": 0, "failed": 0, "items": []},
+            "figures": [], "coverage": [],
             "localOnly": local_only,
         }, f, indent=2)
 with open(os.path.join(rp, "pending-scope-request.json"), "w") as f:

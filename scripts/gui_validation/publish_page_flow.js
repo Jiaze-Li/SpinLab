@@ -42,6 +42,9 @@ const releaseWin = await SL.waitFor(
 );
 const releaseSheet = await cua.getApp({ pid: PID, windowId: releaseWin.window_id });
 await SL.shows(releaseSheet, "Release Held-Back Updates");
+// Everything that becomes public is on the sheet before it can be released (#742).
+for (const marker of ["MARKER_LIMIT", "MARKER_NEXT", "MARKER_EVIDENCE", "0.125"]) await SL.shows(releaseSheet, marker);
+out.checks.releasePreviewComplete = true;
 if (SHOTS_DIR) out.shots.push(await SL.shot(releaseSheet, SHOTS_DIR, "04_release_sheet"));
 await SL.pressById(releaseSheet, "Publish.ConfirmReleaseButton");
 await SL.waitFor(
