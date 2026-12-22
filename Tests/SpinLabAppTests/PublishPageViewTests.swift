@@ -290,5 +290,16 @@ struct PublishPageViewTests {
         #expect(releaseRender.contains("Limits: Samples 1-10 only"))
         #expect(releaseRender.contains("Next: Measure Samples 11-20"))
         #expect(releaseRender.contains("Evidence"))
+
+        // An unreadable topic cannot be released, not even from a sheet that is already open.
+        var unreadableRow = heldRow
+        unreadableRow.readError = PublishResearchPresentation.unreadableTopicText(nil)
+        #expect(!unreadableRow.canRelease)
+        let unreadableRender = try renderAndInspect(
+            ReleaseHeldUpdatesSheet(topic: unreadableRow, scope: confirmedScope, onCancel: {}, onRelease: {}),
+            name: "09-sheet-release-unreadable",
+            height: 520
+        )
+        #expect(unreadableRender.contains("cannot be reviewed or released until it can be read"))
     }
 }

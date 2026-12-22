@@ -143,6 +143,13 @@ struct ReleaseHeldUpdatesSheet: View {
                         .foregroundStyle(.orange)
                 }
 
+                if let readError = topic.readError {
+                    Text(readError)
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 LazyVStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Updates to release:")
                         .font(.callout.weight(.semibold))
@@ -191,7 +198,7 @@ struct ReleaseHeldUpdatesSheet: View {
                 Button("Release and sync", action: onRelease)
                     .font(.callout)
                     .buttonStyle(.borderedProminent)
-                    .disabled(scope?.isConfirmedByPerson != true)
+                    .disabled(scope?.isConfirmedByPerson != true || !topic.canRelease)
                     .accessibilityIdentifier("Publish.ConfirmReleaseButton")
             }
         }
