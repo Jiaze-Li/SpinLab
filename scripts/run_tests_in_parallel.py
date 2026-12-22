@@ -263,6 +263,7 @@ def main() -> int:
                 print(f"[tests] chunk {k:02d} failed again after the code changed: no further chunk starts", flush=True)
 
     status = 0
+    failures: list[str] = list(earlier["failures"]) if same_code else []  # every failure on this code so far
     for k in sorted(results):
         code, st, xc, secs, log = results[k]
         if code == 0:
@@ -271,9 +272,11 @@ def main() -> int:
             times.update({t: secs * per_type[t] / tests for t in chunks[k]})
         else:
             status = status or code
-            for line in log.read_text(errors="replace").splitlines():
-                if FAIL_RE.search(line):
-                    print(f"[tests] chunk {k:02d}: {line[:300]}")
+            lines = [line for line in log.read_text(errors="replace").splitlines() if FAIL_RE.search(line)]
+            for line in lines:
+                print(f"[tests] chunk {k:02d}: {line[:300]}")
+            named = [line[:300] for line in lines if not re.search(r"Suite |Test run with|failed after", line)]
+            failures += named or [f"a group that ended (exit {code}) without naming a test: {', '.join(chunks[k])}"]
     save_json(TIMES_FILE, {t: v for t, v in times.items() if t in per_type})
 
     failed = [chunks[k] for k in sorted(results) if results[k][0] != 0]
@@ -289,7 +292,7 @@ def main() -> int:
         # A suspect that never started has not been cleared, so it stays first in the next run.
         save_json(STATE_FILE, {
             "fingerprint": fingerprint if fingerprint and fingerprint == code_fingerprint() else None, "saved_at": time.time(), "per_type": dict(per_type), "attempts": attempts,
-            "passed": passed, "failed": failed + [c for c in not_run if c in suspects],
+            "failures": failures, "passed": passed, "failed": failed + [c for c in not_run if c in suspects],
             "not_run": [c for c in not_run if c not in suspects],
         })
         if attempts > 1 or stopped:
@@ -299,7 +302,7 @@ def main() -> int:
         STATE_FILE.unlink(missing_ok=True)
         if same_code and status == 0:
             print("[tests] INTERMITTENT: these failed earlier on the same code and pass now; record it before relying on this run: "
-                  + "; ".join(", ".join(c) for c in failed_before), flush=True)
+                  + "".join(f"\n[tests]   {line}" for line in dict.fromkeys(failures)), flush=True)
     verdict = "passed" if status == 0 else "failed"
     mark = "✔" if status == 0 else "✘"
     reused = f" ({ran - here} of them passed in the earlier run of the same code)" if same_code else ""

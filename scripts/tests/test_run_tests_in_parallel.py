@@ -72,6 +72,7 @@ class RerunTests(unittest.TestCase):
     def setUp(self):
         self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.per_type = collections.Counter({f"T{i:02d}": 1 for i in range(12)})
+        self.log_text = ""
 
     def run_main(self, fail=(), before="code1", start=None, end=None, workers=1, **env):
         """Returns (exit status, chunks in the order they ran, output)."""
@@ -81,7 +82,7 @@ class RerunTests(unittest.TestCase):
         def fake_run_chunk(k, types, logdir):
             ran.append(types)
             log = Path(logdir) / f"chunk{k}.log"
-            log.write_text("")
+            log.write_text(self.log_text)
             return int(bool(set(fail) & set(types))), len(types), 0, 1.0, log
 
         out = io.StringIO()
@@ -107,10 +108,22 @@ class RerunTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(second, [c for c in first if "T00" in c])
         self.assertIn("INTERMITTENT", out)
+        self.assertIn("without naming a test: " + ", ".join(second[0]), out)
         self.assertIn("8 of them passed in the earlier run", out)
         self.assertIn("✔ Test run with 12 tests", out)
         # A pass clears the record: the next run is complete again.
         self.assertEqual(self.types(self.run_main()[1]), sorted(self.per_type))
+
+    def test_intermittent_names_each_failure_not_the_whole_chunk(self):
+        self.log_text = "✘ Test one() recorded an issue at A.swift:4:46: Expectation failed: x\n✘ Test one() failed after 1 seconds with 1 issue.\n"
+        self.run_main(fail=["T00"])
+        self.log_text = "✘ Test two() recorded an issue at B.swift:7:1: Expectation failed: y\n"
+        self.run_main(fail=["T00"])
+        out = self.run_main()[2]
+        self.assertIn("[tests]   ✘ Test one() recorded an issue at A.swift:4:46", out)
+        self.assertIn("[tests]   ✘ Test two() recorded an issue at B.swift:7:1", out)
+        self.assertNotIn("failed after", out)
+        self.assertNotIn("without naming a test", out)
 
     def test_same_code_failing_again_stays_failed(self):
         self.run_main(fail=["T00"])
