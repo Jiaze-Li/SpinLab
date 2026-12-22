@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T12:39:39.873Z",
+  "updatedAt": "2026-12-22T12:39:58.747Z",
   "task": {
     "id": "mac-sleep-note",
     "branch": "mac-sleep-note",
@@ -19,7 +19,14 @@
         "message": "Say that a check cut off by the Mac sleeping has to be rerun (#650)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 765,
+      "state": "open",
+      "title": "Say that a check cut off by the Mac sleeping has to be rerun",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/765",
+      "merged": false,
+      "updatedAt": "2026-12-22T12:39:28Z"
+    },
     "completed": null,
     "outcome": null
   }
