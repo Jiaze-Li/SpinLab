@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T17:36:59.993Z",
+  "updatedAt": "2026-12-22T17:50:12.049Z",
   "task": {
     "id": "fix/742-publish-only-released-updates",
     "branch": "fix/742-publish-only-released-updates",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/742-publish-only-released-updates",
     "started": "2026-12-23T00:15:18+08:00",
     "status": "In progress",
-    "current": "Merge main with the angle report into the publish fix, and list the report in the Code Map",
+    "current": "Refuse to release a topic that cannot be read, also in a sheet that is already open",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-23T01:36:37+08:00",
         "text": "Give the Publish page GUI check a readable Library and have it check the release preview"
+      },
+      {
+        "at": "2026-12-23T01:49:47+08:00",
+        "text": "Merge main with the angle report into the publish fix, and list the report in the Code Map"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/742-publish-only-released-updates",
         "timestamp": "2026-12-23T01:36:37+08:00",
         "message": "Merge main with the angle report into the publish fix, and list the report in the Code Map"
+      },
+      {
+        "sha": "3fb5621c2d26f2eaea73184182b075ad30ab6639",
+        "branch": "fix/742-publish-only-released-updates",
+        "timestamp": "2026-12-23T01:49:47+08:00",
+        "message": "Refuse to release a topic that cannot be read, also in a sheet that is already open"
       }
     ],
     "pr": {
