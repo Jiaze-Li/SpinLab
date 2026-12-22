@@ -40,6 +40,33 @@
   R.FIGURE_KIND = { loopOverlay: "Loops", raheVsT: "R_AHE vs T", hcVsT: "Hc vs T" };
   R.VIEW = { raw: "Raw", processed: "Processed", fit: "Fit" };
 
+  // Preserve a single editorial choice. For older batches with many featured
+  // plots, only narrow by evidence for the lead finding and a unique temperature.
+  // Never infer a trend or choose a winner by signal size.
+  R.leadFigure = (data) => {
+    const featured = (data?.figures || []).filter((f) => f.featured && R.safeRel(f.image));
+    if (featured.length < 2) return featured[0];
+    const ref = data.synthesis?.known?.[0];
+    const lead = ref?.updateID === data.id && data.claims?.find((c) => c.id === ref.claimID);
+    if (!lead) return featured[0];
+    const ids = new Set((data.evidence || []).filter((e) => lead.evidence?.includes(e.id)).flatMap((e) => e.figures || []));
+    const linked = featured.filter((f) => ids.has(f.id));
+    const temperatures = new Set(Array.from(String(data.summary).matchAll(/\b(\d+(?:\.\d+)?)\s*K\b/g), (m) => Number(m[1])));
+    const matches = linked.filter((f) => temperatures.has(f.temperatureK));
+    return temperatures.size === 1 && matches.length === 1 ? matches[0] : linked[0] || featured[0];
+  };
+
+  // Legacy batch titles often enumerate the entire measurement matrix.
+  // Promote one complete opening sentence verbatim and keep its qualification.
+  R.readingCopy = ({ title, summary }) => {
+    const inventory = new Set(String(title).match(/\d+\s*ω/g)).size > 1;
+    const parts = inventory && String(summary || "").match(/^(.{12,110}?(?:[。！？]|[.!?](?=\s)))\s*(.+)$/su);
+    return parts ? { headline: parts[1], body: parts[2], original: title } : { headline: title, body: summary };
+  };
+
+  R.plotLabel = (f) => [R.FIGURE_KIND[f.kind] || f.kind, f.temperatureK != null ? `${f.temperatureK} K` : "",
+    f.harmonic ? `${f.harmonic}ω` : "", R.VIEW[f.view] || f.view].filter(Boolean).join(" · ");
+
   // ---- loading: every failure is a message the reader can see -------------------------------------
   let cache = new Map();
   R.getJson = (rel, schemaPrefix) => {
@@ -63,15 +90,19 @@
     return changed;
   };
   async function loadJson(rel, schemaPrefix) {
-    let response;
-    try {
-      response = await fetch(ROOT + rel, { cache: "no-cache" });
-    } catch (error) {
-      return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
+    let response, text;
+    // A connection dropped before or during the answer (a phone changing network) is tried again before it is reported.
+    for (let attempt = 0; text === undefined; attempt += 1) {
+      try {
+        response = await fetch(ROOT + rel, { cache: "no-cache" });
+        text = await response.text();
+      } catch (error) {
+        if (attempt >= 2) return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
+        await new Promise((done) => setTimeout(done, 300 * (attempt + 1)));
+      }
     }
     if (response.status === 404) return { status: "missing", rel };
     if (!response.ok) return { status: "error", rel, message: `Could not load research/${rel}: server answered ${response.status}.` };
-    const text = await response.text();
     // Some hosts answer an unknown path with the home page; that is "not published", not damage.
     if (text.trimStart().startsWith("<")) return { status: "missing", rel };
     let data;
@@ -123,6 +154,12 @@
 
   // ---- URL state ----------------------------------------------------------------------------------
   R.params = () => new URLSearchParams(location.search);
+  // Rendering and global navigation consume this same route, including old bookmarks.
+  R.route = (p) => {
+    if (p.get("sample")) return "sample";
+    if (p.get("topic")) return p.get("update") ? "report" : "topic";
+    return p.get("view") === "research" ? "research" : "news";
+  };
   R.href = (patch, base) => {
     const p = new URLSearchParams(base ?? "");
     for (const [key, value] of Object.entries(patch)) {
@@ -133,7 +170,7 @@
     return `./topics.html${text ? `?${text}` : ""}`;
   };
   R.libraryHref = (sample) => `./index.html?sample=${encodeURIComponent(sample)}`;
-  R.LIBRARY = "./index.html";
+  R.LIBRARY = "./index.html?view=library";
 
   // The Samples this site publishes (the Library's own list). Null when it cannot be read: then nothing is claimed about
   // any Sample. The export is never widened for a Sample the Library does not hold.

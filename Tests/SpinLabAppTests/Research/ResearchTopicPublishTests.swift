@@ -272,7 +272,7 @@ struct ResearchTopicPublishTests {
         let changed = try World.git(["diff", "--name-only", before, "main"], in: w.remote).split(separator: "\n").map(String.init)
         let allowedPageFiles: Set<String> = [
             "public/topics.html", "public/topics.css", "public/topics-core.js", "public/topics-claims.js",
-            "public/topics-figures.js", "public/topics-news.js", "public/topics.js", "public/site-nav.js",
+            "public/topics-figures.js", "public/topics-harmonics.js", "public/topics-harmonics.css", "public/topics-news.js", "public/topics.js", "public/site-nav.js",
             "public/research-link.js", "public/mobile-store.js", "public/styles.css", "public/sw.js", "public/_headers",
         ]
         #expect(!changed.isEmpty && changed.allSatisfy {

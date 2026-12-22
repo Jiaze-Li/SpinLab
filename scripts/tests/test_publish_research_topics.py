@@ -739,10 +739,28 @@ def test_verify_research_page_fails_when_expect_figures_has_no_img(tmp_path: Pat
         site.close()
 
 
+def test_topic_publish_upgrades_existing_v1_navigation(world: World) -> None:
+    from web_library_export.templates import RESEARCH_PAGE_VERSION
+
+    page = world.web / "public" / "topics.html"
+    page.write_text(page.read_text().replace(f'page-version" content="{RESEARCH_PAGE_VERSION}"',
+                                             'page-version" content="1"'))
+    (page.parent / "site-nav.js").write_text("// old navigation")
+    _commit_and_push_web(world, "Complete v1 site")
+    before = world.remote_text("public/data/library.json")
+    result = world.publish(B, world.stage(B))
+    assert result["pageUpgrade"]["state"] == "upgraded"
+    assert result["pageUpgrade"]["siteVersion"] == 1
+    assert "view=library" in world.remote_text("public/site-nav.js")
+    assert world.remote_text("public/data/library.json") == before
+
+
 def test_no_downgrade_when_site_has_newer_pages(world: World) -> None:
     """Acceptance 3: an older SpinLab never replaces pages whose version meta is higher."""
+    from web_library_export.templates import RESEARCH_PAGE_VERSION
+
     newer_html = (world.web / "public" / "topics.html").read_text(encoding="utf-8").replace(
-        'content="1"', 'content="99"', 1
+        f'content="{RESEARCH_PAGE_VERSION}"', 'content="99"', 1
     )
     assert 'content="99"' in newer_html
     (world.web / "public" / "topics.html").write_text(newer_html, encoding="utf-8")

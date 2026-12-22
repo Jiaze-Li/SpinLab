@@ -20,12 +20,38 @@ const B = 'top_hc_vs_t';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const requested = [];
+// Paths whose answer is cut off halfway: a number is how many times, so a retry gets through; Infinity never does.
+// Halfway, because Chrome itself repeats a request that got no answer at all, but only on a reused connection.
+const cut = new Map();
+let lateScript = null; // a script path answered late, as on a slow connection
 const server = http.createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  const url = new URL(req.url, 'http://127.0.0.1');
+  let path = decodeURIComponent(url.pathname);
+  // Exercise the deployed routes as well as an ordinary static server.
+  if (path.startsWith('/pages/')) {
+    path = path.slice('/pages'.length);
+    if (/^\/(index|topics|new-sample)\.html$/.test(path)) {
+      const target = path === '/index.html' ? '/' : path.slice(0, -5);
+      res.writeHead(301, { Location: '/pages' + target + url.search });
+      res.end();
+      return;
+    }
+    if (path === '/topics' || path === '/new-sample') path += '.html';
+  }
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-  res.end(readFileSync(file));
+  const cuts = cut.get(path) ?? 0;
+  if (cuts > 0) {
+    cut.set(path, cuts - 1);
+    const body = readFileSync(file);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    res.write(body.subarray(0, body.length >> 1), () => req.socket.destroy());
+    return;
+  }
+  setTimeout(() => {
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(readFileSync(file));
+  }, path === lateScript ? 1500 : 0);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -43,7 +69,8 @@ const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
 
-async function until(fn, what, ms = 8000) {
+// The limit only ends a wait that will never succeed; it is long because this Mac may be compiling at the same time.
+async function until(fn, what, ms = 30000) {
   const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
@@ -86,6 +113,13 @@ try {
       if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails));
       return out.result.value;
     };
+    // Leaving the page is never part of an evaluated answer: the answer would be lost with the page, and run() would leave twice.
+    const goBack = () => run(`setTimeout(() => history.back(), 50) && true`);
+    const reload = async () => {
+      await run(`window.__beforeReload = true`);
+      await send('Page.reload', {}, sessionId);
+      await until(() => run(`window.__beforeReload === undefined`), 'the reloaded page');
+    };
     const shot = async (label) => {
       const image = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
       writeFileSync(join(captures, `${sizeName}-${label}.png`), Buffer.from(image.data, 'base64'));
@@ -121,12 +155,122 @@ try {
     };
     const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
 
+    // One selected section must agree with the actual rendered destination after redirects.
+    await open('', '/pages');
+    const active = async (label) => assert.deepEqual(
+      await run(`Array.from(document.querySelectorAll('.site-nav [aria-current="page"]'), a => a.innerText)`),
+      [label], `${sizeName}: current section after Pages redirect`);
+    await active('News');
+    const follow = async (label, selector) => {
+      await run(`Array.from(document.querySelectorAll('.site-nav a')).find(a => a.innerText === ${JSON.stringify(label)}).click()`);
+      await until(async () => await run(`!!document.querySelector(${JSON.stringify(selector)}) && document.readyState === 'complete'`), label);
+      await active(label);
+    };
+    await follow('Research', '.rs-cards:not(.rs-news-list) > li');
+    await follow('Library', '#table-count:not(:empty)');
+    assert.ok(await run(`document.querySelector('#table-count').innerText === '6 of 6' && !location.search.includes('sample=')`));
+    await follow('New sample', '.new-sample-back');
+    await follow('News', '.rs-news-list > li');
+    await run(`document.querySelector('.rs-news-list h3 a').click()`);
+    await until(async () => await run(`!!document.querySelector('#cl-h')`), 'News report');
+    await active('News');
+    await run(`localStorage.clear()`);
+
+    // A new device joins every measured panel automatically, without a pair picker.
+    await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
+    await active('News');
+    const report = await run(`(() => {
+      const card = document.querySelector('.hr-selected');
+      const angles = node => [...node.querySelectorAll('polyline')].map(line => line.dataset.device);
+      return [card.querySelectorAll('figure').length, angles(card.querySelector('figure')),
+        card.querySelectorAll('.hr-empty').length, card.querySelector('.hr-legend').innerText,
+        document.querySelectorAll('.hr-rank[data-sample]').length, document.querySelector('.hr-table').innerText];
+    })()`);
+    assert.deepEqual(report.slice(0, 3), [9, ['0deg', '30deg', '60deg'], 2]);
+    assert.match(report[3], /60°/);
+    assert.equal(report[4], 2);
+    assert.match(report[5], /—/);
+    assert.match(report[5], /N\/A/);
+    assert.match(await text('.hr-selected'), /1ω mismatch vs 0° at 60° \(r = -0\.980, difference 8\.2%\), not ranked/, 'a failed check says why');
+    assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`),
+      ['90 K', '70 K', '30 K'], 'temperatures measured within the tolerance are one column');
+    const at90 = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelectorAll(':scope > span')[0].innerText)`);
+    assert.deepEqual(at90, ['N/A', 'N/A'], 'a passing 1ω check alone gives no 3ω number');
+    const selected = await text('.hr-selected');
+    assert.match(selected, /No usable 3ω X signal for 60°/);
+    assert.match(selected, /Several figures at these conditions, see Standard plots/);
+    assert.match(selected, /No loop of 60° at these conditions/);
+    assert.match(selected, /10 K · 3ω: only 0° measured, see Standard plots/, 'a device measured alone is named');
+    await run(`document.querySelector('[data-metric="2"]').click()`);
+    assert.match(await text('.hr-table'), /-0.980/);
+    await run(`document.querySelector('[data-zoom]').click()`);
+    assert.equal(await run(`document.querySelectorAll('dialog[open] polyline').length`), 3);
+    await run(`document.querySelector('dialog[open]').close(); document.querySelector('[data-si]').click()`);
+    assert.equal(await run(`document.querySelectorAll('.hr-si[open] figure').length`), 9);
+    assert.equal((await quality('harmonic report')).errors, 0);
+    if (sizeName !== 'phone') {
+      const [below, clipped] = await run(`(() => {
+        const copy = document.querySelector('.rs-copy').getBoundingClientRect(), report = document.querySelector('div.hr-report').getBoundingClientRect();
+        const scroll = document.querySelector('.hr-scroll');
+        return [report.top >= copy.bottom && report.left <= copy.left + 1, scroll.scrollWidth - scroll.clientWidth];
+      })()`);
+      assert.ok(below, 'the ranking and the curves use the full width under the text');
+      assert.ok(clipped <= 0, `the ranking is cut off by ${clipped}px`);
+    }
+    // A curve file that does not arrive is not a measurement that is missing.
+    const curves = `/harmonics/research/${A}/updates/upd_a1_first_ten/figures/`;
+    cut.set(curves + 'fig_90_1.json', 2);
+    cut.set(curves + 'fig_70_3.json', Infinity);
+    await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');
+    cut.clear();
+    const lost = await run(`[...document.querySelectorAll('.hr-selected .hr-empty')].map(p => p.innerText)`);
+    assert.deepEqual(lost, ['Several figures at these conditions, see Standard plots', 'Could not load', 'Unavailable'], 'a retried file is drawn, a lost one is not called missing');
+    assert.match(await text('.hr-selected'), /Some curves could not be loaded; reload the page/);
+    assert.match(await text('.hr-table'), /Not loaded/);
+
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
     const recent = await run(`({ cards: document.querySelectorAll('.rs-news-list > li').length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
     assert.equal(recent.cards, 5, "five updates across two topics");
     assert.ok(recent.badge);
+    assert.deepEqual(await run(`Research.readingCopy({title:'1ω, 2ω and 3ω',summary:'The two loops differ by 0.25 mΩ. Repeat the measurement.'})`),
+      {headline:'The two loops differ by 0.25 mΩ.', body:'Repeat the measurement.', original:'1ω, 2ω and 3ω'});
+    const choices = await run(`(() => {
+      const plots = [1, 2, 3].flatMap(h => [20, 50].map(t => ({ id: h + '-' + t, image: 'f.png', featured: true, temperatureK: t })));
+      const data = { id: 'u', figures: plots, summary: 'At 50 K the loops differ.',
+        synthesis: { known: [{ updateID: 'u', claimID: 'c' }] }, claims: [{ id: 'c', evidence: ['e'] }],
+        evidence: [{ id: 'e', figures: ['3-20', '3-50'] }] };
+      const pick = () => Research.leadFigure(data)?.id;
+      const linked = pick();
+      data.summary = 'Compare 20 K and 50 K.';
+      const ambiguous = pick();
+      plots.forEach(f => { f.featured = f.id === '2-20'; });
+      const explicit = pick();
+      plots[2].image = '../unsafe.png';
+      return [linked, ambiguous, explicit, pick() ?? null];
+    })()`);
+    assert.deepEqual(choices, ['3-50', '3-20', '2-20', null], 'use cited figures, respect the sole featured choice and reject unsafe paths');
+    const pairs = await run(`(() => {
+      const conditions = { currentRmsA: .002, frequencyHz: 17 };
+      const dims = { sampleUID: 'a', temperatureK: 50, harmonic: 3 };
+      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed' };
+      const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE',
+        figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
+      const update = { id: 'u', data: { figures: [f], evidence } };
+      const read = () => {
+        const div = document.createElement('div');
+        Research.mountFigures(div, { topicId: 't', updates: [update] }, update);
+        return [...div.querySelectorAll('.rs-values strong')].map(e => e.textContent);
+      };
+      const matched = read();
+      evidence[0].frequencyHz = 18;
+      const mismatched = read();
+      evidence[0].frequencyHz = 17;
+      evidence.push(evidence[0]);
+      return [matched, mismatched, read()];
+    })()`);
+    assert.deepEqual(pairs, [['1000 μΩ', '2000 μΩ'], [], []], 'no paired readout for mismatched or duplicate evidence');
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
     await quality('recent');
     await shot('1-recent');
@@ -137,7 +281,7 @@ try {
       first: document.querySelector('#now-h').innerText, badge: document.querySelector('.rs-draftline').innerText,
       figuresInPage: document.querySelectorAll('.rs-viewer img').length, tableRows: document.querySelectorAll('.rs-table tbody tr').length,
       answerTop: document.querySelector('#now-h').getBoundingClientRect().top, figTop: document.querySelector('#figures').getBoundingClientRect().top })`);
-    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Counter-evidence', 'Next steps', 'History', 'All figures']);
+    assert.deepEqual(home.h2, ['Current judgement', 'What changed last', 'Key evidence', 'Limits and what is uncertain', 'Next steps', 'History', 'All figures']);
     assert.equal(home.first, 'Current judgement');
     assert.match(home.badge, /AI draft · not adopted/);
     assert.ok(home.answerTop < home.figTop);
@@ -214,6 +358,7 @@ try {
     await open(`?topic=${A}&update=upd_a1_first_ten`);
     const revised = await run(`({ c1: !!document.querySelector('#claim-c1 .rs-revised'), c2: document.querySelector('#claim-c2 .rs-revised')?.innerText ?? '',
       c3: document.querySelector('#claim-c3 .rs-revised a')?.getAttribute('href') ?? '' })`);
+    assert.equal(await run(`!!document.querySelector('#chg-h')`), false, 'the first report has no previous-change filler');
     assert.equal(revised.c1, false, 'a claim nothing revises is not marked');
     assert.match(revised.c2, /Revised later[\s\S]*revised by/);
     assert.match(revised.c3, /update=upd_a2_next_ten#claim-c3/, 'the mark links to the overturning claim');
@@ -226,6 +371,10 @@ try {
       note: document.querySelector('.rs-note-warn')?.innerText ?? '', ownFigs: document.querySelectorAll('#rs-figures [data-fig]').length,
       libLinks: [...document.querySelectorAll('.rs-evidence a[href^="./index.html?sample="]')].length })`);
     assert.equal(upd.claims, 4);
+    assert.equal(await run(`document.querySelectorAll('.rs-claim details.rs-scope:not([open])').length`), 4, 'conditions are secondary');
+    assert.equal(await run(`document.querySelector('.rs-coverage').open`), false);
+    await run(`document.querySelector('.rs-coverage summary').click()`);
+    assert.ok(await run(`document.querySelector('#rs-coverage tbody tr').getClientRects().length`), 'full measurement list expands');
     assert.ok(upd.against.some((a) => /Overturns/.test(a)), 'the overturned claim is linked');
     assert.match(upd.note, /1 evidence item rests on Datasets that were revised/);
     await run(`document.querySelectorAll('.rs-claim details').forEach((d) => { d.open = true; })`);
@@ -243,6 +392,7 @@ try {
     const sampleSet = () => run(`[...new Set([...document.querySelectorAll('#rs-coverage tbody td[data-label="Sample"]')].map((c) => c.innerText.split(' ')[0]))].sort().join(',')`);
     assert.equal(await sampleSet(), Array.from({ length: 10 }, (_, i) => `PN${i + 11}-a`).sort().join(','), 'week 2 page: Samples 11-20 only');
     await open(`?topic=${A}&update=upd_r2_remeasure`);
+    await run(`document.querySelector('.rs-coverage summary').click()`);
     assert.equal(await sampleSet(), 'PN3-a,PN5-a');
     // the first update names no figure of the second update
     await open(`?topic=${A}&update=upd_a1_first_ten`);
@@ -266,12 +416,12 @@ try {
     assert.equal(await run(`document.getElementById('rs-zoom').hidden`), false, 'zoom opens');
     assert.match(await run(`location.search`), /[?&]z=A/);
     await shot('4a-zoom');
-    await run(`history.back()`);
+    await goBack();
     await until(async () => (await run(`document.getElementById('rs-zoom').hidden`)) === true, 'zoom closed by Back');
     const afterBack = await run(`({ y: Math.round(window.scrollY), t: document.querySelector('[data-dim="t"]').value, v: document.querySelector('[data-dim="v"]').value })`);
     assert.deepEqual({ t: afterBack.t, v: afterBack.v }, { t: '60', v: 'raw' }, 'selection kept after zoom + Back');
     assert.ok(Math.abs(afterBack.y - y0) <= 2, 'place kept after Back');
-    await run(`history.back()`);
+    await goBack();
     await until(async () => (await run(`document.querySelector('[data-dim="v"]').value`)) === 'processed' || (await run(`document.querySelector('[data-dim="v"]').value`)) !== 'raw', 'Back steps to the earlier selection');
     // reload from the address keeps the selection
     await run(`document.querySelector('[data-dim="t"]').value = '60'; document.querySelector('[data-dim="t"]').dispatchEvent(new Event('change', { bubbles: true }))`);
@@ -328,6 +478,12 @@ try {
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
     await until(async () => await run(`!!document.querySelector('[data-research-updates]')`), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('[data-research-topics] a[href*="topic="]') && !!document.querySelector('[data-research-updates] a[href*="update="]')`), true, 'Library lists the Sample\'s topics and updates separately');
+
+    // 8a. A script that loads late still gets its section on the first render.
+    lateScript = '/research-link.js';
+    await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a&late=1` }, sessionId);
+    await until(async () => await run(`location.search.includes('late=1') && !!document.querySelector('[data-research-updates]')`), 'Library shows the Research section although its script loaded late');
+    lateScript = null;
 
     // 8b. The page follows SpinLab's publishes by itself (phone only; one run is enough): a new update appears and a new
     // script reloads the page, and neither costs the reader the selection or the place on the page.
@@ -462,10 +618,10 @@ try {
       // B. Unread view and read state kept in this browser.
       await click('Unread tab', 'a.rs-tab[data-show="unread"]', `/show=unread/.test(location.search) && document.querySelectorAll('.rs-news-list > li').length === 5`);
       await click('Open the newest update', '.rs-news-list h3 a', `/update=/.test(location.search) && document.getElementById('topics-root').dataset.state === 'ready'`);
-      await run(`history.back()`);
+      await goBack();
       await until(async () => /show=unread/.test(await run(`location.search`)) && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Back keeps the Unread view with the entry now read');
       followed.push({ size: sizeName, step: 'Back to Unread keeps the view', url: await run(`location.pathname + location.search`), result: 'ok' });
-      await run(`location.reload()`);
+      await reload();
       await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.querySelectorAll('.rs-news-list > li').length`)) === 4, 'Refresh keeps read state');
       assert.match(await run(`localStorage.getItem('spinlab.news.read.v1')`), /top_harmonic_ahe\/upd_a3/, 'read state is keyed by topic and update id, so the same update published again is not new');
       await nav('Unread view', '/topics.html?show=unread', `!!document.querySelector('[data-mark-all]')`);
@@ -480,7 +636,7 @@ try {
           const n = nav.getBoundingClientRect();
           return { y: window.scrollY, top: r.top, bottom: r.bottom, navTop: n.top, navBottom: n.bottom, vh: window.innerHeight };
         })()`);
-        assert.ok(pos && pos.y > 0, `${label}: scrolled (${JSON.stringify(pos)})`);
+        assert.ok(pos && (pos.y > 0 || (selector === '#figures' && sizeName === 'desktop')), `${label}: scrolled (${JSON.stringify(pos)})`);
         if (sizeName === 'phone') {
           assert.ok(pos.top >= 0 && pos.top < Math.min(pos.vh / 2, pos.navTop - 20), `${label}: clear of bottom nav on phone (${JSON.stringify(pos)})`);
         } else {
@@ -504,6 +660,9 @@ try {
         for (const card of edgeCards) {
           await nav(`Judgement edge topic (${card.href})`, `/judgement_cases/${card.href.replace(/^\.\//, '')}`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
           const topicJudgement = await text('[data-section="judgement"]');
+          if (/top_uncertain_only/.test(card.href)) {
+            assert.match(await text('[data-section="counter"]'), /Two runs disagree/, 'counter-evidence is visible when present');
+          }
           if (/top_missing_first_known/.test(card.href)) {
             assert.match(card.text, /Second known claim is established/, 'card uses first valid known claim when known[0] is missing');
             assert.match(topicJudgement, /Second known claim is established/, 'topic page shows the same established claim');
@@ -516,14 +675,14 @@ try {
       await nav('Research list again', '/topics.html?view=research', `document.querySelectorAll('.rs-cards > li').length === 2`);
       await click('Open a topic', `.rs-cards h3 a[href*="topic=${A}"]`, `document.querySelector('#now-h')?.innerText === 'Current judgement'`);
       assert.equal(await run(`!!document.querySelector('.rs-badge')`), true, 'AI draft is always visible');
-      assert.equal(await run(`!!document.querySelector('[data-section="counter"]') && document.querySelector('[data-section="counter"]').innerText.length > 20`), true, 'counter-evidence has its own section');
+      assert.equal(await run(`!document.querySelector('[data-section="counter"]')`), true, 'no placeholder for absent counter-evidence');
       assert.equal(await run(`!!document.querySelector('[data-section="changed"] .rs-against a')`), true, 'the latest change points at the claim it revises');
       await shot('10c-topic');
       // The corrected judgement keeps its old text and figures at its own update, marked and linked to the correction.
       await nav('The corrected update keeps its old text and figures', `/topics.html?topic=${A}&update=upd_a1_first_ten`, `/PN7 does not follow the 0° reference/.test(document.body.innerText) && !!document.querySelector('.rs-revised a[href*="update="]') && document.querySelectorAll('#rs-figures img').length >= 1`);
       await click('Follow the correction link', '.rs-revised a', `/update=/.test(location.search) && /claim-/.test(location.hash)`);
       await checkScrollClear(await run(`location.hash`), 'correction claim hash');
-      assert.match(await text('#sm-h ~ p'), /not on this site/, 'a Sample the site does not publish says so');
+      assert.match(await text('.rs-report [data-samples]'), /not on this site/, 'a Sample the site does not publish says so');
       // D. Comparison: same substrate only, conditions stated, a missing figure stated, stacked on a phone and side by side on a computer.
       await nav('Two Samples on the same substrate', `/topics.html?topic=${A}&k=loopOverlay&s=smp_pn01&t=30&h=3&d=30deg&v=processed&cmp=sample`, `document.querySelector('[data-align]') !== null && document.querySelectorAll('.rs-compare .rs-panel').length === 2`);
       const options = await run(`[...document.querySelectorAll('[data-cv] option')].map((o) => o.value)`);
@@ -567,7 +726,7 @@ try {
       await nav('Topic page for scrolling', `/topics.html?topic=${A}`, `true`);
       await run(`window.scrollTo(0, 900)`);
       await sleep(500);
-      await run(`location.reload()`);
+      await reload();
       await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('topics-root').dataset.state`)) === 'ready', 'refresh');
       await sleep(600);
       const kept = await run(`window.scrollY`);

@@ -54,6 +54,7 @@ struct ThreeOmegaStandardReader {
         let signals: ThreeOmegaFitUseCase.Signals
         let input: ThreeOmegaStandardInput
         let warnings: [String]
+        var quadratureVolts: [Double]? = nil
     }
 
     /// The harmonics with a transverse in-phase voltage in this Dataset, ascending. A table whose columns
@@ -109,7 +110,8 @@ struct ThreeOmegaStandardReader {
         let vNRows = rows.map { vN.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
 
-        if let phaseNote = Self.quadraturePhaseDiagnostic(resolved, harmonic: n, rows: rows, xValues: vNRows) {
+        let quadrature = Self.quadrature(resolved, harmonic: n, rows: rows)
+        if let phaseNote = Self.quadraturePhaseDiagnostic(quadrature, harmonic: n, xValues: vNRows) {
             warnings.append(phaseNote)
         }
         warnings.append(contentsOf: concerns)
@@ -129,7 +131,8 @@ struct ThreeOmegaStandardReader {
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
                 harmonic: n, device: key?.canonical, concerns: concerns
             ),
-            warnings: warnings
+            warnings: warnings,
+            quadratureVolts: quadrature.count == h.count ? quadrature : nil
         )
     }
 
@@ -192,15 +195,15 @@ struct ThreeOmegaStandardReader {
         }
     }
 
-    /// Independent phase diagnostic for quadrature Y at harmonic n: never replaces in-phase X, only flags
-    /// a noticeable out-of-phase swing so the researcher knows to inspect lock-in phase.
-    private static func quadraturePhaseDiagnostic(
-        _ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int], xValues: [Double]
-    ) -> String? {
+    // A partial Y column can still inform the existing diagnostic, but cannot be paired with the full field axis.
+    private static func quadrature(_ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int]) -> [Double] {
         let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: .y)
         guard let matches = try? resolved.matchingColumns(query), matches.count == 1,
-              let yCol = matches.first, yCol.canonicalUnit == .voltage(.volt) else { return nil }
-        let yValues = rows.compactMap { $0 < yCol.values.count ? yCol.values[$0] : nil }.filter(\.isFinite)
+              let yCol = matches.first, yCol.canonicalUnit == .voltage(.volt) else { return [] }
+        return rows.compactMap { $0 < yCol.values.count ? yCol.values[$0] : nil }.filter(\.isFinite)
+    }
+
+    private static func quadraturePhaseDiagnostic(_ yValues: [Double], harmonic n: Int, xValues: [Double]) -> String? {
         guard let yLo = yValues.min(), let yHi = yValues.max(),
               let xLo = xValues.min(), let xHi = xValues.max() else { return nil }
         let ySpan = yHi - yLo
