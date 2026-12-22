@@ -19,7 +19,14 @@
         "message": "Stop the test run when it is interrupted while starting (#755)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 758,
+      "state": "open",
+      "title": "Stop the test run when it is interrupted while starting",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/758",
+      "merged": false,
+      "updatedAt": "2026-12-22T09:18:11Z"
+    },
     "completed": null,
     "outcome": null
   }
