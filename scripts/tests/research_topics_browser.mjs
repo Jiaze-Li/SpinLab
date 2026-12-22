@@ -4,10 +4,10 @@
 // (scripts/tests/research_topics_fixture.py). Nothing leaves this machine; screenshots go to <captures dir>.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
+import { startChrome } from './start_chrome.mjs';
 
 const site = resolve(process.argv[2] ?? '');
 const captures = resolve(process.argv[3] ?? '');
@@ -30,8 +30,7 @@ const server = http.createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
-const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-  '--disable-background-networking', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const { chrome, wsUrl } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let ws;
@@ -58,11 +57,7 @@ async function until(fn, what, ms = 8000) {
 
 const results = [];
 try {
-  const portFile = join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i += 1) await sleep(100);
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
-  const info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  ws = new WebSocket(info.webSocketDebuggerUrl);
+  ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);

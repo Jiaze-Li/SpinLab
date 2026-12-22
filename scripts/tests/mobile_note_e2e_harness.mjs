@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,36 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-note-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-]);
-
-let wsUrl = null;
-for (let attempt = 0; attempt < 50; attempt += 1) {
-  await new Promise((r) => setTimeout(r, 150));
-  const activePortPath = join(profileDir, 'DevToolsActivePort');
-  if (!existsSync(activePortPath)) continue;
-  const [devPort] = readFileSync(activePortPath, 'utf8').trim().split('\n');
-  const res = await fetch(`http://127.0.0.1:${devPort}/json/version`);
-  if (res.ok) {
-    const info = await res.json();
-    wsUrl = info.webSocketDebuggerUrl;
-    break;
-  }
-}
-if (!wsUrl) {
-  chrome.kill('SIGKILL');
-  server.close();
-  rmSync(profileDir, { recursive: true, force: true });
-  throw new Error('Failed to start headless Chrome DevTools');
-}
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 7500);
 
 class CDP {
   constructor(url) {
@@ -280,6 +252,38 @@ try {
   await new Promise((r) => setTimeout(r, 400));
   const statusText = await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-note-op-id] .result-outbox-status')?.textContent || ''`);
   assert.ok(statusText.includes('Saved in SpinLab'), `Expected Saved in SpinLab, got: ${statusText}`);
+
+  // 6. A note typed while an older saved draft is still being read must not be replaced by it (#763).
+  const tab3 = await openTab(`${baseUrl}/index.html`);
+  const typed = await cdp.evalExpr(tab3.sessionId, `(async () => {
+    const store = window.SpinLabMobileStore, real = store.loadDraft;
+    const waitFor = async (what, ok) => {
+      const end = Date.now() + 5000;
+      while (!ok()) { if (Date.now() > end) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 20)); }
+    };
+    const other = state.library.samples.find((s) => s.id !== state.selectedKey);
+    const key = noteDraftKey(state.library.libraryId, other.sampleUID);
+    await store.saveDraft(key, { text: 'older draft', baseline: null });
+    let release, read = false, done = false;
+    const held = new Promise((r) => { release = r; });
+    store.loadDraft = async (k) => {
+      const saved = await real.call(store, k);
+      if (k !== key) return saved;
+      read = true; await held; done = true; return saved;
+    };
+    selectSample(other.id);
+    await waitFor('the saved draft was read', () => read);
+    enterNoteEditMode();
+    const box = () => document.querySelector('[data-note-editor]');
+    box().value = 'typed now';
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+    release();
+    await waitFor('the saved draft arrived', () => done);
+    await new Promise((r) => setTimeout(r, 50));
+    renderMetadata();
+    return box().value;
+  })()`);
+  assert.equal(typed, 'typed now', 'A note typed before the saved draft arrives must not be replaced');
 } finally {
   cdp.close();
   chrome.kill('SIGKILL');

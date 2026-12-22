@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,31 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-res-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-], { stdio: ['ignore', 'ignore', 'pipe'] });
-
-const wsUrl = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Chrome DevTools WS timeout')), 15000);
-  chrome.stderr.on('data', (chunk) => {
-    const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/);
-    if (match) {
-      clearTimeout(timer);
-      resolve(match[1]);
-    }
-  });
-  chrome.on('exit', (code) => {
-    clearTimeout(timer);
-    reject(new Error(`Chrome exited early (${code})`));
-  });
-});
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 15000);
 
 class CDP {
   constructor(url) {
@@ -204,7 +181,18 @@ try {
   `);
   await new Promise((r) => setTimeout(r, 200));
   const errText = await cdp.evalExpr(tab1.sessionId, `document.querySelector('.result-slot-error')?.textContent || ''`);
-  assert.ok(errText.includes('finite number'), `Expected validation error, got: ${errText}`);
+  if (!errText.includes('finite number')) {
+    // The message is drawn in the click itself, so its absence needs the state of the page to explain it.
+    const page = await cdp.evalExpr(tab1.sessionId, `({
+      selected: selectedSample()?.id ?? null,
+      input: document.querySelector('[data-result-input="rdef_rxx"]')?.value ?? null,
+      confirmDisabled: document.querySelector('[data-result-confirm="rdef_rxx"]')?.disabled ?? null,
+      status: document.querySelector('#status')?.textContent ?? null,
+      panel: document.querySelector('#metadata-body')?.innerText.slice(0, 600) ?? null,
+      openForMs: Math.round(performance.now()),
+    })`);
+    assert.fail(`Expected validation error, got: "${errText}". Page: ${JSON.stringify(page)}`);
+  }
 
   // 2. Go offline, type 0 into Sample A rdef_rxx, Confirm -> close tab & reopen offline!
   await cdp.send('Network.emulateNetworkConditions', {
@@ -343,6 +331,35 @@ try {
   const op520 = mgoOps.find((item) => item.payload?.value === 520);
   assert.equal(op520?.baseline?.expected_unit, 'Ω', 'Draft baseline unit must remain Ω, not silently adopt kΩ');
   assert.equal(op520?.baseline?.expected_name, 'Rxx', 'Draft baseline name must be recorded');
+
+  // 7. A number typed while the saved draft is still being read must stay in the box (#763).
+  const tab3 = await openTab(`${baseUrl}/index.html`);
+  const typed = await cdp.evalExpr(tab3.sessionId, `(async () => {
+    const store = window.SpinLabMobileStore, real = store.loadDraft;
+    const waitFor = async (what, ok) => {
+      const end = Date.now() + 5000;
+      while (!ok()) { if (Date.now() > end) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 20)); }
+    };
+    let release, read = 0, done = 0;
+    const held = new Promise((r) => { release = r; });
+    store.loadDraft = async (key) => {
+      const saved = await real.call(store, key);
+      if (!key.startsWith('result:')) return saved;
+      read += 1; await held; done += 1; return saved;
+    };
+    const other = state.library.samples.find((s) => s.id !== state.selectedKey);
+    selectSample(other.id);
+    await waitFor('the saved draft was read', () => read > 0);
+    const box = () => document.querySelector('[data-result-input="rdef_rxx"]');
+    box().value = '640';
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+    release();
+    await waitFor('the saved draft arrived', () => done === read);
+    await new Promise((r) => setTimeout(r, 50));
+    renderMetadata();
+    return box().value;
+  })()`);
+  assert.equal(typed, '640', 'A number typed before the saved draft arrives must not be erased');
 
   console.log('MOBILE_RESULT_CHROME_E2E_PASS');
 } finally {

@@ -298,20 +298,27 @@ def wrap_with_nice(command: Sequence[str], nice_level: int) -> list[str]:
 
 
 def run_child(command: Sequence[str]) -> int:
-    proc = subprocess.Popen(list(command), start_new_session=True)
+    proc: Optional[subprocess.Popen] = None
     received_sig: Optional[int] = None
 
     def _forward(signum: int, _frame: object) -> None:
         nonlocal received_sig
         received_sig = signum
+        if proc is None:
+            return
         try:
             os.killpg(proc.pid, signum)
         except OSError:
             pass
 
+    # Installed before the child starts: an interrupt in between would end the guard and leave the
+    # child running.
     prev_int = signal.signal(signal.SIGINT, _forward)
     prev_term = signal.signal(signal.SIGTERM, _forward)
     try:
+        proc = subprocess.Popen(list(command), start_new_session=True)
+        if received_sig is not None:
+            _forward(received_sig, None)
         rc = proc.wait()
         if received_sig is not None and rc == 0:
             return 128 + received_sig
