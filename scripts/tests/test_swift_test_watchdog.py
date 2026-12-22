@@ -195,9 +195,10 @@ class SwiftTestWatchdogTests(unittest.TestCase):
     def test_sigint_interruption_cleans_up_owned_processes(self) -> None:
         pid_file = self.tmp_path / "pids_sigint.json"
         wait_script = (
-            "import json, subprocess, sys, time\n"
+            "import json, os, subprocess, sys, time\n"
             f"p = subprocess.Popen([{sys.executable!r}, '-c', 'import time; time.sleep(60)'])\n"
-            f"open({str(pid_file)!r}, 'w').write(json.dumps({{'parent': __import__('os').getpid(), 'child': p.pid}}))\n"
+            f"with open({str(pid_file)!r} + '.tmp', 'w') as f: json.dump({{'parent': os.getpid(), 'child': p.pid}}, f)\n"
+            f"os.replace({str(pid_file)!r} + '.tmp', {str(pid_file)!r})\n"
             "print('ready', flush=True)\n"
             "time.sleep(60)\n"
         )
