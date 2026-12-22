@@ -5,12 +5,13 @@ import Testing
 struct ThreeOmegaHarmonicReportTests {
     typealias Report = ThreeOmegaHarmonicReport
 
-    private func sweep(_ id: String, _ n: Int, _ amplitude: Double) -> Report.Sweep {
+    private func sweep(_ id: String, _ n: Int, _ amplitude: Double, slope: Double = 0) -> Report.Sweep {
         let fields: [Double] = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1]
         let signal: [Double] = [1, 1, 1, 1, -1, -1, -1, -1, 1]
+        let volts = zip(fields, signal).map { $0 * slope + $1 * amplitude + 3 }
         return Report.Sweep(datasetID: id, revision: 1, device: id, harmonic: n, temperatureK: 90,
-                            currentRmsA: 0.001, frequencyHz: 317, field: fields, raw: signal, processed: signal,
-                            warnings: [], extraction: nil, reportVolts: signal.map { $0 * amplitude + 3 })
+                            currentRmsA: 0.001, frequencyHz: 317, field: fields, raw: volts.map { $0 / 0.001 }, processed: signal.map { $0 * amplitude / 0.001 },
+                            warnings: [], extraction: nil, reportVolts: volts)
     }
 
     @Test func allPairsAndSignedDifference() {
@@ -25,6 +26,17 @@ struct ThreeOmegaHarmonicReportTests {
         #expect((second.pairs.first?.correlation ?? 0) < -0.999)
         let third = Report.make(harmonic: 3, devices: Array(devices.reversed()), sweeps: [sweep(devices[0], 3, 1), sweep(devices[1], 3, 2)])
         #expect((third.pairs.first?.deltaVolts ?? 0) > 0)
+    }
+
+    @Test func aLinearBackgroundDoesNotEnterTheThirdHarmonicDifference() throws {
+        let devices = ["0deg", "30deg"]
+        func difference(_ slope: Double) throws -> Double {
+            try #require(Report.make(harmonic: 3, devices: devices, sweeps: [sweep("0deg", 3, 1), sweep("30deg", 3, 2, slope: slope)])
+                .pairs.first?.deltaVolts)
+        }
+        let flat = try difference(0)
+        #expect(abs(flat) > 0.1)
+        #expect(abs(try difference(5) - flat) < 1e-12)
     }
 
     @Test func noSubstitutionOrSilentRepeatSelection() {

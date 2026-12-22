@@ -72,9 +72,8 @@ struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
                       let match = aligned(a[0], b[0]) else { continue }
                 var result = Pair(devices: [first, second])
                 if harmonic == 3 {
-                    let x = ThreeOmegaLoopExtraction.windowAverage(field: a[0].fieldT, loop: a[0].volts)
-                    let y = ThreeOmegaLoopExtraction.windowAverage(field: b[0].fieldT, loop: b[0].volts)
-                    if let left = x.value, let right = y.value, (right - left).isFinite { result.deltaVolts = right - left }
+                    if let left = windowVolts(first, sweeps), let right = windowVolts(second, sweeps),
+                       (right - left).isFinite { result.deltaVolts = right - left }
                 } else {
                     result.correlation = match.correlation
                     if harmonic == 1 {
@@ -86,6 +85,13 @@ struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
             }
         }
         return Self(component: harmonic == 2 ? "Y" : "X", traces: traces, pairs: pairs)
+    }
+
+    /// The window average that Workbench gives for this sweep: read on the loop with its linear background removed,
+    /// so that a sloped background does not enter the difference.
+    private static func windowVolts(_ device: String, _ sweeps: [Sweep]) -> Double? {
+        guard let sweep = sweeps.first(where: { $0.device == device }) else { return nil }
+        return ThreeOmegaLoopExtraction.windowAverage(field: sweep.field, loop: sweep.processed.map { $0 * sweep.currentRmsA }).value
     }
 
     /// Interpolate within each scan direction on the union of measured fields. Never extrapolate,
