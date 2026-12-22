@@ -181,7 +181,18 @@ try {
   `);
   await new Promise((r) => setTimeout(r, 200));
   const errText = await cdp.evalExpr(tab1.sessionId, `document.querySelector('.result-slot-error')?.textContent || ''`);
-  assert.ok(errText.includes('finite number'), `Expected validation error, got: ${errText}`);
+  if (!errText.includes('finite number')) {
+    // The message is drawn in the click itself, so its absence needs the state of the page to explain it.
+    const page = await cdp.evalExpr(tab1.sessionId, `({
+      selected: selectedSample()?.id ?? null,
+      input: document.querySelector('[data-result-input="rdef_rxx"]')?.value ?? null,
+      confirmDisabled: document.querySelector('[data-result-confirm="rdef_rxx"]')?.disabled ?? null,
+      status: document.querySelector('#status')?.textContent ?? null,
+      panel: document.querySelector('#metadata-body')?.innerText.slice(0, 600) ?? null,
+      openForMs: Math.round(performance.now()),
+    })`);
+    assert.fail(`Expected validation error, got: "${errText}". Page: ${JSON.stringify(page)}`);
+  }
 
   // 2. Go offline, type 0 into Sample A rdef_rxx, Confirm -> close tab & reopen offline!
   await cdp.send('Network.emulateNetworkConditions', {
