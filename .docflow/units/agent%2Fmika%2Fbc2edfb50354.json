@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:37:13.828Z",
+  "updatedAt": "2026-12-22T07:42:02.977Z",
   "task": {
     "id": "agent/mika/bc2edfb50354",
     "branch": "agent/mika/bc2edfb50354",
     "title": "agent/mika/bc2edfb50354",
     "task": "Development branch: agent/mika/bc2edfb50354",
     "started": "2026-12-22T15:08:01+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Use deterministic Inbox action tests and remove the Keep Files VM replay",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 746,
-      "state": "open",
+      "state": "closed",
       "title": "Clear stale Inbox discard plans and allow keeping files",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/746",
-      "merged": false,
-      "updatedAt": "2026-12-22T07:36:55Z"
+      "merged": true,
+      "mergedAt": "2026-12-22T07:41:48Z",
+      "closedAt": "2026-12-22T07:41:48Z",
+      "updatedAt": "2026-12-22T07:41:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-22T07:41:48Z",
+    "outcome": "Merged"
   }
 }
