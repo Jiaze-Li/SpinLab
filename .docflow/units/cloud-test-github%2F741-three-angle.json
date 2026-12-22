@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T14:40:56.708Z",
+  "task": {
+    "id": "cloud-test-github/741-three-angle",
+    "branch": "cloud-test-github/741-three-angle",
+    "title": "cloud-test-github/741-three-angle",
+    "task": "Development branch: cloud-test-github/741-three-angle",
+    "started": "2026-12-22T22:25:30+08:00",
+    "status": "In progress",
+    "current": "Select the harmonic report tests for a cloud run",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-22T22:40:16+08:00",
+        "text": "Bring the all-angle report reader up to date with main"
+      },
+      {
+        "at": "2026-12-22T22:40:26+08:00",
+        "text": "Group measured conditions within tolerance in the angle report and say why a loop is not ranked"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "ceda950eb80bd17b7c0732a9330e66b5e56c3e20",
+        "branch": "cloud-test-github/741-three-angle",
+        "timestamp": "2026-12-22T22:25:30+08:00",
+        "message": "Bring the all-angle report reader up to date with main"
+      },
+      {
+        "sha": "209f62901b1cbecde1f2ad5c6ac67f11d583e672",
+        "branch": "cloud-test-github/741-three-angle",
+        "timestamp": "2026-12-22T22:40:16+08:00",
+        "message": "Group measured conditions within tolerance in the angle report and say why a loop is not ranked"
+      },
+      {
+        "sha": "2a3e26aad09157d3fad9c7d73fb329467e2a4bf1",
+        "branch": "cloud-test-github/741-three-angle",
+        "timestamp": "2026-12-22T22:40:26+08:00",
+        "message": "Select the harmonic report tests for a cloud run"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
