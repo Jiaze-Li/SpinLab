@@ -2,7 +2,9 @@
 import datetime
 import pathlib
 import sys
+import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import ci_mac  # noqa: E402
@@ -49,6 +51,25 @@ class NextStepTests(unittest.TestCase):
     def test_done_when_every_mac_job_has_a_machine_or_the_run_is_over(self):
         self.assertEqual(self.step(job(500, runner=7, status="in_progress")), "done")
         self.assertEqual(self.step(job(500), status="completed"), "done")
+
+
+class ApiTests(unittest.TestCase):
+    def call(self, *answers):
+        results = [types.SimpleNamespace(returncode=code, stdout=out, stderr=err,
+                                         check_returncode=mock.Mock(side_effect=RuntimeError(err)))
+                   for code, out, err in answers]
+        with mock.patch.object(ci_mac.subprocess, "run", side_effect=results) as run, mock.patch.object(ci_mac.time, "sleep"):
+            try:
+                return ci_mac.api("x"), run.call_count
+            except RuntimeError as error:
+                return str(error), run.call_count
+
+    def test_server_errors_are_retried_and_others_are_not(self):
+        busy = (1, "", "gh: No server is currently available (HTTP 503)")
+        self.assertEqual(self.call(busy, busy, (0, '{"a": 1}', "")), ({"a": 1}, 3))
+        self.assertEqual(self.call(*[busy] * 5), (busy[2], 5))
+        self.assertEqual(self.call((1, "", "gh: Not Found (HTTP 404)")), ("gh: Not Found (HTTP 404)", 1))
+        self.assertEqual(self.call((1, "", "gh: Cannot cancel a completed run (HTTP 409)")), (None, 1))
 
 
 if __name__ == "__main__":

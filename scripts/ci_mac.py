@@ -43,8 +43,17 @@ def next_step(run, jobs, now):
 
 
 def api(path, *args):
-    out = subprocess.run(["gh", "api", f"repos/{REPO}/{path}", *args], check=True, capture_output=True, text=True).stdout
-    return json.loads(out) if out.strip() else None
+    """One GitHub API call. A server error is retried: failing between cancel and restart would lose the run."""
+    for pause in (5, 15, 30, 60, None):
+        done = subprocess.run(["gh", "api", f"repos/{REPO}/{path}", *args], capture_output=True, text=True)
+        if done.returncode == 0:
+            return json.loads(done.stdout) if done.stdout.strip() else None
+        print(done.stderr.strip(), file=sys.stderr, flush=True)
+        if "HTTP 409" in done.stderr:  # already cancelled, for example by a retry whose answer was lost
+            return None
+        if pause is None or "HTTP 4" in done.stderr:
+            done.check_returncode()
+        time.sleep(pause)
 
 
 def watch(run_id):
