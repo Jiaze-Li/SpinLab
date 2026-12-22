@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:56:55.187Z",
+  "updatedAt": "2026-12-22T09:56:55.990Z",
   "task": {
     "id": "fix/666-reading-and-pages-navigation",
     "branch": "fix/666-reading-and-pages-navigation",
@@ -46,7 +46,7 @@
       "title": "Fix Pages navigation and lead SpinLab reports with the finding and its plot",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/741",
       "merged": false,
-      "updatedAt": "2026-12-21T09:01:08Z"
+      "updatedAt": "2026-12-22T09:56:38Z"
     },
     "completed": null,
     "outcome": null
