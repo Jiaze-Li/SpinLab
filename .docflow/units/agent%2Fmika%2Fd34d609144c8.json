@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:13:04.034Z",
+  "updatedAt": "2026-12-22T07:13:07.783Z",
   "task": {
     "id": "agent/mika/d34d609144c8",
     "branch": "agent/mika/d34d609144c8",
@@ -19,7 +19,14 @@
         "message": "Run Web Library and test-tool pytest suites in Linux and macOS guards"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 745,
+      "state": "open",
+      "title": "JL-9 Run Web Library and test tooling suites in CI",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/745",
+      "merged": false,
+      "updatedAt": "2026-12-22T07:12:54Z"
+    },
     "completed": null,
     "outcome": null
   }
