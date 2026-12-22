@@ -27,13 +27,13 @@ Real GUI acceptance runs in a disposable Tart guest (2 vCPU / 4 GB, clone of a p
 ```zsh
 python3 scripts/gui_validation/gui_queue.py enqueue --pr 542 --sha HEAD     # prints PENDING_ACCEPTANCE (exit 3); works with the disk unplugged
 python3 scripts/gui_validation/gui_queue.py run [--wait-busy 600]            # one batch = one VM for every pending task, then shut down + delete the clone + unmount
-python3 scripts/gui_validation/gui_queue.py check --pr 542 --sha HEAD       # exit 0 only with valid evidence: this is the deliver gate
+python3 scripts/gui_validation/gui_queue.py check --pr 542 --sha HEAD       # exit 0 only with valid evidence: this is the GUI acceptance gate
 python3 scripts/gui_validation/gui_queue.py status [--pr 542]                # tasks, attempts, superseded_by, failures
 python3 scripts/gui_validation/gui_queue.py retry --id <task>                # failed -> pending (same commit only)
 python3 scripts/gui_validation/gui_queue.py unblock --pr 542 --flows <flow> --reason "<what changed>"   # lift a stop (controller only)
 ```
 
-Register the gate with the delivery tool: `delivery.js check -- python3 scripts/gui_validation/gui_queue.py check --pr <N> --sha HEAD`. A PR that needs GUI acceptance cannot be delivered while this check fails (queued, failed, stale or never queued).
+Run `python3 scripts/gui_validation/gui_queue.py check --pr NUMBER --sha HEAD` with the actual PR number. Record the exit status, full commit SHA and evidence links in the acceptance map. A PR that needs GUI acceptance cannot be delivered while this check fails (queued, failed, stale or never queued).
 
 - **State** lives in `~/Library/Caches/spinlab-gui-queue` (override `SPINLAB_GUI_QUEUE_DIR`): one JSON per task, evidence per task, `batch.json` for the running batch. No daemon and no timer: every command runs once and exits.
 - **Configuration** is the untracked `config.json` in that folder (machine paths never go in the repo): `bin` (tart binary), `home` (Tart storage folder on the external volume), `image` (sparse image holding it), `master_vm`, `storage_marker` (a path that exists only while the storage is online; the image path works).
