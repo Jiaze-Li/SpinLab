@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T10:15:12.187Z",
+  "updatedAt": "2026-12-22T10:15:20.936Z",
   "task": {
     "id": "keep-typed-result",
     "branch": "keep-typed-result",
@@ -19,7 +19,14 @@
         "message": "Keep what was typed on the phone page when an older draft arrives late (#763)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 764,
+      "state": "open",
+      "title": "Keep what was typed on the phone page when an older draft arrives late",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/764",
+      "merged": false,
+      "updatedAt": "2026-12-22T10:15:01Z"
+    },
     "completed": null,
     "outcome": null
   }
