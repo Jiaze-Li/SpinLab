@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:27:37.382Z",
+  "updatedAt": "2026-12-22T07:33:42.527Z",
   "task": {
     "id": "small-ui-verification",
     "branch": "small-ui-verification",
@@ -8,15 +8,26 @@
     "task": "Development branch: small-ui-verification",
     "started": "2026-12-22T15:27:17+08:00",
     "status": "In progress",
-    "current": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder",
+    "current": "Leave the interface verification rule to its own change",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-22T15:33:24+08:00",
+        "text": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder"
+      }
+    ],
     "commits": [
       {
         "sha": "3bec57a217d41cf2cabd01700246f29803573663",
         "branch": "small-ui-verification",
         "timestamp": "2026-12-22T15:27:17+08:00",
         "message": "Finish small UI changes without the virtual machine and keep AFM test samples in a lasting folder"
+      },
+      {
+        "sha": "b8c4dd349e7f093b1b0ead17917c531485b2b983",
+        "branch": "small-ui-verification",
+        "timestamp": "2026-12-22T15:33:24+08:00",
+        "message": "Leave the interface verification rule to its own change"
       }
     ],
     "pr": {
