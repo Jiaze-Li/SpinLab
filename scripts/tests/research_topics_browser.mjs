@@ -169,6 +169,9 @@ try {
     assert.equal(report[4], 2);
     assert.match(report[5], /—/);
     assert.match(report[5], /N\/A/);
+    assert.match(await text('.hr-selected'), /1ω mismatch vs 0° at 60° \(r = -0\.980, difference 8\.2%\), not ranked/, 'a failed check says why');
+    assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`),
+      ['90 K', '70 K', '30 K'], 'temperatures measured within the tolerance are one column');
     await run(`document.querySelector('[data-metric="2"]').click()`);
     assert.match(await text('.hr-table'), /-0.980/);
     await run(`document.querySelector('[data-zoom]').click()`);

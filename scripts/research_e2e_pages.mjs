@@ -128,6 +128,14 @@ try {
     };
     const choose = (dim, value) => run(`(() => { const s = document.querySelector('[data-dim="${dim}"]'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 
+    if (input.harmonic) {
+      await harmonicReport({ open, run, text, quality, shot });
+      report.sizes[sizeName] = timings;
+      results_ok(sizeName);
+      await send('Target.closeTarget', { targetId });
+      continue;
+    }
+
     // 1. recent updates: the newest first, across both topics
     await open('', 'recent');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
@@ -298,6 +306,65 @@ try {
   chrome.kill('SIGKILL');
   await sleep(300);
   rmSync(profile, { recursive: true, force: true });
+}
+
+// The harmonic batch report, read from the files Workbench wrote for a Sample with 0°, 30° and 60° devices.
+async function harmonicReport({ open, run, text, quality, shot }) {
+  await open('', 'harmonic-news');
+  assert.equal(await run(`document.querySelectorAll('.rs-news-list > li').length`), 5, 'one more News entry');
+  await open(`?topic=${T1}&update=${input.harmonic}`, 'harmonic-report');
+  const rows = await run(`(() => {
+    const out = {};
+    let head;
+    for (const el of document.querySelector('.hr-selected').children) {
+      if (el.matches('.hr-temp')) head = el;
+      if (el.matches('.hr-plots')) out[head.querySelector('strong').innerText] = { notes: head.querySelector('small').innerText,
+        figures: [...el.querySelectorAll('figure')].map((f) => [f.querySelector('figcaption').innerText,
+          [...f.querySelectorAll('polyline')].map((line) => line.dataset.device + ' ' + line.getAttribute('stroke'))]) };
+    }
+    return out;
+  })()`);
+  assert.deepEqual(Object.keys(rows), ['90 K', '80 K', '70 K', '30 K'], 'one row per temperature, measured temperatures within the tolerance together');
+  for (const row of Object.values(rows)) assert.deepEqual(row.figures.map(([title]) => title.replace(/\s.V$/, '').trim()), ['1ω X', '2ω Y', '3ω X']);
+  const angles = (row) => row.figures.map(([, lines]) => lines.map((line) => line.split(' ')[0]));
+  const all = ['0deg', '30deg', '60deg'];
+  assert.deepEqual(angles(rows['30 K']), [all, all, all], 'three angles in one plot');
+  assert.deepEqual(angles(rows['70 K']), [all, all, all]);
+  assert.deepEqual(angles(rows['80 K']), Array(3).fill(['0deg', '0deg', '60deg']), 'both sweeps of a repeated device are drawn');
+  assert.deepEqual(angles(rows['90 K']), Array(3).fill(['30deg', '60deg']), 'the other angles are shown without 0°');
+  assert.match(rows['30 K'].notes, /1ω mismatch vs 0° at 60° \(r = [\d.]+, difference [\d.]+%\), not ranked/);
+  assert.equal(rows['70 K'].notes, '');
+  assert.match(rows['80 K'].notes, /0° has 2 sweeps, all shown, not ranked/);
+  assert.match(rows['90 K'].notes, /No 0° reference, not ranked/);
+  // One colour per angle, the same in the legend, the plots, the enlarged plot and Details.
+  const colours = (selector) => run(`[...new Set([...document.querySelectorAll('${selector} polyline')].map((l) => l.dataset.device + ' ' + l.getAttribute('stroke')))].sort()`);
+  const legend = (selector) => run(`[...document.querySelectorAll('${selector} .hr-legend span')].map((s) => s.innerText.replace('°', 'deg') + ' ' + s.style.getPropertyValue('--trace')).sort()`);
+  const main = await colours('.hr-selected');
+  assert.equal(main.length, 3);
+  assert.deepEqual(await legend('.hr-selected'), main);
+  const cells = () => run(`Object.fromEntries([...document.querySelectorAll('.hr-table [data-sample]')].map((r) => [r.querySelector('strong').innerText.match(/\\d+°/)[0], [...r.children].slice(1).map((c) => c.innerText.trim())]))`);
+  const third = await cells();
+  assert.deepEqual(Object.keys(third).sort(), ['30°', '60°'], 'each other angle is one entry against 0°');
+  assert.deepEqual([third['60°'][0], third['60°'][1], third['60°'][3]], ['N/A', 'N/A', '—'], 'no 0°, a repeated 0° and a failed check are not ranked');
+  assert.match(third['60°'][2], /^-\d/, '60° minus 0° is negative');
+  await run(`document.querySelector('[data-metric="2"]').click()`);
+  assert.equal((await cells())['60°'][2], '-1.000', 'the opposite 2ω Y loops, not X');
+  await quality('harmonic report');
+  await shot('12-harmonic-report');
+  await run(`document.querySelector('.hr-selected [data-channel="2"]').click()`);
+  assert.match(await text('dialog[open]'), /2ω Y/);
+  assert.ok((await colours('dialog[open]')).every((c) => main.includes(c)), 'the enlarged plot keeps the colours');
+  await shot('13-harmonic-zoom');
+  await run(`document.querySelector('dialog[open]').close(); document.querySelector('.hr-si > summary').click()`);
+  await until(() => run(`document.querySelectorAll('.hr-si[open] figure').length === 12`), 'every plot in Details after one click');
+  assert.deepEqual(await colours('.hr-si'), main);
+  assert.deepEqual(await legend('.hr-si'), main);
+  assert.match(await text('.hr-si'), /At 70 K the 3ω X loop at 60° is smaller than at 0°/, 'the analysis of the Sample is with its plots');
+  assert.ok(await run(`!!document.querySelector('.hr-si a[href="#claim-c1"]') && !!document.querySelector('#claim-c1')`), 'and leads to its evidence');
+  await quality('harmonic details');
+  // An update without the supplement keeps its viewer.
+  await open(`?topic=${T1}&update=${input.week4}`, 'harmonic-other-update');
+  assert.equal(await run(`document.querySelectorAll('.hr-report').length`), 0);
 }
 
 function results_ok(name) { console.log(`${name}: ok`); }

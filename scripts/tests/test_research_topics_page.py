@@ -126,16 +126,18 @@ def _harmonic_case(site: Path) -> None:
         for harmonic in (1, 2, 3):
             fid = f"fig_{temp}_{harmonic}"
             refs = [{"id": f"dst_{temp}_{i}", "revision": 1} for i in range(len(devices))]
-            f = dict(base, id=fid, temperatureK=temp, devices=devices, harmonic=harmonic, datasets=refs,
+            # Real means differ in the last digits between harmonics and temperatures; they stay one row and one series.
+            conditions = dict(base["conditions"], currentRmsA=0.002 * (1 + harmonic * 1e-6), frequencyHz=317.3 + temp * 1e-13)
+            f = dict(base, id=fid, temperatureK=temp + (harmonic - 2) * 0.003, conditions=conditions, devices=devices, harmonic=harmonic, datasets=refs,
                      device=None, referenceDevice=None, data=f"figures/{fid}.json", featured=True,
                      origin={"source": "spinlab", "parameters": {"harmonicReport": "v1"}})
             update["figures"].append(f)
-            update["coverage"].append(dict(sampleUID=f["sampleUID"], temperatureK=temp, harmonic=harmonic,
+            update["coverage"].append(dict(sampleUID=f["sampleUID"], temperatureK=f["temperatureK"], harmonic=harmonic,
                                            devices=devices, state="drawn", figures=[fid]))
             traces = [dict(device=device, datasetID=ref["id"], revision=1, fieldT=[1, 0, -1, 0, 1],
                            volts=[value * (1 + i) * 1e-6 for value in [1, 1, -1, -1, 1]])
                       for i, (device, ref) in enumerate(zip(devices, refs))]
-            pairs = [dict(devices=[devices[0], d], passes=i != 2 or temp != 70, correlation=-0.98,
+            pairs = [dict(devices=[devices[0], d], passes=i != 2 or temp != 70, correlation=-0.98, mismatch=0.082,
                           deltaVolts=i * 1e-6) for i, d in enumerate(devices[1:], 1)]
             report = dict(schema="spinlab.harmonic-report/v1", component="Y" if harmonic == 2 else "X",
                           traces=traces, pairs=pairs)

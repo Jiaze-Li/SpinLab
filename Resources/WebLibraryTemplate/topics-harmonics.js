@@ -10,6 +10,19 @@
   const number = value => Number(value.toPrecision(4));
   const values = v => Array.isArray(v) && v.length > 1 && v.every(Number.isFinite);
   const key = (sample, t, current, frequency) => JSON.stringify([sample, t, current, frequency]);
+  const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+  // Stored conditions are means over sweeps, so one condition arrives as 69.998 K and 70.002 K, or as a frequency
+  // that differs in its last digits. Group them with Workbench's own tolerances, counted from the first of a group.
+  const sameTemperature = () => 0.5, sameExcitation = v => 0.02 * v;
+  function nominal(all, tolerance, round) {
+    const groups = [];
+    for (const v of [...new Set(all)].sort((a, b) => a - b)) {
+      const last = groups[groups.length - 1];
+      if (last && v - last[0] <= tolerance(last[0])) last.push(v);
+      else groups.push([v]);
+    }
+    return new Map(groups.flatMap(g => g.map(v => [v, round(mean(g))])));
+  }
   const units = (row) => `${number(row.current * 1000)} mA · ${number(row.frequency)} Hz`;
   const byAngle = (a, b) => Number(b === "0deg") - Number(a === "0deg") || parseFloat(a) - parseFloat(b) || a.localeCompare(b);
 
@@ -31,16 +44,19 @@
   function build(figures, results, data) {
     const samples = new Map((data.samples || []).map(s => [s.uid, s]));
     const groups = new Map(), allDevices = new Set(), allTemps = new Set();
-    figures.forEach((f, i) => {
-      const current = f.conditions?.currentRmsA, frequency = f.conditions?.frequencyHz;
-      if (!samples.has(f.sampleUID) || !Number.isFinite(f.temperatureK) ||
-          !Number.isFinite(current) || !Number.isFinite(frequency) || current <= 0 || frequency <= 0) return;
-      const id = key(f.sampleUID, f.temperatureK, current, frequency);
-      const row = groups.get(id) || { sample: f.sampleUID, temp: f.temperatureK, current, frequency, plots: {}, devices: new Set() };
+    const usable = figures.map((f, i) => ({ f, i, i0: f.conditions?.currentRmsA, f0: f.conditions?.frequencyHz })).filter(({ f, i0, f0 }) =>
+      samples.has(f.sampleUID) && [f.temperatureK, i0, f0].every(Number.isFinite) && i0 > 0 && f0 > 0);
+    const temperatures = nominal(usable.map(u => u.f.temperatureK), sameTemperature, v => Math.round(v * 10) / 10);
+    const currents = nominal(usable.map(u => u.i0), sameExcitation, number);
+    const frequencies = nominal(usable.map(u => u.f0), sameExcitation, number);
+    usable.forEach(({ f, i, i0, f0 }) => {
+      const temp = temperatures.get(f.temperatureK), current = currents.get(i0), frequency = frequencies.get(f0);
+      const id = key(f.sampleUID, temp, current, frequency);
+      const row = groups.get(id) || { sample: f.sampleUID, temp, current, frequency, plots: {}, devices: new Set() };
       // Two candidate panels with the same identity are ambiguous. Never choose by arrival order.
       row.plots[f.harmonic] = f.harmonic in row.plots ? null : results[i];
       f.devices.forEach(d => { row.devices.add(d); allDevices.add(d); });
-      allTemps.add(f.temperatureK);
+      allTemps.add(temp);
       groups.set(id, row);
     });
     const rows = [...groups.values()].sort((a, b) => b.temp - a.temp || a.current - b.current || a.frequency - b.frequency);
@@ -48,6 +64,9 @@
     const colors = new Map(devices.map((d, i) => [d, palette[i % palette.length]]));
     const temps = [...allTemps].sort((a, b) => b - a);
     const names = new Map([...samples].map(([uid, sample]) => [uid, sample.name || sample.batch || uid]));
+    // The ranking shows the batch ID alone when that names one Sample; the panels keep the full name.
+    const batches = [...samples.values()].map(s => s.batch);
+    const short = new Map([...samples].map(([uid, s]) => [uid, s.batch && batches.filter(b => b === s.batch).length === 1 ? s.batch : names.get(uid)]));
     const series = new Map();
     for (const row of rows) {
       const others = [...row.devices].filter(d => d !== "0deg").sort(byAngle);
@@ -57,7 +76,7 @@
         series.get(id).readings.set(row.temp, row);
       }
     }
-    return { samples, names, devices, colors, temps, rows, series: [...series.values()] };
+    return { samples, names, short, devices, colors, temps, rows, series: [...series.values()] };
   }
 
   function result(entry, temp, harmonic) {
@@ -109,6 +128,26 @@
       `<span style="--trace:${model.colors.get(d)}">${esc(label(d))}</span>`).join("")}</div>`;
   }
 
+  // Why a row is not ranked, or not fully: said next to its curves, which are always shown.
+  function rankingNotes(row) {
+    const sweeps = d => Math.max(0, ...Object.values(row.plots).map(p => p?.traces.filter(c => c.device === d).length || 0));
+    const list = d => d.map(label).join(", ");
+    const devices = [...row.devices].sort(byAngle), others = devices.filter(d => d !== "0deg");
+    const repeated = devices.filter(d => sweeps(d) > 1);
+    const notes = repeated.map(d => `${label(d)} has ${sweeps(d)} sweeps, all shown, not ranked`);
+    if (!row.devices.has("0deg")) return [...notes, "No 0° reference, not ranked"];
+    if (!row.plots[1]) return [...notes, "No 1ω check, not ranked"];
+    const checks = new Map(row.plots[1].pairs.filter(p => p?.devices?.[0] === "0deg").map(p => [p.devices[1], p]));
+    for (const d of others) {
+      const p = checks.get(d);
+      if (p?.passes === false) notes.push(`1ω mismatch vs 0° at ${label(d)}` + (Number.isFinite(p.correlation) && Number.isFinite(p.mismatch)
+        ? ` (r = ${p.correlation.toFixed(3)}, difference ${(p.mismatch * 100).toFixed(1)}%)` : "") + ", not ranked");
+    }
+    const unchecked = others.filter(d => !checks.has(d) && !repeated.includes(d) && !repeated.includes("0deg"));
+    if (unchecked.length) notes.push(`1ω of ${list(unchecked)} cannot be compared with 0° over the same field sweep, not ranked`);
+    return notes;
+  }
+
   function samplePanel(model, update, uid, full) {
     const rows = model.rows.filter(r => r.sample === uid);
     const sample = model.samples.get(uid);
@@ -117,8 +156,7 @@
       const omitted = [...new Set(rows.flatMap(r => [...r.devices]))].filter(d => !row.devices.has(d));
       const marks = (Object.values(row.plots).some(p => p?.stale) ? " · Dataset changed" : "") +
         (omitted.length ? " · No data for " + esc(omitted.map(label).join(", ")) : "");
-      const failed = row.plots[1]?.pairs.filter(p => p?.passes === false && p.devices?.[0] === "0deg").map(p => label(p.devices[1])) || [];
-      const warning = failed.length ? ` · 1ω mismatch vs 0° at ${esc(failed.join(", "))}` : "";
+      const warning = rankingNotes(row).map(n => ` · ${esc(n)}`).join("");
       return `<div class="hr-temp"><strong>${row.temp} K</strong> <span>${units(row)}</span><small>${marks}${warning}</small></div>
         <div class="hr-plots">${[1, 2, 3].map(h => graph(model, row, h, model.rows.indexOf(row))).join("")}</div>`;
     }).join("");
@@ -169,10 +207,10 @@
           <div class="hr-rank"><strong>Device</strong>${model.temps.map(t =>
             `<button data-sort="${t}" aria-pressed="${t === sort}">${t} K${t === sort ? " ↑" : ""}</button>`).join("")}</div>
           ${entries.map(e => `<button class="hr-rank" data-sample="${ids.indexOf(e.sample)}" aria-pressed="${uid === e.sample}">
-            <strong>${esc(model.names.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
+            <strong>${esc(model.short.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
             ${model.temps.map(temp => cell(result(e, temp, harmonic))).join("")}</button>`).join("")}
         </div></div><p>— Failed 1ω check · N/A No reliable comparison</p>
-        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check requires r ≥ 0.99 and offset-corrected RMS mismatch ≤ 5% of the mean peak-to-peak span. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
+        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen: r ≥ 0.99 and offset-corrected RMS mismatch ≤ 5% of the mean peak-to-peak span. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
         <div class="hr-card hr-selected">${samplePanel(model, update, uid, false)}<button data-si>View sample analysis ↓</button></div>`;
       host.querySelector(".hr-scroll").scrollLeft = scroll;
       if (model.temps.length > 2) host.querySelector(".hr-scroll").setAttribute("aria-label", "Scroll for more temperatures");
