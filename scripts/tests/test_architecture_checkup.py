@@ -751,6 +751,16 @@ class ReportTests(unittest.TestCase):
 
 
 class CheckupInstructionsTests(unittest.TestCase):
+    def test_trust_workflow_trial_expires_after_three_batches(self):
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(11 * checkup.EVERY)))
+        for k in range(7, 12):
+            with self.subTest(batch=k):
+                body = checkup.issue_body({}, k, batches, remainder, None)
+                self.assertEqual(body.count("Trust 审查"), 1)
+                self.assertIn("允许无新发现", body)
+                self.assertEqual("真实流程复盘" in body, k in (8, 9, 10))
+                self.assertEqual("汇总三批" in body, k == 10)
+
     def test_regular_checkup_includes_trust_review(self):
         batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(90)))
         for k in (5, 6):
