@@ -23,14 +23,15 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 ## Where checks run
 
-Each check runs in exactly one place: the whole `swift test` suite runs on a Mac with
-`./scripts/run_full_tests.sh`, and GitHub runs the script checks. On a pull request only the Research Contract golden runs in both.
+The whole `swift test` suite runs locally on a Mac with `./scripts/run_full_tests.sh`.
+GitHub also runs the Research Contract golden and the script checks. Web changes
+add the full local Python suite, including cases that require private dependencies.
 
 | Where | What runs |
 |---|---|
 | Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. |
-| GitHub, macOS (`Controls Contract`) | Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since a pull request starts from main's cached build). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
-| GitHub, Linux | Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. |
+| GitHub, macOS (`Controls Contract`) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, the unused-code guard (Periphery) and its self-test, and the check that table-format records are never rewritten. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since a pull request starts from main's cached build). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| GitHub, Linux | Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request.
@@ -331,6 +332,11 @@ change takes the strictest row. Stricter task or project acceptance still applie
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
+- Keep private function code out of public PR jobs. In the local full Python
+  suite, `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
+  and the sibling `SpinLab-Web-Library` checkout with photo staging. Verify its
+  result explicitly for photo changes. The packaged publishing case in
+  `scripts/tests/test_web_library_publish_guards.py` requires the installed Mac app.
 - For mobile writeback changes, these three browser-based end-to-end tests
   must actually execute and pass:
   - `scripts/tests/test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection`

@@ -230,6 +230,18 @@ jobs:
         if: steps.changes.outputs.needs_build == 'true'
         run: swift test --filter ResearchContractGoldenTests
 
+      # Reuse the golden test build. D1 runs SpinLabApp against synthetic data,
+      # and the watchdog needs the live macOS sample utility.
+      - name: D1 migration and Swift test watchdog
+        if: steps.changes.outputs.needs_build == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guard-env"
+          source "$RUNNER_TEMP/guard-env/bin/activate"
+          python3 -m pip install --quiet pytest
+          python3 -m pytest -q -rs \
+            scripts/tests/test_migrate_d1_sample_notes.py \
+            scripts/tests/test_swift_test_watchdog.py
+
   # The required check: passes only when both jobs above passed (a documentation-only pull request
   # runs both with their expensive steps skipped, so they pass).
   controls-contract:
