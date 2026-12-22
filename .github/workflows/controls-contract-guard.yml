@@ -31,8 +31,7 @@ concurrency:
 
 # `changes` decides on Linux whether the change can affect the macOS jobs at all, so a documentation
 # change or an automatic version bump never waits for a Mac, and which Mac runs them
-# (scripts/ci_mac_runner.sh): Jack's own for this repository's pull requests, GitHub's otherwise.
-# main and the daily run stay on GitHub's clean Macs, so nothing that only works on Jack's Mac hides.
+# (scripts/ci_mac.py): GitHub's, or Jack's own when GitHub had none for this pull request.
 #
 # Safety: Jack's Mac is a runner on a public repository. A fork's pull request is sent to a GitHub
 # Mac, and because a fork could edit this file, the repository setting "Require approval for all
@@ -45,6 +44,9 @@ jobs:
   changes:
     name: Controls Contract changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 10
     outputs:
       needs_build: ${{ steps.decide.outputs.needs_build }}
@@ -75,24 +77,18 @@ jobs:
           echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
           echo "needs_build=$needs_build"
 
-      # Labels are read now, not from the event, so that adding `github-mac` and choosing "Re-run all
-      # jobs" moves a waiting pull request to a GitHub Mac.
       - name: Choose the Mac
         id: mac
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          labels=""
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            labels="$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels" --jq '.[].name')"
-          fi
-          mac="$(./scripts/ci_mac_runner.sh "${{ github.event_name }}" "$HEAD_REPO" "$labels")"
+          mac="$(python3 -I scripts/ci_mac.py choose "${{ github.event_name }}" "$HEAD_REPO" "${{ github.run_id }}" "${{ github.run_attempt }}")"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "mac=$mac"
 
       - name: Test the build decision and the choice of Mac
-        run: python3 -m unittest scripts/tests/test_ci_needs_build.py scripts/tests/test_ci_mac_runner.py
+        run: python3 -m unittest scripts/tests/test_ci_needs_build.py scripts/tests/test_ci_mac.py
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
       # pull request merge commit; for a push, the commit before the push), recorded codec files may only be added and the vocabulary only grows.
