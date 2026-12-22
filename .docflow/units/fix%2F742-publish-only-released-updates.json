@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T17:36:57.797Z",
+  "updatedAt": "2026-12-22T17:36:59.993Z",
   "task": {
     "id": "fix/742-publish-only-released-updates",
     "branch": "fix/742-publish-only-released-updates",
@@ -46,7 +46,7 @@
       "title": "Publish only released research updates, and show what a release makes public",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/769",
       "merged": false,
-      "updatedAt": "2026-12-22T16:31:45Z"
+      "updatedAt": "2026-12-22T17:36:45Z"
     },
     "completed": null,
     "outcome": null
