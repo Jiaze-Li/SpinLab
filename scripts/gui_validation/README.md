@@ -9,7 +9,8 @@ Isolated macOS GUI validation harness using `cua-driver` in the background again
 | Calculations, parsing, grouping, sorting, persistence model | Deterministic `swift test` | Zero user interference, fastest feedback |
 | Plot pixels, figure layout math, sheet geometry | Offline rendering / `CGImage` / `NSHostingView` tests (e.g. `AFMFigureFormatTests`, `AdaptiveSheetGeometryTests`) | Zero user interference, avoids launching the desktop app |
 | Existing user flow regression (save/reopen, multi-page, real AppKit layout) | Single-command `run_session.sh` replaying an existing scripted flow | Reuses one session-scoped virtual display across dual launches |
-| New visible UI or interaction not covered above | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
+| Small control on an existing page (a button, label or state) whose action has a deterministic test and does not delete or write data | `swift test` for the action; no virtual-machine run | State in the PR that the control was not clicked for real. When unsure whether a change is small, use the next row |
+| New page, sheet or multi-step interaction, or a control that deletes or writes data | Write a short scripted flow using `// @use-helpers` (`flow_helpers.js`), replay via `run_session.sh` | One run, zero model polling; never use ad-hoc clicks as final evidence |
 
 ## Scope of Automated GUI Acceptance (#605, approved by Jack 2026-12-18)
 
