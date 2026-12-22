@@ -6,7 +6,8 @@ the documented commands of the built product binary (docs/SCIENCE_OPERATIONS.md,
 all in isolation:
 
   - a synthetic V2 Library built by `ResearchEndToEndFixtureTests` (20 Samples, 3ω loops of a 0° and a 30° device at 30 K
-    and 70 K, one counterexample, one condition mismatch, one missing reference, one 3ω-only device, two sweeps of 2001 rows);
+    and 70 K, one counterexample, one condition mismatch, one missing reference, one 3ω-only device, two sweeps of 2001 rows),
+    and one more Sample with 0°, 30° and 60° devices for the harmonic batch report;
   - the product binary (`.build/debug/SpinLabApp`) as a command, and as a second real process that holds the Library open
     for the app-open case (launched hidden, in its own isolated folders);
   - a local bare git repository as the remote, a local web server over what its branch holds as the site, and real
@@ -438,7 +439,8 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     w.seed_config()
     w.seed_web()
     fx = json.loads((w.iso / "fixture.json").read_text())
-    check("fixture: 20 Samples, 78 Datasets imported", len(fx["samples"]) == 20 and len(fx["datasets"]) == 78)
+    check("fixture: 20 Samples with 78 Datasets and the harmonic batch Sample with 11 imported",
+          len(fx["samples"]) == 21 and len(fx["datasets"]) == 78 + 11)
     agent = Agent(w, fx)
     lib_url = str(w.lib)
 
@@ -656,13 +658,14 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     # ---- pages in real headless Chrome ------------------------------------------------------------------------------------------
     pages = {"site": w.site.url, "topic1": topic_id, "topic2": topic2, "week1": update1, "week2": update2, "week4": update4, "week3": update3,
              "revisedDataset": revised, "sample1": fx["samples"][0]["uid"], "sample1Name": fx["samples"][0]["name"], "sampleIDs": [s["uid"] for s in fx["samples"]],
-             "names": [s["name"] for s in fx["samples"]], "figureEvidenceSample": fx["samples"][1]["uid"]}
+             "names": [s["name"] for s in fx["samples"][:20]], "figureEvidenceSample": fx["samples"][1]["uid"]}
     (out / "page-input.json").write_text(json.dumps(pages, indent=2))
     page = subprocess.run(["node", str(ROOT / "scripts/research_e2e_pages.mjs"), str(out / "page-input.json"), str(w.shots)],
                           capture_output=True, text=True, timeout=900, cwd=ROOT)
     (out / "pages.log").write_text(page.stdout + page.stderr)
     check("pages in real headless Chrome at phone and computer size (finding → figure → Dataset, coverage 1–20, week 2 alone, side by side, Sample links, Library)",
           page.returncode == 0 and "RESEARCH_E2E_PAGES_PASS" in page.stdout, (page.stdout + page.stderr)[-900:])
+    harmonic_batch(w, fx, agent, topic_id, week1_files, pages, out)
     library_check = subprocess.run([sys.executable, str(ROOT / "scripts/check_web_library_page.py"), "--output-dir", str(w.deploy / "public")],
                                    capture_output=True, text=True, timeout=600)
     (out / "library-compare-check.log").write_text(library_check.stdout + library_check.stderr)
@@ -687,6 +690,47 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     failed = [c for c in CHECKS if not c[1]]
     print(f"\n{len(CHECKS) - len(failed)}/{len(CHECKS)} checks passed; evidence in {out}", flush=True)
     return 1 if failed else 0
+
+
+def harmonic_batch(w: World, fx: dict, agent: Agent, topic_id: str, week1_files: dict[str, str], pages: dict, out: Path) -> None:
+    """One Sample with three device angles, submitted once: what Workbench writes is what the published page reads."""
+    batch = fx["samples"][20]
+    report = agent.analysis([21], "analyze-harmonic-batch")
+    evidence = [agent.evidence(report, 21, "e1", device="0deg", temperature=70), agent.evidence(report, 21, "e2", device="60deg", temperature=70)]
+    draft = agent.draft(
+        {"id": topic_id}, "newMeasurement", "Three angles: the 60° device has the smaller 3ω loop",
+        "At 70 K the 3ω loop of the 60° device is half that of the 0° device. One Sample was measured.",
+        [{"id": "c1", "text": "At 70 K the 3ω X loop at 60° is smaller than at 0°.", "state": "supported", "change": "new",
+          "scope": "70 K, 2 mA", "limits": ["one Sample"], "evidence": ["e1", "e2"]}],
+        {"known": [{"claimID": "c1"}], "next": ["Measure a second Sample."]}, evidence)
+    path = w.tmp / "draft-harmonic.json"
+    path.write_text(json.dumps(draft, ensure_ascii=False))
+    words = ["topics", "submit", "--draft", str(path), "--sample", batch["uid"], "--views", "processed", "--library", str(w.lib)]
+    rc, r, _ = w.spin("submit-harmonic-batch", *words)
+    check("harmonic batch: one submit saves, publishes and verifies the page", bool(r) and rc == 0 and r["state"] == "pageVerified"
+          and r.get("syncState") == "pageReadable", json.dumps(r)[:500])
+    update = read_update(w.lib, topic_id, r["updateID"])
+    base = w.lib / "records/research" / topic_id / "updates" / r["updateID"]
+    reports = {(round(f["temperatureK"]), f["harmonic"]): json.loads((base / f["data"]).read_text())["harmonicReport"] for f in update["figures"]}
+    angles = {k: [t["device"] for t in v["traces"]] for k, v in reports.items()}
+    check("harmonic batch: every angle is in one file per temperature and harmonic, 0° first", len(reports) == 12
+          and all(angles[(t, h)] == ["0deg", "30deg", "60deg"] for t in (30, 70) for h in (1, 2, 3)), str(angles))
+    difference = {tuple(p["devices"]): p for p in reports[(70, 3)]["pairs"]}[("0deg", "60deg")]["deltaVolts"]
+    check("harmonic batch: the difference is 60° minus 0° although 60° was stored first", difference < 0, str(difference))
+    commits = git("rev-list", "--count", "main", cwd=w.remote)
+    rc, again, _ = w.spin("submit-harmonic-batch-again", *words)
+    index = json.loads(git("show", f"main:{RESEARCH}/index.json", cwd=w.remote))
+    listed = [u if isinstance(u, str) else u["id"] for t in index["topics"] if t["id"] == topic_id for u in t["updates"]]
+    check("harmonic batch: the same request again adds no update and no commit", bool(again) and rc == 0 and again["updateID"] == r["updateID"]
+          and again["save"]["state"] == "alreadyStored" and git("rev-list", "--count", "main", cwd=w.remote) == commits
+          and listed.count(r["updateID"]) == 1, json.dumps(again)[:400])
+    check("harmonic batch: week 1 is still byte-identical on the site", {p: sha(w.site.get(p)) for p in week1_files} == week1_files)
+    (out / "page-input-harmonic.json").write_text(json.dumps({**pages, "harmonic": r["updateID"], "harmonicSample": batch["uid"]}, indent=2))
+    page = subprocess.run(["node", str(ROOT / "scripts/research_e2e_pages.mjs"), str(out / "page-input-harmonic.json"), str(w.shots)],
+                          capture_output=True, text=True, timeout=600, cwd=ROOT)
+    (out / "pages-harmonic.log").write_text(page.stdout + page.stderr)
+    check("harmonic batch: the page draws Workbench's own files at phone and computer size", page.returncode == 0
+          and "RESEARCH_E2E_PAGES_PASS" in page.stdout, (page.stdout + page.stderr)[-900:])
 
 
 def published_files(w: World, topic: str, update: str) -> list[str]:

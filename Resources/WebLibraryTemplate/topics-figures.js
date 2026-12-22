@@ -61,7 +61,8 @@
     const kinds = [...new Set(figs.map((f) => f.kind))];
     const rank = (f) => (f.featured ? 0 : 1);
     const ordered = [...figs].sort((a, b) => rank(a) - rank(b));
-    const first = ordered[0];
+    const lead = R.leadFigure((update || scope.latest)?.data);
+    const first = figs.find((f) => f.id === lead?.id && f._u === (update || scope.latest)?.id) || ordered[0];
     const updatesWith = (list) => [...new Set(list.map((f) => f._u))];
 
     let sel = readSelection();
@@ -87,12 +88,14 @@
         ${scope.unreadable.length ? `<p class="rs-error" role="alert">Not included: ${scope.unreadable.map((u) => esc(u.id)).join(", ")} could not be read, so these totals may be incomplete.</p>` : ""}`
       : "";
     host.innerHTML = `${totals}
-      <p class="rs-figcount">${figs.length} figure${figs.length === 1 ? "" : "s"}${coverage.length ? ` · ${coverage.length} ${topicMode ? "entries" : "combinations"}: ${drawn} drawn, ${coverage.length - drawn} not drawn` : ""}</p>
       ${figs.length ? `<div id="rs-viewer" class="rs-viewer" aria-live="polite"></div>` : ""}
+      ${!topicMode && coverage.length ? `<details class="rs-details rs-coverage"><summary>All measurements (${coverage.length})</summary>` : ""}
+      <p class="rs-figcount">${figs.length} figure${figs.length === 1 ? "" : "s"}${coverage.length ? ` · ${coverage.length} ${topicMode ? "entries" : "combinations"}: ${drawn} drawn, ${coverage.length - drawn} not drawn` : ""}</p>
       ${coverage.length ? `<h3 class="rs-sub" id="coverage">Every combination</h3>
         <div class="rs-filters"><label class="rs-filter">Sample <select id="rs-cov-sample"><option value="">All Samples</option>${[...new Set(coverage.map((r) => r.sampleUID))].sort((a, b) => numeric(sampleName(a).replace(/\D+/g, ""), sampleName(b).replace(/\D+/g, ""))).map((u) => `<option value="${esc(u)}">${esc(sampleName(u))}</option>`).join("")}</select></label>
         <label class="rs-filter">Show <select id="rs-cov-filter"><option value="all">All combinations</option><option value="fig">With figures</option><option value="nofig">Without figures</option></select></label></div>
         <div id="rs-coverage"></div>` : ""}
+      ${!topicMode && coverage.length ? "</details>" : ""}
       <div id="rs-zoom" class="rs-zoom" hidden></div>`;
     const viewer = host.querySelector("#rs-viewer");
     const zoom = host.querySelector("#rs-zoom");
@@ -175,6 +178,26 @@
     const axisKey = { temperature: "t", sample: "s" };
     const axisLabel = (axis, v) => (axis === "update" ? updTitle(v) : label[axisKey[axis]](v));
 
+    // Show the two reported values only for an exact, matched pair. Converting
+    // display units never changes the stored value or draws a scientific inference.
+    function readout(f) {
+      if (f.kind !== "loopOverlay" || !Array.isArray(f.devices) || f.devices.length !== 2
+        || !f.devices.every((v) => typeof v === "string") || !f.sampleUID || !Number.isFinite(f.temperatureK)
+        || !Number.isInteger(f.harmonic) || (f.datasets || []).some((ds) => R.datasetMark(ctx.status, ds))) return "";
+      const data = ctx.updates.find((u) => u.id === f._u)?.data;
+      const rows = (data?.evidence || []).filter((e) => e.figures?.includes(f.id) && e.quantity === "R_AHE"
+        && e.sampleUID === f.sampleUID && e.temperatureK === f.temperatureK && e.harmonic === f.harmonic);
+      const [a, b] = f.devices.map((device) => rows.find((e) => e.device === device));
+      if (rows.length !== 2 || !a || !b || a === b || !a.method || a.method !== b.method
+        || ![a, b].every((e) => e.unit === "Ω" && Number.isFinite(e.value) && !R.evidenceMarks(ctx, e).length
+          && Number.isFinite(e.currentRmsA) && e.currentRmsA === f.conditions?.currentRmsA
+          && Number.isFinite(e.frequencyHz) && e.frequencyHz === f.conditions?.frequencyHz)) return "";
+      const scale = { "Ω": 1, "mΩ": 1e3, "µΩ": 1e6, "μΩ": 1e6 }[f.unit];
+      if (!Number.isFinite(scale)) return "";
+      return `<div class="rs-values"><span>R<sub>AHE</sub> · ${esc(a.method)}</span>${[a, b].map((e) =>
+        `<span>${esc(e.device.replace(/deg$/, "°"))} <strong>${esc(Number((e.value * scale).toPrecision(4)))} ${esc(f.unit)}</strong></span>`).join("")}</div>`;
+    }
+
     function panel(tag, title, figure, selection) {
       if (!figure) return `<div class="rs-panel">${title ? `<div class="rs-panel-title">${tag} · ${esc(title)}</div>` : ""}${noFigure(selection)}</div>`;
       const ok = R.safeRel(figure.image);
@@ -187,15 +210,19 @@
         ${title ? `<div class="rs-panel-title">${tag} · ${esc(title)}</div>` : ""}
         ${ok ? `<button type="button" class="rs-fig-open" data-zoom="${tag}" aria-label="Zoom: ${esc(figure.caption)}"><img src="${esc(src)}" alt="${esc(figure.caption)}" loading="lazy" ${figure.width ? `width="${esc(figure.width)}" height="${esc(figure.height)}"` : ""} /></button>`
           : `<p class="rs-error" role="alert">The image path of this figure is not valid.</p>`}
-        <figcaption><strong>${esc(figure.caption)}</strong>
+        <figcaption>${readout(figure)}
+          ${(figure.datasets || []).some((d) => R.datasetMark(ctx.status, d)) ? '<p class="rs-note-warn">Source data changed. Check the figure details.</p>' : ""}
+          <details class="rs-details"><summary>Figure details · ${esc(R.plotLabel(figure))}</summary>
+          <strong>${esc(figure.caption)}</strong>
           ${topicMode ? `<div class="rs-evidence-line">From update ${updLink(figure._u)}</div>` : ""}
           <div class="rs-evidence-line">${esc(R.VIEW[figure.view] || figure.view)} · ${esc(cond.method ?? "loops only")} · ${esc(R.mA(cond.currentRmsA))} at ${esc(R.num(cond.frequencyHz, "Hz"))} · ${esc(figure.repeats ?? "?")} repeat${figure.repeats === 1 ? "" : "s"} · unit ${esc(figure.unit ?? "?")}</div>
           <div class="rs-evidence-line">Datasets ${(figure.datasets || []).map((d) => {
             const m = R.datasetMark(ctx.status, d);
             return `<span class="rs-dataset${m ? ` rs-dataset-${m.kind}` : ""}">${esc(d.id)} r${esc(d.revision)}${m ? ` · ${esc(m.text)}` : ""}</span>`;
           }).join(" ") || "none (summary of several Samples)"}</div>
+          ${dataLink ? `<div class="rs-evidence-line">${dataLink}</div>` : ""}</details>
           ${others.map((r) => `<div class="rs-evidence-line rs-late">${updLink(r._u)}: ${esc(R.COVERAGE[r.state] || r.state)}${r.reason ? ` — ${esc(r.reason)}` : ""}</div>`).join("")}
-          ${dataLink ? `<div class="rs-evidence-line">${dataLink}</div>` : ""}</figcaption></figure>`;
+        </figcaption></figure>`;
     }
 
     function noFigure(selection) {
