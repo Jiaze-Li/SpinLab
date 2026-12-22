@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { startChrome } from './start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {
@@ -94,31 +95,7 @@ const { port } = server.address();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const profileDir = mkdtempSync(join(tmpdir(), 'spinlab-chrome-res-e2e-'));
-const chrome = spawn(chromePath, [
-  '--headless=new',
-  '--disable-features=MacAppCodeSignClone',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--remote-debugging-port=0',
-  `--user-data-dir=${profileDir}`,
-  'about:blank',
-], { stdio: ['ignore', 'ignore', 'pipe'] });
-
-const wsUrl = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Chrome DevTools WS timeout')), 15000);
-  chrome.stderr.on('data', (chunk) => {
-    const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/);
-    if (match) {
-      clearTimeout(timer);
-      resolve(match[1]);
-    }
-  });
-  chrome.on('exit', (code) => {
-    clearTimeout(timer);
-    reject(new Error(`Chrome exited early (${code})`));
-  });
-});
+const { chrome, wsUrl } = await startChrome(chromePath, profileDir, 15000);
 
 class CDP {
   constructor(url) {
@@ -204,7 +181,18 @@ try {
   `);
   await new Promise((r) => setTimeout(r, 200));
   const errText = await cdp.evalExpr(tab1.sessionId, `document.querySelector('.result-slot-error')?.textContent || ''`);
-  assert.ok(errText.includes('finite number'), `Expected validation error, got: ${errText}`);
+  if (!errText.includes('finite number')) {
+    // The message is drawn in the click itself, so its absence needs the state of the page to explain it.
+    const page = await cdp.evalExpr(tab1.sessionId, `({
+      selected: selectedSample()?.id ?? null,
+      input: document.querySelector('[data-result-input="rdef_rxx"]')?.value ?? null,
+      confirmDisabled: document.querySelector('[data-result-confirm="rdef_rxx"]')?.disabled ?? null,
+      status: document.querySelector('#status')?.textContent ?? null,
+      panel: document.querySelector('#metadata-body')?.innerText.slice(0, 600) ?? null,
+      openForMs: Math.round(performance.now()),
+    })`);
+    assert.fail(`Expected validation error, got: "${errText}". Page: ${JSON.stringify(page)}`);
+  }
 
   // 2. Go offline, type 0 into Sample A rdef_rxx, Confirm -> close tab & reopen offline!
   await cdp.send('Network.emulateNetworkConditions', {
