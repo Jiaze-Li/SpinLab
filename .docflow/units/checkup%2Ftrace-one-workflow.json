@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:35:53.307Z",
+  "updatedAt": "2026-12-22T16:35:55.897Z",
   "task": {
     "id": "checkup/trace-one-workflow",
     "branch": "checkup/trace-one-workflow",
@@ -8,15 +8,26 @@
     "task": "Development branch: checkup/trace-one-workflow",
     "started": "2026-12-23T00:35:38+08:00",
     "status": "In progress",
-    "current": "Trace one user workflow in Trust reviews for checkup batches 8–10 (#770)",
+    "current": "Test the trial window, final assessment and return to regular checkups",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T00:35:41+08:00",
+        "text": "Trace one user workflow in Trust reviews for checkup batches 8–10 (#770)"
+      }
+    ],
     "commits": [
       {
         "sha": "80c3ba2985fb51c67ac368bb6044bd1c67e6f504",
         "branch": "checkup/trace-one-workflow",
         "timestamp": "2026-12-23T00:35:38+08:00",
         "message": "Trace one user workflow in Trust reviews for checkup batches 8–10 (#770)"
+      },
+      {
+        "sha": "47b6e30c96325609bc0d84bf466c36890490574d",
+        "branch": "checkup/trace-one-workflow",
+        "timestamp": "2026-12-23T00:35:41+08:00",
+        "message": "Test the trial window, final assessment and return to regular checkups"
       }
     ],
     "pr": null,
