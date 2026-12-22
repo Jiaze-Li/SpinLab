@@ -20,12 +20,15 @@ const B = 'top_hc_vs_t';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const requested = [];
+let lateScript = null; // a script path answered late, as on a slow connection
 const server = http.createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-  res.end(readFileSync(file));
+  setTimeout(() => {
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(readFileSync(file));
+  }, path === lateScript ? 1500 : 0);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -339,6 +342,12 @@ try {
     // The research list is fetched after the row is selected: wait for it (a loaded machine is slower).
     await until(async () => await run(`!!document.querySelector('[data-research-updates]')`), 'Library shows the Research section');
     assert.equal(await run(`!!document.querySelector('[data-research-topics] a[href*="topic="]') && !!document.querySelector('[data-research-updates] a[href*="update="]')`), true, 'Library lists the Sample\'s topics and updates separately');
+
+    // 8a. A script that loads late still gets its section on the first render.
+    lateScript = '/research-link.js';
+    await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a&late=1` }, sessionId);
+    await until(async () => await run(`location.search.includes('late=1') && !!document.querySelector('[data-research-updates]')`), 'Library shows the Research section although its script loaded late');
+    lateScript = null;
 
     // 8b. The page follows SpinLab's publishes by itself (phone only; one run is enough): a new update appears and a new
     // script reloads the page, and neither costs the reader the selection or the place on the page.

@@ -613,7 +613,9 @@ async function main() {
   }
 }
 
-if (document.readyState === "loading") {
+// The scripts after this one add their sections through registerFeature(): start once all of them have run
+// (DOMContentLoaded). While they run, readyState is already "interactive".
+if (document.readyState !== "complete") {
   document.addEventListener("DOMContentLoaded", () => { void main(); }, { once: true });
 } else {
   void main();
