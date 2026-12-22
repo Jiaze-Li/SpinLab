@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T09:18:27.617Z",
+  "updatedAt": "2026-12-22T09:43:56.559Z",
   "task": {
     "id": "watchdog-interrupt-race",
     "branch": "watchdog-interrupt-race",
     "title": "watchdog-interrupt-race",
     "task": "Development branch: watchdog-interrupt-race",
     "started": "2026-12-22T17:18:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Stop the test run when it is interrupted while starting (#755)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 758,
-      "state": "open",
+      "state": "closed",
       "title": "Stop the test run when it is interrupted while starting",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/758",
-      "merged": false,
-      "updatedAt": "2026-12-22T09:18:11Z"
+      "merged": true,
+      "mergedAt": "2026-12-22T09:43:42Z",
+      "closedAt": "2026-12-22T09:43:42Z",
+      "updatedAt": "2026-12-22T09:43:43Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-22T09:43:42Z",
+    "outcome": "Merged"
   }
 }
