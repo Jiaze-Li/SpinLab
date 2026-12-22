@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T07:43:10.386Z",
+  "task": {
+    "id": "shrink-gui-acceptance",
+    "branch": "shrink-gui-acceptance",
+    "title": "shrink-gui-acceptance",
+    "task": "Development branch: shrink-gui-acceptance",
+    "started": "2026-12-22T15:33:17+08:00",
+    "status": "In progress",
+    "current": "Require GUI acceptance only for publish permission, adopting results, and deleting or writing data",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "04450c81a95d145a377987b4f0e52be0c552c191",
+        "branch": "shrink-gui-acceptance",
+        "timestamp": "2026-12-22T15:33:17+08:00",
+        "message": "Require GUI acceptance only for publish permission, adopting results, and deleting or writing data"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
