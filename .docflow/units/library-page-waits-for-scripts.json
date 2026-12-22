@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T16:06:33.846Z",
+  "task": {
+    "id": "library-page-waits-for-scripts",
+    "branch": "library-page-waits-for-scripts",
+    "title": "library-page-waits-for-scripts",
+    "task": "Development branch: library-page-waits-for-scripts",
+    "started": "2026-12-23T00:06:07+08:00",
+    "status": "In progress",
+    "current": "Show every section of a Sample even when a page script loads late (#766)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d05a8b6787c7fdcf029d079066ca4939cacef016",
+        "branch": "library-page-waits-for-scripts",
+        "timestamp": "2026-12-23T00:06:07+08:00",
+        "message": "Show every section of a Sample even when a page script loads late (#766)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
