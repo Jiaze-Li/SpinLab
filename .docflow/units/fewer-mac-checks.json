@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T08:05:19.439Z",
+  "updatedAt": "2026-12-22T08:05:25.052Z",
   "task": {
     "id": "fewer-mac-checks",
     "branch": "fewer-mac-checks",
@@ -19,7 +19,14 @@
         "message": "Skip the GitHub Mac checks for documentation and automatic version bumps"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 752,
+      "state": "open",
+      "title": "Skip the GitHub Mac checks for documentation and automatic version bumps",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/752",
+      "merged": false,
+      "updatedAt": "2026-12-22T08:05:09Z"
+    },
     "completed": null,
     "outcome": null
   }
