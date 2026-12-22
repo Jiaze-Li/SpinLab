@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T07:43:10.386Z",
+  "updatedAt": "2026-12-22T07:47:56.583Z",
   "task": {
     "id": "shrink-gui-acceptance",
     "branch": "shrink-gui-acceptance",
     "title": "shrink-gui-acceptance",
     "task": "Development branch: shrink-gui-acceptance",
     "started": "2026-12-22T15:33:17+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Require GUI acceptance only for publish permission, adopting results, and deleting or writing data",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 750,
-      "state": "open",
+      "state": "closed",
       "title": "Require GUI acceptance only for publish permission, adopting results, and deleting or writing data",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/750",
-      "merged": false,
-      "updatedAt": "2026-12-22T07:42:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-22T07:47:42Z",
+      "closedAt": "2026-12-22T07:47:42Z",
+      "updatedAt": "2026-12-22T07:47:42Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-22T07:47:42Z",
+    "outcome": "Merged"
   }
 }
