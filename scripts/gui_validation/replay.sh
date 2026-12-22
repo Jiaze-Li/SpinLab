@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|inbox_keep|publish_page) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -238,7 +238,7 @@ prepare_flow_fixture() {
       "${cli[@]}" set --prefix XX --folder "$HOME" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
       "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
       ;;
-    inbox_discard|inbox_keep)
+    inbox_discard)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       # Synthetic input folder in the isolated config directory, planned at start-up through the Inbox's folder-drop
       # entry (seed_inbox_drop.txt, docs/architecture/ISOLATED_LAUNCH.md): an empty PPMS run (0-byte full + slim + log)
@@ -402,9 +402,9 @@ run_one_flow() {
       ;;
   esac
 
-  if [[ "$flow_name" == inbox_discard || "$flow_name" == inbox_keep ]]; then
+  if [[ "$flow_name" == inbox_discard ]]; then
     mkdir -p "$shots_root/launch1"
-    sess_args+=(--preset library --flow "$HERE/${flow_name}_flow.js" --shots "$shots_root/launch1")
+    sess_args+=(--preset library --flow "$HERE/inbox_discard_flow.js" --shots "$shots_root/launch1")
     shots_json="{\"launch1\":\"$shots_root/launch1\"}"
   fi
 
@@ -447,7 +447,7 @@ run_one_flow() {
 
   local rc=0
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
-  if [[ "$flow_name" == inbox_discard || "$flow_name" == inbox_keep ]]; then
+  if [[ "$flow_name" == inbox_discard ]]; then
     # state after the confirm step: guest Trash, what is left of the synthetic drop, anything stored for the empty run
     python3 -I - "$fx_dir" "$run_dir/post_confirm.json" <<'PY'
 import json, os, sys
