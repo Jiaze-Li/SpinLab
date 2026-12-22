@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T09:17:59.977Z",
+  "task": {
+    "id": "no-post-merge-ci",
+    "branch": "no-post-merge-ci",
+    "title": "no-post-merge-ci",
+    "task": "Development branch: no-post-merge-ci",
+    "started": "2026-12-22T17:17:41+08:00",
+    "status": "In progress",
+    "current": "Finish a change once it is merged and installed, without chasing CI on main",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "417fe25b2d45f88a233afec419123c364ce21584",
+        "branch": "no-post-merge-ci",
+        "timestamp": "2026-12-22T17:17:41+08:00",
+        "message": "Finish a change once it is merged and installed, without chasing CI on main"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
