@@ -46,7 +46,9 @@ full run on it: one build and one test run instead of one per pull request.
   `scripts/test_machine_guard.py`. The Mac's own Xcode is used, not the version pinned for GitHub.
 - **Pushes to main, the daily run, manual runs and pull requests from forks** run on GitHub's Macs. They
   are clean machines, so they catch what passes only on Jack's Mac, and no merge waits for them.
-- **When Jack's Mac is off or asleep** the check waits for it. To use GitHub's Mac instead, add the
+- **When Jack's Mac is off or asleep** a check that has not started waits for it. A check that is
+  running when the Mac goes to sleep (a closed lid on battery) is cut off: GitHub marks it failed with
+  no failing step. Rerun the failed jobs once the Mac is awake. To use GitHub's Mac instead, add the
   label `github-mac` to the pull request and choose "Re-run all jobs" ("Re-run failed jobs" keeps the
   old choice). If the run is still waiting, cancel it first.
 
