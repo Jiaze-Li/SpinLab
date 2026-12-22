@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
-const { chrome, wsUrl } = await startChrome(chromePath, profile);
+const { chrome, wsUrl, output } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let ws;
@@ -43,7 +43,7 @@ const lost = (reason) => {
   for (const waiting of pending.values()) waiting.fail(gone);
   pending.clear();
 };
-chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal})`));
+chrome.on('close', (code, signal) => lost(`Chrome exited (code ${code}, signal ${signal}). Its output:\n${output()}\nwhile running`));
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   if (gone) { fail(gone); return; }
   const id = nextId++;
@@ -68,7 +68,8 @@ const results = [];
 try {
   ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
-  ws.onclose = ({ code }) => lost(`the connection to Chrome closed (code ${code})`);
+  // The connection closes just before the exit is known: give the exit, which says more, a moment to arrive.
+  ws.onclose = ({ code }) => setTimeout(() => lost(`the connection to Chrome closed (code ${code}) but Chrome is still running`), 2000).unref();
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
     if (msg.method === 'Network.requestWillBeSent') requested.push(msg.params.request.url);

@@ -2,7 +2,9 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-@Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)")
+/// Creating and syncing samples read the process-wide rules: without the gate, another suite's rules can be loaded
+/// while a sample is created here, and the Registry row then counts as the same sample and is not added.
+@Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)", .rulesGlobalState)
 struct UnifiedSampleCreationTests {
     // MARK: helpers
 
