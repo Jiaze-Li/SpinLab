@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:36:12.114Z",
+  "updatedAt": "2026-12-22T16:40:48.537Z",
   "task": {
     "id": "checkup/trace-one-workflow",
     "branch": "checkup/trace-one-workflow",
@@ -8,12 +8,16 @@
     "task": "Development branch: checkup/trace-one-workflow",
     "started": "2026-12-23T00:35:38+08:00",
     "status": "In progress",
-    "current": "Test the trial window, final assessment and return to regular checkups",
+    "current": "Trace one visible result back to its source and keep private data out of reports",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T00:35:41+08:00",
         "text": "Trace one user workflow in Trust reviews for checkup batches 8–10 (#770)"
+      },
+      {
+        "at": "2026-12-23T00:40:33+08:00",
+        "text": "Test the trial window, final assessment and return to regular checkups"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "checkup/trace-one-workflow",
         "timestamp": "2026-12-23T00:35:41+08:00",
         "message": "Test the trial window, final assessment and return to regular checkups"
+      },
+      {
+        "sha": "dd6281f4c6effabab9784fe0fb01137e4f11e8c2",
+        "branch": "checkup/trace-one-workflow",
+        "timestamp": "2026-12-23T00:40:33+08:00",
+        "message": "Trace one visible result back to its source and keep private data out of reports"
       }
     ],
     "pr": {
