@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T03:49:37.614Z",
+  "task": {
+    "id": "claude/friendly-pasteur-3um7sl",
+    "branch": "claude/friendly-pasteur-3um7sl",
+    "title": "claude/friendly-pasteur-3um7sl",
+    "task": "Development branch: claude/friendly-pasteur-3um7sl",
+    "started": "2026-12-23T03:49:00Z",
+    "status": "In progress",
+    "current": "Read the 2ω signal from lock-in Y everywhere",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c8fb4515349d65995231bf836214fa5e6cccfa6b",
+        "branch": "claude/friendly-pasteur-3um7sl",
+        "timestamp": "2026-12-23T03:49:00Z",
+        "message": "Read the 2ω signal from lock-in Y everywhere"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
