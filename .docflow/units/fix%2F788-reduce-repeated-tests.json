@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:18:23.434Z",
+  "updatedAt": "2026-12-23T03:20:50.146Z",
   "task": {
     "id": "fix/788-reduce-repeated-tests",
     "branch": "fix/788-reduce-repeated-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/788-reduce-repeated-tests",
     "started": "2026-12-23T11:17:39+08:00",
     "status": "In progress",
-    "current": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base",
+    "current": "Preserve user-installed pytest when the test fixture isolates HOME",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T11:20:34+08:00",
+        "text": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base"
+      }
+    ],
     "commits": [
       {
         "sha": "ba27e8d8b00a4cdb1e29b34950b60ea8dc00269b",
         "branch": "fix/788-reduce-repeated-tests",
         "timestamp": "2026-12-23T11:17:39+08:00",
         "message": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base"
+      },
+      {
+        "sha": "b1580a695d2a4700c3aad91b944ec0627e087b6c",
+        "branch": "fix/788-reduce-repeated-tests",
+        "timestamp": "2026-12-23T11:20:34+08:00",
+        "message": "Preserve user-installed pytest when the test fixture isolates HOME"
       }
     ],
     "pr": {
