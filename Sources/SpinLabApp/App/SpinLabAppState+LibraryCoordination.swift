@@ -142,10 +142,10 @@ extension SpinLabAppState {
             return
         }
         // Decide on the real save outcome, never on librarySampleEditError: a sample that was saved with
-        // a Registry/XLSX sync warning also sets that string, but the file IS saved and the draft cleared.
+        // a warning (Registry/XLSX sync, history) also sets that string, but the file IS saved and the draft cleared.
         switch libraryFeatureStore.saveLibrarySampleEdits() {
         case .success:
-            // Saved (possibly with a sync warning). The warning stays visible: the "Sync Warning" alert was
+            // Saved (possibly with a warning). It stays visible: the "Saved with a Warning" alert was
             // raised by the save itself and librarySampleEditMessage/Error keep the explicit text.
             break
         case let .failure(error):

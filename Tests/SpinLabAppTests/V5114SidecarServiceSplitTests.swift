@@ -28,13 +28,8 @@ private final class FakeReader: @unchecked Sendable, LibrarySidecarReaderCapabil
 
 private final class FakeWriter: @unchecked Sendable, LibrarySidecarWriterCapability {
     private(set) var saveSidecarCallCount = 0
-    var stubbedResult = true
 
-    @discardableResult
-    func saveSidecar(_ sidecar: SpinLabFileSidecar, at url: URL) -> Bool {
-        saveSidecarCallCount += 1
-        return stubbedResult
-    }
+    func saveSidecar(_ sidecar: SpinLabFileSidecar, at url: URL) throws { saveSidecarCallCount += 1 }
 }
 
 // MARK: - Fixture
@@ -70,25 +65,25 @@ struct V5114SidecarServiceSplitTests {
     }
 
     @Test("INV-10b: saveConditionOverride reads via reader and writes via writer")
-    func saveConditionOverrideUsesReaderAndWriter() {
+    func saveConditionOverrideUsesReaderAndWriter() throws {
         let fakeReader = FakeReader()
         let fakeWriter = FakeWriter()
         fakeReader.stubbedSidecar = makeSidecar()
         let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
-        _ = service.saveConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature", value: "300K")
+        try service.saveConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature", value: "300K")
         #expect(fakeReader.loadAtURLCallCount == 1, "reader must be consulted before write")
         #expect(fakeWriter.saveSidecarCallCount == 1, "writer must receive the save call")
     }
 
     @Test("INV-10c: removeConditionOverride reads via reader and writes via writer")
-    func removeConditionOverrideUsesReaderAndWriter() {
+    func removeConditionOverrideUsesReaderAndWriter() throws {
         let fakeReader = FakeReader()
         let fakeWriter = FakeWriter()
         var sidecar = makeSidecar()
         sidecar.userOverrides.conditions["temperature"] = ManualValueOverride(value: "300K", reason: "manual", at: Date())
         fakeReader.stubbedSidecar = sidecar
         let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
-        _ = service.removeConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature")
+        try service.removeConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature")
         #expect(fakeReader.loadAtURLCallCount == 1, "reader must be consulted before write")
         #expect(fakeWriter.saveSidecarCallCount == 1, "writer must receive the save call")
     }
@@ -99,7 +94,9 @@ struct V5114SidecarServiceSplitTests {
         let fakeWriter = FakeWriter()
         // stubbedSidecar remains nil
         let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
-        _ = service.saveConditionOverride(sidecarPath: "/tmp/missing.spinlab.json", conditionId: "temperature", value: "300K")
+        #expect(throws: SidecarReadError.self) {
+            try service.saveConditionOverride(sidecarPath: "/tmp/missing.spinlab.json", conditionId: "temperature", value: "300K")
+        }
         #expect(fakeReader.loadAtURLCallCount == 1, "reader must still be consulted")
         #expect(fakeWriter.saveSidecarCallCount == 0, "writer must not be called when sidecar load fails")
     }

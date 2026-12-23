@@ -28,7 +28,7 @@ struct SaveLibrarySampleEditsUseCase {
         input: Input,
         snapshotIndexFromFilesystem: (URL) -> LibraryIndex,
         applyDraft: (LibrarySampleEditDraft, LibrarySample) throws -> LibrarySample,
-        updateSample: (LibrarySample, URL) throws -> Void,
+        updateSample: (LibrarySample, URL) throws -> String?,
         resolveRegistrySourceURL: () -> URL?,
         syncRegistrySource: (LibrarySample, LibrarySample, URL) throws -> LibraryRegistrySourceSyncResult
     ) -> Result<Output, AppError> {
@@ -60,7 +60,7 @@ struct SaveLibrarySampleEditsUseCase {
                   latest.updatedAt == draft.baseUpdatedAt else {
                 return .failure(.state("Sample changed on disk. Reload and edit again."))
             }
-            try updateSample(updated, rootURL)
+            let historyWarning = try updateSample(updated, rootURL)
 
             var syncSummary: LibraryRegistrySourceSyncResult?
             var syncIssue: RegistrySyncIssue?
@@ -90,7 +90,9 @@ struct SaveLibrarySampleEditsUseCase {
                 rootURLForCommit: rootURL,
                 syncSummary: syncSummary,
                 syncIssue: syncIssue,
-                nonFatalError: syncError
+                nonFatalError: historyWarning.map { warning in
+                    .io([syncError?.localizedDescription, warning].compactMap { $0 }.joined(separator: "\n"))
+                } ?? syncError
             ))
         } catch {
             return .failure(AppError.from(error, fallback: "Failed to save sample edits."))

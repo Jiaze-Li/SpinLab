@@ -209,7 +209,6 @@ struct LibraryWriteLeaseTests {
             #expect(throws: AppError.self) { try tx.prepare(sourceURL: src, destinationURL: lib.appending(path: "inbox/a.txt")) }
 
             let store = LibraryStore()
-            store.writeJSON(["k": "v"], to: lib.appending(path: "x.json"))
             #expect(throws: AppError.self) { try store.writeJSONChecked(["k": "v"], to: lib.appending(path: "y.json")) }
             let backup = try makeTemp("backup")
             #expect(store.syncBackup(from: lib, to: backup) == false)

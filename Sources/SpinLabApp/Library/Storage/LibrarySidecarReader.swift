@@ -3,7 +3,7 @@ import SpinLabDomain
 
 /// Distinguishes why a sidecar failed to load, so callers can react differently
 /// to a malformed file versus one written by an older/incompatible schema.
-enum SidecarReadError: Error, Equatable, Sendable {
+enum SidecarReadError: LocalizedError, Equatable, Sendable {
     /// The file exists but its JSON is malformed (truncated, invalid syntax, etc).
     case corrupted
     /// The JSON parsed but doesn't match `SpinLabFileSidecar`'s expected shape
@@ -12,6 +12,14 @@ enum SidecarReadError: Error, Equatable, Sendable {
     case schemaMismatch
     /// Anything else: file missing/unreadable, permissions, or an unexpected failure.
     case other(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .corrupted: return "The measurement's settings file is damaged."
+        case .schemaMismatch: return "The measurement's settings file has a format this version cannot read."
+        case let .other(reason): return "The measurement's settings file cannot be read: \(reason)"
+        }
+    }
 }
 
 protocol LibrarySidecarReaderCapability {

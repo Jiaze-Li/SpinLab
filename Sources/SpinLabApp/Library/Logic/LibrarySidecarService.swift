@@ -186,13 +186,14 @@ struct LibrarySidecarService {
                     preserveUserOverrides: true,
                     now: .now
                 )
-                if writer.saveSidecar(updated, at: sidecarURL) {
+                do {
+                    try writer.saveSidecar(updated, at: sidecarURL)
                     stats.updatedSidecarCount += 1
                     mutated = true
-                } else {
+                } catch {
                     stats.failedSidecarCount += 1
                     logger.error(.library, "Failed to recompute sidecar",
-                                 metadata: ["sidecarPath": sidecarURL.path])
+                                 metadata: ["sidecarPath": sidecarURL.path, "reason": error.localizedDescription])
                 }
             } else {
                 let workflow = inferredWorkflow(forMeasurementFile: url, measurementsRoot: measurementsURL)
@@ -211,13 +212,14 @@ struct LibrarySidecarService {
                     preserveUserOverrides: false,
                     now: .now
                 )
-                if writer.saveSidecar(sidecar, at: sidecarURL) {
+                do {
+                    try writer.saveSidecar(sidecar, at: sidecarURL)
                     stats.createdSidecarCount += 1
                     mutated = true
-                } else {
+                } catch {
                     stats.failedSidecarCount += 1
                     logger.error(.library, "Failed to create sidecar",
-                                 metadata: ["measurementPath": url.path, "sidecarPath": sidecarURL.path])
+                                 metadata: ["measurementPath": url.path, "sidecarPath": sidecarURL.path, "reason": error.localizedDescription])
                 }
             }
         }
@@ -411,49 +413,45 @@ struct LibrarySidecarService {
 
     // MARK: - Condition override write-back
 
-    @discardableResult
-    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) -> Bool {
+    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         if value == sidecar.ruleSnapshot.fields.conditions[conditionId]?.value {
             sidecar.userOverrides.conditions.removeValue(forKey: conditionId)
         } else {
             sidecar.userOverrides.conditions[conditionId] = ManualValueOverride(value: value, reason: "manual", at: Date())
         }
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
-    @discardableResult
-    func removeConditionOverride(sidecarPath: String, conditionId: String) -> Bool {
+    func removeConditionOverride(sidecarPath: String, conditionId: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
-        guard sidecar.userOverrides.conditions[conditionId] != nil else { return true }
+        var sidecar = try reader.loadSidecar(at: url).get()
+        guard sidecar.userOverrides.conditions[conditionId] != nil else { return }
         sidecar.userOverrides.conditions.removeValue(forKey: conditionId)
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
     // MARK: - Workflow override write-back
 
-    @discardableResult
-    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) -> Bool {
+    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         let normalized = workflowOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else {
-            return clearWorkflowOverride(sidecarPath: sidecarPath)
+            return try clearWorkflowOverride(sidecarPath: sidecarPath)
         }
         sidecar.workflowOverride = normalized
         sidecar.workflowSource = .manual
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
-    @discardableResult
-    func clearWorkflowOverride(sidecarPath: String) -> Bool {
+    func clearWorkflowOverride(sidecarPath: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         sidecar.workflowOverride = nil
         sidecar.workflowSource = .auto
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 }
 

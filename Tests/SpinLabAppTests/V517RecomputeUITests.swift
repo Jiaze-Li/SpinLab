@@ -54,8 +54,7 @@ struct V517RecomputeUITests {
         writeSidecar(fingerprint: "v4:xxx", conditions: ["temperature": ("300K", "rule:condition.temperature.unitSuffix#0")], to: sidecarURL)
 
         let svc = LibrarySidecarService(libraryStore: LibraryStore())
-        let ok = svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "295K")
-        #expect(ok)
+        try svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "295K")
 
         let reloaded = try loadSidecar(at: sidecarURL)
         #expect(reloaded.userOverrides.conditions["temperature"]?.value == "295K")
@@ -77,7 +76,7 @@ struct V517RecomputeUITests {
 
         let svc = LibrarySidecarService(libraryStore: LibraryStore())
         // Set value back to rule value → override should be removed
-        _ = svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "300K")
+        try svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "300K")
 
         let reloaded = try loadSidecar(at: sidecarURL)
         #expect(reloaded.userOverrides.conditions["temperature"] == nil)
@@ -94,7 +93,7 @@ struct V517RecomputeUITests {
         writeSidecarDirect(sidecar, to: sidecarURL)
 
         let svc = LibrarySidecarService(libraryStore: LibraryStore())
-        _ = svc.removeConditionOverride(sidecarPath: sidecarURL.path, conditionId: "voltage")
+        try svc.removeConditionOverride(sidecarPath: sidecarURL.path, conditionId: "voltage")
 
         let reloaded = try loadSidecar(at: sidecarURL)
         #expect(reloaded.userOverrides.conditions["voltage"] == nil)

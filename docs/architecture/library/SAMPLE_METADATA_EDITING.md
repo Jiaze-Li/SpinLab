@@ -16,7 +16,7 @@ LibraryDetailView
 - `SaveLibrarySampleEditsUseCase` refuses the save when the sample's `updatedAt` differs from the draft's base, checked before and after applying the draft.
 - `LibrarySampleEditService.apply` rejects fields the Sample does not own (`LibraryFieldOwnershipRuleBook`).
 - `LibraryMutationService` is not in this chain; it handles drawers, trash and the Registry refresh review.
-- `LibraryFeatureStore+Logs` shows the sample change log in the UI.
+- `LibraryStore.updateSample` adds the change to the Sample's and the Batch's history after the Sample is stored. A history that cannot be written does not undo the save: it is logged and shown as a warning. A history that cannot be read is left as it is and shown as unreadable, never as empty.
 
 ## The stored Sample record
 
@@ -63,7 +63,8 @@ Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRec
 ## Code Map
 
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+SampleEdit.swift` — runs the sample edit use case and refreshes state
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — sample change log for the UI
+- `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — reads and writes the Sample and Batch histories
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — Registry manual and metadata logs for the UI
 - `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — stale check, apply, store write and V1 Registry write-back for one edit
 - `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — the sample-edit entry; rejects fields the Sample does not own
 - `Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift` — the only owner of `sample.json`: location, read, change, create, remove

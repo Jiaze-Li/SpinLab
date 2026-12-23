@@ -16,7 +16,7 @@ struct LibraryDialogsModifier: ViewModifier {
     // Sample change log sheet
     @Binding var isShowingSampleChangeLog: Bool
     let selectedSample: LibrarySample?
-    let changeLogEntries: [LibrarySampleChangeLogEntry]
+    let changeLog: (entries: [LibrarySampleChangeLogEntry], error: String?)
 
     // Global manual log sheet
     @Binding var isShowingGlobalManualLog: Bool
@@ -46,7 +46,8 @@ struct LibraryDialogsModifier: ViewModifier {
             .sheet(isPresented: $isShowingSampleChangeLog) {
                 SampleChangeLogSheetView(
                     sample: selectedSample,
-                    entries: changeLogEntries,
+                    entries: changeLog.entries,
+                    error: changeLog.error,
                     isPresented: $isShowingSampleChangeLog
                 )
             }
@@ -95,13 +96,17 @@ private func displayValue(_ value: String?) -> String {
 struct SampleChangeLogSheetView: View {
     let sample: LibrarySample?
     let entries: [LibrarySampleChangeLogEntry]
+    let error: String?
     @Binding var isPresented: Bool
 
     var body: some View {
         NavigationStack {
             if let sample {
                 List {
-                    if entries.isEmpty {
+                    if let error {
+                        Text("The history of this sample cannot be read: \(error)")
+                            .foregroundStyle(.red)
+                    } else if entries.isEmpty {
                         Text("No change log records for this sample.")
                             .foregroundStyle(.secondary)
                     } else {
