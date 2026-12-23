@@ -579,6 +579,15 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
     return "ok", ""
 
 
+# An app opened from the Finder or the Dock has a PATH without these folders.
+NODE_FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
+
+
+def find_node() -> str | None:
+    """node from PATH, else from the usual install folders."""
+    return shutil.which("node") or shutil.which("node", path=os.pathsep.join(NODE_FALLBACK_DIRS))
+
+
 def verify_page_readable(
     site: str,
     topic: str,
@@ -604,7 +613,7 @@ def verify_page_readable(
     last_checks: dict[str, Any] = {}
     ran_chrome = False
     helper = SCRIPT_DIR / "verify_research_page.mjs"
-    node = shutil.which("node")
+    node = find_node()
 
     while True:
         probe_status, probe_reason = _probe_topics_html(site, access)
