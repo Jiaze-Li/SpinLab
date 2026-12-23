@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:05:49.367Z",
+  "updatedAt": "2026-12-23T02:23:44.262Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/515-test-files-always-cleared",
     "started": "2026-12-23T09:29:34+08:00",
     "status": "In progress",
-    "current": "Stop the test cleanup from retrying a folder that macOS itself protects",
+    "current": "Give Chrome time to answer in the research page test on a busy Mac",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-23T10:05:33+08:00",
         "text": "Put the test tools' own temporary files inside the deleted folder too"
+      },
+      {
+        "at": "2026-12-23T10:23:24+08:00",
+        "text": "Stop the test cleanup from retrying a folder that macOS itself protects"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "fix/515-test-files-always-cleared",
         "timestamp": "2026-12-23T10:05:33+08:00",
         "message": "Stop the test cleanup from retrying a folder that macOS itself protects"
+      },
+      {
+        "sha": "45d1c60060c69cd042e65a9451775ad273a27e54",
+        "branch": "fix/515-test-files-always-cleared",
+        "timestamp": "2026-12-23T10:23:24+08:00",
+        "message": "Give Chrome time to answer in the research page test on a busy Mac"
       }
     ],
     "pr": {
