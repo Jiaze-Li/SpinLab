@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:05:56.258Z",
+  "updatedAt": "2026-12-23T03:05:58.698Z",
   "task": {
     "id": "fix/test-publish-own-rules-book",
     "branch": "fix/test-publish-own-rules-book",
@@ -46,7 +46,7 @@
       "title": "Keep test publishes away from the real Rules Book and restart the collector after an install",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/784",
       "merged": false,
-      "updatedAt": "2026-12-23T02:32:56Z"
+      "updatedAt": "2026-12-23T03:05:43Z"
     },
     "completed": null,
     "outcome": null
