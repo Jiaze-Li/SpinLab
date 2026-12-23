@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:23:21.673Z",
+  "updatedAt": "2026-12-23T09:44:49.390Z",
   "task": {
     "id": "docs/compact-engineering-entry",
     "branch": "docs/compact-engineering-entry",
     "title": "docs/compact-engineering-entry",
     "task": "Development branch: docs/compact-engineering-entry",
     "started": "2026-12-23T17:15:21+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "docs: preserve the full delivery and checkup contracts verbatim",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 815,
-      "state": "open",
+      "state": "closed",
       "title": "docs: shorten AGENTS.md and retain engineering constraints",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/815",
-      "merged": false,
-      "updatedAt": "2026-12-23T09:23:05Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T09:44:36Z",
+      "closedAt": "2026-12-23T09:44:36Z",
+      "updatedAt": "2026-12-23T09:44:36Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T09:44:36Z",
+    "outcome": "Merged"
   }
 }
