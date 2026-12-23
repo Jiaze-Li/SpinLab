@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:13:17.675Z",
+  "updatedAt": "2026-12-23T13:38:24.770Z",
   "task": {
     "id": "claude/3w-result-provenance-8c14fd-tvisrh",
     "branch": "claude/3w-result-provenance-8c14fd-tvisrh",
     "title": "claude/3w-result-provenance-8c14fd-tvisrh",
     "task": "Development branch: claude/3w-result-provenance-8c14fd-tvisrh",
     "started": "2026-12-23T12:29:11Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Import Foundation in the R_AHE note tests",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 823,
-      "state": "open",
+      "state": "closed",
       "title": "Say why a 1ω point is missing from the R_AHE–T plot",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/823",
-      "merged": false,
-      "updatedAt": "2026-12-23T13:12:37Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T13:38:09Z",
+      "closedAt": "2026-12-23T13:38:09Z",
+      "updatedAt": "2026-12-23T13:38:09Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T13:38:09Z",
+    "outcome": "Merged"
   }
 }
