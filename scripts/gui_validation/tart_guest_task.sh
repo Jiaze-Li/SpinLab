@@ -15,6 +15,7 @@ cua-driver permissions status --json > "$OUT/cua_permissions.json" 2>&1
 ARGS=(--app "$APP" --work-dir "$W" --mode background --flows "$FLOWS" --out "$W/report.json")
 [[ -d "$K/exp_gallery" ]] && ARGS+=(--gallery-export "$K/exp_gallery")
 [[ -d "$K/exp_3w" ]] && ARGS+=(--3w-export "$K/exp_3w")
+[[ -d "$K/exp_3w_result" ]] && ARGS+=(--3w-result-export "$K/exp_3w_result")
 export SPINLAB_REPLAY_HEAD_SHA="$SHA"
 T0=$(date +%s)
 caffeinate -dimsu "$G/replay.sh" "${ARGS[@]}" > "$OUT/replay.log" 2>&1; RC=$?

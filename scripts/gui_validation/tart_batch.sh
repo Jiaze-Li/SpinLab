@@ -144,6 +144,11 @@ build_kit() {
     (cd "$src" && SPINLAB_GALLERY_GUI_EXPORT_DIR="$K/exp_gallery" SPINLAB_3W_BATCH_GUI_EXPORT_DIR="$K/exp_3w" \
       swift test --filter 'SampleGalleryTests|ThreeOmegaBatchOverviewTests' > "$BD/kits/$id/export.log" 2>&1) || return 1
   fi
+  if [[ ",$flows," == *",three_omega_sample_result,"* ]]; then
+    (cd "$src" && SPINLAB_3W_RESULT_GUI_EXPORT_DIR="$K/exp_3w_result" \
+      swift test --filter resultWithoutChoosingRT > "$BD/kits/$id/export_result.log" 2>&1) || return 1
+    [[ -d "$K/exp_3w_result" ]] || return 1
+  fi
   cp -R "$src/scripts/gui_validation" "$K/repo/scripts/"
   cp -R "$src/Sources/SpinLabApp/config" "$K/repo/Sources/SpinLabApp/"
   cp -R "$src/docs/architecture/spinlab/rules" "$K/repo/docs/architecture/spinlab/"

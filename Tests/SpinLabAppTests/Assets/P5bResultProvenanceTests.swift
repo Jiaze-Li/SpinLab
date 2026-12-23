@@ -85,6 +85,36 @@ extension LibraryWriteLeaseTests {
         #expect(try stored()?.value == 2 && stored()?.sources == nil && stored()?.method == .typedByHand)
     }
 
+    @Test("With the device's own RT nothing has to be chosen: α and β are offered with their method and all six sources")
+    @MainActor
+    func resultWithoutChoosingRT() async throws {
+        let flow = P5bThreeOmegaStoreFlowTests()
+        let f = try flow.makeFixture(temperatures: ["10", "50", "150", "200", "300"], v3Step: 0.1)
+        defer { flow.cleanup(f) }
+        let source = try P2a.ingest(f.e, name: "dev_RT.lvm", bytes: RTFixtures.lvm(
+            temperature: ["300", "200", "150", "50", "10"], resistance: ["120", "95", "80", "55", "45"]), channels: nil)
+        _ = try f.e.service.amendSourceContext(
+            sourceID: source, operationID: "dev", changes: SourceContextAmendment(conditions: ["device": "30deg"]), rootURL: f.e.root)
+        _ = try P2a.standardize(f.e, source, name: "dev_RT.lvm")
+        try flow.setGeometry(f, lxx: 26)
+        let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
+        store.lastLibraryRootPath = f.e.root.path
+        try await flow.run(store, f.hits)
+        try await flow.settle(store)
+        let segment = try #require(store.scalingResult?.segments.first, "\(store.standardRun.notice ?? "")")
+        for metric in [ThreeOmegaResultMetric.alpha, .beta] {
+            let offered = try #require(store.resultCandidate(segment: segment, metric: metric))
+            #expect(offered.sources.count == 6 && offered.value != 0)
+            #expect(offered.method == SampleResultMethod(extraction: "HFE", signal: "3ω X", algorithm: ThreeOmegaAlgorithm.version))
+            _ = try LibraryResultService(libraryStore: f.e.s.store).createDefinition(
+                name: metric.entryName, unit: metric.unit, qualifier: "30deg", rootURL: f.e.root)
+        }
+        if let path = ProcessInfo.processInfo.environment["SPINLAB_3W_RESULT_GUI_EXPORT_DIR"] {   // for three_omega_sample_result_flow.js
+            _ = try f.e.s.store.syncIndexFromFilesystem(rootURL: f.e.root)
+            try FileManager.default.copyItem(at: f.e.root, to: URL(fileURLWithPath: path, isDirectory: true))
+        }
+    }
+
     @Test("α from another device's RT: computed at once with the warning shown, and the warning is recorded with the written value")
     @MainActor
     func confirmedDoubtIsRecorded() async throws {

@@ -1,0 +1,103 @@
+// @use-helpers
+// Acceptance for #819: a saved 3ω result says how it came about.
+// Fixture (replay.sh): the V2 Library exported by `resultWithoutChoosingRT` — PN501 with five 3ω sweeps, the RT curve and
+// the dimensions of device 30deg, and two empty Result Definitions, alpha and beta. verify_replay.py checks what was stored.
+//   1. Workbench: Search, Analyze, Scaling Law, then write α and β to the Sample Result.
+//   2. Library: both values show "HFE, 3ω X, algorithm N".
+//   3. A number typed over α shows "Entered by hand"; β keeps its line.
+const PID = __PID__;
+const SHOTS_DIR = "__SHOTS_DIR__";
+if (!SHOTS_DIR) throw new Error("Set SPINLAB_GUI_SHOTS_DIR");
+const MAX = 1100;
+const TYPED = "0.25"; // TYPED_RESULT in verify_replay.py
+const COMPUTED = /HFE, 3ω X, algorithm \d+/;
+
+const out = { checks: {}, shots: [], values: {} };
+const win = await SL.mainWindow(PID);
+const main = await cua.getApp({ pid: PID, windowId: win.window_id });
+const lines = async (view) => (await SL.tree(view, MAX)).split("\n");
+
+// The window (sheet or dialog first, else the main one) that shows a text.
+const viewShowing = (text) => SL.waitFor(`window with "${text}"`, async () => {
+  const all = await SL.windows(PID);
+  const isMain = (w) => w.window_id === win.window_id;
+  for (const w of [...all.filter(w => !isMain(w)), ...all.filter(isMain)]) {
+    const view = await cua.getApp({ pid: PID, windowId: w.window_id });
+    if ((await SL.tree(view, MAX)).includes(text)) return view;
+  }
+  return null;
+});
+
+// 1. Workbench -> 3w -> Search -> Select All -> Analyze -> Scaling Law. The RT of the same device is used by itself.
+if (!(await SL.button(main, "3w"))) await SL.press(main, "Workbench");
+await SL.press(main, "3w");
+await SL.pressById(main, "workbench.searchButton");
+await SL.pressById(main, "workbench.selectAll", { textIncludes: "Select All" });
+await SL.pressById(main, "workbench.analyzeButton");
+await SL.shows(main, "Analyzed 5 field-sweep file(s)", 30000, MAX);
+await main.setValue({ role: "popupbutton", name: "Tab" }, "Scaling Law");
+for (const name of ["alpha", "beta"]) {
+  await SL.pressById(main, `workbench.assign.open.${name}.`, { prefix: true, timeoutMs: 30000 });
+  const sheet = await viewShowing("to Sample Result");
+  // The Definition for this device is preselected and the units match, so Write is enabled at once.
+  await SL.waitFor(`${name} ready to write`, () => SL.findById(sheet, "workbench.assign.confirm", { enabledOnly: true }));
+  if (name === "alpha") out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_alpha_sheet"));
+  await SL.pressById(sheet, "workbench.assign.confirm");
+  await SL.shows(main, `written to ${name}`, 12000, MAX);
+}
+out.checks.bothWritten = true;
+
+// 2. Library -> PN501: the method line under each value
+await SL.waitFor("PN sidebar row", async () => {
+  if (await SL.button(main, "PN")) return true;
+  await SL.press(main, "Library");
+  await cua.sleep(1200);
+  return false;
+});
+const batchRow = async () =>
+  ((await main.query({ role: "button", name: "PN501" })) || []).find(b => b.label.startsWith("PN501"));
+if (!(await batchRow())) await SL.press(main, "PN");
+await main.click((await SL.waitFor("PN501 row", batchRow)).element_token);
+
+const idOf = (name) => SL.waitFor(`Result row ${name}`, async () => {
+  for (const line of await lines(main)) {
+    const m = line.match(/library\.sampleResults\.(rdef_[0-9a-f]+)\.label/);
+    if (m && line.includes(name)) return m[1];
+  }
+  return null;
+});
+const ids = { alpha: await idOf("alpha"), beta: await idOf("beta") };
+const methodLine = async (name) =>
+  (await lines(main)).find(l => l.includes(`library.sampleResults.${ids[name]}.method`)) || "";
+for (const name of ["alpha", "beta"]) {
+  out.values[name] = await SL.waitFor(`method of ${name}`, async () => ((await methodLine(name)).match(COMPUTED) || [])[0]);
+}
+out.checks.computedMethodShown = true;
+out.shots.push(await SL.shot(main, SHOTS_DIR, "02_results_computed"));
+
+// 3. Type a number over α. A text field takes keys only after a pixel click, so its frame is read right before it.
+const field = await SL.waitFor("New value field of alpha", async () => {
+  const fields = (await main.query({ role: "textfield" })) || [];
+  return fields.find(f => JSON.stringify(f).includes(`${ids.alpha}.input`)) ||
+    fields.find(f => JSON.stringify(f).includes("New value")) || null; // α is the first Definition
+});
+const state = await main.getState({ include_screenshot: true, max_elements: 50 });
+const bounds = state.window_bounds;
+const scale = (state.screenshot_width || bounds.width) / bounds.width;
+await main.click([
+  Math.round((field.frame.x + field.frame.w / 2 - bounds.x) * scale),
+  Math.round((field.frame.y + field.frame.h / 2 - bounds.y) * scale),
+]);
+await cua.sleep(250);
+await main.typeText(TYPED);
+await SL.pressById(main, `library.sampleResults.${ids.alpha}.confirm`);
+const dialog = await viewShowing("The previous value is not kept.");
+out.shots.push(await SL.shot(dialog, SHOTS_DIR, "03_replace_dialog"));
+await SL.press(dialog, "Replace Value");
+await SL.waitFor("alpha entered by hand", async () => (await methodLine("alpha")).includes("Entered by hand"));
+out.checks.handEntryShown = true;
+out.checks.betaUnchanged = COMPUTED.test(await methodLine("beta"));
+out.shots.push(await SL.shot(main, SHOTS_DIR, "04_results_hand_entered"));
+
+out.pass = Object.values(out.checks).every(Boolean);
+return out;
