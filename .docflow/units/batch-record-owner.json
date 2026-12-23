@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T10:37:54.923Z",
+  "task": {
+    "id": "batch-record-owner",
+    "branch": "batch-record-owner",
+    "title": "batch-record-owner",
+    "task": "Development branch: batch-record-owner",
+    "started": "2026-12-23T18:35:52+08:00",
+    "status": "In progress",
+    "current": "Merge main (with the Sample record owner, #817) into batch-record-owner",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-23T18:36:40+08:00",
+        "text": "Give the stored Batch record one owner so a failed creation cannot erase others' Growths"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "4e291e8e2513f34ef56cddeeab59f83c14e36043",
+        "branch": "batch-record-owner",
+        "timestamp": "2026-12-23T18:35:52+08:00",
+        "message": "Give the stored Batch record one owner so a failed creation cannot erase others' Growths"
+      },
+      {
+        "sha": "6b94922e776109d857a0aac51227448089d4017c",
+        "branch": "batch-record-owner",
+        "timestamp": "2026-12-23T18:36:40+08:00",
+        "message": "Merge main (with the Sample record owner, #817) into batch-record-owner"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
