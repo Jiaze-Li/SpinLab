@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T07:24:41.314Z",
+  "task": {
+    "id": "claude/confident-mendel-n7tp70",
+    "branch": "claude/confident-mendel-n7tp70",
+    "title": "claude/confident-mendel-n7tp70",
+    "task": "Development branch: claude/confident-mendel-n7tp70",
+    "started": "2026-12-23T07:24:23Z",
+    "status": "In progress",
+    "current": "Run the full suites once, after the review passed, and keep the order in one place (#801)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c884f328c2b62d2af530c8840b9cd5c54eb6931d",
+        "branch": "claude/confident-mendel-n7tp70",
+        "timestamp": "2026-12-23T07:24:23Z",
+        "message": "Run the full suites once, after the review passed, and keep the order in one place (#801)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
