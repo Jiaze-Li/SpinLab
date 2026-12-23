@@ -1340,6 +1340,58 @@ struct ResearchTopicSyncTests {
         #expect(try row().syncState == .pageReadable)
     }
 
+    @Test("A check that did not finish does not replace the completed check another run stored meanwhile (#776)")
+    func unfinishedCheckKeepsTheCompletedOne() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        let saved = try s.saveCLI(draftURL: try s.writeDraft(s.f.week1()), figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.result.topicID), updateID = try #require(saved.result.updateID)
+        let (service, scopeStore, syncStore, publisher) = sitePublisher(s)
+        func publish(_ publisher: ResearchTopicPublisher) throws -> ResearchPublishResult {
+            try ResearchTopicSyncCoordinator.publishTopic(topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher)
+        }
+        // A copy of the publish files without the browser check: its runs end without having looked at the page.
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath), bundle = s.root.appending(path: "bundle")
+        for path in ["scripts", "Resources/WebLibraryTemplate"] {
+            let to = bundle.appending(path: path)
+            try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: repo.appending(path: path), to: to)
+        }
+        try FileManager.default.removeItem(at: bundle.appending(path: "scripts/verify_research_page.mjs"))
+        func pythonCaches() -> [URL] {
+            (FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.lastPathComponent == "__pycache__" }
+        }
+        for cache in pythonCaches() { try FileManager.default.removeItem(at: cache) }
+        var unfinished = publisher
+        unfinished.publishRootURL = bundle
+
+        // The other run publishes and completes its check while this one is still preparing.
+        var overlapping = unfinished
+        overlapping.stageHook = { point in
+            guard point == .updatesCopied else { return }
+            let other = try publish(publisher)
+            #expect(other.pageReadable == "readable")
+        }
+        #expect(try publish(overlapping).pageReadable == "notVerified")
+        let kept = try #require(try syncStore.record(for: topicID))
+        #expect(kept.syncState == .pageReadable && kept.pageReadableVerified && kept.pageReadableStatus == "readable" && kept.lastError == nil)
+
+        #expect(pythonCaches().isEmpty, "running the scripts writes nothing into the app (#780)")
+
+        // A run that starts later still reports what it found, and so does one that finds something wrong.
+        #expect(try publish(unfinished).pageReadable == "notVerified")
+        let later = try #require(try syncStore.record(for: topicID))
+        #expect(later.syncState == .onlineDataMatches && !later.pageReadableVerified && later.lastError != nil)
+        func outranks(_ change: (inout ResearchPublishResult) -> Void = { _ in }, updateID id: String? = nil, at target: ResearchSyncTarget? = kept.target) -> Bool {
+            var result = ResearchPublishResult(state: "pageVerified", topicID: topicID, pageReadable: "notVerified")
+            change(&result)
+            return kept.outranks(result, startedFrom: later, updateID: id ?? updateID, at: target)
+        }
+        #expect(outranks() && outranks({ $0.state = "pushed" }))
+        #expect(!outranks({ $0.pageReadable = "notReadable" }) && !outranks({ $0.accessDenied = true }) && !outranks({ $0.changed = true }))
+        #expect(!outranks({ $0.state = "refused" }) && !outranks(updateID: "upd_newer") && !outranks(at: nil))
+    }
+
     @Test("Everything that a release makes public is in the preview, field by field")
     func releasePreviewShowsTheWholeUpdate() throws {
         let refs = [ResearchDatasetRef(id: "M_dataset", revision: 7101)]

@@ -222,13 +222,15 @@ struct ResearchTopicPublisher {
         let access = try Self.accessInput(site: scope.site, confirmed: scope.isConfirmedByPerson && isolation == nil,
                                           store: KeychainPhoneAccessTokenStore())
         let input = Pipe()
+        var env = ProcessInfo.processInfo.environment
+        // The scripts lie inside the signed app: a cache file Python writes next to them breaks its signature.
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         if access != nil {
             process.arguments?.append("--access-stdin")
             process.standardInput = input
-            var env = ProcessInfo.processInfo.environment
             for key in ["SSLKEYLOGFILE", "NODE_DEBUG", "NODE_OPTIONS", "PYTHONINSPECT"] { env.removeValue(forKey: key) }
-            process.environment = env
         }
+        process.environment = env
         try fileManager.createDirectory(at: scopeStore.workDirectory, withIntermediateDirectories: true)
         let out = Pipe()
         let err = Pipe()
