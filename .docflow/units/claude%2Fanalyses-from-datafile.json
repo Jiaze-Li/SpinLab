@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T16:02:49.661Z",
+  "updatedAt": "2026-12-23T16:03:17.609Z",
   "task": {
     "id": "claude/analyses-from-datafile",
     "branch": "claude/analyses-from-datafile",
@@ -19,7 +19,14 @@
         "message": "Judge what a Dataset can be analysed for by its columns, not its workflow name"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 836,
+      "state": "open",
+      "title": "Judge what a Dataset can be analysed for by its columns, not its workflow name",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/836",
+      "merged": false,
+      "updatedAt": "2026-12-23T16:02:38Z"
+    },
     "completed": null,
     "outcome": null
   }
