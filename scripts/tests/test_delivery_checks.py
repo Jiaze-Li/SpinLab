@@ -54,8 +54,10 @@ def required(checks):
 
 
 def test_mixed(history):
-    assert ["swift", "test", "--filter", "ExampleTests"] in history({
+    guard = ["python3", "scripts/test_machine_guard.py", "--"]
+    assert guard + ["swift", "test", "--filter", "ExampleTests"] in history({
         "Tests/ExampleTests.swift": "struct ExampleTests {}"})
+    assert guard + ["swift", "build", "--build-tests"] in history({"scripts/tests/test_mobile_build.py": "test"})
     checks = history({"Sources/App.swift": "changed", "Resources/WebLibraryTemplate/index.html": "html"})
     assert FULL in checks and required(checks) == {"python-suite": ["python3", "scripts/run_python_tests.py", "--final"]}
 

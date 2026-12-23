@@ -101,14 +101,15 @@ def minimum(base, head):
         checks.append(["bash", "scripts/test_app_build_state.sh", "--closeout"])
     if any(not p.endswith(".md") for p in paths):
         checks.append(["./scripts/check_required_actions.sh"])
+    guard = ["python3", "scripts/test_machine_guard.py", "--"]
     if full:
         checks.append(["./scripts/run_full_tests.sh", "--final"])
     elif targeted:
-        checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
+        checks.append(guard + ["swift", "test", "--filter", "|".join(sorted(targeted))])
     web |= research
     if web:
         if not full:
-            checks.append(["swift", "build", "--build-tests"])
+            checks.append(guard + ["swift", "build", "--build-tests"])
     elif python:
         checks.append(["python3", "-m", "pytest", *sorted(python)])
     checks.extend([

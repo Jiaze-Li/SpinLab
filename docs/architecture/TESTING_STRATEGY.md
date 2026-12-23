@@ -130,8 +130,19 @@ tests and tests that need local fonts fail there. The workflow runs only in this
 pull request trigger, so a fork cannot start it. It is a development aid, not a check: it never
 replaces the local full run, and its result is not merge evidence.
 
-The Swift and Python suite commands coordinate on a shared Mac via `scripts/test_machine_guard.py`.
-- **Single full run per Mac**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
+### Shared machine lock
+
+The suite commands, generated Swift builds and filtered tests, and `python3 scripts/research_e2e.py`
+share `scripts/test_machine_guard.py`. For a standalone compile use
+`python3 scripts/test_machine_guard.py -- swift build`. Direct Swift commands outside these
+entry points do not take the lock.
+
+After pytest selection, `scripts/tests/conftest.py` takes the same lock once if any selected test
+belongs to its list of heavy browser files. A mixed selection waits as one unit. Collection alone
+and selections of only small tests do not wait. A child of a guarded run inherits its slot so
+the full Python suite keeps its parallel workers.
+
+- **One heavy task per Mac account**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
   override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
   prints who holds the lock (PID, worktree, branch, phase); the OS releases the lock automatically
   when the holder exits or dies, so stale metadata never blocks.
@@ -141,9 +152,9 @@ The Swift and Python suite commands coordinate on a shared Mac via `scripts/test
   if detection fails it prints a warning and continues (fail-open). Once a run has started it is not
   killed or paused mid-run; the end line reports the final Game Mode state and load average so
   mid-run game launches are immediately visible.
-- **Foreground priority**: test commands run under `nice -n 10` (`SPINLAB_TEST_NICE`, `0` disables)
-  without pinning them to efficiency cores.
-- **Machine context**: start and end lines print HEAD, load average, Game Mode state, wait times,
+- **Foreground priority**: child commands launched by the guard run under `nice -n 10` (`SPINLAB_TEST_NICE`, `0` disables)
+  without pinning them to efficiency cores. In-process pytest and research checks keep their priority.
+- **Machine context**: start and end lines identify the task and local or CI origin, HEAD, load average, Game Mode state, wait times,
   nice level, elapsed time and exit code.
 - **Explicit bypass**: set `SPINLAB_SKIP_MACHINE_GUARD=1` (e.g., CI or explicit override) to skip
   the lock and Game Mode wait while still printing start/end machine context.

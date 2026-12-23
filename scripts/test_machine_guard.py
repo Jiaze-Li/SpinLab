@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Coordinate local full test runs on a shared Mac.
+"""Coordinate heavy local tests and builds on a shared Mac.
 
 Responsibilities:
-- Machine-wide single full run via an OS lock (`fcntl.flock`) so concurrent runs
+- One heavy task at a time via an OS lock (`fcntl.flock`) so concurrent runs
   across worktrees serialize instead of thrashing the machine. The kernel releases
   `flock` automatically on process exit or crash, so stale metadata never blocks.
 - Wait before starting while macOS Game Mode is on. Detection is cheap and
@@ -28,6 +28,7 @@ Environment variables:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import argparse
 import datetime as dt
 import fcntl
@@ -215,7 +216,9 @@ def read_lock_metadata(lock_path: Path) -> str:
         branch = meta.get("branch", "?")
         phase = meta.get("phase", "running")
         started = meta.get("started_at_utc", "?")
-        return f"pid={pid} worktree={worktree} branch={branch} phase={phase} since={started}"
+        task = meta.get("task", "test")
+        source = meta.get("source", "unknown")
+        return f"pid={pid} worktree={worktree} branch={branch} phase={phase} since={started} task={task} source={source}"
     except (OSError, json.JSONDecodeError, ValueError):
         return "unknown holder"
 
@@ -248,7 +251,7 @@ def acquire_lock(
             if not announced or (now - last_log) >= WAIT_LOG_INTERVAL_SEC:
                 holder = read_lock_metadata(lock_path)
                 print(
-                    f"[machine-guard] waiting for another full test run ({waited:.0f}s): {holder}",
+                    f"[machine-guard] waiting for another heavy task ({waited:.0f}s): {holder}",
                     flush=True,
                 )
                 announced = True
@@ -322,8 +325,7 @@ def run_child(command: Sequence[str]) -> int:
     prev_int = signal.signal(signal.SIGINT, _forward)
     prev_term = signal.signal(signal.SIGTERM, _forward)
     try:
-        proc = subprocess.Popen(list(command), start_new_session=True,
-                                env=dict(os.environ, SPINLAB_MACHINE_GUARDED="1"))
+        proc = subprocess.Popen(list(command), start_new_session=True)
         if received_sig is not None:
             _forward(received_sig, None)
         rc = proc.wait()
@@ -337,7 +339,7 @@ def run_child(command: Sequence[str]) -> int:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Coordinate a local full test run with other runs and macOS Game Mode."
+        description="Coordinate a heavy task with other runs and macOS Game Mode."
     )
     parser.add_argument("--lock-file", default=None, help="Override lock file path.")
     parser.add_argument(
@@ -433,40 +435,39 @@ def suite_entry(suite: str, args: Sequence[str]) -> int:
 
 def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    task = Path(args.command[0]).name
+    if task == "swift" and args.command[1:2] in (["build"], ["test"]):
+        task += "-" + args.command[1]
+    elif task.startswith("python") and "scripts/run_python_tests.py" in args.command:
+        task = "python-suite"
+    with machine_slot(task, args) as result:
+        if expected and candidate() != expected:
+            raise ValueError("HEAD changed while queued. Replan verification on the current commit.")
+        rc = run_child(wrap_with_nice(args.command, args.nice))
+        if expected and rc == 0 and candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        result["exit"] = rc
+        return rc
+
+
+@contextmanager
+def machine_slot(task: str, args: Optional[argparse.Namespace] = None):
+    """Share the process lock with in-process tasks, including their children."""
+    result = {"exit": "interrupted"}
+    if args is None:
+        args = parse_args(["--nice", "0", "--", task])
+    if not args.lock_file and os.environ.get("SPINLAB_MACHINE_GUARDED") == "1":
+        yield result
+        return
     cwd = Path.cwd()
     head, branch = git_info(cwd)
     skip = os.environ.get("SPINLAB_SKIP_MACHINE_GUARD") == "1"
     lock_path = Path(args.lock_file).expanduser() if args.lock_file else default_lock_path()
     detector: Callable[[], Tuple[str, str]] = lambda: detect_game_mode(args.game_mode_cmd)
-    child_cmd = wrap_with_nice(args.command, args.nice)
-
-    def start() -> int:
-        if expected and candidate() != expected:
-            raise ValueError("HEAD changed while queued. Replan verification on the current commit.")
-        rc = run_child(child_cmd)
-        if expected and rc == 0 and candidate() != expected:
-            raise ValueError("HEAD changed during verification. Discard this result.")
-        return rc
-
-    if skip:
-        gm_state, gm_detail = detector()
-        print(
-            f"[machine-guard] skipped (SPINLAB_SKIP_MACHINE_GUARD=1): "
-            f"head={head} load={format_loadavg()} game_mode={gm_state} ({gm_detail}) nice={args.nice}",
-            flush=True,
-        )
-        t0 = time.monotonic()
-        rc = start()
-        elapsed = time.monotonic() - t0
-        end_gm, end_detail = detector()
-        print(
-            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait=0.0s) "
-            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
-            flush=True,
-        )
-        return rc
-
+    source = "ci" if os.getenv("GITHUB_ACTIONS") == "true" else "local"
     meta = {
+        "task": task,
+        "source": source,
         "pid": os.getpid(),
         "worktree": cwd.name,
         "cwd": str(cwd),
@@ -478,30 +479,41 @@ def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None
 
     lock_fd: Optional[int] = None
     try:
-        lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta)
-        gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector)
-        meta["phase"] = "running"
-        meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        write_lock_metadata(lock_fd, meta)
-
+        if skip:
+            gm_state, gm_detail = detector()
+            lock_wait = game_wait = 0.0
+            label = "skipped (SPINLAB_SKIP_MACHINE_GUARD=1)"
+        else:
+            lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta)
+            gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector)
+            meta["phase"] = "running"
+            meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            write_lock_metadata(lock_fd, meta)
+            label = "start"
         print(
-            f"[machine-guard] start: head={head} load={format_loadavg()} "
-            f"game_mode={gm_state} ({gm_detail}) "
-            f"lock_wait={lock_wait:.1f}s game_wait={game_wait:.1f}s nice={args.nice}",
+            f"[machine-guard] {label}: head={head} load={format_loadavg()} "
+            f"game_mode={gm_state} ({gm_detail}) lock_wait={lock_wait:.1f}s "
+            f"game_wait={game_wait:.1f}s nice={args.nice} task={task} source={source}",
             flush=True,
         )
+        previous = os.environ.get("SPINLAB_MACHINE_GUARDED")
+        os.environ["SPINLAB_MACHINE_GUARDED"] = "1"
         t0 = time.monotonic()
-        rc = start()
-        elapsed = time.monotonic() - t0
-        end_gm, end_detail = detector()
-        total_wait = lock_wait + game_wait
-        print(
-            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait={total_wait:.1f}s: "
-            f"lock={lock_wait:.1f}s game={game_wait:.1f}s) "
-            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
-            flush=True,
-        )
-        return rc
+        try:
+            yield result
+        finally:
+            if previous is None:
+                os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            else:
+                os.environ["SPINLAB_MACHINE_GUARDED"] = previous
+            elapsed = time.monotonic() - t0
+            end_gm, end_detail = detector()
+            print(
+                f"[machine-guard] end: exit={result['exit']} elapsed={elapsed:.1f}s "
+                f"(wait={lock_wait + game_wait:.1f}s: lock={lock_wait:.1f}s game={game_wait:.1f}s) "
+                f"load={format_loadavg()} game_mode={end_gm} ({end_detail}) task={task} source={source}",
+                flush=True,
+            )
     finally:
         if lock_fd is not None:
             try:
