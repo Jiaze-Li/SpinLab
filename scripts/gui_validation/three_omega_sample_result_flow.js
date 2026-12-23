@@ -35,16 +35,11 @@ const clickPoint = async (screenX, screenY) => {
   const scale = (state.screenshot_width || b.width) / b.width;
   await main.click([Math.round((screenX - b.x) * scale), Math.round((screenY - b.y) * scale)]);
 };
-const typeInto = async (id, text) => {
-  const find = async () => {
-    const row = await SL.findById(main, id, { maxElements: MAX });
-    const fields = (await main.query({ role: "textfield" })) || [];
-    const index = row && row.token.split(":").pop();
-    return fields.find(f => JSON.stringify(f).includes(id)) ||
-      fields.find(f => index && String(f.element_token).split(":").pop() === index) || null;
-  };
+// `is` picks the field by what the query says about it: its id or its placeholder.
+const typeInto = async (label, is, text) => {
+  const find = async () => ((await main.query({ role: "textfield" })) || []).find(f => is(JSON.stringify(f))) || null;
   for (let i = 0; i < 12; i++) {
-    const field = await SL.waitFor(`field ${id.replace(/rdef_[0-9a-f]+/, "alpha")}`, find);
+    const field = await SL.waitFor(`field ${label}`, find);
     const state = await main.getState({ include_screenshot: true, max_elements: 50 });
     const b = state.window_bounds;
     const scale = (state.screenshot_width || b.width) / b.width;
@@ -60,14 +55,14 @@ const typeInto = async (id, text) => {
     await main.typeText(text);
     return;
   }
-  throw new Error(`field ${id} never came into view`);
+  throw new Error(`field ${label} never came into view`);
 };
 
 try {
 // 1. Workbench -> 3w -> Search -> Select All -> Analyze -> Scaling Law. The RT of the same device is used by itself.
 if (!(await SL.button(main, "3w"))) await SL.press(main, "Workbench");
 await SL.press(main, "3w");
-await typeInto("workbench.searchField", "3w PN501"); // an empty query is refused
+await typeInto("search", f => f.includes("workbench.searchField") || f.includes("e.g. PN20"), "3w PN501"); // an empty query is refused
 await SL.pressById(main, "workbench.searchButton");
 // "Select All" is inside a menu. The "All devices" row does the same; it is no button, but lies midway between two.
 const rowButton = (label) => SL.waitFor(`result row "${label}"`, async () =>
@@ -78,13 +73,20 @@ await clickPoint(below.x + below.w / 2, (above.y + above.h / 2 + below.y + below
 await SL.pressById(main, "workbench.analyzeButton");
 await SL.shows(main, "Analyzed 5 field-sweep file(s)", 30000, MAX);
 await main.setValue({ role: "popupbutton", name: "Tab" }, "Scaling Law");
-for (const name of ["alpha", "beta"]) {
-  await SL.pressById(main, `workbench.assign.open.${name}.`, { prefix: true, timeoutMs: 30000 });
+// Buttons are found by what they say: a control group's own id hides the ids of the buttons in it.
+const buttonNamed = async (view, label) =>
+  ((await view.query({ role: "button", name: label })) || []).filter(b => b.label === label && b.enabled !== false);
+for (const [i, name] of ["alpha", "beta"].entries()) {
+  const open = await SL.waitFor(`${name} write button`, async () => {
+    const both = await buttonNamed(main, "Write to Sample Result…");
+    return both.length === 2 && both.sort((p, q) => p.frame.y - q.frame.y)[i]; // α above β
+  }, { timeoutMs: 30000 });
+  await main.click(open.element_token);
   const sheet = await viewShowing("Will write");
   // The Definition for this device is preselected and the units match, so Write is enabled at once.
-  await SL.waitFor(`${name} ready to write`, () => SL.findById(sheet, "workbench.assign.confirm", { enabledOnly: true }));
+  const write = await SL.waitFor(`${name} ready to write`, async () => (await buttonNamed(sheet, "Write"))[0]);
   if (name === "alpha") out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_alpha_sheet"));
-  await SL.pressById(sheet, "workbench.assign.confirm");
+  await sheet.click(write.element_token);
   await SL.shows(main, `written to ${name}`, 12000, MAX);
 }
 out.checks.bothWritten = true;
@@ -101,24 +103,15 @@ const batchRow = async () =>
 if (!(await batchRow())) await SL.press(main, "PN");
 await main.click((await SL.waitFor("PN501 row", batchRow)).element_token);
 
-// The rows come in the order of the Definitions; each ends in its input field, the only part sure to carry its id.
-const rows = async () => {
+// The rows come in the order of the Definitions; each ends in its "New value" field.
+const isInput = (text) => text.includes("New value") || /library\.sampleResults\.rdef_[0-9a-f]+\.input/.test(text);
+const methodLine = async (name) => {
   const all = await lines(main);
-  const found = [];
-  let from = 0;
-  all.forEach((line, i) => {
-    const m = line.match(/library\.sampleResults\.(rdef_[0-9a-f]+)\.input/);
-    if (m) { found.push({ id: m[1], text: all.slice(from, i).join("\n") }); from = i + 1; }
-  });
-  return found;
+  const ends = all.flatMap((line, i) => (line.includes("AXTextField") && isInput(line) ? [i] : []));
+  const at = ["alpha", "beta"].indexOf(name);
+  const text = ends.length === 2 ? all.slice(at ? ends[at - 1] + 1 : Math.max(0, ends[0] - 8), ends[at]).join("\n") : "";
+  return text.includes(name) ? text : "";
 };
-const names = ["alpha", "beta"];
-const rowOf = async (name) => {
-  const row = (await rows())[names.indexOf(name)];
-  return row && row.text.includes(name) ? row : null;
-};
-const ids = { alpha: (await SL.waitFor("Result row alpha", () => rowOf("alpha"))).id };
-const methodLine = async (name) => ((await rowOf(name)) || { text: "" }).text;
 for (const name of ["alpha", "beta"]) {
   out.values[name] = await SL.waitFor(`method of ${name}`, async () => ((await methodLine(name)).match(COMPUTED) || [])[0]);
 }
@@ -126,8 +119,9 @@ out.checks.computedMethodShown = true;
 out.shots.push(await SL.shot(main, SHOTS_DIR, "02_results_computed"));
 
 // 3. Type a number over α
-await typeInto(`library.sampleResults.${ids.alpha}.input`, TYPED);
-await SL.pressById(main, `library.sampleResults.${ids.alpha}.confirm`);
+await typeInto("alpha value", isInput, TYPED); // the first such field is α's
+const confirm = await SL.waitFor("alpha Confirm", async () => (await buttonNamed(main, "Confirm"))[0]); // enabled only where a draft is typed
+await main.click(confirm.element_token);
 const dialog = await viewShowing("The previous value is not kept.");
 out.shots.push(await SL.shot(dialog, SHOTS_DIR, "03_replace_dialog"));
 await SL.press(dialog, "Replace Value");
@@ -137,7 +131,8 @@ out.checks.betaUnchanged = COMPUTED.test(await methodLine("beta"));
 out.shots.push(await SL.shot(main, SHOTS_DIR, "04_results_hand_entered"));
 } catch (e) {
   // what the window showed when it stopped, for the evidence
-  console.log((await SL.tree(main, MAX)).slice(0, 20000));
+  const shown = await SL.tree(main, MAX);
+  for (let i = 0; i < Math.min(shown.length, 40000); i += 1500) console.log(shown.slice(i, i + 1500)); // one entry holds about 2000 characters
   await SL.shot(main, SHOTS_DIR, "99_stopped_here");
   throw e;
 }
