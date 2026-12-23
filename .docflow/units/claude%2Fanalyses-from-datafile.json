@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T16:03:17.609Z",
+  "updatedAt": "2026-12-23T16:22:30.906Z",
   "task": {
     "id": "claude/analyses-from-datafile",
     "branch": "claude/analyses-from-datafile",
     "title": "claude/analyses-from-datafile",
     "task": "Development branch: claude/analyses-from-datafile",
     "started": "2026-12-24T00:02:29+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Judge what a Dataset can be analysed for by its columns, not its workflow name",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 836,
-      "state": "open",
+      "state": "closed",
       "title": "Judge what a Dataset can be analysed for by its columns, not its workflow name",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/836",
-      "merged": false,
-      "updatedAt": "2026-12-23T16:02:38Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T16:22:12Z",
+      "closedAt": "2026-12-23T16:22:12Z",
+      "updatedAt": "2026-12-23T16:22:12Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T16:22:12Z",
+    "outcome": "Merged"
   }
 }
