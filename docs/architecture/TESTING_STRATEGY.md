@@ -181,7 +181,7 @@ run worthless, so everything that can still ask for a change comes before it.
   changes or a conflict with the local `origin/main`, and when HEAD moves while it waits or runs. A newer
   `main` that merges cleanly needs no sync. When no review result can exist (GitHub or the bot is down,
   or a temporary branch for several PRs), use `--final --without-review "<why>"` and record the reason
-  in the PR. Being in a hurry is not a reason.
+  in the PR. It does not open the way for a Draft or a review that asks for changes.
 - **When a slow check fails,** classify it ([below](#failure-classification-before-editing)). An unchanged
   commit reruns only what has not passed ([Rerun after a failure](#rerun-after-a-failure)). A fix goes
   back to step 2: targeted tests, push, review, then the slow checks on the new commit.

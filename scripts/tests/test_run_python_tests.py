@@ -108,7 +108,8 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     review.write_text("draft")
     early = launch(script, "--final")
     assert early.returncode == 2 and "still a Draft" in early.stderr and "files running" not in early.stdout
-    assert "1 passed" in launch(script, "--final", "--without-review", "bot is down").stdout
+    review.write_text("offline")
+    assert "1 passed" in launch(script, "--final", "--without-review", "GitHub is down").stdout
     review.unlink()
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")

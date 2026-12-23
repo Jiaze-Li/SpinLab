@@ -295,24 +295,32 @@ esac
         self.assertNotIn("chunks on", filtered.stdout)
 
     def test_final_waits_for_a_passed_review_of_this_commit(self):
-        for state, reason in (("none", "no open PR"), ("draft", "still a Draft"), ("old", "no result yet"),
-                              ("REVIEW_FAILED", "not READY (REVIEW_FAILED)"),
+        def refused(reason, *args):
+            result = self.launch("--final", *args)
+            self.assertEqual(result.returncode, 2, result)
+            self.assertIn(reason, result.stderr)
+            self.assertNotIn("[machine-guard]", result.stdout)
+            self.assertNotIn("build in", result.stdout)
+            return result.stderr
+
+        why = ("--without-review", "no result can exist")
+        for state, reason in (("draft", "still a Draft"), ("CHANGES_REQUESTED", "not READY (CHANGES_REQUESTED)")):
+            with self.subTest(state=state):
+                self.review.write_text(state)
+                self.assertNotIn("--without-review", refused(reason))
+                refused(reason, *why)  # a stated reason does not replace the review
+        for state, reason in (("none", "no open PR"), ("old", "no result yet"),
                               ("offline", "could not be read (error connecting")):
             with self.subTest(state=state):
                 self.review.write_text(state)
-                refused = self.launch("--final")
-                self.assertEqual(refused.returncode, 2, refused)
-                self.assertIn(reason, refused.stderr)
-                self.assertIn("--without-review", refused.stderr)
-                self.assertNotIn("[machine-guard]", refused.stdout)
-                self.assertNotIn("build in", refused.stdout)
+                self.assertIn("--without-review", refused(reason))
+                allowed = self.launch("--final", *why)
+                self.assertEqual(allowed.returncode, 0, allowed)
+                self.assertIn(reason, allowed.stdout)
+                self.assertIn("record this in the PR: no result can exist", allowed.stdout)
         # Work before the review stays possible, and the way out has to name its reason.
         self.assertEqual(self.launch("--filter", "T01").returncode, 0)
         self.assertEqual(self.launch("--final", "--without-review", " ").returncode, 2)
-        allowed = self.launch("--final", "--without-review", "GitHub is down")
-        self.assertEqual(allowed.returncode, 0, allowed)
-        self.assertIn("WITHOUT REVIEW, record this in the PR: GitHub is down", allowed.stdout)
-        self.assertIn("12 chunks on 4 workers", allowed.stdout)
         self.review.write_text("READY")
         passed = self.launch("--final")
         self.assertEqual(passed.returncode, 0, passed)
