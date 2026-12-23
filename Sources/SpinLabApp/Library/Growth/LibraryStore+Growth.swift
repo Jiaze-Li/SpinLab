@@ -120,8 +120,9 @@ extension LibraryStore {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
         guard layout.isV2 else { return GrowthBatchRecord(schemaVersion: nil, growths: []) }
-        let url = v2BatchDirectoryURL(rootURL, batchID: batchID).appending(path: "batch.json")
-        return try parseGrowthRecord(from: try readBatchObject(at: url, batchID: batchID), batchID: batchID)
+        return try readingBatch(batchID) {
+            try parseGrowthRecord(from: try batchRecords.fields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)), batchID: batchID)
+        }
     }
 
     /// Resolves each participant of a Growth. A permanently deleted Sample stays as a tombstone UID.
@@ -140,103 +141,100 @@ extension LibraryStore {
     }
 
     @discardableResult
-    func commitGrowthAppend(_ submission: GrowthAppendSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date()) throws -> GrowthCommitReceipt {
-        SampleRecordStore.lock.lock()
-        defer { SampleRecordStore.lock.unlock() }
+    func commitGrowthAppend(_ submission: GrowthAppendSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date(),
+                            batchChanged: (BatchRecordChange) -> Void = { _ in }) throws -> GrowthCommitReceipt {
         // Stored times have one-second precision; keep memory and disk identical.
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
 
-        let (url, object, record) = try loadForGrowthCommit(batchID: submission.batchID, rootURL: rootURL)
-        let growthID = Self.deterministicGrowthID(batchID: submission.batchID, operationID: submission.operationID)
-        let digest = submission.digest
+        let (receipt, change) = try changeGrowths(batchID: submission.batchID, rootURL: rootURL) { record in
+            let growthID = Self.deterministicGrowthID(batchID: submission.batchID, operationID: submission.operationID)
+            let digest = submission.digest
 
-        // Replay: same operation already applied. Nothing is written again.
-        if let index = record.growths.firstIndex(where: { $0.id == growthID }) {
-            guard record.growths[index].creation == GrowthOperationRecord(id: submission.operationID, digest: digest) else {
-                throw GrowthCommitError.operationConflict(submission.operationID)
+            // Replay: same operation already applied. Nothing is written again.
+            if let index = record.growths.firstIndex(where: { $0.id == growthID }) {
+                guard record.growths[index].creation == GrowthOperationRecord(id: submission.operationID, digest: digest) else {
+                    throw GrowthCommitError.operationConflict(submission.operationID)
+                }
+                return GrowthCommitReceipt(growth: record.growths[index], fingerprint: record.growths[index].fingerprint, index: index, replayed: true)
             }
-            return GrowthCommitReceipt(growth: record.growths[index], fingerprint: record.growths[index].fingerprint, index: index, replayed: true)
+
+            try validateParticipants(submission.sampleUIDs, batchID: submission.batchID, rootURL: rootURL, requireOperable: submission.sampleUIDs)
+            try checkOrder(submission.orderCheck, growths: record.growths, targets: submission.sampleUIDs)
+
+            let normalized = GrowthNormalizer.normalize(
+                fields: submission.fields, growthTypeID: submission.growthTypeID, origin: submission.origin, rules: rules,
+                enforceRequired: !submission.origin.isHistorical
+            )
+            guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
+
+            let growth = LibraryGrowth(
+                id: growthID, growthTypeId: submission.growthTypeID, occurredOn: normalized.occurredOn, sampleUIDs: submission.sampleUIDs,
+                parameters: normalized.parameters, provenance: normalized.provenance, pending: normalized.pending, rulesVersion: rules.version,
+                creation: GrowthOperationRecord(id: submission.operationID, digest: digest), recordedAt: now, updatedAt: now
+            )
+            record.growths.append(growth)
+            return GrowthCommitReceipt(growth: growth, fingerprint: growth.fingerprint, index: record.growths.count - 1, replayed: false)
         }
-
-        try validateParticipants(submission.sampleUIDs, batchID: submission.batchID, rootURL: rootURL, requireOperable: submission.sampleUIDs)
-        try checkOrder(submission.orderCheck, growths: record.growths, targets: submission.sampleUIDs)
-
-        let normalized = GrowthNormalizer.normalize(
-            fields: submission.fields, growthTypeID: submission.growthTypeID, origin: submission.origin, rules: rules,
-            enforceRequired: !submission.origin.isHistorical
-        )
-        guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
-
-        let growth = LibraryGrowth(
-            id: growthID, growthTypeId: submission.growthTypeID, occurredOn: normalized.occurredOn, sampleUIDs: submission.sampleUIDs,
-            parameters: normalized.parameters, provenance: normalized.provenance, pending: normalized.pending, rulesVersion: rules.version,
-            creation: GrowthOperationRecord(id: submission.operationID, digest: digest), recordedAt: now, updatedAt: now
-        )
-        var growths = record.growths
-        growths.append(growth)
-        try writeGrowths(growths, into: object, at: url, batchID: submission.batchID, rootURL: rootURL)
-        return GrowthCommitReceipt(growth: growth, fingerprint: growth.fingerprint, index: growths.count - 1, replayed: false)
+        batchChanged(change)
+        return receipt
     }
 
     @discardableResult
     func commitGrowthEdit(_ edit: GrowthEditSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date()) throws -> GrowthCommitReceipt {
-        SampleRecordStore.lock.lock()
-        defer { SampleRecordStore.lock.unlock() }
         // Stored times have one-second precision; keep memory and disk identical.
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
 
-        let (url, object, record) = try loadForGrowthCommit(batchID: edit.batchID, rootURL: rootURL)
-        guard let index = record.growths.firstIndex(where: { $0.id == edit.growthID }) else {
-            throw GrowthCommitError.growthNotFound(edit.growthID)
-        }
-        let current = record.growths[index]
-        let digest = edit.digest
-
-        if let applied = current.appliedEdits.first(where: { $0.id == edit.operationID }) {
-            guard applied.digest == digest else { throw GrowthCommitError.operationConflict(edit.operationID) }
-            return GrowthCommitReceipt(growth: current, fingerprint: current.fingerprint, index: index, replayed: true)
-        }
-        guard edit.basedOnFingerprint == current.fingerprint else {
-            throw GrowthCommitError.staleEdit(currentFingerprint: current.fingerprint)
-        }
-
-        let added = edit.sampleUIDs.filter { !current.sampleUIDs.contains($0) }
-        let removed = current.sampleUIDs.filter { !edit.sampleUIDs.contains($0) }
-        let participantsChanged = !added.isEmpty || !removed.isEmpty || edit.sampleUIDs != current.sampleUIDs
-        if participantsChanged && (!added.isEmpty || !removed.isEmpty) && !edit.confirmedParticipantChange {
-            throw GrowthCommitError.participantChangeNeedsConfirmation(added: added, removed: removed)
-        }
-        // Only the Samples being added must be operable; Samples that already took part are kept as they are.
-        try validateParticipants(edit.sampleUIDs, batchID: edit.batchID, rootURL: rootURL, requireOperable: added)
-        if participantsChanged {
-            let anyLive = edit.sampleUIDs.contains { uid in
-                let sample = try? sampleRecords.read(in: v2SampleDirectoryURL(rootURL, sampleUID: uid))
-                return sample.map { $0.deletedAt == nil && $0.batchId == edit.batchID } ?? false
+        return try changeGrowths(batchID: edit.batchID, rootURL: rootURL) { record in
+            guard let index = record.growths.firstIndex(where: { $0.id == edit.growthID }) else {
+                throw GrowthCommitError.growthNotFound(edit.growthID)
             }
-            guard anyLive else { throw GrowthCommitError.noLiveParticipantRemains }
-        }
+            let current = record.growths[index]
+            let digest = edit.digest
 
-        let normalized = GrowthNormalizer.normalize(
-            fields: edit.fields, growthTypeID: edit.growthTypeID, origin: edit.origin, rules: rules,
-            enforceRequired: false, allowedExtraTagIDs: Set(current.parameters.keys)
-        )
-        guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
+            if let applied = current.appliedEdits.first(where: { $0.id == edit.operationID }) {
+                guard applied.digest == digest else { throw GrowthCommitError.operationConflict(edit.operationID) }
+                return GrowthCommitReceipt(growth: current, fingerprint: current.fingerprint, index: index, replayed: true)
+            }
+            guard edit.basedOnFingerprint == current.fingerprint else {
+                throw GrowthCommitError.staleEdit(currentFingerprint: current.fingerprint)
+            }
 
-        var updated = current
-        updated.growthTypeId = edit.growthTypeID
-        updated.occurredOn = normalized.occurredOn
-        updated.sampleUIDs = edit.sampleUIDs
-        updated.parameters = normalized.parameters
-        updated.provenance = normalized.provenance
-        updated.pending = normalized.pending
-        updated.rulesVersion = rules.version
-        updated.appliedEdits.append(GrowthOperationRecord(id: edit.operationID, digest: digest))
-        updated.updatedAt = now
+            let added = edit.sampleUIDs.filter { !current.sampleUIDs.contains($0) }
+            let removed = current.sampleUIDs.filter { !edit.sampleUIDs.contains($0) }
+            let participantsChanged = !added.isEmpty || !removed.isEmpty || edit.sampleUIDs != current.sampleUIDs
+            if participantsChanged && (!added.isEmpty || !removed.isEmpty) && !edit.confirmedParticipantChange {
+                throw GrowthCommitError.participantChangeNeedsConfirmation(added: added, removed: removed)
+            }
+            // Only the Samples being added must be operable; Samples that already took part are kept as they are.
+            try validateParticipants(edit.sampleUIDs, batchID: edit.batchID, rootURL: rootURL, requireOperable: added)
+            if participantsChanged {
+                let anyLive = edit.sampleUIDs.contains { uid in
+                    let sample = try? sampleRecords.read(in: v2SampleDirectoryURL(rootURL, sampleUID: uid))
+                    return sample.map { $0.deletedAt == nil && $0.batchId == edit.batchID } ?? false
+                }
+                guard anyLive else { throw GrowthCommitError.noLiveParticipantRemains }
+            }
 
-        var growths = record.growths
-        growths[index] = updated
-        try writeGrowths(growths, into: object, at: url, batchID: edit.batchID, rootURL: rootURL)
-        return GrowthCommitReceipt(growth: updated, fingerprint: updated.fingerprint, index: index, replayed: false)
+            let normalized = GrowthNormalizer.normalize(
+                fields: edit.fields, growthTypeID: edit.growthTypeID, origin: edit.origin, rules: rules,
+                enforceRequired: false, allowedExtraTagIDs: Set(current.parameters.keys)
+            )
+            guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
+
+            var updated = current
+            updated.growthTypeId = edit.growthTypeID
+            updated.occurredOn = normalized.occurredOn
+            updated.sampleUIDs = edit.sampleUIDs
+            updated.parameters = normalized.parameters
+            updated.provenance = normalized.provenance
+            updated.pending = normalized.pending
+            updated.rulesVersion = rules.version
+            updated.appliedEdits.append(GrowthOperationRecord(id: edit.operationID, digest: digest))
+            updated.updatedAt = now
+
+            record.growths[index] = updated
+            return GrowthCommitReceipt(growth: updated, fingerprint: updated.fingerprint, index: index, replayed: false)
+        }.result
     }
 
     // MARK: Validation
@@ -275,22 +273,37 @@ extension LibraryStore {
 
     // MARK: Disk access (all Growth writes go through here)
 
-    private func loadForGrowthCommit(batchID: String, rootURL: URL) throws -> (URL, [String: Any], GrowthBatchRecord) {
+    /// The only way to change Growths: `change` edits them as they are on disk now.
+    private func changeGrowths<T>(batchID: String, rootURL: URL, _ change: (inout GrowthBatchRecord) throws -> T) throws -> (result: T, change: BatchRecordChange) {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
         guard layout.isV2 else { throw GrowthCommitError.requiresV2Library }
-        let url = v2BatchDirectoryURL(rootURL, batchID: batchID).appending(path: "batch.json")
-        let object = try readBatchObject(at: url, batchID: batchID)
-        return (url, object, try parseGrowthRecord(from: object, batchID: batchID))
+        return try readingBatch(batchID) {
+            try batchRecords.changeFields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)) { fields in
+                var record = try parseGrowthRecord(from: fields, batchID: batchID)
+                let before = record.growths
+                let result = try change(&record)
+                if record.growths != before {
+                    let encoder = JSONEncoder()
+                    encoder.dateEncodingStrategy = .iso8601
+                    fields[Self.growthsKey] = try JSONSerialization.jsonObject(with: try encoder.encode(record.growths))
+                    fields[Self.growthSchemaKey] = GrowthBatchRecord.supportedSchemaVersion
+                }
+                return result
+            }
+        }
     }
 
-    private func readBatchObject(at url: URL, batchID: String) throws -> [String: Any] {
-        guard fileManager.fileExists(atPath: url.path) else { throw GrowthCommitError.batchNotFound(batchID) }
-        guard let data = try? Data(contentsOf: url),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+    /// Takes back one Growth of a failed creation from a Batch that others have changed since.
+    func removeGrowthOfFailedCreation(_ growthID: String, batchID: String, rootURL: URL) throws {
+        _ = try changeGrowths(batchID: batchID, rootURL: rootURL) { $0.growths.removeAll { $0.id == growthID } }
+    }
+
+    private func readingBatch<T>(_ batchID: String, _ body: () throws -> T) throws -> T {
+        do { return try body() } catch let error as BatchRecordError {
+            if case .missing = error { throw GrowthCommitError.batchNotFound(batchID) }
             throw GrowthCommitError.batchUnreadable(batchID)
         }
-        return object
     }
 
     private func parseGrowthRecord(from object: [String: Any], batchID: String) throws -> GrowthBatchRecord {
@@ -310,65 +323,17 @@ extension LibraryStore {
         return GrowthBatchRecord(schemaVersion: schema, growths: growths)
     }
 
-    private func writeGrowths(_ growths: [LibraryGrowth], into object: [String: Any], at url: URL, batchID: String, rootURL: URL) throws {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let growthsObject = try JSONSerialization.jsonObject(with: try encoder.encode(growths))
-        var updated = object
-        updated[Self.growthsKey] = growthsObject
-        updated[Self.growthSchemaKey] = GrowthBatchRecord.supportedSchemaVersion
-        try LibraryWriteLease.shared.ensureWritable(url)
-        let data = try JSONSerialization.data(withJSONObject: updated, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: url, options: .atomic)
-        let batchURL = url.deletingLastPathComponent()
-        invalidateNodeCache(at: batchURL)
-        invalidateNodeCache(at: batchURL.deletingLastPathComponent())
-    }
+    // MARK: Legacy write protection
 
-    // MARK: Legacy write protection (used by the V2 batch writer)
-
-    /// Writes a V2 batch payload without erasing what the typed payload does not know about:
-    /// the Growth section, the schema marker and any unknown top-level field are kept. Once a Batch has
-    /// adopted the Growth contract, the legacy Batch-level growth numerics are closed to the old paths.
-    func writeV2BatchPayload<T: Encodable>(_ payload: T, to url: URL, batchID: String) throws {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let payloadData = try encoder.encode(payload)
-        guard let payloadObject = (try? JSONSerialization.jsonObject(with: payloadData)) as? [String: Any] else {
-            try writeJSONChecked(payload, to: url)
-            return
-        }
-        // Same lock as Growth commits: a legacy Batch write can never interleave with one.
-        SampleRecordStore.lock.lock()
-        defer { SampleRecordStore.lock.unlock() }
-        // A missing file may be created; an unreadable existing one is never overwritten.
-        guard fileManager.fileExists(atPath: url.path) else {
-            try writeJSONChecked(payload, to: url)
-            return
-        }
-        guard let existingData = try? Data(contentsOf: url),
-              let existing = (try? JSONSerialization.jsonObject(with: existingData)) as? [String: Any] else {
-            throw LibraryDrawerError.batchFileUnreadable(batchId: batchID)
-        }
-        if existing[Self.growthSchemaKey] != nil {
-            for key in Self.legacyGrowthKeys {
-                let old = existing[key] as? [String: Any] ?? [:]
-                let new = payloadObject[key] as? [String: Any] ?? [:]
-                if !NSDictionary(dictionary: old).isEqual(to: new) {
-                    throw LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: batchID)
-                }
+    /// Once a Batch has adopted the Growth contract, the old Batch-level growth numbers can no longer be written.
+    static func refuseBatchLevelGrowth(_ payload: [String: Any], over existing: [String: Any], batchID: String) throws {
+        guard existing[growthSchemaKey] != nil else { return }
+        for key in legacyGrowthKeys {
+            let old = existing[key] as? [String: Any] ?? [:]
+            let new = payload[key] as? [String: Any] ?? [:]
+            if !NSDictionary(dictionary: old).isEqual(to: new) {
+                throw LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: batchID)
             }
         }
-        guard !Set(existing.keys).isSubset(of: Set(payloadObject.keys)) else {
-            try writeJSONChecked(payload, to: url)
-            return
-        }
-        var merged = existing
-        for (key, value) in payloadObject { merged[key] = value }
-        try LibraryWriteLease.shared.ensureWritable(url)
-        let data = try JSONSerialization.data(withJSONObject: merged, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: url, options: .atomic)
     }
 }

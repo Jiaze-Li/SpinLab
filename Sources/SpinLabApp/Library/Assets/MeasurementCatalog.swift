@@ -150,8 +150,8 @@ extension LibraryAssetService {
         var batchTagCache: [String: [String: Double]] = [:]
         func batchNumericTags(_ batchID: String) -> [String: Double] {
             if let cached = batchTagCache[batchID] { return cached }
-            let url = libraryStore.v2BatchDirectoryURL(rootURL, batchID: batchID).appending(path: "batch.json")
-            let tags = libraryStore.decodeBatch(from: url)?.numericTags ?? [:]
+            let folder = libraryStore.v2BatchDirectoryURL(rootURL, batchID: batchID)
+            let tags = libraryStore.batchRecords.listed(in: folder)?.numericTags ?? [:]
             batchTagCache[batchID] = tags
             return tags
         }

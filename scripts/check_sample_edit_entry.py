@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sample-edit entry guard (docs/architecture/INDEX.md rule 1c): sample metadata has one writer,
-and the stored Sample record has one owner.
+and the stored Sample and Batch records have one owner each.
 
 Rule 1 says one thing is done in one place. Editing a Sample's metadata is done by
 ``LibrarySampleEditService`` (issue #338); writing it back to the Registry workbook follows the
@@ -78,12 +78,13 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
 # Stored records: type -> (file name, the only file that may locate, decode or replace it).
 RECORDS = {
     "LibrarySample": ("sample.json", "Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift"),
+    "LibraryBatch": ("batch.json", "Sources/SpinLabApp/Library/Storage/BatchRecordStore.swift"),
 }
 # Migration reads one Library and builds another; neither is the open one.
 RECORDS_NOT_CHECKED_IN = "Sources/SpinLabApp/Library/Migration/"
 
 HOW_TO_FIX_RECORD = ("Read and change a stored record only through its owner (RECORDS in this script): "
-                     "`sampleRecords.read` / `listed`, and `sampleRecords.change { $0.field = ... }`.")
+                     "`sampleRecords` or `batchRecords`: `read` / `listed`, and `change { $0.field = ... }`.")
 HOW_TO_FIX = ("Change sample metadata through LibrarySampleEditService (makeDraft -> apply) and "
               "save it the way LibraryFeatureStore.saveLibrarySampleEdits does; see "
               "docs/architecture/INDEX.md rule 1c.")

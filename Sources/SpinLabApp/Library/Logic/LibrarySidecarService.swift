@@ -52,8 +52,7 @@ struct LibrarySidecarService {
         let loadResult = ruleProvider.loadResult()
 
         for batchDirectory in batchDirectories {
-            let batchJSONURL = batchDirectory.appending(path: "batch.json")
-            guard let batch = libraryStore.decodeBatch(from: batchJSONURL) else { continue }
+            guard let batch = libraryStore.batchRecords.listed(in: batchDirectory) else { continue }
 
             for sample in libraryStore.decodeSamples(from: batchDirectory) {
                 scannedSampleCount += 1

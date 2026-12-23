@@ -28,6 +28,13 @@ LibraryDetailView
 - One lock covers every change, creation and removal. It is taken after `LibraryAssetService.commitLock` when both are needed; the closure takes no other lock.
 - `listed(in:)` is a cached read for lists and scans. A decision to write is never based on it.
 
+## The stored Batch record
+
+`batch.json` is owned by `BatchRecordStore` (`LibraryStore.batchRecords`) in the same way, under the same lock and the same check.
+
+- `save` and `change` write the `LibraryBatch` fields; `changeFields` is for stored fields that type does not know, which are the Growths (`LibraryStore+Growth`). Each keeps what it does not write. A record that cannot be read is reported and left alone, in V1 and V2.
+- A failed creation takes its own change back with `undo`, which works only while nobody else has saved the Batch since. Otherwise their record stays and only the failed creation's own Growth is removed. A Batch folder is removed only when it is empty.
+
 ## Display names
 
 User-defined display names must never be renamed by AI or automated processes (`specs/01_PRODUCT_RULES.md`). The edit draft has no display-name field, so the edit chain cannot rename one.
@@ -51,7 +58,7 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 ## Tests
 
-Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRecordFaultTests.swift` (concurrent writers, damaged files, deletion during a write).
+Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRecordFaultTests.swift` (concurrent writers, damaged files, deletion during a write) and `BatchRecordFaultTests.swift` (another writer during a failed creation, damaged files).
 
 ## Code Map
 
@@ -60,6 +67,7 @@ Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRec
 - `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — stale check, apply, store write and V1 Registry write-back for one edit
 - `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — the sample-edit entry; rejects fields the Sample does not own
 - `Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift` — the only owner of `sample.json`: location, read, change, create, remove
+- `Sources/SpinLabApp/Library/Storage/BatchRecordStore.swift` — the only owner of `batch.json`: location, read, change, undo of a failed creation
 - `Sources/SpinLabApp/Library/Logic/LibraryFieldOwnership.swift` — which fields belong to Sample, Batch or Registry
 - `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift` — parses the XLSX Registry into diff input
 - `Sources/SpinLabApp/Library/Logic/LibraryDiffEngine.swift` — computes the difference between Registry and Library drawers
