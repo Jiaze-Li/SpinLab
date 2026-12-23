@@ -76,6 +76,22 @@ class CINeedsBuildTests(unittest.TestCase):
         self.assertEqual([pathlib.Path(path).read_text() for path in paths[::2]],
                          ["base" + name for name in files])
 
+    def test_ui_baseline_can_be_introduced_but_a_missing_parent_fails(self):
+        workflow = (ROOT / ".github/workflows/ui-rules-guard.yml").read_text()
+        step = workflow.rsplit("run: |", 1)[1].split("./scripts/check_ui_rules.sh", 1)[0]
+        script = step.replace("${{ github.event_name }}", "pull_request") + 'echo "${#args[@]}"'
+        def run():
+            return subprocess.run(["bash", "-ec", script], cwd=self.root, capture_output=True,
+                                  env=dict(os.environ, RUNNER_TEMP=str(self.root)), text=True)
+        self.assertNotEqual(run().returncode, 0)
+        self.write({"scripts/ui_rules_baseline.json": "first"})
+        self.commit()
+        self.assertEqual(run().stdout.strip(), "0")
+        self.write({"scripts/ui_rules_baseline.json": "raised"})
+        self.commit()
+        self.assertEqual(run().stdout.strip(), "2")
+        self.assertEqual((self.root / "base_baseline.json").read_text(), "first")
+
     def test_documentation_skips(self):
         self.assertEqual(self.after({
             "docs/a.json": "1", "specs/04.md": "x", "AGENTS.md": "x", "scripts/gui_validation/README.md": "x"}), "false")

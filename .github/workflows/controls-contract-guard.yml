@@ -202,11 +202,20 @@ jobs:
           guard=scripts/check_unused_code.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            guard="$RUNNER_TEMP/check_unused_code.py"
-            git show HEAD^1:scripts/check_unused_code.py > "$guard"
-            git show HEAD^1:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json"
-            git show HEAD^1:scripts/unused_code_allowlist.json > "$RUNNER_TEMP/unused_code_allow.json"
-            args=(--base-baseline "$RUNNER_TEMP/unused_code_base.json" --base-allowlist "$RUNNER_TEMP/unused_code_allow.json")
+            # A PR introducing a guard or list has no earlier copy of that file.
+            git rev-parse --verify HEAD^1 > /dev/null
+            if git cat-file -e HEAD^1:scripts/check_unused_code.py; then
+              guard="$RUNNER_TEMP/check_unused_code.py"
+              git show HEAD^1:scripts/check_unused_code.py > "$guard"
+            fi
+            if git cat-file -e HEAD^1:scripts/unused_code_baseline.json; then
+              git show HEAD^1:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json"
+              args=(--base-baseline "$RUNNER_TEMP/unused_code_base.json")
+            fi
+            if git cat-file -e HEAD^1:scripts/unused_code_allowlist.json; then
+              git show HEAD^1:scripts/unused_code_allowlist.json > "$RUNNER_TEMP/unused_code_allow.json"
+              args+=(--base-allowlist "$RUNNER_TEMP/unused_code_allow.json")
+            fi
           fi
           python3 -u scripts/test_machine_guard.py -- python3 -I "$guard" --root . ${args[@]+"${args[@]}"}
 

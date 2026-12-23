@@ -25,7 +25,11 @@ jobs:
         run: |
           args=()
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git show HEAD^1:scripts/ui_rules_baseline.json > "$RUNNER_TEMP/base_baseline.json"
-            args=(--base-baseline "$RUNNER_TEMP/base_baseline.json")
+            # A missing parent is an error. A PR introducing the list has no old list.
+            baseline="$(git ls-tree --name-only HEAD^1 -- scripts/ui_rules_baseline.json)"
+            if [[ -n "$baseline" ]]; then
+              git show "HEAD^1:$baseline" > "$RUNNER_TEMP/base_baseline.json"
+              args=(--base-baseline "$RUNNER_TEMP/base_baseline.json")
+            fi
           fi
           ./scripts/check_ui_rules.sh "${args[@]}"
