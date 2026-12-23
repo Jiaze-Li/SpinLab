@@ -10,7 +10,7 @@
 #   replay.sh --app <SpinLabGUITest.app> --work-dir <dir> \
 #     [--mode <virtual-display|background>] \
 #     [--flows <all|area_smoke,sample_gallery,three_omega_batch_screening>] \
-#     [--gallery-export <dir>] [--3w-export <dir>] \
+#     [--gallery-export <dir>] [--3w-export <dir>] [--3w-result-export <dir>] \
 #     [--out <report.json>] [--timeout-sec <N>] [--allow-dirty] [--skip-preflight]
 #     [--host-auth <authorization-record.json>]   host runs only, with Jack's explicit authorization (see _safety.sh)
 set -euo pipefail
@@ -25,6 +25,7 @@ MODE="virtual-display"
 FLOWS_ARG="all"
 GALLERY_EXPORT=""
 THREEW_EXPORT=""
+THREEW_RESULT_EXPORT=""
 OUT_REPORT=""
 TIMEOUT_SEC=420
 ALLOW_DIRTY=0
@@ -38,6 +39,7 @@ while [[ $# -gt 0 ]]; do
     --flows) FLOWS_ARG="$2"; shift 2 ;;
     --gallery-export) GALLERY_EXPORT="${2:A}"; shift 2 ;;
     --3w-export) THREEW_EXPORT="${2:A}"; shift 2 ;;
+    --3w-result-export) THREEW_RESULT_EXPORT="${2:A}"; shift 2 ;;
     --out) OUT_REPORT="${2:A}"; shift 2 ;;
     --timeout-sec) TIMEOUT_SEC="$2"; shift 2 ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
@@ -78,7 +80,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page|sample_history_warning) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page|sample_history_warning|three_omega_sample_result) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -253,6 +255,18 @@ prepare_flow_fixture() {
       print -r -- "t,v\n3,4" > "$drop/good/PN999_SRO110_60deg_123w.csv"
       print -r -- "good log" > "$drop/good/good.log"
       print -r -- "inbox_drop" > "$fx_dir/config/seed_inbox_drop.txt"
+      ;;
+    three_omega_sample_result)
+      local rexp="$THREEW_RESULT_EXPORT"
+      if [[ -z "$rexp" ]]; then
+        rexp="$SAFE_WORK/exports/3w_result"
+        rm -rf "$rexp"
+        (cd "$REPO_ROOT" && SPINLAB_3W_RESULT_GUI_EXPORT_DIR="$rexp" swift test --filter resultWithoutChoosingRT >/dev/null)
+      fi
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      rm -rf "$fx_dir/library/batches"
+      cp -R "$rexp/." "$fx_dir/library/"
+      print -rn -- "spinlab-isolated-test-root-v1" > "$fx_dir/library/.spinlab-isolated-test-root"
       ;;
     sample_history_warning)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
@@ -439,6 +453,12 @@ run_one_flow() {
     sess_args+=(--preset library --flow "$HERE/sample_history_warning_flow.js" --shots "$shots_root/launch1")
   fi
 
+  if [[ "$flow_name" == three_omega_sample_result ]]; then
+    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+    mkdir -p "$shots_root/launch1"
+    sess_args+=(--preset library --flow "$HERE/three_omega_sample_result_flow.js" --shots "$shots_root/launch1")
+  fi
+
   if [[ "$flow_name" == publish_page ]]; then
     shots_json="{\"launch1\":\"$shots_root/launch1\"}"
     mkdir -p "$shots_root/launch1"
@@ -482,6 +502,28 @@ stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(
 json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
            "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
                                if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)
+PY
+  fi
+  if [[ "$flow_name" == three_omega_sample_result ]]; then
+    # what the app stored: every saved result in the Library, by the name of its Result Definition
+    python3 -I - "$fx_dir/library" "$run_dir/stored_results.json" <<'PY'
+import json, os, sys
+root, out = sys.argv[1:3]
+names, stored = {}, []
+for d, _, fs in os.walk(root):
+    for f in (x for x in fs if x.endswith(".json")):
+        try:
+            data = json.load(open(os.path.join(d, f), encoding="utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for item in data.get("definitions") or []:
+            if isinstance(item, dict) and "definitionID" in item:
+                names[item["definitionID"]] = item.get("name")
+        if f == "sample.json" and isinstance(data.get("results"), dict):
+            stored += list(data["results"].items())
+json.dump([{"name": names.get(k), **v} for k, v in stored], open(out, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 PY
   fi
   # a failed run can leave the synthetic settings folder read-only: make it removable again

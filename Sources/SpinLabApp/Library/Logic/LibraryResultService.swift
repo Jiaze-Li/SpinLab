@@ -30,6 +30,8 @@ struct SampleResultValue: Codable, Hashable, Sendable {
     var sources: [SampleResultSource]? = nil
     /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
     var confirmations: [String]? = nil
+    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
+    var method: SampleResultMethod? = nil
 }
 
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
@@ -118,6 +120,8 @@ struct ResultWriteGuard: Equatable {
     /// When set, the live Library must still be V2 and still hold each of them, owned by that Sample, unchanged;
     /// they are stored with the value.
     var v2Binding: V2Binding? = nil
+    /// How the Workbench computed the value; nil when it does not record that.
+    var method: SampleResultMethod? = nil
 
     struct V2Binding: Equatable {
         var sampleUID: String
@@ -278,7 +282,7 @@ struct LibraryResultService {
     /// Sets (`newValue`) or clears (`nil`) one Sample's value for one Definition.
     /// `expectedCurrent` is the value the user saw; if the disk differs the write is refused as stale.
     /// Touches nothing but that Sample's `results`; no Registry/XLSX write.
-    /// With `writeGuard` (Workbench assignment) the confirmation context is re-verified first.
+    /// With `writeGuard` (Workbench assignment) the confirmation context is re-verified first; without one the value was typed.
     @discardableResult
     func setValue(
         sample: LibrarySample,
@@ -330,7 +334,8 @@ struct LibraryResultService {
                     let binding = writeGuard?.v2Binding
                     results[definitionID] = SampleResultValue(
                         value: newValue, updatedAt: now, sources: binding?.sources,
-                        confirmations: binding.flatMap { $0.confirmations.isEmpty ? nil : $0.confirmations })
+                        confirmations: binding.flatMap { $0.confirmations.isEmpty ? nil : $0.confirmations },
+                        method: writeGuard == nil ? .typedByHand : writeGuard?.method)
                 } else {
                     results.removeValue(forKey: definitionID)
                 }

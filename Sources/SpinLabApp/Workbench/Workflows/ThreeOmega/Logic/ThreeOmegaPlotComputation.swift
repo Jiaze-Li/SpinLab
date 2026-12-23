@@ -70,6 +70,7 @@ enum ThreeOmegaPlotComputation {
         )
         result.rtSourceFilePath = rt.sourceFilePath
         result.rtChannelID = rt.channelID
+        result.method = ThreeOmegaAlgorithm.method(sweeps: sweeps, extraction: method)
         return result
     }
 
