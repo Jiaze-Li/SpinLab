@@ -1361,8 +1361,21 @@ def test_queue_run_never_replays_a_stopped_flow():
         assert qe.statuses()[tid] == "stopped"
 
 
+def test_every_queue_flow_has_a_verifier_spec():
+    """A flow the queue accepts but verify_replay.py does not know can only ever fail as "unknown flow"."""
+    import importlib.util
+    mods = {}
+    for name in ("gui_queue", "verify_replay"):
+        spec = importlib.util.spec_from_file_location(f"spinlab_{name}_specs", os.path.join(HERE, f"{name}.py"))
+        mods[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mods[name])
+    missing = [f for f in mods["gui_queue"].KNOWN_FLOWS if f not in mods["verify_replay"].FLOW_SPECS]
+    assert not missing, f"flows without a FLOW_SPECS entry in verify_replay.py: {missing}"
+
+
 def main():
     tests = [
+        test_every_queue_flow_has_a_verifier_spec,
         test_assert_all_windows_on_vd,
         test_gallery_phase_exact_counts_and_window_bounds,
         test_batch_screening_explicit_phase_and_confirm_sheet_vd,

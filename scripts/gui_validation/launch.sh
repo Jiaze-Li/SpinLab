@@ -76,7 +76,7 @@ MON_ARGS=(--out "$FOCUS_JSON" --bundle-id "com.spinlab.guitest" --pid-file "$TAR
 python3 "$HERE/focus_monitor.py" "${MON_ARGS[@]}" >/dev/null 2>"${BASE}.focus.err" &
 MON_PID=$!
 print -r -- "$MON_PID" > "$FOCUS_PID_FILE"
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+for i in {1..100}; do  # up to 10 s: a guest on a loaded host starts python slowly
   [[ -f "$FOCUS_JSON" ]] && break
   kill -0 "$MON_PID" 2>/dev/null || break
   sleep 0.1
