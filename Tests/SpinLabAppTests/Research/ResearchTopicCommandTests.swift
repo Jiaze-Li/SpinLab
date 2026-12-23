@@ -44,7 +44,8 @@ struct ResearchTopicCommandTests {
         _ = try store.append("# Second", basedOn: 1, lease: f.lease)
         let saved = try f.service().save(draft: draft, figuresFolder: nil)
         let id = try #require(saved.topicID)
-        let shown = try #require(f.service().show(topicID: id))
+        let topic = try f.service().show(topicID: id)
+        let shown = try #require(topic)
         #expect(shown.updates.first?.planRevision == 1)
         #expect(try store.read().revision == 2)
         draft.planRevision = 3
