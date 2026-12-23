@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:42:36.861Z",
+  "updatedAt": "2026-12-23T03:16:17.351Z",
   "task": {
     "id": "fix/research-sample-links",
     "branch": "fix/research-sample-links",
     "title": "fix/research-sample-links",
     "task": "Development branch: fix/research-sample-links",
     "started": "2026-12-23T09:15:13+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Leave the app signature fix to the one already on main (#776)",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 775,
-      "state": "open",
-      "title": "Link every Sample in research reports, and keep page checks and the app signature intact",
+      "state": "closed",
+      "title": "Link every Sample in research reports, and keep a completed page check",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/775",
-      "merged": false,
-      "updatedAt": "2026-12-23T02:42:19Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T03:16:03Z",
+      "closedAt": "2026-12-23T03:16:03Z",
+      "updatedAt": "2026-12-23T03:16:03Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T03:16:03Z",
+    "outcome": "Merged"
   }
 }
