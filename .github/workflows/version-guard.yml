@@ -24,4 +24,5 @@ jobs:
           # the second covers the post-merge bump that uses --next.
           bash scripts/test_check_version_bump.sh
           bash scripts/test_bump_version_after_merge.sh
-          ./scripts/check_version_bump.sh "origin/${{ github.base_ref }}"
+          # Compare the checked-out test merge with its own base, even if main moved.
+          ./scripts/check_version_bump.sh 'HEAD^1'

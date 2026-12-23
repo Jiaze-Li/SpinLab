@@ -82,20 +82,15 @@ def minimum(base, head):
                     full = True
                     break
 
-    if full:
-        checks.append(["./scripts/run_full_tests.sh"])
-    elif targeted:
-        checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
-    web |= research
-    if web:
-        if not full:
-            checks.append(["swift", "build", "--build-tests"])
-    elif python:
-        checks.append(["python3", "-m", "pytest", *sorted(python)])
-    checks.extend([
-        {"id": "python-suite", "argv": ["python3", "scripts/run_python_tests.py"], "required": web},
-        {"id": "research-e2e", "argv": ["python3", "scripts/research_e2e.py"], "required": research},
-    ])
+    # Run checks that need no test binary first. Harness regressions should
+    # surface before a full build. Other Python tests may need that build.
+    if not (web or research):
+        harness = python & {f"scripts/tests/test_{name}.py" for name in (
+            "delivery_checks", "run_python_tests", "run_tests_in_parallel", "test_machine_guard", "test_files"
+        )}
+        if harness:
+            checks.append(["python3", "-m", "pytest", *sorted(harness)])
+            python -= harness
     if any(p.startswith(("docs/", "specs/", ".github/workflows/")) or p.endswith(".md") or p not in files for p in paths):
         checks.append(["python3", "scripts/check_docs.py"])
     if any("/UI/" in p for p in paths):
@@ -106,6 +101,20 @@ def minimum(base, head):
         checks.append(["bash", "scripts/test_app_build_state.sh", "--closeout"])
     if any(not p.endswith(".md") for p in paths):
         checks.append(["./scripts/check_required_actions.sh"])
+    if full:
+        checks.append(["./scripts/run_full_tests.sh", "--final"])
+    elif targeted:
+        checks.append(["swift", "test", "--filter", "|".join(sorted(targeted))])
+    web |= research
+    if web:
+        if not full:
+            checks.append(["swift", "build", "--build-tests"])
+    elif python:
+        checks.append(["python3", "-m", "pytest", *sorted(python)])
+    checks.extend([
+        {"id": "python-suite", "argv": ["python3", "scripts/run_python_tests.py", "--final"], "required": web},
+        {"id": "research-e2e", "argv": ["python3", "scripts/research_e2e.py"], "required": research},
+    ])
     return checks
 
 

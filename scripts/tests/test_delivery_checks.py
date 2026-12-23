@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 PROVIDER = Path(__file__).resolve().parents[1] / "delivery_checks"
-FULL = ["./scripts/run_full_tests.sh"]
+FULL = ["./scripts/run_full_tests.sh", "--final"]
 
 
 def git(*args):
@@ -57,7 +57,7 @@ def test_mixed(history):
     assert ["swift", "test", "--filter", "ExampleTests"] in history({
         "Tests/ExampleTests.swift": "struct ExampleTests {}"})
     checks = history({"Sources/App.swift": "changed", "Resources/WebLibraryTemplate/index.html": "html"})
-    assert FULL in checks and required(checks) == {"python-suite": ["python3", "scripts/run_python_tests.py"]}
+    assert FULL in checks and required(checks) == {"python-suite": ["python3", "scripts/run_python_tests.py", "--final"]}
 
 
 def test_no_base(history):
@@ -68,8 +68,9 @@ def test_no_base(history):
 def test_publish(history):
     checks = history({"Sources/SpinLabApp/Publish/ResearchSyncDecision.swift": "change"})
     assert FULL in checks
+    assert checks.index(["./scripts/check_required_actions.sh"]) < checks.index(FULL)
     assert required(checks) == {
-        "python-suite": ["python3", "scripts/run_python_tests.py"],
+        "python-suite": ["python3", "scripts/run_python_tests.py", "--final"],
         "research-e2e": ["python3", "scripts/research_e2e.py"],
     }
     assert ["pytest", "scripts/tests"] not in checks
@@ -93,3 +94,11 @@ def test_removed_suite(history, rename):
     else:
         git("rm", path)
     assert FULL in history({})
+
+
+def test_runner_checks_come_before_full_swift_once(history):
+    path = "scripts/tests/test_run_tests_in_parallel.py"
+    checks = history({"scripts/run_tests_in_parallel.py": "runner", path: "tests"})
+    targeted = ["python3", "-m", "pytest", path]
+    assert checks.count(targeted) == 1
+    assert checks.index(targeted) < checks.index(FULL)

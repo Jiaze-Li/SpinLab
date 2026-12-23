@@ -59,6 +59,35 @@ struct V552WebLibraryPublishServiceTests {
         #expect(snapshot.contains(where: { $0.contains("--library-root /chosen/library") && $0.contains("--web-repo /chosen/web-repo") }))
     }
 
+    @Test("an isolated launch publishes with its own Rules Book, never with the script's default (the real one)", arguments: [true, false])
+    func isolatedPublishUsesItsOwnRulesBook(configured: Bool) async throws {
+        let repoRoot = try makeTemporaryRepoRoot(
+            scriptBody: """
+            #!/usr/bin/env bash
+            printf 'rules=%s\\n' "${SPINLAB_RULES_BOOK_DIR:-the real one}"
+            """
+        )
+        let config = IsolatedLaunch.canonical(repoRoot).appending(path: "iso-config", directoryHint: .isDirectory)
+        let book = config.appending(path: "rules_book", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: book, withIntermediateDirectories: true)
+        if configured {
+            try JSONEncoder().encode(["rulesBookPath": book.path]).write(to: config.appending(path: "rules_book.json"))
+        }
+        let service = WebLibraryPublishService(
+            toolSearchPaths: [try makeFakeToolsDirectory(in: repoRoot).path],
+            isolation: .init(configDirectory: config, libraryRoot: repoRoot.appending(path: "iso-library"))
+        )
+        let lines = PublishOutputCollector()
+        _ = try await service.publishWebLibrary(
+            publishRootURL: repoRoot,
+            libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
+            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+        ) { kind, line in lines.append(kind: kind, line: line) }
+        let used = try #require(lines.snapshot().map(\.1).first { $0.hasPrefix("rules=") }?.dropFirst("rules=".count))
+        #expect(IsolatedLaunch.canonical(URL(fileURLWithPath: String(used))).path.hasPrefix(config.path + "/"))
+        #expect(FileManager.default.fileExists(atPath: String(used)) == configured)
+    }
+
     @Test("missing system tools fail pre-flight before launching the script")
     func missingSystemToolsFailPreFlight() async throws {
         let markerFile = FileManager.default.temporaryDirectory

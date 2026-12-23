@@ -571,19 +571,21 @@ def _commit_and_push_web(world: World, message: str) -> None:
     git("push", "-q", "origin", "main", cwd=world.web)
 
 
+ONE_PIXEL = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+)
+
+
 def _stage_with_real_png(world: World, topic: str, update_id: str, featured: bool = True) -> Path:
     """Create a stage folder with a tiny valid 1x1 PNG key figure."""
     stage = world.stage(topic)
     update_path = stage / topic / "updates" / update_id / "update.json"
     update = json.loads(update_path.read_text(encoding="utf-8"))
-    png = bytes.fromhex(
-        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-        "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
-    )
     fig_rel = "figures/key.png"
     fig_path = stage / topic / "updates" / update_id / fig_rel
     fig_path.parent.mkdir(parents=True, exist_ok=True)
-    fig_path.write_bytes(png)
+    fig_path.write_bytes(ONE_PIXEL)
     update["figures"] = [{
         "id": "fig_key",
         "kind": "loopOverlay",
@@ -703,14 +705,10 @@ def test_page_upgrade_preserves_existing_sw_js_and_headers_and_writes_missing(wo
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
 def test_verify_research_page_fails_when_expect_figures_has_no_img(tmp_path: Path) -> None:
     """A page with expectFigures=true and no rendered <img> must be notReadable even if the PNG is fetchable."""
-    png = bytes.fromhex(
-        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-        "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
-    )
     folder = tmp_path / "site"
     fig = folder / "research" / "top_1" / "updates" / "upd_1" / "figures" / "key.png"
     fig.parent.mkdir(parents=True)
-    fig.write_bytes(png)
+    fig.write_bytes(ONE_PIXEL)
     (folder / "topics.html").write_text(
         '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1><p>No img here</p></main></body></html>',
         encoding="utf-8",
@@ -735,6 +733,32 @@ def test_verify_research_page_fails_when_expect_figures_has_no_img(tmp_path: Pat
         parsed = json.loads(out.stdout.strip().splitlines()[-1])
         assert parsed["status"] == "notReadable", parsed
         assert "no <img>" in parsed["reason"], parsed
+    finally:
+        site.close()
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
+@pytest.mark.parametrize(("figure", "status"), [("key.png", "readable"), ("gone.png", "notReadable")])
+def test_a_figure_folded_away_before_it_loads_is_still_checked(tmp_path: Path, figure: str, status: str) -> None:
+    """A lazy figure in a closed section never loads by itself: a good one was reported as broken (#789)."""
+    folder = tmp_path / "site"
+    fig = folder / "research" / "top_1" / "updates" / "upd_1" / "figures" / "key.png"
+    fig.parent.mkdir(parents=True)
+    fig.write_bytes(ONE_PIXEL)
+    (folder / "topics.html").write_text(
+        '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1><details><summary>Standard plots</summary>'
+        f'<img loading="lazy" src="./research/top_1/updates/upd_1/figures/{figure}"></details></main></body></html>',
+        encoding="utf-8",
+    )
+    site = Site(folder)
+    try:
+        spec = tmp_path / "spec.json"
+        spec.write_text(json.dumps({"site": site.url, "topicID": "top_1", "updateID": "upd_1", "title": "Update Title", "summary": "",
+                                    "expectFigures": True, "keyFigurePaths": [], "timeoutMs": 6000}), encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(SCRIPTS / "verify_research_page.mjs"), str(spec)],
+                             capture_output=True, text=True, timeout=60)
+        parsed = json.loads(out.stdout.strip().splitlines()[-1])
+        assert parsed["checks"]["updatePage"]["status"] == status, parsed
     finally:
         site.close()
 

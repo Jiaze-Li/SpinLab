@@ -82,7 +82,7 @@ Before fixing tests or changing test expectations:
   - `withTempRulesBook`
   - `withTempRulesDirectory`
   - `withUnconfiguredRules`
-- Treat full `swift test` (via `./scripts/run_full_tests.sh`, which wraps `swift test` with external hang diagnostics) as closeout, not first diagnostics, unless explicitly requested.
+- During development use `./scripts/run_full_tests.sh --filter <suite>` or `python3 -m pytest <file>`. Reserve `./scripts/run_full_tests.sh --final` and `python3 scripts/run_python_tests.py --final` for the clean candidate. If diagnosis needs a full run, use `--diagnostic --reason "why"` instead of `--final`.
 
 ## Technical debt governance
 

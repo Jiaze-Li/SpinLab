@@ -21,6 +21,15 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
     var shellURL = URL(fileURLWithPath: "/bin/bash")
     /// Override search paths for system `python3` and `git` pre-flight checks (nil uses `PATH` + standard macOS locations).
     var toolSearchPaths: [String]? = nil
+    var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
+
+    /// The Rules Book an isolated launch publishes with. Without one of its own it names a folder that does not
+    /// exist, so the export stops with a reason; the script's default is the user's real Rules Book.
+    @MainActor
+    static func isolatedRulesBookURL(_ isolation: IsolatedLaunch.Configuration) -> URL {
+        RulesBookSettings(internalPaths: AppInternalPaths(appSupportDirectoryURL: isolation.configDirectory)).rulesBookURL
+            ?? isolation.configDirectory.appending(path: "no-rules-book-configured", directoryHint: .isDirectory)
+    }
 
     /// Validates that required system tools (`python3` and `git`) are executable.
     func checkSystemTools() -> String? {
@@ -106,6 +115,9 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         environment["SPINLAB_WEB_TEMPLATE_DIR"] = templateDirURL.path
         environment["SPINLAB_NEW_SAMPLE_SCHEMA_PATH"] = schemaURL.path
         environment["SPINLAB_PAGE_CHECK_HARNESS_PATH"] = harnessURL.path
+        if let isolation {
+            environment["SPINLAB_RULES_BOOK_DIR"] = await Self.isolatedRulesBookURL(isolation).path
+        }
         process.environment = environment
 
         let stdoutPipe = Pipe()

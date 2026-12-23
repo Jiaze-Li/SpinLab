@@ -122,6 +122,18 @@ class ParseGamePolicyLogTests(unittest.TestCase):
         self.assertIn("21945", detail)
 
 
+class CandidateTests(unittest.TestCase):
+    def test_head_moved_in_queue_never_launches_tests(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {"SPINLAB_SKIP_MACHINE_GUARD": "0"}), \
+             mock.patch.object(mod, "candidate", return_value="new"), \
+             mock.patch.object(mod, "run_child") as child:
+            with self.assertRaisesRegex(ValueError, "changed while queued"):
+                mod.main(["--lock-file", str(Path(tmp) / "lock"), "--game-mode-cmd", "echo off",
+                          "--", "true"], expected="old")
+            child.assert_not_called()
+
+
 class NiceWrapperTests(unittest.TestCase):
     def test_default_wraps_with_nice(self):
         self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 10), ["nice", "-n", "10", "echo", "hi"])
