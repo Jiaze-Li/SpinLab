@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:15:37.483Z",
+  "updatedAt": "2026-12-23T17:25:51.144Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/owed-vm-flows",
     "started": "2026-12-24T01:07:44+08:00",
     "status": "In progress",
-    "current": "Check what the Publish page really released, sent and revoked",
+    "current": "Give the Publish acceptance flow a local site and make typing check itself",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T01:15:19+08:00",
         "text": "Let the publish and damaged-history acceptance flows reach what they check"
+      },
+      {
+        "at": "2026-12-24T01:25:32+08:00",
+        "text": "Check what the Publish page really released, sent and revoked"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/owed-vm-flows",
         "timestamp": "2026-12-24T01:15:19+08:00",
         "message": "Check what the Publish page really released, sent and revoked"
+      },
+      {
+        "sha": "ba5f81180a8234a82bea1648c0f566a1b846c7b6",
+        "branch": "claude/owed-vm-flows",
+        "timestamp": "2026-12-24T01:25:32+08:00",
+        "message": "Give the Publish acceptance flow a local site and make typing check itself"
       }
     ],
     "pr": {
