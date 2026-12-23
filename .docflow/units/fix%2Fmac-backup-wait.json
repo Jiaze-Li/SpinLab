@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:36:25.563Z",
+  "updatedAt": "2026-12-23T02:42:13.524Z",
   "task": {
     "id": "fix/mac-backup-wait",
     "branch": "fix/mac-backup-wait",
     "title": "fix/mac-backup-wait",
     "task": "Development branch: fix/mac-backup-wait",
     "started": "2026-12-23T10:36:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Wait 8 minutes for a GitHub Mac before moving checks to Jack's Mac (#786)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 787,
-      "state": "open",
+      "state": "closed",
       "title": "Wait 8 minutes for a GitHub Mac before moving checks to Jack's Mac",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/787",
-      "merged": false,
-      "updatedAt": "2026-12-23T02:36:10Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T02:42:00Z",
+      "closedAt": "2026-12-23T02:42:00Z",
+      "updatedAt": "2026-12-23T02:42:00Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T02:42:00Z",
+    "outcome": "Merged"
   }
 }
