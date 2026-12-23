@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:15:42.670Z",
+  "updatedAt": "2026-12-23T01:41:47.201Z",
   "task": {
     "id": "fix/research-sample-links",
     "branch": "fix/research-sample-links",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/research-sample-links",
     "started": "2026-12-23T09:15:13+08:00",
     "status": "In progress",
-    "current": "Link research reports to Samples whose Library ID has the older form (#774)",
+    "current": "Keep a completed page check and the app signature intact when publishing (#776, #780)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T09:41:22+08:00",
+        "text": "Link research reports to Samples whose Library ID has the older form (#774)"
+      }
+    ],
     "commits": [
       {
         "sha": "880fc8c764ce186959e3b3b3c2bd462a66bf35b0",
         "branch": "fix/research-sample-links",
         "timestamp": "2026-12-23T09:15:13+08:00",
         "message": "Link research reports to Samples whose Library ID has the older form (#774)"
+      },
+      {
+        "sha": "287306c15891387999a6c8954f68902ff85fcd2e",
+        "branch": "fix/research-sample-links",
+        "timestamp": "2026-12-23T09:41:22+08:00",
+        "message": "Keep a completed page check and the app signature intact when publishing (#776, #780)"
       }
     ],
     "pr": {
