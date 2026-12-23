@@ -49,8 +49,7 @@ extension LibraryAssetService {
     }
 
     func requireTrashed(_ uid: String, rootURL: URL) throws {
-        let sampleJSON = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: sampleJSON.path), let sample = libraryStore.decodeSample(from: sampleJSON) else {
+        guard let sample = try? libraryStore.sampleRecords.read(in: libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid)) else {
             throw LibraryAssetError.invalidSample("sample '\(uid)' record is missing or unreadable")
         }
         guard sample.isTrashed else { throw LibraryAssetError.sampleNotTrashed(uid) }
@@ -491,12 +490,9 @@ extension LibraryAssetService {
             guard libraryStore.isPathContained(sampleURL, within: samplesRoot) else {
                 throw LibraryAssetError.unsafePath(sampleURL.path)
             }
-            if fileManager.fileExists(atPath: sampleURL.path) {
-                do { try fileManager.removeItem(at: sampleURL) } catch {
-                    throw LibraryAssetError.cleanupFailed("sample record: \(error.localizedDescription)")
-                }
+            do { try libraryStore.sampleRecords.remove(at: sampleURL) } catch {
+                throw LibraryAssetError.cleanupFailed("sample record: \(error.localizedDescription)")
             }
-            libraryStore.invalidateNodeCache(at: sampleURL)
         }
         libraryStore.invalidateNodeCache(at: samplesRoot)
         libraryStore.invalidateNodeCache(at: libraryStore.recordsDirectoryURL(rootURL))

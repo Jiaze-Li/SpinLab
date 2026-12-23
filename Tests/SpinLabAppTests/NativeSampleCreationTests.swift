@@ -2631,10 +2631,11 @@ struct NativeSampleCreationTests {
         #expect(diskSample?.sampleUID == "smp_registry_persistent_uuid_9999", "Persistent machine sampleUID must NOT be wiped by preview update")
         #expect(diskSample?.legacySampleKey == "REG_UID_01", "legacySampleKey must be preserved")
 
-        // 5. Test createDrawer path directly on existing registry sample: preserves sampleUID as well
+        // 5. Creating over the existing record is refused; updating it keeps sampleUID as well
         var recreateSample = updatedSampleInPreview
         recreateSample.metadata["RecreateField"] = "Recreated"
-        try store.createDrawer(for: recreateSample, batch: regBatch, rootURL: root)
+        #expect(throws: SampleRecordError.self) { try store.createDrawer(for: recreateSample, batch: regBatch, rootURL: root) }
+        try store.updateSample(recreateSample, rootURL: root)
 
         let reloadedAfterCreate = store.decodeSample(from: sampleURL.appending(path: "sample.json"))
         #expect(reloadedAfterCreate?.sampleUID == "smp_registry_persistent_uuid_9999")

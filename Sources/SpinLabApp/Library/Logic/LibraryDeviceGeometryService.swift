@@ -25,8 +25,6 @@ enum LibraryDeviceGeometryError: LocalizedError, Equatable {
 struct LibraryDeviceGeometryService {
     let libraryStore: LibraryStore
 
-    private static let writeSerialisation = NSLock()
-
     /// Replaces the table with `newValue` (`nil` or empty clears it) if the disk still holds `expected`.
     @discardableResult
     func set(
@@ -37,67 +35,51 @@ struct LibraryDeviceGeometryService {
             + (newValue?.devices.flatMap { [$0.lxxUm, $0.lxyUm, $0.thicknessNm] } ?? []) {
             if let value, !(value.isFinite && value > 0) { throw LibraryDeviceGeometryError.invalid("a dimension must be a positive number") }
         }
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
         let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-        var disk: LibrarySample
         do {
-            disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: try Data(contentsOf: sampleJSONURL))
-        } catch {
+            return try libraryStore.sampleRecords.change(in: sampleURL) { disk in
+                guard disk.id == sample.id else { throw LibraryDeviceGeometryError.sampleUnreadable("sample id mismatch") }
+                guard disk.deletedAt == nil else { throw LibraryDeviceGeometryError.sampleInTrash }
+                guard disk.deviceGeometry == expected else { throw LibraryDeviceGeometryError.stale }
+                disk.deviceGeometry = (newValue?.isEmpty == false) ? newValue : nil
+            }
+        } catch let error as SampleRecordError {
             throw LibraryDeviceGeometryError.sampleUnreadable(error.localizedDescription)
         }
-        guard disk.id == sample.id else { throw LibraryDeviceGeometryError.sampleUnreadable("sample id mismatch") }
-        guard disk.deletedAt == nil else { throw LibraryDeviceGeometryError.sampleInTrash }
-        guard disk.deviceGeometry == expected else { throw LibraryDeviceGeometryError.stale }
-        disk.deviceGeometry = (newValue?.isEmpty == false) ? newValue : nil
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
-        return disk
     }
 
     /// Atomically reads `sample.json`, appends any missing `keys` with empty dimensions (so Sample
-    /// defaults apply), and writes back under `writeSerialisation`. Returns the canonical names added.
+    /// defaults apply), and writes back under the record lock. Returns the canonical names added.
     func addMissingDevicesIfNeeded(
         _ keys: [SampleDeviceKey],
         sampleUID: String,
         rootURL: URL
     ) throws -> [String] {
         guard !keys.isEmpty else { return [] }
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
+        var added: [String] = []
         let sampleURL = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-        var disk: LibrarySample
         do {
-            disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: try Data(contentsOf: sampleJSONURL))
-        } catch {
+            try libraryStore.sampleRecords.change(in: sampleURL) { disk in
+                guard disk.deletedAt == nil else { throw LibraryDeviceGeometryError.sampleInTrash }
+                var table = disk.deviceGeometry ?? SampleDeviceGeometry()
+                for key in keys where table.row(for: key) == nil {
+                    table.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
+                    added.append(key.canonical)
+                }
+                guard !added.isEmpty else { return }
+                if let problem = table.problem { throw LibraryDeviceGeometryError.invalid(problem) }
+                disk.deviceGeometry = table
+            }
+        } catch let error as SampleRecordError {
             throw LibraryDeviceGeometryError.sampleUnreadable(error.localizedDescription)
         }
-        guard disk.deletedAt == nil else { throw LibraryDeviceGeometryError.sampleInTrash }
-        var table = disk.deviceGeometry ?? SampleDeviceGeometry()
-        var added: [String] = []
-        for key in keys where table.row(for: key) == nil {
-            table.devices.append(SampleDeviceGeometry.Device(angleDeg: key.angleDeg, number: key.number))
-            added.append(key.canonical)
-        }
-        guard !added.isEmpty else { return [] }
-        if let problem = table.problem { throw LibraryDeviceGeometryError.invalid(problem) }
-        disk.deviceGeometry = table
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         return added
     }
 
     /// The Sample's table as saved on disk (`nil` = it has none). Unreadable or missing files are reported, never read as "none".
     static func read(sampleUID: String, rootURL: URL, libraryStore: LibraryStore) throws -> SampleDeviceGeometry? {
-        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID).appending(path: "sample.json")
         do {
-            return try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: try Data(contentsOf: url)).deviceGeometry
+            return try libraryStore.sampleRecords.read(in: libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID)).deviceGeometry
         } catch {
             throw LibraryDeviceGeometryError.sampleUnreadable(error.localizedDescription)
         }

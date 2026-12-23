@@ -4,9 +4,9 @@ import SpinLabCore
 extension SpinLabAppState {
     /// Nil unless the open Library is V2 and the Rules Book Growth configuration is valid (otherwise
     /// Growth submissions simply keep waiting in the queue).
-    func phoneGrowthApplier(choices: NativeSampleSubstrateChoices) -> PhoneGrowthApplier? {
+    func phoneGrowthApplier(choices: NativeSampleSubstrateChoices, store: LibraryStore? = nil) -> PhoneGrowthApplier? {
         PhoneIntakeRun.growthApplier(
-            rootPath: libraryFeatureStore.librarySettings.rootPath, store: libraryFeatureStore.libraryStore,
+            rootPath: libraryFeatureStore.librarySettings.rootPath, store: store ?? libraryFeatureStore.libraryStore,
             settings: libraryFeatureStore.librarySettings, choices: choices, rules: growthRulesResult()
         )
     }

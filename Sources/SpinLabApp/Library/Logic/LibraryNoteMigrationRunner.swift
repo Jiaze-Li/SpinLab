@@ -96,13 +96,7 @@ enum LibraryNoteMigrationRunner {
             }
             let targetSample: LibrarySample?
             if layout.isV2, let uid = entry.sampleUID, !uid.isEmpty {
-                let sampleJSON = store.v2SampleDirectoryURL(libraryRoot, sampleUID: uid).appending(path: "sample.json")
-                if let data = try? Data(contentsOf: sampleJSON),
-                   let decoded = try? LibraryResultService.makeDecoder().decode(LibrarySample.self, from: data) {
-                    targetSample = decoded
-                } else {
-                    targetSample = nil
-                }
+                targetSample = try? store.sampleRecords.read(in: store.v2SampleDirectoryURL(libraryRoot, sampleUID: uid))
             } else {
                 let index: LibraryIndex
                 if let cachedV1Index {

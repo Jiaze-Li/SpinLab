@@ -18,6 +18,16 @@ LibraryDetailView
 - `LibraryMutationService` is not in this chain; it handles drawers, trash and the Registry refresh review.
 - `LibraryFeatureStore+Logs` shows the sample change log in the UI.
 
+## The stored Sample record
+
+`sample.json` is owned by `SampleRecordStore` (`LibraryStore.sampleRecords`). No other code knows where the file is, decodes it or writes it; Migration, which reads one Library and builds another, is the exception. Rule 1c checks this.
+
+- `change(in:)` is the only way to change a stored Sample. The caller describes the change; it is applied to the record as it is on disk at that moment, so a field the caller does not touch cannot be lost. Checks that decide whether to write go inside the closure. A closure that changes nothing writes nothing.
+- `create` never replaces an existing file, readable or not. A record that cannot be read is reported and left alone.
+- A metadata edit or Registry refresh owns only the fields in `LibrarySample.takeMetadata(from:)`. A new field is therefore kept by every metadata edit without being listed anywhere.
+- One lock covers every change, creation and removal. It is taken after `LibraryAssetService.commitLock` when both are needed; the closure takes no other lock.
+- `listed(in:)` is a cached read for lists and scans. A decision to write is never based on it.
+
 ## Display names
 
 User-defined display names must never be renamed by AI or automated processes (`specs/01_PRODUCT_RULES.md`). The edit draft has no display-name field, so the edit chain cannot rename one.
@@ -37,11 +47,11 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 ## Results
 
-`LibraryResultService` is the single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`. `LibraryStore.updateSample` and `createDrawer` always carry the on-disk `results` forward, so Registry apply and metadata edits never change them.
+`LibraryResultService` is the single write authority for the Result Definition Catalog (`_spinlab/result_definitions.json`) and Sample `results` in `sample.json`. Registry apply and metadata edits do not own `results`, so they never change them.
 
 ## Tests
 
-Start with `V220LibraryDiffEngineTests.swift`.
+Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRecordFaultTests.swift` (concurrent writers, damaged files, deletion during a write).
 
 ## Code Map
 
@@ -49,6 +59,7 @@ Start with `V220LibraryDiffEngineTests.swift`.
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Logs.swift` — sample change log for the UI
 - `Sources/SpinLabApp/Library/Logic/SaveLibrarySampleEditsUseCase.swift` — stale check, apply, store write and V1 Registry write-back for one edit
 - `Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift` — the sample-edit entry; rejects fields the Sample does not own
+- `Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift` — the only owner of `sample.json`: location, read, change, create, remove
 - `Sources/SpinLabApp/Library/Logic/LibraryFieldOwnership.swift` — which fields belong to Sample, Batch or Registry
 - `Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift` — parses the XLSX Registry into diff input
 - `Sources/SpinLabApp/Library/Logic/LibraryDiffEngine.swift` — computes the difference between Registry and Library drawers

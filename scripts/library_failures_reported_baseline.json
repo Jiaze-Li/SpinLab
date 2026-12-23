@@ -16,7 +16,7 @@
   "Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift": 2,
   "Sources/SpinLabApp/Library/Logic/LibraryLogger.swift": 2,
   "Sources/SpinLabApp/Library/Logic/LibraryMutationSafetyGuard.swift": 4,
-  "Sources/SpinLabApp/Library/Logic/LibraryNoteMigrationRunner.swift": 3,
+  "Sources/SpinLabApp/Library/Logic/LibraryNoteMigrationRunner.swift": 1,
   "Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift": 1,
   "Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift": 5,
   "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift": 8,

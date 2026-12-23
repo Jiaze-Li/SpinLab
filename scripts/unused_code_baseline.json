@@ -164,7 +164,6 @@
   "method validationIssue(rawValues:) @ s:10SpinLabApp19HeatmapZDomainStateV15validationIssue9rawValuesAA0de10ValidationH0OSgSaySdG_tF": 1,
   "method with(hiddenSeriesKeys:) @ s:10SpinLabApp32WorkbenchTabDisplayStateSnapshotV4with16hiddenSeriesKeysACSaySSG_tF": 1,
   "method withSeriesIdentityKey(_:) @ s:10SpinLabApp19WorkbenchPlotSeriesV04withF11IdentityKeyyACSSF": 1,
-  "method writeSample(_:to:) @ s:10SpinLabApp12LibraryStoreC11writeSample_2toyAA0dG0V_10Foundation3URLVtF": 1,
   "property (set but never read) activeView @ s:10SpinLabApp17RSMSaveProjectionV10activeViewAA7RSMViewOvp": 1,
   "property (set but never read) archivedRecordID @ s:10SpinLabApp24WorkbenchRouteResolutionV16archivedRecordID10Foundation4UUIDVvp": 1,
   "property (set but never read) aspectPolicy @ s:10SpinLabApp17HeatmapPlotLayoutV12aspectPolicyAA0d6AspectH0Ovp": 1,

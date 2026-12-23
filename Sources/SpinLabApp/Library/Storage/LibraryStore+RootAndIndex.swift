@@ -310,8 +310,7 @@ extension LibraryStore {
             }
 
             for sampleDirectory in v2SampleEntries where isDirectory(sampleDirectory) {
-                let sampleJSONURL = sampleDirectory.appending(path: "sample.json")
-                guard let sample = decodeSample(from: sampleJSONURL) else {
+                guard let sample = sampleRecords.listed(in: sampleDirectory) else {
                     issues.append("Unreadable sample.json: records/samples/\(sampleDirectory.lastPathComponent)")
                     continue
                 }
@@ -380,7 +379,7 @@ extension LibraryStore {
                     issues.append("Unreadable folder: \(batchDirectory.lastPathComponent)/samples")
                 }
                 for sampleDirectory in sampleEntries where isDirectory(sampleDirectory) {
-                    guard let sample = decodeSample(from: sampleDirectory.appending(path: "sample.json")) else {
+                    guard let sample = sampleRecords.listed(in: sampleDirectory) else {
                         issues.append("Unreadable sample.json: \(batchDirectory.lastPathComponent)/\(sampleDirectory.lastPathComponent)")
                         continue
                     }

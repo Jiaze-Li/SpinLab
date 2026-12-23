@@ -25,7 +25,6 @@ enum LibraryNoteError: LocalizedError, Equatable {
 /// Formal single-authority service for reading/hash-checking/updating `sample.json.notes`
 /// under `LibraryWriteLease` with atomic `appliedPhoneOps` persistence.
 struct LibraryNoteService {
-    private static let writeSerialisation = NSLock()
     let libraryStore: LibraryStore
 
     init(libraryStore: LibraryStore) {
@@ -55,57 +54,45 @@ struct LibraryNoteService {
         rootURL: URL,
         phoneOp: AppliedPhoneOperation? = nil
     ) throws -> LibrarySample {
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
-
         let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-
-        var disk: LibrarySample
         do {
-            let data = try Data(contentsOf: sampleJSONURL)
-            disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: data)
-        } catch {
+            return try libraryStore.sampleRecords.change(in: sampleURL) { disk in
+                guard disk.id == sample.id else {
+                    throw LibraryNoteError.sampleUnreadable("sample id mismatch")
+                }
+
+                if let phoneOp,
+                   let recorded = disk.appliedPhoneOps?.first(where: { $0.operationId == phoneOp.operationId }) {
+                    guard recorded.operationHash == phoneOp.operationHash else {
+                        throw LibraryNoteError.phoneOperationHashMismatch
+                    }
+                    // Idempotent replay: return existing disk sample without overwriting newer manual edits.
+                    return
+                }
+
+                guard disk.deletedAt == nil else {
+                    throw LibraryNoteError.sampleInTrash
+                }
+
+                let currentText = Self.resolvedNotes(for: disk)
+                let currentHash = Self.notesHash(for: currentText)
+                if let expectedNotesHash, currentHash != expectedNotesHash {
+                    throw LibraryNoteError.staleNotes(currentNotes: currentText, currentHash: currentHash)
+                }
+
+                let normalizedNew = Self.normalize(newNotes)
+                // Always persist an explicit String (including "") so cleared notes never fall back to legacy metadata["note"].
+                disk.notes = normalizedNew
+                disk.updatedAt = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
+                if let phoneOp {
+                    var ops = disk.appliedPhoneOps ?? []
+                    ops.append(phoneOp)
+                    disk.appliedPhoneOps = ops
+                }
+            }
+        } catch let error as SampleRecordError {
             throw LibraryNoteError.sampleUnreadable(error.localizedDescription)
         }
-        guard disk.id == sample.id else {
-            throw LibraryNoteError.sampleUnreadable("sample id mismatch")
-        }
-
-        if let phoneOp,
-           let recorded = disk.appliedPhoneOps?.first(where: { $0.operationId == phoneOp.operationId }) {
-            guard recorded.operationHash == phoneOp.operationHash else {
-                throw LibraryNoteError.phoneOperationHashMismatch
-            }
-            // Idempotent replay: return existing disk sample without overwriting newer manual edits.
-            return disk
-        }
-
-        guard disk.deletedAt == nil else {
-            throw LibraryNoteError.sampleInTrash
-        }
-
-        let currentText = Self.resolvedNotes(for: disk)
-        let currentHash = Self.notesHash(for: currentText)
-        if let expectedNotesHash, currentHash != expectedNotesHash {
-            throw LibraryNoteError.staleNotes(currentNotes: currentText, currentHash: currentHash)
-        }
-
-        let normalizedNew = Self.normalize(newNotes)
-        // Always persist an explicit String (including "") so cleared notes never fall back to legacy metadata["note"].
-        disk.notes = normalizedNew
-        disk.updatedAt = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
-        if let phoneOp {
-            var ops = disk.appliedPhoneOps ?? []
-            ops.append(phoneOp)
-            disk.appliedPhoneOps = ops
-        }
-
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
-        return disk
     }
 
     func markPhoneOpCloudAcked(
@@ -114,21 +101,8 @@ struct LibraryNoteService {
         ackedAt: Date = Date(),
         rootURL: URL
     ) throws {
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
-
-        let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-        let data = try Data(contentsOf: sampleJSONURL)
-        var disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: data)
-        guard var ops = disk.appliedPhoneOps,
-              let index = ops.firstIndex(where: { $0.operationId == operationId }) else { return }
-        if ops[index].cloudAckedAt != nil { return }
-        ops[index].cloudAckedAt = ackedAt
-        disk.appliedPhoneOps = ops
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
+        try libraryStore.sampleRecords.change(in: libraryStore.drawerRootURL(for: sample, rootURL: rootURL)) {
+            $0.markPhoneOpCloudAcked(operationId, at: ackedAt)
+        }
     }
 }
