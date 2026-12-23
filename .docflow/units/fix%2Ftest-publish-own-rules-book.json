@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T02:16:37.816Z",
+  "task": {
+    "id": "fix/test-publish-own-rules-book",
+    "branch": "fix/test-publish-own-rules-book",
+    "title": "fix/test-publish-own-rules-book",
+    "task": "Development branch: fix/test-publish-own-rules-book",
+    "started": "2026-12-23T10:16:19+08:00",
+    "status": "In progress",
+    "current": "Keep test publishes away from the real Rules Book and restart the collector after an install",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a7f56ccab31cb59b2d5a3f1a452e815eddd7c901",
+        "branch": "fix/test-publish-own-rules-book",
+        "timestamp": "2026-12-23T10:16:19+08:00",
+        "message": "Keep test publishes away from the real Rules Book and restart the collector after an install"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
