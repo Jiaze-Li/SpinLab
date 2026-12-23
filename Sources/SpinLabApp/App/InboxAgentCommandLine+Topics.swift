@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 extension InboxAgentCommandLine {
-    static let topicsUsage = "--inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
+    static let topicsUsage = "--inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | submit --draft <draft.json> [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> --site <https address> --audience <text> --topics all|<id,id>, each with [--library <folder>] [--out <file>]"
 
     /// `topics list | show | save` (#666): Research Topics and their immutable updates in a V2 Library. `list` and `show`
     /// only read. `save` takes the Library's write lease, validates the draft against the Library, and writes nothing
@@ -11,7 +11,7 @@ extension InboxAgentCommandLine {
     static func topics(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["list", "show", "save", "submit", "publish", "publish-scope"].contains(action) else {
+        guard ["plan", "list", "show", "save", "submit", "publish", "publish-scope"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "topics needs an action" : "Unknown topics action \(action)") + ". Usage: \(topicsUsage)")
         }
         if action == "publish-scope" { return try publishScope(arguments: arguments, index: index + 1, environment: environment) }
@@ -40,6 +40,8 @@ extension InboxAgentCommandLine {
         let data: Data
         var exitCode: Int32 = 0
         switch action {
+        case "plan":
+            data = try encoder.encode(try ResearchPlanStore(rootURL: libraryRoot).read())
         case "list":
             data = try encoder.encode(try service.list())
         case "show":

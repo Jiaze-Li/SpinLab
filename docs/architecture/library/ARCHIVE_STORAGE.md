@@ -59,6 +59,8 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 
 ## Research topics
 
+`ResearchPlanStore` keeps one Library-wide Markdown file per confirmed revision at `records/research-plan/<revision>-<sha256>.md`. This is a sibling of the topics folder and is included in the existing V2 backup of records. The Library write lease, asset lock and atomic file writer protect the append. Reads verify the file against its name. Use the Research editor for changes. Never edit, rename or replace these historical files outside SpinLab.
+
 - Owner: `ResearchTopicService` (validation, save, list, show) over `ResearchTopicStore` (disk), both in `Library/Research/`; the Contract v1 models are `ResearchTopicModels`. The data meaning is in [`specs/03_DATA_MODEL.md`](../../../specs/03_DATA_MODEL.md#research-topics).
 - Location: `records/research/<topicID>/` in a V2 Library. It sits under `records/`, so the V2 backup (`V2BackupTree.rootFolders`) and restore carry it with no special case, and `LibraryLayoutRouter` and the Sample/Batch scans (`records/samples`, `records/batches`) never see it. Sample deletion works on registered assets and Sample records only, so it neither fails on topics nor removes them.
 - Writing: an update is staged in a hidden `.partial-…` folder and renamed into `updates/`; only then does `topic.json` list it. A crash in between leaves a complete, unlisted update, which the next save lists (`ResearchTopicStore.recover`); hidden leftovers are removed. A new topic is staged whole and renamed. Readers skip hidden names and throw on any unreadable or inconsistent record (K13).

@@ -179,7 +179,7 @@
     const notNew = (d.claims || []).filter((c) => c.change && c.change !== "new");
     const inputs = d.inputs || {};
     const skipped = (inputs.items || []).filter((i) => i.status !== "analyzed");
-    const meta = `<p class="rs-card-meta">${esc(R.date(d.createdAt))} · ${esc(R.KIND[d.kind] || d.kind)}</p>`;
+    const meta = `<p class="rs-card-meta">${esc(R.date(d.createdAt))} · ${esc(R.KIND[d.kind] || d.kind)}${Number.isSafeInteger(d.planRevision) && d.planRevision > 0 ? ` · Research Plan v${d.planRevision}` : ""}</p>`;
     const samples = (d.samples || []).map((x) => R.sampleChip(x)).join(", ");
     root.innerHTML = `<div class="rs-report">
       <div class="rs-copy">
@@ -275,6 +275,7 @@
       else if (route === "topic") await renderTopic(p.get("topic"));
       else if (route === "research") await renderResearchList();
       else await R.renderNews({ root, state, header, alertBox, setTitle, rerender: render });
+      if (route === "research" || route === "topic") R.addPlanButton?.(root.querySelector(".rs-head"), R.libraryId);
     } catch (error) {
       root.innerHTML = alertBox(`This page could not be drawn: ${error.message || error}`);
       state("error");

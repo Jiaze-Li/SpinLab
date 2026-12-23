@@ -202,6 +202,8 @@ struct PhonePickupSummary: Equatable {
     var created = 0
     /// Phone operations of any kind saved in the Library by this pickup (journaled as applied).
     var applied = 0
+    var appliedPlans = 0
+    var needsLibraryPublish: Bool { applied > appliedPlans }
     /// Submissions left waiting because their content is invalid (listed with the reason).
     var rejected: [String] = []
     /// Submissions left waiting because the sample could not be saved.
@@ -317,6 +319,8 @@ enum PhoneSamplePickup {
         rootURL: URL,
         libraryStore: LibraryStore,
         libraryId: String,
+        lease: LibraryWriteLease = .shared,
+        stopReason: () -> String? = { nil },
         choices: NativeSampleSubstrateChoices,
         knownSampleIDs: () -> Set<String> = { [] },
         applyGrowth: ((String, PhoneGrowthEnvelope) -> PhoneGrowthOutcome)? = nil,
@@ -344,8 +348,12 @@ enum PhoneSamplePickup {
                 )
                 continue
             }
+            if let reason = stopReason() {
+                summary.failed.append(reason)
+                break
+            }
             let outcome = await applyOperation(
-                op, rootURL: rootURL, libraryStore: libraryStore, transport: transport, choices: choices,
+                op, rootURL: rootURL, libraryStore: libraryStore, lease: lease, transport: transport, choices: choices,
                 knownSampleIDs: knownSampleIDs, applyGrowth: applyGrowth, create: create, known: &known, summary: &summary
             )
             await sink.finish(op, outcome, journal: &journal, summary: &summary)
@@ -358,6 +366,7 @@ enum PhoneSamplePickup {
         _ op: PhonePendingOperation,
         rootURL: URL,
         libraryStore: LibraryStore,
+        lease: LibraryWriteLease,
         transport: any PhoneOperationTransport,
         choices: NativeSampleSubstrateChoices,
         knownSampleIDs: () -> Set<String>,
@@ -367,6 +376,22 @@ enum PhoneSamplePickup {
         summary: inout PhonePickupSummary
     ) async -> PhoneOpOutcome {
         switch op.kind {
+        case "researchPlanSet":
+            guard let envelope = op.envelope, envelope.schemaVersion == 1, envelope.kind == op.kind,
+                  envelope.targetLibraryId == op.targetLibraryId, envelope.operationId == op.operationId,
+                  let markdown = envelope.payload["markdown"]?.stringValue,
+                  let raw = envelope.baseline?["revision"]?.stringValue, let base = Int(raw), String(base) == raw else {
+                return .rejected(reasonCode: "invalid_plan", message: "Invalid Research Plan submission.")
+            }
+            do {
+                switch try ResearchPlanStore(rootURL: rootURL).append(markdown, basedOn: base, lease: lease) {
+                case .saved: return .applied()
+                case .invalid: return .rejected(reasonCode: "invalid_plan", message: "Check Research Plan text and length.")
+                case .stale: return .rejected(reasonCode: "stale_plan", message: "Research Plan changed. Reload and review your edit.")
+                }
+            } catch {
+                return .failed("Research Plan: \(error.localizedDescription)")
+            }
         case "newSample":
             if let envelope = op.growthEnvelope, let applyGrowth {
                 return growthOutcome(op, envelope, applyGrowth(op.operationId, envelope), known: &known, summary: &summary)
@@ -509,6 +534,7 @@ struct PhoneOpOutcomeSink {
         case let .applied(afterAck):
             guard record(op, status: .applied, reasonCode: nil, message: nil, journal: &journal, summary: &summary) else { return }
             summary.applied += 1
+            if op.kind == "researchPlanSet" { summary.appliedPlans += 1 }
             if await ack(op, .applied, reasonCode: nil, message: "Saved in SpinLab.", appliedAt: journal.entries[op.operationId]?.recordedAt, summary: &summary) {
                 do { try afterAck?() } catch { summary.failed.append("\(op.operationId): saved, but its local receipt was not updated: \(error.localizedDescription)") }
             }

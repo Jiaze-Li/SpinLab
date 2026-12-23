@@ -23,7 +23,7 @@ import validate_web_library as validator  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 from test_web_library_publish_guards import _export, _make_library  # noqa: E402
 
-NEW_FILES = ["topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
+NEW_FILES = ["research-plan.js", "op-crypto.js", "topics.html", "topics.css", "topics-core.js", "topics-claims.js", "topics-figures.js", "topics-harmonics.js", "topics-harmonics.css", "topics.js", "research-link.js", "topics-news.js", "site-nav.js"]
 
 
 @pytest.fixture(scope="module")

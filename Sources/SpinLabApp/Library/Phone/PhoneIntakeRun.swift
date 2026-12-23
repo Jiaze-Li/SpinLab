@@ -72,7 +72,7 @@ struct PhoneIntakeRun {
         do {
             summary = try await PhoneSamplePickup.pickUpOperations(
                 transport: opsTransport, rootURL: rootURL, libraryStore: libraryStore, libraryId: libraryId,
-                choices: choices, knownSampleIDs: knownIDs, applyGrowth: applyGrowth, create: create
+                lease: lease, stopReason: stopReason, choices: choices, knownSampleIDs: knownIDs, applyGrowth: applyGrowth, create: create
             )
         } catch PhonePickupTransportError.unexpectedResponse(let message) where message == "status 404" {
             // A server without /api/desktop/ops: only the legacy queue below exists.
@@ -96,6 +96,7 @@ extension PhonePickupSummary {
     mutating func merge(_ other: PhonePickupSummary) {
         created += other.created
         applied += other.applied
+        appliedPlans += other.appliedPlans
         rejected.append(contentsOf: other.rejected)
         failed.append(contentsOf: other.failed)
         markFailures += other.markFailures

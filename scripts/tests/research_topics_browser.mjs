@@ -27,6 +27,19 @@ let lateScript = null; // a script path answered late, as on a slow connection
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   let path = decodeURIComponent(url.pathname);
+  if (path.startsWith('/plan/')) {
+    path = path.slice('/plan'.length);
+    const reply = (value) => {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(value));
+    };
+    if (path === '/data/library.json') return reply({ layoutVersion: 2, libraryId: 'test-plan', samples: [] });
+    if (path === '/api/research-plan') return reply(req.method === 'POST'
+      ? { markdown: '# Suggested <img src=x>' }
+      : { revision: 1, markdown: '# Original', canDraft: true });
+    if (path === '/api/ops') return reply({ status: 'accepted' });
+    if (path === '/api/ops/status') return reply({ operations: [] });
+  }
   // Exercise the deployed routes as well as an ordinary static server.
   if (path.startsWith('/pages/')) {
     path = path.slice('/pages'.length);
@@ -187,6 +200,25 @@ try {
     await until(async () => await run(`!!document.querySelector('#cl-h')`), 'News report');
     await active('News');
     await run(`localStorage.clear()`);
+
+    // A suggestion is inert Markdown. Only explicit confirmation creates one outbox item.
+    await open('?view=research', '/plan');
+    await run(`document.querySelector('.rs-plan-open').click()`);
+    await until(() => run(`document.querySelector('[data-editor]')?.value === '# Original'`), 'read plan');
+    await run(`document.querySelector('[data-ai]').open = true;
+      document.querySelector('[data-request]').value = 'Compare directions';
+      document.querySelector('[data-ask]').click()`);
+    await until(() => run(`!document.querySelector('[data-review]').hidden`), 'plan suggestion');
+    assert.equal(await run(`document.querySelector('[data-editor]').value`), '# Original');
+    assert.equal(await run(`document.querySelectorAll('.rs-plan img').length`), 0);
+    assert.equal(await run(`SpinLabMobileStore.listOutbox().then(items => items.length)`), 0);
+    await run(`document.querySelector('[data-use]').click(); document.querySelector('[data-save]').click()`);
+    await until(() => run(`document.querySelector('.rs-plan [role=status]').textContent.includes('Waiting for SpinLab')`), 'confirmed plan');
+    assert.deepEqual(await run(`SpinLabMobileStore.listOutbox().then(items => items.map(i =>
+      [i.kind, i.target_library_id, i.baseline.revision, i.payload.markdown, i.status]))`),
+      [['researchPlanSet', 'test-plan', '1', '# Suggested <img src=x>', 'accepted']]);
+    await run(`SpinLabMobileStore.listOutbox().then(([item]) => SpinLabMobileStore.removeOutboxRecord(item.operation_id))`);
+    await run(`document.querySelector('[data-close]').click()`);
 
     // A new device joins every measured panel automatically, without a pair picker.
     await open('?topic=' + A + '&update=upd_a1_first_ten', '/harmonics');

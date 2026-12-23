@@ -216,6 +216,12 @@
       });
       return { ok: false, conflict: true, status: 409 };
     }
+    if (record.kind === "researchPlanSet" && [400, 413, 422].includes(response.status)) {
+      await updateOutboxRecord(record.operation_id, {
+        status: "rejected", receipt: { message: "The site refused this edit. Check the text and site version." },
+      });
+      return { ok: false, status: "rejected" };
+    }
     if (!response.ok) {
       throw new Error(`Server answered ${response.status}`);
     }
@@ -265,7 +271,7 @@
   function needsPolling(item) {
     if (!item) return false;
     if (item.status === "accepted" || item.status === "held") return true;
-    if (item.status !== "applied" || item.published_at) return false;
+    if (item.kind === "researchPlanSet" || item.status !== "applied" || item.published_at) return false;
     const saved = Date.parse(item.receipt?.applied_at || "");
     return !Number.isNaN(saved) && Date.now() - saved < PAGE_WAIT_MS;
   }
@@ -273,7 +279,7 @@
   // Saved in SpinLab is not yet on the page: the page shows it once SpinLab has published at or after the
   // time it was saved (the published export_report.json's exportedAt), whoever published it.
   async function markPublished(items) {
-    const waiting = items.filter((item) => item.status === "applied" && !item.published_at && item.receipt?.applied_at);
+    const waiting = items.filter((item) => item.kind !== "researchPlanSet" && item.status === "applied" && !item.published_at && item.receipt?.applied_at);
     if (waiting.length === 0) return items;
     let exportedAt;
     try {
@@ -321,6 +327,7 @@
       case "held":
         return `Needs desktop confirmation${item.receipt?.message ? `: ${item.receipt.message}` : ""}`;
       case "applied":
+        if (item.kind === "researchPlanSet") return "Saved in SpinLab";
         return item.published_at
           ? `Saved in SpinLab and on this page${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}`
           : `Saved in SpinLab${item.receipt?.applied_at ? ` (${shortTime(item.receipt.applied_at)})` : ""}; page updating`;
@@ -388,6 +395,7 @@
   }
 
   async function personIsBusy() {
+    if (document.querySelector?.("dialog[open]")) return true;
     const el = document.activeElement;
     if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return true;
     if (Date.now() - lastInputAt < RECENT_INPUT_MS) return true;

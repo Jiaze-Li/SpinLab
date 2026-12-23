@@ -16,11 +16,14 @@ records the outcome in `_spinlab/phone_ops_log.json` and ACKs it with `POST /api
 | `newSample`, `addLayer`, `editGrowth` | `PhoneGrowthApplier` (or New Sample create) | Growth / Sample services |
 | `resultSet` | `PhoneResultApplier` | Sample Result service |
 | `noteSet` | `PhoneNoteApplier` | `LibraryNoteService.setNote` (Sample `notes` in `sample.json`) |
+| `researchPlanSet` | `ResearchPlanStore` | Append Markdown in `records/research-plan/` under the V2 Library lease |
 | `attachmentAdd` | `PhoneAttachmentApplier` | `SampleAttachmentService.add` (same as Desktop Add Photos) |
 
 Outcomes: `applied` (filed), `held` (visible on Desktop until confirmed, restored or discarded),
 `rejected` (can never be filed; reason sent back), `failed` (retried next pickup, nothing ACKed). An
 unknown `kind` is held, never skipped.
+
+A plan operation carries an empty target, `baseline.revision` as a decimal string (0 for the first edit) and `payload.markdown` as nonempty text up to 12 KiB UTF-8. The desktop rejects stale edits, replays identical deliveries and uses the shared journal. The browser reads the latest applied version for the target Library from `GET /api/research-plan?library=…`. D1 keeps this copy across retention and can compact older applied text. Pending and rejected operations follow the existing queue policy.
 
 ### Who collects on the Mac
 
@@ -33,7 +36,7 @@ only one of them writes at a time, because each must hold the Library's write le
   minute by the per-user launchd agent `com.spinlab.background-intake`. It looks at the queues without the lease,
   takes the lease (as `background`) only when something waits that it can apply, and gives it back before it
   publishes. An app opening during such a run waits for it (up to 15 seconds) instead of opening read-only. When
-  anything was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
+  any operation other than a plan edit was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
   Publish; a failed publish is retried after 10 minutes. Its last run is recorded in
   `background_intake.json` in the app's Application Support folder (`--background-intake status` prints it),
   failures also in `app_events.log`, and its output in `~/Library/Logs/SpinLab/background-intake.log`.
