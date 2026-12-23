@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T09:15:35.223Z",
+  "task": {
+    "id": "docs/compact-engineering-entry",
+    "branch": "docs/compact-engineering-entry",
+    "title": "docs/compact-engineering-entry",
+    "task": "Development branch: docs/compact-engineering-entry",
+    "started": "2026-12-23T17:15:21+08:00",
+    "status": "In progress",
+    "current": "docs: shorten engineering instructions and preserve delivery constraints",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "490d9d37d1b78c06f269b51a0bceb9bee084ce0e",
+        "branch": "docs/compact-engineering-entry",
+        "timestamp": "2026-12-23T17:15:21+08:00",
+        "message": "docs: shorten engineering instructions and preserve delivery constraints"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
