@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T12:29:45.896Z",
+  "updatedAt": "2026-12-23T12:32:53.516Z",
   "task": {
     "id": "claude/3w-result-provenance-8c14fd-tvisrh",
     "branch": "claude/3w-result-provenance-8c14fd-tvisrh",
@@ -19,7 +19,14 @@
         "message": "Say why a 1ω point is missing from the R_AHE–T plot"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 823,
+      "state": "open",
+      "title": "Say why a 1ω point is missing from the R_AHE–T plot",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/823",
+      "merged": false,
+      "updatedAt": "2026-12-23T12:32:37Z"
+    },
     "completed": null,
     "outcome": null
   }
