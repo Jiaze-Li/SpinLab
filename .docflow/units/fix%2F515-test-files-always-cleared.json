@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:25:08.190Z",
+  "updatedAt": "2026-12-23T02:53:09.369Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
     "title": "fix/515-test-files-always-cleared",
     "task": "Development branch: fix/515-test-files-always-cleared",
     "started": "2026-12-23T09:29:34+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into fix/515-test-files-always-cleared",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 778,
-      "state": "open",
+      "state": "closed",
       "title": "Delete every test's temporary files when its process ends",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/778",
-      "merged": false,
-      "updatedAt": "2026-12-23T02:24:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T02:52:55Z",
+      "closedAt": "2026-12-23T02:52:55Z",
+      "updatedAt": "2026-12-23T02:52:55Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T02:52:55Z",
+    "outcome": "Merged"
   }
 }
