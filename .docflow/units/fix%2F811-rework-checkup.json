@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:31:51.396Z",
+  "updatedAt": "2026-12-23T08:44:59.143Z",
   "task": {
     "id": "fix/811-rework-checkup",
     "branch": "fix/811-rework-checkup",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/811-rework-checkup",
     "started": "2026-12-23T16:30:49+08:00",
     "status": "In progress",
-    "current": "Use existing checkup timelines to highlight recurring changes after Ready (#811)",
+    "current": "Check merge parents in commit details even when the timeline omits them (#811)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T16:43:55+08:00",
+        "text": "Use existing checkup timelines to highlight recurring changes after Ready (#811)"
+      }
+    ],
     "commits": [
       {
         "sha": "958060e1c23c1005b614cf529bdc3fc4c3c30671",
         "branch": "fix/811-rework-checkup",
         "timestamp": "2026-12-23T16:30:49+08:00",
         "message": "Use existing checkup timelines to highlight recurring changes after Ready (#811)"
+      },
+      {
+        "sha": "dd1bf92f82a3e357969754a3bab9ae989a4fccc7",
+        "branch": "fix/811-rework-checkup",
+        "timestamp": "2026-12-23T16:43:55+08:00",
+        "message": "Check merge parents in commit details even when the timeline omits them (#811)"
       }
     ],
     "pr": {
