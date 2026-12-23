@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:25:57.218Z",
+  "updatedAt": "2026-12-23T17:30:57.236Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/owed-vm-flows",
     "started": "2026-12-24T01:07:44+08:00",
     "status": "In progress",
-    "current": "Give the Publish acceptance flow a local site and make typing check itself",
+    "current": "Record what the dialog after saving a Sample with a damaged history says",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-24T01:25:32+08:00",
         "text": "Check what the Publish page really released, sent and revoked"
+      },
+      {
+        "at": "2026-12-24T01:30:37+08:00",
+        "text": "Give the Publish acceptance flow a local site and make typing check itself"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "claude/owed-vm-flows",
         "timestamp": "2026-12-24T01:25:32+08:00",
         "message": "Give the Publish acceptance flow a local site and make typing check itself"
+      },
+      {
+        "sha": "40f596f219c839ece69aa88644cbafc46894c551",
+        "branch": "claude/owed-vm-flows",
+        "timestamp": "2026-12-24T01:30:37+08:00",
+        "message": "Record what the dialog after saving a Sample with a damaged history says"
       }
     ],
     "pr": {
