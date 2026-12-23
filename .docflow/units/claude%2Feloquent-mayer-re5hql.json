@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:53:37.392Z",
+  "updatedAt": "2026-12-23T09:05:45.727Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
     "status": "Completed",
-    "current": "State each Workbench file's job in the file and drop the per-file list",
+    "current": "Keep the harmonics of one Sample and condition in one report row (#795)",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T08:21:18Z",
         "text": "Drop the rule that every new feature must be its own SwiftPM module"
+      },
+      {
+        "at": "2026-12-23T09:05:25Z",
+        "text": "State each Workbench file's job in the file and drop the per-file list"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/eloquent-mayer-re5hql",
         "timestamp": "2026-12-23T08:21:18Z",
         "message": "State each Workbench file's job in the file and drop the per-file list"
+      },
+      {
+        "sha": "b2aa6126def00683f12aa0b450bb0695040336fb",
+        "branch": "claude/eloquent-mayer-re5hql",
+        "timestamp": "2026-12-23T09:05:25Z",
+        "message": "Keep the harmonics of one Sample and condition in one report row (#795)"
       }
     ],
     "pr": {
