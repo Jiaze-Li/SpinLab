@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T14:49:39.963Z",
+  "updatedAt": "2026-12-23T14:49:43.105Z",
   "task": {
     "id": "claude/install-swaps-signed-app",
     "branch": "claude/install-swaps-signed-app",
@@ -19,7 +19,14 @@
         "message": "Install SpinLab by swapping in a finished, signed app"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 833,
+      "state": "open",
+      "title": "Install SpinLab by swapping in a finished, signed app",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/833",
+      "merged": false,
+      "updatedAt": "2026-12-23T14:49:24Z"
+    },
     "completed": null,
     "outcome": null
   }
