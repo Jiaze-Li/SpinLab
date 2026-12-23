@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T07:45:52.156Z",
+  "updatedAt": "2026-12-23T07:52:12.625Z",
   "task": {
     "id": "claude/confident-mendel-n7tp70",
     "branch": "claude/confident-mendel-n7tp70",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/confident-mendel-n7tp70",
     "started": "2026-12-23T07:24:23Z",
     "status": "Completed",
-    "current": "Accept a missing review only when no result can be read",
+    "current": "Give sample and Registry tests fixed rules and check for global rule readers",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T07:28:44Z",
         "text": "Run the full suites once, after the review passed, and keep the order in one place (#801)"
+      },
+      {
+        "at": "2026-12-23T07:51:34Z",
+        "text": "Accept a missing review only when no result can be read"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/confident-mendel-n7tp70",
         "timestamp": "2026-12-23T07:28:44Z",
         "message": "Accept a missing review only when no result can be read"
+      },
+      {
+        "sha": "f222b48f584fb523940983103d1ce4e075065a73",
+        "branch": "claude/confident-mendel-n7tp70",
+        "timestamp": "2026-12-23T07:51:34Z",
+        "message": "Give sample and Registry tests fixed rules and check for global rule readers"
       }
     ],
     "pr": {
