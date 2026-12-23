@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:19:27.960Z",
+  "updatedAt": "2026-12-23T04:09:30.412Z",
   "task": {
     "id": "fix/page-check-folded-figures",
     "branch": "fix/page-check-folded-figures",
     "title": "fix/page-check-folded-figures",
     "task": "Development branch: fix/page-check-folded-figures",
     "started": "2026-12-23T11:13:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into fix/page-check-folded-figures",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 790,
-      "state": "open",
+      "state": "closed",
       "title": "Load folded figures before judging whether a research page is readable",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/790",
-      "merged": false,
-      "updatedAt": "2026-12-23T03:19:15Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T04:09:14Z",
+      "closedAt": "2026-12-23T04:09:14Z",
+      "updatedAt": "2026-12-23T04:09:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T04:09:14Z",
+    "outcome": "Merged"
   }
 }
