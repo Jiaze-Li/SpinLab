@@ -19,7 +19,14 @@
         "message": "Remove the roadmap guard and keep the roadmap to three current tasks"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 798,
+      "state": "open",
+      "title": "Remove the roadmap check and keep the roadmap to three current tasks",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/798",
+      "merged": false,
+      "updatedAt": "2026-12-23T04:23:29Z"
+    },
     "completed": null,
     "outcome": null
   }
