@@ -12,9 +12,11 @@ Covers:
 """
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -134,6 +136,61 @@ class CandidateTests(unittest.TestCase):
             child.assert_not_called()
 
 
+class HeavyTaskTests(unittest.TestCase):
+    def test_nested_task_uses_one_lock_and_restores_environment_after_error(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ):
+            lock = Path(td) / "slot"
+            os.environ.update(SPINLAB_TEST_LOCK_FILE=str(lock), SPINLAB_GAME_MODE_CMD="echo off",
+                              SPINLAB_SKIP_MACHINE_GUARD="0")
+            os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            with mock.patch.object(mod, "acquire_lock", wraps=mod.acquire_lock) as acquire:
+                with self.assertRaisesRegex(ValueError, "fixture"):
+                    with mod.machine_slot("research-e2e"), mod.machine_slot("browser-pytest"):
+                        self.assertEqual(os.environ["SPINLAB_MACHINE_GUARDED"], "1")
+                        self.assertEqual(json.loads(lock.read_text())["task"], "research-e2e")
+                        raise ValueError("fixture")
+                self.assertEqual(acquire.call_count, 1)
+            self.assertNotIn("SPINLAB_MACHINE_GUARDED", os.environ)
+            with lock.open() as released:
+                fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_only_selected_browser_files_take_the_build_lock(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tests = root / "scripts/tests"
+            tests.mkdir(parents=True)
+            for name in ("test_machine_guard.py", "test_files.py", "tests/conftest.py"):
+                shutil.copy(SCRIPT.parent / name, root / "scripts" / name)
+            (tests / "test_fast.py").write_text("def test_fast(): pass")
+            (tests / "test_research_topics_page.py").write_text(
+                "import os\ndef test_browser(): assert os.environ['SPINLAB_MACHINE_GUARDED'] == '1'")
+            lock = root / "build.lock"
+            env = dict(os.environ, SPINLAB_TEST_LOCK_FILE=str(lock), SPINLAB_GAME_MODE_CMD="echo off",
+                       SPINLAB_SKIP_MACHINE_GUARD="0", SPINLAB_LOCK_POLL_SEC="0.05")
+            env.pop("SPINLAB_MACHINE_GUARDED", None)
+            command = [sys.executable, "-m", "pytest", "-q", "-s", "scripts/tests"]
+            with lock.open("w") as holder:
+                fcntl.flock(holder, fcntl.LOCK_EX)
+                for flags in (["-k", "fast"], ["--collect-only"]):
+                    out = subprocess.check_output(command + flags, cwd=root, env=env, text=True, timeout=15)
+                    self.assertNotIn("[machine-guard]", out)
+                with subprocess.Popen(command, cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT) as process:
+                    try:
+                        import select
+                        self.assertTrue(select.select([process.stdout], [], [], 15)[0])
+                        first = process.stdout.readline()
+                        self.assertIn("waiting for another heavy task", first)
+                        fcntl.flock(holder, fcntl.LOCK_UN)
+                        out = process.communicate(timeout=15)[0]
+                        self.assertEqual(process.returncode, 0, out)
+                        self.assertEqual(out.count("[machine-guard] start:"), 1, out)
+                        self.assertIn("task=browser-pytest", out)
+                    finally:
+                        if process.poll() is None:
+                            process.kill()
+
+
 class NiceWrapperTests(unittest.TestCase):
     def test_default_wraps_with_nice(self):
         self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 10), ["nice", "-n", "10", "echo", "hi"])
@@ -235,7 +292,7 @@ class LockCoordinationTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertIn("ran-stale-ok", res.stdout)
-            self.assertNotIn("waiting for another full test run", res.stdout)
+            self.assertNotIn("waiting for another heavy task", res.stdout)
 
     def test_second_run_waits_for_first_and_prints_holder(self):
         with tempfile.TemporaryDirectory() as td:
@@ -277,7 +334,7 @@ class LockCoordinationTests(unittest.TestCase):
             out2, err2 = p2.communicate(timeout=15)
             self.assertEqual(p1.returncode, 0, out1 + err1)
             self.assertEqual(p2.returncode, 0, out2 + err2)
-            self.assertIn("waiting for another full test run", out2)
+            self.assertIn("waiting for another heavy task", out2)
             self.assertIn(f"pid={p1.pid}", out2)
             lines = events.read_text(encoding="utf-8").splitlines()
             self.assertEqual(lines, ["1:start", "1:end", "2:start"])
