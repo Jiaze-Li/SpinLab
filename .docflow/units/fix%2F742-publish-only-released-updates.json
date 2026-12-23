@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T17:50:12.049Z",
+  "updatedAt": "2026-12-23T00:43:39.518Z",
   "task": {
     "id": "fix/742-publish-only-released-updates",
     "branch": "fix/742-publish-only-released-updates",
     "title": "fix/742-publish-only-released-updates",
     "task": "Development branch: fix/742-publish-only-released-updates",
     "started": "2026-12-23T00:15:18+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Refuse to release a topic that cannot be read, also in a sheet that is already open",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 769,
-      "state": "open",
+      "state": "closed",
       "title": "Publish only released research updates, and show what a release makes public",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/769",
-      "merged": false,
-      "updatedAt": "2026-12-22T17:49:54Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T00:43:21Z",
+      "closedAt": "2026-12-23T00:43:21Z",
+      "updatedAt": "2026-12-23T00:43:21Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T00:43:21Z",
+    "outcome": "Merged"
   }
 }
