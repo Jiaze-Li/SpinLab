@@ -11,6 +11,7 @@ enum WorkbenchRoute: Equatable {
     case workflow(id: String)
 }
 
+/// Coordinates Workbench routing, search and selection, and holds the workspace store of every workflow.
 @MainActor
 @Observable
 final class WorkbenchFeatureStore {

@@ -1,6 +1,7 @@
 import SwiftUI
 import SpinLabDomain
 
+/// One workflow's status and file count for a Sample. A cell with data opens that workflow with the Sample analysed.
 struct WorkbenchMeasurementsWorkflowCell: View {
     let summary: WorkflowWorkSummary
     @AppContext private var appState: any WorkbenchAppContext

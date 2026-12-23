@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabDomain
 
+/// Owns the loading state of the Sample Work Tracker and the 3ω batch overview.
 @MainActor
 @Observable
 final class WorkbenchSampleWorkTrackerRuntime {

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Each workflow's Plot Modes and Controls adapter; exhaustive, see specs/06_WORKBENCH_CONTROLS_UI.md.
 extension WorkbenchWorkflowKind {
     /// Plot modes this workflow can render. Exhaustive: a new workflow must declare at
     /// least one valid mode or it does not compile (AC7).

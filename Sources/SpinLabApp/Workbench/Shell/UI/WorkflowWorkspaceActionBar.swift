@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The shared action row: Search, Analyze, Load Pack, select all / clear selected, and the running indicator.
 struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarTrailing: View>: View {
     @AppContext private var appState: any WorkbenchAppContext
 

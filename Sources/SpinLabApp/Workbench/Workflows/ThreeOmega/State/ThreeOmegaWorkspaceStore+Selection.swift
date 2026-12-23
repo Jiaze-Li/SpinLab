@@ -1,8 +1,8 @@
 import Foundation
 
+/// Clears the 3ω plots, results and RT search.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     // MARK: - Clear
 
     func clearPlot() {

@@ -1,3 +1,4 @@
+// 3ω scaling points, fit ranges and segments.
 import Foundation
 
 struct ThreeOmegaScalingPoint: Codable, Hashable, Sendable {

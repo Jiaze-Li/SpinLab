@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabDomain
 
+/// 3ω series order, legend and point-label edits, and the metrics and run trace of the active chart.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     // MARK: - Series order management
 
     func updateSeriesOrder(_ order: [String]) {

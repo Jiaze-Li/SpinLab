@@ -90,6 +90,7 @@ private struct WorkbenchVaultRow<Store: WorkbenchWorkspaceProviding>: View {
     }
 }
 
+/// The Load Pack button and its popover: open, rename or delete a saved analysis of this workflow.
 struct WorkbenchLoadPackPopover<Store: WorkbenchWorkspaceProviding>: View {
     @AppContext private var appState: any WorkbenchAppContext
 

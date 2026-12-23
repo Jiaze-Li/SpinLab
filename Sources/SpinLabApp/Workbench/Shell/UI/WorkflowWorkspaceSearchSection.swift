@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The search section of the left column: search field, Clear, the workflow's `searchExtra`, and the action row.
 struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, SearchExtra: View, ActionBarTrailing: View>: View {
     @AppContext private var appState: any WorkbenchAppContext
 

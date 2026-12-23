@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The shared result area: result header, save bar, workflow-specific controls, figure pager and plot canvas.
 struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
     @AppContext private var appState: any WorkbenchAppContext
 

@@ -8,7 +8,7 @@ The model is Workflow → Workflow Assembly → Main Board → Modules. Region-l
 
 | File | Covers |
 |---|---|
-| [SHELL_BLOCKS.md](SHELL_BLOCKS.md) | Model, Main Board readiness and layout, workflow dispatch, code map of every Shell/Workflow Swift file |
+| [SHELL_BLOCKS.md](SHELL_BLOCKS.md) | Model, Main Board readiness and layout, workflow dispatch, where each block of code starts |
 | [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) | Assembly contract fields, input adapter, secondary input slots |
 | [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md) | The single guide for adding or extending a workflow: steps, registration surfaces, Main Board invariants |
 | [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) | Module ownership, analysis lifecycle, fit modules, persistence and sidecar state, capability lookup |

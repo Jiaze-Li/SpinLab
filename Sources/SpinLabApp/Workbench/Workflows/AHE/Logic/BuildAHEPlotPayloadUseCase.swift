@@ -7,6 +7,7 @@ struct AHEPlotPayloads: Sendable {
     let warnings: [String]
 }
 
+/// Builds the AHE plot payloads, for display and for the saved manifest.
 struct BuildAHEPlotPayloadUseCase {
 
     /// `ingestion.series.x` is always canonical Tesla (see `IngestAHESelectionsUseCase`) — this

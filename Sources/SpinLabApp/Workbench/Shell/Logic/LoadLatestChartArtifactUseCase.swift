@@ -7,6 +7,7 @@ struct LoadedChartArtifact: Sendable {
     var manifestPath: String
 }
 
+/// Loads the newest chart saved for a Sample.
 struct LoadLatestChartArtifactUseCase {
     let pathResolver: LibraryPathResolver
 

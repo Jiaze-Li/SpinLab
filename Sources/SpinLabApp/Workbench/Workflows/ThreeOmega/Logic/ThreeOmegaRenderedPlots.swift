@@ -1,5 +1,6 @@
 import Foundation
 
+/// The rendered 3ω plots: images, PDFs, layouts and pipeline warnings.
 struct ThreeOmegaRenderedPlots: Sendable {
     var rahe:                 Data?
     var r1omega:              Data?

@@ -41,10 +41,10 @@ struct ThreeOmegaTargetOption: Hashable, Sendable {
     let title: String
 }
 
+/// The 3ω workspace: its state, analysis lifecycle and caches.
 @MainActor
 @Observable
 final class ThreeOmegaWorkspaceStore {
-
     let workflowID: String
     let relatedRTWorkflowID: String?
     @ObservationIgnored let env: WorkbenchEnvironment

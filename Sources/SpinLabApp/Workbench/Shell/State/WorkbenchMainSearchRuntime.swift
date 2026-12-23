@@ -2,6 +2,7 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
+/// Owns the main search of each workflow: query text, results, messages and running state.
 @MainActor
 @Observable
 final class WorkbenchMainSearchRuntime {

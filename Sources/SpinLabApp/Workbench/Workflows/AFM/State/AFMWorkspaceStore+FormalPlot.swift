@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabCore
 
+/// Saves, replaces and reopens the AFM formal Plot, and drafts the automatic-plot preset.
 extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
 
     var formalPlotSubjectDescription: String {

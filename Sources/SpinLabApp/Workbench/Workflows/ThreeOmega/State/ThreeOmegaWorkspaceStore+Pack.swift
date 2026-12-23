@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabDomain
 
+/// Builds and restores the 3ω pack.
 @MainActor
 extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = ThreeOmegaPackConfig

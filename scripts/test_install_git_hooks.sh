@@ -18,16 +18,13 @@ git init -q -b main
 git config user.name "SpinLab hook test"
 git config user.email "hook-test@example.invalid"
 git config commit.gpgsign false
-mkdir -p scripts Sources/SpinLabApp/Workbench/Shell Sources/SpinLabApp/Workbench/Workflows docs/architecture/workbench
-cp "$SOURCE_ROOT/scripts/install_git_hooks.sh" "$SOURCE_ROOT/scripts/verify_architecture_code_coverage.sh" scripts/
+mkdir -p scripts Sources/SpinLabApp/Workbench/Shell Sources/SpinLabApp/Workbench/Workflows
+cp "$SOURCE_ROOT/scripts/install_git_hooks.sh" scripts/
 src=Sources/SpinLabApp/Workbench/Shell
-map=docs/architecture/workbench/SHELL_BLOCKS.md
 printf 'let existing = 1\n' > "$src/Existing.swift"
-printf '# Workbench\n\n## Code Map\n- %s/Existing.swift — fixture\n' "$src" | sed 's|- Sources/|- \`Sources/|; s|.swift —|.swift\` —|' > "$map"
 wf=Sources/SpinLabApp/Workbench/Workflows/Existing
 mkdir -p "$wf"
 printf 'let workflow = 1\n' > "$wf/ExistingWorkflow.swift"
-printf -- '- \x60%s/ExistingWorkflow.swift\x60 — fixture\n' "$wf" >> "$map"
 git add .
 git commit -qm fixture
 hook="$(git rev-parse --git-path hooks/pre-commit)"
@@ -80,26 +77,21 @@ cp "$hook" "$ROOT/upgraded-hook"
 bash "$installer"
 cmp "$ROOT/upgraded-hook" "$hook"
 
-# A linked worktree uses the same installed hook. An unstaged documentation
-# edit cannot make a staged Swift addition pass. Once both are staged, it passes.
+# A linked worktree uses the same installed hook. Without an architecture check in the
+# checkout, structural and ordinary Swift changes pass and leave nothing behind.
 git worktree add -qb feature "$WORKTREE"
 cd "$WORKTREE"
 bash scripts/install_git_hooks.sh --check
 printf 'let added = 2\n' > "$src/Added.swift"
 git add "$src/Added.swift"
-printf -- '- \x60%s/Added.swift\x60 — fixture\n' "$src" >> "$map"
-expect_failure git commit -qm 'missing staged Code Map'
-test ! -e tmp
-test -z "$(find "$TMPDIR" -mindepth 1 -print -quit)"
-git add "$map"
-git commit -qm 'staged Swift and Code Map'
-test ! -e tmp
-test -z "$(find "$TMPDIR" -mindepth 1 -print -quit)"
-# A normal modification of an existing file is not a structural change.
-printf 'let added = 3\n' > "$src/Added.swift"
-git add "$src/Added.swift"
+git commit -qm 'new Swift file'
+git mv "$src/Added.swift" "$src/Renamed.swift"
+git commit -qm 'renamed Swift file'
+printf 'let added = 3\n' > "$src/Renamed.swift"
+git add "$src/Renamed.swift"
 git commit -qm 'ordinary source modification'
 test ! -e tmp
+test -z "$(find "$TMPDIR" -mindepth 1 -print -quit)"
 
 # The architecture check runs on the staged snapshot, also for a plain modification
 # that adds a dependency pointing upwards.
@@ -119,6 +111,8 @@ git add scripts "$src/Existing.swift" "$wf/ExistingWorkflow.swift"
 git commit -qm 'architecture rules'
 printf 'struct Existing { let flow: ExistingWorkflow? }\n' > "$src/Existing.swift"
 git add "$src/Existing.swift"
+# An unstaged fix in the working tree cannot make the staged violation pass.
+printf 'struct Existing {}\n' > "$src/Existing.swift"
 expect_failure git commit -qm 'upward dependency'
 test -z "$(find "$TMPDIR" -mindepth 1 -print -quit)"
 git restore --staged --worktree "$src/Existing.swift"

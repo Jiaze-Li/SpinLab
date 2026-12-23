@@ -1,3 +1,4 @@
+// 3ω file kinds, V3 method and ingestion results.
 import Foundation
 import SpinLabDomain
 
