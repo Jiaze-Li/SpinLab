@@ -213,6 +213,8 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
           const pw = !!document.querySelector('input[type="password"]');
           const text = root ? root.innerText || '' : (document.body ? document.body.innerText || '' : '');
           const imgs = [...document.querySelectorAll('#topics-root img')].map((img) => {
+            // A lazy image inside a closed section would wait for a reader to open it (#789).
+            img.loading = 'eager';
             const raw = img.getAttribute('src') || '';
             let resolvedPath = '';
             try { resolvedPath = new URL(raw, location.href).pathname; } catch { resolvedPath = raw; }
