@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// Creating and syncing samples read the process-wide rules: without the gate, another suite's rules can be loaded
-/// while a sample is created here, and the Registry row then counts as the same sample and is not added.
-@Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)", .rulesGlobalState)
+/// Creating and syncing samples use fixed rules here, so the rules another suite loads cannot change the result.
+@Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)")
 struct UnifiedSampleCreationTests {
     // MARK: helpers
 
@@ -26,10 +25,10 @@ struct UnifiedSampleCreationTests {
         return out
     }
 
-    private func registrySample(cue: String, batchId: String = "B1", note: String = "") -> LibrarySample {
+    private func registrySample(cue: String, batchId: String = "B1", orientation: String = "001", note: String = "") -> LibrarySample {
         LibrarySample(
-            id: cue, displayName: "\(batchId) - STO(001)", batchId: batchId,
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO", "001"], substrateTags: ["STO"],
+            id: cue, displayName: "\(batchId) - STO(\(orientation))", batchId: batchId,
+            substrateRaw: "STO(\(orientation))", substrateDisplay: "STO(\(orientation))", substrateTokens: ["STO", orientation], substrateTags: ["STO"],
             metadata: note.isEmpty ? [:] : ["Note": note], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
             sourceSheetName: "Sheet1", sourceRowNumber: 2, updatedAt: Date(),
             legacySampleKey: cue, origin: "registry"
@@ -49,7 +48,7 @@ struct UnifiedSampleCreationTests {
     }
 
     private func syncService(_ store: LibraryStore) -> LibrarySyncService {
-        LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
     }
 
     private func legacyDrawer(_ store: LibraryStore, root: URL, id: String, batchId: String = "OLD") throws {
@@ -96,7 +95,7 @@ struct UnifiedSampleCreationTests {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore(); store.ensureRoot(at: root)
         let settings = LibrarySettings.default
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
 
         // desktop
         guard case let .success(desktop, _, _) = service.createSample(
@@ -110,8 +109,8 @@ struct UnifiedSampleCreationTests {
         else { Issue.record("phone"); return }
         #expect(phone.id == phoneAgain.id)
         #expect(again.samples.filter { $0.id == phone.id }.count == 1)
-        // XLSX
-        let preview = registryPreview(samples: [registrySample(cue: "B1||STO|001")])
+        // XLSX: another substrate, because a row with the hand-made sample's substrate is that same sample
+        let preview = registryPreview(samples: [registrySample(cue: "B1||STO|110", orientation: "110")])
         _ = try syncService(store).applyAll(preview: preview, rootURL: root, settings: settings)
         let index = try store.readOnlyCompleteIndex(rootURL: root)
         let registry = try #require(index.samples.first { $0.origin == "registry" })
@@ -121,7 +120,7 @@ struct UnifiedSampleCreationTests {
             #expect(s.id == s.sampleUID)
         }
         #expect(desktop.origin == "native" && phone.origin == "native")
-        #expect(registry.legacySampleKey == "B1||STO|001")
+        #expect(registry.legacySampleKey == "B1||STO|110")
         #expect(registry.sourceSheetName == "Sheet1" && registry.sourceRowNumber == 2)
         #expect(Set(index.samples.map(\.id)).count == 3)
     }
@@ -140,7 +139,7 @@ struct UnifiedSampleCreationTests {
         let first = try #require(try store.readOnlyCompleteIndex(rootURL: root).samples.first)
 
         let second = registryPreview(samples: [registrySample(cue: cue, note: "edited")])
-        let diff = LibraryDiffEngine().diff(current: try store.readOnlyCompleteIndex(rootURL: root), updated: second.index)
+        let diff = LibraryDiffEngine(ruleProvider: FixedRules.bundled).diff(current: try store.readOnlyCompleteIndex(rootURL: root), updated: second.index)
         #expect(diff.newSamples.isEmpty, "the row must be recognised through its legacy key")
         _ = try svc.applyAll(preview: second, rootURL: root, settings: settings)
 
@@ -162,7 +161,7 @@ struct UnifiedSampleCreationTests {
     func registryCreatorIsIdempotentOnStaleBaseline() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore(); store.ensureRoot(at: root)
-        let creator = RegistrySampleCreator(libraryStore: store, settings: LibrarySettings.default)
+        let creator = RegistrySampleCreator(libraryStore: store, settings: LibrarySettings.default, service: NativeSampleCreationService(ruleProvider: FixedRules.bundled))
         let sample = registrySample(cue: "B1||STO|001")
         let preview = registryPreview(samples: [sample])
         let batch = try #require(preview.index.batches.first)
@@ -173,20 +172,20 @@ struct UnifiedSampleCreationTests {
         #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.count == 1)
     }
 
-    @Test("A hand-made sample with the same batch and substrate coexists with the XLSX one and is never touched")
+    @Test("A hand-made sample coexists with an XLSX row of another substrate in the same batch and is never touched")
     func nativeAndRegistryCoexist() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore(); store.ensureRoot(at: root)
         let settings = LibrarySettings.default
-        let cue = "B1||STO|001"
-        guard case let .success(native, _, _) = NativeSampleCreationService().createSample(
+        let cue = "B1||STO|110"
+        guard case let .success(native, _, _) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: "B1", substrateDescription: "STO(001)"),
             rootURL: root, libraryStore: store, settings: settings) else { Issue.record("native"); return }
         let nativeBytes = try Data(contentsOf: store.sampleDirectoryURL(root, batchID: "B1", sampleKey: native.id).appending(path: "sample.json"))
 
         let svc = syncService(store)
         for note in ["", "v2"] {
-            _ = try svc.applyAll(preview: registryPreview(samples: [registrySample(cue: cue, note: note)]), rootURL: root, settings: settings)
+            _ = try svc.applyAll(preview: registryPreview(samples: [registrySample(cue: cue, orientation: "110", note: note)]), rootURL: root, settings: settings)
         }
         let index = try store.readOnlyCompleteIndex(rootURL: root)
         #expect(index.samples.count == 2)

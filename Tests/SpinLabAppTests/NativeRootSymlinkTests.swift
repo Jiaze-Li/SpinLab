@@ -22,7 +22,7 @@ struct NativeRootSymlinkTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: link)
-        let outcome = NativeSampleCreationService().createSample(
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: "SYM1", substrateDescription: "STO(001)"),
             rootURL: link, libraryStore: store, settings: .default
         )

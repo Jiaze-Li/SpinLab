@@ -39,7 +39,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft = CreateNativeSampleDraft(
@@ -102,7 +102,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft1 = CreateNativeSampleDraft(
@@ -142,7 +142,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft1 = CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO(001)", displayName: "Same")
@@ -182,7 +182,7 @@ struct NativeSampleCreationTests {
         defer { cleanup(root) }
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
 
         let draft = CreateNativeSampleDraft(batchId: "PN110", displayName: "Before")
         guard case let .success(created, _, _) = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: .default) else {
@@ -211,7 +211,7 @@ struct NativeSampleCreationTests {
         defer { cleanup(root) }
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
 
         for bad in ["", "../escape", "smp_../x", "PN110_S1", "smp_"] {
             var draft = CreateNativeSampleDraft(batchId: "PN110")
@@ -231,7 +231,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft1 = CreateNativeSampleDraft(
@@ -269,7 +269,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft = CreateNativeSampleDraft(
@@ -293,7 +293,7 @@ struct NativeSampleCreationTests {
     @Test("Fail-closed on missing library root")
     func failClosedOnMissingRoot() {
         let store = LibraryStore()
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft = CreateNativeSampleDraft(batchId: "B1")
@@ -318,7 +318,7 @@ struct NativeSampleCreationTests {
         let indexFile = store.indexFileURL(root)
         try "CORRUPT NOT JSON".write(to: indexFile, atomically: true, encoding: .utf8)
 
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
         let draft = CreateNativeSampleDraft(batchId: "B1")
         let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
@@ -342,7 +342,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Create a native sample
@@ -394,7 +394,7 @@ struct NativeSampleCreationTests {
 
         // 3. Compute diff between on-disk library and Registry preview
         let currentOnDisk = try store.syncIndexFromFilesystem(rootURL: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let diff = diffEngine.diff(current: currentOnDisk, updated: previewIndex)
 
         // Native sample MUST NOT be in removedSamples!
@@ -442,7 +442,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft = CreateNativeSampleDraft(
@@ -539,7 +539,7 @@ struct NativeSampleCreationTests {
         try "DATA 1 2 3".write(to: dummyDataURL, atomically: true, encoding: .utf8)
 
         // 2. Now create a native sample in the same library
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
         let nativeDraft = CreateNativeSampleDraft(
             batchId: "NEW_BATCH",
@@ -574,7 +574,7 @@ struct NativeSampleCreationTests {
         let faultingFM = TestFaultingFileManager()
         let store = LibraryStore(fileManager: faultingFM)
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft = CreateNativeSampleDraft(
@@ -623,7 +623,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Create initial sample in batch "PN110"
@@ -687,7 +687,7 @@ struct NativeSampleCreationTests {
         try store.createDrawer(for: legacySample, batch: legacyBatch, rootURL: root)
         _ = try store.syncIndexFromFilesystem(rootURL: root)
 
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let legacyDir = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "PIECE_A")
@@ -714,7 +714,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         store.ensureRoot(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Existing Registry sample in PN104
@@ -772,7 +772,7 @@ struct NativeSampleCreationTests {
         let preview = LibraryPreview(index: previewIndex, warnings: [])
 
         // 4. Run DiffEngine: batch change MUST preserve native sample key in batchChange
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let diff = diffEngine.diff(current: indexAfterNative, updated: previewIndex)
         let batchChange = diff.changedBatches.first { $0.batch.id == "PN104" }
         #expect(batchChange != nil)
@@ -802,7 +802,7 @@ struct NativeSampleCreationTests {
         let faultingFM = TestFaultingFileManager()
         let store = LibraryStore(fileManager: faultingFM)
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Manually establish a legacy layout batch at <root>/batches/B1 (NOT <root>/batches/B/B1)
@@ -903,7 +903,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Establish an existing legacy batch at <root>/batches/LEGACY_01
@@ -1024,7 +1024,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create initial batch PN100 with S1
@@ -1087,7 +1087,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         guard case .success = service.createSample(
@@ -1128,7 +1128,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create initial batch PN100 with S1
@@ -1183,7 +1183,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let indexFile = store.indexFileURL(root)
@@ -1242,7 +1242,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Normal creation
@@ -1273,7 +1273,7 @@ struct NativeSampleCreationTests {
         let otherSample = LibrarySample(id: "PN999_A", displayName: "A", batchId: "PN999", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet", sourceRowNumber: 1, updatedAt: Date())
         let previewIndex = LibraryIndex(createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil, batches: [otherBatch], samples: [otherSample])
 
-        let diff = LibraryDiffEngine().diff(current: reloadedIndex, updated: previewIndex)
+        let diff = LibraryDiffEngine(ruleProvider: FixedRules.bundled).diff(current: reloadedIndex, updated: previewIndex)
         #expect(!diff.removedBatches.contains(where: { $0.id == "PN500" }))
         #expect(!diff.removedSamples.contains(where: { $0.id == sample.id }))
     }
@@ -1287,7 +1287,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Create a legitimate batch "PN110-A" with sample "S1"
@@ -1349,7 +1349,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create an existing batch on disk whose ID is "PN110-A"
@@ -1398,7 +1398,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let draft1 = CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO")
@@ -1429,7 +1429,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create batch PN110 directory on disk
@@ -1478,7 +1478,7 @@ struct NativeSampleCreationTests {
         let faultingFM = TestFaultingFileManager()
         let store = LibraryStore(fileManager: faultingFM)
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Pre-create index so it exists
@@ -1543,7 +1543,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: libraryRoot)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let dangerousDrafts: [(name: String, draft: CreateNativeSampleDraft)] = [
@@ -1604,7 +1604,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: libraryRoot)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Case A: Legacy layout symlink directly in batches directory (<root>/batches/SYMLINK_LEGACY)
@@ -1688,7 +1688,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Manually set up duplicate batch "DUP1" in BOTH Legacy and Preferred layouts.
@@ -1777,7 +1777,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Set up single legacy batch LEG1
@@ -1830,7 +1830,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Create native sample S1 in batch NATIVE_BATCH
@@ -1885,7 +1885,7 @@ struct NativeSampleCreationTests {
             samples: [regSample]
         )
         let preview = LibraryPreview(index: previewIndex, warnings: [])
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
 
         // Apply Registry sync
@@ -1928,9 +1928,9 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
 
         // 1. Establish batch REG_B with sample S1 via Registry
@@ -2045,9 +2045,9 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
 
         // 1. Set up mixed batch "MIX1" with Registry sample REG1 and REG2
@@ -2170,9 +2170,9 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
 
         // 1. Set up mixed batch "MIX1" with Registry sample REG1 and empty REG2
@@ -2287,7 +2287,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
         let mutationService = LibraryMutationService()
 
@@ -2422,7 +2422,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let mutationService = LibraryMutationService()
         let settings = LibrarySettings.default
@@ -2551,7 +2551,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -2655,7 +2655,7 @@ struct NativeSampleCreationTests {
         let faultingFM = TestFaultingFileManager()
         let store = LibraryStore(fileManager: faultingFM)
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -2748,7 +2748,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -2986,7 +2986,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -3040,7 +3040,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -3085,7 +3085,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -3127,7 +3127,7 @@ struct NativeSampleCreationTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create initial native sample INH_S1 in BATCH_INH
