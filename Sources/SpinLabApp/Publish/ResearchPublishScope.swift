@@ -25,6 +25,15 @@ struct ResearchPublishScope: Codable, Equatable, Sendable {
     var isConfirmedByPerson: Bool { confirmedByPerson == true }
 
     func covers(topicID: String) -> Bool { allTopics || topicIDs.contains(topicID) }
+
+    var target: ResearchSyncTarget { ResearchSyncTarget(remote: remote, branch: branch, site: site) }
+}
+
+/// Where a topic was sent and checked. A verification holds for this target only, not for one authorized later (#742).
+struct ResearchSyncTarget: Codable, Equatable, Sendable {
+    var remote: String
+    var branch: String
+    var site: String
 }
 
 /// A waiting request created by `topics publish-scope set`. Nothing is sent until a person confirms it

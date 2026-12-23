@@ -127,6 +127,7 @@ enum ResearchTopicSyncCoordinator {
         }
 
         let topicUpdateIDs = shown?.topic.updateIDs ?? [updateID]
+        let currentTarget = try scopeStore.load()?.target
 
         return try syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: updateID) { record in
             record.latestUpdateID = updateID
@@ -151,7 +152,8 @@ enum ResearchTopicSyncCoordinator {
             }
             if saveResult.state == "alreadyStored",
                record.syncState == .onlineDataMatches || record.syncState == .pageReadable,
-               record.syncedUpdateID == updateID {
+               record.syncedUpdateID == updateID,
+               record.target != nil, record.target == currentTarget {
                 record.pendingUpdateID = nil
                 record.holdReason = nil
                 record.lastError = nil
@@ -184,6 +186,8 @@ enum ResearchTopicSyncCoordinator {
         let libraryID = (try? LibraryIdentityService.readLibraryId(rootURL: service.rootURL)) ?? ""
         let expectedUpdateID = shown.topic.updateIDs.last ?? ""
         let stamp = ISO8601DateFormatter().string(from: now())
+        // Read before the check below; `publish` refuses when the authorization points elsewhere by then.
+        let target = (try? scopeStore.load())?.target
 
         if let issue = authorizationIssue(
             topicID: topicID,
@@ -231,8 +235,8 @@ enum ResearchTopicSyncCoordinator {
             guard !verifyOnly.isEmpty, expectedUpdateID == verifyOnly, existing.latestUpdateID == verifyOnly,
                   existing.libraryID == libraryID,
                   [.pushed, .onlineDataMatches, .pageReadable].contains(existing.syncState),
-                  let site = try scopeStore.load()?.site,
-                  existing.updateLink == site.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/topics.html?topic=\(topicID)&update=\(verifyOnly)" else {
+                  let target, existing.target == nil || existing.target == target,
+                  existing.updateLink == target.site.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/topics.html?topic=\(topicID)&update=\(verifyOnly)" else {
                 return .init(state: "refused", topicID: topicID, reason: "Only the latest pushed update at the authorized site can be verified.")
             }
         }
@@ -261,7 +265,7 @@ enum ResearchTopicSyncCoordinator {
             )
         }
 
-        var result = try publisher.publish(topicID: topicID, expectedUpdateIDs: shown.topic.updateIDs, verifyOnly: verifyOnly)
+        var result = try publisher.publish(topicID: topicID, expectedUpdateIDs: shown.topic.updateIDs, expectedTarget: target, verifyOnly: verifyOnly)
         if verifyOnly != nil && !["pushed", "pageVerified"].contains(result.state) { return result }
         result.updateID = result.updateID ?? (expectedUpdateID.isEmpty ? nil : expectedUpdateID)
         result.syncState = result.syncState ?? ResearchTopicPublisher.syncState(for: result.state)
@@ -272,6 +276,7 @@ enum ResearchTopicSyncCoordinator {
             if verifyOnly != nil && record != existing { return }
             recorded = true
             record.lastAttemptAt = stamp
+            if let target { record.setTarget(target) }
             if let link = result.topicLink {
                 record.topicLink = link
                 record.updateLink = result.updateLink ?? (expectedUpdateID.isEmpty ? nil : "\(link)&update=\(expectedUpdateID)")

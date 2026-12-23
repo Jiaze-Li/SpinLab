@@ -70,6 +70,9 @@ struct ResearchTopicPublisher {
     var fileManager: FileManager = .default
     var now: () -> Date = { Date() }
     var beforeStageHook: (() throws -> Void)? = nil
+    /// Where a test may save something else while the stage is being built, to prove that it stays out of what is sent.
+    enum StagePoint: CaseIterable, Sendable { case checked, updatesCopied }
+    var stageHook: ((StagePoint) throws -> Void)? = nil
 
     private func localOnly(_ reason: String, topic: String) -> ResearchPublishResult {
         ResearchPublishResult(
@@ -81,7 +84,9 @@ struct ResearchTopicPublisher {
         )
     }
 
-    func publish(topicID: String, expectedUpdateIDs: [String]? = nil, verifyOnly: String? = nil) throws -> ResearchPublishResult {
+    func publish(
+        topicID: String, expectedUpdateIDs: [String]? = nil, expectedTarget: ResearchSyncTarget? = nil, verifyOnly: String? = nil
+    ) throws -> ResearchPublishResult {
         if let reason = service.layoutRefusal() { return .init(state: "refused", topicID: topicID, reason: reason) }
         let scope: ResearchPublishScope?
         do { scope = try scopeStore.load() } catch {
@@ -89,6 +94,9 @@ struct ResearchTopicPublisher {
         }
         guard let scope else {
             return localOnly("No publish authorization is recorded. Only the researcher can give one, with `topics publish-scope set`.", topic: topicID)
+        }
+        if let expectedTarget, scope.target != expectedTarget {
+            return localOnly("The publish authorization changed while preparing to publish.", topic: topicID)
         }
         let libraryID: String?
         do { libraryID = try LibraryIdentityService.readLibraryId(rootURL: service.rootURL) } catch {
@@ -142,27 +150,29 @@ struct ResearchTopicPublisher {
 
         let stage = fileManager.temporaryDirectory.appending(path: "spinlab-research-stage-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? fileManager.removeItem(at: stage) }
-        try buildStage(at: stage, shown: shown, expectedUpdateIDs: expectedUpdateIDs)
+        try stageHook?(.checked)
+        try buildStage(at: stage, shown: shown)
         return try run(script: scriptURL, stage: stage, scope: scope, webRepo: webRepo, topicID: topicID, verifyOnly: verifyOnly)
     }
 
     // MARK: stage
 
-    private func buildStage(at stage: URL, shown: ResearchTopicShow, expectedUpdateIDs: [String]? = nil) throws {
+    /// Everything comes from `shown`, the snapshot that was checked: `topic.json` (which may have grown on disk since), the
+    /// updates it lists (whose folders never change once visible) and the index entry.
+    private func buildStage(at stage: URL, shown: ResearchTopicShow) throws {
         let topicID = shown.topic.id
         let source = ResearchTopicStore(rootURL: service.rootURL, fileManager: fileManager).topicURL(topicID)
         let target = stage.appending(path: topicID, directoryHint: .isDirectory)
         try fileManager.createDirectory(at: target.appending(path: "updates"), withIntermediateDirectories: true)
-        try fileManager.copyItem(at: source.appending(path: "topic.json"), to: target.appending(path: "topic.json"))
-        for update in (expectedUpdateIDs ?? shown.topic.updateIDs) {
+        let encoder = ResearchTopicStore.makeEncoder()
+        try encoder.encode(shown.topic).write(to: target.appending(path: "topic.json"))
+        for update in shown.topic.updateIDs {
             try fileManager.copyItem(at: source.appending(path: "updates/\(update)"), to: target.appending(path: "updates/\(update)"))
         }
-        let encoder = ResearchTopicStore.makeEncoder()
+        try stageHook?(.updatesCopied)
         try encoder.encode(Self.status(from: shown.datasets, checkedAt: ISO8601DateFormatter().string(from: now())))
             .write(to: target.appending(path: "status.json"))
-        let summary = try service.list().topics.first { $0.id == topicID }
-        guard let summary else { throw AppError.validation("Topic \(topicID) is not listed in this Library.") }
-        try encoder.encode(summary).write(to: stage.appending(path: "index-entry.json"))
+        try encoder.encode(ResearchTopicSummary(topic: shown.topic, updates: shown.updates)).write(to: stage.appending(path: "index-entry.json"))
     }
 
     struct WebStatus: Codable, Equatable {

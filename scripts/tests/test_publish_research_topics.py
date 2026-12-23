@@ -284,6 +284,36 @@ def test_a_revised_dataset_is_marked_in_status_at_the_next_publish_and_the_updat
     assert world.remote_text(update_path) == update_before
 
 
+def test_an_update_that_only_the_index_entry_names_is_refused_before_anything_is_written(tmp_path: Path) -> None:
+    import publish_research_topics as publisher
+
+    index = tmp_path / publisher.RESEARCH / "index.json"
+    index.parent.mkdir(parents=True)
+    index.write_text('{"schema": "spinlab.research-index/v1", "topics": []}', encoding="utf-8")
+    before = index.read_bytes()
+    staged = {"topic.json": b'{"updateIDs":["A"]}', "updates/A/update.json": b"{}"}
+    good = {"id": "T", "latestUpdateID": "A", "updates": [{"id": "A"}]}
+    leaked = {"id": "B", "summary": "LOCAL_ONLY_MARKER"}
+    cases = [
+        (staged, {**good, "latestUpdateID": "B", "updates": [{"id": "A"}, leaked]}),
+        (staged, {**good, "updates": [{"id": "A"}, leaked]}),
+        (staged, {**good, "latestUpdateID": "B"}),
+        ({**staged, "topic.json": b'{"updateIDs":["A","B"]}'}, good),
+        ({**staged, "updates/B/update.json": b"{}"}, good),
+        ({"topic.json": b'{"updateIDs":["A","B"]}', **{k: v for k, v in staged.items() if k != "topic.json"}},
+         {**good, "latestUpdateID": "B", "updates": [{"id": "A"}, leaked]}),
+        (staged, {**good, "id": "other"}),
+        (staged, {"id": "T"}),
+    ]
+    for files, entry in cases:
+        with pytest.raises(publisher.Stop) as stopped:
+            publisher.build_topic(tmp_path, "T", files, entry)
+        assert stopped.value.state == "refused"
+        assert index.read_bytes() == before and not (index.parent / "T").exists()
+    publisher.build_topic(tmp_path, "T", staged, good)
+    assert [t["id"] for t in json.loads(index.read_text(encoding="utf-8"))["topics"]] == ["T"]
+
+
 # --- scope ------------------------------------------------------------------------------------------------------
 
 def test_a_remote_or_branch_that_does_not_match_leaves_nothing_the_machine(world: World, tmp_path: Path) -> None:

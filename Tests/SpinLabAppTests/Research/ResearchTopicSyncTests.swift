@@ -1245,6 +1245,175 @@ struct ResearchTopicSyncTests {
         #expect(!FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)").path))
     }
 
+    // MARK: - #742: only what was released goes out, and a status holds for one target
+
+    private func sitePublisher(_ s: LocalSite) -> (ResearchTopicService, ResearchPublishScopeStore, ResearchTopicSyncStore, ResearchTopicPublisher) {
+        let service = s.f.service(), scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
+        return (service, scopeStore, ResearchTopicSyncStore(directory: s.publishDirectory), ResearchTopicPublisher(
+            service: service, scopeStore: scopeStore, webRepo: s.web,
+            publishRootURL: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+            isolation: nil, verifySeconds: 5, verifyInterval: 0.1
+        ))
+    }
+
+    @Test("A local-only update saved while the stage is built appears nowhere in what is published", arguments: ResearchTopicPublisher.StagePoint.allCases)
+    func updateSavedWhileStagingStaysOut(point: ResearchTopicPublisher.StagePoint) throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        let saved = try s.saveCLI(draftURL: try s.writeDraft(s.f.week1()), figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.result.topicID), first = try #require(saved.result.updateID)
+        var (service, scopeStore, syncStore, publisher) = sitePublisher(s)
+        var second: String?
+        publisher.stageHook = { reached in
+            guard reached == point else { return }
+            var draft = s.f.followUp(topicID: topicID, firstUpdateID: first)
+            draft.localOnly = true
+            draft.title = "LOCAL_ONLY_TITLE"
+            draft.summary = "LOCAL_ONLY_MARKER"
+            second = try s.saveCLI(draftURL: try s.writeDraft(draft, name: "between.json"),
+                                   figures: try s.f.figureFolder(sampleUID: s.f.uids[3], datasetID: s.f.datasetIDs[3])).result.updateID
+        }
+        let result = try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher)
+        #expect(result.state == "pageVerified")
+        let hidden = try #require(second)
+        #expect(try service.show(topicID: topicID)?.topic.updateIDs == [first, hidden])
+
+        let work = s.root.appending(path: "published")
+        try ResearchTopicPublishTests.runGit(["clone", "-q", s.remote.path, work.path], in: s.root)
+        let files = try #require(FileManager.default.enumerator(at: work.appending(path: "public/research"), includingPropertiesForKeys: nil))
+        var texts = 0
+        for case let file as URL in files {
+            #expect(!file.path.contains(hidden))
+            guard file.pathExtension == "json" else { continue }
+            let text = try String(contentsOf: file, encoding: .utf8)
+            texts += 1
+            for marker in ["LOCAL_ONLY", hidden] { #expect(!text.contains(marker), "\(marker) in \(file.lastPathComponent)") }
+        }
+        #expect(texts >= 4)
+        #expect(try syncStore.record(for: topicID)?.syncState == .savedHere)
+    }
+
+    @Test("A page verified on one site is history, not a verification, once another target is authorized")
+    func verificationHoldsForItsTargetOnly() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        let draftURL = try s.writeDraft(s.f.week1())
+        let saved = try s.saveCLI(draftURL: draftURL, figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.result.topicID), updateID = try #require(saved.result.updateID)
+        let (service, scopeStore, syncStore, publisher) = sitePublisher(s)
+        #expect(try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher).state == "pageVerified")
+        let siteA = try #require(try scopeStore.load())
+        #expect(try syncStore.record(for: topicID)?.target == siteA.target)
+        func row() throws -> PublishResearchTopicRow {
+            try #require(PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory).rows.first { $0.id == topicID })
+        }
+        #expect(try row().syncState == .pageReadable && row().pageReadableStatus == "readable" && row().directLink != nil)
+
+        var siteB = siteA
+        siteB.site = "https://other.example/"
+        try ResearchTopicStore.makeEncoder().encode(siteB).write(to: scopeStore.fileURL)
+        let switched = try row()
+        #expect(switched.syncState == .savedHere && !switched.pageReadableVerified && switched.pageReadableStatus == "notVerified")
+        #expect(switched.directLink == nil && switched.syncedAt == nil)
+        #expect(switched.statusReason?.contains("Not verified for the current target https://other.example/") == true)
+        #expect(switched.statusReason?.contains("Earlier verified on \(siteA.site)") == true)
+        // A check of the old update cannot turn into a verification for B, and saving again queues it for B.
+        #expect(try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher, verifyOnly: updateID).state == "refused")
+        // A publish prepared for A is stopped when B is authorized by the time it is sent.
+        #expect(try publisher.publish(topicID: topicID, expectedTarget: siteA.target).state == "localOnly")
+        #expect(try s.saveCLI(draftURL: draftURL, figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0])).result.state == "alreadyStored")
+        #expect(try syncStore.record(for: topicID)?.syncState == .syncPending)
+
+        // A record from before targets were kept is not verified for the current one.
+        try ResearchTopicStore.makeEncoder().encode(siteA).write(to: scopeStore.fileURL)
+        try syncStore.update(topicID: topicID, libraryID: siteA.libraryID, initialUpdateID: updateID) { record in
+            record.target = nil
+            record.syncState = .pageReadable
+            record.pageReadableVerified = true
+        }
+        #expect(try row().syncState == .savedHere && row().pageReadableStatus == "notVerified")
+        #expect(try ResearchTopicSyncCoordinator.publishTopic(
+            topicID: topicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher).state == "pageVerified")
+        #expect(try row().syncState == .pageReadable)
+    }
+
+    @Test("Everything that a release makes public is in the preview, field by field")
+    func releasePreviewShowsTheWholeUpdate() throws {
+        let refs = [ResearchDatasetRef(id: "M_dataset", revision: 7101)]
+        let claims = [ResearchClaimRef(updateID: "M_refUpdate", claimID: "M_refClaim")]
+        let update = ResearchUpdate(
+            id: "M_update", topicID: "M_topic", previousUpdateID: "M_previous", createdAt: "M_created", contentDigest: "hidden", kind: .correction,
+            title: "M_title", summary: "M_summary", author: .init(kind: "M_authorKind", name: "M_author"), appVersion: "M_version",
+            claims: [.init(id: "M_claim", text: "M_claimText", state: .conflicting, change: .overturns, against: claims, scope: "M_scope",
+                           limits: ["M_limit"], counterEvidence: ["M_counter"], evidence: ["M_claimEvidence"])],
+            synthesis: .init(known: claims, uncertain: [.init(updateID: "M_u", claimID: "M_uc")],
+                             conflicts: [.init(text: "M_conflict", claims: [.init(updateID: "M_x", claimID: "M_xc")])], next: ["M_next"]),
+            evidence: [.init(id: "M_evidence", sampleUID: "M_uid", sample: "M_sample", device: "M_device", harmonic: 7102, temperatureK: 71.03,
+                             currentRmsA: 0.7104, frequencyHz: 7.105, datasets: refs, quantity: "M_quantity", method: "M_method", value: -0.7106,
+                             unit: "M_unit", parameters: ["M_key": "M_parameter"], figures: ["M_evidenceFigure"])],
+            samples: [.init(uid: "M_sampleUID", name: "M_sampleName", batch: "M_batch", substrate: "M_substrate", webSampleID: "M_web")],
+            inputs: .init(selected: 7107, analyzed: 7108, excluded: 7109, failed: 7110, items: [
+                .init(datasetID: "M_inDataset", sourceID: "M_inSource", sampleUID: "M_inSample", status: .excluded, reasons: ["M_reason"])]),
+            figures: [.init(id: "M_figure", kind: .raheVsT, view: .fit, sampleUID: "M_figSample", harmonic: 7111, temperatureK: 71.12,
+                            referenceDevice: "M_figRef", device: "M_figDevice", devices: ["M_figDevices"],
+                            conditions: .init(currentRmsA: 0.7113, frequencyHz: 7.114, method: "M_condMethod"), datasets: refs, repeats: 7115,
+                            unit: "M_figUnit", caption: "M_caption", image: "figures/M_a.png", data: "figures/M_a.json", width: 30, height: 20,
+                            featured: true, origin: .init(source: "M_source", tool: "M_tool", method: "M_originMethod",
+                                                          parameters: ["M_okey": "M_oparameter"], imageSHA256: "h1", dataSHA256: "h2", seal: "h3"))],
+            coverage: [.init(sampleUID: "M_covSample", temperatureK: 71.16, harmonic: 7117, device: "M_covDevice", referenceDevice: "M_covRef",
+                             devices: ["M_covDevices"], state: .notComparable, reason: "M_covReason", figures: ["M_covFigure"])],
+            localOnly: true
+        )
+        let figures = PublishHeldUpdatePreview.figures(of: update, folder: URL(fileURLWithPath: "/folder"))
+        let shown = ([update.title, update.summary] + PublishHeldUpdatePreview.sections(of: update).flatMap(\.lines) + figures.flatMap(\.lines))
+            .joined(separator: "\n")
+        #expect(figures.first?.imageURL?.path == "/folder/figures/M_a.png" && figures.first?.aspectRatio == 1.5)
+
+        let notShown: Set = ["schema", "contentDigest", "imageSHA256", "dataSHA256", "seal", "width", "height"]
+        var leaves = 0
+        func walk(_ value: Any, _ path: String) {
+            if let object = value as? [String: Any] {
+                for (key, inner) in object where !notShown.contains(key) { walk(inner, "\(path).\(key)") }
+                if path.hasSuffix("parameters") { for key in object.keys { #expect(shown.contains(key), "\(path).\(key)") } }
+            } else if let list = value as? [Any] {
+                #expect(!list.isEmpty, "\(path) is empty, so it proves nothing")
+                for inner in list { walk(inner, path) }
+            } else {
+                leaves += 1
+                let number = value as? NSNumber
+                let text = number.map { CFGetTypeID($0) == CFBooleanGetTypeID() ? "\($0.boolValue)" : "\($0)" } ?? "\(value)"
+                #expect(shown.contains(text), "\(path) = \(text) goes online but is not in the preview")
+            }
+        }
+        walk(try JSONSerialization.jsonObject(with: JSONEncoder().encode(update)), "update")
+        #expect(leaves > 70)
+    }
+
+    @Test("A topic whose updates cannot be read says so and keeps its held updates on the page")
+    func unreadableTopicKeepsHeldUpdatesVisible() throws {
+        let s = try LocalSite(); defer { s.cleanup() }
+        try s.authorize()
+        var draft = s.f.week1()
+        draft.localOnly = true
+        let saved = try s.saveCLI(draftURL: try s.writeDraft(draft), figures: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let topicID = try #require(saved.result.topicID), updateID = try #require(saved.result.updateID)
+        func row(_ show: @escaping (ResearchTopicService, String) throws -> ResearchTopicShow?) throws -> PublishResearchTopicRow {
+            try #require(PublishResearchSnapshot.load(
+                libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory, showTopic: show).rows.first { $0.id == topicID })
+        }
+        let readable = try row { try $0.show(topicID: $1) }
+        #expect(readable.canRelease && readable.readError == nil && readable.heldUpdates.first?.sections.isEmpty == false)
+
+        let unreadable = try row { _, _ in throw AppError.state("MEASUREMENT_FOLDER_UNREADABLE") }
+        #expect(unreadable.heldUpdates.map(\.id) == [updateID] && unreadable.heldUpdates.first?.title == draft.title)
+        #expect(unreadable.statusReason?.contains("could not be read") == true)
+        #expect(unreadable.statusReason?.contains("MEASUREMENT_FOLDER_UNREADABLE") == true)
+        #expect(unreadable.isFailure && !unreadable.canRelease)
+    }
+
     @Test("Publish page Retry syncs an unrecorded update when authorized, re-checks auth, and never bypasses localOnly")
     func retryFromPublishPageOnUnrecordedAndLocalOnly() throws {
         let s = try LocalSite(); defer { s.cleanup() }

@@ -17,6 +17,9 @@ struct PublishHeldUpdateItem: Equatable, Identifiable, Sendable {
     let claims: [PublishHeldClaimItem]
     let figureCount: Int
     let reason: String
+    /// Everything of the update that becomes public on release, in words (#742).
+    var sections: [PublishHeldPreviewSection] = []
+    var figures: [PublishHeldFigureItem] = []
 }
 
 /// Read-only view row for one research topic on the Publish page.
@@ -34,6 +37,9 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
     let topicLink: String?
     let updateLink: String?
     let heldUpdates: [PublishHeldUpdateItem]
+    var question: String? = nil
+    /// Set when the updates could not be read: what is held is then known from the sync record only and cannot be previewed.
+    var readError: String? = nil
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -54,11 +60,13 @@ struct PublishResearchTopicRow: Equatable, Identifiable, Sendable {
         return URL(string: raw)
     }
 
+    /// Nothing is released that a person could not read here first.
     var canRelease: Bool {
-        !heldUpdates.isEmpty
+        !heldUpdates.isEmpty && readError == nil
     }
 
     var isFailure: Bool {
+        if readError != nil { return true }
         if pageReadableStatus == "notReadable" { return true }
         return (syncState == .syncPending || syncState == .pushed) && statusReason != nil && !statusReason!.isEmpty
     }
@@ -77,7 +85,8 @@ struct PublishResearchSnapshot: Equatable, Sendable {
     static func load(
         libraryRootPath: String?,
         publishDirectory: URL,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        showTopic: (ResearchTopicService, String) throws -> ResearchTopicShow? = { try $0.show(topicID: $1) }
     ) -> PublishResearchSnapshot {
         let scopeStore = ResearchPublishScopeStore(directory: publishDirectory, fileManager: fileManager)
         let syncStore = ResearchTopicSyncStore(directory: publishDirectory, fileManager: fileManager)
@@ -95,6 +104,8 @@ struct PublishResearchSnapshot: Equatable, Sendable {
             let msg = "Could not read the waiting authorization request: \(error.localizedDescription)"
             snapshot.scopeLoadError = snapshot.scopeLoadError.map { "\($0) \(msg)" } ?? msg
         }
+
+        let currentTarget = snapshot.scope.flatMap { $0.isConfirmedByPerson ? $0.target : nil }
 
         var syncRecords: [String: ResearchTopicSyncRecord] = [:]
         do {
@@ -130,12 +141,24 @@ struct PublishResearchSnapshot: Equatable, Sendable {
         for topicSummary in libraryTopics {
             seenIDs.insert(topicSummary.id)
             let record = syncRecords[topicSummary.id]
-            let shown = try? service?.show(topicID: topicSummary.id)
-            let topicUpdateIDs = shown?.topic.updateIDs ?? []
+            var shown: ResearchTopicShow?
+            var readError: String?
+            do {
+                if let service { shown = try showTopic(service, topicSummary.id) }
+                if shown == nil { readError = PublishResearchPresentation.unreadableTopicText(nil) }
+            } catch {
+                readError = PublishResearchPresentation.unreadableTopicText(error)
+            }
             let updatesByID = Dictionary(uniqueKeysWithValues: (shown?.updates ?? []).map { ($0.id, $0) })
+            let linesByID = Dictionary(topicSummary.updates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let released = record?.releasedUpdateIDSet ?? []
             let heldSet = Set(record?.heldLocalUpdateIDs ?? [])
             let eligibleSet = Set(record?.eligibleUpdateIDs ?? [])
+            // When the topic cannot be read, the list and the sync record still say which updates are held.
+            var topicUpdateIDs = shown?.topic.updateIDs ?? topicSummary.updates.map(\.id)
+            if shown == nil {
+                topicUpdateIDs += (record?.heldLocalUpdateIDs ?? []).filter { !topicUpdateIDs.contains($0) }
+            }
 
             var heldItems: [PublishHeldUpdateItem] = []
             var hasUnrecorded = false
@@ -143,23 +166,10 @@ struct PublishResearchSnapshot: Equatable, Sendable {
             for updateID in topicUpdateIDs {
                 if released.contains(updateID) { continue }
                 let update = updatesByID[updateID]
-                let updateTitle = (update?.title.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled update"
-                let summary = update?.summary ?? "Saved update"
-                let judgement = PublishResearchPresentation.updateJudgement(for: update)
-                let claims = PublishResearchPresentation.claimItems(for: update)
-                let figureCount = update?.figures.count ?? 0
+                let reason: String
                 if update?.localOnly == true {
-                    heldItems.append(PublishHeldUpdateItem(
-                        id: updateID,
-                        title: updateTitle,
-                        summary: summary,
-                        judgement: judgement,
-                        claims: claims,
-                        figureCount: figureCount,
-                        reason: "Marked local only when saved."
-                    ))
+                    reason = "Marked local only when saved."
                 } else if heldSet.contains(updateID) {
-                    let reason: String
                     if record?.holdReason == .unauthorized {
                         reason = "Saved without a confirmed authorization."
                     } else if record?.holdReason == .decisionUnrecorded {
@@ -168,27 +178,24 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                     } else {
                         reason = "Held back from automatic sync."
                     }
-                    heldItems.append(PublishHeldUpdateItem(
-                        id: updateID,
-                        title: updateTitle,
-                        summary: summary,
-                        judgement: judgement,
-                        claims: claims,
-                        figureCount: figureCount,
-                        reason: reason
-                    ))
                 } else if record == nil || (!eligibleSet.contains(updateID) && record?.syncedUpdateID != updateID) {
                     hasUnrecorded = true
-                    heldItems.append(PublishHeldUpdateItem(
-                        id: updateID,
-                        title: updateTitle,
-                        summary: summary,
-                        judgement: judgement,
-                        claims: claims,
-                        figureCount: figureCount,
-                        reason: "Saved here without a recorded sync decision."
-                    ))
+                    reason = "Saved here without a recorded sync decision."
+                } else {
+                    continue
                 }
+                let title = (update?.title ?? linesByID[updateID]?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                heldItems.append(PublishHeldUpdateItem(
+                    id: updateID,
+                    title: title.isEmpty ? "Untitled update" : title,
+                    summary: update?.summary ?? linesByID[updateID]?.summary ?? "Saved update",
+                    judgement: PublishResearchPresentation.updateJudgement(for: update),
+                    claims: PublishResearchPresentation.claimItems(for: update),
+                    figureCount: update?.figures.count ?? 0,
+                    reason: reason,
+                    sections: update.map(PublishHeldUpdatePreview.sections(of:)) ?? [],
+                    figures: update.map { PublishHeldUpdatePreview.figures(of: $0, folder: service?.updateFolder(topicID: $0.topicID, updateID: $0.id)) } ?? []
+                ))
             }
 
             let effectiveState: ResearchSyncState
@@ -198,27 +205,29 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                     effectiveState = .savedHere
                     effectiveReason = "Contains an update saved without a recorded sync decision. Review and release it here before syncing."
                 } else {
-                    effectiveState = record.syncState
-                    effectiveReason = record.lastError
+                    (effectiveState, effectiveReason) = PublishResearchPresentation.stateForTarget(of: record, target: currentTarget)
                 }
             } else {
                 effectiveState = .savedHere
                 effectiveReason = "Saved in this Library without any sync record. Review and release it here to sync."
             }
 
-            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record)
+            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record, target: currentTarget)
+            let isCurrent = PublishResearchPresentation.isCurrent(record, target: currentTarget)
             rows.append(PublishResearchTopicRow(
                 id: topicSummary.id,
                 title: topicSummary.title,
                 syncState: effectiveState,
-                pageReadableVerified: record?.pageReadableVerified ?? false,
+                pageReadableVerified: isCurrent && record?.pageReadableVerified == true,
                 pageReadableStatus: resolvedReadableStatus,
-                statusReason: effectiveReason,
+                statusReason: [readError, effectiveReason].compactMap { $0 }.joined(separator: " "),
                 lastAttemptAt: record?.lastAttemptAt,
-                syncedAt: record?.syncedAt,
-                topicLink: record?.topicLink,
-                updateLink: record?.updateLink,
-                heldUpdates: heldItems
+                syncedAt: isCurrent ? record?.syncedAt : nil,
+                topicLink: isCurrent ? record?.topicLink : nil,
+                updateLink: isCurrent ? record?.updateLink : nil,
+                heldUpdates: heldItems,
+                question: topicSummary.question,
+                readError: readError
             ))
         }
 
@@ -238,19 +247,23 @@ struct PublishResearchSnapshot: Equatable, Sendable {
                     reason: PublishResearchPresentation.holdReasonText(record.holdReason)
                 )
             }
-            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record)
+            let resolvedReadableStatus = PublishResearchPresentation.resolvedPageReadableStatus(for: record, target: currentTarget)
+            let isCurrent = PublishResearchPresentation.isCurrent(record, target: currentTarget)
+            let (state, stateReason) = PublishResearchPresentation.stateForTarget(of: record, target: currentTarget)
+            let readError = PublishResearchPresentation.unreadableTopicText(nil)
             rows.append(PublishResearchTopicRow(
                 id: record.topicID,
                 title: record.topicID,
-                syncState: record.syncState,
-                pageReadableVerified: record.pageReadableVerified,
+                syncState: state,
+                pageReadableVerified: isCurrent && record.pageReadableVerified,
                 pageReadableStatus: resolvedReadableStatus,
-                statusReason: record.lastError,
+                statusReason: [readError, stateReason].compactMap { $0 }.joined(separator: " "),
                 lastAttemptAt: record.lastAttemptAt,
-                syncedAt: record.syncedAt,
-                topicLink: record.topicLink,
-                updateLink: record.updateLink,
-                heldUpdates: heldItems
+                syncedAt: isCurrent ? record.syncedAt : nil,
+                topicLink: isCurrent ? record.topicLink : nil,
+                updateLink: isCurrent ? record.updateLink : nil,
+                heldUpdates: heldItems,
+                readError: readError
             ))
         }
 
@@ -305,8 +318,36 @@ enum PublishResearchPresentation {
         }
     }
 
-    static func resolvedPageReadableStatus(for record: ResearchTopicSyncRecord?) -> String {
-        guard let record else { return "notVerified" }
+    static func unreadableTopicText(_ error: Error?) -> String {
+        let detail = error.map { " (\($0.localizedDescription))" } ?? ""
+        return "The updates of this topic could not be read\(detail). Held-back updates cannot be reviewed or released until it can be read."
+    }
+
+    /// Whether the record's verification is about the target that is authorized now (#742).
+    static func isCurrent(_ record: ResearchTopicSyncRecord?, target: ResearchSyncTarget?) -> Bool {
+        guard let recorded = record?.target, let target else { return false }
+        return recorded == target
+    }
+
+    /// The state to show for `target`. What was sent to or verified on another target is named as history only.
+    static func stateForTarget(
+        of record: ResearchTopicSyncRecord, target: ResearchSyncTarget?
+    ) -> (state: ResearchSyncState, reason: String?) {
+        guard [.pushed, .onlineDataMatches, .pageReadable].contains(record.syncState), !isCurrent(record, target: target) else {
+            return (record.syncState, record.lastError)
+        }
+        let now = target.map { "Not verified for the current target \($0.site) (\($0.remote), \($0.branch)). Retry to sync and check it there." }
+            ?? "No confirmed authorization is active, so nothing is verified for a current target."
+        guard let old = record.target else {
+            return (.savedHere, "\(now) An earlier check did not record where it was made.")
+        }
+        let verb = record.syncState == .pushed ? "Earlier pushed to" : "Earlier verified on"
+        let when = displayTimestamp(record.syncedAt ?? record.lastAttemptAt).map { " at \($0)" } ?? ""
+        return (.savedHere, "\(now) \(verb) \(old.site) (\(old.remote), \(old.branch))\(when).")
+    }
+
+    static func resolvedPageReadableStatus(for record: ResearchTopicSyncRecord?, target: ResearchSyncTarget?) -> String {
+        guard let record, isCurrent(record, target: target) else { return "notVerified" }
         if record.pageReadableVerified || record.syncState == .pageReadable {
             return "readable"
         }

@@ -34,6 +34,9 @@ struct ResearchTopicService {
 
     func list() throws -> ResearchTopicList { try store.list() }
 
+    /// Where a stored update and its figures are, for showing them.
+    func updateFolder(topicID: String, updateID: String) -> URL { store.updateURL(topicID: topicID, updateID: updateID) }
+
     func show(topicID: String) throws -> ResearchTopicShow? {
         guard fileManager.fileExists(atPath: store.topicURL(topicID).path) else { return nil }
         let (topic, updates) = try store.load(topicID)
