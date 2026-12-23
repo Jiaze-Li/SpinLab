@@ -17,6 +17,9 @@ SPEC = importlib.util.spec_from_file_location(
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fake_review  # noqa: E402
+
 PASSING = "def test_ok():\n    pass\n"
 
 
@@ -61,7 +64,7 @@ def runner(tmp_path):
     tests = scripts / "tests"
     tests.mkdir(parents=True)
     for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_machine_guard.py",
-                 "test_files.py", "test_files_reaper.sh"):
+                 "delivery_evidence.py", "test_files.py", "test_files_reaper.sh"):
         shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
 
     (tmp_path / ".gitignore").write_text(".build/\n__pycache__/\n")
@@ -77,6 +80,7 @@ def runner(tmp_path):
     tools.mkdir(parents=True)
     for name in ("node", "openssl"):
         (tools / name).symlink_to(sys.executable)
+    fake_review.install(tools)
     env["PATH"] = str(tools) + os.pathsep + env["PATH"]
 
     def launch(*args):
@@ -99,6 +103,13 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     script = "scripts/run_python_tests.py"
     refused = launch(script)
     assert refused.returncode == 2 and "pytest" in refused.stderr
+    review = tests.parents[1] / ".build/home/review"
+    review.parent.mkdir(parents=True, exist_ok=True)
+    review.write_text("draft")
+    early = launch(script, "--final")
+    assert early.returncode == 2 and "still a Draft" in early.stderr and "files running" not in early.stdout
+    assert "1 passed" in launch(script, "--final", "--without-review", "bot is down").stdout
+    review.unlink()
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")
         assert result.returncode == 0, result.stdout + result.stderr

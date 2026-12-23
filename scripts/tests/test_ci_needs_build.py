@@ -1,4 +1,5 @@
 """scripts/ci_needs_build.sh: which changes may skip the macOS jobs."""
+import os
 import pathlib
 import shutil
 import subprocess
@@ -75,6 +76,38 @@ class CINeedsBuildTests(unittest.TestCase):
     def test_no_change_or_unknown_commit_builds(self):
         self.assertEqual(self.decide(self.base, self.base), "true")
         self.assertEqual(self.decide("0" * 40, self.base), "true")
+
+
+class RequiredCheckTests(unittest.TestCase):
+    """The script of the last job of controls-contract-guard.yml, run as the workflow runs it."""
+
+    def verdict(self, event="pull_request", draft="false", needs_build="true", changes="success",
+                checks="success", golden="skipped"):
+        workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
+        script = workflow.rsplit("        run: |\n", 1)[1]
+        env = dict(os.environ, EVENT=event, DRAFT=draft, NEEDS_BUILD=needs_build, CHANGES=changes,
+                   CHECKS=checks, GOLDEN=golden)
+        return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode == 0
+
+    def test_only_a_needed_and_passed_or_an_unneeded_mac_job_passes(self):
+        self.assertTrue(self.verdict())
+        for bad in ("failure", "cancelled", "skipped"):
+            self.assertFalse(self.verdict(checks=bad), bad)
+            self.assertFalse(self.verdict(changes=bad), bad)
+        self.assertFalse(self.verdict(needs_build="", changes="failure", checks="skipped"))
+        self.assertTrue(self.verdict(needs_build="false", checks="skipped"))
+        self.assertTrue(self.verdict(draft="true", checks="skipped"))
+        self.assertTrue(self.verdict(event="push"))
+        for event in ("schedule", "workflow_dispatch"):
+            self.assertTrue(self.verdict(event=event, golden="success"))
+            for bad in ("failure", "cancelled", "skipped"):
+                self.assertFalse(self.verdict(event=event, golden=bad), bad)
+
+    def test_a_draft_never_reports_under_the_required_name(self):
+        workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", workflow)
+        name = workflow.split("  controls-contract:\n", 1)[1].splitlines()[0]
+        self.assertRegex(name, r"pull_request\.draft && '[^']*\(Draft.*' \|\| 'Controls Contract' }}$")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Each scheduled file runs whole, in a pytest process of its own, so fixtures and
 module state behave as in one `python3 -m pytest scripts/tests` run. The slowest file (from this
 machine's earlier runs) starts first. The run fails when any file fails or contains no test.
 
-Usage: python3 scripts/run_python_tests.py --final
+Usage: python3 scripts/run_python_tests.py --final   (after the review passed; see TESTING_STRATEGY.md)
 SPINLAB_PYTHON_TEST_WORKERS sets how many files run at once (default: half the CPU cores, at most
 4; 1 runs them one after the other).
 """
@@ -191,5 +191,5 @@ if __name__ == "__main__":
         sys.exit(main(head))
     from test_machine_guard import suite_entry
     # Carry intent only across the guard. Never pass it on to pytest or nested runners.
-    os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:] == ["--final"] else "0"
+    os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
     sys.exit(suite_entry("python", sys.argv[1:]))

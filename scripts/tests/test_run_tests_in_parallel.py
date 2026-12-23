@@ -21,6 +21,9 @@ SPEC = importlib.util.spec_from_file_location(
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fake_review  # noqa: E402
+
 
 class MakeChunksTests(unittest.TestCase):
     def test_every_type_once_and_gated_types_spread(self):
@@ -237,7 +240,7 @@ class GuardedRunTests(unittest.TestCase):
         scripts = self.repo / "scripts"
         scripts.mkdir(parents=True)
         for name in ("run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
-                     "test_machine_guard.py", "test_files.py", "test_files_reaper.sh"):
+                     "test_machine_guard.py", "delivery_evidence.py", "test_files.py", "test_files_reaper.sh"):
             shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
         (self.repo / ".gitignore").write_text(".build/\n__pycache__/\n")
         (root / "swift").write_text("""#!/bin/bash
@@ -258,6 +261,8 @@ case "$1" in
 esac
 """)
         (root / "swift").chmod(0o755)
+        fake_review.install(root)
+        self.review = root / "review"
         self.fail_marker = root / "fail"
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("SPINLAB_", "GIT_")) and k != "DIRHELPER_USER_DIR_SUFFIX"}
@@ -288,6 +293,30 @@ esac
         filtered = self.launch("--filter", "T01")
         self.assertEqual(filtered.returncode, 0, filtered)
         self.assertNotIn("chunks on", filtered.stdout)
+
+    def test_final_waits_for_a_passed_review_of_this_commit(self):
+        for state, reason in (("none", "no open PR"), ("draft", "still a Draft"), ("old", "no result yet"),
+                              ("REVIEW_FAILED", "not READY (REVIEW_FAILED)"),
+                              ("offline", "could not be read (error connecting")):
+            with self.subTest(state=state):
+                self.review.write_text(state)
+                refused = self.launch("--final")
+                self.assertEqual(refused.returncode, 2, refused)
+                self.assertIn(reason, refused.stderr)
+                self.assertIn("--without-review", refused.stderr)
+                self.assertNotIn("[machine-guard]", refused.stdout)
+                self.assertNotIn("build in", refused.stdout)
+        # Work before the review stays possible, and the way out has to name its reason.
+        self.assertEqual(self.launch("--filter", "T01").returncode, 0)
+        self.assertEqual(self.launch("--final", "--without-review", " ").returncode, 2)
+        allowed = self.launch("--final", "--without-review", "GitHub is down")
+        self.assertEqual(allowed.returncode, 0, allowed)
+        self.assertIn("WITHOUT REVIEW, record this in the PR: GitHub is down", allowed.stdout)
+        self.assertIn("12 chunks on 4 workers", allowed.stdout)
+        self.review.write_text("READY")
+        passed = self.launch("--final")
+        self.assertEqual(passed.returncode, 0, passed)
+        self.assertIn("review of #7 is READY", passed.stdout)
 
     def test_diagnostics_preserve_the_failed_final_run(self):
         self.fail_marker.touch()
