@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T02:36:22.251Z",
+  "task": {
+    "id": "fix/mac-backup-wait",
+    "branch": "fix/mac-backup-wait",
+    "title": "fix/mac-backup-wait",
+    "task": "Development branch: fix/mac-backup-wait",
+    "started": "2026-12-23T10:36:05+08:00",
+    "status": "In progress",
+    "current": "Wait 8 minutes for a GitHub Mac before moving checks to Jack's Mac (#786)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "56ee96ab67cadabfab5f63d349195e8909822b52",
+        "branch": "fix/mac-backup-wait",
+        "timestamp": "2026-12-23T10:36:05+08:00",
+        "message": "Wait 8 minutes for a GitHub Mac before moving checks to Jack's Mac (#786)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
