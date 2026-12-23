@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T08:31:06.692Z",
+  "task": {
+    "id": "fix/811-rework-checkup",
+    "branch": "fix/811-rework-checkup",
+    "title": "fix/811-rework-checkup",
+    "task": "Development branch: fix/811-rework-checkup",
+    "started": "2026-12-23T16:30:49+08:00",
+    "status": "In progress",
+    "current": "Use existing checkup timelines to highlight recurring changes after Ready (#811)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "958060e1c23c1005b614cf529bdc3fc4c3c30671",
+        "branch": "fix/811-rework-checkup",
+        "timestamp": "2026-12-23T16:30:49+08:00",
+        "message": "Use existing checkup timelines to highlight recurring changes after Ready (#811)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
