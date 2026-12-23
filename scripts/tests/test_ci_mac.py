@@ -41,6 +41,7 @@ class NextStepTests(unittest.TestCase):
         return ci_mac.next_step({"status": status}, jobs, NOW)
 
     def test_moves_only_when_a_job_waited_long_enough(self):
+        self.assertEqual(ci_mac.WAIT, 8 * 60)
         self.assertEqual(self.step(job(ci_mac.WAIT - 1)), "wait")
         self.assertEqual(self.step(job(ci_mac.WAIT)), "move")
         self.assertEqual(self.step(job(ci_mac.WAIT, runner=7, status="in_progress"), job(ci_mac.WAIT)), "move")

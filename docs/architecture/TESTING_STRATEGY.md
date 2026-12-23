@@ -61,7 +61,7 @@ The two macOS jobs of `Controls Contract` start on GitHub's Macs: clean machines
 side and leave Jack's Mac free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
 (`scripts/ci_mac.py`):
 
-- **GitHub has no Mac.** When a job of a pull request from this repository has had no machine for two
+- **GitHub has no Mac.** When a job of a pull request from this repository has had no machine for eight
   minutes, the `Mac backup` workflow cancels the run and restarts it on Jack's Mac. The cancelled
   attempt shows a failed `Controls Contract` until the restart replaces it. Pushes to main, the daily
   and manual runs and forks never move.
