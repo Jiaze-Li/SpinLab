@@ -71,6 +71,8 @@ overlapping or degenerate segments.
 - Dimensions typed in the Workbench go to the device's row of the Sample's table; clearing one
   removes that override only. A device without complete dimensions is offered the last complete
   set used this session ("Use 30deg's Dimensions …"), copied only when the user presses it.
+- α/β record how they were computed (`ThreeOmegaAlgorithm`, the one place that states the algorithm version; specs/03 K8).
+  Each sweep carries the version that fitted it, so sweeps restored from an older analysis make the version and signal unknown.
 - α/β in a Sample Result are physical values in the unit shown (α_SI × 10²², β_SI × 10¹⁸,
   `ThreeOmegaResultMetric`). Their doubts are shown in the write panel and stored as the Result's
   confirmations; a borrowed RT is recorded under its own Sample (specs/03 K8).
