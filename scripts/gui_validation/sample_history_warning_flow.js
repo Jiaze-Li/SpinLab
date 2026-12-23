@@ -1,13 +1,14 @@
 // @use-helpers
 // Acceptance for #350: a Sample edit whose history file is damaged is saved, and the page says the history is not.
-// Fixture (replay.sh): the `library` preset with an unreadable sample_change_log.json in the Sample's folder.
+// Fixture (replay.sh): the `library` preset with an unreadable sample_change_log.json in the Sample's folder and a
+// thickness of 12 nm. Metadata such as `device` belongs to the Batch, and a Sample edit of it is refused.
 //   1. Change Log says that the history cannot be read (not "No change log records").
-//   2. Editing the `device` value and saving shows "Saved with a Warning", and the new value stays on the page.
+//   2. Editing the thickness and saving shows "Saved with a Warning", and the new value stays on the page.
 const PID = __PID__;
 const SHOTS_DIR = "__SHOTS_DIR__";
 if (!SHOTS_DIR) throw new Error("Set SPINLAB_GUI_SHOTS_DIR");
 const MAX = 1100;
-const NEW_VALUE = "D1-GUI";
+const TYPED = ".5", NEW_VALUE = "12.5";
 
 const out = { checks: {}, shots: [] };
 const win = await SL.mainWindow(PID);
@@ -42,9 +43,9 @@ out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_history_unreadable"));
 await SL.press(sheet, "Close");
 await cua.sleep(700);
 
-// 2. Edit and save. The Metadata fields are below the visible part of the pane; a filled field may show only its value.
+// 2. Edit and save. A filled field may show only its value.
 await SL.press(main, "Edit");
-await SL.typeInto(main, "device", f => /"(device|D1)"/i.test(f), NEW_VALUE);
+await SL.typeInto(main, "thickness", f => /"(thickness|12)"/.test(f), TYPED);
 await cua.sleep(500);
 await SL.press(main, "Save");
 const alertWin = await SL.waitFor("a dialog after Save", async () => (await SL.windows(PID)).find(w => w.window_id !== win.window_id));

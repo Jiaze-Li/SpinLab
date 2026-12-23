@@ -271,6 +271,12 @@ prepare_flow_fixture() {
     sample_history_warning)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       print -r -- "not a history" > "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample_change_log.json"
+      python3 -I - "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample.json" <<'PY'
+import json, sys
+sample = json.load(open(sys.argv[1], encoding="utf-8"))
+sample.update(numericTags={"thickness": 12}, numericDisplay={"thickness": "12 nm"})  # a value that a Sample edit may change
+json.dump(sample, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PY
       ;;
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
