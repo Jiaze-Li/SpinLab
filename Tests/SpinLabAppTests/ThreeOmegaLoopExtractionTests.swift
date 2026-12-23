@@ -34,21 +34,28 @@ struct ThreeOmegaLoopExtractionTests {
 
     typealias X = ThreeOmegaLoopExtraction
 
-    /// Numbers the Workbench's combined calculation gave for these synthetic loops before it called the three tools; the tools
-    /// must give the same numbers to the last digit (a changed number is a defect).
+    /// WA and Hc: numbers the Workbench's combined calculation gave for these synthetic loops before it called the three tools;
+    /// the tools must give the same numbers to the last digit (a changed number is a defect). HFE (`rahe1`, `fit`): numbers of
+    /// a separate NumPy implementation of the saturated-branch fit (#804), so they agree to rounding only.
     static let golden: [(name: String, signals: ThreeOmegaFitUseCase.Signals, rahe1: Double?, rahe1WA: Double?, hc1: Double?, hc3: Double?, window: Double, fit: Double?)] = [
-        ("A", signals(points: 60), 3.4857627195771714, 2.8383449070435671, 0.52110030317269929, 0.40022803566334947, 1.3972938153247776e-05, 1.997022373754534e-05),
+        ("A", signals(points: 60), 3.4882654373127364, 2.8383449070435671, 0.52110030317269929, 0.40022803566334947, 1.3972938153247776e-05, 2.004926784992434e-05),
         ("B", signals(points: 6, hMax: 1), nil, 3.3198102437144761, 0.51127713069906044, 0.41994466583832418, 1.6036092038488559e-05, nil),
-        ("C", signals(points: 40, hc: 0.9, with1ω: false, seed: 5), nil, nil, nil, 0.89891051871245042, 1.9167323977790519e-05, 1.9862120389545237e-05),
+        ("C", signals(points: 40, hc: 0.9, with1ω: false, seed: 5), nil, nil, nil, 0.89891051871245042, 1.9167323977790519e-05, 2.014340637394641e-05),
     ]
 
-    @Test("The Workbench's combined calculation gives the numbers it gave before, and its numbers are the tools' numbers")
+    /// Both absent, or equal to a relative 1e-10.
+    static func agrees(_ value: Double?, _ reference: Double?) -> Bool {
+        guard let value, let reference else { return value == nil && reference == nil }
+        return abs(value - reference) <= 1e-10 * abs(reference)
+    }
+
+    @Test("The Workbench's combined calculation gives the expected numbers, and its numbers are the tools' numbers")
     func combinedCalculationIsUnchanged() {
         for g in Self.golden {
             let analysis = ThreeOmegaFitUseCase().analyse(signals: g.signals)
             let r = analysis.result
-            #expect(r.rahe1omega == g.rahe1 && r.rahe1omegaWA == g.rahe1WA && r.hc1omega == g.hc1 && r.hc3omega == g.hc3, "\(g.name)")
-            #expect(r.v3omegaWindow == g.window && r.v3omegaFit == g.fit, "\(g.name)")
+            #expect(Self.agrees(r.rahe1omega, g.rahe1) && r.rahe1omegaWA == g.rahe1WA && r.hc1omega == g.hc1 && r.hc3omega == g.hc3, "\(g.name)")
+            #expect(r.v3omegaWindow == g.window && Self.agrees(r.v3omegaFit, g.fit), "\(g.name)")
             #expect(ThreeOmegaFitUseCase().process(signals: g.signals).rahe1omega == r.rahe1omega)
             // The result holds exactly what the tools say, and a tool without a value says why.
             #expect(analysis.control.hfe.value == r.rahe1omega && analysis.control.wa.value == r.rahe1omegaWA && analysis.control.hc.value == r.hc1omega)

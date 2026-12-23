@@ -71,13 +71,15 @@ struct V400FitUseCaseTests {
         // Ideal AHE: R = +1Ω at high positive field, -1Ω at high negative field
         // RAHE = (b⁺ - b⁻) / 2 = (1 - (-1)) / 2 = 1.0
         let n = 161
-        let H = stride(from: -20000.0, through: 20000.0, by: 40000.0 / Double(n - 1)).map { $0 }
+        // Up and back down: HFE reads the branch that returns from the largest field.
+        let up = stride(from: -20000.0, through: 20000.0, by: 40000.0 / Double(n - 1)).map { $0 }
+        let H = up + up.dropLast().reversed()
         let R = H.map { $0 >= 0 ? 1.0 : -1.0 }
 
         let iRms = 0.001 / sqrt(2.0)
         let col1 = R.map { $0 * iRms }
         let col9 = R
-        let col5 = Array(repeating: 2e-5, count: n)
+        let col5 = Array(repeating: 2e-5, count: H.count)
         let file = ThreeOmegaLVMFile(
             iRms: iRms, iAmpFromFilename: nil,
             temperatureK: 10.0, device: "0deg",

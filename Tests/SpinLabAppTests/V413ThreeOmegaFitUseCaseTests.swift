@@ -140,9 +140,12 @@ struct V413ThreeOmegaFitUseCaseTests {
 
     @Test("v3omegaFit is non-nil for clean hysteresis with sufficient high-field points")
     func v3omegaFitNonNil() {
-        let file = makeFieldSweepFile(nHalf: 50)
+        let file = makeFieldSweepFile(v3wDescBias: 0, v3wAscBias: 0, nHalf: 50)
         let result = ThreeOmegaFitUseCase().process(file: file)
         #expect(result.v3omegaFit != nil)
+        // With the default biases the two branches stay 4e-6 V apart at every field, 20 % of the loop: never closed, so no HFE.
+        let biased = ThreeOmegaFitUseCase().process(file: makeFieldSweepFile(nHalf: 50))
+        #expect(biased.v3omegaFit == nil && !biased.v3omegaWindow.isNaN)
     }
 
     @Test("v3omegaFit is nil when high-field region has too few points")
@@ -172,10 +175,10 @@ struct V413ThreeOmegaFitUseCaseTests {
 
     @Test("rahe(3ω, HFE) derived from v3omegaFit / iRms")
     func rahe3omegaHFEDerived() throws {
-        let file = makeFieldSweepFile(rahe3: 0.1, hc3: 3000)
+        let file = makeFieldSweepFile(rahe3: 0.1, hc3: 3000, v3wDescBias: 0, v3wAscBias: 0)
         let result = ThreeOmegaFitUseCase().process(file: file)
         let rahe3 = try #require(result.rahe(harmonic: 3, method: .highField))
-        #expect((0.08...0.1).contains(rahe3), "rahe(3ω, HFE) \(rahe3) should be just below the 0.1 input amplitude (fixture branch biases shave ~10%)")
+        #expect(abs(rahe3 - 0.1) < 1e-9, "rahe(3ω, HFE) \(rahe3) should be the 0.1 input amplitude")
     }
 
     @Test("rahe1omegaWA is extracted via window average on col9")

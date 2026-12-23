@@ -19,7 +19,9 @@ struct P5bThreeOmegaStoreFlowTests {
         let rtHit: WorkflowMeasurementSearchHit
     }
 
-    func makeFixture(temperatures: [String] = ["10", "150", "300"]) throws -> Fixture {
+    /// `v3Step`: how much the 3ω loop grows from one temperature to the next. With 0 every loop has the same height, and then
+    /// the scaling law gives β = 0 exactly.
+    func makeFixture(temperatures: [String] = ["10", "150", "300"], v3Step: Double = 0) throws -> Fixture {
         let e = try P2a.makeEnv(enabled: ["3w", "RT"])
         try P2a.writeBook(e, RTFixtures.defaultBookText())
         let lockDir = FileManager.default.temporaryDirectory.appending(path: "p5blease_\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -28,7 +30,7 @@ struct P5bThreeOmegaStoreFlowTests {
         e.service.writeLease = lease
         var ids: [String] = []
         for (index, t) in temperatures.enumerated() {
-            let resolved = try R.dataset(e, lvm: R.lvm(R.fieldsOe(steps: 24 + index)), conditions: R.conditions(temperature: t))
+            let resolved = try R.dataset(e, lvm: R.lvm(R.fieldsOe(steps: 24 + index), v3Scale: 1 + v3Step * Double(index)), conditions: R.conditions(temperature: t))
             ids.append(resolved.identity.datasetID)
         }
         let rtSource = try P2a.ingest(e, name: "smp_RT.lvm", bytes: RTFixtures.lvm(), channels: nil)
@@ -172,7 +174,7 @@ struct P5bThreeOmegaStoreFlowTests {
 
     @Test("α/β is offered with device, dimensions and RT in its conditions; a dimension change outdates the offer")
     func resultOffer() async throws {
-        let f = try makeFixture(); defer { cleanup(f) }
+        let f = try makeFixture(v3Step: 0.5); defer { cleanup(f) }
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
         store.lastLibraryRootPath = f.e.root.path
@@ -209,7 +211,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let again = try #require(store.resultCandidate(segment: moved, metric: .alpha))
         #expect(abs(again.value / alpha.value - 1) < 1e-9)
         let movedBeta = try #require(store.resultCandidate(segment: moved, metric: .beta))
-        #expect(abs(movedBeta.value / beta.value - pow(30.0 / 26.0, 2)) < 1e-5)
+        #expect(abs(movedBeta.value / beta.value - pow(30.0 / 26.0, 2)) < 1e-9)
 
         // Clearing the device's own dimension removes that override only.
         store.setDeviceDimension(.lxx, to: nil)
