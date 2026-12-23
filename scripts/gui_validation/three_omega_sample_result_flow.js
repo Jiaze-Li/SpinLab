@@ -84,8 +84,10 @@ for (const [i, name] of ["alpha", "beta"].entries()) {
   await main.click(open.element_token);
   const sheet = await viewShowing("Will write");
   // The Definition for this device is preselected and the units match, so Write is enabled at once.
-  const write = await SL.waitFor(`${name} ready to write`, async () => (await buttonNamed(sheet, "Write"))[0]);
+  const ready = () => SL.waitFor(`${name} ready to write`, async () => (await buttonNamed(sheet, "Write"))[0]);
+  await ready();
   if (name === "alpha") out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_alpha_sheet"));
+  const write = await ready(); // a screenshot makes the earlier button token stale
   await sheet.click(write.element_token);
   await SL.shows(main, `written to ${name}`, 12000, MAX);
 }
