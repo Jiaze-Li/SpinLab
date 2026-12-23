@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T16:26:16.506Z",
+  "updatedAt": "2026-12-23T16:40:39.395Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Merge main and take the signal component from its new shared rule",
+    "current": "Keep the acceptance evidence fixed once a virtual-machine task ends",
     "next": "",
     "history": [
       {
@@ -82,6 +82,10 @@
       {
         "at": "2026-12-24T00:25:33+08:00",
         "text": "Show a small saved result such as α as its value instead of 0"
+      },
+      {
+        "at": "2026-12-24T00:40:17+08:00",
+        "text": "Merge main and take the signal component from its new shared rule"
       }
     ],
     "commits": [
@@ -198,6 +202,12 @@
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-24T00:25:33+08:00",
         "message": "Merge main and take the signal component from its new shared rule"
+      },
+      {
+        "sha": "115b143c026a75600a85acc783d118803111a79e",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-24T00:40:17+08:00",
+        "message": "Keep the acceptance evidence fixed once a virtual-machine task ends"
       }
     ],
     "pr": {
