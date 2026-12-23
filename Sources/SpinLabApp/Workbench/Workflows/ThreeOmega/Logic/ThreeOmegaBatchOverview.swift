@@ -187,7 +187,7 @@ enum ThreeOmegaBatchOverview {
             var allRecords: [SweepRecord] = []
             var sweeps3: [ThreeOmegaFieldSweepResult] = []
             var sweeps2: [ThreeOmegaFieldSweepResult] = []
-            var hasQuadY = false
+            var hasPhaseNote = false
             var devices = Set<String>()
             var unrecorded2Count = 0
             var unrecorded3Count = 0
@@ -217,7 +217,7 @@ enum ThreeOmegaBatchOverview {
                         fitted.sourceFilePath = entry.datasetID
                         allRecords.append(SweepRecord(harmonic: harmonic, sweep: fitted))
                         if harmonic == 3 { sweeps3.append(fitted) } else { sweeps2.append(fitted) }
-                        if reading.warnings.contains(where: { $0.contains("quadrature Y") }) { hasQuadY = true }
+                        if reading.warnings.contains(where: { $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) }) { hasPhaseNote = true }
                     } catch ThreeOmegaStandardReadError.harmonicNotAvailable {
                         if harmonic == 3 { unrecorded3Count += 1 } else { unrecorded2Count += 1 }
                     } catch {
@@ -387,7 +387,7 @@ enum ThreeOmegaBatchOverview {
             )
             if anyUnaligned { statusParts.append("2ω/3ω unaligned (separate rows)") }
             else if anyUnalignedMethod { statusParts.append("WA/HFE unaligned (separate rows)") }
-            if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
+            if hasPhaseNote { statusParts.append("check 2ω/3ω phase") }
 
             return SampleRow(
                 sampleKey: sampleKey, sampleName: sampleName, deviceLabels: devices.sorted(),

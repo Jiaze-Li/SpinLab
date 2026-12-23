@@ -52,7 +52,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
             }
             for (column, value) in [
                 ("6221_current_rms_ma", current), ("sr830_8_x_v", shaped(8e-3, -4e-3)),
-                ("sr830_9_x_v", shaped(3e-6, -1e-6, hc: hcOe2)), ("sr830_10_x_v", shaped(6e-6, -2e-6)),
+                (R.signalColumn("9", harmonic: harmonics[1]), shaped(3e-6, -1e-6, hc: hcOe2)), ("sr830_10_x_v", shaped(6e-6, -2e-6)),
                 ("elapsed_s", Double(salt)),   // different bytes for a repeated sweep
             ] {
                 if let at = header.firstIndex(of: column) { cells[at] = R.g(value) }
@@ -111,7 +111,7 @@ struct ThreeOmegaReadOnlyAnalysisTests {
         #expect(first.sourceID == a.source && first.device == "0deg" && first.deviceAngleDeg == 0)
         #expect(Set(first.channels.filter { $0.component == "X" }.map { "\($0.harmonic):\($0.column ?? "")" })
             == ["1:sr830_8_x_v", "2:sr830_9_x_v", "3:sr830_10_x_v"])
-        #expect(first.channels.contains { $0.component == "Y" && $0.harmonic == 3 })
+        #expect(Set(first.channels.filter { $0.component == "Y" }.map(\.harmonic)) == [1, 2, 3])
         #expect(!report.inputs.flatMap(\.channels).contains { $0.column == "range_wait_s" })
         let lvmInput = try #require(report.inputs.first { $0.datasetID == lvm3w.identity.datasetID })
         #expect(lvmInput.declaredHarmonics == [1, 3] && lvmInput.analyzedHarmonics == [3])

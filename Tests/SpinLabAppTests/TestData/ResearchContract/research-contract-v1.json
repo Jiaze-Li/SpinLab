@@ -1907,7 +1907,7 @@
         "devices": ["0deg", "30deg", "60deg"],
         "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω Y signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
@@ -2556,7 +2556,7 @@
         "devices": ["0deg", "30deg", "60deg"],
         "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω Y signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30

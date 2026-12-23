@@ -101,7 +101,7 @@ enum ThreeOmegaStandardFigureSet {
 
         func outcome(_ harmonic: Int) -> Outcome {
             if let failure { return .readFailure(failure) }
-            return outcomes[harmonic] ?? .missingHarmonic("the Dataset has no \(harmonic)ω signal")
+            return outcomes[harmonic] ?? .missingHarmonic("the Dataset has no \(ThreeOmegaStandardReader.signalName(harmonic)) signal")
         }
     }
 
@@ -139,7 +139,7 @@ enum ThreeOmegaStandardFigureSet {
             Sweep(
                 datasetID: reading.input.datasetID, revision: revision, device: s.device, harmonic: harmonic, temperatureK: s.temperatureK,
                 currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, warnings: reading.warnings,
-                reportVolts: harmonic == 1 ? s.v1 : (harmonic == 2 ? reading.quadratureVolts : s.vN)
+                reportVolts: harmonic == 1 ? s.v1 : s.vN
             )
         }
         var out: [Int: Sweep] = [:]
