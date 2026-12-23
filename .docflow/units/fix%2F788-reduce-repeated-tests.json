@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:42:54.652Z",
+  "updatedAt": "2026-12-23T04:01:06.810Z",
   "task": {
     "id": "fix/788-reduce-repeated-tests",
     "branch": "fix/788-reduce-repeated-tests",
     "title": "fix/788-reduce-repeated-tests",
     "task": "Development branch: fix/788-reduce-repeated-tests",
     "started": "2026-12-23T11:17:39+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Format Swift fixture names explicitly on macOS so T01 really fails when requested",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 792,
-      "state": "open",
+      "state": "closed",
       "title": "Reserve full runs for final verification and avoid unnecessary retests (#788)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/792",
-      "merged": false,
-      "updatedAt": "2026-12-23T03:42:35Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T04:00:51Z",
+      "closedAt": "2026-12-23T04:00:51Z",
+      "updatedAt": "2026-12-23T04:00:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T04:00:51Z",
+    "outcome": "Merged"
   }
 }
