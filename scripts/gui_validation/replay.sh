@@ -78,7 +78,7 @@ fi
 [[ ${#SELECTED_FLOWS[@]} -gt 0 ]] || { echo "refuse: no flows selected" >&2; exit 2; }
 for fl in "${SELECTED_FLOWS[@]}"; do
   case "$fl" in
-    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page) ;;
+    area_smoke|sample_gallery|three_omega_batch_screening|archive_folders_settings|archive_folders_failure|inbox_discard|publish_page|sample_history_warning) ;;
     *) echo "refuse: unknown flow '$fl'" >&2; exit 2 ;;
   esac
 done
@@ -254,6 +254,10 @@ prepare_flow_fixture() {
       print -r -- "good log" > "$drop/good/good.log"
       print -r -- "inbox_drop" > "$fx_dir/config/seed_inbox_drop.txt"
       ;;
+    sample_history_warning)
+      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
+      print -r -- "not a history" > "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample_change_log.json"
+      ;;
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       python3 -I - "$fx_dir" <<'PY'
@@ -427,6 +431,12 @@ run_one_flow() {
     )
     # objective record of the settings file while each launch runs (file_watch.py, started by run_flow.sh)
     sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_between.sh" "${sess_args[@]}")
+  fi
+
+  if [[ "$flow_name" == sample_history_warning ]]; then
+    shots_json="{\"launch1\":\"$shots_root/launch1\"}"
+    mkdir -p "$shots_root/launch1"
+    sess_args+=(--preset library --flow "$HERE/sample_history_warning_flow.js" --shots "$shots_root/launch1")
   fi
 
   if [[ "$flow_name" == publish_page ]]; then

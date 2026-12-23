@@ -37,7 +37,7 @@ struct SaveLibrarySampleEditsRecheckTests {
                 return snapshots == 1 ? self.index(first) : self.index(secondSnapshot)
             },
             applyDraft: { _, current in current },
-            updateSample: { _, _ in writes += 1 },
+            updateSample: { _, _ in writes += 1; return nil },
             resolveRegistrySourceURL: { nil },
             syncRegistrySource: { _, _, _ in
                 LibraryRegistrySourceSyncResult(

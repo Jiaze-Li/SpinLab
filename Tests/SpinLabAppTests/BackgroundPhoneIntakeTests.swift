@@ -233,7 +233,11 @@ struct LibraryWriteLeaseBackgroundHolderTests {
         defer { try? FileManager.default.removeItem(at: locks.deletingLastPathComponent()) }
         let collector = LibraryWriteLease(lockDirectory: locks)
         #expect(collector.acquire(rootURL: lib, as: .background) == .writable)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { collector.release() }
+        // A thread of its own: other tests can keep the global queue busy for longer than the wait.
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: 0.5)
+            collector.release()
+        }
         let app = LibraryWriteLease(lockDirectory: locks)
         app.backgroundHolderWait = 10
         #expect(app.acquire(rootURL: lib) == .writable)

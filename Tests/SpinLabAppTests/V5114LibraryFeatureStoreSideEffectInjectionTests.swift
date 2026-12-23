@@ -14,10 +14,10 @@ private final class FakeLibrarySidecarCapability: LibrarySidecarCapability {
         return nil
     }
 
-    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) -> Bool { false }
-    func removeConditionOverride(sidecarPath: String, conditionId: String) -> Bool { false }
-    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) -> Bool { false }
-    func clearWorkflowOverride(sidecarPath: String) -> Bool { false }
+    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) throws {}
+    func removeConditionOverride(sidecarPath: String, conditionId: String) throws {}
+    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) throws {}
+    func clearWorkflowOverride(sidecarPath: String) throws {}
     func recomputeAllMeasurementSidecars(rootURL: URL) -> LibraryStore.BackfillSidecarsResult {
         LibraryStore.BackfillSidecarsResult(
             scannedSampleCount: 0,

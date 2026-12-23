@@ -93,8 +93,8 @@ import Foundation
                 onCommitLibraryMutation?(rootURL, libraryPreview?.index)
             }
             if let nonFatalError {
-                onPresentError?(nonFatalError, "Sync Warning")
-                facadeLogger?.warning(.library, "Library sample edit saved with sync warning", metadata: [
+                onPresentError?(nonFatalError, "Saved with a Warning")
+                facadeLogger?.warning(.library, "Library sample edit saved with a warning", metadata: [
                     "reason": nonFatalError.localizedDescription
                 ])
             }

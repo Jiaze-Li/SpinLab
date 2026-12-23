@@ -115,7 +115,9 @@ extension LibraryStore {
         invalidateNodeCache(at: isV2 ? recordsDirectoryURL(rootURL) : batchesDirectoryURL(rootURL))
     }
 
-    func updateSample(_ sample: LibrarySample, rootURL: URL, changeSource: String = "system_update") throws {
+    /// Returns what the user should know although the Sample is saved: its history could not be written (also logged).
+    @discardableResult
+    func updateSample(_ sample: LibrarySample, rootURL: URL, changeSource: String = "system_update") throws -> String? {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(layoutError) = layout {
             throw layoutError
@@ -127,20 +129,12 @@ extension LibraryStore {
             previous = disk
             disk.takeMetadata(from: layout.isV2 ? sample.strippingBatchGrowthParameters() : sample)
         }
-        let changes = appendSampleChangeLogIfNeeded(
-            previous: previous,
-            updated: sampleToWrite,
-            source: changeSource,
-            sampleURL: sampleURL
-        )
-        appendBatchEditLogIfNeeded(
-            changes: changes,
-            updated: sampleToWrite,
-            source: changeSource,
-            rootURL: rootURL
-        )
+        let warning = previous.flatMap {
+            recordSampleChange(from: $0, to: sampleToWrite, source: changeSource, sampleURL: sampleURL, rootURL: rootURL)
+        }
         invalidateNodeCache(at: sampleURL)
         invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
+        return warning
     }
 
     func updateBatch(_ batch: LibraryBatch, rootURL: URL) throws {
@@ -397,24 +391,5 @@ extension LibraryStore {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(value).write(to: url, options: .atomic)
-    }
-
-    func writeJSON<T: Encodable>(_ value: T, to url: URL) {
-        guard LibraryWriteLease.shared.allowsWrite(to: url) else { return }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        let data: Data
-        do {
-            data = try encoder.encode(value)
-        } catch {
-            fputs("[SpinLab] LibraryStore: JSON encode failed for \(url.lastPathComponent): \(error)\n", stderr)
-            return
-        }
-        do {
-            try data.write(to: url, options: .atomic)
-        } catch {
-            fputs("[SpinLab] LibraryStore: write failed for \(url.lastPathComponent): \(error)\n", stderr)
-        }
     }
 }

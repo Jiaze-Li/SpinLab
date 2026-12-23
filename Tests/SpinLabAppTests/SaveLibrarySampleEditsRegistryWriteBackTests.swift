@@ -34,7 +34,7 @@ struct SaveLibrarySampleEditsRegistryWriteBackTests {
             input: .init(rootPath: root.path, draft: draft, baseSample: base),
             snapshotIndexFromFilesystem: { _ in index },
             applyDraft: { _, current in current },
-            updateSample: { _, _ in },
+            updateSample: { _, _ in nil },
             resolveRegistrySourceURL: { registryURL },
             syncRegistrySource: { _, _, _ in
                 calls += 1

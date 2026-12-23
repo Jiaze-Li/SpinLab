@@ -240,7 +240,7 @@ struct LibraryWorkspaceHost: ViewModifier {
                 onCancelSwitch: { appState.library.cancelPendingSelectionChange() },
                 isShowingSampleChangeLog: $state.isShowingSampleChangeLog,
                 selectedSample: state.selectedSample(appState),
-                changeLogEntries: state.selectedSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? [],
+                changeLog: state.selectedSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? ([], nil),
                 isShowingGlobalManualLog: $state.isShowingGlobalManualLog,
                 globalManualLogs: appState.library.libraryGlobalManualLogs,
                 globalManualLogError: appState.library.libraryGlobalManualLogError,

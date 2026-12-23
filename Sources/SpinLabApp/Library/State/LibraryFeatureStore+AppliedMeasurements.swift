@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 @MainActor extension LibraryFeatureStore {
@@ -59,11 +60,12 @@ import SpinLabDomain
         }
     }
 
-    func sampleChangeLog(for sample: LibrarySample) -> [LibrarySampleChangeLogEntry] {
-        guard let rootPath = librarySettings.rootPath else {
-            return []
+    /// The Sample's history, or why it cannot be read.
+    func sampleChangeLog(for sample: LibrarySample) -> (entries: [LibrarySampleChangeLogEntry], error: String?) {
+        guard let rootPath = librarySettings.rootPath else { return ([], nil) }
+        do { return (try libraryStore.sampleChangeLog(for: sample, rootURL: URL(fileURLWithPath: rootPath)), nil) } catch {
+            return ([], error.localizedDescription)
         }
-        return libraryStore.sampleChangeLog(for: sample, rootURL: URL(fileURLWithPath: rootPath))
     }
 
     func loadSidecar(for measurement: AppliedMeasurement) -> SpinLabFileSidecar? {
@@ -71,48 +73,38 @@ import SpinLabDomain
     }
 
     func saveConditionOverride(measurement: AppliedMeasurement, conditionId: String, value: String) {
-        guard canMutateLibraryDetailSelection else { return }
-        let updated = librarySidecarService.saveConditionOverride(
-            sidecarPath: measurement.id,
-            conditionId: conditionId,
-            value: value
-        )
-        if updated {
-            appliedMeasurementsCacheBySampleID.removeAll()
-            refreshSelectedDrawerAppliedMeasurementsIfNeeded()
+        saveOverride(of: measurement) {
+            try librarySidecarService.saveConditionOverride(sidecarPath: measurement.id, conditionId: conditionId, value: value)
         }
     }
 
     func removeConditionOverride(measurement: AppliedMeasurement, conditionId: String) {
-        guard canMutateLibraryDetailSelection else { return }
-        let updated = librarySidecarService.removeConditionOverride(
-            sidecarPath: measurement.id,
-            conditionId: conditionId
-        )
-        if updated {
-            appliedMeasurementsCacheBySampleID.removeAll()
-            refreshSelectedDrawerAppliedMeasurementsIfNeeded()
+        saveOverride(of: measurement) {
+            try librarySidecarService.removeConditionOverride(sidecarPath: measurement.id, conditionId: conditionId)
         }
     }
 
     func saveWorkflowOverride(measurement: AppliedMeasurement, workflowOverride: String) {
-        guard canMutateLibraryDetailSelection else { return }
-        let updated = librarySidecarService.saveWorkflowOverride(
-            sidecarPath: measurement.id,
-            workflowOverride: workflowOverride
-        )
-        if updated {
-            appliedMeasurementsCacheBySampleID.removeAll()
-            refreshSelectedDrawerAppliedMeasurementsIfNeeded()
+        saveOverride(of: measurement) {
+            try librarySidecarService.saveWorkflowOverride(sidecarPath: measurement.id, workflowOverride: workflowOverride)
         }
     }
 
     func clearWorkflowOverride(measurement: AppliedMeasurement) {
+        saveOverride(of: measurement) { try librarySidecarService.clearWorkflowOverride(sidecarPath: measurement.id) }
+    }
+
+    private func saveOverride(of measurement: AppliedMeasurement, _ save: () throws -> Void) {
         guard canMutateLibraryDetailSelection else { return }
-        let updated = librarySidecarService.clearWorkflowOverride(sidecarPath: measurement.id)
-        if updated {
+        do {
+            try save()
             appliedMeasurementsCacheBySampleID.removeAll()
             refreshSelectedDrawerAppliedMeasurementsIfNeeded()
+        } catch {
+            facadeLogger?.error(.library, "Measurement override not saved", metadata: [
+                "path": measurement.id, "reason": error.localizedDescription
+            ])
+            onPresentError?(AppError.from(error, fallback: "The change could not be saved."), "Save Failed")
         }
     }
 
