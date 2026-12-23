@@ -30,7 +30,14 @@
         "message": "Drop the removed Sample writer from the unused-code baseline"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 817,
+      "state": "open",
+      "title": "Give the stored Sample record one owner so concurrent saves cannot lose data",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/817",
+      "merged": false,
+      "updatedAt": "2026-12-23T10:14:42Z"
+    },
     "completed": null,
     "outcome": null
   }
