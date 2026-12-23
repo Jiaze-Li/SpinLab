@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:05:58.698Z",
+  "updatedAt": "2026-12-23T04:25:05.554Z",
   "task": {
     "id": "fix/test-publish-own-rules-book",
     "branch": "fix/test-publish-own-rules-book",
     "title": "fix/test-publish-own-rules-book",
     "task": "Development branch: fix/test-publish-own-rules-book",
     "started": "2026-12-23T10:16:19+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (v7.39.4) into the isolated publish fix",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 784,
-      "state": "open",
+      "state": "closed",
       "title": "Keep test publishes away from the real Rules Book and restart the collector after an install",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/784",
-      "merged": false,
-      "updatedAt": "2026-12-23T03:05:43Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T04:24:53Z",
+      "closedAt": "2026-12-23T04:24:53Z",
+      "updatedAt": "2026-12-23T04:24:53Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T04:24:53Z",
+    "outcome": "Merged"
   }
 }
