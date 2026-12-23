@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T14:49:39.963Z",
+  "task": {
+    "id": "claude/install-swaps-signed-app",
+    "branch": "claude/install-swaps-signed-app",
+    "title": "claude/install-swaps-signed-app",
+    "task": "Development branch: claude/install-swaps-signed-app",
+    "started": "2026-12-23T22:49:19+08:00",
+    "status": "In progress",
+    "current": "Install SpinLab by swapping in a finished, signed app",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c281116e172984086c5706552314fb159dd4eeeb",
+        "branch": "claude/install-swaps-signed-app",
+        "timestamp": "2026-12-23T22:49:19+08:00",
+        "message": "Install SpinLab by swapping in a finished, signed app"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
