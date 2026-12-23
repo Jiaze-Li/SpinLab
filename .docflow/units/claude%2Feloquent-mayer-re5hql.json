@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:05:45.727Z",
+  "updatedAt": "2026-12-23T09:10:44.968Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
     "status": "Completed",
-    "current": "Keep the harmonics of one Sample and condition in one report row (#795)",
+    "current": "Record the condition of each loop figure in the contract golden (#795)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-23T09:05:25Z",
         "text": "State each Workbench file's job in the file and drop the per-file list"
+      },
+      {
+        "at": "2026-12-23T09:10:27Z",
+        "text": "Keep the harmonics of one Sample and condition in one report row (#795)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "claude/eloquent-mayer-re5hql",
         "timestamp": "2026-12-23T09:05:25Z",
         "message": "Keep the harmonics of one Sample and condition in one report row (#795)"
+      },
+      {
+        "sha": "424d4456af581f76bbe8ff8390819eb35bbd0bfb",
+        "branch": "claude/eloquent-mayer-re5hql",
+        "timestamp": "2026-12-23T09:10:27Z",
+        "message": "Record the condition of each loop figure in the contract golden (#795)"
       }
     ],
     "pr": {
