@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:18:01.001Z",
+  "updatedAt": "2026-12-23T03:18:23.434Z",
   "task": {
     "id": "fix/788-reduce-repeated-tests",
     "branch": "fix/788-reduce-repeated-tests",
@@ -19,7 +19,14 @@
         "message": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 792,
+      "state": "open",
+      "title": "Reserve full runs for final verification and avoid unnecessary retests (#788)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/792",
+      "merged": false,
+      "updatedAt": "2026-12-23T03:18:05Z"
+    },
     "completed": null,
     "outcome": null
   }
