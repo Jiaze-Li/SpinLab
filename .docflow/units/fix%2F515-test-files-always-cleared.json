@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:30:16.833Z",
+  "updatedAt": "2026-12-23T01:50:24.958Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/515-test-files-always-cleared",
     "started": "2026-12-23T09:29:34+08:00",
     "status": "In progress",
-    "current": "Delete every test's temporary files when its process ends, and drop the old cleanup",
+    "current": "Put the test tools' own temporary files inside the deleted folder too",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T09:47:55+08:00",
+        "text": "Delete every test's temporary files when its process ends, and drop the old cleanup"
+      }
+    ],
     "commits": [
       {
         "sha": "eff2919ea75958cd95b7e6023b69577919424b92",
         "branch": "fix/515-test-files-always-cleared",
         "timestamp": "2026-12-23T09:29:34+08:00",
         "message": "Delete every test's temporary files when its process ends, and drop the old cleanup"
+      },
+      {
+        "sha": "8a6fe70dd76541a822fe47ce6aa91d5ec6ee7a5d",
+        "branch": "fix/515-test-files-always-cleared",
+        "timestamp": "2026-12-23T09:47:55+08:00",
+        "message": "Put the test tools' own temporary files inside the deleted folder too"
       }
     ],
     "pr": {
