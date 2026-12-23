@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T14:49:43.105Z",
+  "updatedAt": "2026-12-23T14:52:23.495Z",
   "task": {
     "id": "claude/install-swaps-signed-app",
     "branch": "claude/install-swaps-signed-app",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/install-swaps-signed-app",
     "started": "2026-12-23T22:49:19+08:00",
     "status": "In progress",
-    "current": "Install SpinLab by swapping in a finished, signed app",
+    "current": "Name the installer's staging folder beside the app without mktemp",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T22:52:05+08:00",
+        "text": "Install SpinLab by swapping in a finished, signed app"
+      }
+    ],
     "commits": [
       {
         "sha": "c281116e172984086c5706552314fb159dd4eeeb",
         "branch": "claude/install-swaps-signed-app",
         "timestamp": "2026-12-23T22:49:19+08:00",
         "message": "Install SpinLab by swapping in a finished, signed app"
+      },
+      {
+        "sha": "2d2ff2ef500fb35dc640de0b5d1f3ac7a0c4d481",
+        "branch": "claude/install-swaps-signed-app",
+        "timestamp": "2026-12-23T22:52:05+08:00",
+        "message": "Name the installer's staging folder beside the app without mktemp"
       }
     ],
     "pr": {
