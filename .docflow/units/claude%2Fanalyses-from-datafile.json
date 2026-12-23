@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T16:02:49.661Z",
+  "task": {
+    "id": "claude/analyses-from-datafile",
+    "branch": "claude/analyses-from-datafile",
+    "title": "claude/analyses-from-datafile",
+    "task": "Development branch: claude/analyses-from-datafile",
+    "started": "2026-12-24T00:02:29+08:00",
+    "status": "In progress",
+    "current": "Judge what a Dataset can be analysed for by its columns, not its workflow name",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "408e5fc7e26f29a23d38a0eacb7db203b38a24ac",
+        "branch": "claude/analyses-from-datafile",
+        "timestamp": "2026-12-24T00:02:29+08:00",
+        "message": "Judge what a Dataset can be analysed for by its columns, not its workflow name"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
