@@ -154,7 +154,7 @@ enum ThreeOmegaStandardFigureContract {
         var curves: [Curve]
         /// One line per sweep drawn: who, which Dataset and revision, the numbers it gives.
         var sweeps: [SweepFacts]
-        /// Values that do not exist (HFE with too few high-field points, Hc with no single crossing): stay absent.
+        /// Values that do not exist (HFE of a loop without a saturated branch, Hc with no single crossing): stay absent.
         var absent: [String]
         var notes: [String]
         var harmonicReport: ThreeOmegaHarmonicReport? = nil

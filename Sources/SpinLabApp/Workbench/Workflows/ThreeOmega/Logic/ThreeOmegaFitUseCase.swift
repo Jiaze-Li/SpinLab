@@ -12,7 +12,7 @@ import SpinLabDomain
 struct ThreeOmegaFitUseCase {
 
     /// High-field fraction for linear extrapolation (RAHE and HFE intercepts).
-    /// Points with |H| > highFrac × Hmax are used for the linear fit.
+    /// Points with |H| > highFrac × Hmax on the way back from the largest field are used for the linear fit.
     var highFrac: Double = 0.70
 
     /// Minimum points required in high-field region for fit.

@@ -53,6 +53,8 @@ enum ThreeOmegaStandardFigureSet {
         var result: ThreeOmegaFieldSweepResult
 
         var hasFit: Bool { lines != nil && raheHFEOhm != nil }
+        /// Why the analysed loop has no HFE.
+        var hfeReason: String { outcomes.hfe.reason ?? "no finite value" }
     }
 
     /// One Dataset's loop at one harmonic, in the units of the figure (ohm, tesla).

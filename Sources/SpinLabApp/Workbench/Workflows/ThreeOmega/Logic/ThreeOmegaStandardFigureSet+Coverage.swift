@@ -178,7 +178,7 @@ extension ThreeOmegaStandardFigureSet {
         if request.views.contains(.fit), !lacking.isEmpty {
             row.state = "fitFailure"
             notes.insert("no high-field extrapolation for " + lacking.sorted().joined(separator: ", ")
-                + " (too few high-field points); the fit view is not drawn, the window average does not stand in", at: 0)
+                + "; the fit view is not drawn, the window average does not stand in", at: 0)
         } else {
             row.state = "drawn"
         }

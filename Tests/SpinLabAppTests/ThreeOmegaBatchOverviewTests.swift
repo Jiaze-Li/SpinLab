@@ -465,8 +465,9 @@ struct ThreeOmegaBatchOverviewTests {
         let halfAsc = fieldsT.firstIndex(of: 1.2) ?? (n / 2)
         func makeSignal(offsetNV: Double) -> [Double] {
             let halfV = offsetNV * 1e-9
-            return fieldsT.enumerated().map { idx, _ in
-                idx <= halfAsc ? -halfV : halfV
+            // A square loop that switches between 0.9 T and 0.95 T and is closed above.
+            return fieldsT.enumerated().map { idx, h in
+                abs(h) > 0.9 ? (h > 0 ? halfV : -halfV) : (idx <= halfAsc ? -halfV : halfV)
             }
         }
         let v1 = fieldsT.map { $0 * 1e-4 }

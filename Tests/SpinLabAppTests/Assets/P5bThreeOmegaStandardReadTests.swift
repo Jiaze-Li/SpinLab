@@ -42,13 +42,13 @@ struct P5bThreeOmegaStandardReadTests {
 
     // MARK: Files
 
-    static func lvm(_ fields: [Double], currentScale: Double = 1, badRow: Int? = nil) -> Data {
+    static func lvm(_ fields: [Double], currentScale: Double = 1, badRow: Int? = nil, v3Scale: Double = 1) -> Data {
         let s = signals(fields)
         let header = P5aLVMDispositionTests.headerLine
         var lines = [header, " ", " "]
         for i in fields.indices {
             var cells = Array(repeating: "0.002", count: 11)
-            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i]); cells[9] = g(s.r1[i] * currentScale * (i == badRow ? 10 : 1))
+            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i] * v3Scale); cells[9] = g(s.r1[i] * currentScale * (i == badRow ? 10 : 1))
             cells[10] = "317.2"
             lines.append(cells.joined(separator: "\t"))
         }

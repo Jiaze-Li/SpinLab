@@ -77,7 +77,7 @@ extension ThreeOmegaStandardFigureSet {
             series: series, legendDimension: "Device"
         )
         var absent = comparison.missingFitItems.map {
-            "\(deviceLabel($0.device)) at \(temperatureText($0.temperatureK)): R_AHE(\(harmonic)ω) by HFE does not exist (too few high-field points); the window average is not used in its place"
+            "\(deviceLabel($0.device)) at \(temperatureText($0.temperatureK)): R_AHE(\(harmonic)ω) by HFE does not exist (\(byRef[$0.sourceRef]?.extraction?.hfeReason ?? "not extracted")); the window average is not used in its place"
         }
         if isHc {
             absent += sweeps.filter { (harmonic == 1 ? $0.extraction?.result.hc1omega : $0.extraction?.result.hc3omega) == nil }.map {

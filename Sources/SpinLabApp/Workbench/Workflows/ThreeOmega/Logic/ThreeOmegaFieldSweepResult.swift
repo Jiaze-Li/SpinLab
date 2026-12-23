@@ -57,7 +57,7 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     var v3omegaWindow: Double       // V  (primary result)
 
     // V^(3ω)_AHE — cross-check: high-field linear extrapolation (b⁺ − b⁻) / 2.
-    // nil when high-field point count is insufficient for a stable fit.
+    // nil when the loop has no saturated branch to fit (ThreeOmegaLoopExtraction.highField).
     var v3omegaFit: Double?         // V  (cross-check; nil = fit failed)
 
     /// Stable identity key for series ordering.
