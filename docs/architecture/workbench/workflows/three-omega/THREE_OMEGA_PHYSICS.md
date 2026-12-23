@@ -97,9 +97,12 @@ loops work.
 1ω uses the instrument's resistance column (`R = V1ω / I_rms` when the file has none); 3ω has none, so it divides the voltage result by
 `I_rms`. HFE is linear in the signal, so both routes equal `V_AHE / I`.
 
-**No fallback when HFE fails** (Jack's decision). Without a saturated branch to fit `v3omegaFit` is nil: the HFE
-value does not exist and is never replaced by WA. RAHE–T, the sample comparison, the
-screening overview and the Scaling Law each leave that temperature out and say why.
+**No fallback when HFE fails** (Jack's decision). Without a saturated branch to fit, the HFE
+value (`rahe1omega` for 1ω, `v3omegaFit` for the analysed harmonic) is nil: it does not exist and is never
+replaced by WA. RAHE–T, the sample comparison, the screening overview and the Scaling Law each leave
+that temperature out and say so. The sweep result keeps the reason the extraction gave (`raheAbsence`), and
+the RAHE–T, comparison and scaling notes repeat it, for 1ω as for the analysed harmonic; a result saved
+without reasons says the reason is not recorded.
 
 ## 4. Scaling law
 

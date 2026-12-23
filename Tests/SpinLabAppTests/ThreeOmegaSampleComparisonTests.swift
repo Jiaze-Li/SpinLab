@@ -353,7 +353,7 @@ struct ThreeOmegaSampleComparisonTests {
         s60.v3omegaFit = 82e-9
 
         let hfe = ThreeOmegaSampleComparison.compute(
-            sweeps: [s0, s30Fail, s60], quantity: .rahe3omega, method: .highField, allowMethodFallback: false
+            sweeps: [s0, s30Fail, s60], quantity: .rahe3omega, method: .highField
         )
         let grp = try #require(hfe.comparableGroups.first)
         #expect(grp.distinctAngles == [0.0, 60.0])

@@ -1109,7 +1109,7 @@ struct ThreeOmegaBatchOverviewTests {
             fitted.sourceFilePath = entry.datasetID
             return fitted
         }
-        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, allowMethodFallback: false)
+        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField)
         let cmpGroup = try #require(cmpHFE.comparableGroups.first)
         let expectedDeltaNV = (try #require(cmpGroup.points.first { $0.angle == 60 }).value
             - (try #require(cmpGroup.points.first { $0.angle == 0 }).value)) * cmpGroup.currentA * 1e9

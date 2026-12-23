@@ -301,7 +301,7 @@ struct ThreeOmegaStandardFigureSetTests {
         let hc1 = ThreeOmegaPlotComputation.comparison(.hc1omega, sweeps: results)
         #expect(hc.signalHarmonic == 3 && hc1.signalHarmonic == 1)
         #expect(hc.comparableGroups.count == 1 && hc.comparableGroups[0].points.count == 2)
-        #expect(hc.comparableGroups[0].points.allSatisfy { $0.value == results[0].hc3omega && $0.actualMethod == nil })
+        #expect(hc.comparableGroups[0].points.allSatisfy { $0.value == results[0].hc3omega })
         #expect(hc1.comparableGroups[0].points.allSatisfy { $0.value == results[0].hc1omega })
         #expect(hc.missingFitItems.isEmpty)
         // R_AHE is unchanged by it.
