@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T03:18:01.001Z",
+  "task": {
+    "id": "fix/788-reduce-repeated-tests",
+    "branch": "fix/788-reduce-repeated-tests",
+    "title": "fix/788-reduce-repeated-tests",
+    "task": "Development branch: fix/788-reduce-repeated-tests",
+    "started": "2026-12-23T11:17:39+08:00",
+    "status": "In progress",
+    "current": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ba27e8d8b00a4cdb1e29b34950b60ea8dc00269b",
+        "branch": "fix/788-reduce-repeated-tests",
+        "timestamp": "2026-12-23T11:17:39+08:00",
+        "message": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
