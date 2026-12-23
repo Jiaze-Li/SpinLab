@@ -275,6 +275,7 @@ enum ResearchTopicSyncCoordinator {
         let updated = try? syncStore.update(topicID: topicID, libraryID: libraryID, initialUpdateID: expectedUpdateID) { record in
             if verifyOnly != nil && record != existing { return }
             recorded = true
+            if record.outranks(result, startedFrom: existing, updateID: expectedUpdateID, at: target) { return }
             record.lastAttemptAt = stamp
             if let target { record.setTarget(target) }
             if let link = result.topicLink {
