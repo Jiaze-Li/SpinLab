@@ -83,7 +83,9 @@ echo "Packaging app bundle at ${APP_BUNDLE_PATH}..."
 # Assemble and sign beside the installed app, then swap it in whole. launchd starts the background collector from
 # APP_BUNDLE_PATH every minute: a half-built app there would be run, and signing it while it runs fails (#832).
 mkdir -p "$(dirname "${APP_BUNDLE_PATH}")"
-STAGE_DIR="$(mktemp -d "$(dirname "${APP_BUNDLE_PATH}")/.${APP_NAME}-install.XXXXXX")"
+# On the same disk as the app, so that moving it in is a rename.
+STAGE_DIR="$(dirname "${APP_BUNDLE_PATH}")/.${APP_NAME}-install.$$"
+mkdir "${STAGE_DIR}"
 STAGED_APP="${STAGE_DIR}/$(basename "${APP_BUNDLE_PATH}")"
 PREVIOUS_APP="${STAGE_DIR}/previous.app"
 finish_stage() {
