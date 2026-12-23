@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Proves the Plot Style Guard passes the real tree and rejects deliberate violations.
 set -euo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 GUARD="$ROOT_DIR/scripts/check_plot_style.sh"
 FIX="$ROOT_DIR/scripts/tests/plot_style_guard_fixtures"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"; trap 'rm -rf "$TMP"' EXIT
 
 echo "== real tree must pass =="
 "$GUARD"

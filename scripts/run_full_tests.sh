@@ -30,6 +30,9 @@ if [[ "${1:-}" != "--spinlab-guarded" ]]; then
 fi
 shift
 
+# Only the last run's logs are kept, and only when it failed.
+rm -rf "$repo_root/.build/spinlab-test-logs"
+
 watchdog() { python3 -u "$script_dir/swift_test_watchdog.py" -- "$@"; }
 
 # Read before the build, so a rerun can prove that its test binary holds the same code.

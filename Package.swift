@@ -39,9 +39,14 @@ let package = Package(
                 .process("config")
             ]
         ),
+        .target(
+            name: "TestFilesBoundary",
+            path: "Tests/TestFilesBoundary"
+        ),
         .testTarget(
             name: "SpinLabAppTests",
             dependencies: [
+                "TestFilesBoundary",
                 "SpinLabApp",
                 "SpinLabCore",
                 "SpinLabDomain"

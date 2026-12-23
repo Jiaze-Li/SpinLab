@@ -30,7 +30,7 @@ if [ "$_spinlab_map_rc" -gt 1 ] || [ "$_spinlab_arch_rc" -gt 1 ]; then
 fi
 if [ "$_spinlab_arch_rc" -eq 1 ]; then
     if ! (
-        _spinlab_snapshot=$(mktemp -d) || exit 1
+        _spinlab_snapshot=$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX") || exit 1
         trap 'rm -rf "$_spinlab_snapshot"' 0
         trap 'exit 1' HUP INT TERM
         git checkout-index --prefix="$_spinlab_snapshot/" -af || exit 1

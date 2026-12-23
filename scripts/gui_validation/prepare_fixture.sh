@@ -299,7 +299,7 @@ if [[ "$PRESET" == "3w-batch" ]]; then
   trap cleanup_export_tmp EXIT
 
   if [[ -z "$EXPORT_DIR" ]]; then
-    OWN_EXPORT_TMP=$(mktemp -d)
+    OWN_EXPORT_TMP=$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")
     EXPORT_DIR="$OWN_EXPORT_TMP/3w_export"
     (cd "$REPO_ROOT" && SPINLAB_3W_BATCH_GUI_EXPORT_DIR="$EXPORT_DIR" swift test --filter ThreeOmegaBatchOverviewTests >/dev/null) || {
       echo "FAIL: failed to export 3w-batch fixture via ThreeOmegaBatchOverviewTests" >&2

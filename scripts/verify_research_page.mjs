@@ -127,6 +127,11 @@ const chrome = spawn(
   ],
   { stdio: 'ignore' },
 );
+// On every way out, also process.exit(): Chrome writes its profile until it is gone, so retry.
+process.on('exit', () => {
+  try { chrome.kill('SIGKILL'); } catch {}
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch {}
+});
 
 let ws;
 const pending = new Map();
@@ -445,6 +450,5 @@ try {
   else console.log(JSON.stringify({ status: 'notVerified', reason: `Browser check could not run (${String(error.message || error).slice(0, 200)}).`, checks: {} }));
 } finally {
   try { ws?.close(); } catch {}
-  try { chrome.kill(); } catch {}
-  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  chrome.kill('SIGKILL');
 }
