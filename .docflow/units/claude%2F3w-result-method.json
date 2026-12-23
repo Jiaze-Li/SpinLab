@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T16:40:42.014Z",
+  "updatedAt": "2026-12-23T17:01:13.351Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
     "title": "claude/3w-result-method",
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep the acceptance evidence fixed once a virtual-machine task ends",
     "next": "",
     "history": [
@@ -212,13 +212,15 @@
     ],
     "pr": {
       "number": 824,
-      "state": "open",
+      "state": "closed",
       "title": "Record how a saved 3ω result was computed",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/824",
-      "merged": false,
-      "updatedAt": "2026-12-23T16:40:23Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T17:00:55Z",
+      "closedAt": "2026-12-23T17:00:56Z",
+      "updatedAt": "2026-12-23T17:00:56Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T17:00:55Z",
+    "outcome": "Merged"
   }
 }
