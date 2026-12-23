@@ -31,7 +31,7 @@ for arg in "$@"; do
 done
 
 # ─── tmp workspace ────────────────────────────────────────────────────────────
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 RAW_FILE="$TMP_DIR/raw.txt"

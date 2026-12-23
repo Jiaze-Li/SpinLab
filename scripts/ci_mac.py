@@ -18,7 +18,8 @@ import time
 REPO = "Jiaze-Li/SpinLab"
 GITHUB, OWN = "macos-latest", ["self-hosted", "spinlab-mac"]
 # Of 167 jobs that got a GitHub Mac in December 2026, 135 had it within 2 minutes; most others took 5 or 10.
-WAIT = 120
+# Jack chose 8 minutes: a job moved earlier often only queues on his Mac behind other work.
+WAIT = 8 * 60
 
 
 def got_no_github_mac(job):

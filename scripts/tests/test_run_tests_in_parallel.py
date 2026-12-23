@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -53,6 +54,7 @@ class CountCheckTests(unittest.TestCase):
         with mock.patch.object(mod, "listed_tests", return_value=per_type), \
              mock.patch.object(mod, "rules_gated_types", return_value=set()), \
              mock.patch.object(mod, "run_chunk", side_effect=fake_run_chunk), \
+             mock.patch.object(mod, "LOG_DIR", Path(self.dir) / "logs"), \
              mock.patch.object(mod, "STATE_FILE", Path(self.dir) / "state.json"), \
              mock.patch.object(mod, "TIMES_FILE", Path(self.dir) / "times.json"), \
              mock.patch.object(sys, "argv", ["x", "--workers", "1"]), \
@@ -74,8 +76,9 @@ class RerunTests(unittest.TestCase):
         self.per_type = collections.Counter({f"T{i:02d}": 1 for i in range(12)})
         self.log_text = ""
 
-    def run_main(self, fail=(), before="code1", start=None, end=None, workers=1, **env):
-        """Returns (exit status, chunks in the order they ran, output)."""
+    def run_main(self, fail=(), before="code1", start=None, end=None, workers=1, passing_waits_for=None, **env):
+        """Returns (exit status, chunks in the order they ran, output). A chunk that passes ends only
+        after the run has printed `passing_waits_for`."""
         ran = []
         now = [start or before, end or start or before]
 
@@ -83,6 +86,10 @@ class RerunTests(unittest.TestCase):
             ran.append(types)
             log = Path(logdir) / f"chunk{k}.log"
             log.write_text(self.log_text)
+            for _ in range(2000):
+                if not passing_waits_for or set(fail) & set(types) or passing_waits_for in out.getvalue():
+                    break
+                time.sleep(0.005)
             return int(bool(set(fail) & set(types))), len(types), 0, 1.0, log
 
         out = io.StringIO()
@@ -90,6 +97,7 @@ class RerunTests(unittest.TestCase):
              mock.patch.object(mod, "rules_gated_types", return_value=set()), \
              mock.patch.object(mod, "run_chunk", side_effect=fake_run_chunk), \
              mock.patch.object(mod, "code_fingerprint", side_effect=lambda: now.pop(0)), \
+             mock.patch.object(mod, "LOG_DIR", self.dir / "logs"), \
              mock.patch.object(mod, "STATE_FILE", self.dir / "state.json"), \
              mock.patch.object(mod, "TIMES_FILE", self.dir / "times.json"), \
              mock.patch.dict(os.environ, env), \
@@ -142,7 +150,7 @@ class RerunTests(unittest.TestCase):
 
     def test_changed_code_stops_when_the_failed_chunk_fails_again(self):
         self.run_main(fail=["T05"], workers=2)
-        status, second, _ = self.run_main(fail=["T05"], before="code2")
+        status, second, _ = self.run_main(fail=["T05"], before="code2", passing_waits_for="no further chunk starts")
         self.assertNotEqual(status, 0)
         self.assertLess(len(second), 3)
         # The chunks that never started run in the next attempt on that code.

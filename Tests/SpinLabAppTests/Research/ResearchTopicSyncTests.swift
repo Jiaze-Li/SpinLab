@@ -810,7 +810,7 @@ struct ResearchTopicSyncTests {
         await task?.value
 
         let rec = try #require(try InboxAgentCommandLine.syncStore(s.environment()).record(for: topicID))
-        #expect(rec.syncState == .pageReadable)
+        #expect(rec.syncState == .pageReadable, "\(rec.lastError ?? "no reason recorded")")
         #expect(FileManager.default.fileExists(atPath: s.siteDir.appending(path: "research/\(topicID)/topic.json").path))
     }
 

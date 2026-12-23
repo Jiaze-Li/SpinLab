@@ -39,6 +39,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import test_files
+
 ROOT = Path(__file__).resolve().parents[1]
 GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "e2e", "GIT_AUTHOR_EMAIL": "e2e@localhost", "GIT_COMMITTER_NAME": "e2e",
            "GIT_COMMITTER_EMAIL": "e2e@localhost", "GIT_TERMINAL_PROMPT": "0"}
@@ -206,7 +208,9 @@ class World:
         if not (bundle / "SpinLabGUITest.app").exists():
             subprocess.run(["zsh", str(ROOT / "scripts/gui_validation/build_test_bundle.sh"), str(bundle)], check=True, capture_output=True, timeout=1800, cwd=ROOT)
         before = set(self._app_pids())
-        subprocess.run(["open", "-g", "-j", "-n", str(bundle / "SpinLabGUITest.app"), "--args",
+        # `open` starts the app outside this process, so it does not inherit the private temporary folder.
+        shared = [word for name in test_files.VARIABLES if name in os.environ for word in ("--env", f"{name}={os.environ[name]}")]
+        subprocess.run(["open", "-g", "-j", "-n", *shared, str(bundle / "SpinLabGUITest.app"), "--args",
                         "--spinlab-isolated-config", str(self.cfg), "--spinlab-isolated-library", str(self.lib)], check=True)
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -421,14 +425,14 @@ def main() -> int:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    if not args.keep:
+        test_files.enter()
     w = World(out, args.skip_build, not args.no_app)
     unverified: list[str] = []
     try:
         return run(w, out, unverified)
     finally:
         w.close()
-        if not args.keep:
-            shutil.rmtree(w.tmp, ignore_errors=True)
 
 
 def run(w: World, out: Path, unverified: list[str]) -> int:

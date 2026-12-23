@@ -14,13 +14,13 @@ final class TestProcessIsolationXCTests: XCTestCase {
         XCTAssertTrue(AppInternalPaths.isRunningTests())
 
         let internalPaths = AppInternalPaths()
-        XCTAssertEqual(internalPaths.appSupportDirectoryURL.lastPathComponent, TestStorageLifecycle.ownFolderName)
+        XCTAssertEqual(internalPaths.appSupportDirectoryURL, AppInternalPaths.scratchDirectory)
         XCTAssertFalse(IsolatedLaunch.isInsideProductionProtectedPath(internalPaths.appSupportDirectoryURL))
 
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         let userData = AppInternalPaths.userDataDirectory(in: appSupport, isolation: nil)
-        XCTAssertEqual(userData.lastPathComponent, TestStorageLifecycle.ownFolderName)
+        XCTAssertEqual(userData, AppInternalPaths.scratchDirectory)
         XCTAssertFalse(IsolatedLaunch.isInsideProductionProtectedPath(userData))
     }
 

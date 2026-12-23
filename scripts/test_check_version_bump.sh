@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests for scripts/check_version_bump.sh using a throwaway git repository.
 set -uo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$ROOT/scripts/check_version_bump.sh"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 FILE="Sources/SpinLabCore/AppVersion.swift"
 # Where the version file lived before it moved into SpinLabCore; the guard must read either on the base.

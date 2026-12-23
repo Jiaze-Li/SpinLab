@@ -42,6 +42,9 @@ import time
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_files  # noqa: E402
+
 FOUND_GAME_RE = re.compile(r"Found game\b.*?\bpid=(\d+)")
 GAME_MODE_STATUS_RE = re.compile(r"Game mode status is now (on|off|paused)\.")
 EXEC_GAME_EXIT_RE = re.compile(r"Exec'd game process exited.*?\bpid=(\d+)")
@@ -311,6 +314,9 @@ def run_child(command: Sequence[str]) -> int:
         except OSError:
             pass
 
+    # The tools around the tests leave files too: each `swift test` leaves about five folders.
+    test_files.enter()
+
     # Installed before the child starts: an interrupt in between would end the guard and leave the
     # child running.
     prev_int = signal.signal(signal.SIGINT, _forward)
@@ -363,44 +369,6 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     if not args.command:
         parser.error("no command provided")
     return args
-
-
-def maybe_run_auto_cleanup(cwd: Path, lock_path: Path) -> None:
-    """Run bounded, lightweight, nonblocking test-artifact cleanup after releasing the machine lock."""
-    if os.environ.get("SPINLAB_SKIP_AUTO_CLEANUP") == "1":
-        return
-    cleanup_script = Path(__file__).resolve().parent / "cleanup_test_artifacts.py"
-    if not cleanup_script.is_file():
-        return
-    cmd = [
-        sys.executable,
-        "-u",
-        str(cleanup_script),
-        "clean",
-        "--marked-only",
-        "--min-age-hours",
-        os.environ.get("SPINLAB_CLEANUP_MIN_AGE_HOURS", "24"),
-        "--max-remove",
-        os.environ.get("SPINLAB_CLEANUP_MAX_REMOVE", "20"),
-        "--quiet-if-empty",
-        "--machine-lock-path",
-        str(lock_path),
-    ]
-    for env_key, flag in (
-        ("SPINLAB_CLEANUP_TMPDIR", "--tmpdir"),
-        ("SPINLAB_CLEANUP_LOCK_PATH", "--cleanup-lock-path"),
-        ("SPINLAB_GUI_WORK_ROOT", "--gui-work-root"),
-        ("SPINLAB_GUI_QUEUE_DIR", "--gui-queue-dir"),
-        ("SPINLAB_GUI_LOCK_PATH", "--gui-lock-path"),
-        ("SPINLAB_CLEANUP_APP_SUPPORT_DIR", "--app-support-dir"),
-    ):
-        val = os.environ.get(env_key)
-        if val:
-            cmd.extend([flag, val])
-    try:
-        subprocess.run(cmd, cwd=str(cwd), timeout=15, check=False)
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"[machine-guard] auto-cleanup skipped: {exc}", flush=True)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -473,7 +441,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             except OSError:
                 pass
             os.close(lock_fd)
-            maybe_run_auto_cleanup(cwd, lock_path)
 
 
 if __name__ == "__main__":

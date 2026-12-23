@@ -60,7 +60,7 @@ jobs:
           python3 -m unittest scripts/tests/test_check_docs.py
           python3 -m unittest scripts/tests/test_check_pr_issue_link.py
           python3 -m unittest scripts/tests/test_check_docs_map.py
-          python3 -m unittest scripts/tests/test_cleanup_test_artifacts.py
+          python3 -m unittest scripts/tests/test_test_files.py
 
       # Contract tests that rule documents in docs/DOCS_MAP.md name as what keeps them true.
       - name: Document contract tests

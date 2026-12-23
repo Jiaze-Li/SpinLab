@@ -61,7 +61,7 @@ The two macOS jobs of `Controls Contract` start on GitHub's Macs: clean machines
 side and leave Jack's Mac free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
 (`scripts/ci_mac.py`):
 
-- **GitHub has no Mac.** When a job of a pull request from this repository has had no machine for two
+- **GitHub has no Mac.** When a job of a pull request from this repository has had no machine for eight
   minutes, the `Mac backup` workflow cancels the run and restarts it on Jack's Mac. The cancelled
   attempt shows a failed `Controls Contract` until the restart replaces it. Pushes to main, the daily
   and manual runs and forks never move.
@@ -110,41 +110,6 @@ replaces the local full run, and its result is not merge evidence.
   nice level, elapsed time and exit code.
 - **Explicit bypass**: set `SPINLAB_SKIP_MACHINE_GUARD=1` (e.g., CI or explicit override) to skip
   the lock and Game Mode wait while still printing start/end machine context.
-- **Post-run artifact cleanup**: after releasing `full-test-run.lock`, the guard runs
-  `scripts/cleanup_test_artifacts.py clean --marked-only --min-age-hours 24 --max-remove 20 --quiet-if-empty`
-  (bounded to 15 s, nonblocking, marked abandoned runs older than 24 h only, capped at 20 removals
-  per run; skip with `SPINLAB_SKIP_AUTO_CLEANUP=1`).
-
-### Reclaiming Abandoned Test Artifacts
-
-Use `scripts/cleanup_test_artifacts.py` to inspect and reclaim disposable SpinLab test artifacts
-without disturbing live runs, shared build caches, queue evidence, or unknown paths:
-
-- `python3 scripts/cleanup_test_artifacts.py status` — read-only inventory (counts and logical sizes).
-- `python3 scripts/cleanup_test_artifacts.py dry-run` — read-only plan showing what `clean` would remove.
-- `python3 scripts/cleanup_test_artifacts.py clean` — acquires a nonblocking lock, enforces a 24 h
-  grace period (default `--min-age-hours 24`), re-validates ownership, liveness, grace period, and
-  inode identity right before each delete, reports removed counts/bytes, skipped reasons, scan
-  errors, partial failures (non-zero exit), and remaining eligible items.
-
-Scope is strictly limited to:
-- `$TMPDIR/spinlab-test-logs-*` (`scripts/run_tests_in_parallel.py` logs; removed automatically on passing runs unless `SPINLAB_KEEP_TEST_LOGS=1`)
-- `$TMPDIR/spinlab-tests-*` (`scripts/run_tests_in_parallel.py` chunk `TMPDIR`s)
-- `$TMPDIR/spinlab-test-watchdog/run-*` (`scripts/swift_test_watchdog.py` diagnostics)
-- `~/Library/Caches/spinlab-gui-work/*` directories carrying `.spinlab-gui-work-root`
-
-Always preserved: active/locked items (live PID, live recorded process group `pgid` protecting
-orphaned children after parent exit, held `flock`, held machine lock, GUI lock, or
-active/unreadable GUI queue state), artifacts modified within the 24 h grace period (including any
-descendant file), incomplete/unreadable scans, ambiguous or unreadable lock files, corrupt/invalid
-markers, legacy entries containing any unknown/sentinel files, symlinks (top-level or nested),
-unmarked GUI work directories, arbitrary `spinlab-*` temp directories,
-`$TMPDIR/SpinLab*` uppercase test directories (no ownership marker or safe legacy proof),
-`~/Library/Application Support/com.spinlab.tests.<pid>` (owned by Swift `TestStorageLifecycle`,
-reported read-only; older dead-PID entries containing `locks/` or `library_settings.json.backup`
-are not yet in `TestStorageLifecycle`'s allowlist), `~/Library/Caches/spinlab-gui-queue`,
-coordination locks, and shared build caches. Reported `logical_bytes` reflect file sizes only and
-must not be used to infer reclaimed disk free space.
 
 ## Failure Classification Before Editing
 
@@ -451,22 +416,42 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - A test must not depend on files outside the repository unless it explicitly
   verifies filesystem access.
 
-## Test storage lifecycle
+## Test files are always deleted
 
-Test processes never use the real `Application Support/SpinLab` folder; default-path stores and
-loggers resolve to a per-process `Application Support/com.spinlab.tests.<pid>` folder instead
-(`AppInternalPaths.userDataDirectory(in:)`). `TestStorageLifecycle` keeps that area from growing:
+Every test process works in one private temporary folder, `spinlab-tests.<random>`, that is deleted
+when the process ends, whether it passed, failed, crashed or was killed. No test has to clean up
+after itself, and no test can opt out:
 
-- A test process deletes its own folder at exit. Only `logs/` is kept, and only when the process
-  logged an error, so a failing run stays diagnosable.
-- At start, a test process removes folders of dead processes that are older than 1 hour (24 hours
-  for log-only folders, of which only the newest is kept). A folder is removed only if its name is
-  exactly `com.spinlab.tests.<digits>`, it is a real directory owned by the current user, its
-  entries match known test artifacts, and its pid is absent. Any live process protects its folder.
-- Cleanup holds nonblocking exclusive locks through removal and checks file identity. It leaves
-  links, unknown children, ambiguous owners and busy files alone. A settings backup requires
-  its settings file and recognizable settings JSON. Library lease files must be empty or carry
-  the folder pid and a known holder. Removal never recursively sweeps a directory.
+| Tests | Where they enter the folder |
+|---|---|
+| Swift, however they are started | `Tests/TestFilesBoundary`, when the test bundle loads |
+| Python, with pytest or unittest | `scripts/tests/__init__.py` |
+| Script tests (`scripts/test_*.sh`) that make temporary files | their first lines, through `scripts/test_files.py` |
+| Every run through `scripts/test_machine_guard.py` (all full runs) | the guard, so what the tools around the tests leave is deleted too |
+| Research end-to-end test | `scripts/research_e2e.py` (not with `--keep`) |
+
+- **No folder, no tests.** If the folder cannot be set up, or macOS does not use it, the process stops
+  before the first test. `TMPDIR` alone is not enough: Apple's own functions ignore it and follow
+  `DIRHELPER_USER_DIR_SUFFIX`, which Apple does not document. Apple's `mktemp` follows neither, so
+  every shell script gives it a path under `${TMPDIR:-/tmp}`.
+- **The deletion is isolated.** `scripts/test_files_reaper.sh` is a process of its own. It gets only the
+  folders of the one test process that started it, waits for that process to end, and deletes them. It
+  reads no app state and never looks for other folders; it refuses any path that is not a real folder
+  with that name, and does not follow links. `scripts/tests/test_test_files.py` proves this with
+  neighbouring files, another running test and links.
+- **Default app paths** of a test process (`AppInternalPaths.scratchDirectory`) are in that folder, so a
+  test never reads or writes the real `Application Support/SpinLab`.
+- **Logs of a failed run** are in `.build/spinlab-test-logs` until the next full run empties it. A
+  passing run keeps none unless `SPINLAB_KEEP_TEST_LOGS=1`.
+
+- **One exception by macOS:** when Apple's file-replacing functions made a `TemporaryItems` folder inside,
+  no program may delete it. Then the private folder stays with only that in it, at most one per guarded
+  run, until macOS empties the temporary folder at the next restart.
+
+Outside this rule: files a test writes to an explicit path elsewhere, and GUI task workspaces, which are
+kept between runs on purpose and removed with `scripts/gui_validation/workspace.sh clean <task-id>`.
+A `swift test` typed without the guard still leaves about five small `TemporaryDirectory.*` folders of
+SwiftPM itself, none of the tests'. Only a power cut or system crash can leave a test folder behind.
 
 ## Test efficiency
 

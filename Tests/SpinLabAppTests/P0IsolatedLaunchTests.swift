@@ -443,7 +443,7 @@ struct P0IsolatedLaunchTests {
         #expect(AppInternalPaths.isRunningTests())
 
         let internalPaths = AppInternalPaths()
-        #expect(internalPaths.appSupportDirectoryURL.lastPathComponent == TestStorageLifecycle.ownFolderName)
+        #expect(internalPaths.appSupportDirectoryURL == AppInternalPaths.scratchDirectory)
         #expect(!IsolatedLaunch.isInsideProductionProtectedPath(internalPaths.appSupportDirectoryURL))
 
         let firstSettings = LibrarySettingsStore()

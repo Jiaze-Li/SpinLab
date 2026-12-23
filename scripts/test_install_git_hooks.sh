@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Isolated real-Git regression tests; never change the developer's installed hook.
 set -euo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 SOURCE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ROOT="$(mktemp -d)"
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$ROOT"' EXIT
 REPO="$ROOT/repo"
 WORKTREE="$ROOT/linked"

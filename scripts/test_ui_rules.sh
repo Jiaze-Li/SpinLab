@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Self-test for the UI rules guard: it must reject new violations and accept clean/shrinking code.
 set -euo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CHECK=(python3 -I "$ROOT_DIR/scripts/ui_rules_check.py")
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"; trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/src"
 fail() { echo "SELF-TEST FAILED: $1"; exit 1; }
 

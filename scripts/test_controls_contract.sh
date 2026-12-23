@@ -3,6 +3,8 @@
 # deliberate violation (specs/06_WORKBENCH_CONTROLS_UI.md I4/I7). Real parse-tree scans + real
 # compiler typechecks of the Specific API; no text grep decides a verdict.
 set -uo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FIX="$ROOT_DIR/scripts/tests/controls_contract_fixtures"
 fail=0
@@ -39,7 +41,7 @@ expect reject shared_literal_text_style   controls-literal-text-style
 expect tool_error parse_error
 
 # A compiler that reports success without producing an AST must also fail closed.
-FAKE_SWIFTC_DIR="$(mktemp -d)"
+FAKE_SWIFTC_DIR="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$FAKE_SWIFTC_DIR"' EXIT
 printf '#!/bin/sh\nexit 0\n' > "$FAKE_SWIFTC_DIR/swiftc"
 chmod +x "$FAKE_SWIFTC_DIR/swiftc"
