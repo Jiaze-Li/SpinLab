@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T10:12:57.938Z",
+  "updatedAt": "2026-12-23T10:14:58.779Z",
   "task": {
     "id": "library-record-owner",
     "branch": "library-record-owner",
@@ -8,15 +8,26 @@
     "task": "Development branch: library-record-owner",
     "started": "2026-12-23T18:12:30+08:00",
     "status": "In progress",
-    "current": "Give the stored Sample record one owner so concurrent saves cannot lose data",
+    "current": "Drop the removed Sample writer from the unused-code baseline",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T18:14:28+08:00",
+        "text": "Give the stored Sample record one owner so concurrent saves cannot lose data"
+      }
+    ],
     "commits": [
       {
         "sha": "bad02fb583e1f59db47b6e8cc7072a6c454ce960",
         "branch": "library-record-owner",
         "timestamp": "2026-12-23T18:12:30+08:00",
         "message": "Give the stored Sample record one owner so concurrent saves cannot lose data"
+      },
+      {
+        "sha": "e7872f6cdb5e6b266f591885a7165c115865f1d0",
+        "branch": "library-record-owner",
+        "timestamp": "2026-12-23T18:14:28+08:00",
+        "message": "Drop the removed Sample writer from the unused-code baseline"
       }
     ],
     "pr": null,
