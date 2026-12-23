@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:39:17.059Z",
+  "updatedAt": "2026-12-23T15:50:00.119Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Merge main (#823, v7.39.21) into the 3ω method record",
+    "current": "Show a small saved result such as α as its value instead of 0",
     "next": "",
     "history": [
       {
@@ -42,6 +42,42 @@
       {
         "at": "2026-12-23T13:38:55Z",
         "text": "Expect the method record in the 3ω scaling parity test"
+      },
+      {
+        "at": "2026-12-23T21:58:33+08:00",
+        "text": "Merge main (#823, v7.39.21) into the 3ω method record"
+      },
+      {
+        "at": "2026-12-23T22:51:11+08:00",
+        "text": "Add an app acceptance flow for how a saved 3ω result came about"
+      },
+      {
+        "at": "2026-12-23T22:55:40+08:00",
+        "text": "Type the search query in the 3ω result acceptance flow and keep the screen it stopped at"
+      },
+      {
+        "at": "2026-12-23T22:57:46+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/3w-result-method"
+      },
+      {
+        "at": "2026-12-23T23:31:57+08:00",
+        "text": "Require a verifier entry for every acceptance flow and wait longer for the focus monitor to start"
+      },
+      {
+        "at": "2026-12-23T23:40:13+08:00",
+        "text": "Select the sweeps by their device row in the 3ω result flow and read each result line by its place"
+      },
+      {
+        "at": "2026-12-23T23:43:54+08:00",
+        "text": "Find the write buttons and value fields by what they say in the 3ω result flow"
+      },
+      {
+        "at": "2026-12-23T23:47:45+08:00",
+        "text": "Read the Write button again after the screenshot in the 3ω result flow"
+      },
+      {
+        "at": "2026-12-23T23:49:09+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/3w-result-method"
       }
     ],
     "commits": [
@@ -98,6 +134,60 @@
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T13:38:55Z",
         "message": "Merge main (#823, v7.39.21) into the 3ω method record"
+      },
+      {
+        "sha": "088ad40c5720be003da24f51ab374072da814114",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T21:58:33+08:00",
+        "message": "Add an app acceptance flow for how a saved 3ω result came about"
+      },
+      {
+        "sha": "6c39eb43e1ce1b3ee3f6d15ead73dd24211666bd",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T22:51:11+08:00",
+        "message": "Type the search query in the 3ω result acceptance flow and keep the screen it stopped at"
+      },
+      {
+        "sha": "cd98e378e275dea84420dc6dc8399a7e2a144bad",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T22:55:40+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/3w-result-method"
+      },
+      {
+        "sha": "086c628d52bef07a9e717c8eae73778f41fedd67",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T22:57:46+08:00",
+        "message": "Require a verifier entry for every acceptance flow and wait longer for the focus monitor to start"
+      },
+      {
+        "sha": "bf5ab8cc63a98607add688b4b9ebd383961204ea",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T23:31:57+08:00",
+        "message": "Select the sweeps by their device row in the 3ω result flow and read each result line by its place"
+      },
+      {
+        "sha": "7b2ba9678becc288b958756c9f496926f8fbbde4",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T23:40:13+08:00",
+        "message": "Find the write buttons and value fields by what they say in the 3ω result flow"
+      },
+      {
+        "sha": "e1bef1b1e382159d64683d561bb9e5242e12ed38",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T23:43:54+08:00",
+        "message": "Read the Write button again after the screenshot in the 3ω result flow"
+      },
+      {
+        "sha": "ad085ca4705e66e36e5f42bac152a04641d9321c",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T23:47:45+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/3w-result-method"
+      },
+      {
+        "sha": "848d4d174dc1cbae02793459a34cca809f3bdceb",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T23:49:09+08:00",
+        "message": "Show a small saved result such as α as its value instead of 0"
       }
     ],
     "pr": {
