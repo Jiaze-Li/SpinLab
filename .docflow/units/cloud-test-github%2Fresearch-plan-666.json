@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T03:30:31.435Z",
+  "task": {
+    "id": "cloud-test-github/research-plan-666",
+    "branch": "cloud-test-github/research-plan-666",
+    "title": "cloud-test-github/research-plan-666",
+    "task": "Development branch: cloud-test-github/research-plan-666",
+    "started": "2026-12-23T11:30:03+08:00",
+    "status": "In progress",
+    "current": "Test plan storage, version pinning and writeback isolation",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8216bc9d7f744fe71c07f3761e1f731e5a561b94",
+        "branch": "cloud-test-github/research-plan-666",
+        "timestamp": "2026-12-23T11:30:03+08:00",
+        "message": "Test plan storage, version pinning and writeback isolation"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
