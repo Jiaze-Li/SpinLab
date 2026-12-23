@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:15:29.642Z",
+  "updatedAt": "2026-12-23T01:15:42.670Z",
   "task": {
     "id": "fix/research-sample-links",
     "branch": "fix/research-sample-links",
@@ -19,7 +19,14 @@
         "message": "Link research reports to Samples whose Library ID has the older form (#774)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 775,
+      "state": "open",
+      "title": "Link research reports to Samples whose Library ID has the older form",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/775",
+      "merged": false,
+      "updatedAt": "2026-12-23T01:15:26Z"
+    },
     "completed": null,
     "outcome": null
   }
