@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:34:56.467Z",
+  "updatedAt": "2026-12-23T01:35:19.229Z",
   "task": {
     "id": "fix/stop-repeat-permission-prompts",
     "branch": "fix/stop-repeat-permission-prompts",
@@ -19,7 +19,14 @@
         "message": "Stop macOS asking for the same permissions again after every rebuild"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 781,
+      "state": "open",
+      "title": "Stop macOS asking for the same permissions again after every rebuild",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/781",
+      "merged": false,
+      "updatedAt": "2026-12-23T01:34:42Z"
+    },
     "completed": null,
     "outcome": null
   }
