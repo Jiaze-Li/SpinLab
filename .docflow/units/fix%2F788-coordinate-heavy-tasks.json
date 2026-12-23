@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T04:59:17.400Z",
+  "task": {
+    "id": "fix/788-coordinate-heavy-tasks",
+    "branch": "fix/788-coordinate-heavy-tasks",
+    "title": "fix/788-coordinate-heavy-tasks",
+    "task": "Development branch: fix/788-coordinate-heavy-tasks",
+    "started": "2026-12-23T12:58:49+08:00",
+    "status": "In progress",
+    "current": "Share the machine lock with selected browser tests, research E2E and planned Swift jobs",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "47fcd20f1cb166dc268dbca0027304bbf477e92d",
+        "branch": "fix/788-coordinate-heavy-tasks",
+        "timestamp": "2026-12-23T12:58:49+08:00",
+        "message": "Share the machine lock with selected browser tests, research E2E and planned Swift jobs"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
