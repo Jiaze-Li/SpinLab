@@ -726,6 +726,11 @@ def harmonic_batch(w: World, fx: dict, agent: Agent, topic_id: str, week1_files:
     angles = {k: [t["device"] for t in v["traces"]] for k, v in reports.items()}
     check("harmonic batch: every angle is in one file per temperature and harmonic, 0° first", len(reports) == 12
           and all(angles[(t, h)] == ["0deg", "30deg", "60deg"] for t in (30, 70) for h in (1, 2, 3)), str(angles))
+    groups: dict[int, set[str]] = {}
+    for f in update["figures"]:
+        groups.setdefault(round(f["temperatureK"]), set()).add(json.dumps(f["conditions"].get("group"), sort_keys=True))
+    check("harmonic batch: the three harmonics of one temperature carry one recorded condition", len(groups) == 4
+          and all(len(g) == 1 and "null" not in g for g in groups.values()), str(groups))
     difference = {tuple(p["devices"]): p for p in reports[(70, 3)]["pairs"]}[("0deg", "60deg")]["deltaVolts"]
     check("harmonic batch: the difference is 60° minus 0° although 60° was stored first", difference < 0, str(difference))
     commits = git("rev-list", "--count", "main", cwd=w.remote)
