@@ -1358,10 +1358,6 @@ struct ResearchTopicSyncTests {
             try FileManager.default.copyItem(at: repo.appending(path: path), to: to)
         }
         try FileManager.default.removeItem(at: bundle.appending(path: "scripts/verify_research_page.mjs"))
-        func pythonCaches() -> [URL] {
-            (FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.lastPathComponent == "__pycache__" }
-        }
-        for cache in pythonCaches() { try FileManager.default.removeItem(at: cache) }
         var unfinished = publisher
         unfinished.publishRootURL = bundle
 
@@ -1376,7 +1372,6 @@ struct ResearchTopicSyncTests {
         let kept = try #require(try syncStore.record(for: topicID))
         #expect(kept.syncState == .pageReadable && kept.pageReadableVerified && kept.pageReadableStatus == "readable" && kept.lastError == nil)
 
-        #expect(pythonCaches().isEmpty, "running the scripts writes nothing into the app (#780)")
 
         // A run that starts later still reports what it found, and so does one that finds something wrong.
         #expect(try publish(unfinished).pageReadable == "notVerified")

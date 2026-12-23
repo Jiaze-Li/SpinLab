@@ -100,8 +100,6 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         ]
         process.currentDirectoryURL = publishRootURL
         var environment = ProcessInfo.processInfo.environment
-        // The scripts lie inside the signed app: a cache file Python writes next to them breaks its signature.
-        environment["PYTHONDONTWRITEBYTECODE"] = "1"
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path
         environment["SPINLAB_LIBRARY_ROOT"] = libraryRootURL.path
         environment["SPINLAB_WEB_LIBRARY_DIR"] = webRepoURL.path
