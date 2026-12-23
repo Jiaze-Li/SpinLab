@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T12:35:10.906Z",
+  "task": {
+    "id": "claude/3w-result-method",
+    "branch": "claude/3w-result-method",
+    "title": "claude/3w-result-method",
+    "task": "Development branch: claude/3w-result-method",
+    "started": "2026-12-23T12:32:23Z",
+    "status": "In progress",
+    "current": "Record how a saved 3ω result was computed",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "2aeb1bf96b65b8b613d26127685eea1376ca2507",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T12:32:23Z",
+        "message": "Record how a saved 3ω result was computed"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
