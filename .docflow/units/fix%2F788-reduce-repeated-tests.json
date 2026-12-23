@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:20:55.940Z",
+  "updatedAt": "2026-12-23T03:42:51.047Z",
   "task": {
     "id": "fix/788-reduce-repeated-tests",
     "branch": "fix/788-reduce-repeated-tests",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/788-reduce-repeated-tests",
     "started": "2026-12-23T11:17:39+08:00",
     "status": "In progress",
-    "current": "Preserve user-installed pytest when the test fixture isolates HOME",
+    "current": "Format Swift fixture names explicitly on macOS so T01 really fails when requested",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T11:20:34+08:00",
         "text": "Avoid premature full runs, restore failed Swift reruns and pin the version check to the tested base"
+      },
+      {
+        "at": "2026-12-23T11:42:18+08:00",
+        "text": "Preserve user-installed pytest when the test fixture isolates HOME"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/788-reduce-repeated-tests",
         "timestamp": "2026-12-23T11:20:34+08:00",
         "message": "Preserve user-installed pytest when the test fixture isolates HOME"
+      },
+      {
+        "sha": "0912cc2dec05590851c3e947cc857640b59e2fbb",
+        "branch": "fix/788-reduce-repeated-tests",
+        "timestamp": "2026-12-23T11:42:18+08:00",
+        "message": "Format Swift fixture names explicitly on macOS so T01 really fails when requested"
       }
     ],
     "pr": {
