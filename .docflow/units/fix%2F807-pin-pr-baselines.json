@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T08:22:20.277Z",
+  "task": {
+    "id": "fix/807-pin-pr-baselines",
+    "branch": "fix/807-pin-pr-baselines",
+    "title": "fix/807-pin-pr-baselines",
+    "task": "Development branch: fix/807-pin-pr-baselines",
+    "started": "2026-12-23T16:21:59+08:00",
+    "status": "In progress",
+    "current": "Compare guard inputs with the first parent of the tested PR merge (#807)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "fa32e4799d3e7d7b350e57885a57008b7352b61c",
+        "branch": "fix/807-pin-pr-baselines",
+        "timestamp": "2026-12-23T16:21:59+08:00",
+        "message": "Compare guard inputs with the first parent of the tested PR merge (#807)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
