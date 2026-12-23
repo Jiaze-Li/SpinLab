@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T14:23:38.528Z",
+  "task": {
+    "id": "claude/page-check-finds-node",
+    "branch": "claude/page-check-finds-node",
+    "title": "claude/page-check-finds-node",
+    "task": "Development branch: claude/page-check-finds-node",
+    "started": "2026-12-23T22:23:22+08:00",
+    "status": "In progress",
+    "current": "Find node for the page check when SpinLab is opened from the Dock",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4e9da6b93cd944eec32e427971380b2ceba996c1",
+        "branch": "claude/page-check-finds-node",
+        "timestamp": "2026-12-23T22:23:22+08:00",
+        "message": "Find node for the page check when SpinLab is opened from the Dock"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
