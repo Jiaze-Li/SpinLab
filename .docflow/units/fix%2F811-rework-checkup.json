@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:45:07.087Z",
+  "updatedAt": "2026-12-23T09:07:33.021Z",
   "task": {
     "id": "fix/811-rework-checkup",
     "branch": "fix/811-rework-checkup",
     "title": "fix/811-rework-checkup",
     "task": "Development branch: fix/811-rework-checkup",
     "started": "2026-12-23T16:30:49+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Check merge parents in commit details even when the timeline omits them (#811)",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 812,
-      "state": "open",
+      "state": "closed",
       "title": "Show repeated changes after review in the existing architecture checkup",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/812",
-      "merged": false,
-      "updatedAt": "2026-12-23T08:44:47Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T09:07:16Z",
+      "closedAt": "2026-12-23T09:07:16Z",
+      "updatedAt": "2026-12-23T09:07:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T09:07:16Z",
+    "outcome": "Merged"
   }
 }
