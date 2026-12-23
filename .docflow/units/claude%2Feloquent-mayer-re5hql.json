@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:46:29.291Z",
+  "updatedAt": "2026-12-23T10:55:05.463Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
     "title": "claude/eloquent-mayer-re5hql",
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Raise the research page version so a topic publish updates the site (#795)",
     "next": "",
     "history": [
@@ -82,14 +82,16 @@
     ],
     "pr": {
       "number": 814,
-      "state": "open",
+      "state": "closed",
       "title": "Keep the harmonics of one Sample and condition in one report row",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/814",
-      "merged": false,
-      "updatedAt": "2026-12-23T09:46:13Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T10:54:47Z",
+      "closedAt": "2026-12-23T10:54:47Z",
+      "updatedAt": "2026-12-23T10:54:47Z"
     },
-    "completed": null,
-    "outcome": null,
+    "completed": "2026-12-23T10:54:47Z",
+    "outcome": "Merged",
     "prs": [
       {
         "number": 809,
