@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T01:29:57.126Z",
+  "task": {
+    "id": "fix/515-test-files-always-cleared",
+    "branch": "fix/515-test-files-always-cleared",
+    "title": "fix/515-test-files-always-cleared",
+    "task": "Development branch: fix/515-test-files-always-cleared",
+    "started": "2026-12-23T09:29:34+08:00",
+    "status": "In progress",
+    "current": "Delete every test's temporary files when its process ends, and drop the old cleanup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "eff2919ea75958cd95b7e6023b69577919424b92",
+        "branch": "fix/515-test-files-always-cleared",
+        "timestamp": "2026-12-23T09:29:34+08:00",
+        "message": "Delete every test's temporary files when its process ends, and drop the old cleanup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
