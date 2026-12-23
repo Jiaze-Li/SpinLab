@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:23:59.499Z",
+  "updatedAt": "2026-12-23T02:25:06.865Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
@@ -8,7 +8,7 @@
     "task": "Development branch: fix/515-test-files-always-cleared",
     "started": "2026-12-23T09:29:34+08:00",
     "status": "In progress",
-    "current": "Give Chrome time to answer in the research page test on a busy Mac",
+    "current": "Merge remote-tracking branch 'origin/main' into fix/515-test-files-always-cleared",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-23T10:23:24+08:00",
         "text": "Stop the test cleanup from retrying a folder that macOS itself protects"
+      },
+      {
+        "at": "2026-12-23T10:23:46+08:00",
+        "text": "Give Chrome time to answer in the research page test on a busy Mac"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "fix/515-test-files-always-cleared",
         "timestamp": "2026-12-23T10:23:24+08:00",
         "message": "Give Chrome time to answer in the research page test on a busy Mac"
+      },
+      {
+        "sha": "83f5044134f0a158634af12ee5cf3c8390d07df4",
+        "branch": "fix/515-test-files-always-cleared",
+        "timestamp": "2026-12-23T10:23:46+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/515-test-files-always-cleared"
       }
     ],
     "pr": {
