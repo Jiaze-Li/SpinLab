@@ -76,51 +76,65 @@ class Rules(unittest.TestCase):
         comments = [self.bot(self.HEAD), self.amap(self.HEAD)]
         self.assertEqual(evidence.gaps(self.HEAD, comments, [{"event": "ready_for_review"}]), [])
 
-
-class UsageSummary(unittest.TestCase):
-    def usage(self, cid, elapsed, tokens, **extra):
-        task = {"rounds": 2, "missing_rounds": 0, "elapsed_ms": elapsed,
-                "weighted_tokens": tokens, **extra}
-        data = {"version": 1, "worker": {"weighted_tokens": 999999}, "task": task}
-        return {"id": cid, "author_association": "OWNER",
-                "body": f"Private detail\n<!-- agent-delivery:usage:v1 {json.dumps(data)} -->"}
-
-    def record(self, number, *comments):
-        return evidence.record_for(number, {"head_sha": "a" * 40}, list(comments), [])
-
-    def test_latest_cumulative_total_only_and_separate_maxima(self):
-        first = self.usage(11, 99999, 99999)
-        last = self.usage(12, 32000, 30, stale=1, rechecks={"reasons": {"failed": 2, "secret": 33}})
-        records = [self.record(1, first, last), self.record(2, self.usage(21, 7000, 55.5)),
-                   self.record(3, self.usage(31, None, 500, missing_rounds=1)), self.record(4)]
-        text = evidence.section(records)
-        self.assertIn("覆盖 3/4 个 PR，缺失 1 个", text)
-        self.assertIn("pull/1#issuecomment-12) 32,000（已知 2/4）", text)
-        self.assertIn("pull/2#issuecomment-21) 55.5（已知 2/4）", text)
-        self.assertIn("失败后重跑 ×2，旧评审失效 ×1", text)
-        self.assertIn("复核上批改进", text)
-        for value in ("secret", "999", "Private detail", "issuecomment-11", "500"):
-            self.assertNotIn(value, text)
-
-    def test_unknown_untrusted_or_malformed_cannot_be_reported_as_zero(self):
-        good = self.usage(11, 22, 33)
-        bad = dict(good, body="<!-- agent-delivery:usage:v1 not-json -->")
-        text = evidence.section([self.record(1, good, bad), self.record(2, dict(good, author_association="NONE")),
-                                 self.record(3, self.usage(31, -1, "do not publish"))])
-        self.assertIn("覆盖 1/3", text)
-        self.assertEqual(text.count("未知（已知 0/3）"), 2)
-        self.assertNotIn("do not publish", text)
-        self.assertIn("异常均未知", evidence.section(None, "read failed"))
+    def test_acceptance_map_does_not_require_early_evidence_in_the_bot_report(self):
+        bot = self.bot(self.HEAD)
+        bot["body"] = bot["body"].replace('"used"', '"absent"')
+        comments = [bot, self.amap(self.HEAD)]
+        record = evidence.record_for(1, {"head_sha": self.HEAD}, comments, [{"event": "ready_for_review"}])
+        self.assertEqual(record["gaps"], [])
+        self.assertNotIn("Deliver 用量", evidence.section([record]))
+        self.assertEqual(evidence.gaps(self.HEAD, [bot], record["timeline"]), ["map"])
 
     def test_only_flag_full_review_as_a_lead_with_an_old_map_and_a_trusted_run(self):
         old = {"body": "<!-- agent-delivery:acceptance-map head=bbbbbbb -->"}
         payload = {"head_sha": "a" * 40, "review": {"kind": "full"}, "run_id": "123"}
         bot = {"user": {"login": "jiaze-claude-review-bot[bot]"},
                "body": f"{evidence.BOT_MARKER}\n```json\n{json.dumps(payload)}\n```"}
-        text = evidence.section([self.record(1, old, bot), self.record(2, bot),
-                                 self.record(3, old, dict(bot, user={"login": "Other"}))])
+
+        def record(number, *comments):
+            return evidence.record_for(number, {"head_sha": self.HEAD}, list(comments), [])
+        text = evidence.section([record(1, old, bot), record(2, bot),
+                                 record(3, old, dict(bot, user={"login": "Other"}))])
         self.assertEqual(text.count("pr-bot/actions/runs/123"), 1)
         self.assertIn("是否意外重审及原因未知", text)
+
+
+class ReworkTests(unittest.TestCase):
+    ready = {"event": "ready_for_review", "created_at": "2026-12-22T01:00:00Z"}
+
+    @staticmethod
+    def commit(letter, hour=2, parents=1):
+        return {"event": "committed", "sha": letter * 40, "parents": [{}] * parents,
+                "committer": {"date": f"2026-12-22T{hour:02d}:00:00Z"}}
+
+    def test_count_distinct_prs_touching_the_same_file_after_ready(self):
+        one = [self.ready, self.commit("a"), self.commit("a"), self.commit("b"),
+               self.commit("c", parents=2), self.commit("d", hour=0)]
+        rows = [{"number": 11, "timeline": one}, {"number": 12, "timeline": []},
+                {"number": 13, "timeline": [*one, {"event": "head_ref_force_pushed"}]}]
+        def api(*args):
+            if "/timeline?" in args[-1]:
+                return json.dumps([[self.ready, self.commit("e")]])
+            page = "only-current" if "a" * 40 in args[-1] or "b" * 40 in args[-1] else "older"
+            return json.dumps([{"files": [{"filename": page}]}, {"files": [{"filename": "shared.swift"}]}])
+        with mock.patch.object(checkup, "gh", side_effect=api) as reader:
+            text = checkup.rework_section(rows, [{"number": 9}])
+        self.assertEqual(reader.call_count, 4)
+        self.assertIn("#11 ×2", text)
+        self.assertIn("#12、#13", text)
+        self.assertIn("shared.swift`（2 个 PR）", text)
+        self.assertIn("[#9]", text)
+        self.assertNotIn("only-current", text)
+
+    def test_incomplete_history_does_not_hide_delivery_gaps(self):
+        row = {"number": 4, "head": "a" * 40, "gaps": ["map"], "full_review_run": None,
+               "timeline": [self.ready, self.commit("a")]}
+        with (mock.patch.object(checkup.delivery_evidence, "fetch_records", return_value=[row]),
+             mock.patch.object(checkup, "gh", side_effect=OSError("private path"))):
+            text = checkup.delivery_section([{"number": 4}])
+        self.assertIn("没有验收映射", text)
+        self.assertIn("未验证", text)
+        self.assertNotIn("private path", text)
 
 
 class CheckupSection(unittest.TestCase):
