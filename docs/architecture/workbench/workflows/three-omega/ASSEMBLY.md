@@ -45,7 +45,7 @@ fallback when HFE fails, [physics §3](THREE_OMEGA_PHYSICS.md#3-ahe-value-of-one
 
 Warnings: per-file parse / read failure ("Nothing was analysed" when no sweep remains); RT file in
 the selection unused; no RT chosen (Rxx(T), Scaling Law unavailable); RAHE(1ω) or V3ω HFE/WA
-divergence > 20 %; mixed devices; conditions changed since search; incomplete geometry; per-T
+divergence > 20 %; temperatures left off RAHE–T, for 1ω and nω alike, with the reason; mixed devices; conditions changed since search; incomplete geometry; per-T
 skips (HFE unavailable, no RT near T, no `I_rms`, ρ or E ≤ 0, non-finite); < 2 points;
 overlapping or degenerate segments.
 

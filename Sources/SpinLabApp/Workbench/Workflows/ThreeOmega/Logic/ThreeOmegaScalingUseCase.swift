@@ -45,7 +45,7 @@ struct ThreeOmegaScalingUseCase {
             // The selected method decides first whether this sweep has a V^(3ω)_AHE at all:
             // a failed HFE fit is skipped, never replaced by the window average.
             guard let v3ahe = v3Method.v3ahe(from: sweep) else {
-                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; skipped (no window-average fallback).")
+                warnings.append("T=\(Int(sweep.temperatureK))K: \(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable (\(sweep.raheAbsenceReason(harmonic: 3, method: .highField) ?? "no finite value")); skipped (no window-average fallback).")
                 continue
             }
             // Look up Rxx at this temperature via nearest-neighbour interpolation

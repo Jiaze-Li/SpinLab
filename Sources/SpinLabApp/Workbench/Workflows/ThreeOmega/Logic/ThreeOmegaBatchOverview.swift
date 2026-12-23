@@ -247,10 +247,10 @@ enum ThreeOmegaBatchOverview {
             // BatchOverview, Workbench SampleComparison, formal plot, and reopen share identical group
             // membership, provenance, and deltas (an extra 2ω sweep or missing HFE fit never shifts another
             // harmonic/method's anchor under the 0.5 K tolerance).
-            let res3WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window, settings: refSettings, allowMethodFallback: false)
-            let res3HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, settings: refSettings, allowMethodFallback: false)
-            let res2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window, settings: refSettings, allowMethodFallback: false)
-            let res2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField, settings: refSettings, allowMethodFallback: false)
+            let res3WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window, settings: refSettings)
+            let res3HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, settings: refSettings)
+            let res2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window, settings: refSettings)
+            let res2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField, settings: refSettings)
 
             var buckets: [String: ConditionBucket] = [:]
             func bucket(for group: ThreeOmegaSampleComparison.Group) -> String {
