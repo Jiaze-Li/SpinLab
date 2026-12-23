@@ -9,7 +9,7 @@ These seven rules apply to every area, including ones added later. How rules are
 
 1. **One thing is done in one place.** Shared behaviour is written once and everything goes through it: no copies, no detours.
 2. **One fact has one authoritative record.** Other places read it; they do not keep their own copy.
-3. **Dependencies point one way, in layers; new features start as their own block.** UI → business logic → storage, handing over only through the agreed entry points: no skipped layers, no reverse dependencies. A new feature lives in its own module (a folder now, its own compiled module once that is possible) and uses existing parts only through their entry points; it is not added into an existing large file or store.
+3. **Dependencies point one way, in layers; new features start as their own block.** UI → business logic → storage, handing over only through the agreed entry points: no skipped layers, no reverse dependencies. A new feature lives in its own folder and uses existing parts only through their entry points; it is not added into an existing large file or store.
 4. **The UI is uniform and usable.** Only the prescribed components, spacing and text roles; clickable controls do not overlap and are not smaller than the minimum size.
 5. **Uncertainty is reported, not guessed.** When something cannot be read, conflicts or is uncertain, fail or ask for human confirmation; never guess silently.
 6. **No leftovers.** Unused code, files, docs, old implementations and rules are deleted in the same task, or get an issue with an end condition.
@@ -35,7 +35,6 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 | 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks) |
 | 3b | Enforced | `scripts/check_architecture.py` (inside an area, UI → State → Logic → Storage with no reversed layer and no skipped layer for types that do work (classes, actors, protocols, and structs or enums named …Service, …Store, …Loader and the like); every folder declares its layer; the in-area baseline only shrinks) |
 | 3c | Enforced | `scripts/check_file_size.py` (Swift files and types — main file plus Type+Xxx extension files — over 800 lines may only shrink; the baseline only shrinks) |
-| 3d | Planned #341 | Done when a new area or workflow must be its own SwiftPM module, checked by the Architecture check (starts once #324 closes) |
 | 4a | Enforced | `scripts/check_ui_rules.sh` (spacing tokens, text roles, sheet sizing; the baseline only shrinks) |
 | 4b | Enforced | `ControlsSurfaceLayoutTests` (no overlap and minimum size in the Workbench controls panel; Controls Contract Guard runs it after merging into main and daily, not on pull requests) |
 | 4c | Planned #342 | Done when the overlap and minimum-size checks cover the other main screens and run in CI |
