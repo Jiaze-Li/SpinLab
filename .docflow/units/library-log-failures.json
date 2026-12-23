@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T10:49:33.932Z",
+  "updatedAt": "2026-12-23T10:53:44.186Z",
   "task": {
     "id": "library-log-failures",
     "branch": "library-log-failures",
@@ -8,15 +8,26 @@
     "task": "Development branch: library-log-failures",
     "started": "2026-12-23T18:49:02+08:00",
     "status": "In progress",
-    "current": "Show Library history and measurement-setting failures instead of dropping them",
+    "current": "Add an app acceptance flow for a Sample edit whose history is damaged",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T18:53:27+08:00",
+        "text": "Show Library history and measurement-setting failures instead of dropping them"
+      }
+    ],
     "commits": [
       {
         "sha": "63314aacaae472764b771df15e70b3fa4830f8c6",
         "branch": "library-log-failures",
         "timestamp": "2026-12-23T18:49:02+08:00",
         "message": "Show Library history and measurement-setting failures instead of dropping them"
+      },
+      {
+        "sha": "49900b4820c6023029fe067ffd4b01ea303beabe",
+        "branch": "library-log-failures",
+        "timestamp": "2026-12-23T18:53:27+08:00",
+        "message": "Add an app acceptance flow for a Sample edit whose history is damaged"
       }
     ],
     "pr": null,
