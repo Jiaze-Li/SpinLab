@@ -8,6 +8,7 @@ struct ThreeOmegaTabRenderResult {
     let warnings: [String]
 }
 
+/// Re-renders the 3ω tabs from the current results when a setting changes.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
     /// Returns true when the current MainActor state still permits committing a render result.
@@ -447,7 +448,6 @@ extension ThreeOmegaWorkspaceStore {
     }
 
     // MARK: - Stack offset
-
     /// Re-renders Tab 1 and Tab 2 after stack offset multiplier changes.
     func rerenderFieldSweepTabs() {
         guard let ingestion = ingestionResult else { return }

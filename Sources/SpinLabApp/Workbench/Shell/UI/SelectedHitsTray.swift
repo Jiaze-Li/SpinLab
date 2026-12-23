@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The selected hits that stay chosen when the search results change; remove one or clear all.
 struct SelectedHitsTray: View {
     let workflowID: String
     let workbench: WorkbenchFeatureStore

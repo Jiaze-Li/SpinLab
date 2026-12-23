@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabDomain
 
+/// Builds and caches the 3ω manifest payloads from the analysis results.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     // MARK: - Manifest payload helpers
 
     /// Builds a manifest payload for the given tab with sourceRef properly filled.

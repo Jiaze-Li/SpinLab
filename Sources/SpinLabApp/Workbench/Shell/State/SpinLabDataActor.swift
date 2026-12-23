@@ -2,6 +2,7 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
+/// Runs Registry, Library preview and workflow-search reads off the main thread.
 actor SpinLabDataActor: SpinLabDataActing {
     func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int = 10) throws -> SampleRegistrySnapshot {
         let index: XLSXPrefixSampleRegistryIndex

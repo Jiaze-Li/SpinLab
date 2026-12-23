@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabDomain
 
+/// Builds the per-Sample workflow progress summaries of the Sample Work Tracker.
 struct BuildSampleWorkSummariesUseCase {
 
     struct WorkflowColumn: Hashable, Sendable {

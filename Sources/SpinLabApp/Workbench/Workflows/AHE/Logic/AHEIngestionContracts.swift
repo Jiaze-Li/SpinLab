@@ -1,3 +1,4 @@
+// AHE channel, selection and ingestion result contracts.
 import Foundation
 import SpinLabDomain
 

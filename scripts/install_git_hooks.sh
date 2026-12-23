@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install or update only SpinLab's managed architecture pre-commit block: Workbench Code Map
-# coverage and scripts/check_architecture.py, run on the staged snapshot.
+# Install or update only SpinLab's managed architecture pre-commit block:
+# scripts/check_architecture.py, run on the staged snapshot.
 # Requires python3 (standard library only), like the other SpinLab dev tooling.
 # Usage: ./scripts/install_git_hooks.sh [--check]
 # --check: exit 0 only when the current managed block is installed and executable.
@@ -16,15 +16,13 @@ cd "$REPO_ROOT"
 HOOK_PATH="$(git rev-parse --git-path hooks/pre-commit)"
 
 # The hook is shared by linked worktrees. Use the staged snapshot rather than
-# working-tree files, so an unstaged Code Map edit cannot satisfy the check.
+# working-tree files, so an unstaged edit cannot satisfy the check.
 # Do not write logs or temporary files into the worktree.
 HOOK_BLOCK=$(cat << 'HOOKEOF'
 # spinlab-architecture-coverage:start
-_spinlab_map_rc=0
 _spinlab_arch_rc=0
-git diff --cached --quiet --find-renames --find-copies --diff-filter=ACDR -- ':(glob)Sources/**/*.swift' || _spinlab_map_rc=$?
 git diff --cached --quiet -- ':(glob)Sources/**/*.swift' scripts/architecture_rules.json scripts/architecture_baseline.json scripts/architecture_layer_baseline.json scripts/check_architecture.py || _spinlab_arch_rc=$?
-if [ "$_spinlab_map_rc" -gt 1 ] || [ "$_spinlab_arch_rc" -gt 1 ]; then
+if [ "$_spinlab_arch_rc" -gt 1 ]; then
     echo "[pre-commit] Could not inspect staged changes for architecture checks." >&2
     exit 1
 fi
@@ -35,17 +33,6 @@ if [ "$_spinlab_arch_rc" -eq 1 ]; then
         trap 'exit 1' HUP INT TERM
         git checkout-index --prefix="$_spinlab_snapshot/" -af || exit 1
         cd "$_spinlab_snapshot" || exit 1
-        if [ "$_spinlab_map_rc" -eq 1 ]; then
-            if [ "${1:-}" = "--force-refresh" ]; then
-                _spinlab_refresh=--force-refresh
-            else
-                _spinlab_refresh=
-            fi
-            if ! bash scripts/verify_architecture_code_coverage.sh $_spinlab_refresh --no-format-check; then
-                echo "[pre-commit] Workbench Code Map coverage check failed; update and stage the Code Map before committing." >&2
-                exit 1
-            fi
-        fi
         if [ -f scripts/check_architecture.py ] && ! python3 scripts/check_architecture.py; then
             echo "[pre-commit] Architecture check failed (file placement or dependency direction); follow the messages above." >&2
             exit 1
@@ -54,7 +41,7 @@ if [ "$_spinlab_arch_rc" -eq 1 ]; then
         exit 1
     fi
 fi
-unset _spinlab_map_rc _spinlab_arch_rc
+unset _spinlab_arch_rc
 # spinlab-architecture-coverage:end
 HOOKEOF
 )

@@ -1,6 +1,7 @@
 import SwiftUI
 import SpinLabDomain
 
+/// One Sample of the Measurements overview: title, one cell per workflow, unknown-workflow warning, 3ω coverage.
 struct WorkbenchMeasurementsSampleRow: View {
     let summary: SampleWorkSummary
     /// Facts about this Sample's 3ω measurements, when it has any.

@@ -2,6 +2,7 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
+/// What RSM saves as a formal Plot and how it is encoded.
 extension RSMWorkspaceStore: SingleFigureFormalPlotSaving {
 
     var formalPlotSubjectDescription: String {

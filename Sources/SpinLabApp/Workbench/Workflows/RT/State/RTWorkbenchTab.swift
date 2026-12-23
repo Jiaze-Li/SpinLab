@@ -1,5 +1,6 @@
 import Foundation
 
+/// The RT tabs and their stable persistence keys.
 enum RTWorkbenchTab: String, CaseIterable, Identifiable {
     case rtCurve = "R(T)"
 

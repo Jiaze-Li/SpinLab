@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The bottom of the right column: run trace and warnings.
 struct WorkflowWorkspaceStatusBlock: View {
     let trace: WorkbenchRunTraceProjection?
     let warningEntries: [WorkbenchWarningEntry]

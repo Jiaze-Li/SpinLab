@@ -9,6 +9,7 @@ struct ChartArtifactPersistenceResult: Sendable {
     var manifest: WorkbenchRunManifest
 }
 
+/// Writes a rendered chart and its manifest to the Library.
 struct PersistChartArtifactUseCase {
     let writer: AtomicFileWritingCapability
     let pathResolver: LibraryPathResolver

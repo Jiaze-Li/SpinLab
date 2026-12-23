@@ -1,5 +1,6 @@
 import Foundation
 
+/// Turns the AFM scale bar choice into a heatmap overlay.
 extension AFMScaleBarSetting {
     /// Resolves to a physical overlay for a scan of the given full width, or nil when the bar is
     /// off, unresolvable, or does not fit inside the scan.

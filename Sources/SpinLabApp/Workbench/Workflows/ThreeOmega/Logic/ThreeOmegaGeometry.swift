@@ -1,5 +1,6 @@
 import Foundation
 
+/// The 3ω transport geometry: Lxx, Lxy and film thickness.
 struct ThreeOmegaGeometry: Codable, Hashable, Sendable {
     /// Channel length along current direction (μm)
     var lxx: Double = 0

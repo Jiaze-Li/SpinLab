@@ -1,8 +1,8 @@
 import Foundation
 
+/// Saves the active 3ω chart to the Library.
 @MainActor
 extension ThreeOmegaWorkspaceStore: WorkbenchSaveCoordinating {
-
     // MARK: - Persist to Library
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {

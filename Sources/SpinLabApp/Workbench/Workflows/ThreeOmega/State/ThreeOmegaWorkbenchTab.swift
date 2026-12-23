@@ -1,5 +1,6 @@
 import Foundation
 
+/// The 3ω tabs and their stable persistence keys.
 enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
     case rahe                = "RAHE"
     case fieldSweep1omega    = "AHE (1ω)"
