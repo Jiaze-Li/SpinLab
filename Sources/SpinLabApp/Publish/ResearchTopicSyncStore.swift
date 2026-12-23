@@ -63,6 +63,16 @@ struct ResearchTopicSyncRecord: Codable, Equatable, Sendable {
         updateLink = nil
     }
 
+    /// Whether this record holds a completed check that another run stored after `start` was read, and `result` of the
+    /// same update at the same target sent nothing new and could not finish its own check: that says nothing about the
+    /// page, so it must not replace the completed one (#776).
+    func outranks(_ result: ResearchPublishResult, startedFrom start: ResearchTopicSyncRecord, updateID: String, at checked: ResearchSyncTarget?) -> Bool {
+        self != start && syncState == .pageReadable && pageReadableVerified
+            && latestUpdateID == updateID && syncedUpdateID == updateID && target != nil && target == checked
+            && ["pushed", "pageVerified"].contains(result.state) && result.changed != true
+            && result.pageReadable != "readable" && result.pageReadable != "notReadable" && result.accessDenied != true
+    }
+
     var releasedUpdateIDSet: Set<String> { Set(releasedUpdateIDs ?? []) }
 }
 
