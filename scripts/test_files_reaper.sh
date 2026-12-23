@@ -27,7 +27,10 @@ exec 3<&0 0</dev/null
       # A test may leave folders or files that refuse deletion.
       chflags -R -P nouchg "$folder"
       find -P "$folder" -type d ! -perm -700 -exec chmod u+rwx {} +
-      rm -rf -- "$folder" || left=1
+      rm -rf -- "$folder" && continue
+      # macOS lets nobody delete a TemporaryItems folder that Apple's functions made; it goes at the
+      # next restart. Everything else must be gone.
+      [[ "$(ls -A "$folder")" == TemporaryItems ]] || left=1
     done
     [[ $left -eq 0 ]] && exit 0
     sleep 0.5  # a helper that is still closing down may write once more

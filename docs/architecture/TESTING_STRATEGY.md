@@ -444,6 +444,10 @@ after itself, and no test can opt out:
 - **Logs of a failed run** are in `.build/spinlab-test-logs` until the next full run empties it. A
   passing run keeps none unless `SPINLAB_KEEP_TEST_LOGS=1`.
 
+- **One exception by macOS:** when Apple's file-replacing functions made a `TemporaryItems` folder inside,
+  no program may delete it. Then the private folder stays with only that in it, at most one per guarded
+  run, until macOS empties the temporary folder at the next restart.
+
 Outside this rule: files a test writes to an explicit path elsewhere, and GUI task workspaces, which are
 kept between runs on purpose and removed with `scripts/gui_validation/workspace.sh clean <task-id>`.
 A `swift test` typed without the guard still leaves about five small `TemporaryDirectory.*` folders of
