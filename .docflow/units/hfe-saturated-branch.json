@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:23:12.811Z",
+  "updatedAt": "2026-12-23T08:40:28.780Z",
   "task": {
     "id": "hfe-saturated-branch",
     "branch": "hfe-saturated-branch",
     "title": "hfe-saturated-branch",
     "task": "Development branch: hfe-saturated-branch",
     "started": "2026-12-23T16:11:09+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into hfe-saturated-branch",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 805,
-      "state": "open",
+      "state": "closed",
       "title": "Fit HFE only on the saturated branch of a 3ω loop",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/805",
-      "merged": false,
-      "updatedAt": "2026-12-23T08:22:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T08:40:11Z",
+      "closedAt": "2026-12-23T08:40:11Z",
+      "updatedAt": "2026-12-23T08:40:11Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T08:40:11Z",
+    "outcome": "Merged"
   }
 }
