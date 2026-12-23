@@ -171,6 +171,16 @@ extension LibraryWriteLeaseTests {
         #expect(store.standardPlan?.concerns.contains("RT is from device 60deg, the sweeps are device 30deg") == true)
     }
 
+    @Test("A small saved value is shown as it is, never as 0")
+    @MainActor
+    func smallValueIsNotShownAsZero() {
+        #expect(SampleResultsSection.format(6.322443739e-8) == "6.32244e-08")
+        #expect(SampleResultsSection.format(-6.322443739e-8) == "-6.32244e-08")
+        #expect(SampleResultsSection.format(0) == "0")
+        #expect(SampleResultsSection.format(0.25) == "0.25")
+        #expect(SampleResultsSection.format(1198.4326512) == "1198.432651")
+    }
+
     @Test("A stored Result without a sources or method field still reads, and its method stays unknown")
     func resultWithoutSourcesDecodes() throws {
         let json = #"{"value": 0.25, "updatedAt": "2026-11-01T08:00:00Z"}"#

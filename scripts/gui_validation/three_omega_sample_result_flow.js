@@ -118,6 +118,7 @@ for (const name of ["alpha", "beta"]) {
   out.values[name] = await SL.waitFor(`method of ${name}`, async () => ((await methodLine(name)).match(COMPUTED) || [])[0]);
 }
 out.checks.computedMethodShown = true;
+out.checks.smallValueNotZero = /\d\.\d+e-\d+/.test(await methodLine("alpha")); // α is about 6e-8 here
 out.shots.push(await SL.shot(main, SHOTS_DIR, "02_results_computed"));
 
 // 3. Type a number over α
