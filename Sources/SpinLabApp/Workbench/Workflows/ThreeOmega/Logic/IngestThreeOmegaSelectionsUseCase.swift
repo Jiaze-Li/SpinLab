@@ -206,7 +206,7 @@ struct IngestThreeOmegaSelectionsUseCase {
             }
             return .success((result, notes))
         } catch let error as SemanticColumnLookupError {
-            return .failure(StandardReadFailure(file: name, reason: Self.describe(error)))
+            return .failure(StandardReadFailure(file: name, reason: error.reason))
         } catch {
             return .failure(StandardReadFailure(file: name, reason: error.localizedDescription))
         }
@@ -233,17 +233,6 @@ struct IngestThreeOmegaSelectionsUseCase {
         }
         let rtNote = result.rtResult != nil ? ", RT curve loaded" : ""
         return "Analyzed \(result.fieldSweeps.count) field-sweep file(s)\(rtNote)."
-    }
-
-    static func describe(_ error: SemanticColumnLookupError) -> String {
-        switch error {
-        case .unmappedDataset: return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
-        case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
-        case let .ambiguousColumn(query, count): return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
-        case let .channelNotConfirmed(channel): return "channel \(channel) is not confirmed for this Sample"
-        case let .missingAmplitudeBasis(quantity): return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
-        case let .unconfirmedHarmonic(quantity): return "the harmonic of '\(quantity.rawValue)' is not confirmed"
-        }
     }
 
     // MARK: - Private

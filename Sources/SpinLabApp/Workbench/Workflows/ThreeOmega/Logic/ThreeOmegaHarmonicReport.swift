@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// A display supplement inside a sealed loop file: the same signals as the fit and the plots, which it does not change.
 /// Every angle appears on the same axes. Each sweep is stored once.
@@ -96,7 +97,7 @@ struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
                 pairs.append(result)
             }
         }
-        return Self(component: ThreeOmegaStandardReader.component(ofHarmonic: harmonic) == .y ? "Y" : "X", traces: traces, pairs: pairs,
+        return Self(component: SignalComponent.carrying(harmonic: harmonic) == .y ? "Y" : "X", traces: traces, pairs: pairs,
                     screening: harmonic == 1 ? .current : nil)
     }
 

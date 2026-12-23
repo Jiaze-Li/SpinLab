@@ -52,6 +52,14 @@ extension HarmonicSpec: Codable {
 
 package enum SignalComponent: String, Codable, Hashable, Sendable {
     case x, y, r, theta
+
+    /// The lock-in component that carries the signal of a harmonic: Y for 2ω, X for every other one
+    /// (THREE_OMEGA_PHYSICS.md §1). The one place that decides it, for every analysis; the other component is a
+    /// phase diagnostic only.
+    package static func carrying(harmonic n: Int) -> SignalComponent { n == 2 ? .y : .x }
+
+    /// `3ω`; for 2ω also the component, because a Dataset may hold its X without its Y.
+    package static func signalName(harmonic n: Int) -> String { n == 2 ? "2ω Y" : "\(n)ω" }
 }
 
 package enum AmplitudeBasis: String, Codable, Hashable, Sendable {

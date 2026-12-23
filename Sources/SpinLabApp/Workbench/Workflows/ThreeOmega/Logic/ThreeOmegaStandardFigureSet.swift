@@ -103,7 +103,7 @@ enum ThreeOmegaStandardFigureSet {
 
         func outcome(_ harmonic: Int) -> Outcome {
             if let failure { return .readFailure(failure) }
-            return outcomes[harmonic] ?? .missingHarmonic("the Dataset has no \(ThreeOmegaStandardReader.signalName(harmonic)) signal")
+            return outcomes[harmonic] ?? .missingHarmonic("the Dataset has no \(SignalComponent.signalName(harmonic: harmonic)) signal")
         }
     }
 

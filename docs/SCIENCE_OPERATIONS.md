@@ -22,7 +22,7 @@ This page says how to work. The science and the data rules live in their own doc
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
 | Read data | `preview`, `samples`, `trial status`, `archive-folders list`, `topics list`, `topics show`, `topics publish-scope show` | nothing | no |
-| Temporary analysis | `analyze list`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
+| Temporary analysis | `analyze list`, `analyze options`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
 | Library write (the researcher confirms each one) | `apply` (can also move input files to the Trash; `--clean-input` deletes them), `run` (the same, after its own confirmation step), `plot`, `archive-folders set`, `archive-folders remove`, `trial reset` | Library, settings or trial state | no |
 | Research draft | `topics save`, `topics submit` | one immutable update under `records/research/` of the Library (Notes, Sample Results and raw data are never touched); `submit` also draws the standard figures first | when a matching authorization exists and the draft is not marked `localOnly`, SpinLab syncs the update after the save completes |
 | Check the latest pushed update | `topics publish --verify-only <update-id> --topic <id>` | local sync status only | requests the published data and pages from the authorized site, without publishing |
@@ -44,11 +44,14 @@ Use the read-only `analyze` entry ([Agent command line](architecture/inbox/AGENT
 
 ```sh
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
+        [--library <folder>] [--out <options.json>]
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
 ```
 
-- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` (with `batchID`, `sample`, `sampleUID`, `measuredAt`, confirmed `conditions`) and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with `state`). Use it to discover candidates before choosing a batch.
+- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` (with `batchID`, `sample`, `sampleUID`, `measuredAt`, confirmed `conditions`) and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with `state`). Use it to discover candidates before choosing a batch. It searches by the archive name; `otherDatasets` counts the measurement tables it leaves out.
+- `analyze options` (`spinlab.inbox-agent.analyze-options/v1`) says what each selected Dataset can be analysed for. **The columns decide, not the workflow name**, which serves only archiving and search. Each entry of `analyses` is `available` (with `signals`), `missing` (the data lacks what `missing` names) or `needsConfirmation` (a person has to settle what `toConfirm` names, such as an unconfirmed channel; never call that a missing measurement). Run it when a file has another name or none, or before telling the researcher that an analysis is not possible.
 - **Gate before `analyze run`:** if the user asks for the "latest" batch and `analyze list` returns more than one candidate batch (in `datasets` or `sourcesWithoutDataset`), **stop after `analyze list` and do not run `analyze run` yet** — `analyze list` does not include import or growth dates, so `measuredAt` alone never settles which batch is "latest". Complete Step 1 first.
 - `analyze run` (`spinlab.inbox-agent.analyze/v1`) requires an explicit `--dataset`, `--source` or `--sample` selection; it takes no Library lease, reads no plot settings, and writes nothing except `--out`.
 - Read `counts` (`selected = analyzed + excluded + failed`), `inputs` (`status`, `reasons`, `declaredHarmonics`, `analyzedHarmonics`, `channels` with `X`/`Y` and `canonicalUnit`), `sweeps` (`rahe1omegaHFEOhm`/`rahe1omegaWAOhm`, `vAHEHFEVolt`/`vAHEWAVolt`, `raheHFEOhm`/`raheWAOhm`, `hcT`, `unavailable`, `warnings`), and `comparisons` (`complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits`, `noComparisonReason`).
