@@ -50,7 +50,6 @@ extension LibraryStore {
         let sampleURL = isV2
             ? drawerRootURL(for: sample, rootURL: rootURL)
             : sampleDirectoryURL(rootURL, batchID: batch.id, sampleKey: sample.id)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
 
         // Fail-closed against orphan artifact collision (AC4 & S3) on V1:
         if !isV2 && !fileManager.fileExists(atPath: sampleURL.path) {
@@ -67,29 +66,11 @@ extension LibraryStore {
             }
         }
 
-        var sampleToWrite = sample
-        // Fail-closed against overwriting existing Native Sample scientific data:
-        if fileManager.fileExists(atPath: sampleJSONURL.path),
-           let existingDiskSample = decodeSample(from: sampleJSONURL) {
-            if existingDiskSample.conflictsWithIncomingRegistrySample(sampleToWrite) {
-                throw LibraryDrawerError.nativeSampleConflict(sampleId: sample.id, path: sampleURL.path)
-            }
-            // Preserve immutable machine identity & mappings for existing Registry sample
-            if sampleToWrite.sampleUID == nil || sampleToWrite.sampleUID?.isEmpty == true {
-                sampleToWrite.sampleUID = existingDiskSample.sampleUID
-            }
-            if sampleToWrite.legacySampleKey == nil || sampleToWrite.legacySampleKey?.isEmpty == true {
-                sampleToWrite.legacySampleKey = existingDiskSample.legacySampleKey
-            }
-            if sampleToWrite.origin == nil || sampleToWrite.origin?.isEmpty == true {
-                sampleToWrite.origin = existingDiskSample.origin
-            }
-            if sampleToWrite.deletedAt == nil {
-                sampleToWrite.deletedAt = existingDiskSample.deletedAt
-            }
-            // Result values are never changed by Registry sync; disk is the only authority.
-            (sampleToWrite.results, sampleToWrite.deviceGeometry) = (existingDiskSample.results, existingDiskSample.deviceGeometry)
+        if let existing = try? sampleRecords.read(in: sampleURL), existing.conflictsWithIncomingRegistrySample(sample) {
+            throw LibraryDrawerError.nativeSampleConflict(sampleId: sample.id, path: sampleURL.path)
         }
+        guard !sampleRecords.exists(in: sampleURL) else { throw SampleRecordError.alreadyExists(path: sampleURL.path) }
+        var sampleToWrite = sample
 
         try ensureRootDirectories(at: rootURL)
         try fileManager.createDirectory(at: batchURL, withIntermediateDirectories: true)
@@ -155,7 +136,7 @@ extension LibraryStore {
         }
 
         try writeBatchChecked(batchToWrite, to: batchURL)
-        try writeSampleChecked(sampleToWrite, to: sampleURL)
+        try sampleRecords.create(sampleToWrite, in: sampleURL)
         invalidateNodeCache(at: sampleURL)
         invalidateNodeCache(at: batchURL)
         invalidateNodeCache(at: batchURL.deletingLastPathComponent())
@@ -169,38 +150,11 @@ extension LibraryStore {
         }
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
         try LibraryWriteLease.shared.ensureWritable(sampleURL)
-        let previousSampleURL = sampleURL.appending(path: "sample.json")
-        let previous = decodeSample(from: previousSampleURL)
-        try fileManager.createDirectory(at: sampleURL, withIntermediateDirectories: true)
-
-        var sampleToWrite = sample
-        if let previous {
-            if sampleToWrite.sampleUID == nil || sampleToWrite.sampleUID?.isEmpty == true {
-                sampleToWrite.sampleUID = previous.sampleUID
-            }
-            if sampleToWrite.legacySampleKey == nil || sampleToWrite.legacySampleKey?.isEmpty == true {
-                sampleToWrite.legacySampleKey = previous.legacySampleKey
-            }
-            if sampleToWrite.origin == nil || sampleToWrite.origin?.isEmpty == true {
-                sampleToWrite.origin = previous.origin
-            }
-            if sampleToWrite.deletedAt == nil {
-                sampleToWrite.deletedAt = previous.deletedAt
-            }
-            // Result and formal Note values are never changed here (Registry Apply, Sample edit, system updates):
-            // only `LibraryResultService` / `LibraryNoteService` write them, so an in-memory/incoming copy
-            // can never erase or revert them.
-            (sampleToWrite.results, sampleToWrite.deviceGeometry) = (previous.results, previous.deviceGeometry)
-            sampleToWrite.notes = previous.notes
-            sampleToWrite.appliedPhoneOps = Self.mergedAppliedPhoneOps(previous.appliedPhoneOps, sampleToWrite.appliedPhoneOps)
+        var previous: LibrarySample?
+        let sampleToWrite = try sampleRecords.change(in: sampleURL) { disk in
+            previous = disk
+            disk.takeMetadata(from: layout.isV2 ? sample.strippingBatchGrowthParameters() : sample)
         }
-
-        if layout.isV2 {
-            sampleToWrite = sampleToWrite.strippingBatchGrowthParameters()
-        }
-
-        // A failed write must surface: callers (sample edit Save, Registry Apply) report success otherwise.
-        try writeJSONChecked(sampleToWrite, to: sampleURL.appending(path: "sample.json"))
         let changes = appendSampleChangeLogIfNeeded(
             previous: previous,
             updated: sampleToWrite,
@@ -245,12 +199,8 @@ extension LibraryStore {
             let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
             var preservedKeys = Set(batchToWrite.sampleKeys)
             for existingKey in existingDiskBatch.sampleKeys {
-                let sampleJSON = samplesDir
-                    .appending(path: sanitizedPathComponent(existingKey), directoryHint: .isDirectory)
-                    .appending(path: "sample.json")
-                if fileManager.fileExists(atPath: sampleJSON.path),
-                   let diskSample = decodeSample(from: sampleJSON),
-                   diskSample.isNativeOrManual {
+                let existingDir = samplesDir.appending(path: sanitizedPathComponent(existingKey), directoryHint: .isDirectory)
+                if sampleRecords.exists(in: existingDir), sampleRecords.listed(in: existingDir)?.isNativeOrManual == true {
                     preservedKeys.insert(existingKey)
                 }
             }
@@ -294,20 +244,13 @@ extension LibraryStore {
             throw layoutError
         }
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: sampleJSONURL.path) else {
-            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleJSONURL.path)
+        guard sampleRecords.exists(in: sampleURL) else {
+            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
         }
-        guard var diskSample = decodeSample(from: sampleJSONURL) else {
-            throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: sampleJSONURL.path)
+        let diskSample = try sampleRecords.change(in: sampleURL) { disk in
+            if disk.deletedAt == nil { disk.deletedAt = now }
+            disk.updatedAt = now
         }
-        if diskSample.deletedAt == nil {
-            diskSample.deletedAt = now
-        }
-        diskSample.updatedAt = now
-        try writeJSONChecked(diskSample, to: sampleJSONURL)
-        invalidateNodeCache(at: sampleURL)
-        invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         _ = try syncIndexFromFilesystem(rootURL: rootURL)
         return diskSample
     }
@@ -322,18 +265,13 @@ extension LibraryStore {
             throw layoutError
         }
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: sampleJSONURL.path) else {
-            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleJSONURL.path)
+        guard sampleRecords.exists(in: sampleURL) else {
+            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
         }
-        guard var diskSample = decodeSample(from: sampleJSONURL) else {
-            throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: sampleJSONURL.path)
+        let diskSample = try sampleRecords.change(in: sampleURL) { disk in
+            disk.deletedAt = nil
+            disk.updatedAt = now
         }
-        diskSample.deletedAt = nil
-        diskSample.updatedAt = now
-        try writeJSONChecked(diskSample, to: sampleJSONURL)
-        invalidateNodeCache(at: sampleURL)
-        invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         _ = try syncIndexFromFilesystem(rootURL: rootURL)
         return diskSample
     }
@@ -350,18 +288,17 @@ extension LibraryStore {
 
         let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: sample.batchId)
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
         try LibraryWriteLease.shared.ensureWritable(sampleURL)
 
         let expectedParent = isV2 ? v2SamplesDirectoryURL(rootURL) : rootURL
         guard isStrictChildPath(sampleURL, of: expectedParent) else {
             throw LibraryDrawerError.unsafePath(path: sampleURL.path)
         }
-        guard fileManager.fileExists(atPath: sampleJSONURL.path) else {
-            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleJSONURL.path)
+        guard sampleRecords.exists(in: sampleURL) else {
+            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
         }
-        guard let diskSample = decodeSample(from: sampleJSONURL) else {
-            throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: sampleJSONURL.path)
+        guard let diskSample = try? sampleRecords.read(in: sampleURL) else {
+            throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: sampleURL.path)
         }
         guard diskSample.isTrashed else {
             throw LibraryDrawerError.permanentDeleteRequiresTrash(sampleId: sample.id)
@@ -377,9 +314,7 @@ extension LibraryStore {
         }
 
         // 1. Delete physical sample directory
-        if fileManager.fileExists(atPath: sampleURL.path) {
-            try fileManager.removeItem(at: sampleURL)
-        }
+        try sampleRecords.remove(at: sampleURL)
 
         if !isV2 {
             // 2. Update batch.json sampleKeys (V1 only; V2 does not maintain sampleKeys on disk)
@@ -542,16 +477,6 @@ extension LibraryStore {
             && batchURL.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "records"
     }
 
-    func writeSample(_ sample: LibrarySample, to sampleURL: URL) {
-        let url = sampleURL.appending(path: "sample.json")
-        writeJSON(sample, to: url)
-    }
-
-    func writeSampleChecked(_ sample: LibrarySample, to sampleURL: URL) throws {
-        let url = sampleURL.appending(path: "sample.json")
-        try writeJSONChecked(sample, to: url)
-    }
-
     func writeBatchChecked(_ batch: LibraryBatch, to batchURL: URL) throws {
         let url = batchURL.appending(path: "batch.json")
         if isV2BatchDirectory(batchURL) {
@@ -587,31 +512,5 @@ extension LibraryStore {
         } catch {
             fputs("[SpinLab] LibraryStore: write failed for \(url.lastPathComponent): \(error)\n", stderr)
         }
-    }
-
-    static func mergedAppliedPhoneOps(
-        _ existing: [AppliedPhoneOperation]?,
-        _ incoming: [AppliedPhoneOperation]?
-    ) -> [AppliedPhoneOperation]? {
-        let combined = (existing ?? []) + (incoming ?? [])
-        guard !combined.isEmpty else { return nil }
-        var seen: [String: AppliedPhoneOperation] = [:]
-        var ordered: [AppliedPhoneOperation] = []
-        for entry in combined {
-            if let prior = seen[entry.operationId] {
-                if prior.cloudAckedAt == nil, let acked = entry.cloudAckedAt {
-                    var updated = prior
-                    updated.cloudAckedAt = acked
-                    seen[entry.operationId] = updated
-                    if let idx = ordered.firstIndex(where: { $0.operationId == entry.operationId }) {
-                        ordered[idx] = updated
-                    }
-                }
-                continue
-            }
-            seen[entry.operationId] = entry
-            ordered.append(entry)
-        }
-        return ordered
     }
 }

@@ -266,48 +266,7 @@ extension LibraryStore {
             return []
         }
 
-        var samples: [LibrarySample] = []
-        for sampleDirectory in sampleDirectories where isDirectory(sampleDirectory) {
-            let sampleJSONURL = sampleDirectory.appending(path: "sample.json")
-            guard let sample = decodeSample(from: sampleJSONURL) else {
-                continue
-            }
-            samples.append(sample)
-        }
-        return samples
-    }
-
-    func decodeSample(from sampleJSONURL: URL) -> LibrarySample? {
-        let key = sampleJSONURL.path
-        let modificationDate = modificationDate(of: sampleJSONURL)
-        if let cached = decodedSampleCache[key], cached.modificationDate == modificationDate {
-            return cached.sample
-        }
-        let data: Data
-        do {
-            data = try Data(contentsOf: sampleJSONURL)
-        } catch {
-            logger.error(.library, "Failed to read sample JSON", metadata: [
-                "path": sampleJSONURL.path,
-                "reason": error.localizedDescription
-            ])
-            decodedSampleCache[key] = DecodedSampleCacheEntry(modificationDate: modificationDate, sample: nil)
-            return nil
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded: LibrarySample?
-        do {
-            decoded = try decoder.decode(LibrarySample.self, from: data)
-        } catch {
-            logger.error(.library, "Failed to decode sample JSON", metadata: [
-                "path": sampleJSONURL.path,
-                "reason": error.localizedDescription
-            ])
-            decoded = nil
-        }
-        decodedSampleCache[key] = DecodedSampleCacheEntry(modificationDate: modificationDate, sample: decoded)
-        return decoded
+        return sampleDirectories.filter { isDirectory($0) }.compactMap { sampleRecords.listed(in: $0) }
     }
 
     func discoverBatchDirectories(rootURL: URL) -> [URL] {
@@ -429,7 +388,4 @@ private extension String {
     var nilIfEmpty: String? {
         isEmpty ? nil : self
     }
-}
-
-extension LibraryStore {
 }

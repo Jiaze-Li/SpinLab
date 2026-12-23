@@ -100,8 +100,7 @@ extension LibraryAssetService {
 
     /// nil for a missing/unreadable/trashed Sample: it must not be offered or committed against.
     func activeSample(_ uid: String, rootURL: URL) -> LibrarySample? {
-        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: url.path), let sample = libraryStore.decodeSample(from: url),
+        guard let sample = libraryStore.sampleRecords.listed(in: libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid)),
               !sample.isTrashed else { return nil }
         return sample
     }

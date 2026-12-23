@@ -341,9 +341,8 @@ struct NativeSampleCreationService {
         let sampleURL = libraryStore.sampleDirectoryURL(rootURL, batchID: canonicalBatchId, sampleKey: sampleId)
         let sampleExistedBefore = fileManager.fileExists(atPath: sampleURL.path)
         if sampleExistedBefore {
-            let sampleJSON = sampleURL.appending(path: "sample.json")
-            if fileManager.fileExists(atPath: sampleJSON.path) {
-                if let diskSample = libraryStore.decodeSample(from: sampleJSON) {
+            if libraryStore.sampleRecords.exists(in: sampleURL) {
+                if let diskSample = try? libraryStore.sampleRecords.read(in: sampleURL) {
                     return .failure(error: .directoryCollision(
                         "Sample directory '\(sampleURL.lastPathComponent)' already exists on disk (sample ID '\(diskSample.id)') but is missing from the index. Refusing to overwrite."
                     ))

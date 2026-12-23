@@ -51,18 +51,15 @@ struct LibrarySampleEmptyCheck {
             return .unreadable(reason: "Library layout is invalid")
         }
         let sampleDir = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleDir.appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: sampleJSONURL.path),
-              libraryStore.decodeSample(from: sampleJSONURL) != nil else {
+        guard let diskSample = try? libraryStore.sampleRecords.read(in: sampleDir) else {
             return .unreadable(reason: "sample.json is missing or unreadable")
         }
 
         // Confirmed Result values on disk make the Sample non-empty (Definitions alone do not).
-        if let diskSample = libraryStore.decodeSample(from: sampleJSONURL),
-           diskSample.results?.isEmpty == false {
+        if diskSample.results?.isEmpty == false {
             reasons.append("Has Sample Result values")
         }
-        if let diskSample = libraryStore.decodeSample(from: sampleJSONURL), diskSample.deviceGeometry?.isEmpty == false {
+        if diskSample.deviceGeometry?.isEmpty == false {
             reasons.append("Has device dimensions")
         }
 
@@ -186,7 +183,6 @@ struct LibrarySampleEmptyCheck {
             return .unreadable(reason: "Sample directory cannot be enumerated")
         }
 
-        let ignoredNames: Set<String> = ["sample.json", LibraryStore.measurementSetsFileName]
         while let item = enumerator.nextObject() as? URL {
             let name = item.lastPathComponent
             if name.hasPrefix(".") {
@@ -201,7 +197,7 @@ struct LibrarySampleEmptyCheck {
             if values.isDirectory == true {
                 continue
             }
-            if values.isRegularFile == true && !ignoredNames.contains(name) {
+            if values.isRegularFile == true, !SampleRecordStore.isRecord(fileName: name), name != LibraryStore.measurementSetsFileName {
                 return .ok(hasNonEmptyFiles: true)
             }
         }

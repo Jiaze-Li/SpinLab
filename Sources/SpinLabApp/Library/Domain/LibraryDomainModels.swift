@@ -524,3 +524,33 @@ struct LibrarySampleChangeLogEntry: Identifiable, Codable, Hashable, Sendable {
     var source: String
     var changes: [LibrarySampleChangeLogItem]
 }
+
+extension LibrarySample {
+    /// What a metadata edit or a Registry refresh owns. Everything else (Results, Note, device table, phone
+    /// receipts, Trash, and any field added later) stays as it is on disk because it is not listed here.
+    mutating func takeMetadata(from edited: LibrarySample) {
+        displayName = edited.displayName
+        substrateRaw = edited.substrateRaw
+        substrateDisplay = edited.substrateDisplay
+        substrateTokens = edited.substrateTokens
+        substrateTags = edited.substrateTags
+        metadata = edited.metadata
+        orderedMetadata = edited.orderedMetadata
+        numericTags = edited.numericTags
+        numericDisplay = edited.numericDisplay
+        sourceSheetName = edited.sourceSheetName
+        sourceRowNumber = edited.sourceRowNumber
+        updatedAt = edited.updatedAt
+        // An identity is filled in once, never changed.
+        if sampleUID?.isEmpty != false { sampleUID = edited.sampleUID }
+        if legacySampleKey?.isEmpty != false { legacySampleKey = edited.legacySampleKey }
+        if origin?.isEmpty != false { origin = edited.origin }
+    }
+
+    /// Records that the cloud has been told about a phone operation; an unknown or already recorded one stays as it is.
+    mutating func markPhoneOpCloudAcked(_ operationId: String, at ackedAt: Date) {
+        guard let index = appliedPhoneOps?.firstIndex(where: { $0.operationId == operationId }),
+              appliedPhoneOps?[index].cloudAckedAt == nil else { return }
+        appliedPhoneOps?[index].cloudAckedAt = ackedAt
+    }
+}

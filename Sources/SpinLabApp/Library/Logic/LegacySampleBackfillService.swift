@@ -128,18 +128,18 @@ struct LegacySampleBackfillService {
             let sampleURL = libraryStore.sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
             do {
                 try hooks.beforeSampleWrite(sample)
-                // Re-read the file itself so nothing else in sample.json is lost.
-                guard var onDisk = libraryStore.decodeSample(from: sampleURL.appending(path: "sample.json")) else {
-                    throw NSError(domain: "SpinLab.Backfill", code: 1, userInfo: [NSLocalizedDescriptionKey: "sample.json unreadable"])
+                var alreadyIssued = false
+                try libraryStore.sampleRecords.change(in: sampleURL) { disk in
+                    // Another run may have issued an ID since the plan was read: never overwrite a valid one.
+                    alreadyIssued = SampleIdentityRule.isValidUID(disk.sampleUID ?? "")
+                    guard !alreadyIssued else { return }
+                    disk.legacySampleKey = SampleLegacyKeyMapping.legacyKey(of: disk)
+                    disk.sampleUID = uid
                 }
-                // Another run may have issued an ID since the plan was read: never overwrite a valid one.
-                if SampleIdentityRule.isValidUID(onDisk.sampleUID ?? "") {
+                if alreadyIssued {
                     report.skippedAlreadyIssued += 1
                     continue
                 }
-                onDisk.legacySampleKey = SampleLegacyKeyMapping.legacyKey(of: onDisk)
-                onDisk.sampleUID = uid
-                try libraryStore.writeSampleChecked(onDisk, to: sampleURL)
                 report.issued += 1
             } catch {
                 report.failures.append("\(sample.id): \(error.localizedDescription)")
@@ -176,15 +176,11 @@ struct LegacySampleBackfillService {
         }
         for item in items {
             let src = libraryStore.sampleDirectoryURL(rootURL, batchID: item.batchId, sampleKey: item.sampleId)
-                .appending(path: "sample.json")
             let dst = dir.appending(path: "samples", directoryHint: .isDirectory)
                 .appending(path: libraryStore.sanitizedPathComponent(item.batchId), directoryHint: .isDirectory)
                 .appending(path: item.sampleId, directoryHint: .isDirectory)
             try fm.createDirectory(at: dst, withIntermediateDirectories: true)
-            try fm.copyItem(at: src, to: dst.appending(path: "sample.json"))
-            guard fm.contentsEqual(atPath: src.path, andPath: dst.appending(path: "sample.json").path) else {
-                throw NSError(domain: "SpinLab.Backfill", code: 2, userInfo: [NSLocalizedDescriptionKey: "backup copy of \(item.sampleId) does not match"])
-            }
+            try libraryStore.sampleRecords.backUp(in: src, to: dst)
         }
         return dir
     }

@@ -44,6 +44,26 @@ class ScanTests(unittest.TestCase):
                " return s.metadata == [:] && s.metadata[\"a\"] == nil\n}\n")
         self.assertEqual(kinds(src), [])
 
+    def test_record_located_or_decoded_outside_its_owner_is_found(self):
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n'), ["record"])
+        self.assertEqual(kinds('let u = root.appending(path: "records/samples/x/sample.json")\n'), ["record"])
+        self.assertEqual(kinds("let s = try d.decode(LibrarySample.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds("let s = try d.decode(\n  LibrarySample.self, from: data)\n"), ["record"])
+
+    def test_whole_record_replacement_is_found(self):
+        self.assertEqual(kinds("try sampleRecords.change(in: u) { $0 = old }\n"), ["record"])
+        self.assertEqual(kinds("try store.sampleRecords.change(in: u) { disk in\n  disk = old\n}\n"), ["record"])
+        self.assertEqual(kinds("try sampleRecords.change(in: u) { disk in\n  before = disk\n  disk = old\n}\n"), ["record"])
+
+    def test_record_used_through_its_owner_passes(self):
+        src = ("// sample.json is described here\nlet t = \"sample.json is missing\"\n"
+               "try sampleRecords.change(in: u) { disk in\n  previous = disk\n  disk.notes = \"x\"\n}\n"
+               "try sampleRecords.change(in: u) { $0.notes = nil }\nlet n = try d.decode(LibrarySampleNote.self, from: x)\n")
+        self.assertEqual(kinds(src), [])
+        owner = guard.RECORDS["LibrarySample"][1]
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', owner), [])
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', guard.RECORDS_NOT_CHECKED_IN + "A.swift"), [])
+
     def test_unknown_receiver_fails_closed(self):
         src = "func f(index: LibraryIndex) {\n var s = index.samples[0]\n s.metadata = [:]\n}\n"
         self.assertEqual(kinds(src), ["unknown"])

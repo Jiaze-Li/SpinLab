@@ -210,8 +210,7 @@ final class LibraryAssetService: @unchecked Sendable {
         guard SampleIdentityRule.isValidUID(uid) else {
             throw LibraryAssetError.invalidSample("'\(uid)' is not a valid sample UID")
         }
-        let sampleJSON = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: sampleJSON.path), let sample = libraryStore.decodeSample(from: sampleJSON) else {
+        guard let sample = try? libraryStore.sampleRecords.read(in: libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid)) else {
             throw LibraryAssetError.invalidSample("sample '\(uid)' record is missing or unreadable")
         }
         guard (sample.sampleUID ?? sample.id) == uid else {

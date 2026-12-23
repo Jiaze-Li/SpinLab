@@ -440,13 +440,13 @@ extension SpinLabAppState {
         let capturedRootPath = rootPath
         let capturedRootURL = URL(fileURLWithPath: capturedRootPath, isDirectory: true)
         let capturedSettings = libraryFeatureStore.librarySettings
-        let store = libraryFeatureStore.libraryStore
+        let store = LibraryStore(fileManager: libraryFeatureStore.libraryStore.fileManager) // the run is off the main thread; caches are not shared
         let intake = PhoneIntakeRun(
             rootURL: capturedRootURL,
             libraryStore: store,
             settings: capturedSettings,
             choices: choices,
-            growthApplier: phoneGrowthApplier(choices: choices),
+            growthApplier: phoneGrowthApplier(choices: choices, store: store),
             opsTransport: opsTransport,
             legacyTransport: transport,
             callerStopReason: { [libraryFeatureStore] in

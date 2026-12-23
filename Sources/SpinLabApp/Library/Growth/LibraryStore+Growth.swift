@@ -107,10 +107,6 @@ enum GrowthCommitError: LocalizedError, Equatable {
     }
 }
 
-private enum GrowthCommitLock {
-    static let lock = NSLock()
-}
-
 // MARK: - Store
 
 extension LibraryStore {
@@ -132,9 +128,9 @@ extension LibraryStore {
     func growthParticipantStates(of growth: LibraryGrowth, batchID: String, rootURL: URL) -> [String: GrowthParticipantState] {
         var states: [String: GrowthParticipantState] = [:]
         for uid in growth.sampleUIDs {
-            let url = v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-            guard fileManager.fileExists(atPath: url.path) else { states[uid] = .deleted; continue }
-            if let sample = decodeSample(from: url) {
+            let folder = v2SampleDirectoryURL(rootURL, sampleUID: uid)
+            guard sampleRecords.exists(in: folder) else { states[uid] = .deleted; continue }
+            if let sample = sampleRecords.listed(in: folder) {
                 states[uid] = sample.deletedAt == nil ? .live : .trashed
             } else {
                 states[uid] = .trashed   // unreadable: never presented as operable
@@ -145,8 +141,8 @@ extension LibraryStore {
 
     @discardableResult
     func commitGrowthAppend(_ submission: GrowthAppendSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date()) throws -> GrowthCommitReceipt {
-        GrowthCommitLock.lock.lock()
-        defer { GrowthCommitLock.lock.unlock() }
+        SampleRecordStore.lock.lock()
+        defer { SampleRecordStore.lock.unlock() }
         // Stored times have one-second precision; keep memory and disk identical.
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
 
@@ -184,8 +180,8 @@ extension LibraryStore {
 
     @discardableResult
     func commitGrowthEdit(_ edit: GrowthEditSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date()) throws -> GrowthCommitReceipt {
-        GrowthCommitLock.lock.lock()
-        defer { GrowthCommitLock.lock.unlock() }
+        SampleRecordStore.lock.lock()
+        defer { SampleRecordStore.lock.unlock() }
         // Stored times have one-second precision; keep memory and disk identical.
         let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
 
@@ -214,8 +210,8 @@ extension LibraryStore {
         try validateParticipants(edit.sampleUIDs, batchID: edit.batchID, rootURL: rootURL, requireOperable: added)
         if participantsChanged {
             let anyLive = edit.sampleUIDs.contains { uid in
-                let sampleURL = v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-                return decodeSample(from: sampleURL).map { $0.deletedAt == nil && $0.batchId == edit.batchID } ?? false
+                let sample = try? sampleRecords.read(in: v2SampleDirectoryURL(rootURL, sampleUID: uid))
+                return sample.map { $0.deletedAt == nil && $0.batchId == edit.batchID } ?? false
             }
             guard anyLive else { throw GrowthCommitError.noLiveParticipantRemains }
         }
@@ -252,9 +248,9 @@ extension LibraryStore {
         for uid in uids where !seen.insert(uid).inserted { duplicates.append(uid) }
         guard duplicates.isEmpty else { throw GrowthCommitError.duplicateSampleUIDs(Array(Set(duplicates)).sorted()) }
         for uid in requireOperable {
-            let url = v2SampleDirectoryURL(rootURL, sampleUID: uid).appending(path: "sample.json")
-            guard fileManager.fileExists(atPath: url.path) else { throw GrowthCommitError.sampleNotFound(uid) }
-            guard let sample = decodeSample(from: url) else { throw GrowthCommitError.sampleUnreadable(uid) }
+            let folder = v2SampleDirectoryURL(rootURL, sampleUID: uid)
+            guard sampleRecords.exists(in: folder) else { throw GrowthCommitError.sampleNotFound(uid) }
+            guard let sample = try? sampleRecords.read(in: folder) else { throw GrowthCommitError.sampleUnreadable(uid) }
             guard sample.batchId == batchID else { throw GrowthCommitError.sampleNotInBatch(sampleUID: uid, batchID: batchID) }
             guard sample.deletedAt == nil else { throw GrowthCommitError.sampleTrashed(uid) }
         }
@@ -345,8 +341,8 @@ extension LibraryStore {
             return
         }
         // Same lock as Growth commits: a legacy Batch write can never interleave with one.
-        GrowthCommitLock.lock.lock()
-        defer { GrowthCommitLock.lock.unlock() }
+        SampleRecordStore.lock.lock()
+        defer { SampleRecordStore.lock.unlock() }
         // A missing file may be created; an unreadable existing one is never overwritten.
         guard fileManager.fileExists(atPath: url.path) else {
             try writeJSONChecked(payload, to: url)

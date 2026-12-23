@@ -124,7 +124,7 @@ struct P0ReadOnlyStartupTests {
         store.saveIndex(stale, to: root)
         Thread.sleep(forTimeInterval: 1.1)
         let sampleDir = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "A")
-        store.writeSample(sample("A", name: "New Name", batchId: "B1"), to: sampleDir)
+        try store.writeSampleChecked(sample("A", name: "New Name", batchId: "B1"), to: sampleDir)
         appState.library.librarySettings.rootPath = root.path
         return (root, appState)
     }

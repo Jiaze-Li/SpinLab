@@ -6,10 +6,10 @@
   },
   "types": {
     "AHEWorkspaceStore": 1033,
-    "LibraryAssetService": 4512,
+    "LibraryAssetService": 4506,
     "LibraryFeatureStore": 2448,
-    "LibraryStore": 2468,
-    "NativeSampleCreationService": 813,
+    "LibraryStore": 2318,
+    "NativeSampleCreationService": 812,
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1015,
     "SpinLabAppState": 3232,

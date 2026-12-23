@@ -30,7 +30,7 @@ Each row below has exactly one status, verified by `scripts/check_docs.py`:
 |---|---|---|
 | 1a | Enforced | `scripts/check_controls_contract.sh` (workflows do not re-implement Common/Plot controls), `scripts/check_plot_style.sh` (plot text goes through the shared text policy) |
 | 1b | Enforced | `scripts/check_duplicate_implementations.py` (a member written the same way in several workflow stores goes into a shared protocol default instead; the baseline only shrinks) |
-| 1c | Enforced | `scripts/check_sample_edit_entry.py` (sample metadata is written only through LibrarySampleEditService; the creation entry and the Registry path are the named exceptions; the baseline only shrinks) |
+| 1c | Enforced | `scripts/check_sample_edit_entry.py` (sample metadata is written only through LibrarySampleEditService; the creation entry and the Registry path are the named exceptions; the stored Sample record is located, decoded and changed only by its owner file; the baseline only shrinks) |
 | 2 | Checkup | The checkup looks for facts stored in more than one place |
 | 3a | Enforced | `scripts/check_architecture.py` (dependencies between areas point downwards; the reverse-dependency baseline only shrinks) |
 | 3b | Enforced | `scripts/check_architecture.py` (inside an area, UI → State → Logic → Storage with no reversed layer and no skipped layer for types that do work (classes, actors, protocols, and structs or enums named …Service, …Store, …Loader and the like); every folder declares its layer; the in-area baseline only shrinks) |
