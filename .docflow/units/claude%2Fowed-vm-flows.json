@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T17:08:15.556Z",
+  "task": {
+    "id": "claude/owed-vm-flows",
+    "branch": "claude/owed-vm-flows",
+    "title": "claude/owed-vm-flows",
+    "task": "Development branch: claude/owed-vm-flows",
+    "started": "2026-12-24T01:07:44+08:00",
+    "status": "In progress",
+    "current": "Let the publish and damaged-history acceptance flows reach what they check",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "51c2a58b9f1f1e61bdd2c223765c6ad14370b279",
+        "branch": "claude/owed-vm-flows",
+        "timestamp": "2026-12-24T01:07:44+08:00",
+        "message": "Let the publish and damaged-history acceptance flows reach what they check"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
