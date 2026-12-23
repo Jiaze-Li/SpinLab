@@ -19,7 +19,14 @@
         "message": "Fit HFE only on the saturated branch of a 3ω loop"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 805,
+      "state": "open",
+      "title": "Fit HFE only on the saturated branch of a 3ω loop",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/805",
+      "merged": false,
+      "updatedAt": "2026-12-23T08:11:17Z"
+    },
     "completed": null,
     "outcome": null
   }
