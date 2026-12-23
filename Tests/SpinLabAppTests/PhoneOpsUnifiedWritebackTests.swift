@@ -55,8 +55,10 @@ struct PhoneOpsUnifiedWritebackTests {
 
     @Test("Plan writes use the journal, survive replay and never schedule Library publication")
     func researchPlanPickup() async throws {
-        let (root, store, _) = try makeTempLibrary()
-        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = try ResearchTopicFixture.make(samples: 2)
+        defer { fixture.cleanup() }
+        let root = fixture.root
+        let store = fixture.scenario.store
         let library = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
         let plan = ResearchPlanStore(rootURL: root)
         #expect(try plan.read().revision == 0)
@@ -75,7 +77,7 @@ struct PhoneOpsUnifiedWritebackTests {
         let conflict = operation("Old tab")
         let ops = MockOpsTransport(ops: [op, op, conflict, operation("  ")])
         var summary = try await PhoneSamplePickup.pickUpOperations(
-            transport: ops, rootURL: root, libraryStore: store, libraryId: library,
+            transport: ops, rootURL: root, libraryStore: store, libraryId: library, lease: fixture.lease,
             choices: NativeSampleSubstrateChoices(treatments: ["o"], materials: ["STO"], orientations: ["001"], defaultTreatment: "o"),
             create: { _ in Issue.record("Plan created a sample"); return .failure(error: .invalidInput("Unexpected sample")) }
         )
@@ -84,7 +86,7 @@ struct PhoneOpsUnifiedWritebackTests {
         #expect(!summary.needsLibraryPublish)
         let journal = try PhoneOpsJournal.load(rootURL: root)
         #expect(journal.entries[conflict.operationId]?.reasonCode == "stale_plan")
-        let replay = try plan.append("# Film\nCompare 1ω and 3ω.", basedOn: 0, lease: .shared)
+        let replay = try plan.append("# Film\nCompare 1ω and 3ω.", basedOn: 0, lease: fixture.lease)
         #expect(replay == .saved)
         #expect(try plan.read().revision == 1)
         var sample = PhonePickupSummary()
