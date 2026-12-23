@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:42:27.976Z",
+  "updatedAt": "2026-12-23T03:47:33.053Z",
   "task": {
     "id": "feat/research-plan-666-app",
     "branch": "feat/research-plan-666-app",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/research-plan-666-app",
     "started": "2026-12-23T11:38:42+08:00",
     "status": "In progress",
-    "current": "Read the saved topic before asserting its plan revision in Swift Testing",
+    "current": "Exercise phone intake with the real V2 Research fixture and its own write lease",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T11:42:06+08:00",
         "text": "Keep one Markdown Research Plan per Library and pin its revision in reports"
+      },
+      {
+        "at": "2026-12-23T11:47:13+08:00",
+        "text": "Read the saved topic before asserting its plan revision in Swift Testing"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/research-plan-666-app",
         "timestamp": "2026-12-23T11:42:06+08:00",
         "message": "Read the saved topic before asserting its plan revision in Swift Testing"
+      },
+      {
+        "sha": "512025c4aa51c45db1650a85645b1b26cfd5627b",
+        "branch": "feat/research-plan-666-app",
+        "timestamp": "2026-12-23T11:47:13+08:00",
+        "message": "Exercise phone intake with the real V2 Research fixture and its own write lease"
       }
     ],
     "pr": {
