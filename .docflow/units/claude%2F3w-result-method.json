@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:13:17.602Z",
+  "updatedAt": "2026-12-23T13:23:58.491Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b",
+    "current": "Expect the method record in the 3ω scaling parity test",
     "next": "",
     "history": [
       {
@@ -33,6 +33,10 @@
       },
       {
         "at": "2026-12-23T13:12:36Z",
+        "text": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      },
+      {
+        "at": "2026-12-23T13:23:42Z",
         "text": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
       }
     ],
@@ -78,6 +82,12 @@
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T13:12:36Z",
         "message": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      },
+      {
+        "sha": "1ffe84b4f6e52188bffd5d21f0042bbbf4bc12db",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T13:23:42Z",
+        "message": "Expect the method record in the 3ω scaling parity test"
       }
     ],
     "pr": {
