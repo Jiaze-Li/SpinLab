@@ -427,6 +427,7 @@ after itself, and no test can opt out:
 | Swift, however they are started | `Tests/TestFilesBoundary`, when the test bundle loads |
 | Python, with pytest or unittest | `scripts/tests/__init__.py` |
 | Script tests (`scripts/test_*.sh`) that make temporary files | their first lines, through `scripts/test_files.py` |
+| Every run through `scripts/test_machine_guard.py` (all full runs) | the guard, so what the tools around the tests leave is deleted too |
 | Research end-to-end test | `scripts/research_e2e.py` (not with `--keep`) |
 
 - **No folder, no tests.** If the folder cannot be set up, or macOS does not use it, the process stops
@@ -445,7 +446,8 @@ after itself, and no test can opt out:
 
 Outside this rule: files a test writes to an explicit path elsewhere, and GUI task workspaces, which are
 kept between runs on purpose and removed with `scripts/gui_validation/workspace.sh clean <task-id>`.
-Only a power cut or system crash can leave a folder behind.
+A `swift test` typed without the guard still leaves about five small `TemporaryDirectory.*` folders of
+SwiftPM itself, none of the tests'. Only a power cut or system crash can leave a test folder behind.
 
 ## Test efficiency
 

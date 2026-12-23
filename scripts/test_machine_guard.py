@@ -42,6 +42,9 @@ import time
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_files  # noqa: E402
+
 FOUND_GAME_RE = re.compile(r"Found game\b.*?\bpid=(\d+)")
 GAME_MODE_STATUS_RE = re.compile(r"Game mode status is now (on|off|paused)\.")
 EXEC_GAME_EXIT_RE = re.compile(r"Exec'd game process exited.*?\bpid=(\d+)")
@@ -310,6 +313,9 @@ def run_child(command: Sequence[str]) -> int:
             os.killpg(proc.pid, signum)
         except OSError:
             pass
+
+    # The tools around the tests leave files too: each `swift test` leaves about five folders.
+    test_files.enter()
 
     # Installed before the child starts: an interrupt in between would end the guard and leave the
     # child running.
