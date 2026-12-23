@@ -109,6 +109,8 @@ extension LibraryWriteLeaseTests {
             _ = try LibraryResultService(libraryStore: f.e.s.store).createDefinition(
                 name: metric.entryName, unit: metric.unit, qualifier: "30deg", rootURL: f.e.root)
         }
+        let found = try SearchWorkflowMeasurementsUseCase().execute(query: WorkflowSearchQuery(rawText: "3w PN501"), libraryRootURL: f.e.root)
+        #expect(Set(found.map(\.id)) == Set(f.hits.map(\.id)))   // the query the app flow types
         if let path = ProcessInfo.processInfo.environment["SPINLAB_3W_RESULT_GUI_EXPORT_DIR"] {   // for three_omega_sample_result_flow.js
             _ = try f.e.s.store.syncIndexFromFilesystem(rootURL: f.e.root)
             try FileManager.default.copyItem(at: f.e.root, to: URL(fileURLWithPath: path, isDirectory: true))

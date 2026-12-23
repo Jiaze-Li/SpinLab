@@ -28,9 +28,40 @@ const viewShowing = (text) => SL.waitFor(`window with "${text}"`, async () => {
   return null;
 });
 
+// A text field takes keys only after a pixel click, so its frame is read right before it, scrolled into view if needed.
+const typeInto = async (id, text) => {
+  const find = async () => {
+    const row = await SL.findById(main, id, { maxElements: MAX });
+    const fields = (await main.query({ role: "textfield" })) || [];
+    const index = row && row.token.split(":").pop();
+    return fields.find(f => JSON.stringify(f).includes(id)) ||
+      fields.find(f => index && String(f.element_token).split(":").pop() === index) || null;
+  };
+  for (let i = 0; i < 12; i++) {
+    const field = await SL.waitFor(`field ${id.replace(/rdef_[0-9a-f]+/, "alpha")}`, find);
+    const state = await main.getState({ include_screenshot: true, max_elements: 50 });
+    const b = state.window_bounds;
+    const scale = (state.screenshot_width || b.width) / b.width;
+    const x = field.frame.x + field.frame.w / 2 - b.x;
+    const y = field.frame.y + field.frame.h / 2 - b.y;
+    if (y > b.height - 30 || y < 60) {
+      await main.scroll([Math.round(x * scale), Math.round(b.height / 2 * scale)], y < 60 ? "up" : "down", 3);
+      await cua.sleep(500);
+      continue;
+    }
+    await main.click([Math.round(x * scale), Math.round(y * scale)]);
+    await cua.sleep(250);
+    await main.typeText(text);
+    return;
+  }
+  throw new Error(`field ${id} never came into view`);
+};
+
+try {
 // 1. Workbench -> 3w -> Search -> Select All -> Analyze -> Scaling Law. The RT of the same device is used by itself.
 if (!(await SL.button(main, "3w"))) await SL.press(main, "Workbench");
 await SL.press(main, "3w");
+await typeInto("workbench.searchField", "3w PN501"); // an empty query is refused
 await SL.pressById(main, "workbench.searchButton");
 await SL.pressById(main, "workbench.selectAll", { textIncludes: "Select All" });
 await SL.pressById(main, "workbench.analyzeButton");
@@ -75,21 +106,8 @@ for (const name of ["alpha", "beta"]) {
 out.checks.computedMethodShown = true;
 out.shots.push(await SL.shot(main, SHOTS_DIR, "02_results_computed"));
 
-// 3. Type a number over α. A text field takes keys only after a pixel click, so its frame is read right before it.
-const field = await SL.waitFor("New value field of alpha", async () => {
-  const fields = (await main.query({ role: "textfield" })) || [];
-  return fields.find(f => JSON.stringify(f).includes(`${ids.alpha}.input`)) ||
-    fields.find(f => JSON.stringify(f).includes("New value")) || null; // α is the first Definition
-});
-const state = await main.getState({ include_screenshot: true, max_elements: 50 });
-const bounds = state.window_bounds;
-const scale = (state.screenshot_width || bounds.width) / bounds.width;
-await main.click([
-  Math.round((field.frame.x + field.frame.w / 2 - bounds.x) * scale),
-  Math.round((field.frame.y + field.frame.h / 2 - bounds.y) * scale),
-]);
-await cua.sleep(250);
-await main.typeText(TYPED);
+// 3. Type a number over α
+await typeInto(`library.sampleResults.${ids.alpha}.input`, TYPED);
 await SL.pressById(main, `library.sampleResults.${ids.alpha}.confirm`);
 const dialog = await viewShowing("The previous value is not kept.");
 out.shots.push(await SL.shot(dialog, SHOTS_DIR, "03_replace_dialog"));
@@ -98,6 +116,12 @@ await SL.waitFor("alpha entered by hand", async () => (await methodLine("alpha")
 out.checks.handEntryShown = true;
 out.checks.betaUnchanged = COMPUTED.test(await methodLine("beta"));
 out.shots.push(await SL.shot(main, SHOTS_DIR, "04_results_hand_entered"));
+} catch (e) {
+  // what the window showed when it stopped, for the evidence
+  console.log((await SL.tree(main, MAX)).slice(0, 20000));
+  await SL.shot(main, SHOTS_DIR, "99_stopped_here");
+  throw e;
+}
 
 out.pass = Object.values(out.checks).every(Boolean);
 return out;
