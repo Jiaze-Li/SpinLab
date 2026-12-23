@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:15:15.448Z",
+  "updatedAt": "2026-12-23T09:46:24.977Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into claude/eloquent-mayer-re5hql",
+    "current": "Raise the research page version so a topic publish updates the site (#795)",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-23T09:14:54Z",
         "text": "Say the recorded limits once in the screening note (#795)"
+      },
+      {
+        "at": "2026-12-23T09:46:11Z",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/eloquent-mayer-re5hql"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "claude/eloquent-mayer-re5hql",
         "timestamp": "2026-12-23T09:14:54Z",
         "message": "Merge remote-tracking branch 'origin/main' into claude/eloquent-mayer-re5hql"
+      },
+      {
+        "sha": "e16f23256d2eebaf4218078f80a43512522d92f4",
+        "branch": "claude/eloquent-mayer-re5hql",
+        "timestamp": "2026-12-23T09:46:11Z",
+        "message": "Raise the research page version so a topic publish updates the site (#795)"
       }
     ],
     "pr": {
