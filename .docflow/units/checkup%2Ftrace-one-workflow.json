@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T16:55:56.279Z",
+  "updatedAt": "2026-12-23T00:43:22.612Z",
   "task": {
     "id": "checkup/trace-one-workflow",
     "branch": "checkup/trace-one-workflow",
     "title": "checkup/trace-one-workflow",
     "task": "Development branch: checkup/trace-one-workflow",
     "started": "2026-12-23T00:35:38+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Replay trial close, retries, dry run and a queued eleventh checkup",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 771,
-      "state": "open",
+      "state": "closed",
       "title": "在第 8–10 批 Trust 审查中试行真实流程复盘",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/771",
-      "merged": false,
-      "updatedAt": "2026-12-22T16:55:39Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T00:43:08Z",
+      "closedAt": "2026-12-23T00:43:08Z",
+      "updatedAt": "2026-12-23T00:43:08Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T00:43:08Z",
+    "outcome": "Merged"
   }
 }
