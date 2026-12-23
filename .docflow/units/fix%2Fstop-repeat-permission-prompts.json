@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:35:19.229Z",
+  "updatedAt": "2026-12-23T01:36:08.410Z",
   "task": {
     "id": "fix/stop-repeat-permission-prompts",
     "branch": "fix/stop-repeat-permission-prompts",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/stop-repeat-permission-prompts",
     "started": "2026-12-23T09:32:35+08:00",
     "status": "In progress",
-    "current": "Stop macOS asking for the same permissions again after every rebuild",
+    "current": "Keep the app's signature intact when it publishes",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T09:35:52+08:00",
+        "text": "Stop macOS asking for the same permissions again after every rebuild"
+      }
+    ],
     "commits": [
       {
         "sha": "67958dfc17f17fd60e52409e6eea226274aa4c48",
         "branch": "fix/stop-repeat-permission-prompts",
         "timestamp": "2026-12-23T09:32:35+08:00",
         "message": "Stop macOS asking for the same permissions again after every rebuild"
+      },
+      {
+        "sha": "43133574cd3b0422539c5cf98dcf00dbdd0e4bd1",
+        "branch": "fix/stop-repeat-permission-prompts",
+        "timestamp": "2026-12-23T09:35:52+08:00",
+        "message": "Keep the app's signature intact when it publishes"
       }
     ],
     "pr": {
