@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:35:33.615Z",
+  "updatedAt": "2026-12-23T17:59:33.242Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
     "title": "claude/owed-vm-flows",
     "task": "Development branch: claude/owed-vm-flows",
     "started": "2026-12-24T01:07:44+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Edit a value that belongs to the Sample in the damaged-history flow",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 839,
-      "state": "open",
+      "state": "closed",
       "title": "Let the publish and damaged-history acceptance flows reach what they check",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/839",
-      "merged": false,
-      "updatedAt": "2026-12-23T17:35:16Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T17:59:18Z",
+      "closedAt": "2026-12-23T17:59:18Z",
+      "updatedAt": "2026-12-23T17:59:18Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T17:59:18Z",
+    "outcome": "Merged"
   }
 }
