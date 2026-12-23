@@ -1,7 +1,7 @@
 """The Web Library's research-topic fixture must not use a field SpinLab does not write (Research Contract v1, #681).
 
 `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` is what SpinLab really writes for a fixed
-example (checked on every pull request by `ResearchContractGoldenTests`); `research_topics_fixture.py` is what the
+example (checked in the local full run and daily by `ResearchContractGoldenTests`); `research_topics_fixture.py` is what the
 topic pages are tested against. A field the fixture has and SpinLab never writes would make the pages pass against data
 that never comes. Fields SpinLab writes only when they have a value, and that the golden example leaves empty, are
 listed in OPTIONAL. Run: python3 -m pytest -q scripts/tests/test_research_contract_fixture.py

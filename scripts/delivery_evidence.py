@@ -53,6 +53,10 @@ class RecordsError(RuntimeError):
     """A PR's records could not be read completely; nothing is claimed for it."""
 
 
+class ReviewPending(RecordsError):
+    """The review can still pass or has asked for changes: no reason replaces it."""
+
+
 def _login(item: dict) -> str:
     user = item.get("user") or item.get("author") or {}
     return user.get("login") or ""
@@ -208,6 +212,33 @@ def fetch_records(numbers: list[int], gh_json: Callable = _gh_json) -> list[dict
             raise RecordsError(f"#{number}: {error}") from error
         records.append(record_for(number, pull, comments, timeline))
     return records
+
+
+def require_ready_review(head: str, gh_json: Callable = _gh_json) -> int:
+    """The number of the open, Ready PR whose HEAD is ``head`` and whose review passed for it.
+
+    Raises RecordsError with what to do next: ReviewPending when a review is possible and has not
+    passed, plain RecordsError when there is no result to read. Full suites ask this before they start
+    (scripts/test_machine_guard.py), so a review finding cannot make a full run worthless.
+    """
+    try:
+        pulls = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/pulls")
+        pull = next((p for p in pulls if p["state"] == "open" and p["head"]["sha"] == head), None)
+        if pull is None:
+            raise RecordsError(f"no open PR has {head[:8]} as its HEAD. Push it and get it reviewed first")
+        number = pull["number"]
+        if pull["draft"]:
+            raise ReviewPending(f"#{number} is still a Draft. Run the quick checks, mark it Ready and wait for the review")
+        comments = _paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100", gh_json)
+    except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError) as error:
+        detail = (getattr(error, "stderr", None) or str(error)).strip()[:200]
+        raise RecordsError(f"the review result could not be read ({detail})") from error
+    results = [r for r in bot_results(comments) if r.get("head_sha") == head]
+    if not results:
+        raise RecordsError(f"the review of #{number} has no result yet for {head[:8]}")
+    if results[-1].get("status") != "READY":
+        raise ReviewPending(f"the review of #{number} at {head[:8]} is not READY ({results[-1].get('status')})")
+    return number
 
 
 def records_from_file(path: Path) -> list[dict]:

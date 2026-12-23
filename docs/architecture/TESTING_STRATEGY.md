@@ -23,33 +23,18 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 ## Where checks run
 
-During development use `./scripts/run_full_tests.sh --filter <suite>` or
-`python3 -m pytest <test-file>`. Both full-suite commands stop with guidance if given no arguments.
-
-After targeted checks and fixes, fetch the latest main and commit the candidate.
-Run `./scripts/run_full_tests.sh --final` on the Mac and, when required,
-`python3 scripts/run_python_tests.py --final`. Both use the same machine lock.
-They check the working tree and HEAD before waiting, after waiting and on success.
-The check uses local `origin/main`. A newer main can merge cleanly without a sync.
-Conflicts stop verification before the build. The guard never changes branches.
-
-To diagnose a problem that needs the whole suite, replace `--final` with
-`--diagnostic --reason "what needs the full run"`. This can run with local edits.
-It provides no final evidence and leaves both failed acceptance records intact.
-GitHub's Version Guard compares the temporary merge with its own first parent,
-so another release on main cannot change the check for that snapshot.
-
-GitHub also runs the Research Contract golden and the script checks. Web changes
-add the full local Python suite, including cases that require private dependencies.
+[Test Selection Rule](#test-selection-rule) says when each of these runs.
 
 | Where | What runs |
 |---|---|
 | Local full run (`./scripts/run_full_tests.sh --final`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
-| macOS jobs of `Controls Contract` (see [Which Mac](#which-mac)) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. These macOS jobs are skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since the build starts from the previous one). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the local full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
-full run on it: one build and one test run instead of one per pull request.
+full run on it: one build and one test run instead of one per pull request. Each PR's review must have
+passed first; the temporary branch has no PR of its own, so name them in `--without-review`.
 
 ### Rerun after a failure
 
@@ -94,15 +79,15 @@ this report. Diagnostic failures write `.build/spinlab-python-diagnostic.json` s
 
 ### Which Mac
 
-The two macOS jobs of `Controls Contract` start on GitHub's Macs: clean machines that run them side by
-side and leave Jack's Mac free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
+The macOS job of `Controls Contract` starts on a GitHub Mac: a clean machine that leaves Jack's Mac
+free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
 (`scripts/ci_mac.py`):
 
 - **GitHub has no Mac.** When a job of a pull request from this repository has had no machine for eight
   minutes, the `Mac backup` workflow cancels the run and restarts it on Jack's Mac. The cancelled
   attempt shows a failed `Controls Contract` until the restart replaces it. Pushes to main, the daily
   and manual runs and forks never move.
-- **On Jack's Mac** the checkout keeps `.build`, the two jobs run one after the other, their heavy steps
+- **On Jack's Mac** the checkout keeps `.build`, the job's heavy steps
   take turns with local full runs under `scripts/test_machine_guard.py`, and the Mac's own Xcode is used,
   not the version pinned for GitHub. A job waits while the Mac is off or asleep. If the Mac goes to
   sleep during a job (a closed lid on battery), GitHub marks it failed with no failing step.
@@ -189,75 +174,47 @@ main-actor queue of a full parallel run; budget such waits in main-actor turns
 
 ## Test Selection Rule
 
-Use one verification plan for the task, with four stages. Choose the required
-acceptance scope from [Closeout Scope](#closeout-scope) and task-specific
-requirements; the order below optimizes execution, not the acceptance standard.
-Record checks and evidence in the task or PR under [Default delivery](../../AGENTS.md#default-delivery).
+This section is the only place that says when a check runs. Other documents point here.
 
-1. **Plan and preflight.** Identify affected behavior, dependencies, existing
-   coverage and required environments before running tests; when GUI acceptance
-   is required ([which changes](../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification)), preflight the isolated GUI environment up front. Determine and
-   register the complete set of required acceptance checks up front
-   (including full `swift test` when applicable)—do not speed up by delaying
-   registration, omitting checks or relaxing gates. Reuse trustworthy baseline
-   evidence for the same effective inputs and environment; do not routinely
-   rebuild or run the full unchanged baseline, or compile just to obtain a
-   count available from a source inventory. A baseline run is justified when
-   needed to distinguish a suspected pre-existing failure, establish necessary
-   missing/stale evidence or perform a controlled comparison.
+**Quick checks come first and the full suites come last, once.** A change after a full run makes that
+run worthless, so everything that can still ask for a change comes before it.
 
-2. **Develop and diagnose.** Run diagnostics directly and keep them separate from final evidence. Use the smallest
-   sufficient targeted tests, `swift build`, and local isolated GUI debugging
-   iterations; by default, do not push intermediate commits merely to debug
-   or start remote CI early. Broaden verification when impact is uncertain or
-   risk requires it: earlier direct full runs remain appropriate when needed
-   for diagnosis, risk control, real-failure isolation or an explicit
-   acceptance criterion (state the reason). Use `swift build` for app-only
-   edit/compile iterations (it neither compiles nor runs tests, so it replaces
-   no test or acceptance check); when tests immediately follow, build and run
-   them directly rather than doing both builds ([measurements](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
-   Classify failures before retrying; fix flaky tests rather than hiding
-   them behind reruns or weakening assertions. Reuse an isolated build for related
-   mutation probes where safe, preserving causal attribution and restoring
-   mutations; never run a stale test binary after a failed build or a change
-   to its effective inputs.
+| Step | What runs | What does not run |
+| --- | --- | --- |
+| 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
+| 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
+| 3. Ready | The review bot, and GitHub's Mac check. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
+| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required `python3 scripts/run_python_tests.py --final`, `python3 scripts/research_e2e.py` and GUI acceptance | |
+| 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
 
-3. **Stabilize the candidate.** When independent review is required before
-   Draft handoff, normally complete it and its necessary fixes after targeted
-   verification and before the expensive final acceptance run. Batch justified
-   fixes, resolve any necessary `main` sync or version conflicts before
-   converging the candidate (without forcing a `main` sync on every edit loop
-   or changing merge rules), and decide on discretionary polish now. Do not add
-   an independent review gate to tasks that do not require one. A reviewer may
-   require further evidence; revalidate material changes and re-review under the
-   independent review rules in AGENTS.md. After final verification, do not make a low-value
-   optional edit merely to improve wording or polish if it would invalidate
-   evidence. Required fixes always take priority.
-
-4. **Verify the committed candidate and hand off.** Finish edits, commit the
-   converged candidate, and run final verification on that exact HEAD before
-   pushing. When GUI acceptance is required, verify it against the real isolated
-   test bundle built from that same exact HEAD (do not pass off an earlier
-   debug-build result as final HEAD evidence; valid existing evidence for the
-   same effective inputs/HEAD need not be repeated). Execute the registered
-   required checks on that exact HEAD—normally one full acceptance run
-   via `./scripts/run_full_tests.sh --final` (which wraps `swift test` with the external
-   hang-diagnostic watchdog `scripts/swift_test_watchdog.py` without dropping
-   tests) when full `swift test` is required—then push;
-   use the resulting build for dependent checks when inputs and environment
-   match. Never substitute an earlier diagnostic or baseline run for required
-   final checks. Reuse registered passes only when recorded for the
-   current HEAD and their effective environment and external inputs remain
-   valid. Do not repeat a valid check because the agent role changed. A later
-   edit/commit (including post-GUI or post-Ready fixes), relevant input change,
-   doubtful evidence or genuine failure requires the revalidation mandated by
-   AGENTS.md and this strategy—never treat "once" as a hard cap. After pushing a
-   Draft PR, read remote CI status once for the exact pushed HEAD; when
-   permitted by the task and AGENTS.md, hand off while CI is pending (explicitly marked as
-   not final or mergeable) instead of blocking an ordinary Draft handoff with
-   `gh pr checks --watch`. Remote-only required proof, known failures,
-   Ready/merge gates and other explicit requirements still follow AGENTS.md. Do
-   not weaken, omit or silently skip any required check.
+- **The program holds the order.** `--final` asks GitHub and stops before the build unless this commit is
+  the HEAD of an open, Ready PR whose latest review result is `READY`. It also stops on uncommitted
+  changes or a conflict with the local `origin/main`, and when HEAD moves while it waits or runs. A newer
+  `main` that merges cleanly needs no sync. When no review result can exist (GitHub or the bot is down,
+  or a temporary branch for several PRs), use `--final --without-review "<why>"` and record the reason
+  in the PR. It does not open the way for a Draft or a review that asks for changes.
+- **When a slow check fails,** classify it ([below](#failure-classification-before-editing)). An unchanged
+  commit reruns only what has not passed ([Rerun after a failure](#rerun-after-a-failure)). A fix goes
+  back to step 2: targeted tests, push, review, then the slow checks on the new commit.
+- **A full run during development** is only for a problem that targeted tests cannot show:
+  `--diagnostic --reason "what needs the full run"`. It is never evidence for a merge. Do not run the
+  unchanged baseline as a routine.
+- **Plan at the start, run in order.** List the complete required set up front from
+  [Closeout Scope](#closeout-scope) and the task, including the slow checks and the environment they
+  need. Postponing a check never removes it: a missing or stale required result blocks the merge.
+- **Evidence belongs to one commit.** Any later commit needs the slow checks again, so make optional
+  edits before step 4 or not at all. A valid result for the same commit, inputs and environment is not
+  repeated, also not because another agent took over. Results of steps 1 and 2 go into the PR
+  description before Ready; results of step 4 go into the acceptance map, so the description under
+  review does not change.
+- **Do not wait idly.** GitHub's Mac check and the slow local checks may run at the same time. Do not
+  push commits merely to debug.
+- **Builds.** `swift build` neither compiles nor runs tests, so use it for app-only edits; when tests
+  follow at once, build and run them directly ([measurements](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
+  Never run a stale test binary after a failed build or a change to its inputs.
+- **GUI acceptance**, when [required](../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification),
+  uses the isolated test bundle built from the commit of step 4. Check that its environment is available
+  at the start.
 
 ## Test Suite Lifecycle
 
@@ -334,8 +291,8 @@ No per-test registry, expiration dates, quotas or automatic deletion.
 ## Closeout Scope
 
 Run `python3 scripts/delivery_checks` on a clean candidate with current
-`origin/main` before final verification and again before merge. This
-[minimum check list](../../scripts/delivery_checks) uses the committed diff
+`origin/main` before Ready and again before merge. [Test Selection Rule](#test-selection-rule) says
+which of its commands run at which step. This [minimum check list](../../scripts/delivery_checks) uses the committed diff
 since the merge base. It prints JSON only. Run each command array directly
 from the repository root and run each object's `argv` when `required` is true
 or the task requires its ID. Record exits and outputs against `git rev-parse HEAD`.
@@ -515,17 +472,7 @@ universal per-task merge gates.
   tests, CI or test-failure investigation/retries, excluding intervals in which
   useful task work proceeds concurrently. Report cumulative command time
   separately; do not double-count overlapping waits.
-- Follow [Test Selection Rule](#test-selection-rule) to avoid repeated
-  baseline runs, premature final checks, premature Draft pushes and redundant
-  builds. Keep GUI debugging local in Stage 2–3 and run final GUI acceptance
-  plus registered checks on the same converged exact HEAD in Stage 4
-  before pushing; if a GUI fix changes HEAD, invalidate the affected evidence
-  and rerun what it requires.
-- Read remote CI for a pushed Draft as stage 4 of the Test Selection Rule says;
-  wait only where CI is the sole required functional proof or a project/user
-  rule requires it. Other independent useful work may proceed in parallel when
-  permitted by the task and AGENTS.md, without launching a second builder or bypassing
-  required pre-handoff review, Ready or merge gates.
+- Follow the order in [Test Selection Rule](#test-selection-rule).
 - Retain regression coverage, task acceptance criteria and applicable GUI checks,
   especially data correctness, persistence, transactions, recovery and failure
   visibility. Preserve isolation from real user data.

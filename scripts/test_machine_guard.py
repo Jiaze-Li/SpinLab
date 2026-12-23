@@ -393,6 +393,26 @@ def candidate() -> str:
     return head
 
 
+def require_review(head: str, reason: Optional[str] = None) -> None:
+    """A full run is the last step: it starts only after the review of this commit passed.
+
+    ``reason`` replaces a result that does not exist, never one that asks for changes.
+    """
+    import delivery_evidence
+
+    try:
+        number = delivery_evidence.require_ready_review(head)
+    except delivery_evidence.ReviewPending as error:
+        raise ValueError(f"{error}. The full suite runs once, after the review passed.") from error
+    except delivery_evidence.RecordsError as error:
+        if reason:
+            print(f"[tests] WITHOUT REVIEW ({error}), record this in the PR: {reason}", flush=True)
+            return
+        raise ValueError(f"{error}. The full suite runs once, after the review passed. If there can be "
+                         "no review result, use --final --without-review '<why>'.") from error
+    print(f"[tests] review of #{number} is READY", flush=True)
+
+
 def run_suite(suite: str, args: Sequence[str]) -> int:
     root = Path(__file__).resolve().parent.parent
     os.chdir(root)
@@ -400,8 +420,10 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
     command = (["./scripts/run_full_tests.sh"] if swift else [sys.executable, "scripts/run_python_tests.py"])
     command.append("--spinlab-guarded")
     expected = None
-    if list(args) == ["--final"]:
+    if list(args) == ["--final"] or (
+            len(args) == 3 and list(args[:2]) == ["--final", "--without-review"] and args[2].strip()):
         expected = candidate()
+        require_review(expected, args[2] if len(args) == 3 else None)
         print(f"[tests] final {suite} verification at {expected}", flush=True)
     elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
         if swift:
@@ -412,7 +434,7 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
     else:
         target = "--filter <suite>" if swift else "python3 -m pytest <test-file>"
         print(f"Full {suite} suite not started. During development use {target}. "
-              "After targeted checks and fixes, use --final on a clean commit. "
+              "After the review passed, use --final once on that commit. "
               "For full diagnostics use --diagnostic --reason '<why>'.", file=sys.stderr)
         return 2
 
