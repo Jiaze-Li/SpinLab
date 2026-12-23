@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T12:36:07.032Z",
+  "updatedAt": "2026-12-23T13:09:48.779Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Describe how 3ω results record their algorithm version",
+    "current": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-23T12:35:41Z",
         "text": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      },
+      {
+        "at": "2026-12-23T13:09:29Z",
+        "text": "Describe how 3ω results record their algorithm version"
+      },
+      {
+        "at": "2026-12-23T13:09:31Z",
+        "text": "Drop the removed fallback argument from the batch overview"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T12:35:41Z",
         "message": "Describe how 3ω results record their algorithm version"
+      },
+      {
+        "sha": "07396363f177287e3f656fc1f850afce18f7534b",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T13:09:29Z",
+        "message": "Drop the removed fallback argument from the batch overview"
+      },
+      {
+        "sha": "884194747888305630b06b0f813581ff12b3aac0",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T13:09:31Z",
+        "message": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
       }
     ],
     "pr": {
