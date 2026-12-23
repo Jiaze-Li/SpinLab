@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:34:54.146Z",
+  "updatedAt": "2026-12-23T03:35:19.296Z",
   "task": {
     "id": "fix/788-python-resume",
     "branch": "fix/788-python-resume",
@@ -19,7 +19,14 @@
         "message": "Reuse verified web fixture passes after a Python failure and retain diagnostic clues"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 793,
+      "state": "open",
+      "title": "Reuse complete Python web fixture passes and record failure context (#788)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/793",
+      "merged": false,
+      "updatedAt": "2026-12-23T03:35:02Z"
+    },
     "completed": null,
     "outcome": null
   }
