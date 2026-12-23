@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:09:48.779Z",
+  "updatedAt": "2026-12-23T13:13:00.038Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-23T13:09:31Z",
         "text": "Drop the removed fallback argument from the batch overview"
+      },
+      {
+        "at": "2026-12-23T13:12:36Z",
+        "text": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
       }
     ],
     "commits": [
@@ -67,6 +71,12 @@
         "sha": "884194747888305630b06b0f813581ff12b3aac0",
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T13:09:31Z",
+        "message": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      },
+      {
+        "sha": "b9c8bc526d4db698aad2c1b47c5e65330fcca44d",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T13:12:36Z",
         "message": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
       }
     ],
