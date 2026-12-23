@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T14:16:56.671Z",
+  "updatedAt": "2026-12-23T14:17:01.535Z",
   "task": {
     "id": "claude/research-sync-by-default",
     "branch": "claude/research-sync-by-default",
@@ -19,7 +19,14 @@
         "message": "Sync research updates by default and hold one back only when the researcher asks"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 829,
+      "state": "open",
+      "title": "Sync research updates by default and hold one back only when the researcher asks",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/829",
+      "merged": false,
+      "updatedAt": "2026-12-23T14:16:46Z"
+    },
     "completed": null,
     "outcome": null
   }
