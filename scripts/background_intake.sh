@@ -66,10 +66,16 @@ PLIST
   mv "${PLIST}.tmp" "${PLIST}"
   # Reload so a changed agent definition takes effect; each run starts the newly installed app anyway.
   launchctl bootout "${DOMAIN}/${LABEL}" 2>/dev/null || true
-  if launchctl bootstrap "${DOMAIN}" "${PLIST}"; then
+  # bootout returns before a running collector has ended, and bootstrap fails until it has: try for a while.
+  local attempt problem="" loaded=no
+  for (( attempt = 0; attempt < ${SPINLAB_BOOTSTRAP_ATTEMPTS:-25}; attempt++ )); do
+    if problem="$(launchctl bootstrap "${DOMAIN}" "${PLIST}" 2>&1)"; then loaded=yes; break; fi
+    sleep 1
+  done
+  if [[ "${loaded}" == yes ]]; then
     echo "Background phone collection: on (every ${INTERVAL_SECONDS} s; log ${LOG_FILE})"
   else
-    echo "Background phone collection: installed but not started (no login session here?). It starts at the next login." >&2
+    echo "Background phone collection: installed but not started (${problem:-no answer from launchctl}). It starts at the next login, or run: $0 install" >&2
   fi
 }
 
