@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T04:59:17.400Z",
+  "updatedAt": "2026-12-23T04:59:24.803Z",
   "task": {
     "id": "fix/788-coordinate-heavy-tasks",
     "branch": "fix/788-coordinate-heavy-tasks",
@@ -19,7 +19,14 @@
         "message": "Share the machine lock with selected browser tests, research E2E and planned Swift jobs"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 800,
+      "state": "open",
+      "title": "Coordinate heavy local tests and Swift builds with the existing machine lock (#788)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/800",
+      "merged": false,
+      "updatedAt": "2026-12-23T04:59:11Z"
+    },
     "completed": null,
     "outcome": null
   }
