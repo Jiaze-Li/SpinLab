@@ -40,6 +40,8 @@ only one of them writes at a time, because each must hold the Library's write le
 
 `scripts/build_desktop_app.sh` installs or updates the agent whenever it installs the app into `/Applications`,
 so the collector always runs the installed version; there is nothing to start or update separately.
+The new app is assembled and signed in a hidden folder beside the installed one and then renamed into place, so a
+collector started during an installation never runs a half-built app; a failed installation leaves the earlier app.
 `scripts/background_intake.sh status` shows it, and `scripts/background_intake.sh uninstall` removes it
 (installing the app again puts it back). Only one web library publish runs on the Mac at a time
 (`web-library-publish.lock` beside the Library locks).
