@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T08:11:32.595Z",
+  "task": {
+    "id": "hfe-saturated-branch",
+    "branch": "hfe-saturated-branch",
+    "title": "hfe-saturated-branch",
+    "task": "Development branch: hfe-saturated-branch",
+    "started": "2026-12-23T16:11:09+08:00",
+    "status": "In progress",
+    "current": "Fit HFE only on the saturated branch of a 3ω loop",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e726591831e943ea47511baca21db2b3285bcff9",
+        "branch": "hfe-saturated-branch",
+        "timestamp": "2026-12-23T16:11:09+08:00",
+        "message": "Fit HFE only on the saturated branch of a 3ω loop"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
