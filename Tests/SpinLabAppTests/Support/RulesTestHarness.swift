@@ -13,6 +13,13 @@ import Foundation
 /// exclusivity comes from tagging the enclosing suite with `.rulesGlobalState`
 /// (see RulesGlobalStateTrait.swift); a suite that uses them without it can still race.
 
+/// Fixed rules for code that takes a `ruleProvider`. Passing them keeps a test independent of the
+/// process-wide rules another suite may have loaded, without waiting for the Rules gate.
+enum FixedRules {
+    /// The rules shipped with the app, read once from a private copy.
+    static let bundled = InlineRuleProvider(loadResult: loadSeededRulesForTest(prefix: "SL-fixed-rules"))
+}
+
 @discardableResult
 func withBundledRules<T>(
     _ body: (_ provider: InlineRuleProvider) throws -> T

@@ -38,7 +38,7 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
             librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL),
             libraryStore: LibraryStore(),
             libraryLogger: LibraryLogger(),
-            libraryDiffEngine: LibraryDiffEngine(),
+            libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled),
             librarySampleEditService: LibrarySampleEditService()
         )
         return try body(store, settingsURL)

@@ -274,7 +274,7 @@ struct LibraryTrashAndTieredDeletionTests {
 
     @Test("Registry diff skips trashed samples without resurrecting or triggering removal refusal")
     func registryDiffIsolatesTrashedSamples() {
-        let engine = LibraryDiffEngine()
+        let engine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let trashed = makeSample(
             id: "PN104-TRASH",
             displayName: "PN104-TRASH",

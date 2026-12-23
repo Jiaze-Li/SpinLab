@@ -83,7 +83,7 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         let inboxStore = InboxFeatureStore(
             inboxRepository: InboxRepository(persistence: inboxPersistence),
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         )
         let workbenchStore = makeWorkbenchStore()
 

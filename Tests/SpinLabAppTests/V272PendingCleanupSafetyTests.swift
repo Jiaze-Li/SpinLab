@@ -23,7 +23,7 @@ struct V272PendingCleanupSafetyTests {
         let inboxStore = InboxFeatureStore(
             inboxRepository: InboxRepository(persistence: persistence),
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         )
 
         var workspaceByPendingID: [String: InboxPendingWorkspaceState] = [

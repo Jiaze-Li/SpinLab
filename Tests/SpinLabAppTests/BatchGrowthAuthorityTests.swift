@@ -54,7 +54,7 @@ struct BatchGrowthAuthorityTests {
         let (root, store) = try makeV2Root()
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
 
         var f1 = NewSampleFields()
@@ -160,7 +160,7 @@ struct BatchGrowthAuthorityTests {
         let decoded = try JSONDecoder().decode(NewSampleFields.self, from: legacyPhoneJSON)
         let draft = try decoded.makeDraft(sampleUID: "smp_b001", choices: testChoices()).get()
 
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
         let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
         guard case let .success(created, _, _) = outcome else {
@@ -233,7 +233,7 @@ struct BatchGrowthAuthorityTests {
         #expect(sample.numericTags.isEmpty)
         #expect(batch.numericTags["生长温度"] == 650)
 
-        let outcome = RegistrySampleCreator(libraryStore: store, settings: settings).create(sample, batch: batch, rootURL: root)
+        let outcome = RegistrySampleCreator(libraryStore: store, settings: settings, service: NativeSampleCreationService(ruleProvider: FixedRules.bundled)).create(sample, batch: batch, rootURL: root)
         guard case .failure(.invalidInput) = outcome else {
             Issue.record("A V2 Registry row must be refused as a direct registration, got \(outcome)")
             return
@@ -262,7 +262,7 @@ struct BatchGrowthAuthorityTests {
         // 1. The Sample exists natively (a V2 Registry row cannot register it); it answers to the old Registry key.
         var seed = CreateNativeSampleDraft(batchId: "LNO1", substrateDescription: sample.substrateRaw)
         seed.legacySampleKey = sample.id
-        guard case let .success(createdSample, _, _) = NativeSampleCreationService().createSample(draft: seed, rootURL: root, libraryStore: store, settings: settings) else {
+        guard case let .success(createdSample, _, _) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(draft: seed, rootURL: root, libraryStore: store, settings: settings) else {
             Issue.record("Expected the native seed Sample to be created")
             return
         }
@@ -296,7 +296,7 @@ struct BatchGrowthAuthorityTests {
             ),
             warnings: []
         )
-        let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         // C15: a V2 Registry apply is refused outright; nothing is refreshed from the Registry.
         #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings) }
         #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyAll(preview: preview, rootURL: root, settings: settings) }
@@ -337,7 +337,7 @@ struct BatchGrowthAuthorityTests {
 
         let draft = try f.makeDraft(sampleUID: "smp_c001", choices: testChoices()).get()
         let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
-        let outcome = NativeSampleCreationService().createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
         guard case let .success(sample, batch, _) = outcome else {
             Issue.record("Expected V1 creation to succeed: \(String(describing: outcome))")
             return

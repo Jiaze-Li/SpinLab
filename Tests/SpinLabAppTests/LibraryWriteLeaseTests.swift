@@ -189,7 +189,7 @@ struct LibraryWriteLeaseTests {
     func sampleCreationRejected() throws {
         try withReadOnlyLibrary { lib in
             let before = snapshot(lib)
-            let outcome = NativeSampleCreationService().createSample(
+            let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
                 draft: CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO(001)", displayName: "PN110 STO #1", metadata: [:]),
                 rootURL: lib, libraryStore: LibraryStore(), settings: .default)
             guard case .failure = outcome else { Issue.record("expected rejection, got \(outcome)"); return }
