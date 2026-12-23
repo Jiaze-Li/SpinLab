@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:41:47.201Z",
+  "updatedAt": "2026-12-23T02:42:33.752Z",
   "task": {
     "id": "fix/research-sample-links",
     "branch": "fix/research-sample-links",
@@ -8,12 +8,20 @@
     "task": "Development branch: fix/research-sample-links",
     "started": "2026-12-23T09:15:13+08:00",
     "status": "In progress",
-    "current": "Keep a completed page check and the app signature intact when publishing (#776, #780)",
+    "current": "Leave the app signature fix to the one already on main (#776)",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T09:41:22+08:00",
         "text": "Link research reports to Samples whose Library ID has the older form (#774)"
+      },
+      {
+        "at": "2026-12-23T10:36:32+08:00",
+        "text": "Keep a completed page check and the app signature intact when publishing (#776, #780)"
+      },
+      {
+        "at": "2026-12-23T10:36:42+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into fix/research-sample-links"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "fix/research-sample-links",
         "timestamp": "2026-12-23T09:41:22+08:00",
         "message": "Keep a completed page check and the app signature intact when publishing (#776, #780)"
+      },
+      {
+        "sha": "9692f61c49ce3e2b83df9d3bd8dc59a1e2b914fe",
+        "branch": "fix/research-sample-links",
+        "timestamp": "2026-12-23T10:36:32+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/research-sample-links"
+      },
+      {
+        "sha": "4f89aa5d7ff1205fafc17274a8b59d42ad97f015",
+        "branch": "fix/research-sample-links",
+        "timestamp": "2026-12-23T10:36:42+08:00",
+        "message": "Leave the app signature fix to the one already on main (#776)"
       }
     ],
     "pr": {
