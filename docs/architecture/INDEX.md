@@ -23,7 +23,7 @@ copies count against rule 1b's baseline.
 
 Each row below has exactly one status, verified by `scripts/check_docs.py`:
 **Enforced** names the checks that run in CI (a script under `scripts/`, or a Swift test class run by a workflow);
-**Planned** links an open issue on the roadmap and states when it is done;
+**Planned** links an open issue and states when it is done;
 **Checkup** has no automated check and is looked at only by the periodic architecture checkup.
 
 | ID | Status | How it is kept |
