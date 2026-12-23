@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T10:49:33.932Z",
+  "task": {
+    "id": "library-log-failures",
+    "branch": "library-log-failures",
+    "title": "library-log-failures",
+    "task": "Development branch: library-log-failures",
+    "started": "2026-12-23T18:49:02+08:00",
+    "status": "In progress",
+    "current": "Show Library history and measurement-setting failures instead of dropping them",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "63314aacaae472764b771df15e70b3fa4830f8c6",
+        "branch": "library-log-failures",
+        "timestamp": "2026-12-23T18:49:02+08:00",
+        "message": "Show Library history and measurement-setting failures instead of dropping them"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
