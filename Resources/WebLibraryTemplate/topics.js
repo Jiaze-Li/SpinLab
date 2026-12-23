@@ -215,7 +215,7 @@
 
   // ---- one Sample: its topics and its updates, separately -------------------------------------------
   async function renderSample(sampleId) {
-    if (!R.safeId(sampleId)) { root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox("This Sample link is not valid.")}`; return state("error"); }
+    if (!R.sampleId(sampleId)) { root.innerHTML = `${header("Research", [["Research", RESEARCH_HREF]])}${alertBox("This Sample link is not valid.")}`; return state("error"); }
     const index = await R.store.index();
     if (index.status !== "ok") {
       root.innerHTML = `${header(sampleId, [["Research", RESEARCH_HREF], [sampleId, null]])}${index.status === "missing" ? `<p class="rs-empty">No research topics have been published yet.</p>` : alertBox(index.message)}`;
