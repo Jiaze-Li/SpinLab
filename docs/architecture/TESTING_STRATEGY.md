@@ -23,13 +23,28 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 ## Where checks run
 
-The whole `swift test` suite runs locally on a Mac with `./scripts/run_full_tests.sh`.
+During development use `./scripts/run_full_tests.sh --filter <suite>` or
+`python3 -m pytest <test-file>`. Both full-suite commands stop with guidance if given no arguments.
+
+After targeted checks and fixes, fetch the latest main and commit the candidate.
+Run `./scripts/run_full_tests.sh --final` on the Mac and, when required,
+`python3 scripts/run_python_tests.py --final`. Both use the same machine lock.
+They check the working tree and HEAD before waiting, after waiting and on success.
+The check uses local `origin/main`. A newer main can merge cleanly without a sync.
+Conflicts stop verification before the build. The guard never changes branches.
+
+To diagnose a problem that needs the whole suite, replace `--final` with
+`--diagnostic --reason "what needs the full run"`. This can run with local edits.
+It provides no final evidence and leaves the failed Swift acceptance record intact.
+GitHub's Version Guard compares the temporary merge with its own first parent,
+so another release on main cannot change the check for that snapshot.
+
 GitHub also runs the Research Contract golden and the script checks. Web changes
 add the full local Python suite, including cases that require private dependencies.
 
 | Where | What runs |
 |---|---|
-| Local full run (`./scripts/run_full_tests.sh`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
+| Local full run (`./scripts/run_full_tests.sh --final`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS jobs of `Controls Contract` (see [Which Mac](#which-mac)) | The Swift watchdog tests (live macOS `sample`) and D1 notes migration (synthetic SQLite and a built SpinLabApp) run after the golden on build-enabled runs. Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. These macOS jobs are skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. On pull requests one Swift test, in a job of its own that runs beside the others (the required check `Controls Contract` waits for both): `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json` (it also stays in the local full run). The test itself takes seconds; its cost is compiling the test target (about 5 minutes after a change to app code, seconds otherwise, since the build starts from the previous one). Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`), roadmap and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
@@ -38,13 +53,14 @@ full run on it: one build and one test run instead of one per pull request.
 
 ### Rerun after a failure
 
-`./scripts/run_full_tests.sh` without arguments remembers a failed run in its worktree:
+`./scripts/run_full_tests.sh --final` remembers a failed run in its worktree:
 
 - **Code changed since:** every test runs, the groups that failed first. If one of those groups fails
   again, no further group starts, because the fix did not work.
-- **Same code** (same commit, file contents, Swift version, `SPINLAB_*` settings and test list, at
+- **Same code** (same commit, file contents, Swift version, test settings and test list, at
   most two hours later, nothing edited between the build and the end of the failed run): only the
-  groups that have not passed run. The result says how many tests passed in the earlier run, and
+  groups that have not passed run. The random `SPINLAB_TEST_FILES` scratch path changes
+  on every launch and is excluded. Inputs such as `SPINLAB_AFM_SAMPLE_ROOT` still count. The result says how many tests passed in the earlier run, and
   together the two runs cover every test once, so a pass is valid for acceptance. A test that
   failed and then passes on the same code is printed as `INTERMITTENT`: record it as
   [Failure Classification](#failure-classification-before-editing) requires, because a rerun of a
@@ -93,7 +109,7 @@ tests and tests that need local fonts fail there. The workflow runs only in this
 pull request trigger, so a fork cannot start it. It is a development aid, not a check: it never
 replaces the local full run, and its result is not merge evidence.
 
-`./scripts/run_full_tests.sh` coordinates runs on a shared Mac via `scripts/test_machine_guard.py`:
+The Swift and Python suite commands coordinate on a shared Mac via `scripts/test_machine_guard.py`.
 - **Single full run per Mac**: an `fcntl.flock` lock (`~/.cache/spinlab/full-test-run.lock`,
   override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
   prints who holds the lock (PID, worktree, branch, phase); the OS releases the lock automatically
@@ -193,7 +209,7 @@ Record checks and evidence in the task or PR under [Default delivery](../../AGEN
    debug-build result as final HEAD evidence; valid existing evidence for the
    same effective inputs/HEAD need not be repeated). Execute the registered
    required checks on that exact HEAD—normally one full acceptance run
-   via `./scripts/run_full_tests.sh` (which wraps `swift test` with the external
+   via `./scripts/run_full_tests.sh --final` (which wraps `swift test` with the external
    hang-diagnostic watchdog `scripts/swift_test_watchdog.py` without dropping
    tests) when full `swift test` is required—then push;
    use the resulting build for dependent checks when inputs and environment
@@ -334,7 +350,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
   or operation flows), or static Web Library export (including
   `scripts/export_static_library.py` and `scripts/web_library_export/`) must
-  run `python3 scripts/run_python_tests.py` (all of `scripts/tests`, up to four files at once) as part of closeout, in addition to the otherwise
+  run `python3 scripts/run_python_tests.py --final` (all of `scripts/tests`, up to four files at once) as part of closeout, in addition to the otherwise
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
@@ -441,8 +457,9 @@ after itself, and no test can opt out:
   neighbouring files, another running test and links.
 - **Default app paths** of a test process (`AppInternalPaths.scratchDirectory`) are in that folder, so a
   test never reads or writes the real `Application Support/SpinLab`.
-- **Logs of a failed run** are in `.build/spinlab-test-logs` until the next full run empties it. A
-  passing run keeps none unless `SPINLAB_KEEP_TEST_LOGS=1`.
+- **Failed parallel Swift logs** stay in `.build/spinlab-test-logs` for final verification and
+  `.build/spinlab-diagnostic-logs` for diagnostics until the next full run of the same kind.
+  A passing run keeps none unless `SPINLAB_KEEP_TEST_LOGS=1`.
 
 - **One exception by macOS:** when Apple's file-replacing functions made a `TemporaryItems` folder inside,
   no program may delete it. Then the private folder stays with only that in it, at most one per guarded
