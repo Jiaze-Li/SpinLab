@@ -11,18 +11,37 @@
   const values = v => Array.isArray(v) && v.length > 1 && v.every(Number.isFinite);
   const key = (sample, t, current, frequency) => JSON.stringify([sample, t, current, frequency]);
   const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
-  // Stored conditions are means over sweeps, so one condition arrives as 69.998 K and 70.002 K, or as a frequency
-  // that differs in its last digits. Group them with Workbench's own tolerances, counted from the first of a group.
-  const sameTemperature = () => 0.5, sameExcitation = v => 0.02 * v;
-  function nominal(all, tolerance, round) {
+  const degrees = t => Math.round(t * 10) / 10;
+  const usable = c => [c.temp, c.current, c.frequency].every(Number.isFinite) && c.current > 0 && c.frequency > 0;
+  // Workbench records with each figure which condition of its Sample it shows (`conditions.group`). Figures of one Sample
+  // with the same group are one row, whatever other Samples were measured at. Nothing is grouped again here.
+  function recorded({ temperatureK: temp, columnTemperatureK: column, currentRmsA: current, frequencyHz: frequency }) {
+    return { temp, column, current, frequency };
+  }
+  // Updates saved before that: the temperature is the one the update's coverage lists the figure under, which is
+  // Workbench's own per Sample. Current and frequency are grouped within the Sample; only the column looks at the others.
+  function unrecorded(figures, coverage) {
+    const placed = new Map((coverage || []).filter(r => Number.isFinite(r.temperatureK)).flatMap(r => (r.figures || []).map(id => [id, r.temperatureK])));
+    const known = figures.map(f => ({ f, temp: placed.get(f.id) ?? f.temperatureK, current: f.conditions?.currentRmsA, frequency: f.conditions?.frequencyHz }))
+      .filter(usable);
+    const columns = nominal(known.map(c => c.temp), () => 0.5);
+    return new Map(known.map(c => {
+      const own = known.filter(o => o.f.sampleUID === c.f.sampleUID);
+      return [c.f, { temp: c.temp, column: columns.get(c.temp), current: nominal(own.map(o => o.current), v => 0.02 * v).get(c.current),
+        frequency: nominal(own.map(o => o.frequency), v => 0.02 * v).get(c.frequency) }];
+    }));
+  }
+  function nominal(all, tolerance) {
     const groups = [];
     for (const v of [...new Set(all)].sort((a, b) => a - b)) {
       const last = groups[groups.length - 1];
       if (last && v - last[0] <= tolerance(last[0])) last.push(v);
       else groups.push([v]);
     }
-    return new Map(groups.flatMap(g => g.map(v => [v, round(mean(g))])));
+    return new Map(groups.flatMap(g => g.map(v => [v, mean(g)])));
   }
+  // The excitation is a mean over sweeps: two digits tell different settings apart, not the noise of one.
+  const setting = row => JSON.stringify([row.current, row.frequency].map(v => v.toPrecision(2)));
   const units = (row) => `${number(row.current * 1000)} mA · ${number(row.frequency)} Hz`;
   const byAngle = (a, b) => Number(b === "0deg") - Number(a === "0deg") || parseFloat(a) - parseFloat(b) || a.localeCompare(b);
 
@@ -43,28 +62,38 @@
     return { ...report, stale: refs.some(ref => R.datasetMark(ctx.status, ref)) };
   }
 
+  // The limits belong to the report that was checked with them, not to this page.
+  function limits(results) {
+    const found = new Set(results.map(r => r?.screening).filter(s => Number.isFinite(s?.minimumCorrelation) && Number.isFinite(s?.maximumMismatch))
+      .map(s => `r ≥ ${number(s.minimumCorrelation)} and offset-corrected RMS mismatch ≤ ${number(s.maximumMismatch * 100)}%`));
+    return found.size ? [...found].join("; ") : "this report does not record the limits it used";
+  }
+
   function build(figures, results, data, alone) {
     const samples = new Map((data.samples || []).map(s => [s.uid, s]));
-    const groups = new Map(), allDevices = new Set(), allTemps = new Set();
-    const usable = figures.map((f, i) => ({ f, i, i0: f.conditions?.currentRmsA, f0: f.conditions?.frequencyHz })).filter(({ f, i0, f0 }) =>
-      samples.has(f.sampleUID) && [f.temperatureK, i0, f0].every(Number.isFinite) && i0 > 0 && f0 > 0);
-    const temperatures = nominal(usable.map(u => u.f.temperatureK), sameTemperature, v => Math.round(v * 10) / 10);
-    const currents = nominal(usable.map(u => u.i0), sameExcitation, number);
-    const frequencies = nominal(usable.map(u => u.f0), sameExcitation, number);
-    usable.forEach(({ f, i, i0, f0 }) => {
-      const temp = temperatures.get(f.temperatureK), current = currents.get(i0), frequency = frequencies.get(f0);
-      const id = key(f.sampleUID, temp, current, frequency);
-      const row = groups.get(id) || { sample: f.sampleUID, temp, current, frequency, plots: {}, devices: new Set() };
+    const groups = new Map(), allDevices = new Set();
+    const older = unrecorded(figures.filter(f => !f.conditions?.group), data.coverage);
+    figures.forEach((f, i) => {
+      const condition = f.conditions?.group ? recorded(f.conditions.group) : older.get(f);
+      if (!samples.has(f.sampleUID) || !condition || !usable(condition)) return;
+      const id = key(f.sampleUID, condition.temp, condition.current, condition.frequency);
+      const row = groups.get(id) || { sample: f.sampleUID, ...condition, plots: {}, devices: new Set() };
       // Two candidate panels with the same identity are ambiguous. Never choose by arrival order.
       row.plots[f.harmonic] = f.harmonic in row.plots ? { ambiguous: true, traces: [], pairs: [] } : results[i];
       f.devices.forEach(d => { row.devices.add(d); allDevices.add(d); });
-      allTemps.add(temp);
       groups.set(id, row);
     });
     const rows = [...groups.values()].sort((a, b) => b.temp - a.temp || a.current - b.current || a.frequency - b.frequency);
     const devices = [...allDevices].sort(byAngle);
     const colors = new Map(devices.map((d, i) => [d, palette[i % palette.length]]));
-    const temps = [...allTemps].sort((a, b) => b - a);
+    // Two temperatures of one Sample never share a cell of the table.
+    const cells = new Set();
+    for (const row of rows) {
+      const cell = column => key(row.sample, column, row.current, row.frequency);
+      if (!Number.isFinite(row.column) || cells.has(cell(row.column))) row.column = row.temp;
+      cells.add(cell(row.column));
+    }
+    const temps = [...new Set(rows.map(r => r.column))].sort((a, b) => b - a);
     const names = new Map([...samples].map(([uid, sample]) => [uid, sample.name || sample.batch || uid]));
     // The ranking shows the batch ID alone when that names one Sample; the panels keep the full name.
     const batches = [...samples.values()].map(s => s.batch);
@@ -75,7 +104,7 @@
       for (const device of others) {
         const id = key(row.sample, device, row.current, row.frequency);
         if (!series.has(id)) series.set(id, { ...row, device, readings: new Map() });
-        series.get(id).readings.set(row.temp, row);
+        series.get(id).readings.set(row.column, row);
       }
     }
     // A device measured alone has nothing to overlay. Name it, so that it does not look unmeasured.
@@ -85,7 +114,7 @@
       const entry = single.get(id) || { sample: f.sampleUID, temp: f.temperatureK, device: f.devices[0], harmonics: new Set() };
       single.set(id, { ...entry, harmonics: entry.harmonics.add(f.harmonic) });
     }
-    return { samples, names, short, devices, colors, temps, rows, series: [...series.values()], single: [...single.values()] };
+    return { limits: limits(results), samples, names, short, devices, colors, temps, rows, series: [...series.values()], single: [...single.values()] };
   }
 
   function result(entry, temp, harmonic) {
@@ -129,11 +158,11 @@
     const missing = [...row.devices].filter(d => !traces.some(c => c.device === d));
     const ticks = [-1, 0, 1].map(i => `<text x="${196 + i * 140}" y="193">${number(i * xmax)}</text>
       ${i && !ymax ? "" : `<text x="49" y="${97 - 74 * i}" text-anchor="end">${number(i * ymax * factor)}</text>`}`).join("");
-    const svg = `<svg role="img" aria-label="${title} at ${row.temp} K" viewBox="-14 0 370 200">
+    const svg = `<svg role="img" aria-label="${title} at ${degrees(row.temp)} K" viewBox="-14 0 370 200">
       <path d="M56 18H336V166H56Z M196 18V166 M56 92H336" stroke="var(--line-strong)" fill="none"/>
       <g fill="currentColor" text-anchor="middle" font-size="13">${ticks}</g>
       <g stroke-width="2.4" stroke-linejoin="round" fill="none">${lines}</g></svg>`;
-    return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${row.temp} K">${svg}</button>`}
+    return `<figure>${caption}${big ? svg : `<button type="button" data-zoom="${index}" data-channel="${h}" aria-label="Enlarge ${title} at ${degrees(row.temp)} K">${svg}</button>`}
       ${missing.length ? `<small>No usable ${title} signal for ${esc(missing.map(label).join(", "))}</small>` : ""}</figure>`;
   }
 
@@ -173,7 +202,7 @@
       const marks = (Object.values(row.plots).some(p => p?.stale) ? " · Dataset changed" : "") +
         (omitted.length ? ` · No loop of ${esc(omitted.map(label).join(", "))} at these conditions` : "");
       const warning = rankingNotes(row).map(n => ` · ${esc(n)}`).join("");
-      return `<div class="hr-temp"><strong>${row.temp} K</strong> <span>${units(row)}</span><small>${marks}${warning}</small></div>
+      return `<div class="hr-temp"><strong>${degrees(row.temp)} K</strong> <span>${units(row)}</span><small>${marks}${warning}</small></div>
         <div class="hr-plots">${[1, 2, 3].map(h => graph(model, row, h, model.rows.indexOf(row))).join("")}</div>`;
     }).join("");
     const alone = model.single.filter(s => s.sample === uid).map(s =>
@@ -195,7 +224,8 @@
     const first = R.leadFigure(update.data)?.sampleUID;
     let uid = model.rows.some(r => r.sample === first) ? first : model.rows[0].sample;
     let harmonic = 3, sort = model.temps[0];
-    const multi = new Set(model.rows.map(r => JSON.stringify([r.current, r.frequency]))).size > 1;
+    const multi = new Set(model.rows.map(setting)).size > 1 ||
+      new Set(model.rows.map(r => key(r.sample, 0, r.current, r.frequency))).size > new Set(model.rows.map(r => r.sample)).size;
     const si = document.createElement("details");
     si.className = "hr-report hr-si";
     si.innerHTML = `<summary>Details · All ${ids.length} samples</summary><div></div>`;
@@ -223,12 +253,12 @@
           <span style="--trace:var(--hr-pos)">${second ? "Aligned" : "Higher"}</span></div>
         <div class="hr-scroll"><div class="hr-table" style="--count:${model.temps.length}">
           <div class="hr-rank"><strong>Device</strong>${model.temps.map(t =>
-            `<button data-sort="${t}" aria-pressed="${t === sort}">${t} K${t === sort ? " ↑" : ""}</button>`).join("")}</div>
+            `<button data-sort="${t}" aria-pressed="${t === sort}">${degrees(t)} K${t === sort ? " ↑" : ""}</button>`).join("")}</div>
           ${entries.map(e => `<button class="hr-rank" data-sample="${ids.indexOf(e.sample)}" aria-pressed="${uid === e.sample}">
             <strong>${esc(model.short.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
             ${model.temps.map(temp => cell(result(e, temp, harmonic))).join("")}</button>`).join("")}
         </div></div><p>— Failed 1ω check · N/A No reliable comparison</p>
-        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen: r ≥ 0.99 and offset-corrected RMS mismatch ≤ 5% of the mean peak-to-peak span. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
+        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen of the correlation (r) and the offset-corrected RMS mismatch relative to the mean peak-to-peak span: ${model.limits}. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
         <div class="hr-card hr-selected">${samplePanel(model, update, uid, false)}<button data-si>View sample analysis ↓</button></div>`;
       host.querySelector(".hr-scroll").scrollLeft = scroll;
       if (model.temps.length > 2) host.querySelector(".hr-scroll").setAttribute("aria-label", "Scroll for more temperatures");
@@ -236,7 +266,7 @@
     const zoom = (row, h) => {
       const dialog = document.createElement("dialog");
       dialog.className = "hr-report hr-dialog";
-      dialog.innerHTML = `<form method="dialog"><button>Close ×</button></form><h3>${esc(model.names.get(row.sample))} · ${row.temp} K</h3>
+      dialog.innerHTML = `<form method="dialog"><button>Close ×</button></form><h3>${esc(model.names.get(row.sample))} · ${degrees(row.temp)} K</h3>
         ${legend(model, [row])}${graph(model, row, h, 0, true)}<p>Magnetic field μ₀H (T)</p>`;
       root.append(dialog);
       dialog.onclose = () => dialog.remove();

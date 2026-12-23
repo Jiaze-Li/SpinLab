@@ -119,6 +119,20 @@ struct ResearchFigureConditions: Codable, Equatable, Sendable {
     var currentRmsA: Double?
     var frequencyHz: Double?
     var method: String?
+    /// Which condition of its Sample the figure shows; nil in an update saved before it was recorded.
+    var group: ResearchConditionGroup? = nil
+}
+
+/// One measured condition of a Sample as Workbench grouped it. Every figure of the condition carries the same values, whatever
+/// its harmonic; the figure's own temperature and current are the means of its own sweeps and may differ slightly.
+struct ResearchConditionGroup: Codable, Hashable, Sendable {
+    var temperatureK: Double
+    /// The temperature under which a table of several Samples lists the condition. For display only: it says nothing about
+    /// which loops can be compared.
+    var columnTemperatureK: Double
+    /// The excitation, the same at every temperature the Sample was measured at with it.
+    var currentRmsA: Double
+    var frequencyHz: Double?
 }
 
 /// Where a figure came from (#693). Optional in Contract v1: an update saved before it existed has none and stays readable.

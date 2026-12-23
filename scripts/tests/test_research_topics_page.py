@@ -109,6 +109,8 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
         jc_index["topics"].append({"id": tid, "title": title, "question": question, "updates": ["upd_1"]})
     (jc_research / "index.json").write_text(json.dumps(jc_index, indent=1), encoding="utf-8")
     _harmonic_case(out)
+    _two_sample_case(out, "harmonics-before", recorded=False)
+    _two_sample_case(out, "harmonics-two", recorded=True)
     return out
 
 
@@ -136,7 +138,7 @@ def _harmonic_case(site: Path) -> None:
                      device=None, referenceDevice=None, data=f"figures/{fid}.json", featured=True,
                      origin={"source": "spinlab", "parameters": {"harmonicReport": "v1"}})
             update["figures"].append(f)
-            update["coverage"].append(dict(sampleUID=f["sampleUID"], temperatureK=f["temperatureK"], harmonic=harmonic,
+            update["coverage"].append(dict(sampleUID=f["sampleUID"], temperatureK=temp, harmonic=harmonic,  # one value per temperature
                                            devices=devices, state="drawn", figures=[fid]))
             traces = [dict(device=device, datasetID=ref["id"], revision=1, fieldT=[1, 0, -1, 0, 1],
                            volts=[value * (1 + i) * 1e-6 for value in [1, 1, -1, -1, 1]])
@@ -157,6 +159,40 @@ def _harmonic_case(site: Path) -> None:
                 update["figures"].append(twin)
                 (folder / twin["data"]).write_text(json.dumps(dict(sidecar, figureID=twin["id"])))
     update["figures"].append(dict(f, id="fig_10_3", temperatureK=10, devices=["0deg"], datasets=[], data="figures/fig_10_3.json"))
+    (folder / "update.json").write_text(json.dumps(update))
+
+
+def _two_sample_case(site: Path, name: str, recorded: bool) -> None:
+    """Sample A measured 1ω at 70.02 K and 3ω at 69.98 K, Sample B at 69.50 K. `recorded` is a report that carries Workbench's
+    conditions and screening limits; without it the report is one saved before Workbench recorded them."""
+    case = site / name
+    shutil.copytree(site / "harmonics", case)
+    folder = case / "research" / fixture.TOPIC_A / "updates" / fixture.UPD_A1
+    update = json.loads((folder / "update.json").read_text())
+    base = update["figures"][0]
+    a = update["samples"][0]
+    b = dict(a, uid="smp_other", name="Other sample", batch="OTHER")
+    update["samples"], update["figures"], update["coverage"] = [a, b], [], []
+    for sample, temperatures, condition in ((a, {1: 70.02, 3: 69.98}, 70.0), (b, {1: 69.5, 3: 69.5}, 69.5)):
+        for harmonic, temperature in temperatures.items():
+            fid = f"fig_{sample['batch'].lower().replace(' ', '')}_{harmonic}"
+            devices = ["0deg", "30deg"]
+            refs = [{"id": f"dst_{fid}_{d}", "revision": 1} for d in devices]
+            f = dict(base, id=fid, sampleUID=sample["uid"], temperatureK=temperature, harmonic=harmonic, devices=devices,
+                     datasets=refs, data=f"figures/{fid}.json")
+            if recorded:
+                f["conditions"] = dict(f["conditions"], group=dict(temperatureK=condition, columnTemperatureK=69.75, currentRmsA=0.002, frequencyHz=317.3))
+            update["figures"].append(f)
+            update["coverage"].append(dict(sampleUID=sample["uid"], temperatureK=condition, harmonic=harmonic, devices=devices,
+                                           state="drawn", figures=[fid]))
+            traces = [dict(device=d, datasetID=ref["id"], revision=1, fieldT=[1, 0, -1, 0, 1], volts=[1e-6, 1e-6, -1e-6, -1e-6, 1e-6])
+                      for d, ref in zip(devices, refs)]
+            pair = dict(devices=devices, passes=True, correlation=0.999, mismatch=0.01) if harmonic == 1 else dict(devices=devices, deltaVolts=1.5e-6)
+            report = dict(schema="spinlab.harmonic-report/v1", component="X", traces=traces, pairs=[pair])
+            if recorded and harmonic == 1:  # Not today's limits: the page shows the ones the report was made with.
+                report["screening"] = dict(minimumCorrelation=0.98, maximumMismatch=0.04)
+            (folder / f["data"]).write_text(json.dumps(dict(schema="spinlab.figure-data/v1", figureID=fid, kind="loopOverlay",
+                                                            view="processed", harmonicReport=report)))
     (folder / "update.json").write_text(json.dumps(update))
 
 

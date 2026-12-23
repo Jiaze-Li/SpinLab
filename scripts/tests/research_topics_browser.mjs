@@ -240,6 +240,22 @@ try {
     assert.match(await text('.hr-selected'), /Some curves could not be loaded; reload the page/);
     assert.match(await text('.hr-table'), /Not loaded/);
 
+    // Another Sample measured at a nearby temperature never splits a Sample's own harmonics into two rows (#795),
+    // in a report that records Workbench's conditions and in one saved before it did.
+    for (const [site, limits] of [['/harmonics-two', /r ≥ 0\.98 and offset-corrected RMS mismatch ≤ 4%/], ['/harmonics-before', /does not record the limits/]]) {
+      await open('?topic=' + A + '&update=upd_a1_first_ten', site);
+      assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`), ['69.8 K'], site + ': one column');
+      const values = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelector(':scope > span').innerText.trim())`);
+      assert.deepEqual(values, ['+1.500', '+1.500'], site + ': both Samples are ranked');
+      const rowsOf = async (i) => {
+        await run(`document.querySelector('.hr-rank[data-sample="${i}"]').click()`);
+        return run(`[...document.querySelectorAll('.hr-selected .hr-temp')].map(e => e.querySelector('strong').innerText + e.querySelector('small').innerText)`);
+      };
+      assert.deepEqual(await rowsOf(0), ['70 K'], site + ': one row, no "No 1ω check"');
+      assert.deepEqual(await rowsOf(1), ['69.5 K'], site);
+      assert.match(await run(`document.querySelector('.hr-report details').textContent`), limits, site);
+    }
+
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
