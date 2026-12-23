@@ -47,6 +47,7 @@ Settings, interaction snapshot, logs, pending imports, projects, archive scan, r
   queue transports (`URLSessionPendingSampleTransport`, `URLSessionPhoneOperationTransport`).
   Background triggers are silent no-ops; manual refresh reports that production phone intake is
   disabled in isolated test mode.
+- **Publishing Rules Book:** an isolated launch hands the publish script the Rules Book of its own configuration. Without one the export stops with a reason; it never falls back to the user's Rules Book.
 - **Web publishing path confinement:** `webLibraryRepoPath` is stripped on load and rejected on
   update unless it points inside the isolated roots.
 

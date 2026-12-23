@@ -2,7 +2,7 @@
 
 Isolated macOS GUI validation harness using `cua-driver` in the background against an independent `SpinLabGUITest.app` bundle (`com.spinlab.guitest`). Isolation rules live in [`docs/architecture/ISOLATED_LAUNCH.md`](../../docs/architecture/ISOLATED_LAUNCH.md); agent operational rules live in the shared `spinlab-gui-validation` skill.
 
-The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed app. With the local certificate "SpinLab Local Signing" every build has the same code identity, so macOS keeps an answered permission prompt over rebuilds; without the certificate it asks again after each build. macOS also attributes to the test app what its child processes ask for, such as the headless Chrome of the page checks.
+The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed app. With the local certificate "SpinLab Local Signing" every build has the same code identity, so macOS keeps an answered permission prompt over rebuilds; without the certificate it asks again after each build. macOS also attributes to the test app what its child processes ask for (the publish scripts, headless Chrome).
 
 ## Choosing the Minimum Sufficient Verification
 
