@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T07:25:03.008Z",
+  "updatedAt": "2026-12-23T07:29:01.056Z",
   "task": {
     "id": "claude/confident-mendel-n7tp70",
     "branch": "claude/confident-mendel-n7tp70",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/confident-mendel-n7tp70",
     "started": "2026-12-23T07:24:23Z",
     "status": "In progress",
-    "current": "Run the full suites once, after the review passed, and keep the order in one place (#801)",
+    "current": "Accept a missing review only when no result can be read",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:28:44Z",
+        "text": "Run the full suites once, after the review passed, and keep the order in one place (#801)"
+      }
+    ],
     "commits": [
       {
         "sha": "c884f328c2b62d2af530c8840b9cd5c54eb6931d",
         "branch": "claude/confident-mendel-n7tp70",
         "timestamp": "2026-12-23T07:24:23Z",
         "message": "Run the full suites once, after the review passed, and keep the order in one place (#801)"
+      },
+      {
+        "sha": "2e7c421f54a4990893df1d8a59e11352ef0c6b2f",
+        "branch": "claude/confident-mendel-n7tp70",
+        "timestamp": "2026-12-23T07:28:44Z",
+        "message": "Accept a missing review only when no result can be read"
       }
     ],
     "pr": {
