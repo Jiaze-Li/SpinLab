@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:22:14.685Z",
+  "updatedAt": "2026-12-23T08:53:37.392Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
     "title": "claude/eloquent-mayer-re5hql",
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "State each Workbench file's job in the file and drop the per-file list",
     "next": "",
     "history": [
@@ -32,14 +32,16 @@
     ],
     "pr": {
       "number": 809,
-      "state": "open",
+      "state": "closed",
       "title": "State each Workbench file's job in the file and drop the per-file list",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/809",
-      "merged": false,
-      "updatedAt": "2026-12-23T08:21:42Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T08:53:24Z",
+      "closedAt": "2026-12-23T08:53:24Z",
+      "updatedAt": "2026-12-23T08:53:24Z"
     },
-    "completed": null,
-    "outcome": null,
+    "completed": "2026-12-23T08:53:24Z",
+    "outcome": "Merged",
     "prs": [
       {
         "number": 806,
