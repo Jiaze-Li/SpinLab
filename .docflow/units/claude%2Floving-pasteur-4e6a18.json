@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T14:00:08.361Z",
+  "task": {
+    "id": "claude/loving-pasteur-4e6a18",
+    "branch": "claude/loving-pasteur-4e6a18",
+    "title": "claude/loving-pasteur-4e6a18",
+    "task": "Development branch: claude/loving-pasteur-4e6a18",
+    "started": "2026-12-23T21:59:50+08:00",
+    "status": "In progress",
+    "current": "Stop the false change in recomputed research updates and compare window-average evidence",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ae1e8d8ace7f3e30838b6c6b857006f261df80b0",
+        "branch": "claude/loving-pasteur-4e6a18",
+        "timestamp": "2026-12-23T21:59:50+08:00",
+        "message": "Stop the false change in recomputed research updates and compare window-average evidence"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
