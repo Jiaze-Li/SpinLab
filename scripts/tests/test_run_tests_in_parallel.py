@@ -246,7 +246,8 @@ case "$1" in
   build) echo "build in $SPINLAB_TEST_FILES" ;;
   test)
     if [[ $2 == list ]]; then
-      for i in {01..12}; do echo "SpinLabAppTests.T$i/test"; done
+      # macOS /bin/bash can drop leading zeros in brace expansions. Keep the T01 failure target.
+      printf 'SpinLabAppTests.T%02d/test\\n' {1..12}
     elif [[ "$*" == *T01* && -f "$HOME/fail" ]]; then
       echo 'Test run with 1 test in 1 suite failed'
       exit 1
