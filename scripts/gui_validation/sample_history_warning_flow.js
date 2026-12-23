@@ -42,25 +42,9 @@ out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_history_unreadable"));
 await SL.press(sheet, "Close");
 await cua.sleep(700);
 
-// 2. Edit and save. A text field commits only after a pixel click, so its frame is read right before the click.
+// 2. Edit and save. The Metadata fields are below the visible part of the pane; a filled field may show only its value.
 await SL.press(main, "Edit");
-const field = await SL.waitFor("device field", async () => {
-  for (const role of ["textfield", "textarea"]) {
-    const hit = ((await main.query({ role })) || []).find(f => /device/i.test(f.label || ""));
-    if (hit) return hit;
-  }
-  return null;
-});
-const state = await main.getState({ include_screenshot: true, max_elements: 50 });
-const bounds = state.window_bounds;
-const scale = (state.screenshot_width || bounds.width) / bounds.width;
-await main.click([
-  Math.round((field.frame.x + field.frame.w / 2 - bounds.x) * scale),
-  Math.round((field.frame.y + field.frame.h / 2 - bounds.y) * scale),
-]);
-await cua.sleep(250);
-await main.hotkey(["cmd", "a"]);
-await main.typeText(NEW_VALUE);
+await SL.typeInto(main, "device", f => /"(device|D1)"/i.test(f), NEW_VALUE);
 await cua.sleep(500);
 await SL.press(main, "Save");
 const alert = await viewShowing("Saved with a Warning");

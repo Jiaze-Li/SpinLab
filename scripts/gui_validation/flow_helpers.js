@@ -93,6 +93,50 @@ const SL = (() => {
     return state.screenshot_file_path;
   };
 
+  // Clicks a point given in screen coordinates.
+  const clickPoint = async (view, screenX, screenY) => {
+    const state = await view.getState({ include_screenshot: true, max_elements: 50 });
+    const b = state.window_bounds;
+    const scale = (state.screenshot_width || b.width) / b.width;
+    await view.click([Math.round((screenX - b.x) * scale), Math.round((screenY - b.y) * scale)]);
+  };
+
+  // Types into a text field, replacing what it holds. It takes keys only after a pixel click, so its frame is read right
+  // before the click, and it is scrolled into view if needed. `is` picks the field by the JSON text of its query result:
+  // its id, its placeholder or, for a filled field, its value.
+  const typeInto = async (view, label, is, text) => {
+    let seen = [];
+    const find = async () => {
+      seen = [];
+      for (const role of ["textfield", "textarea"]) seen.push(...((await view.query({ role })) || []));
+      return seen.find(f => is(JSON.stringify(f))) || null;
+    };
+    for (let i = 0; i < 12; i++) {
+      let field;
+      try {
+        field = await waitFor(`field ${label}`, find);
+      } catch (e) {
+        throw new Error(`${e.message}; fields on the page: ${JSON.stringify(seen.map(f => [f.label, f.value])).slice(0, 600)}`);
+      }
+      const state = await view.getState({ include_screenshot: true, max_elements: 50 });
+      const b = state.window_bounds;
+      const scale = (state.screenshot_width || b.width) / b.width;
+      const x = field.frame.x + field.frame.w / 2 - b.x;
+      const y = field.frame.y + field.frame.h / 2 - b.y;
+      if (y > b.height - 30 || y < 60) {
+        await view.scroll([Math.round(x * scale), Math.round(b.height / 2 * scale)], y < 60 ? "up" : "down", 3);
+        await cua.sleep(500);
+        continue;
+      }
+      await view.click([Math.round(x * scale), Math.round(y * scale)]);
+      await cua.sleep(250);
+      await view.hotkey(["cmd", "a"]);
+      await view.typeText(text);
+      return;
+    }
+    throw new Error(`field ${label} never came into view`);
+  };
+
   const assertAllWindowsOnVD = async (pid, vdBounds, label = "windows") => {
     if (!vdBounds) return [];
     const parts = String(vdBounds).split(",").map(Number);
@@ -119,5 +163,5 @@ const SL = (() => {
     return checked;
   };
 
-  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot, assertAllWindowsOnVD };
+  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot, clickPoint, typeInto, assertAllWindowsOnVD };
 })();

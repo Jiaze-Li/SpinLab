@@ -460,10 +460,11 @@ run_one_flow() {
   fi
 
   if [[ "$flow_name" == publish_page ]]; then
+    # its Library holds research topics and, on purpose, no Sample: the other presets require one
     shots_json="{\"launch1\":\"$shots_root/launch1\"}"
     mkdir -p "$shots_root/launch1"
     sess_args+=(
-      --preset library
+      --preset empty
       --flow "$HERE/publish_page_flow.js"
       --shots "$shots_root/launch1"
     )
