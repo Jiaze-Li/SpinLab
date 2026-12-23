@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:46:24.977Z",
+  "updatedAt": "2026-12-23T09:46:29.291Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -86,7 +86,7 @@
       "title": "Keep the harmonics of one Sample and condition in one report row",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/814",
       "merged": false,
-      "updatedAt": "2026-12-23T09:14:57Z"
+      "updatedAt": "2026-12-23T09:46:13Z"
     },
     "completed": null,
     "outcome": null,
