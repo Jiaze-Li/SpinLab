@@ -72,8 +72,9 @@ full run on it: one build and one test run instead of one per pull request.
 failure that needs load.
 
 After a failed `python3 scripts/run_python_tests.py --final`, the next final run can
-reuse complete passes from the three local web fixture files for topic publishing,
-topic pages and Web Library publishing guards. It prints the credited files and count.
+reuse complete passes from `test_publish_research_topics.py` and
+`test_research_topics_page.py`. It prints the credited files and count.
+`test_web_library_publish_guards.py` always runs because it can use the installed app.
 All other files run again, including files with skips or uncertain inputs. Nothing
 retries automatically. A previously failing file that now passes cleanly is marked
 `INTERMITTENT`. A skip in that file cannot clear the earlier failure.

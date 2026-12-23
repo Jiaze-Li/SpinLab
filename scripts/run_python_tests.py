@@ -33,8 +33,7 @@ TIMES_FILE = Path.home() / ".cache" / "spinlab" / "python-test-times.json"
 
 # These slow suites use local Git repositories, temporary books and local sites.
 # Files with unknown inputs (including private data and installed apps) always run.
-LOCAL_WEB = {"test_publish_research_topics.py", "test_research_topics_page.py",
-             "test_web_library_publish_guards.py"}
+LOCAL_WEB = {"test_publish_research_topics.py", "test_research_topics_page.py"}
 
 
 def snapshot(head: str, files: list[str]) -> str | None:

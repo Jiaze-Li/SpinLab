@@ -108,13 +108,14 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
 
 def test_final_only_reuses_complete_web_passes_and_preserves_failure(runner, tmp_path):
     tests, _, commit, launch = runner
-    web, skipped, broken = sorted(mod.LOCAL_WEB)
+    web, skipped = "test_publish_research_topics.py", "test_research_topics_page.py"
+    installed, broken = "test_web_library_publish_guards.py", "test_other.py"
     (tests / web).write_text(PASSING)
     (tests / skipped).write_text(PASSING + "\nimport pytest\ndef test_skip(): pytest.skip('fixture')\n")
     (tests / broken).write_text(
         "from pathlib import Path\ndef test_browser():\n"
         "    assert Path('.build/repaired').exists(), 'Chrome exited (code 0) private-sentinel'\n")
-    (tests / "test_other.py").write_text(PASSING)
+    (tests / installed).write_text(PASSING)
     commit()
     script = "scripts/run_python_tests.py"
     build = tmp_path / ".build"
@@ -133,6 +134,7 @@ def test_final_only_reuses_complete_web_passes_and_preserves_failure(runner, tmp
     (build / "repaired").touch()
     retry = launch(script, "--final")
     assert retry.returncode == 0 and "3 of 4 files running" in retry.stdout, retry.stdout + retry.stderr
+    assert f"[python-tests] {installed}: 1 passed" in retry.stdout
     assert "INTERMITTENT" in retry.stdout and "4 passed, 1 skipped" in retry.stdout
     assert not state.exists() and report.read_bytes() == original[1]
     assert "4 of 4 files running" in launch(script, "--final").stdout
@@ -164,6 +166,13 @@ def test_resume_requires_same_checkout_tools_and_settings(runner, tmp_path, monk
         assert mod.snapshot(head, files) is None
     (tests / files[0]).write_text("")
     assert mod.snapshot(head, files) is None
+
+
+def test_old_credit_for_installed_app_is_rejected(tmp_path):
+    app = "test_web_library_publish_guards.py"
+    state = tmp_path / "state"
+    state.write_text(json.dumps(dict(key="abc", started=time.time(), passed={app: 1}, failed=["test_other.py"])))
+    assert not mod.prior_run(state, "abc", [app, "test_other.py"])
 
 
 def test_invalid_or_expired_record_never_skips_a_file(tmp_path):
