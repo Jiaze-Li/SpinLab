@@ -29,6 +29,12 @@ const viewShowing = (text) => SL.waitFor(`window with "${text}"`, async () => {
 });
 
 // A text field takes keys only after a pixel click, so its frame is read right before it, scrolled into view if needed.
+const clickPoint = async (screenX, screenY) => {
+  const state = await main.getState({ include_screenshot: true, max_elements: 50 });
+  const b = state.window_bounds;
+  const scale = (state.screenshot_width || b.width) / b.width;
+  await main.click([Math.round((screenX - b.x) * scale), Math.round((screenY - b.y) * scale)]);
+};
 const typeInto = async (id, text) => {
   const find = async () => {
     const row = await SL.findById(main, id, { maxElements: MAX });
@@ -63,13 +69,18 @@ if (!(await SL.button(main, "3w"))) await SL.press(main, "Workbench");
 await SL.press(main, "3w");
 await typeInto("workbench.searchField", "3w PN501"); // an empty query is refused
 await SL.pressById(main, "workbench.searchButton");
-await SL.pressById(main, "workbench.selectAll", { textIncludes: "Select All" });
+// "Select All" is inside a menu. The "All devices" row does the same; it is no button, but lies midway between two.
+const rowButton = (label) => SL.waitFor(`result row "${label}"`, async () =>
+  ((await main.query({ role: "button", name: label })) || []).find(b => b.label.startsWith(label)));
+const above = (await rowButton("PN501 STO(001)")).frame;
+const below = (await rowButton("30deg")).frame;
+await clickPoint(below.x + below.w / 2, (above.y + above.h / 2 + below.y + below.h / 2) / 2);
 await SL.pressById(main, "workbench.analyzeButton");
 await SL.shows(main, "Analyzed 5 field-sweep file(s)", 30000, MAX);
 await main.setValue({ role: "popupbutton", name: "Tab" }, "Scaling Law");
 for (const name of ["alpha", "beta"]) {
   await SL.pressById(main, `workbench.assign.open.${name}.`, { prefix: true, timeoutMs: 30000 });
-  const sheet = await viewShowing("to Sample Result");
+  const sheet = await viewShowing("Will write");
   // The Definition for this device is preselected and the units match, so Write is enabled at once.
   await SL.waitFor(`${name} ready to write`, () => SL.findById(sheet, "workbench.assign.confirm", { enabledOnly: true }));
   if (name === "alpha") out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_alpha_sheet"));
@@ -90,16 +101,24 @@ const batchRow = async () =>
 if (!(await batchRow())) await SL.press(main, "PN");
 await main.click((await SL.waitFor("PN501 row", batchRow)).element_token);
 
-const idOf = (name) => SL.waitFor(`Result row ${name}`, async () => {
-  for (const line of await lines(main)) {
-    const m = line.match(/library\.sampleResults\.(rdef_[0-9a-f]+)\.label/);
-    if (m && line.includes(name)) return m[1];
-  }
-  return null;
-});
-const ids = { alpha: await idOf("alpha"), beta: await idOf("beta") };
-const methodLine = async (name) =>
-  (await lines(main)).find(l => l.includes(`library.sampleResults.${ids[name]}.method`)) || "";
+// The rows come in the order of the Definitions; each ends in its input field, the only part sure to carry its id.
+const rows = async () => {
+  const all = await lines(main);
+  const found = [];
+  let from = 0;
+  all.forEach((line, i) => {
+    const m = line.match(/library\.sampleResults\.(rdef_[0-9a-f]+)\.input/);
+    if (m) { found.push({ id: m[1], text: all.slice(from, i).join("\n") }); from = i + 1; }
+  });
+  return found;
+};
+const names = ["alpha", "beta"];
+const rowOf = async (name) => {
+  const row = (await rows())[names.indexOf(name)];
+  return row && row.text.includes(name) ? row : null;
+};
+const ids = { alpha: (await SL.waitFor("Result row alpha", () => rowOf("alpha"))).id };
+const methodLine = async (name) => ((await rowOf(name)) || { text: "" }).text;
 for (const name of ["alpha", "beta"]) {
   out.values[name] = await SL.waitFor(`method of ${name}`, async () => ((await methodLine(name)).match(COMPUTED) || [])[0]);
 }
