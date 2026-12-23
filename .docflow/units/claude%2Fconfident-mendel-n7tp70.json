@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T07:24:41.314Z",
+  "updatedAt": "2026-12-23T07:25:03.008Z",
   "task": {
     "id": "claude/confident-mendel-n7tp70",
     "branch": "claude/confident-mendel-n7tp70",
@@ -19,7 +19,14 @@
         "message": "Run the full suites once, after the review passed, and keep the order in one place (#801)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 802,
+      "state": "open",
+      "title": "Run the full suites once, after the review, and keep the order in one place",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/802",
+      "merged": false,
+      "updatedAt": "2026-12-23T07:24:46Z"
+    },
     "completed": null,
     "outcome": null
   }
