@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:15:35.223Z",
+  "updatedAt": "2026-12-23T09:16:12.741Z",
   "task": {
     "id": "docs/compact-engineering-entry",
     "branch": "docs/compact-engineering-entry",
@@ -19,7 +19,14 @@
         "message": "docs: shorten engineering instructions and preserve delivery constraints"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 815,
+      "state": "open",
+      "title": "docs: shorten AGENTS.md and retain engineering constraints",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/815",
+      "merged": false,
+      "updatedAt": "2026-12-23T09:15:39Z"
+    },
     "completed": null,
     "outcome": null
   }
