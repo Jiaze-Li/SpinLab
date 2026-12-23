@@ -310,6 +310,8 @@ def verify_manifest(manifest, allow_dirty=False):
             verify_archive_failure(run_dir, f"flow {flow_name}", failures)
         if flow_name == "three_omega_sample_result":
             verify_sample_result(run_dir, f"flow {flow_name}", failures)
+        if flow_name == "publish_page":
+            verify_publish_page(run_dir, f"flow {flow_name}", failures)
         if flow_name == "inbox_discard":
             verify_inbox_discard(run_dir, f"flow {flow_name}", failures)
 
@@ -695,6 +697,26 @@ def verify_sample_result(run_dir, label, failures):
     if (method.get("extraction"), method.get("signal")) != ("HFE", "3ω X") or not isinstance(method.get("algorithm"), int) \
             or "handEntered" in method or len(beta.get("sources") or []) != 6:
         failures.append(f"{label}: the computed beta is stored as {beta}")
+
+
+def verify_publish_page(run_dir, label, failures):
+    """The held update was released, both topics reached the synthetic remote, and no authorization is left after revoking."""
+    try:
+        state = json.load(open(os.path.join(run_dir, "publish_state.json"), "r", encoding="utf-8"))
+    except Exception as exc:
+        failures.append(f"{label}: unreadable publish_state.json ({exc})")
+        return
+    topics = state.get("topics") or {}
+    held = topics.get("top_gui_held") or {}
+    if "upd_held_1" not in (held.get("releasedUpdateIDs") or []) or held.get("heldLocalUpdateIDs"):
+        failures.append(f"{label}: the held update was not released: {held}")
+    for topic, update in (("top_gui_held", "upd_held_1"), ("top_gui_failed", "upd_fail_1")):
+        if not any(f.startswith(f"public/research/{topic}/") and update in f for f in state.get("remote_files") or []):
+            failures.append(f"{label}: {topic} did not reach the remote; recorded as {topics.get(topic)}")
+        if (topics.get(topic) or {}).get("syncState") not in ("onlineDataMatches", "pageReadable"):
+            failures.append(f"{label}: {topic} was not confirmed on the synthetic site: {topics.get(topic)}")
+    if state.get("authorization_left") != []:
+        failures.append(f"{label}: still authorized after revoking: {state.get('authorization_left')}")
 
 
 def verify_inbox_discard(run_dir, label, failures):

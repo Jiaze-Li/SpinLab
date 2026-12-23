@@ -271,11 +271,17 @@ prepare_flow_fixture() {
     sample_history_warning)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       print -r -- "not a history" > "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample_change_log.json"
+      python3 -I - "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample.json" <<'PY'
+import json, sys
+sample = json.load(open(sys.argv[1], encoding="utf-8"))
+sample.update(numericTags={"thickness": 12}, numericDisplay={"thickness": "12 nm"})  # a value that a Sample edit may change
+json.dump(sample, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PY
       ;;
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       python3 -I - "$fx_dir" <<'PY'
-import json, os, shutil, subprocess, sys
+import json, os, shutil, socket, subprocess, sys
 fx = sys.argv[1]
 cfg = os.path.join(fx, "config")
 lib = os.path.join(fx, "library")
@@ -283,6 +289,10 @@ remote = os.path.join(cfg, "remote.git")
 web = os.path.join(cfg, "web")
 rp = os.path.join(cfg, "research-publish")
 os.makedirs(rp, exist_ok=True)
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+with open(os.path.join(cfg, "site_port"), "w") as f: f.write(str(port))  # publish_site.py listens there during the flow
 subprocess.check_call(["git", "init", "--bare", "-b", "main", remote], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 subprocess.check_call(["git", "clone", "-q", remote, web], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 with open(os.path.join(web, "index.html"), "w") as f: f.write("hello")
@@ -295,6 +305,7 @@ settings_path = os.path.join(cfg, "library_settings.json")
 settings = json.load(open(settings_path)) if os.path.exists(settings_path) else {}
 settings["rootPath"] = lib
 settings["webLibraryRepoPath"] = web
+settings.setdefault("allowedBatchPrefixes", ["PN"])  # required: without it the app ignores the whole file
 with open(settings_path, "w") as f: json.dump(settings, f, indent=2)
 # Research topics live in a V2 Library: turn the synthetic library preset into an empty one.
 shutil.rmtree(os.path.join(lib, "batches"))
@@ -334,7 +345,7 @@ with open(os.path.join(rp, "pending-scope-request.json"), "w") as f:
     json.dump({
         "schema": "spinlab.research-publish-scope-request/v1",
         "libraryID": lib_id, "remote": remote, "branch": "main",
-        "site": "http://127.0.0.1:9/", "audience": "Synthetic GUI test group",
+        "site": f"http://127.0.0.1:{port}/", "audience": "Synthetic GUI test group",
         "allTopics": True, "topicIDs": [], "requestedAt": "2026-12-20T07:00:00Z",
     }, f, indent=2)
 with open(os.path.join(rp, "sync-state.json"), "w") as f:
@@ -460,10 +471,11 @@ run_one_flow() {
   fi
 
   if [[ "$flow_name" == publish_page ]]; then
+    # its Library holds research topics and, on purpose, no Sample: the other presets require one
     shots_json="{\"launch1\":\"$shots_root/launch1\"}"
     mkdir -p "$shots_root/launch1"
     sess_args+=(
-      --preset library
+      --preset empty
       --flow "$HERE/publish_page_flow.js"
       --shots "$shots_root/launch1"
     )
@@ -482,8 +494,13 @@ run_one_flow() {
     sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_failure_between.sh" "${sess_args[@]}")
   fi
 
-  local rc=0
+  local rc=0 site_pid=""
+  if [[ "$flow_name" == publish_page ]]; then
+    python3 "$HERE/publish_site.py" "$fx_dir/config/remote.git" "$(<"$fx_dir/config/site_port")" >/dev/null 2>&1 &
+    site_pid=$!
+  fi
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  if [[ -n "$site_pid" ]]; then kill "$site_pid" 2>/dev/null || true; fi
   if [[ "$flow_name" == inbox_discard ]]; then
     # state after the confirm step: guest Trash, what is left of the synthetic drop, anything stored for the empty run
     python3 -I - "$fx_dir" "$run_dir/post_confirm.json" <<'PY'
@@ -502,6 +519,19 @@ stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(
 json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
            "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
                                if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)
+PY
+  fi
+  if [[ "$flow_name" == publish_page ]]; then
+    # what the app recorded about each topic, what is left of the authorization, and which files reached the synthetic remote
+    python3 -I - "$fx_dir/config" "$run_dir/publish_state.json" <<'PY'
+import json, os, subprocess, sys
+cfg, out = sys.argv[1:3]
+rp = os.path.join(cfg, "research-publish")
+files = subprocess.run(["git", "-C", os.path.join(cfg, "remote.git"), "ls-tree", "-r", "--name-only", "main"],
+                       capture_output=True, text=True).stdout.split("\n")
+json.dump({"topics": json.load(open(os.path.join(rp, "sync-state.json"), encoding="utf-8")).get("topics"),
+           "authorization_left": [n for n in ("scope.json", "pending-scope-request.json") if os.path.exists(os.path.join(rp, n))],
+           "remote_files": [f for f in files if f]}, open(out, "w"), indent=2)
 PY
   fi
   if [[ "$flow_name" == three_omega_sample_result ]]; then

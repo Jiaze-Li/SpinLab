@@ -1,13 +1,14 @@
 // @use-helpers
 // Acceptance for #350: a Sample edit whose history file is damaged is saved, and the page says the history is not.
-// Fixture (replay.sh): the `library` preset with an unreadable sample_change_log.json in the Sample's folder.
+// Fixture (replay.sh): the `library` preset with an unreadable sample_change_log.json in the Sample's folder and a
+// thickness of 12 nm. Metadata such as `device` belongs to the Batch, and a Sample edit of it is refused.
 //   1. Change Log says that the history cannot be read (not "No change log records").
-//   2. Editing the `device` value and saving shows "Saved with a Warning", and the new value stays on the page.
+//   2. Editing the thickness and saving shows "Saved with a Warning", and the new value stays on the page.
 const PID = __PID__;
 const SHOTS_DIR = "__SHOTS_DIR__";
 if (!SHOTS_DIR) throw new Error("Set SPINLAB_GUI_SHOTS_DIR");
 const MAX = 1100;
-const NEW_VALUE = "D1-GUI";
+const TYPED = ".5", NEW_VALUE = "12.5";
 
 const out = { checks: {}, shots: [] };
 const win = await SL.mainWindow(PID);
@@ -42,30 +43,18 @@ out.shots.push(await SL.shot(sheet, SHOTS_DIR, "01_history_unreadable"));
 await SL.press(sheet, "Close");
 await cua.sleep(700);
 
-// 2. Edit and save. A text field commits only after a pixel click, so its frame is read right before the click.
+// 2. Edit and save. A filled field may show only its value.
 await SL.press(main, "Edit");
-const field = await SL.waitFor("device field", async () => {
-  for (const role of ["textfield", "textarea"]) {
-    const hit = ((await main.query({ role })) || []).find(f => /device/i.test(f.label || ""));
-    if (hit) return hit;
-  }
-  return null;
-});
-const state = await main.getState({ include_screenshot: true, max_elements: 50 });
-const bounds = state.window_bounds;
-const scale = (state.screenshot_width || bounds.width) / bounds.width;
-await main.click([
-  Math.round((field.frame.x + field.frame.w / 2 - bounds.x) * scale),
-  Math.round((field.frame.y + field.frame.h / 2 - bounds.y) * scale),
-]);
-await cua.sleep(250);
-await main.hotkey(["cmd", "a"]);
-await main.typeText(NEW_VALUE);
+await SL.typeInto(main, "thickness", f => /"(thickness|12)"/.test(f), TYPED);
 await cua.sleep(500);
 await SL.press(main, "Save");
-const alert = await viewShowing("Saved with a Warning");
-out.checks.warningSaysSaved = (await SL.tree(alert, MAX)).includes("The Sample is saved, but this change could not be added to its history");
+const alertWin = await SL.waitFor("a dialog after Save", async () => (await SL.windows(PID)).find(w => w.window_id !== win.window_id));
+const alert = await cua.getApp({ pid: PID, windowId: alertWin.window_id });
 out.shots.push(await SL.shot(alert, SHOTS_DIR, "02_saved_with_warning"));
+const said = await SL.tree(alert, MAX);
+for (const text of ["Saved with a Warning", "The Sample is saved, but this change could not be added to its history"])
+  if (!said.includes(text)) throw new Error(`the dialog after Save does not say "${text}": ${said.slice(0, 1500)}`);
+out.checks.warningSaysSaved = true;
 await SL.press(alert, "OK");
 await SL.waitFor("saved value", async () => (await SL.button(main, "Edit")) && (await SL.tree(main, MAX)).includes(NEW_VALUE));
 out.checks.editKept = true;
