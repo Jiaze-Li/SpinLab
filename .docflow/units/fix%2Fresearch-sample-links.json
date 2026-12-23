@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:42:33.752Z",
+  "updatedAt": "2026-12-23T02:42:36.861Z",
   "task": {
     "id": "fix/research-sample-links",
     "branch": "fix/research-sample-links",
@@ -53,10 +53,10 @@
     "pr": {
       "number": 775,
       "state": "open",
-      "title": "Link research reports to Samples whose Library ID has the older form",
+      "title": "Link every Sample in research reports, and keep page checks and the app signature intact",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/775",
       "merged": false,
-      "updatedAt": "2026-12-23T01:41:32Z"
+      "updatedAt": "2026-12-23T02:42:19Z"
     },
     "completed": null,
     "outcome": null
