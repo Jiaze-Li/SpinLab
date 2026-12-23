@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:30:57.236Z",
+  "updatedAt": "2026-12-23T17:35:28.972Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/owed-vm-flows",
     "started": "2026-12-24T01:07:44+08:00",
     "status": "In progress",
-    "current": "Record what the dialog after saving a Sample with a damaged history says",
+    "current": "Edit a value that belongs to the Sample in the damaged-history flow",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T01:30:37+08:00",
         "text": "Give the Publish acceptance flow a local site and make typing check itself"
+      },
+      {
+        "at": "2026-12-24T01:35:12+08:00",
+        "text": "Record what the dialog after saving a Sample with a damaged history says"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "claude/owed-vm-flows",
         "timestamp": "2026-12-24T01:30:37+08:00",
         "message": "Record what the dialog after saving a Sample with a damaged history says"
+      },
+      {
+        "sha": "c2749d473eaca8cb9108abcd18dd072019fbde7f",
+        "branch": "claude/owed-vm-flows",
+        "timestamp": "2026-12-24T01:35:12+08:00",
+        "message": "Edit a value that belongs to the Sample in the damaged-history flow"
       }
     ],
     "pr": {
