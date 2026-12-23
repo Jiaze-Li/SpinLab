@@ -152,7 +152,7 @@ enum BackgroundPhoneIntake {
             let recovered = recoverResearchTopics(settings: settings, rootURL: rootURL, env: env)
             if !recovered {
                 record.state = "noToken"
-                record.detail = "The phone pickup token is not set up in the Keychain."
+                record.detail = "The phone pickup token is not set up in the Keychain, or could not be read this time."
             }
         }
         return record

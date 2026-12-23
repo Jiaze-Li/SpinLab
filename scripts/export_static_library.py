@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from web_library_export import (
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature.
+sys.dont_write_bytecode = True
+
+from web_library_export import (  # noqa: E402
     FAIL_CHART_BYTES,
     FAIL_IMAGE_BYTES,
     FAIL_IMAGE_COUNT,
