@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T04:01:55.715Z",
+  "updatedAt": "2026-12-23T04:34:44.536Z",
   "task": {
     "id": "fix/788-python-resume",
     "branch": "fix/788-python-resume",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/788-python-resume",
     "started": "2026-12-23T11:34:30+08:00",
     "status": "In progress",
-    "current": "Merge main after #792 and keep only the Python runner change",
+    "current": "Always rerun Web Library guards that depend on the installed app",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T12:01:26+08:00",
         "text": "Reuse verified web fixture passes after a Python failure and retain diagnostic clues"
+      },
+      {
+        "at": "2026-12-23T12:34:20+08:00",
+        "text": "Merge main after #792 and keep only the Python runner change"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/788-python-resume",
         "timestamp": "2026-12-23T12:01:26+08:00",
         "message": "Merge main after #792 and keep only the Python runner change"
+      },
+      {
+        "sha": "c2b337c35ce52d4662ed2d71166123c60ed623d2",
+        "branch": "fix/788-python-resume",
+        "timestamp": "2026-12-23T12:34:20+08:00",
+        "message": "Always rerun Web Library guards that depend on the installed app"
       }
     ],
     "pr": {
