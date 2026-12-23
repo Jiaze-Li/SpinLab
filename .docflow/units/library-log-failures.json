@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T10:53:44.186Z",
+  "updatedAt": "2026-12-23T11:04:18.104Z",
   "task": {
     "id": "library-log-failures",
     "branch": "library-log-failures",
@@ -8,12 +8,16 @@
     "task": "Development branch: library-log-failures",
     "started": "2026-12-23T18:49:02+08:00",
     "status": "In progress",
-    "current": "Add an app acceptance flow for a Sample edit whose history is damaged",
+    "current": "Merge main (with the Batch record owner, #821) into library-log-failures",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T18:53:27+08:00",
         "text": "Show Library history and measurement-setting failures instead of dropping them"
+      },
+      {
+        "at": "2026-12-23T19:03:57+08:00",
+        "text": "Add an app acceptance flow for a Sample edit whose history is damaged"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "library-log-failures",
         "timestamp": "2026-12-23T18:53:27+08:00",
         "message": "Add an app acceptance flow for a Sample edit whose history is damaged"
+      },
+      {
+        "sha": "9dda138ffe4b59357eba01cd5b12c2b299f2d83a",
+        "branch": "library-log-failures",
+        "timestamp": "2026-12-23T19:03:57+08:00",
+        "message": "Merge main (with the Batch record owner, #821) into library-log-failures"
       }
     ],
     "pr": null,
