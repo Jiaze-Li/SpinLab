@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T10:40:50.809Z",
+  "updatedAt": "2026-12-23T11:03:41.424Z",
   "task": {
     "id": "batch-record-owner",
     "branch": "batch-record-owner",
     "title": "batch-record-owner",
     "task": "Development branch: batch-record-owner",
     "started": "2026-12-23T18:35:52+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge main (with the Sample record owner, #817) into batch-record-owner",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 821,
-      "state": "open",
+      "state": "closed",
       "title": "Give the stored Batch record one owner so a failed creation cannot erase others' Growths",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/821",
-      "merged": false,
-      "updatedAt": "2026-12-23T10:40:18Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T11:03:24Z",
+      "closedAt": "2026-12-23T11:03:24Z",
+      "updatedAt": "2026-12-23T11:03:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T11:03:24Z",
+    "outcome": "Merged"
   }
 }
