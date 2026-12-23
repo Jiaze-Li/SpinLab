@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:27:25.668Z",
+  "updatedAt": "2026-12-23T08:43:00.976Z",
   "task": {
     "id": "fix/807-pin-pr-baselines",
     "branch": "fix/807-pin-pr-baselines",
     "title": "fix/807-pin-pr-baselines",
     "task": "Development branch: fix/807-pin-pr-baselines",
     "started": "2026-12-23T16:21:59+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Preserve first-introduction checks and reject missing parents",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 810,
-      "state": "open",
+      "state": "closed",
       "title": "Keep PR baseline checks on the tested version of main",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/810",
-      "merged": false,
-      "updatedAt": "2026-12-23T08:27:11Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T08:42:46Z",
+      "closedAt": "2026-12-23T08:42:46Z",
+      "updatedAt": "2026-12-23T08:42:47Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T08:42:46Z",
+    "outcome": "Merged"
   }
 }
