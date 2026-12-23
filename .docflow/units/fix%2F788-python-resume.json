@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T04:34:49.999Z",
+  "updatedAt": "2026-12-23T04:48:32.694Z",
   "task": {
     "id": "fix/788-python-resume",
     "branch": "fix/788-python-resume",
     "title": "fix/788-python-resume",
     "task": "Development branch: fix/788-python-resume",
     "started": "2026-12-23T11:34:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Always rerun Web Library guards that depend on the installed app",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 793,
-      "state": "open",
+      "state": "closed",
       "title": "Reuse complete Python web fixture passes and record failure context (#788)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/793",
-      "merged": false,
-      "updatedAt": "2026-12-23T04:34:31Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T04:48:19Z",
+      "closedAt": "2026-12-23T04:48:19Z",
+      "updatedAt": "2026-12-23T04:48:19Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T04:48:19Z",
+    "outcome": "Merged"
   }
 }
