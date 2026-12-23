@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:23:19.946Z",
+  "updatedAt": "2026-12-23T09:23:21.673Z",
   "task": {
     "id": "docs/compact-engineering-entry",
     "branch": "docs/compact-engineering-entry",
@@ -36,7 +36,7 @@
       "title": "docs: shorten AGENTS.md and retain engineering constraints",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/815",
       "merged": false,
-      "updatedAt": "2026-12-23T09:15:39Z"
+      "updatedAt": "2026-12-23T09:23:05Z"
     },
     "completed": null,
     "outcome": null
