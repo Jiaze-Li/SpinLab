@@ -2,6 +2,7 @@
 import importlib.util
 import os
 import shutil
+import site
 import subprocess
 import sys
 from pathlib import Path
@@ -62,6 +63,9 @@ def test_python_command_needs_intent_and_takes_one_lock(tmp_path):
     (tests / "test_fixture.py").write_text(PASSING)
     (tmp_path / ".gitignore").write_text(".build/\n__pycache__/\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "SPINLAB_"))}
+    # Isolate runner caches without hiding a user installation of pytest in CI.
+    env["PYTHONUSERBASE"] = site.getuserbase()
+    env.pop("DIRHELPER_USER_DIR_SUFFIX", None)
     env.update(SPINLAB_TEST_LOCK_FILE=str(tmp_path / ".build/lock"), SPINLAB_GAME_MODE_CMD="echo off",
                HOME=str(tmp_path / ".build/home"))
     for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"],
@@ -78,6 +82,6 @@ def test_python_command_needs_intent_and_takes_one_lock(tmp_path):
     assert refused.returncode == 2 and "pytest" in refused.stderr
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")
-        assert result.returncode == 0, result
+        assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
         assert "1 passed" in result.stdout
