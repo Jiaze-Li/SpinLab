@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:50:24.958Z",
+  "updatedAt": "2026-12-23T01:50:29.430Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
@@ -36,7 +36,7 @@
       "title": "Delete every test's temporary files when its process ends",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/778",
       "merged": false,
-      "updatedAt": "2026-12-23T01:30:00Z"
+      "updatedAt": "2026-12-23T01:50:12Z"
     },
     "completed": null,
     "outcome": null
