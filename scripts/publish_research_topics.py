@@ -36,6 +36,9 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature.
+sys.dont_write_bytecode = True
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
