@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:22:20.277Z",
+  "updatedAt": "2026-12-23T08:23:00.421Z",
   "task": {
     "id": "fix/807-pin-pr-baselines",
     "branch": "fix/807-pin-pr-baselines",
@@ -19,7 +19,14 @@
         "message": "Compare guard inputs with the first parent of the tested PR merge (#807)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 810,
+      "state": "open",
+      "title": "Keep PR baseline checks on the tested version of main",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/810",
+      "merged": false,
+      "updatedAt": "2026-12-23T08:22:45Z"
+    },
     "completed": null,
     "outcome": null
   }
