@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:23:00.421Z",
+  "updatedAt": "2026-12-23T08:27:23.327Z",
   "task": {
     "id": "fix/807-pin-pr-baselines",
     "branch": "fix/807-pin-pr-baselines",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/807-pin-pr-baselines",
     "started": "2026-12-23T16:21:59+08:00",
     "status": "In progress",
-    "current": "Compare guard inputs with the first parent of the tested PR merge (#807)",
+    "current": "Preserve first-introduction checks and reject missing parents",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T16:27:09+08:00",
+        "text": "Compare guard inputs with the first parent of the tested PR merge (#807)"
+      }
+    ],
     "commits": [
       {
         "sha": "fa32e4799d3e7d7b350e57885a57008b7352b61c",
         "branch": "fix/807-pin-pr-baselines",
         "timestamp": "2026-12-23T16:21:59+08:00",
         "message": "Compare guard inputs with the first parent of the tested PR merge (#807)"
+      },
+      {
+        "sha": "31d3ffe2e39f5b6f77dd59d597641a83a7810e50",
+        "branch": "fix/807-pin-pr-baselines",
+        "timestamp": "2026-12-23T16:27:09+08:00",
+        "message": "Preserve first-introduction checks and reject missing parents"
       }
     ],
     "pr": {
