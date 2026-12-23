@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:31:06.692Z",
+  "updatedAt": "2026-12-23T08:31:51.396Z",
   "task": {
     "id": "fix/811-rework-checkup",
     "branch": "fix/811-rework-checkup",
@@ -19,7 +19,14 @@
         "message": "Use existing checkup timelines to highlight recurring changes after Ready (#811)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 812,
+      "state": "open",
+      "title": "Show repeated changes after review in the existing architecture checkup",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/812",
+      "merged": false,
+      "updatedAt": "2026-12-23T08:31:29Z"
+    },
     "completed": null,
     "outcome": null
   }
