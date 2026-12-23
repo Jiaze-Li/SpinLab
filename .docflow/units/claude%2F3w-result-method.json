@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T15:50:04.053Z",
+  "updatedAt": "2026-12-23T16:26:12.668Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Show a small saved result such as α as its value instead of 0",
+    "current": "Merge main and take the signal component from its new shared rule",
     "next": "",
     "history": [
       {
@@ -78,6 +78,10 @@
       {
         "at": "2026-12-23T23:49:09+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into claude/3w-result-method"
+      },
+      {
+        "at": "2026-12-24T00:25:33+08:00",
+        "text": "Show a small saved result such as α as its value instead of 0"
       }
     ],
     "commits": [
@@ -188,6 +192,12 @@
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T23:49:09+08:00",
         "message": "Show a small saved result such as α as its value instead of 0"
+      },
+      {
+        "sha": "66a9551cb8d70c30147c9151fd7af2c18df936f6",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-24T00:25:33+08:00",
+        "message": "Merge main and take the signal component from its new shared rule"
       }
     ],
     "pr": {
