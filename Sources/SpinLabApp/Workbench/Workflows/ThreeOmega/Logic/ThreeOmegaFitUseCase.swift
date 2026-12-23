@@ -140,7 +140,8 @@ struct ThreeOmegaFitUseCase {
             raheAbsence: [control.hfe, control.wa, harmonic.hfe, harmonic.wa].allSatisfy { $0.reason == nil } ? nil : .init(
                 hfe1omega: control.hfe.reason, wa1omega: control.wa.reason,
                 hfe3omega: harmonic.hfe.reason, wa3omega: harmonic.wa.reason
-            )
+            ),
+            algorithmVersion: ThreeOmegaAlgorithm.version
         )
         return Analysis(result: result, harmonic: harmonic, control: control)
     }

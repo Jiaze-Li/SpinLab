@@ -115,6 +115,13 @@ struct SampleResultsSection: View {
                         .workbenchProbed("library.sampleResults.\(definition.definitionID).value")
                 }
             }
+            if let record {
+                Text(SampleResultMethod.text(record.method))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .workbenchProbed("library.sampleResults.\(definition.definitionID).method")
+            }
             if let shown = shownSources, shown.definitionID == definition.definitionID, shown.sources == sources {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Computed from:")

@@ -46,6 +46,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     package var sources: [SampleResultSource] = []
     /// Scientific doubts about the inputs that the user confirmed before the value was computed; stored with it.
     package var confirmations: [String] = []
+    /// How the value was computed; stored with it. Absent when the workflow does not record it.
+    package var method: SampleResultMethod? = nil
 
     package var id: String {
         let originKey: String
@@ -68,7 +70,8 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         runToken: UInt64,
         overrideRevision: UInt64?,
         sources: [SampleResultSource] = [],
-        confirmations: [String] = []
+        confirmations: [String] = [],
+        method: SampleResultMethod? = nil
     ) {
         self.metricName = metricName
         self.value = value
@@ -82,6 +85,7 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         self.overrideRevision = overrideRevision
         self.sources = sources
         self.confirmations = confirmations
+        self.method = method
     }
 }
 

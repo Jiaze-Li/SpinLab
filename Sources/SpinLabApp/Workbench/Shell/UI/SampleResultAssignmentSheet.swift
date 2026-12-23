@@ -316,7 +316,8 @@ struct SampleResultAssignmentSheet: View {
                     leaseSessionID: context.leaseSessionID,
                     definition: definition,
                     targetBatchID: context.sample.batchId,
-                    v2Binding: v2Binding))
+                    v2Binding: v2Binding,
+                    method: selectedCandidate?.method))
             appState.refreshLibraryAfterResultChange()
             store.noteResultAssigned(metricName: metricName, definitionLabel: definition.displayLabel, value: value)
             onClose()

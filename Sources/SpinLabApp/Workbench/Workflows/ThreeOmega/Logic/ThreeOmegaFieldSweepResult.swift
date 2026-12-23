@@ -63,6 +63,9 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     /// Set when one of the R_AHE extractions above has no value; nil when all have one, and in results saved without reasons.
     var raheAbsence: RAHEAbsence? = nil
 
+    /// `ThreeOmegaAlgorithm.version` that computed this sweep; nil in results saved before versions were recorded.
+    var algorithmVersion: Int? = nil
+
     /// Stable identity key for series ordering.
     /// Priority:
     ///   1. sourceFilePath (v5.3.6+) — file-level uniqueness, preferred.

@@ -28,6 +28,7 @@ extension LibraryWriteLeaseTests {
         let segment = try #require(store.scalingResult?.segments.first)
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
         #expect(alpha.sources.count == 6)
+        #expect(alpha.method == SampleResultMethod(extraction: "HFE", signal: "3ω X", algorithm: ThreeOmegaAlgorithm.version))
         #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]))
 
         f.lease.release()
@@ -42,7 +43,8 @@ extension LibraryWriteLeaseTests {
                 sample: target, definitionID: definition.definitionID, newValue: value, expectedCurrent: expected, rootURL: f.e.root,
                 writeGuard: ResultWriteGuard(
                     rootURL: f.e.root, leaseSessionID: try #require(LibraryWriteLease.shared.sessionID), definition: definition,
-                    targetBatchID: target.batchId, v2Binding: .init(sampleUID: f.e.s.uidA, sources: sources)))
+                    targetBatchID: target.batchId, v2Binding: .init(sampleUID: f.e.s.uidA, sources: sources),
+                    method: alpha.method))
         }
         func stored() throws -> SampleResultValue? {
             let url = f.e.s.store.drawerRootURL(for: target, rootURL: f.e.root).appending(path: "sample.json")
@@ -65,7 +67,7 @@ extension LibraryWriteLeaseTests {
         #expect(try stored() == nil)
 
         _ = try write(alpha.sources, expected: nil, value: alpha.value)
-        #expect(try stored()?.sources == alpha.sources)
+        #expect(try stored()?.sources == alpha.sources && stored()?.method == alpha.method)
         #expect(service.sourceDescriptions(alpha.sources, rootURL: f.e.root).count == 6)
 
         // The RT file (the last source) is really removed from the Library: the same candidate can no longer be written.
@@ -80,7 +82,7 @@ extension LibraryWriteLeaseTests {
         // A hand-typed value replaces the computed one and carries no sources.
         _ = try service.setValue(
             sample: target, definitionID: definition.definitionID, newValue: 2, expectedCurrent: alpha.value, rootURL: f.e.root)
-        #expect(try stored()?.value == 2 && stored()?.sources == nil)
+        #expect(try stored()?.value == 2 && stored()?.sources == nil && stored()?.method == .typedByHand)
     }
 
     @Test("α from another device's RT: computed at once with the warning shown, and the warning is recorded with the written value")
@@ -137,10 +139,10 @@ extension LibraryWriteLeaseTests {
         #expect(store.standardPlan?.concerns.contains("RT is from device 60deg, the sweeps are device 30deg") == true)
     }
 
-    @Test("A stored Result without a sources field still reads")
+    @Test("A stored Result without a sources or method field still reads, and its method stays unknown")
     func resultWithoutSourcesDecodes() throws {
         let json = #"{"value": 0.25, "updatedAt": "2026-11-01T08:00:00Z"}"#
         let value = try LibraryResultService.makeDecoder().decode(SampleResultValue.self, from: Data(json.utf8))
-        #expect(value.value == 0.25 && value.sources == nil)
+        #expect(value.value == 0.25 && value.sources == nil && value.method == nil)
     }
 }

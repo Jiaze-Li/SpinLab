@@ -182,10 +182,9 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
     /// One sample and device keeps one α/β, so both always come from the same fit range.
     func scalingMetrics(for segment: ThreeOmegaScalingSegment) -> [PendingMetricEntry] {
         let sampleKey = scalingTargetSampleKey
-        var conditions: [String: String] = [
-            "range": Self.rangeText(segment),
-            "v3method": v3Method == .highField ? "HFE" : "WA"
-        ]
+        var conditions = ["range": Self.rangeText(segment), "v3method": v3Method == .highField ? "HFE" : "WA"]
+        conditions["signal"] = scalingResult?.method?.signal
+        conditions["algorithm"] = scalingResult?.method?.algorithm.map { String($0) }
         let device = scalingTargetDevice.trimmingCharacters(in: .whitespacesAndNewlines)
         if !device.isEmpty { conditions["device"] = device }
 

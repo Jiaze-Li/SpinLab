@@ -366,7 +366,7 @@ extension ThreeOmegaWorkspaceStore {
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
             conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken, overrideRevision: nil,
-            sources: sources, confirmations: confirmations
+            sources: sources, confirmations: confirmations, method: scalingResult?.method
         )
     }
 
