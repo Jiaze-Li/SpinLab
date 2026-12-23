@@ -47,9 +47,13 @@ await SL.press(main, "Edit");
 await SL.typeInto(main, "device", f => /"(device|D1)"/i.test(f), NEW_VALUE);
 await cua.sleep(500);
 await SL.press(main, "Save");
-const alert = await viewShowing("Saved with a Warning");
-out.checks.warningSaysSaved = (await SL.tree(alert, MAX)).includes("The Sample is saved, but this change could not be added to its history");
+const alertWin = await SL.waitFor("a dialog after Save", async () => (await SL.windows(PID)).find(w => w.window_id !== win.window_id));
+const alert = await cua.getApp({ pid: PID, windowId: alertWin.window_id });
 out.shots.push(await SL.shot(alert, SHOTS_DIR, "02_saved_with_warning"));
+const said = await SL.tree(alert, MAX);
+for (const text of ["Saved with a Warning", "The Sample is saved, but this change could not be added to its history"])
+  if (!said.includes(text)) throw new Error(`the dialog after Save does not say "${text}": ${said.slice(0, 1500)}`);
+out.checks.warningSaysSaved = true;
 await SL.press(alert, "OK");
 await SL.waitFor("saved value", async () => (await SL.button(main, "Edit")) && (await SL.tree(main, MAX)).includes(NEW_VALUE));
 out.checks.editKept = true;

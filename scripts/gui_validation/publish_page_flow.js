@@ -9,7 +9,7 @@
 const PID = __PID__;
 const SHOTS_DIR = "__SHOTS_DIR__";
 
-const LAST_ERROR = "Remote was unreachable on the last try."; // the fixture's record of the failed topic
+const LAST_ERROR = "No publish authorization is confirmed."; // what the app's own try at launch left on the unsent topic
 
 const out = { checks: {}, shots: [] };
 const win = await SL.mainWindow(PID);
