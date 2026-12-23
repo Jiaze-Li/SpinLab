@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T03:14:16.479Z",
+  "task": {
+    "id": "fix/page-check-folded-figures",
+    "branch": "fix/page-check-folded-figures",
+    "title": "fix/page-check-folded-figures",
+    "task": "Development branch: fix/page-check-folded-figures",
+    "started": "2026-12-23T11:13:50+08:00",
+    "status": "In progress",
+    "current": "Load folded figures before judging whether a research page is readable (#789)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9eba87910f19ced24612749bde84a2b563a5acfe",
+        "branch": "fix/page-check-folded-figures",
+        "timestamp": "2026-12-23T11:13:50+08:00",
+        "message": "Load folded figures before judging whether a research page is readable (#789)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
