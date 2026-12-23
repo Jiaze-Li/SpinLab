@@ -106,7 +106,7 @@ temporary workflow: push to a branch named `cloud-test/<task>` with the test sel
 `.cloud-test-filter` (empty: build only; `ALL`: every test; otherwise a `swift test --filter` value),
 or dispatch it with the `filter` input. A `cloud-test/<task>` branch runs on Jack's Mac, the
 self-hosted runner labelled `spinlab-mac`: its checkout keeps `.build` between runs, so builds are
-incremental, and its tests run under `scripts/test_machine_guard.py` like a local full run (one at a
+incremental, and its build and tests run under `scripts/test_machine_guard.py` like a local full run (one at a
 time per Mac, waiting for Game Mode). When the Mac is off, push to `cloud-test-github/<task>` (or
 dispatch with `runner: github`) to use a GitHub macOS runner, which reuses main's build cache on a new
 branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes; its
@@ -114,6 +114,10 @@ queue is GitHub's (5 to 15 minutes, or cancelled after 15 minutes without a runn
 tests and tests that need local fonts fail there. The workflow runs only in this repository and has no
 pull request trigger, so a fork cannot start it. It is a development aid, not a check: it never
 replaces the local full run, and its result is not merge evidence.
+
+A push of Swift changes to a `claude/**` branch starts its build alone, without tests, on Jack's Mac
+(`.github/workflows/cloud-compile.yml`), so a compile error shows on the commit while the pull
+request is still a Draft. It waits while the Mac is off and never moves to a GitHub runner by itself.
 
 ### Shared machine lock
 
