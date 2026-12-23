@@ -90,8 +90,8 @@ enum ThreeOmegaStandardFigureRun {
         _ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService, extractions: Bool
     ) -> (dataset: Figures.DatasetRead?, item: C.InputItem) {
         var item = C.InputItem(datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID, status: "excluded", reasons: [])
-        guard let registration = WorkbenchV2InputRegistry.registration(for: entry), registration.workflowID.lowercased() == "3w" else {
-            item.reasons = ["not confirmed as a 3ω measurement"]
+        guard entry.datasetFormat == MeasurementTableCodec.format else {
+            item.reasons = [ThreeOmegaReadOnlyAnalysis.notATable]
             return (nil, item)
         }
         let confirmed = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
@@ -112,6 +112,10 @@ enum ThreeOmegaStandardFigureRun {
             resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
             if resolved.isSampleTrashed {
                 item.reasons = ["its Sample is in the Trash"]
+                return (nil, item)
+            }
+            if let reason = try ThreeOmegaStandardReader.notAFieldSweep(resolved) {
+                item.reasons = [reason]
                 return (nil, item)
             }
             declared = try ThreeOmegaStandardReader.availableHarmonics(resolved)
@@ -143,7 +147,7 @@ enum ThreeOmegaStandardFigureRun {
         }
         for n in Figures.standardHarmonics where read.outcomes[n] == nil {
             if !declared.contains(n) {
-                read.outcomes[n] = .missingHarmonic("the Dataset has no \(ThreeOmegaStandardReader.signalName(n)) signal (it has: \(declared.map { "\($0)ω" }.joined(separator: ", ")))")
+                read.outcomes[n] = .missingHarmonic("the Dataset has no \(SignalComponent.signalName(harmonic: n)) signal (it has: \(declared.map { "\($0)ω" }.joined(separator: ", ")))")
             } else if n == 1 {
                 // The 1ω loop is read together with a higher harmonic of the same Dataset.
                 read.outcomes[1] = firstFailure.map(prefixed) ?? .missingHarmonic(
@@ -152,7 +156,7 @@ enum ThreeOmegaStandardFigureRun {
             }
         }
         if declared.filter({ $0 >= 2 }).isEmpty {
-            reasons.append("no confirmed 2ω (Y) or higher (X) voltage; there is no approved method for 1ω alone")
+            reasons.append(ThreeOmegaStandardReader.noHarmonicReason(resolved))
         }
         item.reasons = reasons
         item.status = analyzed ? "analyzed" : (declared.contains { $0 >= 2 } ? "failed" : "excluded")
@@ -186,7 +190,7 @@ enum ThreeOmegaStandardFigureRun {
             }
         }
         if let lookup = error as? SemanticColumnLookupError {
-            let why = IngestThreeOmegaSelectionsUseCase.describe(lookup)
+            let why = lookup.reason
             if case .ambiguousColumn = lookup { return .ambiguous(why) }
             return .readFailure(why)
         }

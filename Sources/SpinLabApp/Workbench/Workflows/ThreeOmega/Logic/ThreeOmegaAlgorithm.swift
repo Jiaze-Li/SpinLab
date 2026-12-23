@@ -12,7 +12,7 @@ enum ThreeOmegaAlgorithm {
     static func method(sweeps: [ThreeOmegaFieldSweepResult], extraction: ThreeOmegaV3Method) -> SampleResultMethod {
         let isCurrent = !sweeps.isEmpty && sweeps.allSatisfy { $0.algorithmVersion == version }
         let signal = isCurrent ? ThreeOmegaFieldSweepResult.signalHarmonic(sweeps).map {
-            "\($0)ω \(ThreeOmegaStandardReader.component(ofHarmonic: $0).rawValue.uppercased())"
+            "\($0)ω \(SignalComponent.carrying(harmonic: $0).rawValue.uppercased())"
         } : nil
         return SampleResultMethod(extraction: extraction == .highField ? "HFE" : "WA", signal: signal, algorithm: isCurrent ? version : nil)
     }

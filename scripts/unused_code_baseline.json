@@ -392,8 +392,6 @@
   "property isEmpty @ s:10SpinLabApp29WorkbenchSelectedHitsSnapshotV7isEmptySbvp": 1,
   "property isLibrarySettingsExpanded @ s:10SpinLabApp18LibraryPrimaryViewV02isD16SettingsExpandedSbvp": 1,
   "property isRegistryWorkspaceExpanded @ s:10SpinLabApp18LibraryPrimaryViewV27isRegistryWorkspaceExpandedSbvp": 1,
-  "property isSemanticallyMapped @ s:10SpinLabApp19ResolvedMeasurementV20isSemanticallyMappedSbvp": 1,
-  "property isSemanticallyMapped @ s:10SpinLabApp23DecodedMeasurementTableO20isSemanticallyMappedSbvp": 1,
   "property isSourceUnavailable @ s:10SpinLabApp19V2TargetApplyResultV19isSourceUnavailableSbvp": 1,
   "property label @ s:10SpinLabApp17SeriesControlItemV5labelSSvp": 1,
   "property label @ s:13SpinLabDomain19RecomputeDiffStatusO5labelSSvp": 1,

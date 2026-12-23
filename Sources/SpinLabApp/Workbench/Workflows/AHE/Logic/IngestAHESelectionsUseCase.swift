@@ -15,6 +15,12 @@ struct AHEResolvedInput: Equatable, Sendable {
 
 struct IngestAHESelectionsUseCase {
 
+    /// The columns AHE needs of a standard Dataset, by meaning.
+    static let fieldQuery = SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis)
+    static func hallQuery(channel: String?) -> SemanticColumnQuery {
+        SemanticColumnQuery(quantity: .rxy, role: .transverse, harmonic: .dc, channelID: channel)
+    }
+
     /// Reads one standard Dataset for AHE (the Library-side seam). Throws when the Dataset cannot be used.
     typealias StandardInputResolver = @Sendable (_ ref: WorkbenchInputRef) throws -> ResolvedMeasurement
 
@@ -144,7 +150,7 @@ struct IngestAHESelectionsUseCase {
                 effectiveConditions = resolved.conditions
                 do {
                     let fieldCol = try resolved.requireUniqueColumn(
-                        SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis)
+                        Self.fieldQuery
                     )
                     guard fieldCol.canonicalUnit == .magneticField(.tesla) else {
                         warnings.append(
@@ -153,7 +159,7 @@ struct IngestAHESelectionsUseCase {
                         continue
                     }
                     let rxyCol = try resolved.requireUniqueColumn(
-                        SemanticColumnQuery(quantity: .rxy, role: .transverse, harmonic: .dc, channelID: selection.channel.rawValue)
+                        Self.hallQuery(channel: selection.channel.rawValue)
                     )
                     guard rxyCol.canonicalUnit == .resistance(.ohm) else {
                         warnings.append(
@@ -166,7 +172,7 @@ struct IngestAHESelectionsUseCase {
                     ys = paired.y
                 } catch let error as SemanticColumnLookupError {
                     warnings.append(
-                        "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: \(Self.describe(error)) (\(selection.displayFileName))."
+                        "Skipped [\(selection.sampleKey) \(selection.channel.rawValue)]: \(error.reason) (\(selection.displayFileName))."
                     )
                     continue
                 } catch {
@@ -260,23 +266,6 @@ struct IngestAHESelectionsUseCase {
             ys.append(y[i])
         }
         return (xs, ys)
-    }
-
-    private static func describe(_ error: SemanticColumnLookupError) -> String {
-        switch error {
-        case .unmappedDataset:
-            return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
-        case let .missingColumn(query):
-            return "the data has no '\(query.quantity.rawValue)' column for this analysis"
-        case let .ambiguousColumn(query, count):
-            return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
-        case let .channelNotConfirmed(channel):
-            return "channel \(channel) is not confirmed for this Sample"
-        case let .missingAmplitudeBasis(quantity):
-            return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
-        case let .unconfirmedHarmonic(quantity):
-            return "the harmonic of '\(quantity.rawValue)' is not confirmed"
-        }
     }
 
     /// Adapts an AHE selection into the shape `WorkbenchSeriesMetadataBuilder` expects.

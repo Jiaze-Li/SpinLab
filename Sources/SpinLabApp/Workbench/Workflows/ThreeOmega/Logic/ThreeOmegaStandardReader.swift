@@ -7,6 +7,7 @@ import SpinLabDomain
 // CSV Dataset and an LVM Dataset of the same measurement give the same numbers. A Dataset that cannot
 // be read safely throws a reason; it never gives a number that looks right and is not. A scientific doubt
 // about data that can be read (loops) is not a refusal: it is reported and the user decides (K9).
+// The confirmed workflow name is not looked at: the columns decide what can be read (#644).
 
 /// What a 3ω result was computed from: the Dataset it read and the doubts the user confirms before α/β is derived.
 struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
@@ -23,7 +24,6 @@ struct ThreeOmegaStandardInput: Codable, Hashable, Sendable {
 }
 
 enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
-    case notThreeOmega
     case harmonicNotAvailable(requested: Int, available: [Int])
     case harmonicNeedsHigherOrder
     case sameHarmonicTwice(Int)
@@ -34,10 +34,9 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .notThreeOmega: return "this file is not confirmed as a 3ω measurement"
         case let .harmonicNotAvailable(requested, available):
             let have = available.isEmpty ? "none" : available.map { "\($0)ω" }.joined(separator: ", ")
-            return "the data has no \(ThreeOmegaStandardReader.signalName(requested)) signal (it has: \(have))"
+            return "the data has no \(SignalComponent.signalName(harmonic: requested)) signal (it has: \(have))"
         case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω takes part whenever the data records it)"
         case let .sameHarmonicTwice(n): return "two lock-ins record \(n)ω; none is picked"
         case .missingTemperature: return "the data has no temperature and the file carries none"
@@ -56,27 +55,22 @@ struct ThreeOmegaStandardReader {
         let warnings: [String]
     }
 
-    /// The lock-in component that carries the signal of a harmonic: Y for 2ω, X for every other one
-    /// (THREE_OMEGA_PHYSICS.md §1). The one place that decides it; the other component is a phase diagnostic only.
-    static func component(ofHarmonic n: Int) -> SignalComponent { n == 2 ? .y : .x }
+    static let fieldQuery = SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis)
+    static let voltageQuery = SemanticColumnQuery(quantity: .voltage, role: .transverse)
 
-    /// `3ω`; for 2ω also the component, because a Dataset may hold its X without its Y.
-    static func signalName(_ n: Int) -> String { n == 2 ? "2ω Y" : "\(n)ω" }
-
-    /// The harmonics whose transverse signal (`component(ofHarmonic:)`) is in this Dataset, ascending. A table whose
+    /// The harmonics whose transverse signal (`SignalComponent.carrying(harmonic:)`) is in this Dataset, ascending. A table whose
     /// columns cannot be looked up throws: that is a read failure, not a Dataset without harmonics.
     static func availableHarmonics(_ resolved: ResolvedMeasurement) throws -> [Int] {
         let columns = try [SignalComponent.x, .y].flatMap { component in
             try resolved.matchingColumns(SemanticColumnQuery(quantity: .voltage, role: .transverse, component: component))
         }
         return Set(columns.compactMap { column -> Int? in
-            guard case let .order(n) = column.semantics.harmonic, column.semantics.component == component(ofHarmonic: n) else { return nil }
+            guard case let .order(n) = column.semantics.harmonic, column.semantics.component == .carrying(harmonic: n) else { return nil }
             return n
         }).sorted()
     }
 
     func read(_ resolved: ResolvedMeasurement, harmonic n: Int) throws -> Reading {
-        guard resolved.workflowID?.lowercased() == "3w" else { throw ThreeOmegaStandardReadError.notThreeOmega }
         guard n >= 2 else { throw ThreeOmegaStandardReadError.harmonicNeedsHigherOrder }
         var warnings: [String] = []
 
@@ -84,7 +78,7 @@ struct ThreeOmegaStandardReader {
         guard available.contains(n) else {
             throw ThreeOmegaStandardReadError.harmonicNotAvailable(requested: n, available: available)
         }
-        let field = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis))
+        let field = try resolved.requireUniqueColumn(Self.fieldQuery)
         guard field.canonicalUnit == .magneticField(.tesla) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the field") }
         // A file that recorded only the analysed harmonic (one lock-in) has no 1ω: every 1ω result is then
         // missing, never estimated, and the nω curve is still read.
@@ -149,7 +143,7 @@ struct ThreeOmegaStandardReader {
     // MARK: Columns
 
     private func voltage(_ resolved: ResolvedMeasurement, harmonic n: Int) throws -> ResolvedSemanticColumn {
-        let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: Self.component(ofHarmonic: n))
+        let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: .carrying(harmonic: n))
         let matches = try resolved.matchingColumns(query)
         guard let first = matches.first else {
             throw ThreeOmegaStandardReadError.harmonicNotAvailable(requested: n, available: (try? Self.availableHarmonics(resolved)) ?? [])
@@ -160,7 +154,7 @@ struct ThreeOmegaStandardReader {
     }
 
     /// Setpoint temperature of the (constant) Dataset, else any temperature column, else the confirmed condition.
-    private static func temperature(_ resolved: ResolvedMeasurement) throws -> Double {
+    static func temperature(_ resolved: ResolvedMeasurement) throws -> Double {
         for origin in [SignalValueOrigin.setpoint, nil] {
             let query = SemanticColumnQuery(quantity: .temperature, valueOrigin: origin)
             if let column = try resolved.matchingColumns(query).first, column.canonicalUnit == .temperature(.kelvin) {
@@ -177,7 +171,7 @@ struct ThreeOmegaStandardReader {
     // MARK: Current
 
     /// I_rms from the Dataset's excitation-current column, which every 3ω source format provides.
-    private static func excitationRmsAmpere(_ resolved: ResolvedMeasurement) throws -> Double {
+    static func excitationRmsAmpere(_ resolved: ResolvedMeasurement) throws -> Double {
         guard let column = try resolved.matchingColumns(SemanticColumnQuery(quantity: .current, role: .excitation)).first else {
             throw ThreeOmegaStandardReadError.missingCurrent
         }
@@ -206,7 +200,7 @@ struct ThreeOmegaStandardReader {
 
     /// A noticeable swing in the component that does not carry the signal. A partly recorded column still informs it.
     private static func phaseDiagnostic(_ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int], signal: [Double]) -> String? {
-        let signalIsY = component(ofHarmonic: n) == .y
+        let signalIsY = SignalComponent.carrying(harmonic: n) == .y
         let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: signalIsY ? .x : .y)
         guard let matches = try? resolved.matchingColumns(query), matches.count == 1,
               let column = matches.first, column.canonicalUnit == .voltage(.volt) else { return nil }
