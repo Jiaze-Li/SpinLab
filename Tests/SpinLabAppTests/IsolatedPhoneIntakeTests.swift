@@ -231,24 +231,19 @@ struct IsolatedPhoneIntakeTests {
     @Test("KeychainPhoneAccessTokenStore refuses credential reads in isolated mode")
     func keychainStoreRefusesIsolatedReads() {
         var securityToolCalls = 0
-        var directCalls = 0
         let isolatedStore = KeychainPhoneAccessTokenStore(
             readViaSecurityTool: { _ in securityToolCalls += 1; return "secret" },
-            readDirectly: { _ in directCalls += 1; return "secret" },
             isIsolated: { true }
         )
         #expect(isolatedStore.token() == nil)
         #expect(securityToolCalls == 0)
-        #expect(directCalls == 0)
 
         let ordinaryStore = KeychainPhoneAccessTokenStore(
             readViaSecurityTool: { _ in securityToolCalls += 1; return "val" },
-            readDirectly: { _ in directCalls += 1; return "val" },
             isIsolated: { false }
         )
         #expect(ordinaryStore.token() == PhoneAccessToken(clientId: "val", clientSecret: "val"))
         #expect(securityToolCalls == 2)
-        #expect(directCalls == 0)
     }
 
     private final class SpyNetworkURLProtocol: URLProtocol {

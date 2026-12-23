@@ -60,7 +60,7 @@ follow the next Synced time.
 | `Resources/WebLibraryTemplate/app-notes-report.js` | `SpinLab` | Edits a Sample's note and submits it as a `noteSet` operation. |
 | `functions/api/ops.js` and `functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab-Web-Library` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). |
 | `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `LibraryRegistryParser.numericDisplay`, and produces `CreateNativeSampleDraft`s. |
-| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
+| `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`, read only through the `security` tool: a direct Keychain read asks for the login password after every rebuild), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
 
 ## 3. New Sample Fields
 

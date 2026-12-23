@@ -1,5 +1,4 @@
 import Foundation
-import Security
 import SpinLabCore
 
 /// Cloudflare Access service token the desktop uses to collect phone submissions.
@@ -15,10 +14,10 @@ protocol PhoneAccessTokenProviding {
 
 /// Reads the token from the macOS Keychain (two generic passwords under one service name).
 ///
-/// The read goes through Apple's own `security` tool first. A rebuilt SpinLab has a new code hash, and the
-/// Keychain re-asks for the login password for any app it does not recognise by hash; the tool is already on
-/// the item's access list and always allowed, so rebuilds never prompt. Only if the tool route yields nothing
-/// does it fall back to a direct Keychain read (which may prompt, as before).
+/// The only read is through Apple's own `security` tool, which is on the item's access list and always allowed.
+/// SpinLab never reads the item itself: the Keychain recognises a locally signed app by the hash of one build, so
+/// after every rebuild a direct read opens the login-password dialog. When the tool gives no answer (missing
+/// item, or a very busy Mac) there is no token for this attempt; the callers say so or try again later.
 struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
     static let service = "SpinLab.WebLibraryAccess"
     static let clientIdAccount = "client-id"
@@ -26,22 +25,16 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
     /// A stuck tool must never freeze the app.
     static let toolTimeoutSeconds: Double = 5
 
-    /// Both readers take an account name and return its trimmed value, or nil.
+    /// Takes an account name and returns its trimmed value, or nil.
     var readViaSecurityTool: (String) -> String? = KeychainPhoneAccessTokenStore.readWithSecurityTool
-    var readDirectly: (String) -> String? = KeychainPhoneAccessTokenStore.readWithKeychainAPI
     var isIsolated: () -> Bool = { IsolatedLaunch.active != nil }
 
     func token() -> PhoneAccessToken? {
         guard !isIsolated() else { return nil }
-        guard let id = read(account: Self.clientIdAccount),
-              let secret = read(account: Self.clientSecretAccount),
+        guard let id = readViaSecurityTool(Self.clientIdAccount),
+              let secret = readViaSecurityTool(Self.clientSecretAccount),
               !id.isEmpty, !secret.isEmpty else { return nil }
         return PhoneAccessToken(clientId: id, clientSecret: secret)
-    }
-
-    private func read(account: String) -> String? {
-        if let value = readViaSecurityTool(account), !value.isEmpty { return value }
-        return readDirectly(account)
     }
 
     /// Only the service and account names are on the command line; the value comes back on stdout and is never logged.
@@ -63,21 +56,6 @@ struct KeychainPhoneAccessTokenStore: PhoneAccessTokenProviding {
         }
         guard process.terminationStatus == 0 else { return nil }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    static func readWithKeychainAPI(account: String) -> String? {
-        guard IsolatedLaunch.active == nil else { return nil }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

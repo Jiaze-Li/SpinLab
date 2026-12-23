@@ -429,7 +429,7 @@ extension SpinLabAppState {
         guard let token = resolvedTokenProvider.token() else {
             if manual {
                 libraryFeatureStore.libraryDrawerMessage =
-                    "Phone samples: the pickup token is not set up in the Keychain, so nothing was collected."
+                    "Phone samples: the pickup token is not set up in the Keychain or could not be read, so nothing was collected. Try again."
             }
             return
         }
