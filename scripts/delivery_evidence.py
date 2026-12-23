@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
 """Delivery-evidence gaps of merged PRs, read from GitHub records only (read-only).
 
-AGENTS.md › Default delivery: a PR is merged only through the deliver controller's
-merge gate. That gate leaves three records on the PR, all for the merged HEAD:
+AGENTS.md › Default delivery: the merge gate leaves three records on the PR:
 
-- ``ready``: a Draft → Ready event (deliver opens every PR as a Draft);
+- ``ready``: a Draft → Ready event;
 - ``bot``: a trusted pr-bot result ``READY`` for the merged HEAD;
 - ``map``: an ``agent-delivery:acceptance-map head=<merged HEAD>`` comment.
 
-It also notes when the pr-bot result saw no verification evidence for that HEAD
-(``evidence``). A merge that skipped the gate (issue #636: a session that merged
-on its own after a bot result) shows up here as missing records. This cannot
-judge whether the acceptance was really met: a READY result and a map whose
-claims are wrong look complete. The checkup reads the listed PRs against their
-goal.
-
-The checkup issue (scripts/architecture_checkup.py) lists the gaps of its batch;
-it is a report for the checkup, never a merge gate. The same comments supply
-Deliver's public task snapshots. Never count worker tokens a second time.
+The map records acceptance. The bot reviews a different, earlier step and may
+have run before slow checks. These records do not prove the claims in the map.
+The periodic checkup verifies them and uses the same timelines for rework leads.
 
 Usage: python3 scripts/delivery_evidence.py PR [PR ...]      (needs `gh`)
        python3 scripts/delivery_evidence.py --records FILE   (offline replay)
@@ -37,15 +29,10 @@ BOT_MARKER = "<!-- agent-delivery:v1 -->"
 MAP_RE = re.compile(r"<!--\s*agent-delivery:acceptance-map\s+head=([0-9a-f]{7,40})\s*-->")
 JSON_BLOCK_RE = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 
-USAGE_RE = re.compile(r"^<!-- agent-delivery:usage:v1 (.+) -->\s*$", re.M)
-RECHECKS = {"failed": "失败后重跑", "unstable": "验证时输入变化", "same_snapshot": "相同快照",
-            "new_head": "新 HEAD", "changed_inputs": "输入变化"}
-
 GAP_TEXT = {
     "ready": "没有 Draft → Ready 事件",
     "bot": "合并的 HEAD 没有 pr-bot READY",
     "map": "合并的 HEAD 没有验收映射",
-    "evidence": "pr-bot 没看到本 HEAD 的验证证据",
 }
 
 
@@ -92,8 +79,6 @@ def gaps(head: str, comments: list[dict], timeline: list[dict]) -> list[str]:
             for m in MAP_RE.finditer(c.get("body") or "")]
     if not any(head.startswith(m) for m in maps):
         found.append("map")
-    if latest and (latest.get("evidence") or {}).get("status") != "used":
-        found.append("evidence")
     return found
 
 
@@ -108,75 +93,6 @@ def describe(record: dict) -> str:
     return "；".join(parts)
 
 
-def metric(value):
-    """Allow only public non-negative counts and durations through to issue text."""
-    return value if type(value) in (int, float) and 0 <= value < 2**53 else None
-
-
-def usage_snapshot(comments: list[dict]) -> dict | None:
-    """The last controller snapshot is cumulative, even after retries or interrupted rounds."""
-    for comment in reversed(comments):
-        if comment.get("author_association") not in ("OWNER", "MEMBER", "COLLABORATOR"):
-            continue
-        match = USAGE_RE.search(comment.get("body") or "")
-        if not match:
-            continue
-        try:
-            data = json.loads(match[1])
-            task = data["task"]
-            if (data["version"] != 1 or not isinstance(task, dict)
-                    or type(task.get("rounds")) is not int or task["rounds"] < 1):
-                return None
-            reasons = task.get("rechecks", {}).get("reasons", {})
-            retries = {key: metric(reasons.get(key)) for key in RECHECKS}
-            return {"id": metric(comment.get("id")), "elapsed_ms": metric(task.get("elapsed_ms")),
-                    "weighted_tokens": metric(task.get("weighted_tokens")) if task.get("missing_rounds") == 0 else None,
-                    "stale": metric(task.get("stale")), "retries": retries}
-        except (KeyError, TypeError, ValueError, AttributeError):
-            return None
-    return None
-
-
-def usage_section(records: list[dict] | None) -> str:
-    """Compare like-for-like task totals. Unknown measurements never participate in maxima."""
-    lines = ["", "## Deliver 用量", ""]
-    if records is None:
-        lines.append("覆盖、缺失、耗时、token 和异常均未知（记录读取不完整）。")
-    else:
-        known = [r for r in records if r["usage"] is not None]
-        lines.append(f"任务汇总覆盖 {len(known)}/{len(records)} 个 PR，缺失 {len(records) - len(known)} 个。"
-                     "缺失或无法比较的值记为未知。")
-
-        def link(r):
-            number, cid = r["number"], r["usage"]["id"]
-            anchor = f"#issuecomment-{cid}" if cid else ""
-            return f"[#{number}](https://github.com/Jiaze-Li/SpinLab/pull/{number}{anchor})"
-
-        for key, label in (("elapsed_ms", "耗时最长（ms）"), ("weighted_tokens", "加权 token 最多")):
-            measured = [r for r in known if r["usage"][key] is not None]
-            maximum = "未知"
-            if measured:
-                top = max(measured, key=lambda r: r["usage"][key])
-                maximum = f"{link(top)} {top['usage'][key]:,}"
-            lines.append(f"- {label}：{maximum}（已知 {len(measured)}/{len(records)}）")
-        for r in known:
-            usage = r["usage"]
-            repeats = [f"{label} ×{usage['retries'][key]}" for key, label in RECHECKS.items()
-                       if usage["retries"][key]]
-            if usage["stale"]:
-                repeats.append(f"旧评审失效 ×{usage['stale']}")
-            if repeats:
-                lines.append(f"- {link(r)} " + "，".join(repeats))
-        for r in records:
-            if r["full_review_run"]:
-                url = f"https://github.com/Jiaze-Li/pr-bot/actions/runs/{r['full_review_run']}"
-                lines.append(f"- [#{r['number']} 全量评审]({url}) 另有旧 HEAD 验收记录，"
-                             "是否意外重审及原因未知。")
-        lines.append("按记录链接核对重复失败和意外全量重审，报告根因与证据，无法确定时写未知。")
-    lines.append("复核上批改进是否生效，附前后数据或标明未知。")
-    return "\n".join(lines) + "\n"
-
-
 def record_for(number: int, pull: dict, comments: list[dict], timeline: list[dict]) -> dict:
     head = (pull.get("head") or {}).get("sha") or pull.get("head_sha") or ""
     if not head:
@@ -188,7 +104,7 @@ def record_for(number: int, pull: dict, comments: list[dict], timeline: list[dic
     run = str(latest.get("run_id", ""))
     full = old_heads and (latest.get("review") or {}).get("kind") == "full" and run.isdecimal()
     return {"number": number, "head": head, "gaps": gaps(head, comments, timeline),
-            "map_heads": old_heads, "usage": usage_snapshot(comments), "full_review_run": run if full else None}
+            "map_heads": old_heads, "timeline": timeline, "full_review_run": run if full else None}
 
 
 def _gh_json(*args: str):
@@ -258,13 +174,17 @@ def section(records: list[dict] | None, error: str | None = None) -> str:
         count = str(len(missing))
         body = ("\n".join(f"- [ ] #{r['number']}（HEAD `{r['head'][:7]}`）：{describe(r)}" for r in missing)
                 or "没有。")
+        for record in records:
+            if run := record["full_review_run"]:
+                url = f"https://github.com/Jiaze-Li/pr-bot/actions/runs/{run}"
+                body += f"\n- [#{record['number']} 全量评审]({url}) 另有旧 HEAD 验收记录，是否意外重审及原因未知。"
     return f"""
 ## 交付证据缺口（{count} 个 PR）
 
-本批合并的 PR 中，合并时的 HEAD 缺少 deliver 合并门槛留下的记录（`scripts/delivery_evidence.py`，只读 GitHub 记录）。逐个归类：豁免 / 缺证 / 确实未做 / 未知（附记录链接），确实未做的开 issue 接手；归类结果写进报告：
+本批 PR 缺少的合并记录（`scripts/delivery_evidence.py`，只读 GitHub 记录）。逐个归类：豁免 / 缺证 / 确实未做 / 未知（附记录链接），确实未做的开 issue 接手；归类结果写进报告：
 
 {body}
-{usage_section(records)}"""
+"""
 
 
 def main(argv: list[str]) -> int:
