@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T07:29:22.911Z",
+  "updatedAt": "2026-12-23T07:45:52.156Z",
   "task": {
     "id": "claude/confident-mendel-n7tp70",
     "branch": "claude/confident-mendel-n7tp70",
     "title": "claude/confident-mendel-n7tp70",
     "task": "Development branch: claude/confident-mendel-n7tp70",
     "started": "2026-12-23T07:24:23Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Accept a missing review only when no result can be read",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 802,
-      "state": "open",
+      "state": "closed",
       "title": "Run the full suites once, after the review, and keep the order in one place",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/802",
-      "merged": false,
-      "updatedAt": "2026-12-23T07:28:46Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T07:45:38Z",
+      "closedAt": "2026-12-23T07:45:38Z",
+      "updatedAt": "2026-12-23T07:45:38Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T07:45:38Z",
+    "outcome": "Merged"
   }
 }
