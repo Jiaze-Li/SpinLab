@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:09:48.185Z",
+  "updatedAt": "2026-12-23T13:12:49.431Z",
   "task": {
     "id": "claude/3w-result-provenance-8c14fd-tvisrh",
     "branch": "claude/3w-result-provenance-8c14fd-tvisrh",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/3w-result-provenance-8c14fd-tvisrh",
     "started": "2026-12-23T12:29:11Z",
     "status": "In progress",
-    "current": "Say why a 1ω point is missing from the R_AHE–T plot",
+    "current": "Import Foundation in the R_AHE note tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T13:12:34Z",
+        "text": "Say why a 1ω point is missing from the R_AHE–T plot"
+      }
+    ],
     "commits": [
       {
         "sha": "679bd90216500ee9485ec5e13c8b8b6a3b1b0ff5",
         "branch": "claude/3w-result-provenance-8c14fd-tvisrh",
         "timestamp": "2026-12-23T12:29:11Z",
         "message": "Say why a 1ω point is missing from the R_AHE–T plot"
+      },
+      {
+        "sha": "eaba8cf1d86f337d76985ecb05e5b60313fb6bb0",
+        "branch": "claude/3w-result-provenance-8c14fd-tvisrh",
+        "timestamp": "2026-12-23T13:12:34Z",
+        "message": "Import Foundation in the R_AHE note tests"
       }
     ],
     "pr": {
