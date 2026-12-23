@@ -143,7 +143,7 @@ enum ThreeOmegaStandardFigureRun {
         }
         for n in Figures.standardHarmonics where read.outcomes[n] == nil {
             if !declared.contains(n) {
-                read.outcomes[n] = .missingHarmonic("the Dataset has no \(n)ω signal (it has: \(declared.map { "\($0)ω" }.joined(separator: ", ")))")
+                read.outcomes[n] = .missingHarmonic("the Dataset has no \(ThreeOmegaStandardReader.signalName(n)) signal (it has: \(declared.map { "\($0)ω" }.joined(separator: ", ")))")
             } else if n == 1 {
                 // The 1ω loop is read together with a higher harmonic of the same Dataset.
                 read.outcomes[1] = firstFailure.map(prefixed) ?? .missingHarmonic(
@@ -152,7 +152,7 @@ enum ThreeOmegaStandardFigureRun {
             }
         }
         if declared.filter({ $0 >= 2 }).isEmpty {
-            reasons.append("no confirmed 2ω or higher in-phase voltage; there is no approved method for 1ω alone")
+            reasons.append("no confirmed 2ω (Y) or higher (X) voltage; there is no approved method for 1ω alone")
         }
         item.reasons = reasons
         item.status = analyzed ? "analyzed" : (declared.contains { $0 >= 2 } ? "failed" : "excluded")

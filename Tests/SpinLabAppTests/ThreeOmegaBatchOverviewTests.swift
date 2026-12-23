@@ -45,9 +45,9 @@ struct ThreeOmegaBatchOverviewTests {
                     case "sr830_9_harmonic": return "2"
                     case "sr830_10_harmonic": return "3"
                     case "sr830_8_x_v": return R.g(s.v1[row])
-                    case "sr830_9_x_v": return R.g(s.v3[row] * v2Scale * tFactor)
+                    case "sr830_9_y_v": return R.g(s.v3[row] * v2Scale * tFactor)
                     case "sr830_10_x_v": return R.g(s.v3[row] * v3Scale * tFactor)
-                    case "sr830_9_y_v", "sr830_10_y_v": return "0"
+                    case "sr830_9_x_v", "sr830_10_y_v": return "0"
                     case "range_wait_s": return "0.5"
                     default: return "1.5"
                     }
@@ -511,10 +511,10 @@ struct ThreeOmegaBatchOverviewTests {
         }
         if let v2 {
             cols.append(SemanticDatasetColumn(
-                stableSourceKey: "sr830_9_x_v", sourceColumnIndex: cols.count, rawLabel: "sr830_9_x_v", instrumentChannelLabel: "sr830_9",
+                stableSourceKey: "sr830_9_y_v", sourceColumnIndex: cols.count, rawLabel: "sr830_9_y_v", instrumentChannelLabel: "sr830_9",
                 values: v2,
                 valueUnit: .voltage(.volt), sourceUnit: .voltage(.volt),
-                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(2), component: .x, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(2), component: .y, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
             ))
         }
         if let v3 {

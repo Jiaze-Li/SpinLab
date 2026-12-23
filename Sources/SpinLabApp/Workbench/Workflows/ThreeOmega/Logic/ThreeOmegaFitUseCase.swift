@@ -35,7 +35,7 @@ struct ThreeOmegaFitUseCase {
         var device: String
         /// Tesla.
         var field: [Double]
-        /// Volt: 1ω in-phase voltage and the in-phase voltage of the analysed harmonic. A sweep that recorded no
+        /// Volt: 1ω in-phase voltage and the signal of the analysed harmonic (Y for 2ω, else X). A sweep that recorded no
         /// 1ω carries NaN here (and in `rHall`): its 1ω results are then missing, never estimated.
         var v1: [Double]
         var vN: [Double]

@@ -55,6 +55,9 @@ struct P5bThreeOmegaStandardReadTests {
         return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
+    /// The column that carries a lock-in's loop: Y when it records 2ω, else X. The other one stays flat.
+    static func signalColumn(_ instrument: String, harmonic: String) -> String { "sr830_\(instrument)_\(harmonic == "2" ? "y" : "x")_v" }
+
     /// `instruments` keeps only those SR830 lock-ins' columns (a file that recorded one lock-in has no others).
     static func csv(
         _ fields: [Double], harmonics: [String] = ["1", "2", "3"], temperature: String = "10", instruments: Set<String> = ["8", "9", "10"]
@@ -85,8 +88,8 @@ struct P5bThreeOmegaStandardReadTests {
                 case "sr830_9_harmonic": return harmonics[1]
                 case "sr830_10_harmonic": return harmonics[2]
                 case "sr830_8_x_v": return g(s.v1[row])
-                case "sr830_9_x_v": return g(s.v1[row] * 0.1)
-                case "sr830_10_x_v": return g(s.v3[row])
+                case signalColumn("9", harmonic: harmonics[1]): return g(s.v1[row] * 0.1)
+                case signalColumn("10", harmonic: harmonics[2]): return g(s.v3[row])
                 default: return "1.5"
                 }
             }
@@ -190,6 +193,39 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(throws: ThreeOmegaStandardReadError.harmonicNeedsHigherOrder) { try ThreeOmegaStandardReader().read(resolved, harmonic: 1) }
         let (second, reading) = try Self.v2Result(resolved, harmonic: 2)
         #expect(reading.input.harmonic == 2 && second.rahe1omega != nil)
+    }
+
+    @Test("2ω is read from Y and 3ω from X; the other component never replaces the signal, and is only a phase note")
+    func signalComponent() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let fields = Self.fieldsOe()
+        let s = Self.signals(fields)
+        /// The shared file with the values of the named columns replaced.
+        func file(_ values: [String: [Double]], without dropped: String? = nil) -> Data {
+            let rows = String(decoding: Self.csv(fields), as: UTF8.self).components(separatedBy: "\r\n").filter { !$0.isEmpty }.map { $0.components(separatedBy: ",") }
+            let out = rows.enumerated().map { index, row in
+                zip(rows[0], row).filter { $0.0 != dropped }
+                    .map { name, cell in index == 0 ? cell : values[name].map { Self.g($0[index - 1]) } ?? cell }.joined(separator: ",")
+            }
+            return Data((out.joined(separator: "\r\n") + "\r\n").utf8)
+        }
+        let conditions = Self.conditions(temperature: nil, current: nil)
+        let opposite = s.v3.map { $0 * -3 }
+        let both = try Self.dataset(e, csv: file(["sr830_9_y_v": s.v3, "sr830_9_x_v": opposite, "sr830_10_x_v": s.v3, "sr830_10_y_v": opposite]), conditions: conditions)
+        let (second, reading2) = try Self.v2Result(both, harmonic: 2)
+        let (third, reading3) = try Self.v2Result(both, harmonic: 3)
+        #expect(zip(reading2.signals.vN, s.v3).allSatisfy { Self.close($0, $1) } && zip(reading3.signals.vN, s.v3).allSatisfy { Self.close($0, $1) })
+        #expect(second.v3omegaFit != nil && Self.close(second.v3omegaFit, third.v3omegaFit) && Self.close(second.hc3omega, third.hc3omega))
+        #expect(reading2.warnings.contains { $0.contains("2ω in-phase X") && $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) })
+        #expect(reading3.warnings.contains { $0.contains("3ω quadrature Y") && $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) })
+
+        // No 2ω Y column: 2ω is missing, not read from X.
+        let other = try Self.env(); defer { P.cleanup(other) }
+        let withoutY = try Self.dataset(other, csv: file(["sr830_9_x_v": s.v3], without: "sr830_9_y_v"), conditions: conditions)
+        #expect(try ThreeOmegaStandardReader.availableHarmonics(withoutY) == [1, 3])
+        let refusal = ThreeOmegaStandardReadError.harmonicNotAvailable(requested: 2, available: [1, 3])
+        #expect(throws: refusal) { try ThreeOmegaStandardReader().read(withoutY, harmonic: 2) }
+        #expect(refusal.errorDescription?.contains("no 2ω Y signal") == true)
     }
 
     @Test("Two lock-ins on the same harmonic are refused for that harmonic only")

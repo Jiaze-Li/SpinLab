@@ -63,7 +63,7 @@ enum ThreeOmegaBatchPlotRun {
         /// The batch's Sources this Sample's figures read from.
         var sourceIDs: [String]
         var datasetIDs: [String]
-        /// Harmonics with a transverse in-phase voltage in at least one of these Datasets, ascending.
+        /// Harmonics whose transverse signal (2ω Y, else X) is in at least one of these Datasets, ascending.
         var harmonics: [Int]
         var devices: [String]
         var figures: [FigureReport]

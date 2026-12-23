@@ -10,7 +10,7 @@ units are in [specs/05](../../../../../specs/05_PLOT_RULES.md#axis-labels-and-un
 |---|---|---|
 | `H` | applied field; Oe in the file, converted to T once at fit entry | sweep col 0 |
 | `V1ω` | 1ω in-phase transverse voltage | sweep col 1 |
-| `Vnω` | in-phase transverse voltage of the analysed harmonic n (n = 3 for 3ω) | sweep col 5 |
+| `Vnω` | transverse voltage of the analysed harmonic n: in-phase X for 3ω, quadrature Y for 2ω | sweep col 5 (V3ω X; an LVM file has no 2ω) |
 | `R1ω_xy` | 1ω Hall resistance computed by the lock-in | sweep col 9 |
 | `Rxx(T)` | longitudinal resistance vs temperature | RT col 9 |
 
@@ -19,6 +19,19 @@ Geometry per device: `Lxx`, `Lxy` (μm), thickness `d` (nm).
 `Ixx = I_rms = mean(V1ω / R1ω_xy)` over the first 20 valid rows (`iRmsAveragingRows`); the
 ratio is constant to ~1e-11. Standard (V2) Datasets read the excitation-current column
 instead. All currents and voltages are lock-in rms values (§6).
+
+**Which lock-in component is the signal.** With `I = I₀ sin ωt` as the reference, a response of order n in the
+current gives
+
+```
+sin²ωt = (1 − cos 2ωt) / 2           2ω is 90° from the reference: Y
+sin³ωt = (3 sin ωt − sin 3ωt) / 4    3ω is in phase (or opposite): X
+```
+
+so 1ω and 3ω are read from X and 2ω from Y, with the recorded sign. The other component is a phase diagnostic: a
+swing there of at least half the signal's is reported and never fitted, and it never replaces a signal that was not
+recorded. This assumes the lock-in reference phase is set to the current. In standard Datasets the rule lives in
+`ThreeOmegaStandardReader.component(ofHarmonic:)`, and figures, extractions and the harmonic report all use it.
 
 ## 2. Preprocessing (every loop-derived quantity)
 

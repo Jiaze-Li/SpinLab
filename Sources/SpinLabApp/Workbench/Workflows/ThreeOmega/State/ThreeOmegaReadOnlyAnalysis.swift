@@ -108,7 +108,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var status: String
         /// Why it is excluded or failed; for an analyzed input, the harmonics that could not be analysed.
         var reasons: [String] = []
-        /// Orders with a transverse in-phase (X) voltage, as the Dataset's confirmed columns declare them.
+        /// Orders whose transverse signal (2ω Y, else X) is recorded, as the Dataset's confirmed columns declare them.
         var declaredHarmonics: [Int] = []
         var analyzedHarmonics: [Int] = []
         var device: String?
@@ -118,12 +118,12 @@ enum ThreeOmegaReadOnlyAnalysis {
         var datasetRevision: Int?
     }
 
-    /// Provenance of one column the analysis read or, for Y, only checked.
+    /// Provenance of one column the analysis read or only checked.
     struct Channel: Codable, Equatable, Sendable {
         var column: String?
         var sourceColumnIndex: Int
         var harmonic: Int
-        /// "X" (analysed) or "Y" (phase diagnostic only, never fitted).
+        /// "X" or "Y". Y is analysed for 2ω and X for the others; the other one is a phase diagnostic, never fitted.
         var component: String
         var canonicalUnit: String
     }
@@ -145,7 +145,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var rahe1omegaHFEOhm: Double?
         var rahe1omegaWAOhm: Double?
         var hc1omegaT: Double?
-        /// In-phase voltage of the analysed harmonic.
+        /// Voltage of the analysed harmonic (2ω Y, else X).
         var vAHEHFEVolt: Double?
         var vAHEWAVolt: Double?
         var raheHFEOhm: Double?
@@ -153,7 +153,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var hcT: Double?
         /// Values that do not exist for this sweep; a failed HFE is never replaced by WA.
         var unavailable: [String]
-        /// Doubts and diagnostics of the reader (loops, quadrature Y, left-out rows, HFE/WA apart).
+        /// Doubts and diagnostics of the reader (loops, phase, left-out rows, HFE/WA apart).
         var warnings: [String]
     }
 
@@ -194,7 +194,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var current = "A rms"
         var frequency = "Hz"
         var field = "T"
-        var voltage = "V (in-phase, rms, centred and linear background removed)"
+        var voltage = "V (in-phase X, for 2ω quadrature Y; rms, centred and linear background removed)"
         var resistance = "ohm (nω: V_AHE / I_rms)"
     }
 
@@ -363,7 +363,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         }
         let orders = input.declaredHarmonics.filter { $0 >= 2 }
         guard !orders.isEmpty else {
-            input.reasons = ["no confirmed 2ω or higher in-phase voltage; there is no approved method for 1ω alone"]
+            input.reasons = ["no confirmed 2ω (Y) or higher (X) voltage; there is no approved method for 1ω alone"]
             return (input, [])
         }
         let hit = SearchWorkflowMeasurementsUseCase.standardHit(
@@ -387,7 +387,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         return (input, sweeps)
     }
 
-    /// The transverse X (analysed) and Y (diagnostic) voltage columns, by their confirmed meaning.
+    /// The transverse X and Y voltage columns, by their confirmed meaning.
     private static func channels(_ resolved: ResolvedMeasurement) throws -> [Channel] {
         var out: [Channel] = []
         for (component, name) in [(SignalComponent.x, "X"), (.y, "Y")] {
