@@ -465,6 +465,17 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
              if previous else "这是第一次体检，以下数字就是基线。")
     queue = (f"之后还积压 {backlog} 个完整批次、余 {len(remainder)} 个 PR；本单关闭后自动开下一批。"
              if backlog else f"之后余 {len(remainder)} 个 PR，不足一批。")
+    trial = ""
+    if 8 <= k <= 10:
+        trial = (
+            "\n  - 真实流程复盘（第 8–10 批试行）：只读追踪一条用户流程，优先选本批变化大、影响科研结果或跨模块的路径。"
+            "先用一页以内的日常语言说明从输入到输出，谁做了哪些判断、计算和保存，再从一个可见结果反查来源，指出默认值、静默过滤或失败、重复计算和职责重叠。"
+            "按源码还原，可用合成或获准的数据离线验证。另附代码位置，不贴私有数据，区分实测、源码、推测和未验证处。"
+            "\n  - 再问：需求不变，今天重做还会这样设计吗？对可疑设计比较维护复杂度、保留与移除的风险、"
+            "实际收益和更简单的替代，建议保留、简化、移除或待验证。记录这次复盘独有的发现和额外耗时，未知就注明。"
+        )
+        if k == 10:
+            trial += " 本单关闭后停止试行，系统会另开评估单汇总三批的发现与成本。"
     return f"""{batch_marker(k, batch)}
 由 `scripts/architecture_checkup.py` 自动开出：从体检 #524 开单起，按合并进 main 的顺序每 {EVERY} 个 PR 一批，本单负责第 {k} 批（#{batch[0]['number']} … #{batch[-1]['number']}，共 {len(batch)} 个）。{since}{queue}
 
@@ -495,7 +506,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 - 对照 `docs/DOCS_MAP.md` 看文档：标为 Checkup 或没有对应代码的文档逐份核对是否还和代码、做法一致；不再起作用的文档提议删除或改角色；「Undescribed code」里每一行的理由是否还成立。
 - 与上次体检的数字对比，说明变好还是变坏、原因是什么。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
-- 在同一份报告中写一小段「Trust 审查」。从本批变更或历史失败中找仍靠 AI 自觉或人工留意的重要风险，即使尚未出错也可提出。用证据说明现有保障、能否从设计上消除或用自动检查发现、收益是否值得成本。用历史反例或同类任务复核上轮改进，记录效果，证据不足写「待验证」。允许无新发现，不要求每批改动。
+- 在同一份报告中写一小段「Trust 审查」。从本批变更或历史失败中找仍靠 AI 自觉或人工留意的重要风险，即使尚未出错也可提出。用证据说明现有保障、能否从设计上消除或用自动检查发现、收益是否值得成本。用历史反例或同类任务复核上轮改进，记录效果，证据不足写「待验证」。允许无新发现，不要求每批改动。{trial}
 - 不再起作用的规矩提议删除。
 - 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
 - 报告作为本 issue 的评论，第一行写 `{REPORT_MARKER}`（`--status` 只认带这一行的评论为报告；没有它，本单关闭后本批记为失败），写完关闭本 issue。
@@ -653,9 +664,35 @@ def process_review_reminders(dry: bool) -> None:
         print(f"review-after-merges #{num}: marked {REVIEW_DUE_LABEL} ({len(prs)} of {target})")
 
 
+def open_trial_evaluation(claims: dict[int, dict], dry: bool) -> None:
+    """The serialized trigger creates this ordinary issue before opening batch 11."""
+    last = claims.get(10)
+    if not last or _is_open(last) or 11 in claims:
+        return
+    marker = f"<!-- workflow-trial-evaluation: #{last['number']} -->"
+    # Include closed evaluations on retries, without relying on GitHub search indexing.
+    items = gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues?state=all&since={_created_at(last)}&per_page=100")
+    if any("pull_request" not in i and marker in (i.get("body") or "") for i in items):
+        return
+    reports = "、".join(f"第 {k} 批 #{claims[k]['number']}" if k in claims else f"第 {k} 批缺失"
+                       for k in (8, 9, 10))
+    body = f"""{marker}
+真实流程复盘试行已停止。请核对体检报告（{reports}），在本单评论中给出评估。
+
+- 逐批列出常规体检遗漏、复盘独有的发现及影响，附证据。区分无新增发现和缺少报告或证据。
+- 比较实际收益、额外耗时、维护复杂度、继续与停止的风险及更简单的做法。未知成本注明未知。
+- 建议保留、缩减或停止，说明理由。证据不足写待验证。记录结论后关闭，本单不会自动恢复试行。
+"""
+    if dry:
+        print(body)
+    else:
+        print(gh("issue", "create", "--title", "评估第 8–10 批真实流程复盘的收益与成本", "--body", body).strip())
+
+
 def open_due_checkup(dry: bool) -> int:
     """Open the checkup issue for the lowest unclaimed full batch, if one is due."""
     batches, remainder, checkups, claims = read_ledger()
+    open_trial_evaluation(claims, dry)
     k = next_batch(batches, claims, checkups)
     open_now = [i["number"] for i in checkups if _is_open(i)]
     print(f"merge ledger: {len(batches)} full batches of {EVERY}, remainder {len(remainder)}; "
@@ -766,6 +803,8 @@ class ReplayGitHub:
             self._fail_once(endpoint.split("?")[0].replace("repos/{owner}/{repo}/", ""))
             if f"labels={LABEL}" in endpoint:
                 return json.dumps([[dict(i) for i in self.issues if LABEL in _issue_labels(i)]])
+            if "issues?state=all&since=" in endpoint:
+                return json.dumps([self.issues])
             if "issues?state=open" in endpoint:
                 return json.dumps([[dict(i) for i in self.issues if _is_open(i)]])
             match = re.search(r"issues/(\d+)/comments", endpoint)
@@ -781,7 +820,7 @@ class ReplayGitHub:
             body = args[args.index("--body") + 1]
             self.issues.append({"number": number, "title": args[args.index("--title") + 1], "state": "open",
                                 "created_at": self.tick(), "body": body, "comments": 0,
-                                "labels": [{"name": args[args.index("--label") + 1]}]})
+                                "labels": [{"name": args[args.index("--label") + 1]}] if "--label" in args else []})
             self.writes.append(f"issue create #{number}")
             print(f"[replay, not sent] issue create #{number}: {body.splitlines()[0]}")
             return f"https://github.com/replay/issues/{number}"
