@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:16:12.741Z",
+  "updatedAt": "2026-12-23T09:23:19.946Z",
   "task": {
     "id": "docs/compact-engineering-entry",
     "branch": "docs/compact-engineering-entry",
@@ -8,15 +8,26 @@
     "task": "Development branch: docs/compact-engineering-entry",
     "started": "2026-12-23T17:15:21+08:00",
     "status": "In progress",
-    "current": "docs: shorten engineering instructions and preserve delivery constraints",
+    "current": "docs: preserve the full delivery and checkup contracts verbatim",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T17:23:02+08:00",
+        "text": "docs: shorten engineering instructions and preserve delivery constraints"
+      }
+    ],
     "commits": [
       {
         "sha": "490d9d37d1b78c06f269b51a0bceb9bee084ce0e",
         "branch": "docs/compact-engineering-entry",
         "timestamp": "2026-12-23T17:15:21+08:00",
         "message": "docs: shorten engineering instructions and preserve delivery constraints"
+      },
+      {
+        "sha": "5a7800a47423c1d9f11ff22d32b8722a7c6b6107",
+        "branch": "docs/compact-engineering-entry",
+        "timestamp": "2026-12-23T17:23:02+08:00",
+        "message": "docs: preserve the full delivery and checkup contracts verbatim"
       }
     ],
     "pr": {
