@@ -103,23 +103,26 @@ class ReworkTests(unittest.TestCase):
     ready = {"event": "ready_for_review", "created_at": "2026-12-22T01:00:00Z"}
 
     @staticmethod
-    def commit(letter, hour=2, parents=1):
-        return {"event": "committed", "sha": letter * 40, "parents": [{}] * parents,
+    def commit(letter, hour=2):
+        return {"event": "committed", "sha": letter * 40,
                 "committer": {"date": f"2026-12-22T{hour:02d}:00:00Z"}}
 
     def test_count_distinct_prs_touching_the_same_file_after_ready(self):
         one = [self.ready, self.commit("a"), self.commit("a"), self.commit("b"),
-               self.commit("c", parents=2), self.commit("d", hour=0)]
+               self.commit("c"), self.commit("d", hour=0)]
         rows = [{"number": 11, "timeline": one}, {"number": 12, "timeline": []},
                 {"number": 13, "timeline": [*one, {"event": "head_ref_force_pushed"}]}]
         def api(*args):
             if "/timeline?" in args[-1]:
                 return json.dumps([[self.ready, self.commit("e")]])
+            if "c" * 40 in args[-1]:
+                return json.dumps([{"parents": [{}, {}], "files": [{"filename": "shared.swift"}]}])
             page = "only-current" if "a" * 40 in args[-1] or "b" * 40 in args[-1] else "older"
-            return json.dumps([{"files": [{"filename": page}]}, {"files": [{"filename": "shared.swift"}]}])
+            return json.dumps([{"parents": [{}], "files": [{"filename": page}]},
+                               {"files": [{"filename": "shared.swift"}]}])
         with mock.patch.object(checkup, "gh", side_effect=api) as reader:
             text = checkup.rework_section(rows, [{"number": 9}])
-        self.assertEqual(reader.call_count, 4)
+        self.assertEqual(reader.call_count, 5)
         self.assertIn("#11 ×2", text)
         self.assertIn("#12、#13", text)
         self.assertIn("shared.swift`（2 个 PR）", text)

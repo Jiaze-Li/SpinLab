@@ -587,10 +587,9 @@ def rework_section(records: list[dict], previous: list[dict]) -> str:
             unknown.append(f"#{number}")
             continue
         # GitHub timeline dates are UTC. Use committer time, not author time or push count.
-        commits = {e["sha"] for e in timeline if e["event"] == "committed" and len(e["parents"]) == 1
+        commits = {e["sha"] for e in timeline if e["event"] == "committed"
                    and _parse_iso(e["committer"]["date"]) > _parse_iso(ready)}
-        if number in current and commits:
-            changes.append(f"#{number} ×{len(commits)}")
+        count = 0
         remaining -= len(commits)
         if remaining < 0:
             raise ValueError("commit lookup budget exceeded")
@@ -599,11 +598,19 @@ def rework_section(records: list[dict], previous: list[dict]) -> str:
                 raise ValueError("invalid commit")
             pages = json.loads(gh("api", "--paginate", "--slurp",
                                   f"repos/{{owner}}/{{repo}}/commits/{sha}?per_page=100"))
+            # Read parents from the same commit response as files, even on sparse timelines.
+            if not pages or not isinstance(pages[0]["parents"], list):
+                raise ValueError("incomplete commit details")
+            if len(pages[0]["parents"]) != 1:
+                continue
+            count += 1
             files = [f["filename"] for page in pages for f in page["files"]]
-            if not pages or len(files) >= 3000:
+            if len(files) >= 3000:
                 raise ValueError("incomplete commit file list")
             for path in files:
                 by_file.setdefault(path, {})[number] = sha
+        if number in current and count:
+            changes.append(f"#{number} ×{count}")
 
     repeated = [(path, prs) for path, prs in by_file.items() if len(prs) >= 2 and current.keys() & prs.keys()]
     lines = ["", "## 返工线索", "",
