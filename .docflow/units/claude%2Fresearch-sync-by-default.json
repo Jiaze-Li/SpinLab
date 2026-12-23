@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T14:16:56.671Z",
+  "task": {
+    "id": "claude/research-sync-by-default",
+    "branch": "claude/research-sync-by-default",
+    "title": "claude/research-sync-by-default",
+    "task": "Development branch: claude/research-sync-by-default",
+    "started": "2026-12-23T22:16:40+08:00",
+    "status": "In progress",
+    "current": "Sync research updates by default and hold one back only when the researcher asks",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "af6675d0eaeea92af0fd65bbbfc8f2f954cc49c3",
+        "branch": "claude/research-sync-by-default",
+        "timestamp": "2026-12-23T22:16:40+08:00",
+        "message": "Sync research updates by default and hold one back only when the researcher asks"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
