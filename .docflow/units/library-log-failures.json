@@ -50,7 +50,14 @@
         "message": "Keep the Library lock test independent of how busy other tests are"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 822,
+      "state": "open",
+      "title": "Show Library history and measurement-setting failures instead of dropping them",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/822",
+      "merged": false,
+      "updatedAt": "2026-12-23T11:14:26Z"
+    },
     "completed": null,
     "outcome": null
   }
