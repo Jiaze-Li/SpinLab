@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T04:17:42.381Z",
+  "updatedAt": "2026-12-23T04:48:20.218Z",
   "task": {
     "id": "claude/friendly-pasteur-3um7sl",
     "branch": "claude/friendly-pasteur-3um7sl",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/friendly-pasteur-3um7sl",
     "started": "2026-12-23T03:49:00Z",
     "status": "In progress",
-    "current": "Remove the roadmap guard and keep the roadmap to three current tasks",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/friendly-pasteur-3um7sl",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T04:17:26Z",
         "text": "Read the 2ω signal from lock-in Y everywhere"
+      },
+      {
+        "at": "2026-12-23T04:47:22Z",
+        "text": "Remove the roadmap guard and keep the roadmap to three current tasks"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/friendly-pasteur-3um7sl",
         "timestamp": "2026-12-23T04:17:26Z",
         "message": "Remove the roadmap guard and keep the roadmap to three current tasks"
+      },
+      {
+        "sha": "4a9808ebd5fc4e686d8adb27a15f00ccd5bd739c",
+        "branch": "claude/friendly-pasteur-3um7sl",
+        "timestamp": "2026-12-23T04:47:22Z",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/friendly-pasteur-3um7sl"
       }
     ],
     "pr": null,
