@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:25:51.144Z",
+  "updatedAt": "2026-12-23T17:25:57.218Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
@@ -46,7 +46,7 @@
       "title": "Let the publish and damaged-history acceptance flows reach what they check",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/839",
       "merged": false,
-      "updatedAt": "2026-12-23T17:15:22Z"
+      "updatedAt": "2026-12-23T17:25:36Z"
     },
     "completed": null,
     "outcome": null
