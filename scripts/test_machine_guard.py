@@ -322,7 +322,8 @@ def run_child(command: Sequence[str]) -> int:
     prev_int = signal.signal(signal.SIGINT, _forward)
     prev_term = signal.signal(signal.SIGTERM, _forward)
     try:
-        proc = subprocess.Popen(list(command), start_new_session=True)
+        proc = subprocess.Popen(list(command), start_new_session=True,
+                                env=dict(os.environ, SPINLAB_MACHINE_GUARDED="1"))
         if received_sig is not None:
             _forward(received_sig, None)
         rc = proc.wait()
@@ -371,7 +372,66 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def candidate() -> str:
+    """Check the local snapshot. Fetching and changing branches belong to the caller."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    head = git("rev-parse", "--verify", "HEAD")
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("Uncommitted changes. Finish the candidate before --final.")
+    base = git("rev-parse", "--verify", "origin/main")
+    if git("merge-base", base, head) != base:
+        # A newer main alone is harmless. Only stop for an actual conflict.
+        probe = subprocess.run(["git", "merge-tree", "--write-tree", base, head], capture_output=True)
+        if probe.returncode == 1:
+            raise ValueError("Resolve conflicts with origin/main before --final.")
+        if probe.returncode:
+            raise ValueError("Cannot check the merge with origin/main: " + probe.stderr.decode(errors="replace"))
+    return head
+
+
+def run_suite(suite: str, args: Sequence[str]) -> int:
+    root = Path(__file__).resolve().parent.parent
+    os.chdir(root)
+    swift = suite == "swift"
+    command = (["./scripts/run_full_tests.sh"] if swift else [sys.executable, "scripts/run_python_tests.py"])
+    command.append("--spinlab-guarded")
+    expected = None
+    if list(args) == ["--final"]:
+        expected = candidate()
+        print(f"[tests] final {suite} verification at {expected}", flush=True)
+    elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
+        if swift:
+            os.environ["SPINLAB_TEST_DIAGNOSTIC"] = "1"
+        print(f"[tests] diagnostic only ({suite}): {args[2]}", flush=True)
+    elif swift and len(args) == 2 and args[0] == "--filter" and args[1].strip():
+        command.extend(args)
+    else:
+        target = "--filter <suite>" if swift else "python3 -m pytest <test-file>"
+        print(f"Full {suite} suite not started. During development use {target}. "
+              "After targeted checks and fixes, use --final on a clean commit. "
+              "For full diagnostics use --diagnostic --reason '<why>'.", file=sys.stderr)
+        return 2
+
+    # An existing explicit guard already owns the machine lock.
+    if os.environ.get("SPINLAB_MACHINE_GUARDED") == "1":
+        status = subprocess.call(command)
+        if expected and status == 0 and candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        return status
+    return main(["--", *command], expected=expected)
+
+
+def suite_entry(suite: str, args: Sequence[str]) -> int:
+    try:
+        return run_suite(suite, args)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        print(f"[tests] Cannot verify this candidate: {error}", file=sys.stderr)
+        return 2
+
+
+def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     cwd = Path.cwd()
     head, branch = git_info(cwd)
@@ -379,6 +439,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     lock_path = Path(args.lock_file).expanduser() if args.lock_file else default_lock_path()
     detector: Callable[[], Tuple[str, str]] = lambda: detect_game_mode(args.game_mode_cmd)
     child_cmd = wrap_with_nice(args.command, args.nice)
+
+    def start() -> int:
+        if expected and candidate() != expected:
+            raise ValueError("HEAD changed while queued. Replan verification on the current commit.")
+        rc = run_child(child_cmd)
+        if expected and rc == 0 and candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        return rc
 
     if skip:
         gm_state, gm_detail = detector()
@@ -388,7 +456,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             flush=True,
         )
         t0 = time.monotonic()
-        rc = run_child(child_cmd)
+        rc = start()
         elapsed = time.monotonic() - t0
         end_gm, end_detail = detector()
         print(
@@ -423,7 +491,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             flush=True,
         )
         t0 = time.monotonic()
-        rc = run_child(child_cmd)
+        rc = start()
         elapsed = time.monotonic() - t0
         end_gm, end_detail = detector()
         total_wait = lock_wait + game_wait
@@ -444,4 +512,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--swift-suite"]:
+        sys.exit(suite_entry("swift", sys.argv[2:]))
     sys.exit(main())

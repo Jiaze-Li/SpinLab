@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -225,6 +226,129 @@ class CodeFingerprintTests(unittest.TestCase):
                 git("add", "-A")
                 git("commit", "-qm", "change")
                 self.assertNotIn(mod.code_fingerprint(), seen)
+
+
+class GuardedRunTests(unittest.TestCase):
+    """Two separate invocations of the public command, with a Swift stand-in."""
+
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.repo = root / "repo"
+        scripts = self.repo / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
+                     "test_machine_guard.py", "test_files.py", "test_files_reaper.sh"):
+            shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
+        (self.repo / ".gitignore").write_text(".build/\n__pycache__/\n")
+        (root / "swift").write_text("""#!/bin/bash
+case "$1" in
+  --version) echo 'Swift fixture' ;;
+  build) echo "build in $SPINLAB_TEST_FILES" ;;
+  test)
+    if [[ $2 == list ]]; then
+      for i in {01..12}; do echo "SpinLabAppTests.T$i/test"; done
+    elif [[ "$*" == *T01* && -f "$HOME/fail" ]]; then
+      echo 'Test run with 1 test in 1 suite failed'
+      exit 1
+    else
+      echo 'Test run with 1 test in 1 suite passed'
+    fi ;;
+  *) exit 2 ;;
+esac
+""")
+        (root / "swift").chmod(0o755)
+        self.fail_marker = root / "fail"
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("SPINLAB_", "GIT_")) and k != "DIRHELPER_USER_DIR_SUFFIX"}
+        self.env.update(HOME=str(root), TMPDIR=str(root), PATH=f"{root}:{os.environ['PATH']}",
+                        SPINLAB_TEST_WORKERS="4", SPINLAB_TEST_LOCK_FILE=str(root / "test.lock"),
+                        SPINLAB_GAME_MODE_CMD="echo off")
+        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "fixture"],
+                     ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
+                           cwd=self.repo, env=self.env, check=True)
+
+    def launch(self, *args):
+        return subprocess.run(["./scripts/run_full_tests.sh", *args], cwd=self.repo, env=self.env,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_preflight_stops_before_queue_or_build(self):
+        for args in [(), ("--diagnostic",), ("--diagnostic", "--reason", " "),
+                     ("--final", "--filter", "T01")]:
+            result = self.launch(*args)
+            self.assertEqual(result.returncode, 2, result)
+            self.assertIn("--filter", result.stderr)
+            self.assertNotIn("[machine-guard]", result.stdout)
+        (self.repo / "unfinished").touch()
+        final = self.launch("--final")
+        self.assertEqual(final.returncode, 2, final)
+        self.assertIn("Uncommitted changes", final.stderr)
+        self.assertNotIn("build in", final.stdout)
+        filtered = self.launch("--filter", "T01")
+        self.assertEqual(filtered.returncode, 0, filtered)
+        self.assertNotIn("chunks on", filtered.stdout)
+
+    def test_diagnostics_preserve_the_failed_final_run(self):
+        self.fail_marker.touch()
+        self.assertEqual(self.launch("--final").returncode, 1)
+        record = self.repo / ".build/spinlab-full-run.json"
+        saved = record.read_bytes()
+        self.fail_marker.unlink()
+        probe = self.launch("--diagnostic", "--reason", "reproduce under load")
+        self.assertEqual(probe.returncode, 0, probe)
+        self.assertIn("12 chunks on 4 workers", probe.stdout)
+        self.assertIn("reproduce under load", probe.stdout)
+        self.assertEqual(record.read_bytes(), saved)
+        self.assertTrue(list((self.repo / ".build/spinlab-test-logs").glob("*/chunk*.log")))
+
+    def test_new_main_only_blocks_on_a_conflict(self):
+        def commit(name, content):
+            (self.repo / name).write_text(content)
+            for args in (["add", name], ["commit", "-qm", "change"]):
+                git(*args)
+
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
+                           cwd=self.repo, env=self.env, check=True)
+
+        git("checkout", "-qb", "topic")
+        commit("shared", "topic")
+        git("checkout", "-qb", "other", "origin/main")
+        commit("other", "independent")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("checkout", "-q", "topic")
+        self.assertEqual(self.launch("--final").returncode, 0)
+        git("checkout", "-q", "other")
+        commit("shared", "conflicting")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("checkout", "-q", "topic")
+        result = self.launch("--final")
+        self.assertEqual(result.returncode, 2, result)
+        self.assertIn("conflicts", result.stderr)
+        self.assertNotIn("build in", result.stdout)
+
+    def test_new_private_folder_reuses_only_passed_groups(self):
+        self.fail_marker.touch()
+        first = self.launch("--final")
+        self.assertEqual(first.returncode, 1, first)
+        self.assertIn("12 chunks on 4 workers", first.stdout)
+        self.fail_marker.unlink()
+        second = self.launch("--final")
+        self.assertEqual(second.returncode, 0, second)
+        self.assertNotEqual(next(s for s in first.stdout.splitlines() if s.startswith("build in ")),
+                            next(s for s in second.stdout.splitlines() if s.startswith("build in ")))
+        self.assertIn("11 of them passed in the earlier run", second.stdout)
+        self.assertIn("INTERMITTENT", second.stdout)
+
+    def test_change_of_input_still_runs_every_group(self):
+        self.fail_marker.touch()
+        self.assertEqual(self.launch("--final").returncode, 1)
+        self.fail_marker.unlink()
+        self.env["SPINLAB_AFM_SAMPLE_ROOT"] = "/changed"
+        second = self.launch("--final")
+        self.assertEqual(second.returncode, 0, second)
+        self.assertIn("12 chunks on 4 workers", second.stdout)
+        self.assertNotIn("earlier run", second.stdout)
 
 
 if __name__ == "__main__":

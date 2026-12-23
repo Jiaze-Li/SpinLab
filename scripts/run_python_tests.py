@@ -5,7 +5,7 @@ Every scripts/tests/test_*.py runs once, whole, in a pytest process of its own, 
 module state behave as in one `python3 -m pytest scripts/tests` run. The slowest file (from this
 machine's earlier runs) starts first. The run fails when any file fails or contains no test.
 
-Usage: python3 scripts/run_python_tests.py
+Usage: python3 scripts/run_python_tests.py --final
 SPINLAB_PYTHON_TEST_WORKERS sets how many files run at once (default: half the CPU cores, at most
 4; 1 runs them one after the other).
 """
@@ -82,4 +82,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:] == ["--spinlab-guarded"]:
+        sys.exit(main())
+    from test_machine_guard import suite_entry
+    sys.exit(suite_entry("python", sys.argv[1:]))

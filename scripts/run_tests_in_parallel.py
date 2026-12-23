@@ -50,12 +50,15 @@ REPO = Path(__file__).resolve().parent.parent
 WATCHDOG = REPO / "scripts" / "swift_test_watchdog.py"
 MODULE = "SpinLabAppTests"
 CHUNKS_PER_WORKER = 3
-LOG_DIR = REPO / ".build" / "spinlab-test-logs"  # emptied by the next full run
+DIAGNOSTIC = os.environ.get("SPINLAB_TEST_DIAGNOSTIC") == "1"
+LOG_DIR = REPO / ".build" / ("spinlab-diagnostic-logs" if DIAGNOSTIC else "spinlab-test-logs")
 STATE_FILE = REPO / ".build" / "spinlab-full-run.json"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "swift-test-times.json"
 RESUME_MAX_SEC = 2 * 3600
 # Settings of this script that change neither the code under test nor how a test runs.
-RUNNER_SETTINGS = {"SPINLAB_TEST_WORKERS", "SPINLAB_KEEP_TEST_LOGS", "SPINLAB_TEST_ALL_CHUNKS"}
+# Each guard invocation allocates a new scratch directory. Its name is never a test input.
+RUNNER_SETTINGS = {"SPINLAB_TEST_WORKERS", "SPINLAB_KEEP_TEST_LOGS", "SPINLAB_TEST_ALL_CHUNKS",
+                   "SPINLAB_TEST_FILES"}
 GATED_RE = re.compile(
     r"@Suite\([^)]*\.rulesGlobalState[^)]*\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:final\s+)?(?:struct|class|enum|actor)\s+(\w+)",
     re.S,
@@ -198,7 +201,7 @@ def main() -> int:
     expected = sum(per_type.values())
     # Only code that did not change since before the build is what the test binary holds.
     fingerprint = a.code if a.code and a.code == code_fingerprint() else None
-    earlier = {} if os.environ.get("SPINLAB_TEST_ALL_CHUNKS") == "1" else load_json(STATE_FILE)
+    earlier = {} if DIAGNOSTIC or os.environ.get("SPINLAB_TEST_ALL_CHUNKS") == "1" else load_json(STATE_FILE)
     times = load_json(TIMES_FILE)
 
     passed: list[dict] = []  # chunks that passed on this code: {"types": [...], "ran": n}
@@ -274,7 +277,7 @@ def main() -> int:
         print(f"[tests] ERROR: ran {ran} tests but `swift test list` lists {expected}; this run counts as failed.", flush=True)
         status = status or 1
 
-    if failed:
+    if failed and not DIAGNOSTIC:
         # A suspect that never started has not been cleared, so it stays first in the next run.
         save_json(STATE_FILE, {
             "fingerprint": fingerprint if fingerprint and fingerprint == code_fingerprint() else None, "saved_at": time.time(), "per_type": dict(per_type), "attempts": attempts,
@@ -284,7 +287,7 @@ def main() -> int:
         if attempts > 1 or stopped:
             print("[tests] this failed before: find the cause before another run or a longer time limit "
                   "(Failure Classification in docs/architecture/TESTING_STRATEGY.md).", flush=True)
-    else:
+    elif not DIAGNOSTIC:
         STATE_FILE.unlink(missing_ok=True)
         if same_code and status == 0:
             print("[tests] INTERMITTENT: these failed earlier on the same code and pass now; record it before relying on this run: "
