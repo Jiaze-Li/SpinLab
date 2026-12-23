@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T01:50:29.430Z",
+  "updatedAt": "2026-12-23T02:05:49.367Z",
   "task": {
     "id": "fix/515-test-files-always-cleared",
     "branch": "fix/515-test-files-always-cleared",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/515-test-files-always-cleared",
     "started": "2026-12-23T09:29:34+08:00",
     "status": "In progress",
-    "current": "Put the test tools' own temporary files inside the deleted folder too",
+    "current": "Stop the test cleanup from retrying a folder that macOS itself protects",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T09:47:55+08:00",
         "text": "Delete every test's temporary files when its process ends, and drop the old cleanup"
+      },
+      {
+        "at": "2026-12-23T10:05:33+08:00",
+        "text": "Put the test tools' own temporary files inside the deleted folder too"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/515-test-files-always-cleared",
         "timestamp": "2026-12-23T09:47:55+08:00",
         "message": "Put the test tools' own temporary files inside the deleted folder too"
+      },
+      {
+        "sha": "5747d9a98c6d6ba7aaa00ae28228677adf09c251",
+        "branch": "fix/515-test-files-always-cleared",
+        "timestamp": "2026-12-23T10:05:33+08:00",
+        "message": "Stop the test cleanup from retrying a folder that macOS itself protects"
       }
     ],
     "pr": {
