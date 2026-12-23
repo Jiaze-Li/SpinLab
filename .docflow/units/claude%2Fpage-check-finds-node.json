@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T14:23:50.239Z",
+  "updatedAt": "2026-12-23T14:43:25.234Z",
   "task": {
     "id": "claude/page-check-finds-node",
     "branch": "claude/page-check-finds-node",
     "title": "claude/page-check-finds-node",
     "task": "Development branch: claude/page-check-finds-node",
     "started": "2026-12-23T22:23:22+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Find node for the page check when SpinLab is opened from the Dock",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 831,
-      "state": "open",
+      "state": "closed",
       "title": "Find node for the page check when SpinLab is opened from the Dock",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/831",
-      "merged": false,
-      "updatedAt": "2026-12-23T14:23:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T14:43:10Z",
+      "closedAt": "2026-12-23T14:43:10Z",
+      "updatedAt": "2026-12-23T14:43:10Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T14:43:10Z",
+    "outcome": "Merged"
   }
 }
