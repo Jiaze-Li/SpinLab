@@ -14,7 +14,6 @@
   "function displaySeriesOrder(for:) @ s:10SpinLabApp18displaySeriesOrder3forSayAA013WorkbenchPlotE0VGAA0hI7PayloadV_tF": 1,
   "function measurementValueText(value:unit:isOverridden:) @ s:10SpinLabApp20measurementValueText5value4unit12isOverriddenSSSd_SSSbtF": 1,
   "initialiser init(_:) @ s:10SpinLabApp0C10RouteStackVyAcA0cD4PathOcfc": 1,
-  "initialiser init(appSupportDirectoryURL:) @ s:11SpinLabCore16AppInternalPathsV22appSupportDirectoryURLAC10Foundation0J0V_tcfc": 1,
   "initialiser init(batchPrefixes:) @ s:10SpinLabApp29SampleIdentificationFileDraftV0D8IdConfigV13batchPrefixesAESaySSG_tcfc": 1,
   "initialiser init(id:label:workflowID:createdAt:filePaths:sampleKeys:sourceFingerprint:config:result:) @ s:13SpinLabDomain12AnalysisPackV2id5label10workflowID9createdAt9filePaths10sampleKeys17sourceFingerprint6config6resultAC10Foundation4UUIDV_S2SAM4DateVSaySSGARSSAM4DataVATtcfc": 1,
   "initialiser init(identityKey:sampleID:sourceRef:label:originalIndex:displayLabel:isVisible:canRename:canReorder:canMoveUp:canMoveDown:) @ s:10SpinLabApp17SeriesControlItemV11identityKey8sampleID9sourceRef5label13originalIndex12displayLabel9isVisible9canRename0T7Reorder0T6MoveUp0tW4DownACSS_SSSgAOSSSiAOS5btcfc": 1,
