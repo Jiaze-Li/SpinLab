@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:14:16.479Z",
+  "updatedAt": "2026-12-23T03:19:27.960Z",
   "task": {
     "id": "fix/page-check-folded-figures",
     "branch": "fix/page-check-folded-figures",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/page-check-folded-figures",
     "started": "2026-12-23T11:13:50+08:00",
     "status": "In progress",
-    "current": "Load folded figures before judging whether a research page is readable (#789)",
+    "current": "Merge remote-tracking branch 'origin/main' into fix/page-check-folded-figures",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T11:18:55+08:00",
+        "text": "Load folded figures before judging whether a research page is readable (#789)"
+      }
+    ],
     "commits": [
       {
         "sha": "9eba87910f19ced24612749bde84a2b563a5acfe",
         "branch": "fix/page-check-folded-figures",
         "timestamp": "2026-12-23T11:13:50+08:00",
         "message": "Load folded figures before judging whether a research page is readable (#789)"
+      },
+      {
+        "sha": "6c6f18714ef6c032a27b1913876d1aaae71b3ab5",
+        "branch": "fix/page-check-folded-figures",
+        "timestamp": "2026-12-23T11:18:55+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into fix/page-check-folded-figures"
       }
     ],
     "pr": {
