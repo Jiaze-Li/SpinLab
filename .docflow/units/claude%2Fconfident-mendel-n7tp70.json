@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T07:52:12.625Z",
+  "updatedAt": "2026-12-23T07:54:57.518Z",
   "task": {
     "id": "claude/confident-mendel-n7tp70",
     "branch": "claude/confident-mendel-n7tp70",
     "title": "claude/confident-mendel-n7tp70",
     "task": "Development branch: claude/confident-mendel-n7tp70",
     "started": "2026-12-23T07:24:23Z",
-    "status": "Completed",
+    "status": "In progress",
     "current": "Give sample and Registry tests fixed rules and check for global rule readers",
     "next": "",
     "history": [
@@ -41,16 +41,26 @@
       }
     ],
     "pr": {
-      "number": 802,
-      "state": "closed",
-      "title": "Run the full suites once, after the review, and keep the order in one place",
-      "url": "https://github.com/Jiaze-Li/SpinLab/pull/802",
-      "merged": true,
-      "mergedAt": "2026-12-23T07:45:38Z",
-      "closedAt": "2026-12-23T07:45:38Z",
-      "updatedAt": "2026-12-23T07:45:38Z"
+      "number": 803,
+      "state": "open",
+      "title": "Give sample and Registry tests fixed rules and check for global rule readers",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/803",
+      "merged": false,
+      "updatedAt": "2026-12-23T07:54:44Z"
     },
-    "completed": "2026-12-23T07:45:38Z",
-    "outcome": "Merged"
+    "completed": null,
+    "outcome": null,
+    "prs": [
+      {
+        "number": 802,
+        "state": "closed",
+        "title": "Run the full suites once, after the review, and keep the order in one place",
+        "url": "https://github.com/Jiaze-Li/SpinLab/pull/802",
+        "merged": true,
+        "mergedAt": "2026-12-23T07:45:38Z",
+        "closedAt": "2026-12-23T07:45:38Z",
+        "updatedAt": "2026-12-23T07:45:38Z"
+      }
+    ]
   }
 }
