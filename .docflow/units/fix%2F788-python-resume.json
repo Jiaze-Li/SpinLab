@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:35:19.296Z",
+  "updatedAt": "2026-12-23T04:01:54.590Z",
   "task": {
     "id": "fix/788-python-resume",
     "branch": "fix/788-python-resume",
@@ -8,15 +8,26 @@
     "task": "Development branch: fix/788-python-resume",
     "started": "2026-12-23T11:34:30+08:00",
     "status": "In progress",
-    "current": "Reuse verified web fixture passes after a Python failure and retain diagnostic clues",
+    "current": "Merge main after #792 and keep only the Python runner change",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T12:01:26+08:00",
+        "text": "Reuse verified web fixture passes after a Python failure and retain diagnostic clues"
+      }
+    ],
     "commits": [
       {
         "sha": "9c850cce5c188452ab7ec98abbc89c7b1ebc342c",
         "branch": "fix/788-python-resume",
         "timestamp": "2026-12-23T11:34:30+08:00",
         "message": "Reuse verified web fixture passes after a Python failure and retain diagnostic clues"
+      },
+      {
+        "sha": "dba52a49c15bf87cca7515b6acba3de1d8ab7eb5",
+        "branch": "fix/788-python-resume",
+        "timestamp": "2026-12-23T12:01:26+08:00",
+        "message": "Merge main after #792 and keep only the Python runner change"
       }
     ],
     "pr": {
