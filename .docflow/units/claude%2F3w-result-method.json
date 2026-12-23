@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T12:35:15.354Z",
+  "updatedAt": "2026-12-23T12:35:56.002Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -8,15 +8,46 @@
     "task": "Development branch: claude/3w-result-method",
     "started": "2026-12-23T12:32:23Z",
     "status": "In progress",
-    "current": "Record how a saved 3ω result was computed",
+    "current": "Describe how 3ω results record their algorithm version",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T12:35:39Z",
+        "text": "Record how a saved 3ω result was computed"
+      },
+      {
+        "at": "2026-12-23T12:35:40Z",
+        "text": "List the R_AHE–T note among the 3ω warnings"
+      },
+      {
+        "at": "2026-12-23T12:35:41Z",
+        "text": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      }
+    ],
     "commits": [
       {
         "sha": "2aeb1bf96b65b8b613d26127685eea1376ca2507",
         "branch": "claude/3w-result-method",
         "timestamp": "2026-12-23T12:32:23Z",
         "message": "Record how a saved 3ω result was computed"
+      },
+      {
+        "sha": "b1be0a145e606a2d49bc7c2d6dbfdc270575c748",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T12:35:39Z",
+        "message": "List the R_AHE–T note among the 3ω warnings"
+      },
+      {
+        "sha": "73725315de21514c44a73274054aa7cbf02f6d53",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T12:35:40Z",
+        "message": "Merge branch 'claude/3w-result-provenance-8c14fd-tvisrh' into local-pr-b"
+      },
+      {
+        "sha": "3ef1c78f1111d7207fc3284e1fec813e46a53cf1",
+        "branch": "claude/3w-result-method",
+        "timestamp": "2026-12-23T12:35:41Z",
+        "message": "Describe how 3ω results record their algorithm version"
       }
     ],
     "pr": {
