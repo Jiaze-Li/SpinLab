@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:17:14.096Z",
+  "updatedAt": "2026-12-23T08:17:14.473Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -19,7 +19,14 @@
         "message": "Drop the rule that every new feature must be its own SwiftPM module"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 806,
+      "state": "open",
+      "title": "Stop requiring a separate SwiftPM module for every new feature",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/806",
+      "merged": false,
+      "updatedAt": "2026-12-23T08:17:00Z"
+    },
     "completed": null,
     "outcome": null
   }
