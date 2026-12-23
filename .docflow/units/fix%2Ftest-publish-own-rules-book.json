@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T02:33:11.561Z",
+  "updatedAt": "2026-12-23T03:05:56.258Z",
   "task": {
     "id": "fix/test-publish-own-rules-book",
     "branch": "fix/test-publish-own-rules-book",
@@ -8,12 +8,16 @@
     "task": "Development branch: fix/test-publish-own-rules-book",
     "started": "2026-12-23T10:16:19+08:00",
     "status": "In progress",
-    "current": "Tighten the unused-code baseline after the isolated publish fix",
+    "current": "Merge main (v7.39.4) into the isolated publish fix",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T10:32:53+08:00",
         "text": "Keep test publishes away from the real Rules Book and restart the collector after an install"
+      },
+      {
+        "at": "2026-12-23T11:05:29+08:00",
+        "text": "Tighten the unused-code baseline after the isolated publish fix"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "fix/test-publish-own-rules-book",
         "timestamp": "2026-12-23T10:32:53+08:00",
         "message": "Tighten the unused-code baseline after the isolated publish fix"
+      },
+      {
+        "sha": "c4beadd3a6aba55cd55e99b67150f89929fbb7cb",
+        "branch": "fix/test-publish-own-rules-book",
+        "timestamp": "2026-12-23T11:05:29+08:00",
+        "message": "Merge main (v7.39.4) into the isolated publish fix"
       }
     ],
     "pr": {
