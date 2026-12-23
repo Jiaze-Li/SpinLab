@@ -74,7 +74,7 @@ chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   if (gone) { fail(gone); return; }
   const id = nextId++;
-  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, method === 'Runtime.evaluate' ? 5000 : 20000);
+  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, 20000);
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
