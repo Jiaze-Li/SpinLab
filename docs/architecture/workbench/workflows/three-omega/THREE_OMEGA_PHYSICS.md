@@ -50,7 +50,8 @@ before any extraction, so plot, WA, HFE and Hc differ only in how they read the 
 ## 3. AHE value of one loop
 
 **HFE (high-field extrapolation, primary).** Fit `V = k±·H + b±` on `H > 0.7·Hmax` and
-`H < −0.7·Hmax` (≥ 3 points each) and take
+`H < −0.7·Hmax`, on each side only over the points the scan visits on its way back from the
+largest field (≥ 3 points each), and take
 
 ```
 V_AHE = (b⁺ − b⁻) / 2
@@ -59,6 +60,14 @@ V_AHE = (b⁺ − b⁻) / 2
 The constant offset cancels in the difference and any linear background is absorbed by the
 free slopes, so HFE does not depend on the §2 background choice. It is the zero-field
 intercept of the saturated state, not the perpendicular distance between the two lines.
+
+The way out to the largest field is not fitted: a loop that switches above `0.7·Hmax` is still in
+the opposite state there, and mixing the two branches can even reverse the sign. HFE needs a
+saturated loop, so it does not exist when
+
+- at 90 % of `Hmax` (mean over ±5 %) the way out still differs from the fitted line, averaged over
+  both sides, by more than 10 % of `|b⁺ − b⁻|`: the loop is still open, or lost in noise;
+- the scan does not return from the largest field on one side (one scan direction only).
 
 **WA (window average, cross-check).** Split the sweep in scan order at its first two zero
 crossings; on each near-zero branch average the 3 points closest to H = 0
@@ -84,7 +93,7 @@ loops work.
 1ω uses the instrument's resistance column (`R = V1ω / I_rms` when the file has none); 3ω has none, so it divides the voltage result by
 `I_rms`. HFE is linear in the signal, so both routes equal `V_AHE / I`.
 
-**No fallback when HFE fails** (Jack's decision). With too few high-field points `v3omegaFit` is nil: the HFE
+**No fallback when HFE fails** (Jack's decision). Without a saturated branch to fit `v3omegaFit` is nil: the HFE
 value does not exist and is never replaced by WA. RAHE–T, the sample comparison, the
 screening overview and the Scaling Law each leave that temperature out and say why.
 
