@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:27:23.327Z",
+  "updatedAt": "2026-12-23T08:27:25.668Z",
   "task": {
     "id": "fix/807-pin-pr-baselines",
     "branch": "fix/807-pin-pr-baselines",
@@ -36,7 +36,7 @@
       "title": "Keep PR baseline checks on the tested version of main",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/810",
       "merged": false,
-      "updatedAt": "2026-12-23T08:22:45Z"
+      "updatedAt": "2026-12-23T08:27:11Z"
     },
     "completed": null,
     "outcome": null
