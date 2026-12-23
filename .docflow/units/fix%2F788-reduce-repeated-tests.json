@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:42:51.047Z",
+  "updatedAt": "2026-12-23T03:42:54.652Z",
   "task": {
     "id": "fix/788-reduce-repeated-tests",
     "branch": "fix/788-reduce-repeated-tests",
@@ -46,7 +46,7 @@
       "title": "Reserve full runs for final verification and avoid unnecessary retests (#788)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/792",
       "merged": false,
-      "updatedAt": "2026-12-23T03:20:37Z"
+      "updatedAt": "2026-12-23T03:42:35Z"
     },
     "completed": null,
     "outcome": null
