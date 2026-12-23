@@ -33,7 +33,7 @@ cd "$TMP/repo"
 git checkout -q -b main 2>/dev/null
 mkdir -p Sources/SpinLabCore Sources/SpinLabApp/config Resources/WebLibraryTemplate \
   scripts/tests scripts/web_library_export docs Tests
-cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions,finalize_agent_change}.sh scripts/
+cp "$ROOT"/scripts/{app_build_state,build_desktop_app,check_required_actions,finalize_agent_change,sign_app_bundle}.sh scripts/
 mkdir -p scripts/gui_validation && cp "$ROOT"/scripts/gui_validation/build_test_bundle.sh scripts/gui_validation/
 setv() { printf 'package enum AppVersion {\n    package static let library = "v%s"\n}\n' "$1" > Sources/SpinLabCore/AppVersion.swift; }
 setv 6.1.0
@@ -390,5 +390,22 @@ git checkout -q main
 git checkout -q gate-branch
 SPINLAB_FORCE_INSTALL=1 build && ok "SPINLAB_FORCE_INSTALL=1 still installs from a branch" || bad "SPINLAB_FORCE_INSTALL=1 still installs from a branch" "$(cat "$TMP/build.log")"
 unset SPINLAB_INSTALL_GATE_PATH SPINLAB_ISOLATED_BUILD_DIR
+
+# Which identity signs a bundle: the local certificate when it exists (so macOS keeps its privacy answers over
+# rebuilds), ad-hoc only without it. Both bundles go through the same script. Stubs; no real keychain or signature.
+mkdir -p "$TMP/sign"
+printf '%s\n' '#!/bin/sh' 'echo "$STUB_IDENTITIES"' > "$TMP/sign/security"
+printf '%s\n' '#!/bin/sh' 'echo "$@"' > "$TMP/sign/codesign"
+chmod +x "$TMP/sign/security" "$TMP/sign/codesign"
+signs() { # <name> <identities> <expected codesign arguments>
+  local out; out="$(PATH="$TMP/sign:$PATH" STUB_IDENTITIES="$2" "$ROOT/scripts/sign_app_bundle.sh" X.app 2>/dev/null)"
+  [[ "$out" == "$3" ]] && ok "$1" || bad "$1 (want $3)" "$out"
+}
+signs "a Mac with the local certificate signs with it" '  1) ABC "SpinLab Local Signing"' "--force --sign SpinLab Local Signing X.app"
+signs "a Mac without it signs ad hoc" '  1) ABC "Another Certificate"' "--force --sign - X.app"
+for script in build_desktop_app.sh gui_validation/build_test_bundle.sh; do
+  grep -q 'scripts/sign_app_bundle.sh"' "$ROOT/scripts/$script" && ! grep -qE '^[^#]*codesign .*--sign' "$ROOT/scripts/$script" \
+    && ok "$script signs through sign_app_bundle.sh" || bad "$script signs through sign_app_bundle.sh" "it signs in another way"
+done
 
 exit "$fail"

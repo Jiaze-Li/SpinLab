@@ -20,6 +20,7 @@ inputs=(
   Resources/AppIcon.icns
   Resources/WebLibraryTemplate
   scripts/build_desktop_app.sh
+  scripts/sign_app_bundle.sh
   scripts/background_intake.sh
   scripts/publish_web_library.sh
   scripts/export_static_library.py
