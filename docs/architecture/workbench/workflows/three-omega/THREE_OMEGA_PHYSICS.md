@@ -31,7 +31,7 @@ sin³ωt = (3 sin ωt − sin 3ωt) / 4    3ω is in phase (or opposite): X
 so 1ω and 3ω are read from X and 2ω from Y, with the recorded sign. The other component is a phase diagnostic: a
 swing there of at least half the signal's is reported and never fitted, and it never replaces a signal that was not
 recorded. This assumes the lock-in reference phase is set to the current. In standard Datasets the rule lives in
-`ThreeOmegaStandardReader.component(ofHarmonic:)`, and figures, extractions and the harmonic report all use it.
+`SignalComponent.carrying(harmonic:)`, and figures, extractions and the harmonic report all use it.
 
 ## 2. Preprocessing (every loop-derived quantity)
 

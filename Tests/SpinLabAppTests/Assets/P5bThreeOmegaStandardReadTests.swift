@@ -326,15 +326,21 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(ThreeOmegaStandardReader.halfLoops(field: loop + [0, -6000, -10000]) == 3)
     }
 
-    @Test("A Dataset that is not confirmed as 3ω is not read")
-    func notThreeOmega() throws {
+    @Test("The workflow name does not matter: the same columns under another name or none give the same reading")
+    func nameDoesNotMatter() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let resolved = try Self.dataset(e, csv: Self.csv(Self.fieldsOe()), conditions: Self.conditions(temperature: nil, current: nil))
-        let other = ResolvedMeasurement(
-            table: resolved.table, identity: resolved.identity, workflowID: "ahe", conditions: resolved.conditions,
-            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
-        )
-        #expect(throws: ThreeOmegaStandardReadError.notThreeOmega) { try ThreeOmegaStandardReader().read(other, harmonic: 3) }
+        for name in ["ahe", nil] {
+            let other = ResolvedMeasurement(
+                table: resolved.table, identity: resolved.identity, workflowID: name, conditions: resolved.conditions,
+                effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
+            )
+            for n in [2, 3] {
+                let expected = try ThreeOmegaStandardReader().read(resolved, harmonic: n)
+                let reading = try ThreeOmegaStandardReader().read(other, harmonic: n)
+                #expect(reading.signals.vN == expected.signals.vN && reading.signals.iRms == expected.signals.iRms && reading.input == expected.input)
+            }
+        }
     }
 }
 

@@ -26,6 +26,8 @@ SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root 
         [--confirm <planDigest>] [--out <run.json>]
 SpinLab --inbox-agent trial status | reset [--reason <text>]
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
+        [--library <folder>] [--out <options.json>]
 SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <analysis.json>]
 SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] \
@@ -264,7 +266,9 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 
 `analyze` (`ThreeOmegaReadOnlyAnalysis`) reads a SpinLab V2 Library without taking a write lease or reading plot settings, and writes nothing except `--out` (which may not point into the Library).
 
-- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with their standardization `state`).
+- `analyze list` (`spinlab.inbox-agent.analyze-list/v1`) lists stored 3ω `datasets` and `sourcesWithoutDataset` (3ω Sources without a standardized Dataset, with their standardization `state`). It searches by the confirmed workflow name; `otherDatasets` counts the measurement tables it leaves out.
+- `analyze options` (`DatasetAnalysisOptionsRun`, `spinlab.inbox-agent.analyze-options/v1`) answers, for an explicit selection, which analyses each Dataset can be used for: 3ω field sweep, AHE and RT. The workflow name takes no part. Each analysis states its needs beside the reader that uses them (`option(_:)`), so the answer and the analysis cannot disagree. `state` is `available` (`signals`: harmonics or channels), `missing` (`missing` names everything the data lacks) or `needsConfirmation` (`toConfirm`: a signal on an unconfirmed channel, an unconfirmed harmonic, two lock-ins on one harmonic). `run` says where the analysis is done; the AHE and RT pages of the Workbench still list files by name. A 3ω field sweep needs a magnetic-field sweep axis, the transverse voltage of 2ω (Y) or a higher order (X), the excitation current and a temperature. `notJudged` lists what has no Dataset or is unknown, and `notes` what this command does not cover. Exit code: 0 done, 1 something could not be read or found, 3 nothing was read.
+- `analyze run`, `figures` and `extract` read a Dataset by its columns, whatever its name. With `--sample`, a Dataset named 3ω or not named is always reported, and one under another name is included when its columns are a lock-in field sweep.
 - `analyze run` requires at least one of `--dataset`, `--source` or `--sample` (nothing is chosen automatically). It returns `state`: `"done"` (exit 0), `"partial"` (exit 1, at least one input failed or had an unanalyzed harmonic) or `"nothingAnalyzed"` (exit 3).
 - Each selected input ends as `analyzed`, `excluded` or `failed` in `inputs[]` (`counts.selected = analyzed + excluded + failed`). `sweeps[]` reports the 1ω control and nω HFE/WA values, `unavailable` fits (failed HFE is never replaced by WA) and reader `warnings`. `comparisons[]` reports `complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits` and `noComparisonReason`. `scaling` is `notComputed` because α/β require an explicitly chosen RT Dataset and device dimensions.
 

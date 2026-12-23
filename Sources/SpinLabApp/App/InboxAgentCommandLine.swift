@@ -15,6 +15,8 @@ import SpinLabCore
 ///             [--confirm <planDigest>] [--out <run.json>]
 ///     SpinLab --inbox-agent trial status | reset [--reason <text>]
 ///     SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
+///     SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--library <folder>]
+///             [--out <options.json>]
 ///     SpinLab --inbox-agent analyze run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] [--library <folder>]
 ///             [--out <analysis.json>]
 ///     SpinLab --inbox-agent analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder>
@@ -42,8 +44,8 @@ import SpinLabCore
 /// `trial` shows or resets the trial record that decides between those modes. `run`, `trial` and `archive-folders` read
 /// their words strictly (`InboxAgentArguments`).
 ///
-/// `analyze` is read-only (#646, `ThreeOmegaReadOnlyAnalysis`): `list` names the 3ω Datasets and `run` analyses the ones
-/// selected. It reads words strictly, takes no Library lease and writes only `--out`. Its exit code is 0 when nothing
+/// `analyze` is read-only (#646, `ThreeOmegaReadOnlyAnalysis`): `list` names the 3ω Datasets, `options` says from the
+/// columns what the selected ones can be analysed for (#644, `DatasetAnalysisOptionsRun`) and `run` analyses the ones selected. It reads words strictly, takes no Library lease and writes only `--out`. Its exit code is 0 when nothing
 /// failed, 1 when an input could not be read and 3 when nothing selected could be analysed. `analyze figures`
 /// (#666, `ThreeOmegaStandardFigureRun`) draws, for every Sample and temperature, the loops of all its devices together (1ω, 2ω, 3ω;
 /// processed by default, `--views` adds raw or fit, `--with rahe-hc` adds R_AHE(T) and Hc(T), `--offset gap` offsets the loops), a
@@ -285,17 +287,17 @@ enum InboxAgentCommandLine {
         return (String(decoding: try encoder.encode(report), as: UTF8.self), refusal == nil ? 0 : 3)
     }
 
-    /// `analyze list | run`: read-only 3ω evidence from stored Datasets. It writes nothing but `--out`, which may not be
+    /// `analyze list | options | run`: read-only 3ω evidence from stored Datasets. It writes nothing but `--out`, which may not be
     /// inside the Library, and reads no plot setting.
     static func analyze(arguments: [String], environment: Environment) throws -> (output: String?, exitCode: Int32) {
         let index = commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
         if action == "recompute" { return try analyzeRecompute(arguments: arguments, environment: environment) }
-        let usage = "--inbox-agent analyze list | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], both with [--library <folder>] [--out <file>]; "
+        let usage = "--inbox-agent analyze list | options | run [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>], each with [--library <folder>] [--out <file>]; "
             + "or analyze figures [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <folder> [--views raw,processed,fit] [--with rahe-hc] [--offset none|gap] [--library <folder>]; "
             + "or analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv> [--only hfe,wa,hc] [--library <folder>]; "
             + "or analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <file>]"
-        guard ["list", "run", "figures", "extract"].contains(action) else {
+        guard ["list", "options", "run", "figures", "extract"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "analyze needs an action" : "Unknown analyze action \(action)") + ". Usage: \(usage)")
         }
         let selecting: Set<String> = action == "list" ? [] : ["--dataset", "--source", "--sample"]
@@ -351,6 +353,12 @@ enum InboxAgentCommandLine {
         var exitCode: Int32 = 0
         if action == "list" {
             data = try encoder.encode(ThreeOmegaReadOnlyAnalysis.list(rootURL: libraryRoot, service: service))
+        } else if action == "options" {
+            let report = try DatasetAnalysisOptionsRun.run(
+                datasetIDs: selection.datasetIDs, sourceIDs: selection.sourceIDs, sampleUIDs: selection.sampleUIDs, rootURL: libraryRoot, service: service
+            )
+            exitCode = DatasetAnalysisOptionsRun.exitCode(report)
+            data = try encoder.encode(report)
         } else {
             let report = try ThreeOmegaReadOnlyAnalysis.run(selection: selection, rootURL: libraryRoot, service: service)
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
