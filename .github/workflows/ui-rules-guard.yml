@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - name: Guard self-test (must reject deliberate violations)
         run: ./scripts/test_ui_rules.sh
@@ -23,9 +25,10 @@ jobs:
         run: |
           args=()
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --depth=1 origin "${{ github.base_ref }}"
-            # The first PR that introduces the baseline has nothing to compare against.
-            if git show "origin/${{ github.base_ref }}:scripts/ui_rules_baseline.json" > "$RUNNER_TEMP/base_baseline.json" 2>/dev/null; then
+            # A missing parent is an error. A PR introducing the list has no old list.
+            baseline="$(git ls-tree --name-only HEAD^1 -- scripts/ui_rules_baseline.json)"
+            if [[ -n "$baseline" ]]; then
+              git show "HEAD^1:$baseline" > "$RUNNER_TEMP/base_baseline.json"
               args=(--base-baseline "$RUNNER_TEMP/base_baseline.json")
             fi
           fi

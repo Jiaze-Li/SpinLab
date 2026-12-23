@@ -194,24 +194,26 @@ jobs:
           REQUIRE_PERIPHERY: '1'
         run: python3 -m unittest scripts/tests/test_check_unused_code.py
 
-      # Same pattern as the Architecture guards: pull requests run main's copy of the check against
-      # main's baseline. Only the pull request that introduces the check runs its own copy without
-      # --base-baseline; once merged, every later pull request is held to main's (baseline and allowlist).
+      # Use the test merge's first parent for the guard and both lists. A newer
+      # main may have removed entries while this job was waiting for a Mac.
       - name: Unused code only shrinks
         run: |
           set -euo pipefail
           guard=scripts/check_unused_code.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git fetch --no-tags --depth=1 origin main
-            if git cat-file -e origin/main:scripts/check_unused_code.py 2>/dev/null; then
+            # A PR introducing a guard or list has no earlier copy of that file.
+            git rev-parse --verify HEAD^1 > /dev/null
+            if git cat-file -e HEAD^1:scripts/check_unused_code.py; then
               guard="$RUNNER_TEMP/check_unused_code.py"
-              git show origin/main:scripts/check_unused_code.py > "$guard"
+              git show HEAD^1:scripts/check_unused_code.py > "$guard"
             fi
-            if git show origin/main:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json" 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/unused_code_baseline.json; then
+              git show HEAD^1:scripts/unused_code_baseline.json > "$RUNNER_TEMP/unused_code_base.json"
               args=(--base-baseline "$RUNNER_TEMP/unused_code_base.json")
             fi
-            if git show origin/main:scripts/unused_code_allowlist.json > "$RUNNER_TEMP/unused_code_allow.json" 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/unused_code_allowlist.json; then
+              git show HEAD^1:scripts/unused_code_allowlist.json > "$RUNNER_TEMP/unused_code_allow.json"
               args+=(--base-allowlist "$RUNNER_TEMP/unused_code_allow.json")
             fi
           fi

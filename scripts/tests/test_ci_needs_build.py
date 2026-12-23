@@ -50,6 +50,48 @@ class CINeedsBuildTests(unittest.TestCase):
         self.write(files)
         return self.decide(self.base, self.commit())
 
+    def test_unused_code_uses_the_test_merge_parent_even_after_main_changes(self):
+        # Run the workflow up to the actual scan, with a newer main and a PR
+        # that replaced the checker and both lists. Neither should be trusted.
+        files = ("check_unused_code.py", "unused_code_baseline.json", "unused_code_allowlist.json")
+        self.git("remote", "add", "origin", self.root.as_uri())
+        self.git("checkout", "-B", "main")
+        for version in ("base", "pr", "new-main"):
+            if version == "pr":
+                self.git("checkout", "-b", "topic")
+            if version == "new-main":
+                self.git("checkout", "main")
+            self.write({"scripts/" + name: version + name for name in files})
+            self.commit()
+        self.git("checkout", "--detach", "main^")
+        self.git("merge", "--no-ff", "-m", "test merge", "topic")
+        workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
+        step = workflow.split("- name: Unused code only shrinks", 1)[1].split("run: |", 1)[1]
+        script = step.split("python3 -u scripts/test_machine_guard.py", 1)[0]
+        script += 'printf "%s\\n" "$guard" "${args[@]}"'
+        paths = subprocess.run(["bash", "-ec", script.replace("${{ github.event_name }}", "pull_request")],
+                               cwd=self.root, env=dict(os.environ, RUNNER_TEMP=str(self.root)),
+                               check=True, text=True, capture_output=True).stdout.splitlines()
+        self.assertEqual(paths[1::2], ["--base-baseline", "--base-allowlist"])
+        self.assertEqual([pathlib.Path(path).read_text() for path in paths[::2]],
+                         ["base" + name for name in files])
+
+    def test_ui_baseline_can_be_introduced_but_a_missing_parent_fails(self):
+        workflow = (ROOT / ".github/workflows/ui-rules-guard.yml").read_text()
+        step = workflow.rsplit("run: |", 1)[1].split("./scripts/check_ui_rules.sh", 1)[0]
+        script = step.replace("${{ github.event_name }}", "pull_request") + 'echo "${#args[@]}"'
+        def run():
+            return subprocess.run(["bash", "-ec", script], cwd=self.root, capture_output=True,
+                                  env=dict(os.environ, RUNNER_TEMP=str(self.root)), text=True)
+        self.assertNotEqual(run().returncode, 0)
+        self.write({"scripts/ui_rules_baseline.json": "first"})
+        self.commit()
+        self.assertEqual(run().stdout.strip(), "0")
+        self.write({"scripts/ui_rules_baseline.json": "raised"})
+        self.commit()
+        self.assertEqual(run().stdout.strip(), "2")
+        self.assertEqual((self.root / "base_baseline.json").read_text(), "first")
+
     def test_documentation_skips(self):
         self.assertEqual(self.after({
             "docs/a.json": "1", "specs/04.md": "x", "AGENTS.md": "x", "scripts/gui_validation/README.md": "x"}), "false")
