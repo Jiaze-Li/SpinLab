@@ -18,6 +18,8 @@ enum ThreeOmegaStandardFigureContract {
         var frequencyHz: Double?
         /// How the numbers drawn were extracted ("HFE" for every fit-based number).
         var method: String?
+        /// Set by every loop figure (`ThreeOmegaMeasuredCondition`).
+        var group: ResearchConditionGroup? = nil
     }
 
     struct Figure: Codable, Hashable, Sendable {

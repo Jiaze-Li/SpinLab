@@ -254,7 +254,9 @@ enum ThreeOmegaResearchRecompute {
                 || difference(recorded: pair.correlation, recomputed: current.correlation) != nil
                 || difference(recorded: pair.deltaVolts, recomputed: current.deltaVolts) != nil
         }
-        for (quantity, differs) in [("display voltage traces", tracesChanged), ("screening metrics", metricsChanged)] where differs {
+        // A report saved before the limits were recorded has none to compare.
+        let limitsChanged = original.screening != nil && original.screening != fresh.screening
+        for (quantity, differs) in [("display voltage traces", tracesChanged), ("screening metrics", metricsChanged), ("screening limits", limitsChanged)] where differs {
             report.changes.append(Change(location: location, quantity: quantity, datasetID: nil, recorded: nil, recomputed: nil,
                                          recordedText: "stored", recomputedText: "changed", relativeDifference: nil, basis: basis))
         }
