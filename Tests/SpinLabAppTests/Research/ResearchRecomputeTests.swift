@@ -28,26 +28,30 @@ struct ResearchRecomputeTests {
 
     /// A topic with one update: the standard figure set of one Sample (0° and 30°), evidence e1 (30°, 3ω R_AHE as given)
     /// and e2 (0°, 3ω R_AHE 2 mΩ, correct).
-    static func saved(recordedValue: Double = 0.002) throws -> Saved {
+    /// `views` and `deviceCSV` make other updates of the same form: which loop views were stored, and the 30° loop.
+    static func saved(
+        recordedValue: Double = 0.002, method: String = "HFE", views: [ThreeOmegaStandardFigureSet.View] = ThreeOmegaStandardFigureSet.View.allCases,
+        versusTemperature: Bool = true, deviceCSV: Data = T.csv()
+    ) throws -> Saved {
         let base = T()
         let e = try R.env()
         let a = try base.add(e, device: "0deg", csv: T.csv())
-        let b = try base.add(e, device: "30deg", csv: T.csv())
+        let b = try base.add(e, device: "30deg", csv: deviceCSV)
         let scratch = FileManager.default.temporaryDirectory.appending(path: "SpinLab_recompute_\(UUID().uuidString)", directoryHint: .isDirectory)
         let figures = scratch.appending(path: "figures", directoryHint: .isDirectory)
-        _ = try ThreeOmegaStandardFigureRun.run(selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: ThreeOmegaStandardFigureSet.View.allCases, versusTemperature: true),
+        _ = try ThreeOmegaStandardFigureRun.run(selection: .init(sampleUIDs: [e.s.uidA]), request: .init(views: views, versusTemperature: versusTemperature),
                                                 rootURL: e.root, service: e.service, outputFolder: figures)
         _ = try ResearchSubmitCommand.sealedFigureSet(in: figures, parameters: ["views": "test"], keyURL: ResearchFigureSeal.defaultKeyURL())
-        func evidence(_ id: String, device: String, dataset: String, value: Double) -> ResearchEvidence {
+        func evidence(_ id: String, device: String, dataset: String, value: Double, method: String) -> ResearchEvidence {
             .init(id: id, sampleUID: e.s.uidA, sample: nil, device: device, harmonic: 3, temperatureK: 30, currentRmsA: 0.002, frequencyHz: nil,
-                  datasets: [.init(id: dataset, revision: 1)], quantity: "R_AHE", method: "HFE", value: value, unit: "Ω")
+                  datasets: [.init(id: dataset, revision: 1)], quantity: "R_AHE", method: method, value: value, unit: "Ω")
         }
         let draft = ResearchDraft(
             topic: .init(id: nil, title: "Recompute example", question: "Does the 30° device give 2 mΩ?"),
             kind: .newMeasurement, title: "First look", summary: "Both devices read.", author: .init(kind: "agent", name: "recompute-test"),
             claims: [.init(id: "c1", text: "Both devices give a 3ω R_AHE.", state: .supported, change: .new, evidence: ["e1", "e2"])],
             synthesis: .init(known: [.init(updateID: nil, claimID: "c1")]),
-            evidence: [evidence("e1", device: "30deg", dataset: b.dataset, value: recordedValue), evidence("e2", device: "0deg", dataset: a.dataset, value: 0.002)]
+            evidence: [evidence("e1", device: "30deg", dataset: b.dataset, value: recordedValue, method: method), evidence("e2", device: "0deg", dataset: a.dataset, value: 0.002, method: "HFE")]
         )
         let lease = LibraryWriteLease(lockDirectory: scratch.appending(path: "lease", directoryHint: .isDirectory))
         #expect(lease.acquire(rootURL: e.root) == .writable)
@@ -144,6 +148,91 @@ struct ResearchRecomputeTests {
         #expect(report.state == "partial", "\(report.changes)")
         #expect(report.notCompared.contains { $0.contains("Evidence e1") && $0.contains("alpha") })
         #expect(report.notCompared.contains { $0.contains("Evidence e2") && $0.contains("combines 2 Datasets") })
+    }
+
+    /// Too few high-field points for an HFE; the window average of the 3ω loop still exists.
+    static let noHFE = T.csv(fields: [10000, 5000, 0, -5000, -10000, -5000, 0, 5000, 10000])
+
+    /// What `analyze extract` gives for the 30° loop at 3ω.
+    static func extracted(_ s: Saved) throws -> ThreeOmegaStandardFigureSet.Extraction {
+        let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: [s.device]), rootURL: s.e.root, service: s.e.service, extractions: true)
+        return try #require(loaded.reads.first?.outcome(3).sweep?.extraction)
+    }
+
+    @Test("An update without the fit view, one loop without HFE: unchanged, also with R_AHE(T) stored, and the other loop's HFE evidence is compared", arguments: [false, true])
+    func processedOnlyHasNoFitFailure(versusTemperature: Bool) throws {
+        let s = try Self.saved(views: [.processed], versusTemperature: versusTemperature, deviceCSV: Self.noHFE); defer { s.cleanup() }
+        let extraction = try Self.extracted(s)
+        #expect(extraction.raheHFEOhm == nil)
+        let wa = try #require(extraction.raheWAOhm)
+        try Self.tamper(s) { update in
+            update.evidence[0].method = "WA"
+            update.evidence[0].value = wa
+        }
+        let update = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: s.updateURL))
+        #expect(update.coverage.contains { $0.harmonic == 3 && $0.state == .drawn }, "the loops must be drawn together: \(update.coverage)")
+        #expect(X.storedViews(update) == [.processed] && update.figures.contains { $0.kind == .raheVsT && $0.view == .fit } == versusTemperature)
+        let report = try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        #expect(report.state == "unchanged", "\(report.changes) \(report.notCompared)")
+        #expect(report.checked.evidence == 2 && report.checked.coverageRows == update.coverage.count && report.checked.coverageRows > 0)
+    }
+
+    @Test("An update with the fit view still reports a real fitFailure change; one whose fit failed when saved is unchanged")
+    func fitFailureIsStillCompared() throws {
+        let s = try Self.saved(views: [.processed, .fit], versusTemperature: false, deviceCSV: Self.noHFE); defer { s.cleanup() }
+        try Self.tamper(s) { $0.evidence.removeFirst() }
+        let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: s.updateURL))
+        // The fit view was asked for and drawn for no harmonic: only the coverage says so.
+        #expect(stored.figures.allSatisfy { $0.view == .processed } && stored.coverage.contains { $0.state == .fitFailure && $0.harmonic == 3 })
+        let same = try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        #expect(same.state == "unchanged", "\(same.changes) \(same.notCompared)")
+
+        // The 3ω row was drawn with its fit when saved (a fit figure and `drawn`), and has no HFE now.
+        var fit = try #require(stored.figures.first { $0.harmonic == 3 })
+        fit.id = "fig_fit"
+        fit.view = .fit
+        try Self.tamper(s) { update in
+            update.figures.append(fit)
+            for index in update.coverage.indices { update.coverage[index].state = .drawn }
+        }
+        let report = try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        #expect(report.state == "changed")
+        #expect(report.changes.contains { $0.location.hasPrefix("coverage") && $0.location.contains("3ω") && $0.recordedText == "drawn" && $0.recomputedText == "fitFailure" })
+    }
+
+    @Test("Window-average evidence is compared with the window average, never with HFE", arguments: ["WA", "window average", "Window average"])
+    func windowAverageEvidence(method: String) throws {
+        // A rippled loop: its HFE and window average differ.
+        let s = try Self.saved(method: method, deviceCSV: T.csv(noise: 0.05)); defer { s.cleanup() }
+        let extraction = try Self.extracted(s)
+        let wa = try #require(extraction.raheWAOhm), hfe = try #require(extraction.raheHFEOhm)
+        #expect(X.difference(recorded: wa, recomputed: hfe) != nil, "the test needs two different numbers")
+        func run(_ value: Double, method: String = method) throws -> X.Report {
+            try Self.tamper(s) { update in
+                update.evidence[0].value = value
+                update.evidence[0].method = method
+            }
+            return try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        }
+        let same = try run(wa)
+        #expect(same.state == "unchanged" && same.checked.evidence == 2, "\(same.changes) \(same.notCompared)")
+        let change = try #require(try run(hfe).changes.first)
+        #expect(change.location == "evidence e1" && change.quantity == "R_AHE(3ω) (window average)" && change.recorded == hfe && change.recomputed == wa)
+        #expect(try run(wa, method: "HFE").changes.first?.recomputed == hfe)
+    }
+
+    @Test("Another method, and Hc by window average, stay under notCompared")
+    func otherMethodsAreNotCompared() throws {
+        let s = try Self.saved(); defer { s.cleanup() }
+        try Self.tamper(s) { update in
+            update.evidence[0].method = "peak to peak"
+            update.evidence[1].quantity = "Hc"
+            update.evidence[1].method = "WA"
+        }
+        let report = try X.run(topicID: s.topicID, updateID: nil, rootURL: s.e.root, service: s.e.service)
+        #expect(report.state == "partial" && report.checked.evidence == 0, "\(report.changes)")
+        #expect(report.notCompared.contains { $0.contains("Evidence e1") && $0.contains("peak to peak") })
+        #expect(report.notCompared.contains { $0.contains("Evidence e2") && $0.contains("Hc by method WA") })
     }
 
     @Test("The command: exit 0 unchanged, 1 changed, words read strictly, --out outside the Library")

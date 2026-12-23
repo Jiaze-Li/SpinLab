@@ -99,9 +99,13 @@ enum ThreeOmegaResearchRecompute {
         }
 
         var rebuilt = Figures.Output()
+        var coverage: [C.CoverageRow] = []
+        var reads: [Figures.DatasetRead] = []
         if !readable.isEmpty {
             let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service, extractions: true)
             rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: Figures.View.allCases, versusTemperature: true))
+            coverage = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: storedViews(update))).coverage
+            reads = loaded.reads
             ThreeOmegaHarmonicReport.attach(to: &rebuilt.figures, reads: loaded.reads)
             for item in loaded.inputs.items where item.status == "failed" {
                 report.notCompared.append("Dataset \(item.datasetID ?? "?") could not be read again: \(item.reasons.joined(separator: "; "))")
@@ -133,7 +137,7 @@ enum ThreeOmegaResearchRecompute {
         // Coverage: the state of every row the update recorded.
         for row in update.coverage {
             let rowDatasets = update.figures.filter { row.figures.contains($0.id) }.flatMap(\.datasets).map(\.id)
-            guard let now = rebuilt.coverage.first(where: { same($0, row) }) else {
+            guard let now = coverage.first(where: { same($0, row) }) else {
                 let what = "Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"), \(row.device ?? "?")"
                 report.notCompared.append(gone(rowDatasets).map { "\(what): not compared, its Dataset \($0) is gone." } ?? "\(what): no row any more.")
                 continue
@@ -148,7 +152,8 @@ enum ThreeOmegaResearchRecompute {
             }
         }
 
-        // Evidence: an R_AHE or Hc of one Dataset at one harmonic is the fit's number for that sweep.
+        // Evidence: an R_AHE or Hc of one Dataset at one harmonic is the fit's number for that sweep. It is taken from the sweep,
+        // not from a fit figure: that figure is not drawn when any of its loops has no HFE, and the other numbers still exist.
         for evidence in update.evidence {
             guard let value = evidence.value else { continue }
             let ids = evidence.datasets.map(\.id)
@@ -164,18 +169,17 @@ enum ThreeOmegaResearchRecompute {
                 report.notCompared.append("Evidence \(evidence.id) combines \(ids.count) Datasets; how they were combined is not recorded, so it is not recomputed.")
                 continue
             }
-            guard evidence.method == nil || evidence.method == "HFE" else {
-                report.notCompared.append("Evidence \(evidence.id) uses method \(evidence.method ?? ""); only HFE numbers are recomputed.")
+            let byWindowAverage = isWindowAverage(evidence.method)
+            guard evidence.method == nil || evidence.method == "HFE" || (byWindowAverage && quantity == "R_AHE") else {
+                report.notCompared.append("Evidence \(evidence.id) gives \(quantity) by method \(evidence.method ?? ""); only HFE numbers and the window average of R_AHE are recomputed.")
                 continue
             }
-            let facts = rebuilt.figures
-                .filter { $0.figure.kind == "loopOverlay" && $0.figure.view == "fit" && $0.figure.harmonic == harmonic }
-                .flatMap(\.data.sweeps).first { $0.datasetID == datasetID }
-            let now = quantity == "R_AHE" ? facts?.raheHFEOhm : facts?.hcT
+            let extraction = reads.first { $0.datasetID == datasetID }?.outcome(harmonic).sweep?.extraction
+            let now = quantity == "Hc" ? extraction?.hcT : byWindowAverage ? extraction?.raheWAOhm : extraction?.raheHFEOhm
             report.checked.evidence += 1
             if let change = difference(recorded: value, recomputed: now) {
                 report.changes.append(Change(
-                    location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)", datasetID: datasetID,
+                    location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)" + (byWindowAverage ? " (window average)" : ""), datasetID: datasetID,
                     recorded: value, recomputed: now, recordedText: nil, recomputedText: now == nil ? "does not exist now" : nil,
                     relativeDifference: change.isFinite ? change : nil, basis: basis(ids)
                 ))
@@ -186,6 +190,21 @@ enum ThreeOmegaResearchRecompute {
         report.state = !report.changes.isEmpty ? "changed" : report.notCompared.isEmpty ? "unchanged" : "partial"
         return report
     }
+
+    // MARK: What the update asked for
+
+    /// The loop views the update was saved with. `fitFailure` exists only when the fit view was asked for, so coverage is
+    /// compared as computed for these views and no others. An update whose fit view failed everywhere holds no fit figure;
+    /// its `fitFailure` rows say that it was asked for. R_AHE(T) also has the view `fit` but comes from `--with rahe-hc`, so
+    /// only loop figures count.
+    static func storedViews(_ update: ResearchUpdate) -> [Figures.View] {
+        var stored = Set(update.figures.filter { $0.kind == .loopOverlay }.map(\.view.rawValue))
+        if update.coverage.contains(where: { $0.state == .fitFailure }) { stored.insert(Figures.View.fit.rawValue) }
+        return Figures.View.allCases.filter { stored.contains($0.rawValue) }
+    }
+
+    /// The names of the window average in evidence: `WA` (the `method` column of `analyze extract`) or its full name.
+    static func isWindowAverage(_ method: String?) -> Bool { ["wa", "window average"].contains(method?.lowercased()) }
 
     // MARK: Matching
 
