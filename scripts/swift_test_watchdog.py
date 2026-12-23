@@ -288,16 +288,10 @@ def collect_swift_version(cwd: str) -> str:
 
 
 def build_artifact_dir(base_dir: Optional[str]) -> Path:
-    root = Path(base_dir) if base_dir else Path(tempfile.gettempdir()) / "spinlab-test-watchdog"
+    root = Path(base_dir) if base_dir else Path(__file__).resolve().parent.parent / ".build" / "spinlab-test-logs"
     root.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    artifact_dir = Path(tempfile.mkdtemp(prefix=f"run-{stamp}-{os.getpid()}-", dir=str(root)))
-    try:
-        from cleanup_test_artifacts import write_artifact_marker
-        write_artifact_marker(artifact_dir, "watchdog-run")
-    except Exception:
-        pass
-    return artifact_dir
+    return Path(tempfile.mkdtemp(prefix=f"run-{stamp}-{os.getpid()}-", dir=str(root)))
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -360,7 +354,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--artifact-dir",
         default=os.environ.get("SPINLAB_WATCHDOG_ARTIFACT_DIR"),
-        help="Base directory for diagnostic artifacts (default: $TMPDIR/spinlab-test-watchdog).",
+        help="Base directory for diagnostic artifacts (default: .build/spinlab-test-logs, emptied by the next full run).",
     )
     parser.add_argument(
         "--keep-artifacts",

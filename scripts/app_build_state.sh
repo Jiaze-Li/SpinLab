@@ -138,7 +138,7 @@ merged_into_main() {
   ref="$(main_ref)" || return 1
   git merge-base --is-ancestor "$commit" "$ref" && return 0
   base="$(git merge-base "$commit" "$ref")" || return 1
-  idx="$(mktemp)"
+  idx="$(mktemp "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
   if GIT_INDEX_FILE="$idx" git read-tree "$ref" 2>/dev/null \
     && git diff --binary --no-renames "$base" "$commit" -- "${inputs[@]}" \
       | GIT_INDEX_FILE="$idx" git apply --cached --check -R 2>/dev/null; then

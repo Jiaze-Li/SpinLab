@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Tests for scripts/bump_version_after_merge.sh with a throwaway origin and a fake `gh`.
 set -uo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 FILE="Sources/SpinLabCore/AppVersion.swift"
 

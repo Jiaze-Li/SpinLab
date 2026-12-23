@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Focused reproducible tests for scripts/test_rule_drift_guard.sh using an isolated git repo.
 set -uo pipefail
+# Private temporary folder, deleted when this script ends (scripts/test_files.py).
+[[ -n "${SPINLAB_TEST_FILES:-}" ]] || exec python3 "$(dirname "$0")/test_files.py" -- bash "$0" "$@"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SRC_SCRIPT="$ROOT_DIR/scripts/test_rule_drift_guard.sh"
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/spinlab.XXXXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 REPO="$TMP/repo"

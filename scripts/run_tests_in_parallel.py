@@ -4,7 +4,7 @@
 Why: one test process runs every @MainActor test on its single main thread and every
 `.rulesGlobalState` suite behind one process-wide gate, so a single `swift test` process keeps
 well under one CPU core busy for most of the run. Several processes, each with its own main
-thread, its own Rules gate and its own TMPDIR, run the same tests on more cores.
+thread and its own Rules gate, run the same tests on more cores.
 
 What stays the same: every test runs exactly once. The top-level test types listed by
 `swift test list` are split into chunks; a pool of worker slots runs one chunk per `swift test`
@@ -50,6 +50,7 @@ REPO = Path(__file__).resolve().parent.parent
 WATCHDOG = REPO / "scripts" / "swift_test_watchdog.py"
 MODULE = "SpinLabAppTests"
 CHUNKS_PER_WORKER = 3
+LOG_DIR = REPO / ".build" / "spinlab-test-logs"  # emptied by the next full run
 STATE_FILE = REPO / ".build" / "spinlab-full-run.json"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "swift-test-times.json"
 RESUME_MAX_SEC = 2 * 3600
@@ -159,14 +160,6 @@ def slowest_first(chunks: list[list[str]], times: dict) -> list[list[str]]:
     return sorted(chunks, key=lambda c: -sum(times.get(t, average) for t in c))
 
 
-def _write_marker(directory: Path, kind: str) -> None:
-    try:
-        from cleanup_test_artifacts import write_artifact_marker
-        write_artifact_marker(directory, kind)
-    except Exception:
-        pass
-
-
 def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, float, Path]:
     """Run one chunk under the watchdog with its usual limits (SPINLAB_WATCHDOG_MAX_SEC, default
     900 s; SPINLAB_WATCHDOG_IDLE_SEC, default 240 s; both reach the chunk through the inherited
@@ -174,25 +167,18 @@ def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, fl
     a chunk holds about 1/(workers*3) of it (the full parallel run took 185-188 s on a GitHub Mac).
     A chunk the watchdog kills returns its non-zero code (124 idle, 125 max time), which main()
     makes the run's status, so a kill always fails the run and is never hidden."""
-    tmp = Path(tempfile.mkdtemp(prefix=f"spinlab-tests-{k}-"))
-    _write_marker(tmp, "parallel-test-tmp")
-    env = dict(os.environ, TMPDIR=str(tmp) + "/")
     regex = "^" + re.escape(MODULE) + r"\.(" + "|".join(re.escape(t) for t in types) + r")(/|\.|$)"
     log = logdir / f"chunk{k:02d}.log"
     start = time.monotonic()
     with open(log, "w") as fh:
         status = subprocess.run(
             [sys.executable, "-u", str(WATCHDOG), "--", "swift", "test", "--skip-build", "--filter", regex],
-            cwd=REPO, env=env, stdout=fh, stderr=subprocess.STDOUT,
+            cwd=REPO, stdout=fh, stderr=subprocess.STDOUT,
         ).returncode
     secs = time.monotonic() - start
     text = log.read_text(errors="replace")
     swift_testing = sum(int(m.group(1)) for m in SWIFT_TESTING_RE.finditer(text))
     xctest = max((int(m.group(1)) for m in XCTEST_RE.finditer(text)), default=0)
-    if status == 0:
-        shutil.rmtree(tmp, ignore_errors=True)
-    else:
-        print(f"[tests] chunk {k:02d}: keeping temp dir for diagnostics: {tmp}", flush=True)
     return status, swift_testing, xctest, secs, log
 
 
@@ -241,8 +227,8 @@ def main() -> int:
         chunks = suspects + slowest_first(make_chunks(rest, count - len(suspects)), times)
         if suspects:
             print(f"[tests] {len(suspects)} chunks that failed last time go first; the run stops if one fails again", flush=True)
-    logdir = Path(tempfile.mkdtemp(prefix="spinlab-test-logs-"))
-    _write_marker(logdir, "parallel-test-logs")
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    logdir = Path(tempfile.mkdtemp(prefix="chunks-", dir=LOG_DIR))
     print(f"[tests] {expected} tests in {len(per_type)} types, {len(chunks)} chunks on {workers} workers; logs in {logdir}", flush=True)
 
     results: dict[int, tuple[int, int, int, float, Path]] = {}
