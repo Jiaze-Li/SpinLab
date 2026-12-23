@@ -295,6 +295,7 @@ settings_path = os.path.join(cfg, "library_settings.json")
 settings = json.load(open(settings_path)) if os.path.exists(settings_path) else {}
 settings["rootPath"] = lib
 settings["webLibraryRepoPath"] = web
+settings.setdefault("allowedBatchPrefixes", ["PN"])  # required: without it the app ignores the whole file
 with open(settings_path, "w") as f: json.dump(settings, f, indent=2)
 # Research topics live in a V2 Library: turn the synthetic library preset into an empty one.
 shutil.rmtree(os.path.join(lib, "batches"))
@@ -503,6 +504,19 @@ stored = sorted(os.path.relpath(os.path.join(d, f), fx) for d, _, fs in os.walk(
 json.dump({"drop_left": walk(drop), "trash": trash, "trash_error": trash_error, "stored_for_empty_run": stored,
            "valid_csv_bytes": {k: os.path.getsize(os.path.join(drop, k)) for k in ("good/PN999_SRO110_60deg_123w.csv",)
                                if os.path.isfile(os.path.join(drop, k))}}, open(out, "w"), indent=2)
+PY
+  fi
+  if [[ "$flow_name" == publish_page ]]; then
+    # what the app recorded about each topic, what is left of the authorization, and which files reached the synthetic remote
+    python3 -I - "$fx_dir/config" "$run_dir/publish_state.json" <<'PY'
+import json, os, subprocess, sys
+cfg, out = sys.argv[1:3]
+rp = os.path.join(cfg, "research-publish")
+files = subprocess.run(["git", "-C", os.path.join(cfg, "remote.git"), "ls-tree", "-r", "--name-only", "main"],
+                       capture_output=True, text=True).stdout.split("\n")
+json.dump({"topics": json.load(open(os.path.join(rp, "sync-state.json"), encoding="utf-8")).get("topics"),
+           "authorization_left": [n for n in ("scope.json", "pending-scope-request.json") if os.path.exists(os.path.join(rp, n))],
+           "remote_files": [f for f in files if f]}, open(out, "w"), indent=2)
 PY
   fi
   if [[ "$flow_name" == three_omega_sample_result ]]; then
