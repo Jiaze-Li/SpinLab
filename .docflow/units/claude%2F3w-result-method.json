@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T16:40:39.395Z",
+  "updatedAt": "2026-12-23T16:40:42.014Z",
   "task": {
     "id": "claude/3w-result-method",
     "branch": "claude/3w-result-method",
@@ -216,7 +216,7 @@
       "title": "Record how a saved 3ω result was computed",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/824",
       "merged": false,
-      "updatedAt": "2026-12-23T16:26:00Z"
+      "updatedAt": "2026-12-23T16:40:23Z"
     },
     "completed": null,
     "outcome": null
