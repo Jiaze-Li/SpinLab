@@ -19,7 +19,14 @@
         "message": "Load folded figures before judging whether a research page is readable (#789)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 790,
+      "state": "open",
+      "title": "Load folded figures before judging whether a research page is readable",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/790",
+      "merged": false,
+      "updatedAt": "2026-12-23T03:13:56Z"
+    },
     "completed": null,
     "outcome": null
   }
