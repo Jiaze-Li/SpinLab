@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T13:45:05.182Z",
+  "updatedAt": "2026-12-23T13:46:12.047Z",
   "task": {
     "id": "claude/cloud-auto-build-selftest",
     "branch": "claude/cloud-auto-build-selftest",
@@ -8,12 +8,20 @@
     "task": "Development branch: claude/cloud-auto-build-selftest",
     "started": "2026-12-23T13:44:45Z",
     "status": "In progress",
-    "current": "Self-test: deliberate compile error",
+    "current": "Self-test: compiles again",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T13:44:47Z",
         "text": "Compile Swift changes on claude branches at every push"
+      },
+      {
+        "at": "2026-12-23T13:45:55Z",
+        "text": "Self-test: deliberate compile error"
+      },
+      {
+        "at": "2026-12-23T13:45:55Z",
+        "text": "Revert \"Self-test: deliberate compile error\""
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "claude/cloud-auto-build-selftest",
         "timestamp": "2026-12-23T13:44:47Z",
         "message": "Self-test: deliberate compile error"
+      },
+      {
+        "sha": "dfc8c229a7d8abdbf4b086f99a8b50946d5c7cd7",
+        "branch": "claude/cloud-auto-build-selftest",
+        "timestamp": "2026-12-23T13:45:55Z",
+        "message": "Revert \"Self-test: deliberate compile error\""
+      },
+      {
+        "sha": "3da9a25aa2cbcac0416360a62b162438b4a8b2f6",
+        "branch": "claude/cloud-auto-build-selftest",
+        "timestamp": "2026-12-23T13:45:55Z",
+        "message": "Self-test: compiles again"
       }
     ],
     "pr": null,
