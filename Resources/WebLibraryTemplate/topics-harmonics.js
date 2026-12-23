@@ -65,8 +65,8 @@
   // The limits belong to the report that was checked with them, not to this page.
   function limits(results) {
     const found = new Set(results.map(r => r?.screening).filter(s => Number.isFinite(s?.minimumCorrelation) && Number.isFinite(s?.maximumMismatch))
-      .map(s => `r ≥ ${number(s.minimumCorrelation)} and offset-corrected RMS mismatch ≤ ${number(s.maximumMismatch * 100)}%`));
-    return found.size ? [...found].join("; ") : "this report does not record the limits it used";
+      .map(s => `r ≥ ${number(s.minimumCorrelation)} and offset-corrected RMS mismatch ≤ ${number(s.maximumMismatch * 100)}% of the mean peak-to-peak span`));
+    return found.size ? [...found].join("; ") : "correlation and offset-corrected RMS mismatch; this report does not record the limits it used";
   }
 
   function build(figures, results, data, alone) {
@@ -258,7 +258,7 @@
             <strong>${esc(model.short.get(e.sample))} · ${esc(label(e.device))}${multi ? `<small>${units(e)}</small>` : ""}</strong>
             ${model.temps.map(temp => cell(result(e, temp, harmonic))).join("")}</button>`).join("")}
         </div></div><p>— Failed 1ω check · N/A No reliable comparison</p>
-        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen of the correlation (r) and the offset-corrected RMS mismatch relative to the mean peak-to-peak span: ${model.limits}. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
+        <details><summary>Screening method</summary><p>One sweep per device, compared within each field direction. The 1ω check is an exploratory screen: ${model.limits}. No ranking without 0°. Check phase and wiring before interpreting 2ω Y.</p></details></div>
         <div class="hr-card hr-selected">${samplePanel(model, update, uid, false)}<button data-si>View sample analysis ↓</button></div>`;
       host.querySelector(".hr-scroll").scrollLeft = scroll;
       if (model.temps.length > 2) host.querySelector(".hr-scroll").setAttribute("aria-label", "Scroll for more temperatures");
