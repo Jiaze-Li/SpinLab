@@ -35,7 +35,7 @@ Conflicts stop verification before the build. The guard never changes branches.
 
 To diagnose a problem that needs the whole suite, replace `--final` with
 `--diagnostic --reason "what needs the full run"`. This can run with local edits.
-It provides no final evidence and leaves the failed Swift acceptance record intact.
+It provides no final evidence and leaves both failed acceptance records intact.
 GitHub's Version Guard compares the temporary merge with its own first parent,
 so another release on main cannot change the check for that snapshot.
 
@@ -70,6 +70,26 @@ full run on it: one build and one test run instead of one per pull request.
 
 `SPINLAB_TEST_ALL_CHUNKS=1` ignores the earlier run and runs everything; use it to check a fix for a
 failure that needs load.
+
+After a failed `python3 scripts/run_python_tests.py --final`, the next final run can
+reuse complete passes from the three local web fixture files for topic publishing,
+topic pages and Web Library publishing guards. It prints the credited files and count.
+All other files run again, including files with skips or uncertain inputs. Nothing
+retries automatically. A previously failing file that now passes cleanly is marked
+`INTERMITTENT`. A skip in that file cannot clear the earlier failure.
+
+Credit requires the same clean commit and worktree, file list, environment (excluding
+temporary run paths and shell bookkeeping), Git settings, Python packages and tool
+identities, within two hours of the first run's start. Missing tools, requested
+screenshots, `PYTEST_ADDOPTS`, interrupted retries or invalid records disable reuse.
+`SPINLAB_TEST_ALL_CHUNKS=1` also forces all Python files to run. Success clears
+the resume record.
+
+The latest Python failure leaves a local `.build/spinlab-python-failure.json`
+with the commit, times, worker count, load, exit codes, available test names and
+locations, and timeout or Chrome exit clues. The clues are observations. Check
+the original output for the cause and assertion details. A successful retry keeps
+this report. Diagnostic failures write `.build/spinlab-python-diagnostic.json` separately.
 
 ### Which Mac
 

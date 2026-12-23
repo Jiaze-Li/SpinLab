@@ -1,10 +1,12 @@
 """Tests for scripts/run_python_tests.py: every file runs, and one bad file fails the run."""
 import importlib.util
+import json
 import os
 import shutil
 import site
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -53,14 +55,15 @@ def test_no_files_fails(run):
     assert run({})[0] == 1
 
 
-def test_python_command_needs_intent_and_takes_one_lock(tmp_path):
+@pytest.fixture
+def runner(tmp_path):
     scripts = tmp_path / "scripts"
     tests = scripts / "tests"
     tests.mkdir(parents=True)
     for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_machine_guard.py",
                  "test_files.py", "test_files_reaper.sh"):
         shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
-    (tests / "test_fixture.py").write_text(PASSING)
+
     (tmp_path / ".gitignore").write_text(".build/\n__pycache__/\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "SPINLAB_"))}
     # Isolate runner caches without hiding a user installation of pytest in CI.
@@ -68,15 +71,31 @@ def test_python_command_needs_intent_and_takes_one_lock(tmp_path):
     env.pop("DIRHELPER_USER_DIR_SUFFIX", None)
     env.update(SPINLAB_TEST_LOCK_FILE=str(tmp_path / ".build/lock"), SPINLAB_GAME_MODE_CMD="echo off",
                HOME=str(tmp_path / ".build/home"))
-    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"],
-                 ["update-ref", "refs/remotes/origin/main", "HEAD"]):
-        subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
-                       cwd=tmp_path, check=True, env=env)
+    env.pop("PYTEST_ADDOPTS", None)
+    env["SPINLAB_CHROME"] = sys.executable  # tool identity only, never launched
+    tools = tmp_path / ".build/bin"
+    tools.mkdir(parents=True)
+    for name in ("node", "openssl"):
+        (tools / name).symlink_to(sys.executable)
+    env["PATH"] = str(tools) + os.pathsep + env["PATH"]
 
     def launch(*args):
         return subprocess.run([sys.executable, *args], env=env, cwd=tmp_path,
                               capture_output=True, text=True, timeout=30)
 
+    def commit():
+        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"],
+                     ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
+                           cwd=tmp_path, check=True, env=env)
+
+    return tests, env, commit, launch
+
+
+def test_python_command_needs_intent_and_takes_one_lock(runner):
+    tests, _, commit, launch = runner
+    (tests / "test_fixture.py").write_text(PASSING)
+    commit()
     script = "scripts/run_python_tests.py"
     refused = launch(script)
     assert refused.returncode == 2 and "pytest" in refused.stderr
@@ -85,3 +104,110 @@ def test_python_command_needs_intent_and_takes_one_lock(tmp_path):
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
         assert "1 passed" in result.stdout
+
+
+def test_final_only_reuses_complete_web_passes_and_preserves_failure(runner, tmp_path):
+    tests, _, commit, launch = runner
+    web, skipped, broken = sorted(mod.LOCAL_WEB)
+    (tests / web).write_text(PASSING)
+    (tests / skipped).write_text(PASSING + "\nimport pytest\ndef test_skip(): pytest.skip('fixture')\n")
+    (tests / broken).write_text(
+        "from pathlib import Path\ndef test_browser():\n"
+        "    assert Path('.build/repaired').exists(), 'Chrome exited (code 0) private-sentinel'\n")
+    (tests / "test_other.py").write_text(PASSING)
+    commit()
+    script = "scripts/run_python_tests.py"
+    build = tmp_path / ".build"
+    state, report = build / "spinlab-python-run.json", build / "spinlab-python-failure.json"
+    first = launch(script, "--final")
+    assert first.returncode == 1, first.stdout + first.stderr
+    original = state.read_bytes(), report.read_bytes()
+    assert json.loads(original[0])["passed"] == {web: 1}
+    failure = json.loads(original[1])["failed"][broken]
+    assert failure["tests"] == ["test_browser"] and failure["chrome_exit"] and failure["load"]
+    assert failure["locations"] == [broken + ":3"]
+    assert b"private-sentinel" not in original[1]
+    check = launch(script, "--diagnostic", "--reason", "under load")
+    assert check.returncode == 1 and "4 of 4 files running" in check.stdout
+    assert original == (state.read_bytes(), report.read_bytes())
+    (build / "repaired").touch()
+    retry = launch(script, "--final")
+    assert retry.returncode == 0 and "3 of 4 files running" in retry.stdout, retry.stdout + retry.stderr
+    assert "INTERMITTENT" in retry.stdout and "4 passed, 1 skipped" in retry.stdout
+    assert not state.exists() and report.read_bytes() == original[1]
+    assert "4 of 4 files running" in launch(script, "--final").stdout
+
+
+def test_resume_requires_same_checkout_tools_and_settings(runner, tmp_path, monkeypatch):
+    tests, env, commit, _ = runner
+    files = sorted(mod.LOCAL_WEB)
+    for name in files:
+        (tests / name).write_text(PASSING)
+    commit()
+    monkeypatch.setattr(mod, "TESTS", tests)
+    for key in ("SPINLAB_CHROME", "PATH"):
+        monkeypatch.setenv(key, env[key])
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    monkeypatch.delenv("SPINLAB_RESEARCH_CAPTURES", raising=False)
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+    key = mod.snapshot(head, files)
+    assert key
+    monkeypatch.setenv("SPINLAB_TEST_FILES", "fresh")
+    monkeypatch.setenv("TMPDIR", "fresh")
+    assert key == mod.snapshot(head, files)
+    assert key != mod.snapshot(head, files[:-1])
+    assert mod.snapshot("old", files) is None
+    with monkeypatch.context() as patch:
+        patch.setenv("SPINLAB_RULES_BOOK_DIR", "new")
+        assert key != mod.snapshot(head, files)
+        patch.setenv("SPINLAB_CHROME", "missing")
+        assert mod.snapshot(head, files) is None
+    (tests / files[0]).write_text("")
+    assert mod.snapshot(head, files) is None
+
+
+def test_invalid_or_expired_record_never_skips_a_file(tmp_path):
+    files = sorted(mod.LOCAL_WEB)
+    state = tmp_path / "state"
+    data = dict(key="abc", passed={files[0]: 4}, failed=files[1:], started=time.time())
+    for change in (dict(key="old"), dict(started=time.time() - mod.RESUME_MAX_SEC - 1),
+                   dict(started=None), dict(failed=[files[0]]), dict(failed=[]),
+                   dict(passed={"unknown": 1}), dict(passed={files[0]: -1})):
+        state.write_text(json.dumps({**data, **change}))
+        assert not mod.prior_run(state, "abc", files)
+    state.write_text("{")
+    assert not mod.prior_run(state, "abc", files)
+
+
+@pytest.mark.parametrize("scenario", ["force", "changed", "skipped", "interrupted"])
+def test_resumed_runs_fail_closed(tmp_path, monkeypatch, capfd, scenario):
+    tests = tmp_path / "scripts/tests"
+    tests.mkdir(parents=True)
+    web = sorted(mod.LOCAL_WEB)[0]
+    for name in (web, "test_other.py"):
+        (tests / name).touch()
+    monkeypatch.setattr(mod, "TESTS", tests)
+    monkeypatch.setattr(mod, "TIMES_FILE", tmp_path / "times.json")
+    monkeypatch.setenv("SPINLAB_TEST_ALL_CHUNKS", "1" if scenario == "force" else "0")
+    state = tmp_path / ".build/spinlab-python-run.json"
+    mod.save_json(state, dict(key="same", started=time.time(), passed={web: 2}, failed=["test_other.py"]))
+    keys = iter(["same", "new" if scenario == "changed" else "same"])
+    monkeypatch.setattr(mod, "snapshot", lambda *_: next(keys))
+    seen = []
+
+    def run_file(path):
+        seen.append(path.name)
+        if scenario == "interrupted":
+            raise RuntimeError("interrupted")
+        return 0, ("1 skipped" if scenario == "skipped" else "1 passed") + " in 1s", 1
+
+    monkeypatch.setattr(mod, "run_file", run_file)
+    if scenario == "interrupted":
+        with pytest.raises(RuntimeError, match="interrupted"):
+            mod.main("head")
+        assert not state.exists()
+        return
+    assert mod.main("head") == (0 if scenario == "force" else 1)
+    assert ("test_other.py" in seen) and (web in seen) == (scenario == "force")
+    if scenario == "skipped":
+        assert "INTERMITTENT" not in capfd.readouterr().out
