@@ -40,5 +40,5 @@ cat > "$OUT/Contents/Info.plist" <<P
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 P
-codesign --force --sign - "$OUT"
+"$ROOT/scripts/sign_app_bundle.sh" "$OUT"
 echo "$OUT"

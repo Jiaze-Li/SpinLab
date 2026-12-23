@@ -4,49 +4,35 @@ import Testing
 
 @Suite("Keychain phone access token store")
 struct KeychainPhoneAccessTokenStoreTests {
-    private func store(
-        tool: [String: String?],
-        direct: [String: String?] = [:],
-        directCalls: Counter = Counter()
-    ) -> KeychainPhoneAccessTokenStore {
-        KeychainPhoneAccessTokenStore(
-            readViaSecurityTool: { tool[$0] ?? nil },
-            readDirectly: { account in directCalls.count += 1; return direct[account] ?? nil }
-        )
+    private func store(_ tool: [String: String]) -> KeychainPhoneAccessTokenStore {
+        KeychainPhoneAccessTokenStore(readViaSecurityTool: { tool[$0] }, isIsolated: { false })
     }
 
-    final class Counter { var count = 0 }
-
-    @Test("Both values from the security tool make the token without touching the direct read")
+    @Test("Both values from the security tool make the token")
     func toolGivesToken() {
-        let calls = Counter()
-        let token = store(tool: ["client-id": "abc", "client-secret": "xyz"], directCalls: calls).token()
+        let token = store(["client-id": "abc", "client-secret": "xyz"]).token()
         #expect(token == PhoneAccessToken(clientId: "abc", clientSecret: "xyz"))
-        #expect(calls.count == 0)
     }
 
-    @Test("When the tool yields nothing the direct read is used")
-    func fallsBackToDirectRead() {
-        let calls = Counter()
-        let token = store(
-            tool: ["client-id": "abc"],
-            direct: ["client-secret": "xyz"],
-            directCalls: calls
-        ).token()
-        #expect(token == PhoneAccessToken(clientId: "abc", clientSecret: "xyz"))
-        #expect(calls.count == 1)
+    @Test("A value the tool does not give means no token", arguments: [
+        [:], ["client-id": "abc"], ["client-secret": "xyz"], ["client-id": "", "client-secret": ""]
+    ])
+    func missingValueMeansNoToken(tool: [String: String]) {
+        #expect(store(tool).token() == nil)
     }
 
-    @Test("An empty tool answer counts as missing")
-    func emptyAnswerFallsBack() {
-        let token = store(tool: ["client-id": "", "client-secret": ""], direct: ["client-id": "a", "client-secret": "b"]).token()
-        #expect(token == PhoneAccessToken(clientId: "a", clientSecret: "b"))
-    }
-
-    @Test("A missing secret everywhere means no token")
-    func missingSecretMeansNoToken() {
-        #expect(store(tool: ["client-id": "abc"]).token() == nil)
-        #expect(store(tool: [:]).token() == nil)
+    /// A direct Keychain read opens the login-password dialog after every rebuild, so no product code may contain one.
+    @Test("No product code reads the Keychain directly")
+    func noDirectKeychainRead() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources", directoryHint: .isDirectory)
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        #expect(files.count > 100)
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(!text.contains("SecItemCopyMatching"), "\(file.lastPathComponent)")
+        }
     }
 
     @Test("The real tool returns nil for an account that does not exist, without hanging")
