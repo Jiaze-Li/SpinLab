@@ -1,0 +1,25 @@
+name: Cloud Compile
+
+# Compiles the app and its tests on Jack's Mac at every push of Swift changes to a `claude/**` branch.
+# Cloud sessions push there and have no Swift compiler, so without this a missing import or a stale
+# call shows only once the pull request is Ready. No tests run, and it is not a required check. The
+# build itself is Cloud Test's; "Cloud Test" in docs/architecture/TESTING_STRATEGY.md explains both.
+#
+# Safety: like Cloud Test it has no pull_request trigger, so a fork can never start it.
+on:
+  push:
+    branches:
+      - 'claude/**'
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile
+    uses: ./.github/workflows/cloud-test.yml

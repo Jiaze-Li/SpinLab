@@ -645,6 +645,34 @@ def test_standalone_page_upgrade_missing_and_legacy_touches_only_page_files(worl
         assert result["checkedWhere"]["isolatedSite"] == "notRun"
 
 
+def test_page_check_finds_node_with_the_path_of_an_app_opened_from_the_dock(tmp_path, monkeypatch) -> None:
+    import publish_research_topics as publish
+
+    on_path, fallback = tmp_path / "path", tmp_path / "homebrew"
+    for folder in (on_path, fallback):
+        folder.mkdir()
+    monkeypatch.setenv("PATH", str(on_path))
+    monkeypatch.setattr(publish, "NODE_FALLBACK_DIRS", (str(fallback),))
+    monkeypatch.setattr(publish, "_probe_topics_html", lambda site, access=None: ("ok", ""))
+    monkeypatch.setattr(publish, "_extract_key_figure_paths", lambda *args: (False, []))
+
+    assert publish.find_node() is None
+    status, reason, _, ran_chrome = publish.verify_page_readable("http://127.0.0.1:1", "top_a", "upd_a", b"{}", 0, 1)
+    assert (status, ran_chrome) == ("notVerified", False) and "node is not available" in reason
+
+    def install(folder: Path) -> str:
+        node = folder / "node"
+        node.write_text("#!/bin/sh\necho '{\"status\": \"readable\"}'\n")
+        node.chmod(0o755)
+        return str(node)
+
+    installed = install(fallback)
+    assert publish.find_node() == installed
+    status, _, _, ran_chrome = publish.verify_page_readable("http://127.0.0.1:1", "top_a", "upd_a", b"{}", 0, 1)
+    assert (status, ran_chrome) == ("readable", True)
+    assert install(on_path) == publish.find_node()
+
+
 def test_research_page_version_and_template_digest_stay_in_sync() -> None:
     """Guard against changing research web page templates without updating RESEARCH_PAGE_VERSION / digest."""
     from web_library_export.templates import (  # noqa: E402

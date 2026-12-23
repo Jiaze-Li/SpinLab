@@ -31,8 +31,10 @@ on:
         type: choice
         options: [mac, github]
         default: mac
+  # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on Jack's Mac.
+  workflow_call:
 
-# A newer push to the same branch cancels the older run.
+# A newer push to the same branch cancels the older run, whether it came from here or Cloud Compile.
 concurrency:
   group: cloud-test-${{ github.ref }}
   cancel-in-progress: true
@@ -112,7 +114,10 @@ jobs:
           set -o pipefail
           start=$SECONDS
           status=0
-          swift build --build-tests > build.log 2>&1 || status=$?
+          # On Jack's Mac the build takes the same lock as his local runs and waits for Game Mode.
+          guard=()
+          if [[ "$ON_GITHUB" != "true" ]]; then guard=(python3 -u scripts/test_machine_guard.py --); fi
+          ${guard[@]+"${guard[@]}"} swift build --build-tests > build.log 2>&1 || status=$?
           grep -E "error:" -A4 build.log | head -200 || true
           tail -3 build.log
           echo "build took $((SECONDS - start))s"
@@ -126,7 +131,7 @@ jobs:
           path: .build
           key: ${{ steps.keys.outputs.own }}${{ github.sha }}
 
-      # On Jack's Mac the tests run under scripts/test_machine_guard.py, like his local full run:
+      # On Jack's Mac the tests, too, run under scripts/test_machine_guard.py, like his local full run:
       # they wait for his own full run (one at a time per Mac) and for Game Mode, at lower priority.
       - name: Tests
         env:
@@ -139,7 +144,7 @@ jobs:
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
           filter="$INPUT_FILTER"
-          if [[ "${{ github.event_name }}" == "push" ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
+          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
           if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
           start=$SECONDS
