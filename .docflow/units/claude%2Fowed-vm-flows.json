@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T17:08:22.879Z",
+  "updatedAt": "2026-12-23T17:15:37.483Z",
   "task": {
     "id": "claude/owed-vm-flows",
     "branch": "claude/owed-vm-flows",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/owed-vm-flows",
     "started": "2026-12-24T01:07:44+08:00",
     "status": "In progress",
-    "current": "Let the publish and damaged-history acceptance flows reach what they check",
+    "current": "Check what the Publish page really released, sent and revoked",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T01:15:19+08:00",
+        "text": "Let the publish and damaged-history acceptance flows reach what they check"
+      }
+    ],
     "commits": [
       {
         "sha": "51c2a58b9f1f1e61bdd2c223765c6ad14370b279",
         "branch": "claude/owed-vm-flows",
         "timestamp": "2026-12-24T01:07:44+08:00",
         "message": "Let the publish and damaged-history acceptance flows reach what they check"
+      },
+      {
+        "sha": "7fda1b8313bde6ac68738881675dc6b445628f2c",
+        "branch": "claude/owed-vm-flows",
+        "timestamp": "2026-12-24T01:15:19+08:00",
+        "message": "Check what the Publish page really released, sent and revoked"
       }
     ],
     "pr": {
