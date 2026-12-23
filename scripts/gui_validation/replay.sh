@@ -275,7 +275,7 @@ prepare_flow_fixture() {
     publish_page)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
       python3 -I - "$fx_dir" <<'PY'
-import json, os, shutil, subprocess, sys
+import json, os, shutil, socket, subprocess, sys
 fx = sys.argv[1]
 cfg = os.path.join(fx, "config")
 lib = os.path.join(fx, "library")
@@ -283,6 +283,10 @@ remote = os.path.join(cfg, "remote.git")
 web = os.path.join(cfg, "web")
 rp = os.path.join(cfg, "research-publish")
 os.makedirs(rp, exist_ok=True)
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+with open(os.path.join(cfg, "site_port"), "w") as f: f.write(str(port))  # publish_site.py listens there during the flow
 subprocess.check_call(["git", "init", "--bare", "-b", "main", remote], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 subprocess.check_call(["git", "clone", "-q", remote, web], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 with open(os.path.join(web, "index.html"), "w") as f: f.write("hello")
@@ -335,7 +339,7 @@ with open(os.path.join(rp, "pending-scope-request.json"), "w") as f:
     json.dump({
         "schema": "spinlab.research-publish-scope-request/v1",
         "libraryID": lib_id, "remote": remote, "branch": "main",
-        "site": "http://127.0.0.1:9/", "audience": "Synthetic GUI test group",
+        "site": f"http://127.0.0.1:{port}/", "audience": "Synthetic GUI test group",
         "allTopics": True, "topicIDs": [], "requestedAt": "2026-12-20T07:00:00Z",
     }, f, indent=2)
 with open(os.path.join(rp, "sync-state.json"), "w") as f:
@@ -484,8 +488,13 @@ run_one_flow() {
     sess_args=(env "SPINLAB_GUI_WATCH_FILE=$fx_dir/config/library_settings.json" "SPINLAB_GUI_BETWEEN_SCRIPT=$HERE/archive_folders_failure_between.sh" "${sess_args[@]}")
   fi
 
-  local rc=0
+  local rc=0 site_pid=""
+  if [[ "$flow_name" == publish_page ]]; then
+    python3 "$HERE/publish_site.py" "$fx_dir/config/remote.git" "$(<"$fx_dir/config/site_port")" >/dev/null 2>&1 &
+    site_pid=$!
+  fi
   run_bounded_cmd "$TIMEOUT_SEC" "${sess_args[@]}" || rc=$?
+  if [[ -n "$site_pid" ]]; then kill "$site_pid" 2>/dev/null || true; fi
   if [[ "$flow_name" == inbox_discard ]]; then
     # state after the confirm step: guest Trash, what is left of the synthetic drop, anything stored for the empty run
     python3 -I - "$fx_dir" "$run_dir/post_confirm.json" <<'PY'

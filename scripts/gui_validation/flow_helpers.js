@@ -101,8 +101,8 @@ const SL = (() => {
     await view.click([Math.round((screenX - b.x) * scale), Math.round((screenY - b.y) * scale)]);
   };
 
-  // Types into a text field, replacing what it holds. It takes keys only after a pixel click, so its frame is read right
-  // before the click, and it is scrolled into view if needed. `is` picks the field by the JSON text of its query result:
+  // Types into a text field, at the end of what it holds. It takes keys only after a pixel click, so the field is scrolled
+  // into view if needed and clicked once its frame has stopped moving; then the text must be in it, else it is tried again. `is` picks the field by the JSON text of its query result:
   // its id, its placeholder or, for a filled field, its value.
   const typeInto = async (view, label, is, text) => {
     let seen = [];
@@ -111,12 +111,13 @@ const SL = (() => {
       for (const role of ["textfield", "textarea"]) seen.push(...((await view.query({ role })) || []));
       return seen.find(f => is(JSON.stringify(f))) || null;
     };
+    const fieldsSeen = () => `fields on the page: ${JSON.stringify(seen.map(f => [f.label, f.value])).slice(0, 600)}`;
     for (let i = 0; i < 12; i++) {
       let field;
       try {
         field = await waitFor(`field ${label}`, find);
       } catch (e) {
-        throw new Error(`${e.message}; fields on the page: ${JSON.stringify(seen.map(f => [f.label, f.value])).slice(0, 600)}`);
+        throw new Error(`${e.message}; ${fieldsSeen()}`);
       }
       const state = await view.getState({ include_screenshot: true, max_elements: 50 });
       const b = state.window_bounds;
@@ -128,13 +129,17 @@ const SL = (() => {
         await cua.sleep(500);
         continue;
       }
+      await cua.sleep(300);
+      const now = await find();
+      if (!now || now.frame.x !== field.frame.x || now.frame.y !== field.frame.y) continue;
       await view.click([Math.round(x * scale), Math.round(y * scale)]);
       await cua.sleep(250);
-      await view.hotkey(["cmd", "a"]);
       await view.typeText(text);
-      return;
+      await cua.sleep(300);
+      await find();
+      if (seen.some(f => String(f.value || "").includes(text))) return;
     }
-    throw new Error(`field ${label} never came into view`);
+    throw new Error(`could not type into field ${label}; ${fieldsSeen()}`);
   };
 
   const assertAllWindowsOnVD = async (pid, vdBounds, label = "windows") => {

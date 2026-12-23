@@ -15,7 +15,7 @@ const out = { checks: {}, shots: [] };
 const win = await SL.mainWindow(PID);
 const main = await cua.getApp({ pid: PID, windowId: win.window_id });
 
-const gone = (text) => SL.waitFor(`"${text}" to disappear`, async () => !(await SL.tree(main)).includes(text), { timeoutMs: 40000 });
+const gone = (text) => SL.waitFor(`"${text}" to disappear`, async () => !(await SL.tree(main)).includes(text), { timeoutMs: 45000, intervalMs: 1000 });
 
 // Navigate to Publish area.
 await SL.press(main, "Publish");

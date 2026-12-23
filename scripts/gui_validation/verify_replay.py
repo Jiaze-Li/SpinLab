@@ -713,6 +713,8 @@ def verify_publish_page(run_dir, label, failures):
     for topic, update in (("top_gui_held", "upd_held_1"), ("top_gui_failed", "upd_fail_1")):
         if not any(f.startswith(f"public/research/{topic}/") and update in f for f in state.get("remote_files") or []):
             failures.append(f"{label}: {topic} did not reach the remote; recorded as {topics.get(topic)}")
+        if (topics.get(topic) or {}).get("syncState") not in ("onlineDataMatches", "pageReadable"):
+            failures.append(f"{label}: {topic} was not confirmed on the synthetic site: {topics.get(topic)}")
     if state.get("authorization_left") != []:
         failures.append(f"{label}: still authorized after revoking: {state.get('authorization_left')}")
 
