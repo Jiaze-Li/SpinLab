@@ -45,6 +45,10 @@ def site(tmp_path_factory: pytest.TempPathFactory, rules_book: Path) -> Path:
     index = json.loads(index_path.read_text(encoding="utf-8"))
     for entry in index["samples"]:
         entry["displayName"] = entry["id"]
+        if entry["id"] == "PN4-a":  # an ID of the older form
+            entry["id"] = "PN4||STO|111"
+    for batch in index["batches"]:
+        batch["sampleKeys"] = ["PN4||STO|111" if key == "PN4-a" else key for key in batch["sampleKeys"]]
     index_path.write_text(json.dumps(index), encoding="utf-8")
     out = work / "public"
     _export(library, out)

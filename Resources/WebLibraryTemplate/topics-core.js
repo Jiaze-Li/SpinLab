@@ -14,7 +14,11 @@
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#39;");
 
+  // A topic or update ID becomes part of a file path.
   R.safeId = (id) => typeof id === "string" && SAFE_ID.test(id);
+  // A Sample ID never does: it is compared with the Library's list, escaped as text or encoded in a query. Older ones
+  // look like "PN1||STO|111".
+  R.sampleId = (id) => typeof id === "string" && id.trim() !== "" && id.length <= 200;
   // A path from a JSON file is only used when it stays inside the folder it was written for.
   R.safeRel = (path) => typeof path === "string" && path !== "" && !/^(\/|[A-Za-z]+:|\\)/.test(path) && !path.split("/").includes("..");
 
@@ -179,7 +183,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => { R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.map((x) => x.id)) : null; return R.publishedSet; })
     .catch(() => null));
-  R.isPublished = (id) => R.safeId(id) && (!R.publishedSet || R.publishedSet.has(id));
+  R.isPublished = (id) => R.sampleId(id) && (!R.publishedSet || R.publishedSet.has(id));
 
   R.saveScroll = () => history.replaceState({ ...(history.state || {}), scroll: window.scrollY }, "");
   // Change the address without redrawing the page (figure switching, zoom): Back returns to the previous selection.

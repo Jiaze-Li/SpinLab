@@ -484,6 +484,16 @@ try {
     assert.ok(sample.updates >= 3, 'its updates are listed separately from its topics');
     assert.equal(sample.lib, './index.html?sample=PN3-a');
     await shot('8-sample');
+    // A Sample ID of the older form ("PN4||STO|111") links from a report to its Library record and back.
+    const older = '?sample=PN4%7C%7CSTO%7C111';
+    await open(`?topic=${A}&update=upd_a1_first_ten`);
+    const chips = await run(`[...document.querySelectorAll('.rs-sample')].filter((x) => x.textContent.startsWith('PN4-a')).map((x) => x.getAttribute('href'))`);
+    assert.ok(chips.length && chips.every((href) => href === `./index.html${older}`), `the report links PN4-a to the Library (${JSON.stringify(chips)})`);
+    await send('Page.navigate', { url: `${base}/index.html${older}` }, sessionId);
+    await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey === 'PN4||STO|111' && !!document.querySelector('[data-research-updates] a')`), 'Library opens a Sample with an older ID and lists its research');
+    await open(await run(`new URL(document.querySelector('[data-research-for] a[href*="?sample="]').href).search`));
+    assert.equal(await run(`document.querySelector('a[href^="./index.html?sample="]')?.getAttribute('href')`), `./index.html${older}`, 'its research page opens and links back');
+    assert.ok(await run(`document.querySelectorAll('[data-section="updates"] .rs-card').length`) >= 1, 'its research page lists updates');
     await send('Page.navigate', { url: `${base}/index.html?sample=PN3-a` }, sessionId);
     await until(async () => await run(`document.querySelector('.sample-row.selected')?.dataset.sampleKey`), 'Library opens the linked Sample');
     assert.equal(await run(`document.querySelector('.sample-row.selected').dataset.sampleKey`), 'PN3-a');

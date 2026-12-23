@@ -35,7 +35,8 @@ UPD_R2 = "upd_r2_remeasure"
 
 def sample(n: int) -> dict:
     # PN20 sits on another substrate, so a Sample comparison must not offer it against the STO(111) Samples.
-    return {"uid": f"smp_pn{n:02d}", "name": f"PN{n}-a", "batch": "PN", "substrate": "LAO(001)" if n == 20 else "STO(111)", "webSampleID": f"PN{n}-a"}
+    # PN4 has a Library ID of the older form.
+    return {"uid": f"smp_pn{n:02d}", "name": f"PN{n}-a", "batch": "PN", "substrate": "LAO(001)" if n == 20 else "STO(111)", "webSampleID": "PN4||STO|111" if n == 4 else f"PN{n}-a"}
 
 
 def dataset_id(n: int, harmonic: int, temp: int) -> str:
