@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T14:00:14.276Z",
+  "updatedAt": "2026-12-23T14:23:22.095Z",
   "task": {
     "id": "claude/loving-pasteur-4e6a18",
     "branch": "claude/loving-pasteur-4e6a18",
     "title": "claude/loving-pasteur-4e6a18",
     "task": "Development branch: claude/loving-pasteur-4e6a18",
     "started": "2026-12-23T21:59:50+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Stop the false change in recomputed research updates and compare window-average evidence",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 827,
-      "state": "open",
+      "state": "closed",
       "title": "Stop the false change in analyze recompute and compare window-average evidence",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/827",
-      "merged": false,
-      "updatedAt": "2026-12-23T13:59:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T14:23:05Z",
+      "closedAt": "2026-12-23T14:23:05Z",
+      "updatedAt": "2026-12-23T14:23:05Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T14:23:05Z",
+    "outcome": "Merged"
   }
 }
