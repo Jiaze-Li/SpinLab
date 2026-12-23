@@ -69,6 +69,10 @@ saturated loop, so it does not exist when
   both sides, by more than 10 % of `|b⁺ − b⁻|`: the loop is still open, or lost in noise;
 - the scan does not return from the largest field on one side (one scan direction only).
 
+HFE stays an extrapolation. On synthetic tanh loops scanned to 1.2 T it is within 2 % when the
+transition is sharp (width up to 0.1 T); a transition spread over 0.3 T to 0.5 T can pass the 10 %
+limit and still be off by 20 % to 30 %, because the curve is not yet straight in the fit range.
+
 **WA (window average, cross-check).** Split the sweep in scan order at its first two zero
 crossings; on each near-zero branch average the 3 points closest to H = 0
 (`zeroBranchAveragePoints`) of the corrected signal; `WA = (M⁺ branch − M⁻ branch)/2`. The
