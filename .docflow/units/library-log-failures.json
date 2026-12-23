@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T11:14:44.871Z",
+  "updatedAt": "2026-12-23T12:13:59.362Z",
   "task": {
     "id": "library-log-failures",
     "branch": "library-log-failures",
     "title": "library-log-failures",
     "task": "Development branch: library-log-failures",
     "started": "2026-12-23T18:49:02+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep the Library lock test independent of how busy other tests are",
     "next": "",
     "history": [
@@ -52,13 +52,15 @@
     ],
     "pr": {
       "number": 822,
-      "state": "open",
+      "state": "closed",
       "title": "Show Library history and measurement-setting failures instead of dropping them",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/822",
-      "merged": false,
-      "updatedAt": "2026-12-23T11:14:26Z"
+      "merged": true,
+      "mergedAt": "2026-12-23T12:13:24Z",
+      "closedAt": "2026-12-23T12:13:24Z",
+      "updatedAt": "2026-12-23T12:13:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-23T12:13:24Z",
+    "outcome": "Merged"
   }
 }
