@@ -1373,8 +1373,44 @@ def test_every_queue_flow_has_a_verifier_spec():
     assert not missing, f"flows without a FLOW_SPECS entry in verify_replay.py: {missing}"
 
 
+def test_guest_task_evidence_is_final_when_the_task_ends():
+    """The driver daemon keeps writing after the task (it logs the guest's shutdown); the evidence must not change with it."""
+    with tempfile.TemporaryDirectory() as td:
+        home, out = os.path.join(td, "home"), os.path.join(td, "out")
+        bindir, kit = os.path.join(home, ".local", "bin"), os.path.join(td, "kit")
+        gv = os.path.join(kit, "repo", "scripts", "gui_validation")
+        os.makedirs(bindir)
+        os.makedirs(gv)
+        late = os.path.join(td, "late")
+        fake = os.path.join(bindir, "cua-driver")
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\ncase \"$1\" in\n  status) exit 1 ;;\n"
+                    f"  serve) echo started; while [ ! -e '{late}' ]; do sleep 0.1; done; echo shutdown; touch '{late}.done' ;;\n"
+                    "  *) echo '{}' ;;\nesac\n")
+        replay = os.path.join(gv, "replay.sh")
+        with open(replay, "w") as f:
+            f.write("#!/bin/sh\nexit 0\n")
+        os.chmod(fake, 0o755)
+        os.chmod(replay, 0o755)
+        tgz = os.path.join(td, "kit.tgz")
+        subprocess.run(["tar", "czf", tgz, "-C", td, "kit"], check=True)
+        try:
+            subprocess.run(["/bin/zsh", os.path.join(HERE, "tart_guest_task.sh"), tgz, out, "area_smoke", "0" * 40],
+                           env=dict(os.environ, HOME=home), check=True, timeout=60)
+            log = os.path.join(out, "cua-serve.log")
+            before = open(log).read()
+        finally:
+            open(late, "w").close()
+        deadline = time.time() + 30
+        while not os.path.exists(late + ".done") and time.time() < deadline:
+            time.sleep(0.1)
+        assert os.path.exists(late + ".done"), "the fake daemon never wrote its late line"
+        assert "started" in before and open(log).read() == before, "the daemon still writes into the evidence folder"
+
+
 def main():
     tests = [
+        test_guest_task_evidence_is_final_when_the_task_ends,
         test_every_queue_flow_has_a_verifier_spec,
         test_assert_all_windows_on_vd,
         test_gallery_phase_exact_counts_and_window_bounds,

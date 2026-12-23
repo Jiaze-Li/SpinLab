@@ -361,6 +361,8 @@ extension ThreeOmegaWorkspaceStore {
         }
         let confirmations = plan.concerns.map { "\($0) (confirmed by the user)" }
         if !confirmations.isEmpty { entry.conditions["confirmed"] = confirmations.joined(separator: "; ") }
+        // `scalingResult` always comes from `ThreeOmegaPlotComputation.scaling`, the one caller of the scaling use case, which
+        // sets its method. It is nil only for a result restored from before methods were recorded, and is then shown as unknown.
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
