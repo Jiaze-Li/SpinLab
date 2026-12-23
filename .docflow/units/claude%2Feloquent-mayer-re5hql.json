@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:10:44.968Z",
+  "updatedAt": "2026-12-23T09:15:11.970Z",
   "task": {
     "id": "claude/eloquent-mayer-re5hql",
     "branch": "claude/eloquent-mayer-re5hql",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/eloquent-mayer-re5hql",
     "started": "2026-12-23T08:16:57Z",
     "status": "Completed",
-    "current": "Record the condition of each loop figure in the contract golden (#795)",
+    "current": "Say the recorded limits once in the screening note (#795)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-23T09:10:27Z",
         "text": "Keep the harmonics of one Sample and condition in one report row (#795)"
+      },
+      {
+        "at": "2026-12-23T09:14:38Z",
+        "text": "Record the condition of each loop figure in the contract golden (#795)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "claude/eloquent-mayer-re5hql",
         "timestamp": "2026-12-23T09:10:27Z",
         "message": "Record the condition of each loop figure in the contract golden (#795)"
+      },
+      {
+        "sha": "9b037f25a2bad6b56350c996211879242cb3266c",
+        "branch": "claude/eloquent-mayer-re5hql",
+        "timestamp": "2026-12-23T09:14:38Z",
+        "message": "Say the recorded limits once in the screening note (#795)"
       }
     ],
     "pr": {
