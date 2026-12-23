@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T03:38:58.561Z",
+  "task": {
+    "id": "feat/research-plan-666-app",
+    "branch": "feat/research-plan-666-app",
+    "title": "feat/research-plan-666-app",
+    "task": "Development branch: feat/research-plan-666-app",
+    "started": "2026-12-23T11:38:42+08:00",
+    "status": "In progress",
+    "current": "Keep one Markdown Research Plan per Library and pin its revision in reports",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "15de79e7363987283022d5f11da0483dbb7d900d",
+        "branch": "feat/research-plan-666-app",
+        "timestamp": "2026-12-23T11:38:42+08:00",
+        "message": "Keep one Markdown Research Plan per Library and pin its revision in reports"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
