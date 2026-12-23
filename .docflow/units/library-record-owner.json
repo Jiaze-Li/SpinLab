@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23T10:12:57.938Z",
+  "task": {
+    "id": "library-record-owner",
+    "branch": "library-record-owner",
+    "title": "library-record-owner",
+    "task": "Development branch: library-record-owner",
+    "started": "2026-12-23T18:12:30+08:00",
+    "status": "In progress",
+    "current": "Give the stored Sample record one owner so concurrent saves cannot lose data",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "bad02fb583e1f59db47b6e8cc7072a6c454ce960",
+        "branch": "library-record-owner",
+        "timestamp": "2026-12-23T18:12:30+08:00",
+        "message": "Give the stored Sample record one owner so concurrent saves cannot lose data"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
