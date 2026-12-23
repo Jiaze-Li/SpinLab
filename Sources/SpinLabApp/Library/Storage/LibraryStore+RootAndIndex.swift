@@ -328,8 +328,7 @@ extension LibraryStore {
             }
 
             for batchDirectory in batchDirectories {
-                let batchJSONURL = batchDirectory.appending(path: "batch.json")
-                guard let batch = decodeBatch(from: batchJSONURL) else {
+                guard let batch = batchRecords.listed(in: batchDirectory) else {
                     issues.append("Unreadable batch.json: \(batchDirectory.lastPathComponent)")
                     continue
                 }
@@ -356,8 +355,7 @@ extension LibraryStore {
             }
         } else {
             for batchDirectory in batchDirectories {
-                let batchJSONURL = batchDirectory.appending(path: "batch.json")
-                guard let batch = decodeBatch(from: batchJSONURL) else {
+                guard let batch = batchRecords.listed(in: batchDirectory) else {
                     issues.append("Unreadable batch.json: \(batchDirectory.lastPathComponent)")
                     continue
                 }

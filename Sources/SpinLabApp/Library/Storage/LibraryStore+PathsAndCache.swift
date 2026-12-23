@@ -183,13 +183,12 @@ extension LibraryStore {
                 continue
             }
 
-            let batchJSON = entry.appending(path: "batch.json")
-            guard fileManager.fileExists(atPath: batchJSON.path) else {
+            guard batchRecords.exists(in: entry) else {
                 continue
             }
 
             let legacyBatchFolderName = entry.lastPathComponent
-            let sourceBatchID = decodeBatchID(from: batchJSON) ?? legacyBatchFolderName
+            let sourceBatchID = (try? batchRecords.read(in: entry))?.id ?? legacyBatchFolderName
             let prefix = batchPrefix(for: sourceBatchID)
             let targetPrefixURL = prefixDirectoryURL(rootURL, prefix: prefix)
             let targetBatchURL = targetPrefixURL.appending(path: legacyBatchFolderName, directoryHint: .isDirectory)
@@ -216,48 +215,6 @@ extension LibraryStore {
             return false
         }
         return values.isDirectory == true
-    }
-
-    func decodeBatchID(from batchJSONURL: URL) -> String? {
-        guard let data = try? Data(contentsOf: batchJSONURL) else {
-            return nil
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode(LibraryBatch.self, from: data))?.id
-    }
-
-    func decodeBatch(from batchJSONURL: URL) -> LibraryBatch? {
-        let key = batchJSONURL.path
-        let modificationDate = modificationDate(of: batchJSONURL)
-        if let cached = decodedBatchCache[key], cached.modificationDate == modificationDate {
-            return cached.batch
-        }
-        let data: Data
-        do {
-            data = try Data(contentsOf: batchJSONURL)
-        } catch {
-            logger.error(.library, "Failed to read batch JSON", metadata: [
-                "path": batchJSONURL.path,
-                "reason": error.localizedDescription
-            ])
-            decodedBatchCache[key] = DecodedBatchCacheEntry(modificationDate: modificationDate, batch: nil)
-            return nil
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded: LibraryBatch?
-        do {
-            decoded = try decoder.decode(LibraryBatch.self, from: data)
-        } catch {
-            logger.error(.library, "Failed to decode batch JSON", metadata: [
-                "path": batchJSONURL.path,
-                "reason": error.localizedDescription
-            ])
-            decoded = nil
-        }
-        decodedBatchCache[key] = DecodedBatchCacheEntry(modificationDate: modificationDate, batch: decoded)
-        return decoded
     }
 
     func decodeSamples(from batchDirectory: URL) -> [LibrarySample] {
@@ -291,8 +248,7 @@ extension LibraryStore {
             }
             var batchDirectories: [URL] = []
             for entry in entries where isDirectory(entry) {
-                let batchJSON = entry.appending(path: "batch.json")
-                if fileManager.fileExists(atPath: batchJSON.path) {
+                if batchRecords.exists(in: entry) {
                     batchDirectories.append(entry)
                 }
             }
@@ -311,8 +267,7 @@ extension LibraryStore {
 
         var batchDirectories: [URL] = []
         for entry in entries where isDirectory(entry) {
-            let directBatchJSON = entry.appending(path: "batch.json")
-            if fileManager.fileExists(atPath: directBatchJSON.path) {
+            if batchRecords.exists(in: entry) {
                 batchDirectories.append(entry)
                 continue
             }
@@ -322,8 +277,7 @@ extension LibraryStore {
                 continue
             }
             for nestedEntry in nested where isDirectory(nestedEntry) {
-                let nestedBatchJSON = nestedEntry.appending(path: "batch.json")
-                if fileManager.fileExists(atPath: nestedBatchJSON.path) {
+                if batchRecords.exists(in: nestedEntry) {
                     batchDirectories.append(nestedEntry)
                 }
             }

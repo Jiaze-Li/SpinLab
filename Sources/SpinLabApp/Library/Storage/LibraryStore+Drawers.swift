@@ -10,7 +10,6 @@ enum LibraryDrawerError: LocalizedError, Equatable {
     case unsafePath(path: String)
     case deletionDisabled
     case growthContractBatchRejectsLegacyWrite(batchId: String)
-    case batchFileUnreadable(batchId: String)
 
     /// Shown whenever a batch delete is refused. Batch deletion remains closed.
     static let deletionDisabledMessage = "删除功能暂未开放"
@@ -21,8 +20,6 @@ enum LibraryDrawerError: LocalizedError, Equatable {
             return Self.deletionDisabledMessage
         case let .growthContractBatchRejectsLegacyWrite(batchId):
             return "Batch '\(batchId)' keeps its growth parameters in Growth records; the old Batch-level growth fields can no longer be written."
-        case let .batchFileUnreadable(batchId):
-            return "Batch '\(batchId)' could not be read, so it was not overwritten."
         case let .nativeSampleConflict(sampleId, path):
             return "Cannot overwrite existing native sample '\(sampleId)' at '\(path)'. Registry cannot silently overwrite native sample scientific data."
         case let .batchUpdateFailedAfterSampleDeletion(sampleId, batchId, underlyingError):
@@ -40,7 +37,10 @@ enum LibraryDrawerError: LocalizedError, Equatable {
 }
 
 extension LibraryStore {
-    func createDrawer(for sample: LibrarySample, batch: LibraryBatch, rootURL: URL) throws {
+    /// `batchChanged` receives what was done to the Batch record as soon as it is done, so the caller can take it
+    /// back if this call or a later step fails.
+    func createDrawer(for sample: LibrarySample, batch: LibraryBatch, rootURL: URL,
+                      batchChanged: (BatchRecordChange) -> Void = { _ in }) throws {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(layoutError) = layout {
             throw layoutError
@@ -91,51 +91,23 @@ extension LibraryStore {
             }
         }
 
-        var batchToWrite = batch
-        let batchJSONURL = batchURL.appending(path: "batch.json")
-        if isV2 {
-            if fileManager.fileExists(atPath: batchJSONURL.path),
-               let existingDiskBatch = decodeBatch(from: batchJSONURL) {
-                if batchToWrite.origin == nil || batchToWrite.origin?.isEmpty == true {
-                    batchToWrite.origin = existingDiskBatch.origin
-                }
-            }
-            batchToWrite.sampleKeys = []
-        } else {
-            let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
-            if fileManager.fileExists(atPath: batchJSONURL.path),
-               let existingDiskBatch = decodeBatch(from: batchJSONURL) {
-                if batchToWrite.origin == nil || batchToWrite.origin?.isEmpty == true {
-                    batchToWrite.origin = existingDiskBatch.origin
-                }
-                var preservedKeys = Set([sample.id])
-                let candidateKeys = Set(batchToWrite.sampleKeys).union(existingDiskBatch.sampleKeys)
-                for candidateKey in candidateKeys {
-                    let candidateSampleDir = samplesDir
-                        .appending(path: sanitizedPathComponent(candidateKey), directoryHint: .isDirectory)
-                    if fileManager.fileExists(atPath: candidateSampleDir.path) {
-                        preservedKeys.insert(candidateKey)
-                    }
-                }
-                batchToWrite.sampleKeys = preservedKeys.sorted()
-            } else {
-                var preservedKeys = Set([sample.id])
-                for candidateKey in batchToWrite.sampleKeys {
-                    let candidateSampleDir = samplesDir
-                        .appending(path: sanitizedPathComponent(candidateKey), directoryHint: .isDirectory)
-                    if fileManager.fileExists(atPath: candidateSampleDir.path) {
-                        preservedKeys.insert(candidateKey)
-                    }
-                }
-                batchToWrite.sampleKeys = preservedKeys.sorted()
-            }
-        }
-
+        let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
         if isV2 {
             sampleToWrite = sampleToWrite.strippingBatchGrowthParameters()
         }
 
-        try writeBatchChecked(batchToWrite, to: batchURL)
+        batchChanged(try batchRecords.save(in: batchURL) { existing in
+            // Adding a Sample changes nothing else about a Batch that is already there.
+            var saved = existing ?? batch
+            saved.updatedAt = batch.updatedAt
+            if !isV2 {
+                let others = Set(batch.sampleKeys).union(existing?.sampleKeys ?? []).filter { key in
+                    fileManager.fileExists(atPath: samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory).path)
+                }
+                saved.sampleKeys = others.union([sample.id]).sorted()
+            }
+            return saved
+        }.change)
         try sampleRecords.create(sampleToWrite, in: sampleURL)
         invalidateNodeCache(at: sampleURL)
         invalidateNodeCache(at: batchURL)
@@ -180,37 +152,19 @@ extension LibraryStore {
         let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: batch.id)
         try LibraryWriteLease.shared.ensureWritable(batchURL)
         try fileManager.createDirectory(at: batchURL, withIntermediateDirectories: true)
-        var batchToWrite = batch
-        let batchJSONURL = batchURL.appending(path: "batch.json")
-        if isV2 {
-            if fileManager.fileExists(atPath: batchJSONURL.path),
-               let existingDiskBatch = decodeBatch(from: batchJSONURL) {
-                if batchToWrite.origin == nil || batchToWrite.origin?.isEmpty == true {
-                    batchToWrite.origin = existingDiskBatch.origin
-                }
+        let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
+        func folder(_ key: String) -> URL { samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory) }
+        let batchToWrite = try batchRecords.save(in: batchURL) { existing in
+            var saved = batch.keepingOrigin(of: existing)
+            if isV2 {
+                saved.sampleKeys = []
+            } else if let existing {
+                // Native Samples on disk that the caller did not list stay listed; keys without a folder go.
+                let native = existing.sampleKeys.filter { sampleRecords.listed(in: folder($0))?.isNativeOrManual == true }
+                saved.sampleKeys = Set(batch.sampleKeys).union(native).filter { fileManager.fileExists(atPath: folder($0).path) }.sorted()
             }
-            batchToWrite.sampleKeys = []
-        } else if fileManager.fileExists(atPath: batchJSONURL.path),
-                  let existingDiskBatch = decodeBatch(from: batchJSONURL) {
-            if batchToWrite.origin == nil || batchToWrite.origin?.isEmpty == true {
-                batchToWrite.origin = existingDiskBatch.origin
-            }
-            // Preserve still-existing native sample keys on disk that might not be in batch.sampleKeys
-            let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
-            var preservedKeys = Set(batchToWrite.sampleKeys)
-            for existingKey in existingDiskBatch.sampleKeys {
-                let existingDir = samplesDir.appending(path: sanitizedPathComponent(existingKey), directoryHint: .isDirectory)
-                if sampleRecords.exists(in: existingDir), sampleRecords.listed(in: existingDir)?.isNativeOrManual == true {
-                    preservedKeys.insert(existingKey)
-                }
-            }
-            // Filter out any sampleKey whose sample directory does not exist on disk
-            batchToWrite.sampleKeys = preservedKeys.filter { key in
-                let sampleDir = samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory)
-                return fileManager.fileExists(atPath: sampleDir.path)
-            }.sorted()
-        }
-        try writeBatchChecked(batchToWrite, to: batchURL)
+            return saved
+        }.batch
         invalidateNodeCache(at: batchURL)
         invalidateNodeCache(at: batchURL.deletingLastPathComponent())
         invalidateNodeCache(at: isV2 ? recordsDirectoryURL(rootURL) : batchesDirectoryURL(rootURL))
@@ -318,15 +272,12 @@ extension LibraryStore {
 
         if !isV2 {
             // 2. Update batch.json sampleKeys (V1 only; V2 does not maintain sampleKeys on disk)
-            let batchJSONURL = batchURL.appending(path: "batch.json")
-            if fileManager.fileExists(atPath: batchJSONURL.path) {
+            if batchRecords.exists(in: batchURL) {
                 do {
-                    guard var batch = decodeBatch(from: batchJSONURL) else {
-                        throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: batchJSONURL.path)
+                    try batchRecords.change(in: batchURL) { batch in
+                        batch.sampleKeys.removeAll { $0 == sample.id }
+                        batch.updatedAt = Date()
                     }
-                    batch.sampleKeys.removeAll { $0 == sample.id }
-                    batch.updatedAt = Date()
-                    try writeBatchChecked(batch, to: batchURL)
                 } catch {
                     throw LibraryDrawerError.batchUpdateFailedAfterSampleDeletion(
                         sampleId: sample.id,
@@ -387,9 +338,8 @@ extension LibraryStore {
         // Validate batch IDs across physical directories for collisions before modifying any file
         var batchDirectoriesByID: [String: URL] = [:]
         for batchDir in batchDirs {
-            let batchJSONURL = batchDir.appending(path: "batch.json")
-            guard fileManager.fileExists(atPath: batchJSONURL.path) else { continue }
-            guard let batch = decodeBatch(from: batchJSONURL) else {
+            guard batchRecords.exists(in: batchDir) else { continue }
+            guard let batch = batchRecords.listed(in: batchDir) else {
                 throw LibraryIndexSyncError.incomplete(["Unreadable batch.json: \(batchDir.lastPathComponent)"])
             }
             let normalizedKey = batch.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -402,32 +352,23 @@ extension LibraryStore {
         var reconciled: [String: [String]] = [:]
 
         for batchDir in batchDirs {
-            let batchJSONURL = batchDir.appending(path: "batch.json")
-            guard fileManager.fileExists(atPath: batchJSONURL.path) else {
-                continue
-            }
-            guard var batch = decodeBatch(from: batchJSONURL) else {
+            guard batchRecords.exists(in: batchDir) else { continue }
+            guard let batch = batchRecords.listed(in: batchDir) else {
                 throw LibraryIndexSyncError.incomplete(["Unreadable batch.json: \(batchDir.lastPathComponent)"])
             }
             if let batchID, batch.id != batchID {
                 continue
             }
             let samplesDir = batchDir.appending(path: "samples", directoryHint: .isDirectory)
-            var validKeys: [String] = []
-            var staleKeys: [String] = []
-            for key in batch.sampleKeys {
-                let sampleDir = samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory)
-                if fileManager.fileExists(atPath: sampleDir.path) {
-                    validKeys.append(key)
-                } else {
-                    staleKeys.append(key)
-                }
+            func isStale(_ key: String) -> Bool {
+                !fileManager.fileExists(atPath: samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory).path)
             }
-            if !staleKeys.isEmpty {
-                batch.sampleKeys = validKeys.sorted()
-                try writeBatchChecked(batch, to: batchDir)
-                invalidateNodeCache(at: batchDir)
-                invalidateNodeCache(at: batchDir.deletingLastPathComponent())
+            if batch.sampleKeys.contains(where: isStale) {
+                var staleKeys: [String] = []
+                try batchRecords.change(in: batchDir) { batch in
+                    staleKeys = batch.sampleKeys.filter(isStale)
+                    batch.sampleKeys = batch.sampleKeys.filter { !isStale($0) }.sorted()
+                }
                 reconciled[batch.id] = staleKeys
             }
         }
@@ -448,43 +389,6 @@ extension LibraryStore {
             return v2SampleDirectoryURL(rootURL, sampleUID: uid)
         }
         return sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
-    }
-
-    private struct V2BatchDiskPayload: Encodable {
-        var id: String
-        var displayName: String
-        var sheetName: String
-        var metadata: [String: String]
-        var numericTags: [String: Double]
-        var numericDisplay: [String: String]
-        var updatedAt: Date
-        var origin: String?
-
-        init(_ batch: LibraryBatch) {
-            self.id = batch.id
-            self.displayName = batch.displayName
-            self.sheetName = batch.sheetName
-            self.metadata = batch.metadata
-            self.numericTags = batch.numericTags
-            self.numericDisplay = batch.numericDisplay
-            self.updatedAt = batch.updatedAt
-            self.origin = batch.origin
-        }
-    }
-
-    private func isV2BatchDirectory(_ batchURL: URL) -> Bool {
-        batchURL.deletingLastPathComponent().lastPathComponent == "batches"
-            && batchURL.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "records"
-    }
-
-    func writeBatchChecked(_ batch: LibraryBatch, to batchURL: URL) throws {
-        let url = batchURL.appending(path: "batch.json")
-        if isV2BatchDirectory(batchURL) {
-            try writeV2BatchPayload(V2BatchDiskPayload(batch), to: url, batchID: batch.id)
-        } else {
-            try writeJSONChecked(batch, to: url)
-        }
-        invalidateNodeCache(at: batchURL)
     }
 
     func writeJSONChecked<T: Encodable>(_ value: T, to url: URL) throws {

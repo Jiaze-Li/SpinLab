@@ -199,6 +199,14 @@ struct LibraryBatch: Identifiable, Codable, Hashable, Sendable {
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
     }
+
+    /// Where a Batch came from is set once; saving one without an origin keeps the stored one.
+    func keepingOrigin(of existing: LibraryBatch?) -> LibraryBatch {
+        guard origin?.isEmpty != false, let existing else { return self }
+        var copy = self
+        copy.origin = existing.origin
+        return copy
+    }
 }
 
 struct AppliedMeasurement: Codable, Hashable, Identifiable, Sendable {

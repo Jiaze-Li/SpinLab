@@ -200,24 +200,3 @@ struct RegistrySheetProfile {
         return profiles
     }
 }
-
-// MARK: - Identity direction (future phases, not implemented here)
-//
-// 1. Human identifiers are NOT machine identity. A physical Sample may have
-//    multiple human identifiers (e.g. `PN110` and `SRO1` referring to the
-//    same object).
-// 2. The current `LibrarySample.id`/`sampleKey` is a legacy storage/
-//    reconciliation key — not the final machine identity model.
-// 3. Future model: `Sample { machineUID, humanIdentifiers[], semanticDescriptor,
-//    legacy storageKey during migration }`. `machineUID` must be opaque,
-//    stable, and persisted — never regenerated on every parse.
-// 4. Future UID assignment belongs at the parsed Registry → persisted
-//    Library reconciliation boundary (existing Sample → preserve
-//    machineUID; new Sample → assign one), never inside
-//    `LibraryRegistryParser`.
-// 5. Migration is additive: Phase 1 (this commit) is `humanIdentifiers[]`
-//    only; Phase 2 adds persisted `machineUID` alongside the legacy
-//    storageKey; Phase 3 migrates logical references/diff/UI selection to
-//    UID; Phase 4 migrates filesystem/drawer paths only if actually needed.
-//    The `HumanIdentifier`/`RegistryIdentifierCell` layer introduced here
-//    must survive all of those phases unchanged.

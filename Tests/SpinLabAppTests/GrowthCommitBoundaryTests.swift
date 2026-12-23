@@ -317,14 +317,12 @@ struct GrowthCommitBoundaryTests {
         object["futureField"] = ["keep": "me", "n": 3]
         try JSONSerialization.data(withJSONObject: object).write(to: w.batchJSON)
 
-        let batchURL = w.root.appending(path: "records/batches/PN140", directoryHint: .isDirectory)
         let stale = try #require(w.store.decodeBatch(from: w.batchJSON))      // held by a view/service before the commit
         let g1 = try append(w, op: "g1", uids: [w.uidA, w.uidB])
 
         var edited = stale
         edited.displayName = "Renamed by a stale editor"
         try w.store.updateBatch(edited, rootURL: w.root)
-        try w.store.writeBatchChecked(edited, to: batchURL)
 
         let after = try JSONSerialization.jsonObject(with: Data(contentsOf: w.batchJSON)) as! [String: Any]
         #expect(after["displayName"] as? String == "Renamed by a stale editor")
@@ -348,9 +346,6 @@ struct GrowthCommitBoundaryTests {
         tampered.numericTags["氧压"] = 999
         let before = try Data(contentsOf: w.batchJSON)
         #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) { try w.store.updateBatch(tampered, rootURL: w.root) }
-        #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) {
-            try w.store.writeBatchChecked(tampered, to: w.batchJSON.deletingLastPathComponent())
-        }
         #expect(try Data(contentsOf: w.batchJSON) == before)
 
         var renamed = try #require(w.store.decodeBatch(from: w.batchJSON))
@@ -365,7 +360,7 @@ struct GrowthCommitBoundaryTests {
         _ = try append(w, op: "g1", uids: [w.uidA])
         let batch = try #require(w.store.decodeBatch(from: w.batchJSON))
         try Data("{ not json".utf8).write(to: w.batchJSON)
-        #expect(throws: LibraryDrawerError.batchFileUnreadable(batchId: "PN140")) { try w.store.updateBatch(batch, rootURL: w.root) }
+        #expect(throws: BatchRecordError.self) { try w.store.updateBatch(batch, rootURL: w.root) }
         #expect(try Data(contentsOf: w.batchJSON) == Data("{ not json".utf8))
     }
 

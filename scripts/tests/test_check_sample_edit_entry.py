@@ -49,6 +49,9 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(kinds('let u = root.appending(path: "records/samples/x/sample.json")\n'), ["record"])
         self.assertEqual(kinds("let s = try d.decode(LibrarySample.self, from: data)\n"), ["record"])
         self.assertEqual(kinds("let s = try d.decode(\n  LibrarySample.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds('let u = dir.appending(path: "batch.json")\n'), ["record"])
+        self.assertEqual(kinds("let b = try d.decode(LibraryBatch.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds("try batchRecords.change(in: u) { $0 = old }\n"), ["record"])
 
     def test_whole_record_replacement_is_found(self):
         self.assertEqual(kinds("try sampleRecords.change(in: u) { $0 = old }\n"), ["record"])
