@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:21:11.931Z",
+  "updatedAt": "2026-12-23T08:21:28.443Z",
   "task": {
     "id": "hfe-saturated-branch",
     "branch": "hfe-saturated-branch",
@@ -46,7 +46,7 @@
       "title": "Fit HFE only on the saturated branch of a 3ω loop",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/805",
       "merged": false,
-      "updatedAt": "2026-12-23T08:12:05Z"
+      "updatedAt": "2026-12-23T08:20:59Z"
     },
     "completed": null,
     "outcome": null
