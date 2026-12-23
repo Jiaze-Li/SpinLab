@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T08:12:19.554Z",
+  "updatedAt": "2026-12-23T08:21:11.931Z",
   "task": {
     "id": "hfe-saturated-branch",
     "branch": "hfe-saturated-branch",
@@ -8,12 +8,16 @@
     "task": "Development branch: hfe-saturated-branch",
     "started": "2026-12-23T16:11:09+08:00",
     "status": "In progress",
-    "current": "State how accurate HFE is on gradually switching loops",
+    "current": "Use closed synthetic loops where tests expect an HFE value",
     "next": "",
     "history": [
       {
         "at": "2026-12-23T16:12:02+08:00",
         "text": "Fit HFE only on the saturated branch of a 3ω loop"
+      },
+      {
+        "at": "2026-12-23T16:20:55+08:00",
+        "text": "State how accurate HFE is on gradually switching loops"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "hfe-saturated-branch",
         "timestamp": "2026-12-23T16:12:02+08:00",
         "message": "State how accurate HFE is on gradually switching loops"
+      },
+      {
+        "sha": "cb15d81a1645d8d933c4c5a2760afa5f9cb242fe",
+        "branch": "hfe-saturated-branch",
+        "timestamp": "2026-12-23T16:20:55+08:00",
+        "message": "Use closed synthetic loops where tests expect an HFE value"
       }
     ],
     "pr": {
