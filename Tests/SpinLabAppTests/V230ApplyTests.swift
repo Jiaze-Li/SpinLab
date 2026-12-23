@@ -627,7 +627,7 @@ private struct Fixture {
         return InboxFeatureStore(
             inboxRepository: repository,
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         )
     }
 }

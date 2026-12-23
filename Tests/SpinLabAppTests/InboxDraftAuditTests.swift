@@ -68,7 +68,7 @@ struct InboxDraftAuditTests {
                 interactionSnapshot: SpinLabInteractionSnapshot()
             )),
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability(),
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled),
             auditLogger: audit
         )
         var draft = makeDraft(conditions: ["temperature": "300 K"])

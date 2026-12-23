@@ -16,7 +16,7 @@ struct RegistryPrefillTests {
     @Test("Pre-fill uses the one alias table and normalizer; unknown Registry text stays visible as pending")
     func prefillThroughSharedRules() throws {
         let (sample, batch) = registryRow()
-        let classifier = SubstrateSemanticClassifier(compiled: SpinLabRuleProvider.shared.ruleSet().compiled)
+        let classifier = SubstrateSemanticClassifier(compiled: FixedRules.bundled.ruleSet().compiled)
         let prefill = RegistryPrefill.make(registrySamples: [sample], registryBatch: batch, existing: nil, rules: .builtin, classifier: classifier)
         #expect(prefill.batchId == "PN122" && prefill.growthTypeID == "pld")
         #expect(prefill.inputs["growthTemperature"] == "700" && prefill.inputs["oxygenPressure"] == "100")
@@ -35,7 +35,7 @@ struct RegistryPrefillTests {
         let other = LibrarySample(id: "smp_other", displayName: "PN122 - LAO", batchId: "PN122", substrateRaw: "LAO(001)", substrateDisplay: "LAO(001)",
                                   substrateTokens: [], substrateTags: [], metadata: [:], numericTags: [:], numericDisplay: [:], updatedAt: Date(), sampleUID: "smp_other", origin: "native")
         let index = LibraryIndex(createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil, batches: [batch], samples: [native, other])
-        let classifier = SubstrateSemanticClassifier(compiled: SpinLabRuleProvider.shared.ruleSet().compiled)
+        let classifier = SubstrateSemanticClassifier(compiled: FixedRules.bundled.ruleSet().compiled)
         let prefill = RegistryPrefill.make(registrySamples: [sample], registryBatch: batch, existing: index, rules: .builtin, classifier: classifier)
         #expect(prefill.possibleExisting.map(\.uid) == ["smp_native"])
         #expect(index.samples.count == 2)   // the pre-fill never changes the Library

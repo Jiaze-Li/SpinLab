@@ -12,7 +12,7 @@ struct GrowthProjectionTests {
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
         let ids = (0..<3).map { _ in SampleIdentityRule.makeRandomUID() }
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let sro = [GrowthRawField("material", "SRO"), GrowthRawField("oxygenPressure", "100 mT"), GrowthRawField("growthPulseCount", "2000")]
         guard case .success = service.createSamplesWithFirstGrowth(
             drafts: ids.map { CreateNativeSampleDraft(batchId: "PN400", substrateDescription: "STO(001)", sampleUID: $0) },

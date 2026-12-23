@@ -42,7 +42,7 @@ struct NativeSampleBatchResilienceTests {
             batchId: "RB7", substrateDescription: "STO",
             displayName: "Native One", metadata: ["Target": "Native"]
         )
-        let outcome = NativeSampleCreationService().createSample(
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: draft, rootURL: root, libraryStore: store, settings: .default
         )
         guard case let .success(sample, _, _) = outcome else {
@@ -139,7 +139,7 @@ struct NativeSampleBatchResilienceTests {
         defer { try? FileManager.default.removeItem(at: parent) }
         let root = parent.appending(path: "NotYetCreated", directoryHint: .isDirectory)
         let store = LibraryStore()
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let prev = preview(batch: registryBatch(id: "RB7", sampleKeys: []), samples: [])
 
         #expect(!FileManager.default.fileExists(atPath: root.path))

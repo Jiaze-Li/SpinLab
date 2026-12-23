@@ -22,7 +22,7 @@ struct V514InboxFeatureStoreTests {
         return InboxFeatureStore(
             inboxRepository: repository,
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         )
     }
 

@@ -135,7 +135,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
 
         let sample = LibrarySample(
@@ -337,7 +337,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -439,7 +439,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -556,7 +556,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -628,7 +628,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // Create an orphan artifact on disk at samples/smp_0a0a0a01/_spinlab/results_index.json
@@ -695,7 +695,7 @@ struct LibraryMutationSafetyTests {
         #expect(try Data(contentsOf: orphanResultsURL) == initialOrphanBytes)
 
         // 3. Registry diff apply must also be blocked
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let previewIndex = LibraryIndex(createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil, batches: [batchObj], samples: [sampleObj])
         let preview = LibraryPreview(index: previewIndex, warnings: [])
@@ -716,7 +716,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -769,7 +769,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         // 1. Create native sample
@@ -816,7 +816,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -988,7 +988,7 @@ struct LibraryMutationSafetyTests {
             sampleUID: "smp_0a0a0a02"
         )
 
-        let creationService = NativeSampleCreationService()
+        let creationService = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let result = creationService.createSample(draft: draft, rootURL: root, libraryStore: store, settings: .default)
         guard case let .failure(error) = result else {
             Issue.record("createSample must fail when orphan artifact exists, even if stale index lists the sampleKey")
@@ -1084,7 +1084,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -1166,7 +1166,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let diffEngine = LibraryDiffEngine()
+        let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
         let settings = LibrarySettings.default
 
@@ -1240,7 +1240,7 @@ struct LibraryMutationSafetyTests {
 
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let creationService = NativeSampleCreationService()
+        let creationService = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
 
         let targetKey = "smp_0a0a0a03"
@@ -1328,7 +1328,7 @@ struct LibraryMutationSafetyTests {
             defer { cleanup(root) }
             let store = LibraryStore()
             try store.ensureRootDirectories(at: root)
-            let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+            let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
             let settings = LibrarySettings.default
 
             let sample = makeRegistrySample(id: "F4_\(tag)_S1", batch: "F4_\(tag)_B1", metadata: metadata, numericTags: tags)
@@ -1356,7 +1356,7 @@ struct LibraryMutationSafetyTests {
         defer { cleanup(root) }
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let settings = LibrarySettings.default
 
         // Keep one unrelated batch in preview so the diff only drops the empty batch.
@@ -1383,7 +1383,7 @@ struct LibraryMutationSafetyTests {
         defer { cleanup(root) }
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let settings = LibrarySettings.default
 
         let keep = makeRegistrySample(id: "MX_KEEP", batch: "MX_B1", metadata: ["Field": "v1"])
@@ -1414,7 +1414,7 @@ struct LibraryMutationSafetyTests {
         defer { cleanup(root) }
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let settings = LibrarySettings.default
 
         let s1 = makeRegistrySample(id: "OK_S1", batch: "OK_B1", metadata: ["Field": "v1"])
@@ -1449,7 +1449,7 @@ struct LibraryMutationSafetyTests {
         let hooked = HookedFileManager()
         let store = LibraryStore(fileManager: hooked)
         try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let settings = LibrarySettings.default
 
         let keep = makeRegistrySample(id: "RACE_KEEP", batch: "RACE_B1", metadata: ["Field": "v1"])
@@ -1513,7 +1513,7 @@ struct LibraryMutationSafetyTests {
         let hooked = HookedFileManager()
         let store = LibraryStore(fileManager: hooked)
         try store.ensureRootDirectories(at: root)
-        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine())
+        let sync = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
         let settings = LibrarySettings.default
 
         let keep = makeRegistrySample(id: "COMMIT_KEEP", batch: "COMMIT_B1", metadata: ["Field": "v1"])

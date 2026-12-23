@@ -63,7 +63,7 @@ struct StorageV2LayoutRoutingTests {
         try store.writeSampleChecked(legacySample, to: legacySampleURL)
 
         // Create a preferred-layout batch via NativeSampleCreationService
-        let creation = NativeSampleCreationService()
+        let creation = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let outcome = creation.createSample(
             draft: CreateNativeSampleDraft(batchId: "PN102", substrateDescription: "MgO(001)"),
             rootURL: root,
@@ -176,7 +176,7 @@ struct StorageV2LayoutRoutingTests {
         store.ensureRoot(at: root)
         try assertV2Invariants(at: root)
 
-        let creation = NativeSampleCreationService()
+        let creation = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let uid1 = SampleIdentityRule.makeRandomUID()
         let outcome1 = creation.createSample(
             draft: CreateNativeSampleDraft(batchId: "PN200", substrateDescription: "STO(001)", sampleUID: uid1),
@@ -230,7 +230,7 @@ struct StorageV2LayoutRoutingTests {
 
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
-        let creation = NativeSampleCreationService()
+        let creation = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let uid = SampleIdentityRule.makeRandomUID()
         guard case .success(let sample, _, _) = creation.createSample(
             draft: CreateNativeSampleDraft(batchId: "PN300", substrateDescription: "LAO(001)", sampleUID: uid),
@@ -267,7 +267,7 @@ struct StorageV2LayoutRoutingTests {
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
         let uid = SampleIdentityRule.makeRandomUID()
-        guard case .success(let sample, _, let index) = NativeSampleCreationService().createSample(
+        guard case .success(let sample, _, let index) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: "PN400", substrateDescription: "STO(001)", sampleUID: uid),
             rootURL: root,
             libraryStore: store,

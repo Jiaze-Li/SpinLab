@@ -29,7 +29,7 @@ enum AssetTestSupport {
     }
 
     static func makeSample(store: LibraryStore, root: URL, batch: String) throws -> LibrarySample {
-        let outcome = NativeSampleCreationService().createSample(
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: batch, substrateDescription: "STO(001)", sampleUID: SampleIdentityRule.makeRandomUID()),
             rootURL: root, libraryStore: store, settings: .default
         )
