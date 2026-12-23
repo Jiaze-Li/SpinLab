@@ -391,6 +391,41 @@ git checkout -q gate-branch
 SPINLAB_FORCE_INSTALL=1 build && ok "SPINLAB_FORCE_INSTALL=1 still installs from a branch" || bad "SPINLAB_FORCE_INSTALL=1 still installs from a branch" "$(cat "$TMP/build.log")"
 unset SPINLAB_INSTALL_GATE_PATH SPINLAB_ISOLATED_BUILD_DIR
 
+# The install path holds a whole, signed app at every moment, because launchd may start the collector from it at any
+# time (#832). Stubs in front of codesign and mv; the signature itself is real.
+git checkout -q main
+build || bad "an app is installed before the swap cases" "$(cat "$TMP/build.log")"
+mkdir -p "$TMP/swap"
+whole() { codesign --verify --deep --strict "$SPINLAB_APP_BUNDLE_PATH" 2>&1; }
+no_stage() { [[ -z "$(find "$(dirname "$SPINLAB_APP_BUNDLE_PATH")" -mindepth 1 -maxdepth 1 ! -name SpinLab.app)" ]]; }
+kept() { # <name>: the build failed, the earlier app is still whole and nothing is left beside it
+  if ! PATH="$TMP/swap:$PATH" build && whole > /dev/null && [[ "$(app_commit)" == "$before" ]] && no_stage; then ok "$1"; else bad "$1" "$(cat "$TMP/build.log"; whole)"; fi
+}
+before="$(app_commit)"
+echo 'let swapped = 1' > Sources/SpinLabApp/Swap.swift; save swap; git push -q origin main; git fetch -q origin
+printf '%s\n' '#!/bin/sh' 'case "$*" in *--sign*) echo "Write permissions error." >&2; exit 1 ;; esac' 'exec /usr/bin/codesign "$@"' > "$TMP/swap/codesign"
+chmod +x "$TMP/swap/codesign"
+kept "a failed signature leaves the installed app as it was"
+rm "$TMP/swap/codesign"
+# The first rename moves the installed app aside, the second moves the new one in: fail the second.
+printf '%s\n' '#!/bin/sh' 'case "$1" in *-install.*/SpinLab.app) echo "stub mv: refused" >&2; exit 1 ;; esac' 'exec /bin/mv "$@"' > "$TMP/swap/mv"
+chmod +x "$TMP/swap/mv"
+kept "an install stopped during the swap puts the earlier app back"
+rm "$TMP/swap/mv"
+# While the new app is being signed, the collector starts from the install path: it must get the earlier, whole app.
+cat > "$TMP/swap/codesign" <<EOF
+#!/bin/sh
+case "\$*" in *--sign*)
+  /usr/bin/codesign --verify --deep --strict "$SPINLAB_APP_BUNDLE_PATH" && "$SPINLAB_APP_BUNDLE_PATH/Contents/MacOS/SpinLab" \\
+    && echo ran >> "$TMP/collector" ;;
+esac
+exec /usr/bin/codesign "\$@"
+EOF
+chmod +x "$TMP/swap/codesign"
+PATH="$TMP/swap:$PATH" build && [[ -f "$TMP/collector" && "$(app_commit)" == "$(git rev-parse HEAD)" ]] && whole > /dev/null && no_stage \
+  && ok "a collector started during signing runs a whole app, and the new app is installed" \
+  || bad "a collector started during signing runs a whole app, and the new app is installed" "$(cat "$TMP/build.log"; whole)"
+
 # Which identity signs a bundle: the local certificate when it exists (so macOS keeps its privacy answers over
 # rebuilds), ad-hoc only without it. Both bundles go through the same script. Stubs; no real keychain or signature.
 mkdir -p "$TMP/sign"
