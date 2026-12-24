@@ -1,0 +1,107 @@
+diff --git a/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift b/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift
+index 7fb9f2d..f04fa28 100644
+--- a/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift
++++ b/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift
+@@ -178,7 +178,10 @@ final class PublishFeatureStore {
+     /// `webRepoPath/.git` exist on disk before invoking `publisher`. Tests that pass synthetic path strings
+     /// with a mock `publisher` may set this to `false` or create real temporary directories.
+     @ObservationIgnored var validatePathsOnDisk: Bool
++    /// Quiet time after the last change before the automatic publish; read when the first change arrives.
++    @ObservationIgnored var autoPublishDelay: Duration = .seconds(5)
+     @ObservationIgnored private lazy var autoPublisher = WebLibraryAutoPublisher(
++        delay: autoPublishDelay,
+         isPublishing: { [weak self] in self?.isRunning ?? false },
+         startPublish: { [weak self] in self?.publishWebLibrary(trigger: .automatic) }
+     )
+diff --git a/Tests/SpinLabAppTests/Assets/MobileResearchBriefTests.swift b/Tests/SpinLabAppTests/Assets/MobileResearchBriefTests.swift
+index 1ddcec1..048d539 100644
+--- a/Tests/SpinLabAppTests/Assets/MobileResearchBriefTests.swift
++++ b/Tests/SpinLabAppTests/Assets/MobileResearchBriefTests.swift
+@@ -119,11 +119,18 @@ struct MobileResearchBriefTests {
+         let state = SpinLabAppState(environment: environment, rulesBookSettings: rules,
+                                     librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL, isolation: isolation))
+         state.publish.autoPublishEnabled = true
++        state.publish.autoPublishDelay = .milliseconds(200)
+         return App(state: state, publisher: publisher)
+     }
+ 
+-    /// Longer than the automatic publish waits after a change (5 s), so a request still owed would have arrived.
+-    func settle() async throws { try await Task.sleep(for: .seconds(7)) }
++    /// Longer than the automatic publish waits after a change (0.2 s here), and until nothing is owed or running any
++    /// more, so a request still owed would have arrived.
++    func settle(_ app: App) async throws {
++        try await Task.sleep(for: .milliseconds(500))
++        #expect(await MainActorPolling.wait(polls: 1500, interval: .milliseconds(20)) {
++            !app.state.publish.hasPendingWholeLibraryAutoPublish && !app.state.publish.isRunning
++        })
++    }
+ 
+     func sample(_ f: ThreeOmegaAutoPlotTests.Fixture) throws -> LibrarySample {
+         let index = try f.e.s.store.syncIndexFromFilesystem(rootURL: f.root)
+@@ -191,7 +198,7 @@ struct MobileResearchBriefTests {
+         #expect(isolated.state.library.librarySettings.webLibraryRepoPath == nil)
+         #expect(isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
+         #expect(!isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
+-        try await settle()
++        try await settle(isolated)
+         #expect(isolated.publisher.calls.isEmpty)
+         #expect(isolated.state.publish.outcome == .idle)
+ 
+@@ -217,12 +224,12 @@ struct MobileResearchBriefTests {
+         #expect(live.state.library.libraryDrawerError != nil)
+         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+         #expect(try Data(contentsOf: sampleJSON) == unwritten)
+-        try await settle()
++        try await settle(live)
+         #expect(live.publisher.calls.isEmpty)
+ 
+         // Recovery: the confirmed save works, and reaches the publisher once, with the previewed destination.
+         #expect(live.state.saveSampleNotes(sample: sampleBefore, notes: text))
+-        try await settle()
++        try await settle(live)
+         #expect(live.publisher.calls.map(\.web) == [destination])
+         #expect(live.publisher.calls.map(\.library) == [f.root.path])
+ 
+@@ -230,7 +237,7 @@ struct MobileResearchBriefTests {
+         let saved = try Data(contentsOf: sampleJSON)
+         #expect(!live.state.saveSampleNotes(sample: sampleBefore, notes: text))
+         #expect(live.state.library.libraryDrawerError != nil)
+-        try await settle()
++        try await settle(live)
+         #expect(try Data(contentsOf: sampleJSON) == saved)
+         #expect(live.publisher.calls.count == 1)
+ 
+diff --git a/Tests/SpinLabAppTests/Research/ResearchTopicSyncTests.swift b/Tests/SpinLabAppTests/Research/ResearchTopicSyncTests.swift
+index bf923a1..37c55bf 100644
+--- a/Tests/SpinLabAppTests/Research/ResearchTopicSyncTests.swift
++++ b/Tests/SpinLabAppTests/Research/ResearchTopicSyncTests.swift
+@@ -5,7 +5,7 @@ import Testing
+ 
+ /// Covers PR #716 acceptances 1–8 for post-save research topic sync, localOnly isolation,
+ /// authorization re-checking, stderr redaction, and all 8 recovery scenarios.
+-@Suite("Research topics: post-save sync & recovery", .serialized)
++@Suite("Research topics: post-save sync & recovery")
+ struct ResearchTopicSyncTests {
+     final class LocalSite {
+         let root: URL
+diff --git a/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift b/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift
+index c2100ff..7c538ba 100644
+--- a/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift
++++ b/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift
+@@ -94,9 +94,14 @@ final class ControlsSurfaceHost<Content: View> {
+     }
+ 
+     private func settle() {
+-        for _ in 0..<3 {
++        // Done when three layout passes in a row report the same frames; at most the former 60 ms.
++        var frames: [String: CGRect] = [:], same = 0
++        for _ in 0..<15 where same < 2 {
+             hosting.layoutSubtreeIfNeeded()
+-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
++            RunLoop.main.run(until: Date().addingTimeInterval(0.004))
++            let now = probe.frames
++            same = !now.isEmpty && now == frames ? same + 1 : 0
++            frames = now
+         }
+     }
+ 

@@ -63,11 +63,30 @@ def serial():
         x = re.findall(r"Test Case '-\[\w+\.(\w+) (\w+)\]' \w+ \(([\d.]+) seconds\)", open("/tmp/xctest.log", errors="replace").read())
         dump("XCTEST", x)
 
-def parallel(tag, workers, per_worker=3, env=None):
+def only(types):
+    for t in types.split("+"):
+        if t not in per_type: say("ONLY missing", t); continue
+        t0, c0 = time.time(), cpu()
+        r = subprocess.run(P["swift-testing"]("^" + runner.MODULE + r"\\." + t + "/"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        say("ONLY", t, "exit", r.returncode, f"wall {time.time()-t0:.1f}s cpu {cpu()-c0:.1f}", (re.findall(r"Test run with .*", r.stdout) or ["?"])[0], *re.findall(r"✘ Test .* failed after.*", r.stdout)[:5])
+
+def parallel(tag, workers, per_worker=3, env=None, bal=False):
     e = dict(os.environ, SPINLAB_TEST_WORKERS=str(workers), SPINLAB_KEEP_TEST_LOGS="1", SPINLAB_TEST_ALL_CHUNKS="1", **(env or {}))
     src = (REPO / "scripts/run_tests_in_parallel.py").read_text()
     f = REPO / "scripts/exp_runner.py"
-    f.write_text(re.sub(r"CHUNKS_PER_WORKER = \d+", f"CHUNKS_PER_WORKER = {per_worker}", src))
+    src = re.sub(r"CHUNKS_PER_WORKER = \d+", f"CHUNKS_PER_WORKER = {per_worker}", src)
+    if bal:  # groups of equal measured seconds, in place of equal test counts
+        a, b = src.index("def make_chunks"), src.index("def load_json")
+        src = src[:a] + """def make_chunks(per_type, count):
+    w = json.loads((REPO / ".exp/times.json").read_text()); chunks = [[] for _ in range(count)]; load = [0.0] * count
+    for t in sorted(per_type, key=lambda t: (-w.get(t, 0.01 * per_type[t]), t)):
+        i = min(range(count), key=lambda k: load[k]); chunks[i].append(t); load[i] += w.get(t, 0.01 * per_type[t])
+    print("[tests] loads", [round(x) for x in load], flush=True)
+    return [c for c in chunks if c]
+
+
+""" + src[b:].replace("chunks = suspects + slowest_first(make_chunks(rest, count - len(suspects)), times)", "chunks = make_chunks(rest, count)")
+    f.write_text(src)
     t0, b0 = time.time(), busy()
     r = subprocess.run([sys.executable, "-u", str(f), "--skip", "ControlsContractGuardTests"], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     say("PAR", tag, f"workers {workers} chunks/worker {per_worker}: exit {r.returncode} wall {time.time()-t0:.1f}s busy {busy()-b0:.1f}")
@@ -87,3 +106,6 @@ for m in mode:
         P = runner.test_programs(); per_type, xct = runner.listed_tests({"ControlsContractGuardTests"})
     elif m.startswith("par:"):
         _, w, c = m.split(":"); parallel(m, int(w), int(c))
+    elif m.startswith("only:"): only(m[5:])
+    elif m.startswith("bal:"):
+        _, w, c = m.split(":"); parallel(m, int(w), int(c), bal=True)
