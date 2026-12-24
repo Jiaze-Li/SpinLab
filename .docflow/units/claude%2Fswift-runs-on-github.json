@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T07:51:50.803Z",
+  "updatedAt": "2026-12-24T08:09:06.150Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
     "status": "In progress",
-    "current": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses",
+    "current": "Settle through GitHub's compare and count a script named without its ending as used",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T08:08:48Z",
+        "text": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses"
+      }
+    ],
     "commits": [
       {
         "sha": "7ecedc9d8685ea018044635218a22dd4b0efd44a",
         "branch": "claude/swift-runs-on-github",
         "timestamp": "2026-12-24T07:51:29Z",
         "message": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses"
+      },
+      {
+        "sha": "c6bc37b0a1845d97563fb031e8e0af25c0f45f2a",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T08:08:48Z",
+        "message": "Settle through GitHub's compare and count a script named without its ending as used"
       }
     ],
     "pr": {
