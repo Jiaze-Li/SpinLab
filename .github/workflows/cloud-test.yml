@@ -61,6 +61,7 @@ jobs:
         with:
           # Enough history to find where the branch left main (the cache key below).
           fetch-depth: 100
+          ref: 0c6c2836c79ae18a1c460a174828bc16d4635a65
           # Keep .build on Jack's Mac (git clean -x would delete it and force a cold build).
           clean: ${{ env.ON_GITHUB == 'true' }}
 
@@ -137,33 +138,19 @@ jobs:
           path: .build
           key: ${{ steps.keys.outputs.own }}${{ github.sha }}
 
-      # On Jack's Mac the tests, too, run under scripts/test_machine_guard.py, like his local full run:
-      # they wait for his own full run (one at a time per Mac) and for Game Mode, at lower priority.
-      - name: Tests
+      - name: Python suite and research end to end (temporary branch, not for merging)
         env:
-          INPUT_FILTER: ${{ inputs.filter }}
+          GH_TOKEN: ${{ github.token }}
+          SPINLAB_SKIP_MACHINE_GUARD: '1'
         run: |
-          guard=()
-          if [[ "$ON_GITHUB" == "true" ]]; then
-            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
-          else
-            guard=(python3 -u scripts/test_machine_guard.py --)
-          fi
-          # A dispatched run, the full run before a merge included, tests what its input says. Only a push reads the file.
-          filter="$INPUT_FILTER"
-          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
-          filter="$(printf '%s' "$filter" | tr -d '\r\n')"
-          if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
-          start=$SECONDS
-          status=0
-          if [[ "$filter" == "ALL" ]]; then
-            # GitHub's runner has 3 cores, so 3 processes there; on the Mac the script's default.
-            "${guard[@]}" python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
-            grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
-          else
-            "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
-            grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
-          fi
-          grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
-          echo "tests took $((SECONDS - start))s"
-          exit $status
+          rm -f build.log test.log
+          git fetch -q --no-tags --depth=100 origin +main:refs/remotes/origin/main
+          python3 -m pip install -q pytest matplotlib --break-system-packages || python3 -m pip install -q pytest matplotlib
+          git rev-parse HEAD; git status --short
+          python=0; e2e=0
+          python3 scripts/run_python_tests.py --final > "$RUNNER_TEMP/python.log" 2>&1 || python=$?
+          tail -150 "$RUNNER_TEMP/python.log" | cut -c1-300
+          python3 scripts/research_e2e.py > "$RUNNER_TEMP/e2e.log" 2>&1 || e2e=$?
+          tail -12 "$RUNNER_TEMP/e2e.log" | cut -c1-300
+          echo "python $python e2e $e2e"
+          exit $((python || e2e))
