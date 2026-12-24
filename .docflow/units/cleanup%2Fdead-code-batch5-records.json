@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:18:56.386Z",
+  "task": {
+    "id": "cleanup/dead-code-batch5-records",
+    "branch": "cleanup/dead-code-batch5-records",
+    "title": "cleanup/dead-code-batch5-records",
+    "task": "Development branch: cleanup/dead-code-batch5-records",
+    "started": "2026-12-24T07:18:26Z",
+    "status": "In progress",
+    "current": "Remove unused archived-record and view-extension code (dead-code batch 5)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T07:18:27Z",
+        "text": "Remove unused Library code (dead-code batch 4)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "417e78785ed59efd6a3d6b020d71a77149920134",
+        "branch": "cleanup/dead-code-batch5-records",
+        "timestamp": "2026-12-24T07:18:26Z",
+        "message": "Remove unused Library code (dead-code batch 4)"
+      },
+      {
+        "sha": "dc24211cbd3c76663103735ce2d19f336e0b8934",
+        "branch": "cleanup/dead-code-batch5-records",
+        "timestamp": "2026-12-24T07:18:27Z",
+        "message": "Remove unused archived-record and view-extension code (dead-code batch 5)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
