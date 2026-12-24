@@ -160,3 +160,10 @@ jobs:
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
           echo "tests took $((SECONDS - start))s"
           exit $status
+
+      - name: Trial build state tests
+        if: always()
+        run: |
+          bash scripts/test_app_build_state.sh 2>&1 | tail -90
+          python3 -m pip install -q pytest --break-system-packages || true
+          python3 -m pytest -q scripts/tests/test_bundled_scripts_leave_bundle_unchanged.py || true
