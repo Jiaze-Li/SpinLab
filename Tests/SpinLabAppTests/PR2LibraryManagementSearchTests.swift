@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import SpinLabApp
 
@@ -63,6 +65,34 @@ struct PR2LibraryManagementSearchTests {
         let content = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/App/AppPrimaryContent.swift"), encoding: .utf8)
         #expect(content.contains("LibraryPrimaryView(state: libraryState)"))
         #expect(content.contains("LibrarySampleWorkspacePrimaryView(state: libraryState)"))
+    }
+
+    @Test("The Library page shows what the last Library action reported, an error before a message")
+    func libraryPageShowsActionMessage() throws {
+        let (appState, state) = makeState()
+        func page() throws -> Data {
+            let view = NSHostingView(rootView: LibraryPrimaryView(state: state).environment(\.appContext, appState))
+            view.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
+            let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: picture)
+            return try #require(picture.tiffRepresentation)
+        }
+        appState.library.libraryDrawerError = nil
+        appState.library.libraryDrawerMessage = nil
+        let quiet = try page()
+        #expect(try page() == quiet, "the page must draw the same twice, or the comparisons below mean nothing")
+
+        appState.library.libraryDrawerMessage = "Created sample PN1-c."
+        let message = try page()
+        #expect(message != quiet)
+
+        appState.library.libraryDrawerError = "Index refresh stopped: a file could not be read"
+        let error = try page()
+        #expect(error != quiet && error != message)
     }
 
     // MARK: - Search (AC3-AC6)

@@ -36,6 +36,8 @@ struct LibraryPrimaryView: View {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 libraryColumnHeader
 
+                LibraryActionMessage()
+
                 librarySettingsSection
             }
             .frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
