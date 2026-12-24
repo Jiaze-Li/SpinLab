@@ -19,7 +19,14 @@
         "message": "Name the trace rows hook in SHELL_BLOCKS"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 892,
+      "state": "open",
+      "title": "Show the channel, processing settings and instrument leveling in the AFM run trace",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/892",
+      "merged": false,
+      "updatedAt": "2026-12-24T14:28:35Z"
+    },
     "completed": null,
     "outcome": null
   }
