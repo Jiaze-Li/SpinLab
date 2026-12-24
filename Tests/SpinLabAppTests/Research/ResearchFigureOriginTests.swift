@@ -98,6 +98,7 @@ struct ResearchFigureOriginTests {
         let (folder, set) = try Self.drawnFolder(w)
         try Self.otherPNG.write(to: folder.appending(path: try #require(set.figures.first).image))
         let requests = w.scratch.appending(path: "queue", directoryHint: .isDirectory)
+        if ProcessInfo.processInfo.environment["SATURATE"] == "1" { for _ in 0..<200 { DispatchQueue.global().async { Thread.sleep(forTimeInterval: 8) } } }
         let done = DispatchSemaphore(value: 0)
         let box = ResultBox()
         DispatchQueue.global().async {
@@ -114,6 +115,31 @@ struct ResearchFigureOriginTests {
             if !handled { Thread.sleep(forTimeInterval: 0.05) }
         }
         #expect(done.wait(timeout: .now() + 20) == .success)
+        #expect(handled && box.value?.state == "refused", "\(String(describing: box.value))")
+    }
+
+    @Test("Through the open app's write queue the same refusal holds (NEWFIX)")
+    func queueRefusesReplacedPictureNew() throws {
+        let w = try W.make(); defer { w.cleanup() }
+        #expect(w.lease.acquire(rootURL: w.e.root) == .writable)
+        let (folder, set) = try Self.drawnFolder(w)
+        try Self.otherPNG.write(to: folder.appending(path: try #require(set.figures.first).image))
+        let requests = w.scratch.appending(path: "queue", directoryHint: .isDirectory)
+        if ProcessInfo.processInfo.environment["SATURATE"] == "1" { for _ in 0..<200 { DispatchQueue.global().async { Thread.sleep(forTimeInterval: 8) } } }
+        let done = DispatchSemaphore(value: 0)
+        let box = ResultBox()
+        Thread {
+            box.value = try? ResearchTopicSaveQueue.submitAndWait(
+                draft: w.draft(), figuresFolder: folder, libraryRoot: w.e.root, requestsDirectory: requests, timeout: 60, processingLimit: 60
+            )
+            done.signal()
+        }.start()
+        var handled = false
+        while done.wait(timeout: .now() + 0.02) == .timedOut {
+            handled = ResearchTopicSaveQueue.processNext(
+                requestsDirectory: requests, lease: w.lease, assets: LibraryAssetService(libraryStore: LibraryStore()), filling: ResearchEvidenceStandIn()
+            ) || handled
+        }
         #expect(handled && box.value?.state == "refused", "\(String(describing: box.value))")
     }
 

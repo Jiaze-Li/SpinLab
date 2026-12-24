@@ -66,19 +66,30 @@ enum ControlsSurfaceFixtures {
     }
 }
 
+final class ExpRoot: @unchecked Sendable { var width: CGFloat = -1 }
+@MainActor enum Exp {
+    static let mode = ProcessInfo.processInfo.environment["SETTLE_MODE"] ?? "879"
+    static let watch = ProcessInfo.processInfo.environment["SETTLE_WATCH"] == "1"
+    static var settles = 0
+}
+
 /// Hosts a view in a real window, runs a real layout pass at a given width and returns the
 /// facts reported by the shared layout containers.
 @MainActor
 final class ControlsSurfaceHost<Content: View> {
     let probe = WorkbenchLayoutProbe()
+    let rootBox = ExpRoot()
     private let window: NSWindow
     private let hosting: NSHostingView<AnyView>
 
     init(width: CGFloat, @ViewBuilder content: () -> Content) {
-        let probe = self.probe
+        let probe = self.probe, rootBox = self.rootBox
         hosting = NSHostingView(rootView: AnyView(
             ScrollView(.vertical) { content().padding(.horizontal, 0) }
                 .environment(\.workbenchLayoutProbe, probe)
+                .background(GeometryReader { p in
+                    Color.clear.onAppear { rootBox.width = p.size.width }.onChange(of: p.size.width) { _, w in rootBox.width = w }
+                })
         ))
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 900),
                           styleMask: [.titled], backing: .buffered, defer: false)
@@ -94,15 +105,43 @@ final class ControlsSurfaceHost<Content: View> {
     }
 
     private func settle() {
-        // Done when three layout passes in a row report the same frames, at most 15 passes (60 ms).
-        var frames: [String: CGRect] = [:], same = 0
-        for _ in 0..<15 where same < 2 {
-            hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.004))
-            let now = probe.frames
-            same = !now.isEmpty && now == frames ? same + 1 : 0
-            frames = now
+        let mode = Exp.mode, t0 = DispatchTime.now().uptimeNanoseconds
+        func ms() -> Double { Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6 }
+        var frames: [String: CGRect] = [:], same = 0, passes = 0
+        let before = probe.frames
+        if mode == "old" {
+            for _ in 0..<3 {
+                hosting.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                passes += 1
+            }
+        } else {
+            for _ in 0..<(mode == "new" ? 500 : 15) where same < 2 {
+                hosting.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.004))
+                let now = probe.frames
+                let current = mode != "new" || abs(rootBox.width - hosting.bounds.width) < 0.01
+                same = current && !now.isEmpty && now == frames ? same + 1 : 0
+                frames = now
+                passes += 1
+            }
         }
+        Exp.settles += 1
+        guard Exp.watch else { return }
+        let stop = probe.frames, stopMS = ms(), root = rootBox.width, want = hosting.bounds.width
+        var changes: [String] = [], last = stop
+        for k in 1...30 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            let now = probe.frames
+            if now != last {
+                let ids = now.filter { last[$0.key] != $0.value }.map(\.key).sorted()
+                changes.append("k\(k)@\(Int(ms()))ms:\(ids.count)ids[\(ids.prefix(3).joined(separator: ","))] root=\(rootBox.width)")
+                last = now
+            }
+        }
+        let line = "mode=\(mode) want=\(want) root=\(root) passes=\(passes) stop=\(String(format: "%.1f", stopMS))ms n=\(stop.count) unchangedSinceBefore=\(stop == before && !before.isEmpty)"
+        print(changes.isEmpty ? "[SETTLE] \(line)" : "[SETTLE-LATE] \(line) changes=\(changes)")
     }
 
     var width: CGFloat { hosting.bounds.width }
