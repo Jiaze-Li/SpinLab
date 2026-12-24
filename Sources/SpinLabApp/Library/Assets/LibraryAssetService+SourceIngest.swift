@@ -487,7 +487,7 @@ extension LibraryAssetService {
     /// The read-only contract other steps use to get a stored Source: verified bytes or an error.
     func readSource(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
         do {
-            let content = try verifiedSourceContent(db, rootURL: rootURL)
+            let content = try verifiedSourceContent(db, sourceID: sourceID, rootURL: rootURL)
             SourceIntegrityMemory.note(rootURL: rootURL, sourceID: sourceID, failure: nil)
             return content
         } catch let LibraryAssetError.sourceUnavailable(reason) {
@@ -496,7 +496,7 @@ extension LibraryAssetService {
         }
     }
 
-    private func verifiedSourceContent(_ db: LibraryAssetDatabase, rootURL: URL) throws -> SourceContent {
+    private func verifiedSourceContent(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
         guard let source = try assetRecord(db, id: sourceID), source.kind == "source" else {
             throw LibraryAssetError.assetNotFound(sourceID)
         }
