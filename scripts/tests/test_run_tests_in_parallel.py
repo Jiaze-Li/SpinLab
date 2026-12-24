@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,29 @@ SPEC.loader.exec_module(mod)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fake_review  # noqa: E402
+
+PROGRAMS = {"xctest": lambda names: ["xctest", names], "swift-testing": lambda regex: ["helper", regex]}
+
+
+class ChunkCommandTests(unittest.TestCase):
+    def test_each_type_goes_to_the_program_of_its_library_once(self):
+        types = ["Suite", "Case", "Other", "Case2"]
+        xctest, helper = mod.chunk_commands(types, {"Case", "Case2", "Elsewhere"}, PROGRAMS)
+        self.assertEqual(xctest, ["xctest", "SpinLabAppTests.Case,SpinLabAppTests.Case2"])
+        self.assertEqual(helper, ["helper", r"^SpinLabAppTests\.(Suite|Other)(/|\.|$)"])
+        self.assertEqual([c[0] for c in mod.chunk_commands(["Case"], {"Case"}, PROGRAMS)], ["xctest"])
+        self.assertEqual([c[0] for c in mod.chunk_commands(["Suite"], {"Case"}, PROGRAMS)], ["helper"])
+
+    def test_the_list_is_complete_when_swiftpm_waited_for_its_lock_first(self):
+        # SwiftPM ends its message without a newline, so the first test follows on the same line.
+        listed = ("Another instance of SwiftPM (PID: 7) is already running using '/x/.build', waiting until that "
+                  "process has finished execution...SpinLabAppTests.Suite/first()\n"
+                  "SpinLabAppTests.Suite/second(a:b:)\nSpinLabAppTests.freeTest()\n"
+                  "SpinLabAppTests.Case/testOne\nSpinLabAppTests.Skipped/x()\n")
+        with mock.patch.object(mod.subprocess, "run", return_value=mock.Mock(stdout=listed)):
+            per_type, xctest = mod.listed_tests({"Skipped"})
+        self.assertEqual(per_type, {"Suite": 2, "freeTest()": 1, "Case": 1})
+        self.assertEqual(xctest, {"Case"})
 
 
 class MakeChunksTests(unittest.TestCase):
@@ -50,12 +74,13 @@ class CountCheckTests(unittest.TestCase):
         per_type = collections.Counter({"A": 2, "B": 2})
         calls = iter(ran_per_chunk)
 
-        def fake_run_chunk(k, types, logdir):
+        def fake_run_chunk(k, commands, logdir):
             log = Path(logdir) / f"chunk{k}.log"
             log.write_text("")
             return 0, next(calls), 0, 0.0, log
 
-        with mock.patch.object(mod, "listed_tests", return_value=per_type), \
+        with mock.patch.object(mod, "listed_tests", return_value=(per_type, set())), \
+             mock.patch.object(mod, "test_programs", return_value=PROGRAMS), \
              mock.patch.object(mod, "rules_gated_types", return_value=set()), \
              mock.patch.object(mod, "run_chunk", side_effect=fake_run_chunk), \
              mock.patch.object(mod, "LOG_DIR", Path(self.dir) / "logs"), \
@@ -86,7 +111,8 @@ class RerunTests(unittest.TestCase):
         ran = []
         now = [start or before, end or start or before]
 
-        def fake_run_chunk(k, types, logdir):
+        def fake_run_chunk(k, commands, logdir):
+            types = re.search(r"\\\.\((.*?)\)", commands[0][-1]).group(1).split("|")
             ran.append(types)
             log = Path(logdir) / f"chunk{k}.log"
             log.write_text(self.log_text)
@@ -97,7 +123,8 @@ class RerunTests(unittest.TestCase):
             return int(bool(set(fail) & set(types))), len(types), 0, 1.0, log
 
         out = io.StringIO()
-        with mock.patch.object(mod, "listed_tests", return_value=self.per_type), \
+        with mock.patch.object(mod, "listed_tests", return_value=(self.per_type, set())), \
+             mock.patch.object(mod, "test_programs", return_value=PROGRAMS), \
              mock.patch.object(mod, "rules_gated_types", return_value=set()), \
              mock.patch.object(mod, "run_chunk", side_effect=fake_run_chunk), \
              mock.patch.object(mod, "code_fingerprint", side_effect=lambda: now.pop(0)), \
@@ -250,7 +277,7 @@ case "$1" in
   test)
     if [[ $2 == list ]]; then
       # macOS /bin/bash can drop leading zeros in brace expansions. Keep the T01 failure target.
-      printf 'SpinLabAppTests.T%02d/test\\n' {1..12}
+      printf 'SpinLabAppTests.T%02d/test()\\n' {1..12}
     elif [[ "$*" == *T01* && -f "$HOME/fail" ]]; then
       echo 'Test run with 1 test in 1 suite failed'
       exit 1
@@ -261,6 +288,19 @@ case "$1" in
 esac
 """)
         (root / "swift").chmod(0o755)
+        # The programs `swift test` starts, and the built test bundle.
+        tools, bundle = root / "toolchain" / "usr", self.repo / ".build/arm64/debug/SpinLabPackageTests.xctest"
+        self.helper = tools / "libexec/swift/pm/swiftpm-testing-helper"
+        for path, text in (
+            (root / "xcrun", f'case "$*" in *platform-path) echo {root} ;; *) echo {tools}/bin/$2 ;; esac'),
+            (tools / "bin/xctest", "exit 3"),
+            (self.helper, 'echo "$DYLD_FRAMEWORK_PATH" >> "$HOME/helper-calls"; exec swift test "$@"'),
+            (bundle / "Contents/MacOS/SpinLabPackageTests", ""),
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"#!/bin/bash\n{text}\n")
+            path.chmod(0o755)
+        (self.repo / ".build/debug").symlink_to("arm64/debug")
         fake_review.install(root)
         self.review = root / "review"
         self.fail_marker = root / "fail"
@@ -325,6 +365,21 @@ esac
         passed = self.launch("--final")
         self.assertEqual(passed.returncode, 0, passed)
         self.assertIn("review of #7 is READY", passed.stdout)
+
+    def test_groups_run_without_swiftpm_and_one_by_one_when_that_is_impossible(self):
+        # `swift test` keeps SwiftPM's lock until its tests end, so groups that use it cannot run side by side.
+        first = self.launch("--final")
+        self.assertEqual(first.returncode, 0, first)
+        self.assertIn("12 chunks on 4 workers", first.stdout)
+        calls = (Path(self.env["HOME"]) / "helper-calls").read_text().splitlines()
+        self.assertEqual(len(calls), 12)
+        self.assertIn("/Developer/Library/Frameworks:", calls[0])
+        self.helper.unlink()
+        second = self.launch("--final")
+        self.assertEqual(second.returncode, 0, second)
+        self.assertIn("swiftpm-testing-helper", second.stdout)
+        self.assertIn("12 chunks on 1 workers", second.stdout)
+        self.assertIn("12 of 12 tests ran, passed", second.stdout)
 
     def test_diagnostics_preserve_the_failed_final_run(self):
         self.fail_marker.touch()

@@ -135,6 +135,12 @@ the full Python suite keeps its parallel workers.
   override `SPINLAB_TEST_LOCK_FILE`) serializes concurrent runs across worktrees. The waiter
   prints who holds the lock (PID, worktree, branch, phase); the OS releases the lock automatically
   when the holder exits or dies, so stale metadata never blocks.
+- **SwiftPM's own lock on `.build`**: `swift build` and `swift test` in one worktree wait for each other,
+  and `swift test` keeps the lock until its tests end. The groups of a full run therefore start the test
+  programs directly (`test_programs` in `scripts/run_tests_in_parallel.py`), or one `swift test` at a time when
+  this Xcode lacks them. In `scripts/swift_test_watchdog.py` a wait for this lock counts as neither idle nor
+  running time while the process holding it uses the CPU. If that process hangs, the run ends with
+  `swiftpm_lock_holder_idle` and names it.
 - **Game Mode wait**: before starting, the guard checks whether `gamepolicyd` reports
   `Game mode status is now on.` within the last 120 minutes with its last reported game PID still
   alive (not exited). While active it waits and rechecks every 15 s (`SPINLAB_GAME_MODE_POLL_SEC`);
