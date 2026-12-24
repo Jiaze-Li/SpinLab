@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:21:52.787Z",
+  "updatedAt": "2026-12-24T04:00:48.543Z",
   "task": {
     "id": "growth/convert-old-parameters",
     "branch": "growth/convert-old-parameters",
     "title": "growth/convert-old-parameters",
     "task": "Development branch: growth/convert-old-parameters",
     "started": "2026-12-24T11:12:56+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Refuse a converted value whose original text could not be kept",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 843,
-      "state": "open",
+      "state": "closed",
       "title": "Turn old growth conditions into Growth records and show only those afterwards",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/843",
-      "merged": false,
-      "updatedAt": "2026-12-24T03:21:39Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T04:00:33Z",
+      "closedAt": "2026-12-24T04:00:33Z",
+      "updatedAt": "2026-12-24T04:00:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T04:00:33Z",
+    "outcome": "Merged"
   }
 }
