@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:20:40.201Z",
+  "updatedAt": "2026-12-24T09:20:57.713Z",
   "task": {
     "id": "claude/chrome-output-wait",
     "branch": "claude/chrome-output-wait",
@@ -19,7 +19,14 @@
         "message": "Stop the web page check from waiting for the updater Chrome leaves running (#871)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 872,
+      "state": "open",
+      "title": "Stop the web page check from waiting for the updater Chrome leaves running",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/872",
+      "merged": false,
+      "updatedAt": "2026-12-24T09:20:43Z"
+    },
     "completed": null,
     "outcome": null
   }
