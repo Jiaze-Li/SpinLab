@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:26:23.706Z",
+  "updatedAt": "2026-12-24T13:33:15.417Z",
   "task": {
     "id": "claude/mac-python-after-full-run",
     "branch": "claude/mac-python-after-full-run",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/mac-python-after-full-run",
     "started": "2026-12-24T13:16:08Z",
     "status": "In progress",
-    "current": "Give the runner's own tests the scripts it now imports",
+    "current": "Name the command that repeats failed Python tests on Jack's Mac",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T13:26:04Z",
         "text": "Start the Python tests that need Jack's Mac from GitHub, after the full run there"
+      },
+      {
+        "at": "2026-12-24T13:32:58Z",
+        "text": "Give the runner's own tests the scripts it now imports"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/mac-python-after-full-run",
         "timestamp": "2026-12-24T13:26:04Z",
         "message": "Give the runner's own tests the scripts it now imports"
+      },
+      {
+        "sha": "a58224f8158dba785dcdb53e50412f7f4ab14888",
+        "branch": "claude/mac-python-after-full-run",
+        "timestamp": "2026-12-24T13:32:58Z",
+        "message": "Name the command that repeats failed Python tests on Jack's Mac"
       }
     ],
     "pr": {
