@@ -38,6 +38,8 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     var sampleKey: String = ""
     /// The owner Sample's device table (read-only here), for facts that need to know whether dimensions are entered.
     var deviceGeometry: SampleDeviceGeometry? = nil
+    /// When the Dataset got its current revision (ISO 8601); `nil` for one that was never revised.
+    var revisedAt: String? = nil
 
     var effectiveChannelIDs: [String]? { effectiveChannels?.map(\.id) }
 
@@ -176,7 +178,7 @@ extension LibraryAssetService {
 
         let datasetRows = try db.query(
             """
-            SELECT d.asset_id AS dataset_id, d.format AS dataset_format, d.current_revision AS revision,
+            SELECT d.asset_id AS dataset_id, d.format AS dataset_format, d.current_revision AS revision, d.updated_at AS updated_at,
                    s.asset_id AS source_id, s.original_filename AS file_name, l.sample_uid AS sample_uid,
                    l.effective_channels_json AS channels, dep.signal_locator AS locator,
                    c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin,
@@ -226,7 +228,8 @@ extension LibraryAssetService {
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
                 sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
                 growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id,
-                deviceGeometry: owner.deviceGeometry
+                deviceGeometry: owner.deviceGeometry,
+                revisedAt: (row.int("revision") ?? 1) > 1 ? row.string("updated_at") : nil
             )
             if query.matches(entry) { datasets.append(entry) }
         }

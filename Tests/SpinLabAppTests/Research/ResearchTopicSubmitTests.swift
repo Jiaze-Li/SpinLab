@@ -163,7 +163,8 @@ struct ResearchTopicSubmitTests {
     @Test("An update with a temperature where only one device was measured: recomputed right after saving it is unchanged")
     func loneDeviceIsRecomputed() throws {
         let w = try World.make(); defer { w.cleanup() }
-        let lone = try T().add(w.e, device: "0deg", csv: T.csv(temperature: "70"), temperature: "70").dataset
+        let added = try T().add(w.e, device: "0deg", csv: T.csv(temperature: "70"), temperature: "70")
+        let lone = added.dataset
         let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--sample", w.e.s.uidA]))
         let topicID = try #require(result.topicID)
         let url = w.e.root.appending(path: "records/research/\(topicID)/updates/\(try #require(result.updateID))/update.json")
@@ -175,6 +176,25 @@ struct ResearchTopicSubmitTests {
         #expect(update.coverage.count == 6 && !update.figures.flatMap(\.datasets).contains { $0.id == lone }, "the 70 K loop is in no figure")
         let report = try recompute()
         #expect(report.state == "unchanged" && report.checked.coverageRows == 6 && report.checked.evidence == 1, "\(report.changes) \(report.notCompared)")
+        // Revised after the save: its rows look the same, but nobody can say they rest on the same data. Revised before it: no alarm.
+        let correction = try w.e.service.datasetCorrectionState(sourceID: added.source, rootURL: w.e.root)
+        let receipt = correction.profiles.lazy.compactMap { profile in
+            try? w.e.service.correctSourceAndReviseDataset(
+                .init(
+                    sourceID: added.source, datasetID: lone, sampleUID: w.e.s.uidA, expectedRevision: 1, expectedContextDigest: correction.contextDigest,
+                    conditions: ["frequency": "317.3"], profileID: profile.id, profileHash: profile.contentHash
+                ),
+                adapter: DelimitedTextStandardizationAdapter(), operationID: "revise-\(profile.id)", rootURL: w.e.root
+            )
+        }.first
+        #expect(receipt?.revision == 2)
+        update.createdAt = "2020-01-01T00:00:00Z"
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        let revised = try recompute()
+        #expect(revised.state == "partial" && revised.changes.isEmpty && revised.notCompared.count == 1 && revised.notCompared[0].contains(lone), "\(revised.notCompared)")
+        update.createdAt = "2099-01-01T00:00:00Z"
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        #expect(try recompute().state == "unchanged")
         // Its revision is not recorded, so a row that differs is not blamed on the computation.
         let row = try #require(update.coverage.firstIndex { $0.figures.isEmpty && $0.harmonic == 3 })
         update.coverage[row].state = .readFailure

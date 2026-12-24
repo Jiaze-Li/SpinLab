@@ -109,12 +109,17 @@ enum ThreeOmegaResearchRecompute {
             report.notCompared.append("Dataset \(state.id) is gone from this Library (or its Sample is in the Trash); its numbers are not compared.")
         }
         // A Dataset that drew nothing (one device alone at its temperature) is in no figure and maybe in no evidence, only among the
-        // inputs, without its revision. It is read again for the coverage it gave.
+        // inputs, without its revision. It is read again for the coverage it gave, and named when it was revised after the save.
+        let clock = ISO8601DateFormatter()
+        let savedAt = clock.date(from: update.createdAt)
         var unrecorded: [String: String] = [:]
         for item in update.inputs.items where item.status == .analyzed {
             guard let id = item.datasetID, states[id] == nil, let uid = item.sampleUID,
-                  try service.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first != nil else { continue }
+                  let entry = try service.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first else { continue }
             unrecorded[id] = uid
+            guard let text = entry.revisedAt else { continue }
+            if let savedAt, let revisedAt = clock.date(from: text), revisedAt <= savedAt { continue }
+            report.notCompared.append("Dataset \(id) is in no figure or evidence and was revised after this update was saved (revision \(entry.revision) now); the revision the update rested on is not recorded, so its data may have changed.")
         }
         func basis(_ ids: [String]) -> String { ids.contains { states[$0]?.state == "revised" } ? "revisedDataset" : "sameRevision" }
         func gone(_ ids: [String]) -> String? {

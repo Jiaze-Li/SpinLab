@@ -143,9 +143,10 @@ struct ResearchTopicService {
         }
         // Same content, saved again, is the stored update; but only a draft that is itself valid gets that answer. The draft as
         // it was handed in comes first, before anything is computed: an update from before SpinLab filled the numbers is found so.
+        // An update SpinLab filled is not: its numbers are computed again, so a change of data or calculation is noticed.
         if problems.isEmpty, let prepared, let known {
             let asHandedIn = Set(try Self.digestsAsHandedIn(draft: draft, prepared: prepared))
-            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) }) { return alreadyStored(stored) }
+            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } }) { return alreadyStored(stored) }
         }
         let filled = draft.schema == ResearchContract.draftSchema
             ? try fill(draft, with: filling, skipping: validation.unusableDatasets) : (draft: draft, problems: [])

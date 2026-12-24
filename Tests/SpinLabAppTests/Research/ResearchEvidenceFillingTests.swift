@@ -344,6 +344,31 @@ struct ResearchEvidenceFillingTests {
         #expect(try w.save(w.draft([w.pick(dataset)], topic: first.topicID, summary: "The value is lower than first reported.")).state == "saved")
     }
 
+    @Test("A draft that states every number is computed again too: other numbers now are refused, never answered as stored")
+    func fullyStatedDraftIsComputedAgain() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let dataset = try w.add()
+        // Older code that gave 2.5 mΩ filled the first update; the draft repeats exactly what it stored.
+        let older = ResearchEvidenceStandIn { item in
+            guard case let .filled(now)? = try? E.Filling().outcomes(for: [item], rootURL: w.e.root, assets: w.e.service).first else { return .notComputable }
+            var item = now
+            item.value = 0.0025
+            return .filled(item)
+        }
+        let first = try w.save(w.draft([w.pick(dataset)]), filling: older)
+        var stated = try w.update(first).evidence[0]
+        #expect(stated.computed != nil && stated.value == 0.0025)
+        stated.computed = nil
+        let draft = w.draft([stated], topic: first.topicID)
+        #expect(try w.save(draft, filling: older).updateID == first.updateID, "the same code again: the same update")
+        let before = try T().snapshot(w.e.root)
+        let now = try w.save(draft)
+        #expect(now.state == "refused" && now.problems.joined().contains("0.0025") && now.problems.joined().contains("0.002 "), "\(now)")
+        // With the numbers left out as well, whether or not the stored update is the latest one.
+        #expect(try w.save(w.draft([w.pick(dataset)], topic: first.topicID)).state == "refused")
+        #expect(try T().snapshot(w.e.root) == before)
+    }
+
     // MARK: The open app
 
     @Test("Saved by the command or by the open app, the update is the same; a request of another version is left alone and the command gets no answer")
