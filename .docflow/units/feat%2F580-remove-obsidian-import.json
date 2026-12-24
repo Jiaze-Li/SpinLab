@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:11:22.688Z",
+  "updatedAt": "2026-12-24T15:30:08.077Z",
   "task": {
     "id": "feat/580-remove-obsidian-import",
     "branch": "feat/580-remove-obsidian-import",
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-24T15:10:26Z",
         "text": "Merge main into feat/580-remove-obsidian-import"
+      },
+      {
+        "at": "2026-12-24T15:29:50Z",
+        "text": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import"
       }
     ],
     "commits": [
@@ -77,6 +81,12 @@
         "sha": "bf16d7462facb34401aea9c177167f5f65c7a3f5",
         "branch": "feat/580-remove-obsidian-import",
         "timestamp": "2026-12-24T15:10:26Z",
+        "message": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import"
+      },
+      {
+        "sha": "e632552bfaa2b1140174b85ad293bfc08082b4b9",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T15:29:50Z",
         "message": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import"
       }
     ],
