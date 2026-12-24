@@ -180,13 +180,17 @@ struct V3iRSMTextLoaderMigrationTests {
                 "RSMTextLoader must own raw file I/O for the RSM text grammar")
     }
 
-    @Test("K: only one active RSM grammar parser remains (RSMDataParser delegates to RSMTextLoader)")
+    @Test("K: only one active RSM grammar parser remains (RSMDataParser starts from RSMTextLoader output)")
     func onlyOneActiveGrammarParser() throws {
         let parserURL = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/Workbench/Workflows/RSM/Logic/RSMDataParser.swift")
         let contents = try String(contentsOf: parserURL, encoding: .utf8)
-        #expect(contents.contains("RSMTextLoader.parseMeasurement"),
-                "RSMDataParser must delegate grammar parsing to RSMTextLoader, not reimplement it")
+        #expect(contents.contains("_ measurement: LoadedMeasurement"),
+                "RSMDataParser must start from RSMTextLoader's parsed output")
+        for textGrammar in ["components(separatedBy", ".split(", "Double("] {
+            #expect(!contents.contains(textGrammar),
+                    "RSMDataParser must leave grammar parsing to RSMTextLoader, not reimplement it")
+        }
     }
 
     @Test("L: recommendedView/isViewCompatible logic does not live in RSMTextLoader (raw loader)")
