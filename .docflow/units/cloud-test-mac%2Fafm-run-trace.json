@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T14:21:55.558Z",
+  "task": {
+    "id": "cloud-test-mac/afm-run-trace",
+    "branch": "cloud-test-mac/afm-run-trace",
+    "title": "cloud-test-mac/afm-run-trace",
+    "task": "Development branch: cloud-test-mac/afm-run-trace",
+    "started": "2026-12-24T14:21:08Z",
+    "status": "In progress",
+    "current": "Run the touched tests",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T14:21:41Z",
+        "text": "Show the channel, processing settings and instrument leveling in the AFM run trace"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "15c9bd2f8e92fd5ea5e288e38b292dd9b9d0e7b0",
+        "branch": "cloud-test-mac/afm-run-trace",
+        "timestamp": "2026-12-24T14:21:08Z",
+        "message": "Show the channel, processing settings and instrument leveling in the AFM run trace"
+      },
+      {
+        "sha": "8e0f3033082f6a4667643c34da9f6f4cfaaf8fd8",
+        "branch": "cloud-test-mac/afm-run-trace",
+        "timestamp": "2026-12-24T14:21:41Z",
+        "message": "Run the touched tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
