@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature, and macOS would then
+# forget the permissions Jack gave SpinLab. This covers every Python step below, whatever it imports.
+export PYTHONDONTWRITEBYTECODE=1
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 publish_root="${SPINLAB_PUBLISH_ROOT:-$(cd "$script_dir/.." && pwd)}"
 
@@ -12,6 +16,8 @@ template_dir="${SPINLAB_WEB_TEMPLATE_DIR:-}"
 schema_path="${SPINLAB_NEW_SAMPLE_SCHEMA_PATH:-}"
 harness_path="${SPINLAB_PAGE_CHECK_HARNESS_PATH:-}"
 rules_book_dir="${SPINLAB_RULES_BOOK_DIR:-}"
+# Fingerprint of a held set of removals that a person agreed to publish (printed in the HELD line).
+allow_removals=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -37,6 +43,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --rules-book-dir)
             rules_book_dir="${2:-}"
+            shift 2
+            ;;
+        --allow-removals)
+            allow_removals="${2:-}"
             shift 2
             ;;
         *)
@@ -95,6 +105,11 @@ if [[ ! -d "$web_repo/.git" ]]; then
     exit 1
 fi
 
+if git -C "$web_repo" rev-parse --quiet --verify MERGE_HEAD >/dev/null; then
+    log "Conflict: an unfinished merge is waiting in $web_repo; resolve it there and publish again."
+    exit 1
+fi
+
 export_output_dir="$web_repo/public"
 
 export_args=(
@@ -134,35 +149,41 @@ fi
 
 log "Checking web snapshot changes..."
 change_check_status=0
-if python3 "$publish_root/scripts/check_web_library_changes.py" \
-    --repo-dir "$web_repo"; then
-    exit 0
-else
-    change_check_status=$?
-fi
-
-if [[ $change_check_status -ne 1 ]]; then
-    exit "$change_check_status"
-fi
+python3 "$publish_root/scripts/check_web_library_changes.py" \
+    --repo-dir "$web_repo" --allow-removals "$allow_removals" || change_check_status=$?
+case $change_check_status in
+    0) exit 0 ;;
+    10) ;;
+    5)
+        log "Held: content that is on the web page would disappear; nothing was committed or pushed."
+        exit 5
+        ;;
+    *) exit "$change_check_status" ;;
+esac
 
 cd "$web_repo"
 
 if ! git diff --cached --quiet -- . ':(exclude)public'; then
-    log "Refusing to publish because unrelated staged changes exist in $web_repo."
+    log "Conflict: unrelated staged changes exist in $web_repo; nothing was published."
     exit 1
 fi
 
 if ! git diff --cached --quiet -- public/research; then
-    log "Refusing to publish because files under public/research are staged in $web_repo; research topics are published on their own."
+    log "Conflict: files under public/research are staged in $web_repo; research topics are published on their own."
     exit 1
 fi
 
 log "Publishing changes from public/ (research topics are published separately and stay out of this commit)..."
 git add -- public ':(exclude)public/research'
-git commit -m "Update SpinLab web snapshot"
+# Nothing is staged when an earlier publish committed this snapshot and could not push it.
+if ! git diff --cached --quiet; then
+    git commit -m "Update SpinLab web snapshot"
+fi
 
 # Research topics are pushed by their own scoped publish, which works in a private clone, so the remote may have moved
 # since this checkout last fetched. Take its new commits in (never a forced push) and push again, a few times at most.
+# Giving up here is not silent: SpinLab reads a failure after "Publishing changes" as an update that was not sent, shows
+# it on the Publish page, tries again and notifies when it lasts a day (WebPublishHold, kind publish).
 attempt=1
 until git push; do
     if [[ $attempt -ge 3 ]]; then
@@ -171,8 +192,12 @@ until git push; do
     fi
     attempt=$((attempt + 1))
     log "The remote has new commits (for example a research topic); merging them in and pushing again..."
-    if ! git pull --no-rebase --no-edit; then
-        log "Could not merge the remote's new commits; nothing was forced. Resolve in $web_repo and publish again."
+    if ! git fetch; then
+        log "The remote cannot be reached; the snapshot is committed here and will be pushed by the next publish."
+        exit 1
+    fi
+    if ! git merge --no-edit '@{upstream}'; then
+        log "Conflict: could not merge the remote's new commits; nothing was forced. Resolve it in $web_repo and publish again."
         exit 1
     fi
 done

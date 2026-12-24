@@ -15,6 +15,7 @@ SCRIPTS = ROOT / "scripts"
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
 sys.path.insert(0, str(SCRIPTS))
 
+import check_web_library_changes as change_check  # noqa: E402
 import check_web_library_page as page_check  # noqa: E402
 import export_static_library as exporter  # noqa: E402
 import validate_web_library as validator  # noqa: E402
@@ -284,8 +285,8 @@ def _publish_fixture(tmp_path: Path) -> tuple[dict[str, str], Path, Path]:
     return env, web, bare
 
 
-def _run_publish(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["/bin/bash", str(SCRIPTS / "publish_web_library.sh")], env=env, capture_output=True, text=True)
+def _run_publish(env: dict[str, str], *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["/bin/bash", str(SCRIPTS / "publish_web_library.sh"), *arguments], env=env, capture_output=True, text=True)
 
 
 def test_publish_script_pushes_to_local_remote_then_reports_no_changes(tmp_path: Path) -> None:
@@ -326,6 +327,187 @@ def test_publish_script_runs_real_page_check_and_stops_before_git_when_it_fails(
     assert "FAIL:" in failed.stdout
     assert "Traceback" not in failed.stdout + failed.stderr and "FileNotFoundError" not in failed.stdout + failed.stderr
     assert _git("rev-parse", "HEAD", cwd=bare) == head_before
+
+
+# --- held publishes: published content would disappear, or the web repository has a conflict -----------------------
+
+def _snapshot(**changes: object) -> dict:
+    library = {
+        "resultCatalog": {"definitions": [{"definitionID": "rdef_1", "name": "Tc"}]},
+        "batches": [{"id": "PN1", "displayName": "PN1"}, {"id": "PN2", "displayName": "PN2"}],
+        "samples": [
+            {"id": "PN1-a", "sampleUID": "smp_1", "displayName": "PN1 a", "results": {"rdef_1": {"value": 1.0}}},
+            {"id": "PN2-a", "sampleUID": "smp_2", "displayName": "PN2 a", "results": {}},
+        ],
+        "growth": {"growths": [{"id": "gr_1", "batchId": "PN1", "typeLabel": "PLD", "occurredOn": "2026-01-01"}]},
+    }
+    library.update(changes)
+    return library
+
+
+def _removed_names(published: dict, exported: dict) -> dict[str, list[str]]:
+    removed = change_check.find_removals(published, exported)
+    return {kind: sorted(items.values()) for kind, items in removed.items() if items}
+
+
+def test_removals_name_each_missing_sample_batch_result_and_growth() -> None:
+    published = _snapshot()
+    assert _removed_names(published, _snapshot()) == {}
+    assert _removed_names(published, _snapshot(samples=published["samples"][:1])) == {"samples": ["PN2 a"]}
+    assert _removed_names(published, _snapshot(batches=published["batches"][:1])) == {"batches": ["PN2"]}
+    no_result = [{**published["samples"][0], "results": {}}, published["samples"][1]]
+    assert _removed_names(published, _snapshot(samples=no_result)) == {"results": ["PN1 a: Tc"]}
+    assert _removed_names(published, _snapshot(growth={"growths": []})) == {"growths": ["PN1 PLD 2026-01-01"]}
+    without_growth = {key: value for key, value in published.items() if key != "growth"}
+    assert _removed_names(published, without_growth) == {"growths": ["PN1 PLD 2026-01-01"]}
+
+
+def test_changes_and_additions_are_not_removals() -> None:
+    published = _snapshot()
+    renamed = [{**published["samples"][0], "id": "PN1-b", "displayName": "PN1 b", "results": {"rdef_1": {"value": 2.0}}},
+               published["samples"][1], {"id": "PN3-a", "sampleUID": "smp_3"}]
+    assert _removed_names(published, _snapshot(samples=renamed)) == {}
+    # A snapshot from before Samples had UIDs is matched by id; the same id with another UID is another Sample.
+    old = _snapshot(samples=[{"id": "PN1-a"}, {"id": "PN2-a"}])
+    assert _removed_names(old, _snapshot()) == {}
+    other = [{**published["samples"][0], "sampleUID": "smp_9"}, published["samples"][1]]
+    assert _removed_names(published, _snapshot(samples=other)) == {"samples": ["PN1 a"]}
+
+
+def test_an_agreement_names_all_four_kinds_so_no_other_removal_passes_with_it() -> None:
+    """Agreed: PN2 a goes. A Sample emptied of its results, a Batch emptied of its Growth records and a missing
+    Batch are each another set, alone or on top of it, although the Samples removed stay the same."""
+    published = _snapshot()
+    fingerprint = lambda exported: change_check.removals_fingerprint(change_check.find_removals(published, exported))
+    kept = published["samples"][0]
+    agreed = fingerprint(_snapshot(samples=[kept]))
+    others = [
+        _snapshot(samples=[{**kept, "results": {}}]),
+        _snapshot(samples=[kept], growth={"growths": []}),
+        _snapshot(samples=[kept], batches=published["batches"][:1]),
+        _snapshot(samples=[{**kept, "results": {}}, published["samples"][1]]),
+        _snapshot(growth={"growths": []}),
+    ]
+    fingerprints = [fingerprint(other) for other in others]
+    assert agreed not in fingerprints
+    assert len(set(fingerprints)) == len(others)
+    # Changes that remove nothing more do not ask again.
+    assert fingerprint(_snapshot(samples=[{**kept, "displayName": "renamed"}])) == agreed
+
+
+def _drop_samples(library: Path, *ids: str) -> None:
+    path = library / "index" / "library_index.json"
+    index = json.loads(path.read_text(encoding="utf-8"))
+    index["samples"] = [sample for sample in index["samples"] if sample["id"] not in ids]
+    _write_json(path, index)
+
+
+def _held(result: subprocess.CompletedProcess[str]) -> dict:
+    line = next(line for line in result.stdout.splitlines() if line.startswith("HELD "))
+    return json.loads(line.removeprefix("HELD "))
+
+
+def test_publish_is_held_when_a_sample_would_disappear_until_exactly_that_is_allowed(tmp_path: Path) -> None:
+    env, web, bare = _publish_fixture(tmp_path)
+    env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    assert _run_publish(env).returncode == 0
+    head = _git("rev-parse", "HEAD", cwd=bare)
+    library = Path(env["SPINLAB_LIBRARY_ROOT"])
+
+    _drop_samples(library, "PN1-a")
+    held = _run_publish(env)
+    assert held.returncode == change_check.HELD, held.stdout + held.stderr
+    first = _held(held)
+    assert first["samples"] == ["PN1-a"] and first["batches"] == [] and first["results"] == [] and first["growths"] == []
+    assert _git("rev-parse", "HEAD", cwd=bare) == head == _git("rev-parse", "HEAD", cwd=web)
+    assert _run_publish(env).returncode == change_check.HELD, "held again, not taken as already published"
+
+    # Agreeing to one set of removals does not let another one through.
+    _drop_samples(library, "PN2-a")
+    other = _run_publish(env, "--allow-removals", first["fingerprint"])
+    assert other.returncode == change_check.HELD
+    assert _held(other)["samples"] == ["PN1-a", "PN2-a"]
+    assert _git("rev-parse", "HEAD", cwd=bare) == head
+
+    agreed = _run_publish(env, "--allow-removals", _held(other)["fingerprint"])
+    assert agreed.returncode == 0, agreed.stdout + agreed.stderr
+    published = json.loads(_git("show", "HEAD:public/data/library.json", cwd=bare))
+    assert "PN1-a" not in [sample["id"] for sample in published["samples"]]
+    assert "No web snapshot changes" in _run_publish(env).stdout
+
+
+def test_a_held_publish_goes_out_by_itself_when_the_content_is_back(tmp_path: Path) -> None:
+    env, web, bare = _publish_fixture(tmp_path)
+    env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    library = Path(env["SPINLAB_LIBRARY_ROOT"])
+    assert _run_publish(env).returncode == 0
+    _drop_samples(library, "PN1-a")
+    assert _run_publish(env).returncode == change_check.HELD
+    _make_library(library)
+    back = _run_publish(env)
+    assert back.returncode == 0, back.stdout + back.stderr
+    assert "No web snapshot changes" in back.stdout
+
+
+def test_a_whole_publish_adds_no_file_to_the_app_bundle(tmp_path: Path) -> None:
+    env, _, bare = _publish_fixture(tmp_path)
+    bundle = tmp_path / "bundle"
+    for rel in ("scripts", "Resources/WebLibraryTemplate", "Sources/SpinLabApp/config"):
+        shutil.copytree(ROOT / rel, bundle / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    before = sorted(bundle.rglob("*"))
+    env = {k: v for k, v in env.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "PYTHONPATH")}
+    result = subprocess.run(["/bin/bash", str(bundle / "scripts" / "publish_web_library.sh")], capture_output=True, text=True,
+                            env={**env, "SPINLAB_CHROME": str(tmp_path / "no-such-chrome")})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    assert sorted(bundle.rglob("*")) == before
+
+
+def test_a_crash_of_the_change_check_is_never_a_go_ahead(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, str(SCRIPTS / "check_web_library_changes.py"), "--repo-dir", str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == change_check.FAILED
+    assert result.returncode not in (change_check.PUBLISH, change_check.NO_CHANGES)
+
+
+def test_an_unpushed_snapshot_is_pushed_by_the_next_publish(tmp_path: Path) -> None:
+    env, web, bare = _publish_fixture(tmp_path)
+    env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    away = tmp_path / "away.git"
+    bare.rename(away)
+    offline = _run_publish(env)
+    assert offline.returncode == 1
+    assert "cannot be reached" in offline.stdout and "Conflict" not in offline.stdout
+    away.rename(bare)
+    assert "public/data/library.json" not in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    again = _run_publish(env)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "Cloudflare Pages will redeploy" in again.stdout
+    assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    assert _git("rev-parse", "HEAD", cwd=bare) == _git("rev-parse", "HEAD", cwd=web)
+
+
+def test_a_merge_conflict_stops_the_publish_and_stays_reported(tmp_path: Path) -> None:
+    env, web, bare = _publish_fixture(tmp_path)
+    env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
+    assert _run_publish(env).returncode == 0
+    other = tmp_path / "other"
+    _git("clone", str(bare), str(other), cwd=tmp_path)
+    page = other / "public" / "data" / "library.json"
+    page.write_text("{}\n", encoding="utf-8")
+    _git("commit", "-am", "edited elsewhere", cwd=other)
+    _git("push", cwd=other)
+    remote_head = _git("rev-parse", "HEAD", cwd=bare)
+
+    library = Path(env["SPINLAB_LIBRARY_ROOT"])
+    index = json.loads((library / "index" / "library_index.json").read_text(encoding="utf-8"))
+    index["samples"].append({"id": "PN9-a", "batchId": "PN1"})
+    _write_json(library / "index" / "library_index.json", index)
+    for _ in range(2):  # the second one finds the unfinished merge and leaves it alone
+        stopped = _run_publish(env)
+        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+        assert "[publish-web] Conflict: " in stopped.stdout
+        assert _git("rev-parse", "HEAD", cwd=bare) == remote_head
 
 
 def test_publish_script_stops_before_git_when_chrome_never_answers(tmp_path: Path) -> None:
