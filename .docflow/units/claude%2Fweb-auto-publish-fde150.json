@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:21:03.058Z",
+  "updatedAt": "2026-12-24T06:28:43.158Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/web-auto-publish-fde150",
     "started": "2026-12-24T12:14:47+08:00",
     "status": "In progress",
-    "current": "Bring in the page check time limit and give held updates their own exit code",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-24T14:20:32+08:00",
         "text": "Show by test that agreeing to one removal never lets another kind through"
+      },
+      {
+        "at": "2026-12-24T14:26:24+08:00",
+        "text": "Bring in the page check time limit and give held updates their own exit code"
+      },
+      {
+        "at": "2026-12-24T14:26:33+08:00",
+        "text": "Show a web page update that could not be pushed, and notify when that lasts a day"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "claude/web-auto-publish-fde150",
         "timestamp": "2026-12-24T14:20:32+08:00",
         "message": "Bring in the page check time limit and give held updates their own exit code"
+      },
+      {
+        "sha": "47c92760f5bebffeb466e1ede00a0fe8e6468d67",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T14:26:24+08:00",
+        "message": "Show a web page update that could not be pushed, and notify when that lasts a day"
+      },
+      {
+        "sha": "937e121ef389e09275e432c1c915ad696bcda7ec",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T14:26:33+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150"
       }
     ],
     "pr": {
