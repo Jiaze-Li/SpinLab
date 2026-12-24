@@ -22,7 +22,7 @@ Inbox owns the apply workflow; Library owns storage. Views never write to disk d
 
 - **Inbox apply, V1:** `LibraryWriteTransaction` writes a measurement file and its sidecar together and rolls both back on failure. It is the only path for that paired write and is used only by V1 Inbox apply. Sequence: [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md).
 - **Inbox apply, V2:** `LibraryAssetService` (see Storage v2 assets).
-- **Registry apply:** `LibrarySyncService.applyBatch` / `applyAll` create and update drawers from a reviewed Registry diff. `LibrarySyncService` also scans the filesystem into app state.
+- **Registry apply (V1 only):** `LibrarySyncService.applyBatch` / `applyAll` create and update drawers from a reviewed Registry diff; both refuse a V2 Library. What the diff leaves out: [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md#registry). `LibrarySyncService` also scans the filesystem into app state.
 - **Sample edits, drawers, trash:** `LibraryStore` and the services in [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md).
 - **Sidecar overrides and recompute:** see Sidecar (V1).
 - `LibraryDiskCleanupService` removes `_spinlab` artifact folders when measurements are deleted. It must not interfere with active Workbench result writes.

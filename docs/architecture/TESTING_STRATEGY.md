@@ -108,6 +108,19 @@ run of that commit, or reports its result.
 - **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
   must match `MAC_AREAS`.
 
+### Python tests on Jack's Mac
+
+A session elsewhere needs no session on Jack's Mac for the Python tests that only his Mac can run. The job
+`python-suite-mac` of Cloud Test runs them there:
+
+- **After a full Swift run** that GitHub started on his Mac, in the same folder, when a changed file calls for them.
+- **Alone, after a build,** when `python3 scripts/run_python_tests.py --final` finds no such run for the commit. It
+  starts one, waits, and reports the result. If the command is cut off, start it again.
+- **Private output.** These tests read the private web checkout, named by `SPINLAB_PRIVATE_WEB_CHECKOUT` in the
+  workflow. They start only by hand or through these commands, never from a pull request, and the token can only
+  read. The public log says only `passed` or `failed`. The details of a failure stay in
+  `~/.cache/spinlab/python-suite-mac/<commit>.log` on his Mac for 14 days.
+
 ### Cloud Test
 
 Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a
@@ -390,7 +403,8 @@ change takes the strictest row. Stricter task or project acceptance still applie
 
   They need a headless browser and the sibling `SpinLab-Web-Library` checkout;
   record that checkout's commit and local changes with the result, since it is
-  part of what was tested. Before pytest, ensure the Swift test build is
+  part of what was tested. `scripts/run_python_tests.py --final` builds first by itself.
+  Before a direct pytest, ensure the Swift test build is
   current: reuse a successful full `swift test` or other successful test
   build from the same checkout and build configuration for the same HEAD and
   effective inputs, otherwise run

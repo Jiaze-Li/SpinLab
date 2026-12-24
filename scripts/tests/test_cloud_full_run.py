@@ -24,7 +24,7 @@ LOG = """\
 
 
 def job(status="completed", conclusion="success", runner=7, label="macos-latest", waited=0):
-    return {"id": 1, "labels": [label], "runner_id": runner, "status": status, "conclusion": conclusion,
+    return {"id": 1, "name": mod.JOB, "labels": [label], "runner_id": runner, "status": status, "conclusion": conclusion,
             "created_at": (NOW - datetime.timedelta(seconds=waited)).isoformat()}
 
 
@@ -59,11 +59,17 @@ class NextStepTests(unittest.TestCase):
                     self.assertEqual(mod.next_step(one, NOW), expected)
 
 
-class FakeGitHub:
-    """Answers the API calls; ``jobs`` holds the job of each run in the order the runs start."""
+def python_job(conclusion="success", status="completed"):
+    return {**job(status, conclusion, label="spinlab-mac"), "name": mod.PYTHON_JOB}
 
-    def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False):
-        self.jobs, self.runs, self.sent = jobs, existing, []
+
+class FakeGitHub:
+    """Answers the API calls; ``jobs`` holds the job of each run in the order the runs start.
+
+    ``python`` holds, for a run number, the job with the Python tests of that run (None: not listed yet)."""
+
+    def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False, python={}):
+        self.jobs, self.runs, self.sent, self.python = jobs, existing, [], python
         self.pull = {"state": "open", "head": {"ref": "claude/x", "sha": branch_head,
                                                "repo": {"full_name": "someone/fork" if fork else ci_mac.REPO}}}
 
@@ -76,15 +82,24 @@ class FakeGitHub:
             assert f"head_sha={HEAD}" in path
             return {"workflow_runs": [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}] + [
                 {"id": i, "html_url": f"run/{i}",
-                 "display_title": f"{mod.TITLE} ({'github' if 'macos-latest' in self.jobs[i - 1]['labels'] else 'mac'})",
+                 "display_title": self.title(i),
                  "status": self.jobs[i - 1]["status"], "conclusion": self.jobs[i - 1]["conclusion"]}
                 for i in range(1, self.runs + 1)]}
         if path.endswith("/jobs"):
-            return {"jobs": [self.jobs[int(path.split("/")[2]) - 1]]}
+            i = int(path.split("/")[2])
+            return {"jobs": [job for job in (self.python.get(i), self.jobs[i - 1]) if job]}
+        if re.fullmatch(r"actions/runs/\d+", path):
+            return {"status": self.jobs[int(path.split("/")[2]) - 1]["status"]}
         if path.endswith("/pulls"):
             return [self.pull]
         assert path.startswith("git/matching-refs/heads/"), path
         return []
+
+    def title(self, i):
+        if self.jobs[i - 1].get("alone"):
+            return "Python tests (mac)"
+        place = "github" if "macos-latest" in self.jobs[i - 1]["labels"] else "mac"
+        return f"{mod.TITLE} ({place})" + (" + Python tests" if i in self.python else "")
 
     def did(self, end):
         return [fields for path, fields in self.sent if path.endswith(end)]
@@ -155,6 +170,72 @@ class RunTests(GitHubTestCase):
             with self.assertRaisesRegex(ValueError, "Push aaaaaaaa"):
                 self.run_it(github)
             self.assertEqual(github.sent, [])
+
+
+PHONE = "Resources/WebLibraryTemplate/app-photos.js"
+
+
+class PythonOnJacksMacTests(GitHubTestCase):
+    """The Python tests that need Jack's Mac, asked for by a session elsewhere."""
+
+    def run_it(self, github):
+        with self.github(github, paths=PHONE):
+            return mod.run_python(HEAD)
+
+    def alone(self, status="completed"):
+        return {**job(status, label="spinlab-mac"), "alone": True}
+
+    def test_a_full_run_on_his_mac_does_them_afterwards(self):
+        for paths, python in ((PHONE, ["true"]), ("Sources/App.swift", [])):
+            github = FakeGitHub([job("queued", None, 0, waited=ci_mac.WAIT), job(label="spinlab-mac")])
+            with self.github(github, paths=paths):
+                self.assertEqual(mod.run(HEAD), 0)
+            at_github, on_his = github.did("/dispatches")
+            self.assertNotIn("inputs[python]", at_github)
+            self.assertEqual([v for k, v in on_his.items() if k == "inputs[python]"], python)
+
+    def test_they_start_alone_when_no_full_run_there_did_them(self):
+        github = FakeGitHub([job(), self.alone()], existing=1, python={2: python_job()})
+        self.assertEqual(self.run_it(github), 0)
+        self.assertEqual(github.did("/dispatches"), [{"ref": "claude/x", "inputs[filter]": "", "inputs[runner]": "mac",
+                                                      "inputs[python]": "true"}])
+
+    def test_the_result_after_a_full_run_is_used(self):
+        for conclusion, code in (("success", 0), ("failure", 1)):
+            github = FakeGitHub([job(label="spinlab-mac")], existing=1, python={1: python_job(conclusion)})
+            self.assertEqual(self.run_it(github), code)
+            self.assertEqual(github.sent, [])
+        self.assertIn(f"python-suite-mac/{HEAD}.log", self.out.getvalue())
+        self.assertIn("actions/runs/1/rerun-failed-jobs", self.out.getvalue())
+
+    def test_it_waits_while_the_swift_tests_before_them_still_run(self):
+        swift = job("in_progress", None, label="spinlab-mac")
+        github = FakeGitHub([swift], existing=1, python={1: None})
+        real = mod.job_of
+
+        def later(run, name=mod.JOB):
+            if self.now > 1100:
+                swift.update(job(label="spinlab-mac"))
+                github.python = {1: python_job()}
+            return real(run, name)
+
+        with mock.patch.object(mod, "job_of", later):
+            self.assertEqual(self.run_it(github), 0)
+        self.assertGreater(self.now, 1100)
+        self.assertEqual(github.sent, [])
+
+    def test_a_run_that_failed_or_was_cancelled_before_them_does_not_stand_in_the_way(self):
+        for swift, python in (("failure", python_job("skipped")), ("cancelled", None), ("success", python_job("cancelled"))):
+            github = FakeGitHub([job(conclusion=swift, label="spinlab-mac"), self.alone()], existing=1,
+                                python={1: python, 2: python_job()})
+            self.assertEqual(self.run_it(github), 0, swift)
+            self.assertEqual(len(github.did("/dispatches")), 1, swift)
+
+    def test_a_build_that_fails_is_not_repeated(self):
+        github = FakeGitHub([self.alone(), self.alone()], python={1: python_job("skipped"), 2: python_job()})
+        self.assertEqual(self.run_it(github), 1)
+        self.assertEqual(len(github.did("/dispatches")), 1)
+        self.assertEqual(self.run_it(github), 0)  # started again, for example after the Mac slept
 
 
 class SecondQueueTests(GitHubTestCase):
@@ -237,8 +318,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(text, rf"run-name: .*inputs\.filter == 'ALL' && format\('{mod.TITLE} ")
         self.assertRegex(text, r"options: \[github, mac\]")
         self.assertIn("SPINLAB_ON_GITHUB_MAC=1", text)
+        self.assertIn(f"\n    name: {mod.JOB}\n", text)
         trait = (ROOT / "Tests/SpinLabAppTests/Support/JacksMacTrait.swift").read_text()
         self.assertTrue(re.search(r'\["SPINLAB_ON_GITHUB_MAC"\] == "1", "needs Jack\'s Mac: ', trait))
+
+    def test_the_private_tests_start_only_by_hand_and_keep_their_output_on_the_mac(self):
+        text = (ROOT / ".github/workflows/cloud-test.yml").read_text()
+        self.assertIn(f"|| '') || inputs.python && '{mod.PYTHON_TITLE} (mac)' || '' }}}}\n", text)
+        self.assertIn(f"&& ' + {mod.PYTHON_TITLE}'", text)
+        self.assertIn("\npermissions:\n  contents: read\n\n", text)
+        self.assertNotIn("pull_request:", text)
+        python = text.split(f"\n  {mod.PYTHON_JOB}:\n", 1)[1]
+        self.assertIn("\n    if: github.event_name == 'workflow_dispatch' && inputs.python && inputs.runner == 'mac'\n", python)
+        self.assertIn("\n          persist-credentials: false\n", python)
+        calls = [line.strip() for line in python.splitlines() if re.search(r"run_python_tests\.py|git -C", line)]
+        self.assertEqual(len(calls), 3)
+        for call in calls:
+            self.assertRegex(call, r'>>? "\$logs/\$GITHUB_SHA\.log" 2>&1(; then| \|\| true)$')
+        self.assertNotRegex(python, r"\b(cat|tail|head|grep|tee|upload-artifact|GITHUB_STEP_SUMMARY)\b")
 
 
 if __name__ == "__main__":

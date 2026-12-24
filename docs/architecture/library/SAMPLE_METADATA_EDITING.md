@@ -42,9 +42,18 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 ## Registry
 
-**Write-back (V1 only).** After a manual edit of a non-native sample in a V1 Library, `LibraryRegistrySyncService.syncEditedSample` writes the change into the Registry XLSX through `LibraryXLSXSyncService`: it checks field ownership again, edits a temporary working copy, backs up the original, refuses if the file's fingerprint changed meanwhile, and replaces the file atomically. It also writes the metadata and numeric log sheets. A V2 Library never writes the Registry XLSX (#580); there the Registry only prefills New Sample.
+**Write-back (V1 only).** After a manual edit of a non-native sample in a V1 Library, `LibraryRegistrySyncService.syncEditedSample` writes the change into the Registry XLSX through `LibraryXLSXSyncService`: it checks field ownership again, edits a temporary working copy, backs up the original, refuses if the file's fingerprint changed meanwhile, and replaces the file atomically. It also writes the metadata and numeric log sheets. A V2 Library never writes the Registry XLSX (#580).
 
-**Read direction.** `LibraryRegistryParser` parses the XLSX, `LibraryDiffEngine` computes the difference from Library drawers, and the user reviews it before `LibrarySyncService.applyBatch` / `applyAll` writes drawers.
+**Read direction, "Sync Registry" (V1 only).** `LibraryRegistryParser` parses the XLSX, `LibraryDiffEngine` computes the difference from Library drawers, and the user reviews it before `LibrarySyncService.applyBatch` / `applyAll` writes drawers. In a V2 Library the page hides the whole Registry section (`RegistryWorkspaceSectionView.isOffered`), and both apply calls refuse to run.
+
+**Rows the sync leaves out.** `LibraryDiffEngine.diff` leaves these rows out on purpose, so that a sync never damages stored samples. The review counts and the Library log do not mention them (#880):
+
+- the row stands for a Registry sample that is in the Trash;
+- the row's key belongs to a sample created in the app;
+- the row matches several stored samples of its batch by substrate;
+- the row matches one sample created in the app by substrate: it is that sample, so it is not new.
+
+The engine records a reason for the first three in `LibraryDiff.warnings`, which nothing reads. The page and the log show only the parser's warnings, such as a key that the XLSX defines twice. Offering this sync again, in any Library, requires showing these reasons first (#880).
 
 **Lookup.** `RegistryLookupRuleBook` decides which sheets are searched:
 
