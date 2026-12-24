@@ -9,6 +9,7 @@ job still has no machine after WAIT seconds; `choose` sees that the attempt befo
 Jack's Mac. Any other re-run starts on a GitHub Mac again. Only pull requests from this repository can
 reach Jack's Mac: a fork's code never does.
 """
+import contextlib
 import datetime
 import json
 import subprocess
@@ -43,9 +44,23 @@ def next_step(run, jobs, now):
     return "wait" if waiting or not macs else "done"
 
 
+PAUSES = (5, 15, 30, 60)
+
+
+@contextlib.contextmanager
+def one_try():
+    """Without retries, for a caller that has something better to do than wait for GitHub."""
+    global PAUSES
+    before, PAUSES = PAUSES, ()
+    try:
+        yield
+    finally:
+        PAUSES = before
+
+
 def api(path, *args):
     """One GitHub API call. A server error is retried: failing between cancel and restart would lose the run."""
-    for pause in (5, 15, 30, 60, None):
+    for pause in (*PAUSES, None):
         done = subprocess.run(["gh", "api", f"repos/{REPO}/{path}", *args], capture_output=True, text=True)
         if done.returncode == 0:
             return json.loads(done.stdout) if done.stdout.strip() else None

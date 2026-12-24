@@ -223,12 +223,15 @@ struct AFMZColorbarTickTests {
         #expect(!labels.contains { $0.hasPrefix("−0.00") })
     }
 
-    // MARK: Real IBW render (PNG + PDF)
+    // MARK: Render of a whole IBW file (PNG + PDF)
 
-    private static func renderReal(_ relative: String) throws -> (out: HeatmapRenderPipeline.Output, unit: String) {
-        let url = URL(fileURLWithPath: "\(AFMRealDataAcceptanceTests.root)/\(relative)")
-        #expect(FileManager.default.fileExists(atPath: url.path), "REQUIRED real sample missing: \(url.path)")
-        let ds = try AFMInputAdapter.load(fileURL: url).dataset
+    /// Height ranges in nm: both signs, a flat film, tall particles, and all above zero. A smaller range than the
+    /// flat film's says nothing here, because the labels' two decimals are then coarser than the checked position.
+    static let scans: [ClosedRange<Double>] = [-2...6, -1.3...1.7, -8...135, 101...118]
+
+    private static func render(_ heights: ClosedRange<Double>) throws -> (out: HeatmapRenderPipeline.Output, unit: String) {
+        let file = IBWFixtureBuilder.asylumScan(low: heights.lowerBound, high: heights.upperBound)
+        let ds = try AFMInputAdapter.build(from: file, sourceRef: "/tmp/Scan.ibw").dataset
         let channel = try #require(AFMChannelResolver.resolveDefaultChannel(in: ds.channels).channel)
         let processed = AFMProcessingPipeline.process(
             channel: channel, xCoordinates: ds.xCoordinates, yCoordinates: ds.yCoordinates,
@@ -241,10 +244,10 @@ struct AFMZColorbarTickTests {
         return (out, processed.canonicalUnit)
     }
 
-    @Test("real IBW: top label is one line `upper limit + nm` (no-break), other ticks numbers only, bottom keeps the lower limit",
-          .onJacksMac("real IBW files"), arguments: AFMRealDataAcceptanceTests.files)
-    func topLabelCarriesUnit(relative: String) throws {
-        let (out, unit) = try Self.renderReal(relative)
+    @Test("whole IBW file: top label is one line `upper limit + nm` (no-break), other ticks numbers only, bottom keeps the lower limit",
+          arguments: AFMZColorbarTickTests.scans)
+    func topLabelCarriesUnit(heights: ClosedRange<Double>) throws {
+        let (out, unit) = try Self.render(heights)
         let layout = out.layout
         let labels = layout.colorbarTicks.sorted { $0.y > $1.y }.map(\.label)
         let top = try #require(labels.first)
@@ -259,10 +262,10 @@ struct AFMZColorbarTickTests {
         #expect(layout.colorbarRect.maxX + 8 + 3 + w <= layout.rendererSize.width + 0.5)
     }
 
-    @Test("real IBW: tick marks sit at their Z heights in the PNG, labels are black Arial ink right of the bar, unit once; PDF embeds only Arial",
-          .onJacksMac("real IBW files"), arguments: AFMRealDataAcceptanceTests.files)
-    func realIBWColorbarPixelsAndFonts(relative: String) throws {
-        let (out, unit) = try Self.renderReal(relative)
+    @Test("whole IBW file: tick marks sit at their Z heights in the PNG, labels are black Arial ink right of the bar, unit once; PDF embeds only Arial",
+          arguments: AFMZColorbarTickTests.scans)
+    func colorbarPixelsAndFonts(heights: ClosedRange<Double>) throws {
+        let (out, unit) = try Self.render(heights)
         let layout = out.layout
         let ticks = layout.colorbarTicks
         #expect(ticks.count == 5)
