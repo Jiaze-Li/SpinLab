@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:18:35.300Z",
+  "task": {
+    "id": "cloud-test-github/dead-code-batch7",
+    "branch": "cloud-test-github/dead-code-batch7",
+    "title": "cloud-test-github/dead-code-batch7",
+    "task": "Development branch: cloud-test-github/dead-code-batch7",
+    "started": "2026-12-24T09:18:19Z",
+    "status": "In progress",
+    "current": "cloud test: dead-code-batch7",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:18:19Z",
+        "text": "Remove unused Workbench snapshot, layout and test-only code (dead-code batch 7)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "f2d079c87db6f82bff2fb8f62da93cac536e7391",
+        "branch": "cloud-test-github/dead-code-batch7",
+        "timestamp": "2026-12-24T09:18:19Z",
+        "message": "Remove unused Workbench snapshot, layout and test-only code (dead-code batch 7)"
+      },
+      {
+        "sha": "1534acf442a28fdbb39b1b4ab5f1343d219c4f86",
+        "branch": "cloud-test-github/dead-code-batch7",
+        "timestamp": "2026-12-24T09:18:19Z",
+        "message": "cloud test: dead-code-batch7"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
