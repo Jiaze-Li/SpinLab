@@ -94,9 +94,14 @@ final class ControlsSurfaceHost<Content: View> {
     }
 
     private func settle() {
-        for _ in 0..<3 {
+        // Done when three layout passes in a row report the same frames, at most 15 passes (60 ms).
+        var frames: [String: CGRect] = [:], same = 0
+        for _ in 0..<15 where same < 2 {
             hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.004))
+            let now = probe.frames
+            same = !now.isEmpty && now == frames ? same + 1 : 0
+            frames = now
         }
     }
 
