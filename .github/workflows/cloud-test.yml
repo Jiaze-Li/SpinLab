@@ -160,3 +160,13 @@ jobs:
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
           echo "tests took $((SECONDS - start))s"
           exit $status
+
+      - name: Mac part of the Python suite
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          [[ -d ../SpinLab-Web-Library ]] && echo "private checkout: beside" || echo "private checkout: not beside"
+          [[ -d /Applications/SpinLab.app ]] && echo "app installed"
+          python3 --version; node --version; command -v periphery || true
+          python3 -m venv "$RUNNER_TEMP/py"; source "$RUNNER_TEMP/py/bin/activate"
+          python3 -m pip install --quiet pytest matplotlib
+          python3 -u scripts/run_python_tests.py --mac-trial

@@ -179,9 +179,9 @@ if __name__ == "__main__":
         sys.exit(main(part, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() if final else ""))
     import test_machine_guard
     # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
-    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux"}.get(tuple(sys.argv[1:]), "all")
+    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux", ("--mac-trial",): "mac"}.get(tuple(sys.argv[1:]), "all")
     os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
-    if sys.argv[1:] == ["--linux"]:
+    if sys.argv[1:] in (["--linux"], ["--mac-trial"]):
         os.chdir(TESTS.parent.parent)
         sys.exit(test_machine_guard.main(["--", sys.executable, "scripts/run_python_tests.py", "--spinlab-guarded"]))
     sys.exit(test_machine_guard.suite_entry("python", sys.argv[1:]))
