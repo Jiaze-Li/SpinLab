@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:23:03.572Z",
+  "updatedAt": "2026-12-24T12:23:29.569Z",
   "task": {
     "id": "claude/chrome-output-wait",
     "branch": "claude/chrome-output-wait",
@@ -14,6 +14,10 @@
       {
         "at": "2026-12-24T19:21:56+08:00",
         "text": "Stop the web page check from waiting for the updater Chrome leaves running (#871)"
+      },
+      {
+        "at": "2026-12-24T20:23:13+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/chrome-output-wait"
       }
     ],
     "commits": [
@@ -27,6 +31,12 @@
         "sha": "34bcd901a0e9c6399951dc5c8370ed620f157e2c",
         "branch": "claude/chrome-output-wait",
         "timestamp": "2026-12-24T19:21:56+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/chrome-output-wait"
+      },
+      {
+        "sha": "814b1b7c368c251d6cd1a43db8242b514b89de9c",
+        "branch": "claude/chrome-output-wait",
+        "timestamp": "2026-12-24T20:23:13+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into claude/chrome-output-wait"
       }
     ],
