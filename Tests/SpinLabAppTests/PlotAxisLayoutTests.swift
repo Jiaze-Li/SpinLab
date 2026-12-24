@@ -71,8 +71,8 @@ struct PlotAxisLayoutTests {
         #expect(abs(short - repeatShort) < 0.0001)
     }
 
-    @Test("XY and heatmap call the shared measurement helper")
-    func xyAndHeatmapUseSharedMeasurementHelper() {
+    @Test("Heatmap calls the shared measurement helper")
+    func heatmapUsesSharedMeasurementHelper() {
         let style = WorkbenchChartStyle()
         let text = "Intensity (counts)"
         let shared = PlotTextMeasurer.measuredWidth(
@@ -81,11 +81,6 @@ struct PlotAxisLayoutTests {
             fontName: style.fontName,
             boldFontName: style.boldFontName
         )
-        let xy = WorkbenchChartRenderer().measureTextWidth(
-            text,
-            size: style.axisTitleFontSize,
-            style: style
-        )
         let heatmap = HeatmapPlotLayout.measuredTextWidth(
             text,
             fontSize: style.axisTitleFontSize,
@@ -93,7 +88,6 @@ struct PlotAxisLayoutTests {
             boldFontName: style.boldFontName
         )
 
-        #expect(abs(shared - xy) < 0.0001)
         #expect(abs(shared - heatmap) < 0.0001)
     }
 
@@ -238,7 +232,6 @@ struct PlotAxisLayoutTests {
         #expect(layout.xTicks[0].labelPoint.y < layout.plotRect.minY)
         #expect(layout.legendRows.count == payload.series.count)
         #expect(layout.pointDotHitTargets.count == payload.series[0].x.count)
-        #expect(layout.pointLabelHitTargets.count == payload.series[0].x.count)
     }
 
     @Test("X-axis lane spacing responds to tick label width")

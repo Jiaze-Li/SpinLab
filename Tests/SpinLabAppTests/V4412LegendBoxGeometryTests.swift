@@ -79,19 +79,6 @@ final class V4412LegendBoxGeometryTests: XCTestCase {
             "A label wider than 110pt must push cgOriginX left of the estimate position")
     }
 
-    // MARK: - hitRect covers the full measured label width
-
-    func testHitRect_longLabel_coversFullLabel() {
-        let longLabel = "Much Much Longer Label For Hit Test"
-        let layout = makeLayout(labels: [longLabel])
-        let row = layout.legendRows[0]
-        let expectedMinWidth = layout.legendStyle.symbolWidth
-                             + layout.legendStyle.symbolLabelGap
-                             + row.measuredLabelWidth
-        XCTAssertGreaterThanOrEqual(row.hitRect.width, expectedMinWidth - 0.1,
-            "hitRect.width must cover line+gap+measuredLabelWidth")
-    }
-
     // MARK: - Free-position legend box size is position-independent
 
     func testFreePosition_boxSizeUnchangedByPosition() {

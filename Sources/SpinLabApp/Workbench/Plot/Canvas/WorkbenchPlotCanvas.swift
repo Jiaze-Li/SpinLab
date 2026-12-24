@@ -191,77 +191,7 @@ struct WorkbenchPlotCanvas: View {
         return imageSize.width / imageSize.height
     }
 
-    /// Aspect-correct display rect for an image inside an arbitrary container. The live canvas no longer
-    /// needs letterboxing (its frame is aspect-locked, so the rect is the full frame); this stays as the
-    /// pure helper for callers that do fit into a fixed container.
-    /// Preserves displayedWidth / displayedHeight == imageWidth / imageHeight.
-    /// If the container is taller than the proportional image (e.g. Due to minHeight),
-    /// the image is centered vertically.
-    static func displayRect(
-        imageSize: CGSize,
-        containerSize: CGSize
-    ) -> CGRect {
-        guard containerSize.width > 0, containerSize.height > 0,
-              imageSize.width > 0, imageSize.height > 0 else {
-            return CGRect(origin: .zero, size: containerSize)
-        }
-        let imageAspect = imageSize.width / imageSize.height
-        let displayWidth = containerSize.width
-        let displayHeight = displayWidth / imageAspect
-        let yOffset = max(0, (containerSize.height - displayHeight) / 2)
-        return CGRect(x: 0, y: yOffset, width: displayWidth, height: displayHeight)
-    }
-
     // MARK: - Legend drag preview
-
-    struct LegendDragStep {
-        let grabOffset: CGSize
-        let adjustedNorm: CGPoint
-        let previewRect: CGRect
-    }
-
-    func legendDragStep(
-        start: CGPoint,
-        current: CGPoint,
-        fittedRect: CGRect,
-        existingGrabOffset: CGSize?
-    ) -> LegendDragStep? {
-        guard let geometry = legendDragGeometry ?? layout?.legendDragGeometry else { return nil }
-        let context = CoordinateContext(rendererSize: geometry.rendererSize, displayRect: fittedRect)
-        return legendDragStep(
-            start: start,
-            current: current,
-            geometry: geometry,
-            coordinateContext: context,
-            existingGrabOffset: existingGrabOffset
-        )
-    }
-
-    func legendDragStep(
-        start: CGPoint,
-        current: CGPoint,
-        geometry: PlotLegendDragGeometry,
-        coordinateContext: CoordinateContext,
-        existingGrabOffset: CGSize?
-    ) -> LegendDragStep? {
-        guard let step = PlotLegendDragEngine.dragStep(
-            start: start,
-            current: current,
-            geometry: geometry,
-            coordinateContext: coordinateContext,
-            existingGrabOffset: existingGrabOffset
-        ) else { return nil }
-        return LegendDragStep(
-            grabOffset: step.grabOffset,
-            adjustedNorm: step.adjustedLegendPoint,
-            previewRect: step.previewRect
-        )
-    }
-
-    func currentLegendOriginCG() -> CGPoint {
-        guard let geometry = legendDragGeometry ?? layout?.legendDragGeometry else { return .zero }
-        return geometry.currentLegendOriginCG
-    }
 
     @ViewBuilder
     private func legendDragPreview() -> some View {
@@ -277,17 +207,6 @@ struct WorkbenchPlotCanvas: View {
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX, y: rect.midY)
         }
-    }
-
-    func _isInLegendFrame(_ location: CGPoint, fittedRect: CGRect) -> Bool {
-        guard let geometry = legendDragGeometry ?? layout?.legendDragGeometry else { return false }
-        let context = CoordinateContext(rendererSize: geometry.rendererSize, displayRect: fittedRect)
-        return _isInLegendFrame(location, coordinateContext: context)
-    }
-
-    func _isInLegendFrame(_ location: CGPoint, coordinateContext: CoordinateContext) -> Bool {
-        guard let geometry = legendDragGeometry ?? layout?.legendDragGeometry else { return false }
-        return PlotLegendDragEngine.isInsideLegend(location: location, geometry: geometry, coordinateContext: coordinateContext)
     }
 
     // MARK: - Double-click axis edit popover

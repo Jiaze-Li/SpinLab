@@ -17,7 +17,7 @@ struct PublishFeatureStoreTests {
         store.begin(trigger: .manual, libraryRootPath: "/lib")
         store.appendOutput(kind: .stdout, line: "[publish-web] Publishing changes from public/...")
         store.appendOutput(kind: .stdout, line: "[publish-web] Cloudflare Pages will redeploy automatically.")
-        store.finish(exitCode: 0)
+        store.finish(PublishOutcomeResolver.resolve(exitCode: 0, outputLines: store.outputLines))
         #expect(store.outcome == .pushedToRemote)
         #expect(store.isRunning == false)
         #expect(store.completedAt != nil)
@@ -30,7 +30,7 @@ struct PublishFeatureStoreTests {
         let store = PublishFeatureStore()
         store.begin(trigger: .automatic, libraryRootPath: "/lib")
         store.appendOutput(kind: .stdout, line: "No web snapshot changes to publish")
-        store.finish(exitCode: 0)
+        store.finish(PublishOutcomeResolver.resolve(exitCode: 0, outputLines: store.outputLines))
         #expect(store.outcome == .noChanges)
         #expect(store.trigger == .automatic)
     }
@@ -66,7 +66,7 @@ struct PublishFeatureStoreTests {
         let store = PublishFeatureStore()
         store.begin(trigger: .manual, libraryRootPath: "/lib")
         store.appendOutput(kind: .stderr, line: "x")
-        store.finish(exitCode: 1)
+        store.finish(PublishOutcomeResolver.resolve(exitCode: 1, outputLines: store.outputLines))
         store.begin(trigger: .manual, libraryRootPath: "/lib")
         #expect(store.outputLines.isEmpty)
         #expect(store.completedAt == nil)
@@ -88,7 +88,7 @@ struct PublishFeatureStoreTests {
         func publishWebLibrary(
             publishRootURL: URL,
             libraryRootURL: URL,
-            webRepoURL: URL,
+            webRepoURL: URL, approvedRemovals: String?,
             onOutput: @escaping @Sendable (WebLibraryPublishOutputKind, String) -> Void
         ) async throws -> Int32 {
             counter.withLock { $0 += 1 }

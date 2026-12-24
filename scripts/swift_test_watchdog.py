@@ -6,6 +6,10 @@ Detects prolonged lack of progress (no output AND no meaningful CPU activity)
 or an overall hard time bound, captures run metadata, process tree, output log,
 and bounded macOS `sample` stacks for owned processes before terminating only
 the owned process tree.
+
+Time spent waiting for SwiftPM's lock on the build folder counts toward neither
+limit while the process that holds the lock makes progress. A holder that hangs
+ends the wait, with a reason that names it.
 """
 
 from __future__ import annotations
@@ -34,6 +38,12 @@ EXIT_MAX_TIMEOUT = 125
 TEST_START_RE = re.compile(r'◇ Test "(.+?)" started\.')
 TEST_END_RE = re.compile(r'[✔✘] Test "(.+?)" (?:passed|failed)')
 BUILD_PROCESS_HINTS = ("swiftc", "swift-frontend", "clang", "ld", "lld", "swift-build")
+# SwiftPM prints this without a newline, then blocks until the lock is free. Whoever has the lock writes its
+# process id to <build folder>/.lock.
+LOCK_WAIT_RE = re.compile(
+    r"Another instance of SwiftPM (?:\(PID: \d+\) )?is already running using '([^']+)', "
+    r"waiting until that process has finished execution\.\.\.\s*\Z")
+LOCK_REPORT_SEC = 60.0
 TEST_PROCESS_HINTS = ("SpinLabPackageTests", "xctest", "swiftpm-testing-helper")
 
 
@@ -144,6 +154,60 @@ def find_owned_processes(root_pid: int, root_pgid: int) -> List[ProcessInfo]:
                 queue.append(child_pid)
 
     return sorted((by_pid[pid] for pid in owned_pids if pid in by_pid), key=lambda p: p.pid)
+
+
+class LockWait:
+    """Follows a command that waits for SwiftPM's lock on the build folder."""
+
+    def __init__(self, cpu_active_delta: float) -> None:
+        self.cpu_active_delta = cpu_active_delta
+        self.output_tail = ""
+        self.total_sec = 0.0
+        self.holder: Optional[int] = None
+        self._holder_cpu = 0.0
+        self._active_at = 0.0
+        self._last_poll: Optional[float] = None
+        self._reported_at = 0.0
+
+    def saw_output(self, text: str) -> None:
+        self.output_tail = (self.output_tail + text)[-4096:]
+
+    def poll(self, now: float, owned: Sequence[ProcessInfo]) -> Optional[float]:
+        """None when the command is not waiting, else the seconds since the holder last used the CPU."""
+        match = LOCK_WAIT_RE.search(self.output_tail)
+        holder = None
+        if match:
+            try:
+                holder = int((Path(match.group(1)) / ".lock").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                holder = 0  # unknown
+        if holder is None or any(p.pid == holder for p in owned):
+            self._last_poll = None
+            return None
+        cpu = sum(p.cpu_seconds for p in find_owned_processes(holder, -1)) if holder else 0.0
+        if self._last_poll is None:
+            self._active_at = self._reported_at = now
+        else:
+            self.total_sec += now - self._last_poll
+        # The CPU time falls when a child of the holder ends, which is progress as well.
+        if self._last_poll is None or holder != self.holder or abs(cpu - self._holder_cpu) >= self.cpu_active_delta:
+            self._active_at, self._holder_cpu = now, cpu
+        self._last_poll, self.holder = now, holder
+        if now - self._reported_at >= LOCK_REPORT_SEC:
+            self._reported_at = now
+            sys.stderr.write(f"\n[swift_test_watchdog] waited {self.total_sec:.0f}s for SwiftPM's lock, held by "
+                             f"{describe_process(holder)}\n")
+            sys.stderr.flush()
+        return now - self._active_at
+
+
+def describe_process(pid: int) -> str:
+    try:
+        command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True,
+                                 timeout=5, check=False).stdout.strip() if pid else ""
+    except (OSError, subprocess.SubprocessError):
+        command = ""
+    return f"PID {pid or 'unknown'} ({command[:200] or 'not running'})"
 
 
 def detect_phase(owned: Sequence[ProcessInfo], saw_test_output: bool) -> str:
@@ -385,6 +449,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
     last_output_mono = start_mono
     last_cpu_mono = start_mono
     prev_cpu_by_pid: Dict[int, float] = {}
+    lock_wait = LockWait(args.cpu_active_delta)
 
     saw_test_output = False
     in_flight_tests: List[str] = []
@@ -482,6 +547,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
                         continue
 
                     last_output_mono = time.monotonic()
+                    lock_wait.saw_output(chunk.decode("utf-8", errors="replace"))
                     log_file.write(chunk)
                     log_file.flush()
 
@@ -518,7 +584,17 @@ def run_watchdog(args: argparse.Namespace) -> int:
                 idle_limit = args.build_idle_sec if phase == "build" else args.idle_sec
                 idle_output = now - last_output_mono
                 idle_cpu = now - last_cpu_mono
-                elapsed = now - start_mono
+
+                holder_idle = lock_wait.poll(now, owned)
+                if holder_idle is not None:
+                    last_output_mono = last_cpu_mono = now
+                    if args.build_idle_sec > 0 and holder_idle >= args.build_idle_sec:
+                        hang_reason = (f"swiftpm_lock_holder_idle ({describe_process(lock_wait.holder)}, "
+                                       f"no_cpu={holder_idle:.1f}s, threshold={args.build_idle_sec:.1f}s)")
+                        exit_code = EXIT_IDLE_TIMEOUT
+                        break
+                    continue
+                elapsed = now - start_mono - lock_wait.total_sec
 
                 if args.max_sec > 0 and elapsed >= args.max_sec:
                     hang_reason = f"max_runtime_exceeded ({elapsed:.1f}s >= {args.max_sec:.1f}s)"
@@ -579,6 +655,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
         "exit_code": exit_code,
         "hang_reason": hang_reason,
         "elapsed_sec": round(elapsed_total, 2),
+        "lock_wait_sec": round(lock_wait.total_sec, 2),
         "idle_output_sec": round(now_mono - last_output_mono, 2),
         "idle_cpu_sec": round(now_mono - last_cpu_mono, 2),
         "thresholds": {

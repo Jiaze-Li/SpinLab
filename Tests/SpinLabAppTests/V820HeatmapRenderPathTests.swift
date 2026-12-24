@@ -1262,12 +1262,11 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
     #expect(layout.yTickEntries.count >= 1)
 }
 
-// MARK: - HeatmapGridInterpolator — bilinear (internal helper, no longer directly exposed
-// as a standalone picker option; used internally by logSpaceGaussian1p5x)
+// MARK: - HeatmapGridInterpolator — bilinear resampling at whole-number factors
 
 @Test func bilinearInterpolationScale1ReturnsOriginalGrid() {
     let grid = make2x2Grid()
-    let result = HeatmapGridInterpolator.bilinear(grid, scale: 1)
+    let result = HeatmapGridInterpolator.bilinearResample(grid, scaleFactor: 1)
     #expect(result.nX == grid.nX)
     #expect(result.nY == grid.nY)
     #expect(result.xValues == grid.xValues)
@@ -1281,7 +1280,7 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
         yValues: [0.0, 5.0],
         zMatrix: [[0.0, 10.0], [20.0, 30.0]]
     )
-    let result = HeatmapGridInterpolator.bilinear(grid, scale: 2)
+    let result = HeatmapGridInterpolator.bilinearResample(grid, scaleFactor: 2)
 
     #expect(result.nX == 3)
     #expect(result.nY == 3)
@@ -1310,7 +1309,7 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
         yValues: [0.0, 1.0],
         zMatrix: [[Double.nan, 10.0], [20.0, 30.0]]
     )
-    let result = HeatmapGridInterpolator.bilinear(grid, scale: 2)
+    let result = HeatmapGridInterpolator.bilinearResample(grid, scaleFactor: 2)
     // No crash. The NaN corner (weight 1 at exactly [0][0]) has no finite contribution
     // from its own cell, so it conservatively falls back to a nearest finite corner
     // rather than propagating NaN.

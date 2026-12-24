@@ -82,6 +82,28 @@ struct PublishPageViewTests {
         return state
     }
 
+    @Test("a held update shows what would disappear and the publish anyway button; a failed one offers no such button")
+    func rendersHeldUpdate() throws {
+        let base = FileManager.default.temporaryDirectory.appending(path: "SpinLabHoldPage-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = WebPublishStateStore(url: base.appending(path: "web_publish_state.json"))
+        let removals = WebPublishRemovals(samples: ["PN901 a", "PN902 a"], batches: [], results: ["PN903 a: Tc"], growths: [], fingerprint: "f")
+        let failed = PublishOutcome.failed(stage: .validate, summary: "the data is not valid")
+        for (outcome, isRemoval) in [(PublishOutcome.held(removals), true), (failed, false)] {
+            var record = WebPublishState(libraryRoot: "/synthetic/library", webRepo: "/synthetic/web-repo")
+            record.hold = WebPublishHold(outcome: outcome, stamp: "s", now: Date())
+            try store.save(record)
+            let state = makeState(libraryRootPath: "/synthetic/library", publishDir: base)
+            state.publish.publishStateURL = store.url
+            state.publish.refreshHold()
+            let page = try renderAndInspect(PublishPrimaryView().environment(\.appContext, state), name: isRemoval ? "held-removals" : "held-validation")
+            #expect(page.contains("PN902 a") == isRemoval)
+            #expect(page.contains("PN903 a: Tc") == isRemoval)
+            #expect(page.contains("Publish anyway") == isRemoval)
+            #expect(page.contains("the data is not valid") != isRemoval)
+        }
+    }
+
     @Test("PublishPrimaryView renders cleanly with expected texts and buttons across all 5 states and sheets")
     func rendersFiveStates() throws {
         let fixture = try ResearchTopicFixture.make()

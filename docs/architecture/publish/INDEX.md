@@ -19,11 +19,11 @@ The two lines share the Publish page and the target website, not their rules. Ne
 | | Whole Library site | Research topics |
 |---|---|---|
 | What goes out | The export of the selected Library: `public/data`, `public/assets` and the page files | One topic at a time: `public/research/<topic>`, its index entry, and research page files the site lacks |
-| Who allows it | The Library and Web Repository chosen in settings; the publish button, or the automatic publish in the real app window | A separate authorization (remote, branch, site, audience, topics) that only a person confirms on the Publish page |
-| Starts when | Button; Library change or phone-visible Rules change; background phone collector | After a research save; at launch and on Library changes for unfinished topics; background collector; `topics publish`; Retry or Release on the Publish page |
+| Who allows it | The Library and Web Repository chosen in settings; the publish button, or the automatic publish; a [held update](../../WEB_LIBRARY.md#held-updates) needs a person | A separate authorization (remote, branch, site, audience, topics) that only a person confirms on the Publish page |
+| Starts when | Button; Library change or phone-visible Rules change in the open app; background run after a phone submission or any other Library or Rules Book change ([automatic publish](../../WEB_LIBRARY.md#automatic-publish)) | After a research save; at launch and on Library changes for unfinished topics; background collector; `topics publish`; Retry or Release on the Publish page |
 | Entry | `PublishFeatureStore.publishWebLibrary`, then `WebLibraryPublishRun` | `ResearchTopicSyncCoordinator`, then `ResearchTopicPublisher` |
 | Works in | The configured Web Repository checkout | Its own private clone; the checkout is never touched |
-| Status | In memory, for this session | Lasting, per topic, in `research-publish/sync-state.json` |
+| Status | In memory, for this session; the last publish and a held update last in `web_publish_state.json` | Lasting, per topic, in `research-publish/sync-state.json` |
 | The most it can claim | "Pushed to GitHub"; deployment is not checked | "Page readable", after the online copy and the rendered page were checked |
 
 ## Boundaries
@@ -46,8 +46,8 @@ Folders and their layers are declared in `scripts/architecture_rules.json` and e
 | `UI/` | The Publish page, its confirmation sheets and `PublishAppContext` |
 | `State/` | `PublishFeatureStore`: page state and the entry of the whole-site publish |
 | `Logic/` | Decisions and runs. `ResearchPublishActions` is the open app's way to the research line: State calls it and opens no store itself |
-| `Storage/` | The two records in SpinLab's data folder: authorization (`ResearchPublishScopeStore`) and sync state (`ResearchTopicSyncStore`) |
-| `Domain/` | Value types every layer passes on: authorization, sync record, publish result |
+| `Storage/` | The records in SpinLab's data folder: authorization (`ResearchPublishScopeStore`), sync state (`ResearchTopicSyncStore`) and the whole-site publish (`WebPublishStateStore`) |
+| `Domain/` | Value types every layer passes on: authorization, sync record, publish result, held update |
 
 ## What Must Not Break
 
@@ -62,6 +62,7 @@ Folders and their layers are declared in `scripts/architecture_rules.json` and e
 | **Published updates never change**, and no push is forced | `scripts/tests/test_publish_research_topics.py` |
 | **The two lines stay apart.** Each leaves the other's files, commits and triggers alone | `ResearchTopicSyncTests`, `PublishFeatureStoreTests`, `scripts/tests/test_publish_research_topics.py` |
 | **One whole-site publish at a time on this Mac**, and a change during a run is published afterwards | `V552WebLibraryPublishServiceTests` (lock between processes), `WebLibraryAutoPublisherTests`, `PublishFeatureStoreTests` |
+| **Published content never disappears unasked.** A whole-site publish that would remove a Sample, Batch, result or Growth record is held in the app and in the background run, and a person's agreement covers only what was shown | `WebPublishHoldTests`, `scripts/tests/test_web_library_publish_guards.py` |
 | **Secrets and private paths stay out** of results, records and messages | `ResearchTopicSyncTests`, `ResearchVerificationTests`, `scripts/tests/test_publish_research_topics.py` |
 
 ## How To Verify a Change

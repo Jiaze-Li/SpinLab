@@ -53,6 +53,7 @@ struct RootSplitView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             appState.publish.autoPublishEnabled = true
+            WebPublishHoldNotifier.requestPermission()
             appState.loadExistingDrawers()
             appState.pickUpPhoneSamples(manual: false)
             libraryState.start(appState: appState)

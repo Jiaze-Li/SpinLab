@@ -5,17 +5,6 @@ import Foundation
 /// fed back into CanonicalRSMDataset / RSMDataParser.
 enum HeatmapGridInterpolator {
 
-    /// Returns a new grid with `(n-1)*scale + 1` samples per axis, bilinearly interpolated
-    /// from `grid`. Does not mutate `grid`. `scale <= 1` returns `grid` unchanged.
-    static func bilinear(_ grid: HeatmapGrid, scale: Int) -> HeatmapGrid {
-        guard scale > 1, grid.isValid else { return grid }
-        let nX = grid.nX
-        let nY = grid.nY
-        let newNX = nX > 1 ? (nX - 1) * scale + 1 : 1
-        let newNY = nY > 1 ? (nY - 1) * scale + 1 : 1
-        return resample(grid, newNX: newNX, newNY: newNY)
-    }
-
     /// Returns a new grid resampled by a fractional (non-integer) factor, bilinearly
     /// interpolated from `grid`. Does not mutate `grid`. `scaleFactor <= 1` returns `grid`
     /// unchanged. Per-axis sample count follows `round((n-1)*scaleFactor) + 1`.

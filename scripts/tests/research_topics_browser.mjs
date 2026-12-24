@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, loadavg, tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { startChrome } from './start_chrome.mjs';
 
@@ -58,6 +58,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
 const { chrome, wsUrl, output } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+// A wait that ran out says how busy the Mac was: on an overloaded one it tells nothing about the page.
+const load = () => `load average ${loadavg()[0].toFixed(0)} on ${cpus().length} cores`;
 
 let ws;
 const pending = new Map();
@@ -74,7 +76,7 @@ chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   if (gone) { fail(gone); return; }
   const id = nextId++;
-  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, 20000);
+  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time (${load()})`)); }, 20000);
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
@@ -89,7 +91,7 @@ async function until(fn, what, ms = 30000) {
     if (last) return last;
     await sleep(60);
   }
-  throw new Error(`timed out waiting for ${what}`);
+  throw new Error(`timed out waiting for ${what} (${load()})`);
 }
 
 const results = [];

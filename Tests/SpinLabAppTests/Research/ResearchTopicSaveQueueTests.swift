@@ -233,7 +233,7 @@ private final class StubWebLibraryPublisher: WebLibraryPublishingCapability, @un
     func publishWebLibrary(
         publishRootURL: URL,
         libraryRootURL: URL,
-        webRepoURL: URL,
+        webRepoURL: URL, approvedRemovals: String?,
         onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
     ) async throws -> Int32 {
         onPublish()

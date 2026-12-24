@@ -149,38 +149,6 @@ struct NonFiniteCartesianRenderingTests {
 
     // MARK: - Hit testing
 
-    @Test("One invalid point does not disable the whole series; finite points remain hittable")
-    func hitTestSkipsInvalidPointKeepsSeriesHittable() {
-        // Two horizontal series at y=0 and y=1, mirroring V536CurveDragOrderTests'
-        // hitTestSeriesFindsNearestSeries so the axis-bounds formula (yMin=-0.05, ySpan=1.1)
-        // is known. "low" has a non-finite sample at its second point (x=1), leaving only
-        // the isolated finite point at x=0 — which must still be hittable.
-        let low  = WorkbenchPlotSeries(label: "Low",  x: [0, 1], y: [0.0, .nan], sourceRef: "/tmp/low.csv", sampleID: "low")
-        let high = WorkbenchPlotSeries(label: "High", x: [0, 1], y: [1.0, 1.0], sourceRef: "/tmp/high.csv", sampleID: "high")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [low, high],
-            reverseSeriesForLegend: false,
-            seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-
-        let yMin = -0.05, ySpan = 1.1
-        let lowCGY = layout.plotRect.minY + CGFloat((0.0 - yMin) / ySpan) * layout.plotRect.height
-        let lowScreenY = fittedRect.minY + (CGFloat(opts.height) - lowCGY) * (fittedRect.height / CGFloat(opts.height))
-        // Data extents with 5% margin on x∈[0,1] as well: xMin=-0.05, xSpan=1.1.
-        let xMin = -0.05, xSpan = 1.1
-        let lowCGX = layout.plotRect.minX + CGFloat((0.0 - xMin) / xSpan) * layout.plotRect.width
-        // Hit at x=0 (the surviving finite point), not midX — x=1 is non-finite and produces no geometry there.
-        let hitLocation = CGPoint(x: lowCGX, y: lowScreenY)
-
-        let hit = layout.hitTestSeries(location: hitLocation, fittedRect: fittedRect, payload: payload, radius: 8)
-        #expect(hit?.sampleID == "low", "A single non-finite sample must not reject the whole series")
-    }
-
     @Test("Invalid points produce no PointHitTarget; pointIndex stays the original array index")
     func pointHitTargetsSkipInvalidAndKeepOriginalIndex() {
         let series = WorkbenchPlotSeries(
@@ -200,10 +168,8 @@ struct NonFiniteCartesianRenderingTests {
         let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
 
         let dotIndices = layout.pointDotHitTargets.map(\.pointIndex).sorted()
-        let labelIndices = layout.pointLabelHitTargets.map(\.pointIndex).sorted()
 
         #expect(dotIndices == [0, 2, 3], "index 1 (NaN) must produce no hit target, and remaining indices must not be compacted")
-        #expect(labelIndices == [0, 2, 3])
     }
 
     // MARK: - PNG/PDF parity

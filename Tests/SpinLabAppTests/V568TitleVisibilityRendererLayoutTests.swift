@@ -31,7 +31,6 @@ struct V568TitleVisibilityRendererLayoutTests {
     func xyDefaultMatchesExistingLayout() throws {
         let output = try WorkbenchRenderPipeline.render(.init(payload: xyPayload()))
         #expect(output.layout.showTitle)
-        #expect(output.layout.titleHitRect != .zero)
         // Standard paddingTop (64) reserved above plotRect, mirroring the pre-Phase-2 layout.
         let expectedTopGap = WorkbenchChartRenderer.Options().paddingTop
         #expect(abs((CGFloat(output.layout.rendererSize.height) - output.layout.plotRect.maxY) - expectedTopGap) < 0.01)
@@ -41,7 +40,6 @@ struct V568TitleVisibilityRendererLayoutTests {
     func xyFalseSuppressesHitRegion() throws {
         let output = try WorkbenchRenderPipeline.render(.init(payload: xyPayload(), showTitle: false))
         #expect(!output.layout.showTitle)
-        #expect(output.layout.titleHitRect == .zero, "no title hit region must be created when showTitle=false")
     }
 
     @Test("XY: showTitle=false expands the plot area by reclaiming the title's top padding")

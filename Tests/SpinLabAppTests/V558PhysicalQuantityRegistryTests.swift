@@ -3,45 +3,12 @@ import Foundation
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-/// v5.5.8 Phase 3a — PhysicalQuantity domain registry. Locks the Tier-A/Tier-B bridge, the new
+/// v5.5.8 Phase 3a — PhysicalQuantity domain registry. Locks the new
 /// typed unit families (Temperature, Current), and that MagneticFieldUnit's move to
 /// SpinLabDomain/PhysicalQuantity preserved its exact numeric behavior. See the 2026-08-08 registry
 /// audit report for the design this implements.
 @Suite("v5.5.8 - PhysicalQuantity domain registry")
 struct V558PhysicalQuantityRegistryTests {
-
-    // MARK: - WorkbenchPhysicalQuantity -> PhysicalQuantityID bridge
-
-    @Test("Tier-A quantities bridge to their PhysicalQuantityID")
-    func tierABridges() {
-        #expect(WorkbenchPhysicalQuantity.externalMagneticField.physicalQuantityID == .externalMagneticField)
-        #expect(WorkbenchPhysicalQuantity.coerciveField.physicalQuantityID == .coerciveField)
-        #expect(WorkbenchPhysicalQuantity.temperature.physicalQuantityID == .temperature)
-        #expect(WorkbenchPhysicalQuantity.deviceAngle.physicalQuantityID == .deviceAngle)
-        #expect(WorkbenchPhysicalQuantity.angleOffset.physicalQuantityID == .angleOffset)
-        #expect(WorkbenchPhysicalQuantity.current.physicalQuantityID == .current)
-        #expect(WorkbenchPhysicalQuantity.voltage.physicalQuantityID == .voltage)
-        #expect(WorkbenchPhysicalQuantity.resistance1omega.physicalQuantityID == .resistance1omega)
-        #expect(WorkbenchPhysicalQuantity.resistance3omega.physicalQuantityID == .resistance3omega)
-        #expect(WorkbenchPhysicalQuantity.rxx.physicalQuantityID == .rxx)
-        #expect(WorkbenchPhysicalQuantity.rxy.physicalQuantityID == .rxy)
-        #expect(WorkbenchPhysicalQuantity.reciprocalH.physicalQuantityID == .reciprocalH)
-        #expect(WorkbenchPhysicalQuantity.reciprocalK.physicalQuantityID == .reciprocalK)
-        #expect(WorkbenchPhysicalQuantity.reciprocalL.physicalQuantityID == .reciprocalL)
-    }
-
-    @Test("Tier-B (analysis/display-only) quantities have no domain mapping")
-    func tierBReturnsNil() {
-        #expect(WorkbenchPhysicalQuantity.rahe1omega.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.rahe3omega.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.raheCombined.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.hallResistance.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.sigmaXX.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.scalingLawX.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.scalingLawY.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.temperatureDependenceERatio.physicalQuantityID == nil)
-        #expect(WorkbenchPhysicalQuantity.diffractionIntensity.physicalQuantityID == nil)
-    }
 
     // MARK: - PhysicalQuantityRegistry
 
