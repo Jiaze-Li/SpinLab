@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:53:58.191Z",
+  "updatedAt": "2026-12-24T09:58:06.111Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/python-suite-linux",
     "started": "2026-12-24T05:50:21Z",
     "status": "In progress",
-    "current": "Count a busy SwiftPM lock holder as working on Linux too",
+    "current": "Say in python-suite.yml which commit GitHub lists the run under",
     "next": "",
     "history": [
       {
@@ -50,6 +50,10 @@
       {
         "at": "2026-12-24T09:53:38Z",
         "text": "Say where GitHub lists the Python suite's result of a pull request"
+      },
+      {
+        "at": "2026-12-24T09:57:46Z",
+        "text": "Count a busy SwiftPM lock holder as working on Linux too"
       }
     ],
     "commits": [
@@ -118,6 +122,12 @@
         "branch": "claude/python-suite-linux",
         "timestamp": "2026-12-24T09:53:38Z",
         "message": "Count a busy SwiftPM lock holder as working on Linux too"
+      },
+      {
+        "sha": "b8648ec8e4c7634138dab142adc1c66cb327d8fc",
+        "branch": "claude/python-suite-linux",
+        "timestamp": "2026-12-24T09:57:46Z",
+        "message": "Say in python-suite.yml which commit GitHub lists the run under"
       }
     ],
     "pr": {
