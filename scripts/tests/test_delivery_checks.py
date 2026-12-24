@@ -68,7 +68,7 @@ def test_no_base(history):
 
 
 def test_publish(history):
-    checks = history({"Sources/SpinLabApp/Publish/ResearchSyncDecision.swift": "change"})
+    checks = history({"Sources/SpinLabApp/Publish/Logic/ResearchSyncDecision.swift": "change"})
     assert FULL in checks
     assert checks.index(["./scripts/check_required_actions.sh"]) < checks.index(FULL)
     assert required(checks) == {

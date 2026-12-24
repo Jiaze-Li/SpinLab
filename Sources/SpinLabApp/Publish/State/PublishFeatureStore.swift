@@ -200,7 +200,7 @@ final class PublishFeatureStore {
     var hasPendingWholeLibraryAutoPublish: Bool { autoPublisher.hasPendingPublish }
 
     var effectiveResearchPublishDirectory: URL {
-        researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: IsolatedLaunch.active)
+        researchPublishDirectory ?? ResearchPublishActions.defaultDirectory(isolation: IsolatedLaunch.active)
     }
 
     var researchScope: ResearchPublishScope? { researchSnapshot.scope }
@@ -275,17 +275,9 @@ final class PublishFeatureStore {
         directory: URL? = nil
     ) -> Bool {
         if draft.localOnly == true { return true }
-        let dir = directory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
-        let scopeStore = ResearchPublishScopeStore(directory: dir)
-        let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        return ResearchTopicSyncCoordinator.authorizationIssue(
-            topicID: draft.topic.id ?? "",
-            libraryRoot: libraryRoot,
-            scopeStore: scopeStore,
-            webRepo: webRepo,
-            isolation: isolation
-        ) != nil
+        return ResearchPublishActions(
+            libraryRoot: libraryRoot, webRepoPath: webRepoPath, directory: directory, isolation: isolation
+        ).authorizationIssue(topicID: draft.topic.id ?? "") != nil
     }
 
     struct ResearchSyncSaveOutcome: Sendable {
@@ -305,23 +297,10 @@ final class PublishFeatureStore {
         isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active,
         directory: URL? = nil
     ) -> ResearchSyncSaveOutcome {
-        let dir = directory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
-        let scopeStore = ResearchPublishScopeStore(directory: dir)
-        let syncStore = ResearchTopicSyncStore(directory: dir)
-        let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
-        let trimmedRepo = webRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (trimmedRepo?.isEmpty == false) ? trimmedRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
         var updated = result
-        let record = ResearchSyncDecision.recordAfterSave(
-            into: &updated,
-            draft: draft,
-            service: service,
-            scopeStore: scopeStore,
-            syncStore: syncStore,
-            webRepo: webRepo,
-            isolation: isolation,
-            backgroundActive: true
-        )
+        let record = ResearchPublishActions(
+            libraryRoot: libraryRoot, webRepoPath: webRepoPath, directory: directory, isolation: isolation
+        ).recordAfterSave(into: &updated, draft: draft)
         let state = updated.syncState.flatMap(ResearchSyncState.init(rawValue:)) ?? .savedHere
         let holdReason = updated.syncHoldReason.flatMap(ResearchSyncHoldReason.init(rawValue:))
         return ResearchSyncSaveOutcome(record: record, syncState: state, syncNote: updated.syncNote, syncHoldReason: holdReason)
@@ -331,32 +310,23 @@ final class PublishFeatureStore {
     @discardableResult
     func syncResearchTopic(topicID: String, libraryRoot: URL) -> Task<Void, Never> {
         let publishRootURL = self.publishRootURL
-        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        let isolation = IsolatedLaunch.active
-        let dir = effectiveResearchPublishDirectory
+        let actions = researchPublishActions(libraryRoot: libraryRoot)
         return Task.detached(priority: .utility) { [weak self] in
-            let scopeStore = ResearchPublishScopeStore(directory: dir)
-            let syncStore = ResearchTopicSyncStore(directory: dir)
-            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
-            let publisher = ResearchTopicPublisher(
-                service: service,
-                scopeStore: scopeStore,
-                webRepo: webRepo,
-                publishRootURL: publishRootURL,
-                isolation: isolation
-            )
-            _ = try? ResearchTopicSyncCoordinator.publishTopic(
-                topicID: topicID,
-                service: service,
-                scopeStore: scopeStore,
-                syncStore: syncStore,
-                publisher: publisher
-            )
+            _ = try? actions.sync(topicID: topicID, publishRootURL: publishRootURL)
             await MainActor.run { [weak self] in
                 self?.refreshResearchStatus()
             }
         }
+    }
+
+    /// The research publish entry for `libraryRoot` with the current settings.
+    private func researchPublishActions(libraryRoot: URL) -> ResearchPublishActions {
+        ResearchPublishActions(
+            libraryRoot: libraryRoot,
+            webRepoPath: selectedWebRepoPath(),
+            directory: effectiveResearchPublishDirectory,
+            isolation: IsolatedLaunch.active
+        )
     }
 
     // MARK: Research authorization & actions (Publish page)
@@ -387,9 +357,8 @@ final class PublishFeatureStore {
             refreshResearchStatus()
             return
         }
-        let store = ResearchPublishScopeStore(directory: effectiveResearchPublishDirectory)
         do {
-            _ = try store.confirmPendingRequest(matching: expected)
+            try ResearchPublishActions.confirmPendingRequest(matching: expected, in: effectiveResearchPublishDirectory)
             researchActionMessage = "Authorization confirmed. AI drafts inside this scope will now sync automatically after saving."
             researchActionIsError = false
             refreshResearchStatus()
@@ -402,9 +371,8 @@ final class PublishFeatureStore {
 
     /// Dismisses a waiting authorization request without authorizing anything.
     func dismissPendingScopeRequest() {
-        let store = ResearchPublishScopeStore(directory: effectiveResearchPublishDirectory)
         do {
-            _ = try store.clearPendingRequest()
+            try ResearchPublishActions.dismissPendingRequest(in: effectiveResearchPublishDirectory)
             researchActionMessage = "Waiting request dismissed. Nothing was authorized."
             researchActionIsError = false
             refreshResearchStatus()
@@ -417,11 +385,8 @@ final class PublishFeatureStore {
 
     /// Revokes the active authorization and clears any waiting request. Already published content stays online.
     func revokeResearchAuthorization() {
-        let store = ResearchPublishScopeStore(directory: effectiveResearchPublishDirectory)
         do {
-            let cleared = try store.clear()
-            let clearedPending = try store.clearPendingRequest()
-            if cleared || clearedPending {
+            if try ResearchPublishActions.revokeAuthorization(in: effectiveResearchPublishDirectory) {
                 researchActionMessage = "Authorization revoked. Further sending has stopped. Already published content stays online."
             } else {
                 researchActionMessage = "No authorization was active."
@@ -446,34 +411,15 @@ final class PublishFeatureStore {
             return nil
         }
         let libraryRoot = URL(fileURLWithPath: rawLibrary, isDirectory: true)
-        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        let dir = effectiveResearchPublishDirectory
         let publishRootURL = self.publishRootURL
-        let isolation = IsolatedLaunch.active
+        let actions = researchPublishActions(libraryRoot: libraryRoot)
         activeResearchTopicID = topicID
         researchActionMessage = nil
         researchActionIsError = false
         return Task.detached(priority: .utility) { [weak self] in
-            let scopeStore = ResearchPublishScopeStore(directory: dir)
-            let syncStore = ResearchTopicSyncStore(directory: dir)
-            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
-            let publisher = ResearchTopicPublisher(
-                service: service,
-                scopeStore: scopeStore,
-                webRepo: webRepo,
-                publishRootURL: publishRootURL,
-                isolation: isolation
-            )
             let resultMessage: (String, Bool)
             do {
-                let res = try ResearchTopicSyncCoordinator.retryFromPublishPage(
-                    topicID: topicID,
-                    service: service,
-                    scopeStore: scopeStore,
-                    syncStore: syncStore,
-                    publisher: publisher
-                )
+                let res = try actions.retryFromPublishPage(topicID: topicID, publishRootURL: publishRootURL)
                 if res.state == "pageVerified" {
                     let readability = PublishResearchPresentation.pageReadableText(
                         for: res.pageReadable ?? "notVerified",
@@ -515,35 +461,15 @@ final class PublishFeatureStore {
             return nil
         }
         let libraryRoot = URL(fileURLWithPath: rawLibrary, isDirectory: true)
-        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        let dir = effectiveResearchPublishDirectory
         let publishRootURL = self.publishRootURL
-        let isolation = IsolatedLaunch.active
+        let actions = researchPublishActions(libraryRoot: libraryRoot)
         activeResearchTopicID = topicID
         researchActionMessage = nil
         researchActionIsError = false
         return Task.detached(priority: .utility) { [weak self] in
-            let scopeStore = ResearchPublishScopeStore(directory: dir)
-            let syncStore = ResearchTopicSyncStore(directory: dir)
-            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
-            let publisher = ResearchTopicPublisher(
-                service: service,
-                scopeStore: scopeStore,
-                webRepo: webRepo,
-                publishRootURL: publishRootURL,
-                isolation: isolation
-            )
             let resultMessage: (String, Bool)
             do {
-                let res = try ResearchTopicSyncCoordinator.releaseHeldUpdates(
-                    topicID: topicID,
-                    updateIDs: updateIDs,
-                    service: service,
-                    scopeStore: scopeStore,
-                    syncStore: syncStore,
-                    publisher: publisher
-                )
+                let res = try actions.releaseHeldUpdates(topicID: topicID, updateIDs: updateIDs, publishRootURL: publishRootURL)
                 if res.state == "pageVerified" {
                     let readability = PublishResearchPresentation.pageReadableText(
                         for: res.pageReadable ?? "notVerified",
@@ -572,29 +498,10 @@ final class PublishFeatureStore {
               !rawLibrary.isEmpty else { return nil }
         let libraryRoot = URL(fileURLWithPath: rawLibrary, isDirectory: true)
         let publishRootURL = self.publishRootURL
-        let rawWebRepo = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let webRepo = (rawWebRepo?.isEmpty == false) ? rawWebRepo.map { URL(fileURLWithPath: $0, isDirectory: true) } : nil
-        let isolation = IsolatedLaunch.active
-        return Task.detached(priority: .utility) { [researchPublishDirectory] in
-            let dir = researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: isolation)
-            let scopeStore = ResearchPublishScopeStore(directory: dir)
-            let syncStore = ResearchTopicSyncStore(directory: dir)
-            let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()))
-            let publisher = ResearchTopicPublisher(
-                service: service,
-                scopeStore: scopeStore,
-                webRepo: webRepo,
-                publishRootURL: publishRootURL,
-                isolation: isolation
-            )
+        let actions = researchPublishActions(libraryRoot: libraryRoot)
+        return Task.detached(priority: .utility) {
             do {
-                _ = try ResearchTopicSyncCoordinator.recoverPending(
-                    libraryRoot: libraryRoot,
-                    service: service,
-                    scopeStore: scopeStore,
-                    syncStore: syncStore,
-                    publisher: publisher
-                )
+                try actions.recoverPending(publishRootURL: publishRootURL)
             } catch {
                 AppLogger.shared.warning(.library, "Pending research topic sync recovery failed", metadata: [
                     "error": error.localizedDescription

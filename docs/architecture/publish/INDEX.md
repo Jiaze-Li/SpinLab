@@ -1,0 +1,77 @@
+# Publish Architecture — Dispatch Entry
+
+> **Source**: [`docs/architecture/INDEX.md`](../INDEX.md) routes by region; this file gives the Publish region's overview, its boundaries and what a change must not break.
+
+Publish sends content of the open Library to a website, shows what happened, and holds what a person has not allowed to go out. It reads the Library and never changes what is stored there as science.
+
+## Files
+
+| File | Scope |
+|---|---|
+| `INDEX.md` | Overview, boundaries, layers, invariants and how to verify them (this file) |
+| [`RESEARCH_TOPIC_SYNC.md`](RESEARCH_TOPIC_SYNC.md) | Research topics: authorization, state of an update from saved to online, recovery, what is sent and how the site is checked |
+| [`docs/WEB_LIBRARY.md`](../../WEB_LIBRARY.md) | The website itself: templates, the whole-site export and publish script, page design |
+
+## Two Lines of Publishing
+
+The two lines share the Publish page and the target website, not their rules. Neither starts the other.
+
+| | Whole Library site | Research topics |
+|---|---|---|
+| What goes out | The export of the selected Library: `public/data`, `public/assets` and the page files | One topic at a time: `public/research/<topic>`, its index entry, and research page files the site lacks |
+| Who allows it | The Library and Web Repository chosen in settings; the publish button, or the automatic publish in the real app window | A separate authorization (remote, branch, site, audience, topics) that only a person confirms on the Publish page |
+| Starts when | Button; Library change or phone-visible Rules change; background phone collector | After a research save; at launch and on Library changes for unfinished topics; background collector; `topics publish`; Retry or Release on the Publish page |
+| Entry | `PublishFeatureStore.publishWebLibrary`, then `WebLibraryPublishRun` | `ResearchTopicSyncCoordinator`, then `ResearchTopicPublisher` |
+| Works in | The configured Web Repository checkout | Its own private clone; the checkout is never touched |
+| Status | In memory, for this session | Lasting, per topic, in `research-publish/sync-state.json` |
+| The most it can claim | "Pushed to GitHub"; deployment is not checked | "Page readable", after the online copy and the rendered page were checked |
+
+## Boundaries
+
+| Neighbour | It owns | Publish does |
+|---|---|---|
+| Library | Research topics and their immutable updates (`ResearchTopicService`), Growth records, settings (including `LibrarySettings.webLibraryRepoPath`), Library identity | Reads them. The whole-site publish also rebuilds the derived Growth projection the export reads (`GrowthProjection`) and makes sure the Library has an identity. Sync state and authorization live in SpinLab's own data folder, never in the Library |
+| Remote site | The Git remote's history and what the host serves | Adds commits, never forces a push, and calls something online only after reading it back from the site |
+| App | Creating the store, supplying the selected Library and Web Repository, forwarding "Library changed" and "Rules saved", the command line and the background collector | Offers entries; it never names an App type (`PublishAppContext` is the only link) |
+| Rules | The Rules Book | Reads the growth rules for the projection, tells the export which Rules Book an isolated launch uses, and decides which saved sections matter to the phone page |
+
+Publishing adopts nothing: it writes no Note, no Sample Result and no raw data. Who may start what is decided once in [Scientific Operations](../../SCIENCE_OPERATIONS.md#boundaries).
+
+## Layers
+
+Folders and their layers are declared in `scripts/architecture_rules.json` and enforced by `scripts/check_architecture.py`.
+
+| Folder | Holds |
+|---|---|
+| `UI/` | The Publish page, its confirmation sheets and `PublishAppContext` |
+| `State/` | `PublishFeatureStore`: page state and the entry of the whole-site publish |
+| `Logic/` | Decisions and runs. `ResearchPublishActions` is the open app's way to the research line: State calls it and opens no store itself |
+| `Storage/` | The two records in SpinLab's data folder: authorization (`ResearchPublishScopeStore`) and sync state (`ResearchTopicSyncStore`) |
+| `Domain/` | Value types every layer passes on: authorization, sync record, publish result |
+
+## What Must Not Break
+
+| Invariant | Pinned by |
+|---|---|
+| **Nothing goes out unreleased.** An update that is local only, was saved without a matching authorization, or has no recorded decision is never sent by a later publish of its topic. A missing or unreadable sync record means "do not send" | `ResearchTopicSyncTests` |
+| **Only the checked snapshot is sent.** An update saved while a publish is being prepared appears nowhere in what leaves the Mac, not even its title | `ResearchTopicSyncTests`, `scripts/tests/test_publish_research_topics.py` |
+| **Only a person authorizes and releases.** A command can leave a request, never confirm it (isolated launches excepted); a request that changed under review, or belongs to another Library, confirms nothing | `ResearchTopicSyncTests`, `ResearchTopicPublishTests` |
+| **Before a release, the person sees everything that becomes public**, and a topic that cannot be read cannot be released | `ResearchTopicSyncTests` |
+| **After a revocation, the Mac and the site do not contradict each other.** Nothing more is sent, nothing online is deleted, and the page shows no earlier check as valid now | `ResearchTopicSyncTests` |
+| **A state is never better than what was checked.** An older run cannot mark a newer update as synced, and a check counts only for the target it was made on | `ResearchTopicSyncTests` |
+| **Published updates never change**, and no push is forced | `scripts/tests/test_publish_research_topics.py` |
+| **The two lines stay apart.** Each leaves the other's files, commits and triggers alone | `ResearchTopicSyncTests`, `PublishFeatureStoreTests`, `scripts/tests/test_publish_research_topics.py` |
+| **One whole-site publish at a time on this Mac**, and a change during a run is published afterwards | `V552WebLibraryPublishServiceTests` (lock between processes), `WebLibraryAutoPublisherTests`, `PublishFeatureStoreTests` |
+| **Secrets and private paths stay out** of results, records and messages | `ResearchTopicSyncTests`, `ResearchVerificationTests`, `scripts/tests/test_publish_research_topics.py` |
+
+## How To Verify a Change
+
+[Test Selection Rule](../TESTING_STRATEGY.md#test-selection-rule) decides when each check runs.
+
+- **Swift behaviour:** the test classes above, with `./scripts/run_full_tests.sh --filter <suite>`. They use temporary folders and a local bare repository, never a real remote.
+- **The scripts:** `python3 -m pytest scripts/tests/test_publish_research_topics.py` for topics, `scripts/tests/test_web_library_publish_guards.py` for the whole-site script.
+- **The whole path** from a saved study to the rendered page: `python3 scripts/research_e2e.py` ([what it covers](RESEARCH_TOPIC_SYNC.md#end-to-end-acceptance)).
+- **The page:** `PublishPageViewTests` renders it offline. Changes to what a person clicks follow the [GUI acceptance rules](../../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification).
+- **Placement:** `python3 scripts/check_architecture.py`.
+
+A real site is never used to test a change.
