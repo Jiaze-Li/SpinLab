@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:26:03.607Z",
+  "updatedAt": "2026-12-24T14:33:29.798Z",
   "task": {
     "id": "cloud-test-mac/flaky-tests",
     "branch": "cloud-test-mac/flaky-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test-mac/flaky-tests",
     "started": "2026-12-24T14:25:46Z",
     "status": "In progress",
-    "current": "Scratch: short plan for the other Mac (never merge)",
+    "current": "Scratch: compare a second look and the whole group (never merge)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T14:33:12Z",
+        "text": "Scratch: short plan for the other Mac (never merge)"
+      }
+    ],
     "commits": [
       {
         "sha": "82307c7bfe1354fe5af29bcb4435f8ea1c2df19e",
         "branch": "cloud-test-mac/flaky-tests",
         "timestamp": "2026-12-24T14:25:46Z",
         "message": "Scratch: short plan for the other Mac (never merge)"
+      },
+      {
+        "sha": "2f8c9f0380ad712f49bf6f775710908594f9b50b",
+        "branch": "cloud-test-mac/flaky-tests",
+        "timestamp": "2026-12-24T14:33:12Z",
+        "message": "Scratch: compare a second look and the whole group (never merge)"
       }
     ],
     "pr": null,
