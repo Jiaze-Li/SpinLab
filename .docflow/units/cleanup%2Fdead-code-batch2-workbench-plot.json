@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:02:44.277Z",
+  "updatedAt": "2026-12-24T06:21:10.772Z",
   "task": {
     "id": "cleanup/dead-code-batch2-workbench-plot",
     "branch": "cleanup/dead-code-batch2-workbench-plot",
     "title": "cleanup/dead-code-batch2-workbench-plot",
     "task": "Development branch: cleanup/dead-code-batch2-workbench-plot",
     "started": "2026-12-24T05:01:56Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove unused Workbench Plot code (dead-code batch 2)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 854,
-      "state": "open",
+      "state": "closed",
       "title": "Remove unused Workbench Plot code (dead-code batch 2)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/854",
-      "merged": false,
-      "updatedAt": "2026-12-24T05:02:27Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T06:20:51Z",
+      "closedAt": "2026-12-24T06:20:51Z",
+      "updatedAt": "2026-12-24T06:20:51Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T06:20:51Z",
+    "outcome": "Merged"
   }
 }
