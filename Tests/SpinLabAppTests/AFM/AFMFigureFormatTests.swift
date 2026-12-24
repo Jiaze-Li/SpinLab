@@ -225,8 +225,9 @@ struct AFMZColorbarTickTests {
 
     // MARK: Render of a whole IBW file (PNG + PDF)
 
-    /// Height ranges in nm: both signs, a flat film, tall particles, and all above zero.
-    static let scans: [ClosedRange<Double>] = [-2...6, -0.31...0.42, -8...135, 101...118]
+    /// Height ranges in nm: both signs, a flat film, tall particles, and all above zero. A smaller range than the
+    /// flat film's says nothing here, because the labels' two decimals are then coarser than the checked position.
+    static let scans: [ClosedRange<Double>] = [-2...6, -1.3...1.7, -8...135, 101...118]
 
     private static func render(_ heights: ClosedRange<Double>) throws -> (out: HeatmapRenderPipeline.Output, unit: String) {
         let file = IBWFixtureBuilder.asylumScan(low: heights.lowerBound, high: heights.upperBound)
