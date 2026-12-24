@@ -41,7 +41,7 @@ struct WebPublishHoldNotifier: Sendable {
 
     private static func isDue(_ hold: WebPublishHold?, now: Date) -> Bool {
         guard let hold else { return false }
-        return hold.notifiedAt == nil && !isQuiet(now)
+        return hold.notifiedAt == nil && now.timeIntervalSince(hold.heldAt) >= hold.notifyAfter && !isQuiet(now)
     }
 
     /// Asks macOS once for permission to notify; called by the real app window, because only an app on screen can ask.

@@ -548,6 +548,8 @@ enum PublishPresentation {
             return "The page stays as it is until you decide. Publish anyway if this is what you want; otherwise restore the content in the Library and the update goes out by itself."
         case .conflict:
             return "Nothing was forced. Resolve it in the Web Repository, then press Publish to web."
+        case .publish:
+            return "SpinLab tries again by itself. If it keeps failing, check the network and the GitHub sign-in of the Web Repository."
         case .export, .validate, .check:
             return "The page stays as it is. SpinLab tries again by itself; Publish to web tries now."
         }

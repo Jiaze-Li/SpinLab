@@ -3,7 +3,7 @@ import Foundation
 /// A whole-site publish that stopped on a problem a person has to look at.
 struct WebPublishHold: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case removals, export, validate, check, conflict
+        case removals, export, validate, check, conflict, publish
     }
 
     var kind: Kind
@@ -15,7 +15,7 @@ struct WebPublishHold: Codable, Equatable, Sendable {
     /// When the researcher was notified; nil while that is still due.
     var notifiedAt: Date?
 
-    /// nil when the outcome needs nobody: it worked, or it is worth another try (no network, another publish running).
+    /// nil when the outcome needs nobody: it worked, or the publish did not start (another one is running).
     init?(outcome: PublishOutcome, stamp: String, now: Date) {
         switch outcome {
         case let .held(removals):
@@ -41,6 +41,10 @@ struct WebPublishHold: Codable, Equatable, Sendable {
         kind == other.kind && removals?.fingerprint == other.removals?.fingerprint
     }
 
+    /// How long the problem has to last before the researcher is notified. A push that fails is usually a lost
+    /// connection and goes out by a later try; one that still fails after a day (an expired sign-in) needs a person.
+    var notifyAfter: TimeInterval { kind == .publish ? 24 * 3600 : 0 }
+
     var title: String {
         switch kind {
         case .removals: return "Web page update held: published content would disappear"
@@ -48,6 +52,7 @@ struct WebPublishHold: Codable, Equatable, Sendable {
         case .validate: return "Web page update stopped: the exported data did not pass validation"
         case .check: return "Web page update stopped: the page check did not pass"
         case .conflict: return "Web page update stopped: the Web Repository has a conflict"
+        case .publish: return "Web page update not sent: the push to GitHub failed"
         }
     }
 }

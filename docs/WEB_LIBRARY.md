@@ -42,15 +42,16 @@ A normal publish asks nobody. It starts:
 
 ### Held updates
 
-These stop a publish before the push and wait for a person. The page stays as it was.
+These stop a publish before or at the push. The page stays as it was, and the update waits.
 
 | Held because | Goes on when |
 |---|---|
 | Published Samples, Batches, results or Growth records would disappear (`check_web_library_changes.py` compares the export with the committed snapshot; a Sample is the same while its UID stays) | The content is back, or a person presses **Publish anyway** on the Publish page. That lets through exactly the listed removals (`--allow-removals <fingerprint>`); any other set is held again |
 | Export, validation or page check failed, or the page check ran out of time | A later try works; there is no way to publish anyway |
 | The Web Repository has a conflict: an unfinished or failed merge, or unrelated staged files | A person resolves it there; nothing is forced |
+| The push fails | A later try works. A lost connection does this too, so it is notified only when it has lasted a day (an expired sign-in, for example) |
 
-The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A lost connection is not a hold: it is tried again after 10 minutes, and a snapshot that was committed but not pushed goes out then.
+The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A failed publish is tried again after 10 minutes; a snapshot that was committed but not pushed goes out then.
 
 ## Research topic pages
 

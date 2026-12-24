@@ -335,8 +335,8 @@ struct WebPublishHoldTests {
         #expect(fixture.state.hold == nil)
     }
 
-    @Test("a conflict in the web repository is told; a lost connection is only tried again")
-    func conflictAndLostConnection() {
+    @Test("a conflict in the web repository is told; a lost connection is tried again, and told only when it lasts a day")
+    func conflictAndLostConnection() async throws {
         func resolve(_ line: String) -> PublishOutcome {
             PublishOutcomeResolver.resolve(exitCode: 1, outputLines: [
                 .init(kind: .stdout, line: "[publish-web] Publishing changes from public/..."), .init(kind: .stdout, line: "[publish-web] \(line)"),
@@ -345,7 +345,28 @@ struct WebPublishHoldTests {
         let conflict = resolve("Conflict: an unfinished merge is waiting.")
         #expect(conflict == .failed(stage: .conflict, summary: "an unfinished merge is waiting."))
         #expect(WebPublishHold(outcome: conflict, stamp: "s", now: Date())?.kind == .conflict)
-        #expect(WebPublishHold(outcome: resolve("The remote cannot be reached; later."), stamp: "s", now: Date()) == nil)
+
+        let fixture = try makeFixture()
+        defer { fixture.cleanUp() }
+        try await publishFirst(fixture)
+        let published = try fixture.publishCount
+        let away = fixture.base.appending(path: "away.git")
+        try FileManager.default.moveItem(at: fixture.remote, to: away)
+        var site = Site()
+        site.samples[0].displayName = "renamed"
+        try fixture.write(site)
+        let notices = Notices()
+        let day: TimeInterval = 24 * 3600
+        for seconds in [120, 180, 900, day] { try await backgroundRun(fixture, at: seconds, notices: notices) }
+        #expect(fixture.state.hold?.kind == .publish)
+        #expect(notices.all.isEmpty)
+        for seconds in [day + 1200, day + 2400] { try await backgroundRun(fixture, at: seconds, notices: notices) }
+        #expect(notices.all.count == 1)
+
+        try FileManager.default.moveItem(at: away, to: fixture.remote)
+        try await backgroundRun(fixture, at: day + 3600, notices: notices)
+        #expect(fixture.state.hold == nil)
+        #expect(try fixture.publishCount == published + 1)
     }
 
     @Test("a page check that ran out of time is a stopped check, not removed content, and is told once although its load figure changes")
