@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:16:25.058Z",
+  "updatedAt": "2026-12-24T13:17:48.237Z",
   "task": {
     "id": "claude/mac-python-after-full-run",
     "branch": "claude/mac-python-after-full-run",
@@ -19,7 +19,14 @@
         "message": "Start the Python tests that need Jack's Mac from GitHub, after the full run there"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 886,
+      "state": "open",
+      "title": "Start the Python tests that need Jack's Mac from GitHub",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/886",
+      "merged": false,
+      "updatedAt": "2026-12-24T13:17:35Z"
+    },
     "completed": null,
     "outcome": null
   }
