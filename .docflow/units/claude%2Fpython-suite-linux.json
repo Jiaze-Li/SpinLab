@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:27:08.244Z",
+  "updatedAt": "2026-12-24T08:18:42.016Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/python-suite-linux",
     "started": "2026-12-24T05:50:21Z",
     "status": "In progress",
-    "current": "Let no pass of the GitHub part hide a failure of the same commit",
+    "current": "Let the Mac's Swift-running tests take turns, and do not wait for Chrome's leftover helpers",
     "next": "",
     "history": [
       {
@@ -30,6 +30,14 @@
       {
         "at": "2026-12-24T06:26:50Z",
         "text": "Say at the questioned lines why a renamed test or an older result cannot pass"
+      },
+      {
+        "at": "2026-12-24T08:17:11Z",
+        "text": "Let no pass of the GitHub part hide a failure of the same commit"
+      },
+      {
+        "at": "2026-12-24T08:18:18Z",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/python-suite-linux"
       }
     ],
     "commits": [
@@ -68,6 +76,18 @@
         "branch": "claude/python-suite-linux",
         "timestamp": "2026-12-24T06:26:50Z",
         "message": "Let no pass of the GitHub part hide a failure of the same commit"
+      },
+      {
+        "sha": "3d4c4c51c2b908febe1a586065391cc066871ae2",
+        "branch": "claude/python-suite-linux",
+        "timestamp": "2026-12-24T08:17:11Z",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/python-suite-linux"
+      },
+      {
+        "sha": "265f0dd3f20a76c57af628353e6aacb3d413808f",
+        "branch": "claude/python-suite-linux",
+        "timestamp": "2026-12-24T08:18:18Z",
+        "message": "Let the Mac's Swift-running tests take turns, and do not wait for Chrome's leftover helpers"
       }
     ],
     "pr": {
