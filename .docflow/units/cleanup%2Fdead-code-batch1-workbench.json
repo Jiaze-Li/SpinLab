@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:46:12.431Z",
+  "updatedAt": "2026-12-24T04:08:34.746Z",
   "task": {
     "id": "cleanup/dead-code-batch1-workbench",
     "branch": "cleanup/dead-code-batch1-workbench",
@@ -8,12 +8,16 @@
     "task": "Development branch: cleanup/dead-code-batch1-workbench",
     "started": "2026-12-24T03:38:24Z",
     "status": "In progress",
-    "current": "Keep CoordinateContext's image-size init (tests use it); drop unused canReorderSeries requirement",
+    "current": "Read the rendered 3ω layout from the tab output in two tests",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T03:45:55Z",
         "text": "Remove 51 unused Workbench declarations (dead-code batch 1)"
+      },
+      {
+        "at": "2026-12-24T04:08:03Z",
+        "text": "Keep CoordinateContext's image-size init (tests use it); drop unused canReorderSeries requirement"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "cleanup/dead-code-batch1-workbench",
         "timestamp": "2026-12-24T03:45:55Z",
         "message": "Keep CoordinateContext's image-size init (tests use it); drop unused canReorderSeries requirement"
+      },
+      {
+        "sha": "9b98c98996b39a437ef764a621b0728931be0db1",
+        "branch": "cleanup/dead-code-batch1-workbench",
+        "timestamp": "2026-12-24T04:08:03Z",
+        "message": "Read the rendered 3ω layout from the tab output in two tests"
       }
     ],
     "pr": {
