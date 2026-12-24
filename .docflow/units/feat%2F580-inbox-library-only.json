@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:25:11.239Z",
+  "updatedAt": "2026-12-24T14:25:14.300Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
@@ -56,7 +56,7 @@
       "title": "Inbox: take suggestions from the file name and check the substrate against the Library",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/891",
       "merged": false,
-      "updatedAt": "2026-12-24T14:08:37Z"
+      "updatedAt": "2026-12-24T14:24:55Z"
     },
     "completed": null,
     "outcome": null
