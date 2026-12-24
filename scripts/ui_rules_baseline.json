@@ -75,9 +75,6 @@
   "Library/UI/RecomputeStaleBannerView.swift": {
     "cjk-ui-literal": 3
   },
-  "Library/UI/RegistryGrowthImportSheet.swift": {
-    "numeric-spacing": 12
-  },
   "Library/UI/WorkflowGallery/WorkflowGalleryDetailView.swift": {
     "numeric-spacing": 31,
     "small-text": 18

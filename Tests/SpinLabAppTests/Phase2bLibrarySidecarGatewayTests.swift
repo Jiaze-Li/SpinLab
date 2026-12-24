@@ -161,7 +161,7 @@ struct Phase2bLibrarySidecarGatewayTests {
 
     // MARK: - Architecture guard: no non-Library production code decodes *.spinlab.json directly
 
-    // Library UI, interaction state, Registry and Obsidian code sit under Library/ too, but they
+    // Library UI, interaction state and Registry code sit under Library/ too, but they
     // read sidecars through the Library gateway like any other consumer, so only the Library
     // data layers below may decode the sidecar.
     @Test("No production code outside the Library data layers decodes SpinLabFileSidecar directly")

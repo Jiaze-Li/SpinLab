@@ -76,10 +76,9 @@ struct MigrationLeaseRollbackTests {
         settings.allowedBatchPrefixes = ["PN"]
         settings.registryInternalPath = f.base.appending(path: "registry/internal.xlsx").path
         settings.registrySourcePath = f.base.appending(path: "registry/source.xlsx").path
-        settings.obsidianExperimentVaultPath = f.base.appending(path: "vault").path
         settings.webLibraryRepoPath = f.base.appending(path: "web-repo").path
         let switched = try LibraryRootSwitch.switchRoot(settings: settings, to: f.target)
-        // Everything except the root and its bookmark is carried over unchanged (Registry, Obsidian, Web Library, backup).
+        // Everything except the root and its bookmark is carried over unchanged (Registry, Web Library, backup).
         var expectedOthers = switched
         expectedOthers.rootPath = settings.rootPath
         expectedOthers.rootBookmarkData = settings.rootBookmarkData
