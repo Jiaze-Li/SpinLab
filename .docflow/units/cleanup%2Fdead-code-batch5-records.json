@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T07:18:56.386Z",
+  "updatedAt": "2026-12-24T07:19:22.778Z",
   "task": {
     "id": "cleanup/dead-code-batch5-records",
     "branch": "cleanup/dead-code-batch5-records",
@@ -30,7 +30,14 @@
         "message": "Remove unused archived-record and view-extension code (dead-code batch 5)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 862,
+      "state": "open",
+      "title": "Remove unused archived-record and view-extension code (dead-code batch 5)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/862",
+      "merged": false,
+      "updatedAt": "2026-12-24T07:18:44Z"
+    },
     "completed": null,
     "outcome": null
   }
