@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:28:30.613Z",
+  "updatedAt": "2026-12-24T11:29:51.554Z",
   "task": {
     "id": "cleanup/dead-code-batch8-library-ui",
     "branch": "cleanup/dead-code-batch8-library-ui",
@@ -46,7 +46,7 @@
       "title": "Remove unused Library drawer-creation, dossier and alias code (dead-code batch 8)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/874",
       "merged": false,
-      "updatedAt": "2026-12-24T11:21:43Z"
+      "updatedAt": "2026-12-24T11:28:15Z"
     },
     "completed": null,
     "outcome": null
