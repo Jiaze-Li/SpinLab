@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T12:23:33.663Z",
+  "updatedAt": "2026-12-24T12:41:03.698Z",
   "task": {
     "id": "claude/chrome-output-wait",
     "branch": "claude/chrome-output-wait",
     "title": "claude/chrome-output-wait",
     "task": "Development branch: claude/chrome-output-wait",
     "started": "2026-12-24T17:20:21+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into claude/chrome-output-wait",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 872,
-      "state": "open",
+      "state": "closed",
       "title": "Stop the web page check from waiting for the updater Chrome leaves running",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/872",
-      "merged": false,
-      "updatedAt": "2026-12-24T12:23:16Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T12:40:49Z",
+      "closedAt": "2026-12-24T12:40:49Z",
+      "updatedAt": "2026-12-24T12:40:49Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T12:40:49Z",
+    "outcome": "Merged"
   }
 }
