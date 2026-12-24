@@ -1,112 +1,6 @@
 import Foundation
 import SpinLabCore
 
-// MARK: - Submissions and results
-
-/// How an Add Layer request proves the order it was made against. A request that arrives after other
-/// growths already involve its target Samples must not silently take "arrival order" as the real
-/// growth order.
-enum GrowthOrderCheck: Hashable, Sendable {
-    /// The Batch's last Growth ID the submitter saw (nil = the Batch had no Growth).
-    case observedTail(String?)
-    /// The user has explicitly confirmed that this Growth happened after the later ones.
-    case acknowledged
-}
-
-/// Appends one new Growth (New Sample's first growth, or Add Layer) to a Batch for existing Samples.
-struct GrowthAppendSubmission: Sendable {
-    var operationID: String
-    var batchID: String
-    var growthTypeID: String
-    var fields: [GrowthRawField]
-    var sampleUIDs: [String]
-    var origin: GrowthInputOrigin
-    var orderCheck: GrowthOrderCheck
-
-    var digest: String {
-        GrowthDigest.hex((["append", batchID, growthTypeID] + fields.map { "\($0.key)=\($0.value)" } + ["samples"] + sampleUIDs).joined(separator: "\n"))
-    }
-}
-
-/// Corrects one existing Growth. `fields` is the complete edited input (not a patch).
-struct GrowthEditSubmission: Sendable {
-    var operationID: String
-    var batchID: String
-    var growthID: String
-    /// Fingerprint of the Growth the editor started from.
-    var basedOnFingerprint: String
-    var growthTypeID: String
-    var fields: [GrowthRawField]
-    var sampleUIDs: [String]
-    /// The user has seen and confirmed the added/removed Samples.
-    var confirmedParticipantChange: Bool
-    var origin: GrowthInputOrigin
-
-    var digest: String {
-        GrowthDigest.hex((["edit", batchID, growthID, basedOnFingerprint, growthTypeID] + fields.map { "\($0.key)=\($0.value)" }
-                          + ["samples"] + sampleUIDs + [confirmedParticipantChange ? "confirmed" : "unconfirmed"]).joined(separator: "\n"))
-    }
-}
-
-struct GrowthCommitReceipt: Equatable, Sendable {
-    var growth: LibraryGrowth
-    var fingerprint: String
-    var index: Int
-    /// True when this exact request had already been applied and nothing was written again.
-    var replayed: Bool
-}
-
-enum GrowthParticipantState: Equatable, Sendable {
-    case live
-    case trashed
-    /// The Sample no longer exists (permanently deleted). Its UID stays in the Growth as a tombstone.
-    case deleted
-}
-
-enum GrowthCommitError: LocalizedError, Equatable {
-    case requiresV2Library
-    case batchNotFound(String)
-    case batchUnreadable(String)
-    case unsupportedGrowthSchema(found: Int, supported: Int)
-    case growthNotFound(String)
-    case noParticipants
-    case duplicateSampleUIDs([String])
-    case sampleNotFound(String)
-    case sampleUnreadable(String)
-    case sampleNotInBatch(sampleUID: String, batchID: String)
-    case sampleTrashed(String)
-    case validation([GrowthIssue])
-    case operationConflict(String)
-    case orderUncertain(laterGrowthIDs: [String])
-    case unknownOrderBasis(String)
-    case staleEdit(currentFingerprint: String)
-    case participantChangeNeedsConfirmation(added: [String], removed: [String])
-    case noLiveParticipantRemains
-
-    var errorDescription: String? {
-        switch self {
-        case .requiresV2Library: return "Growth records are only available in a V2 Library."
-        case .batchNotFound(let id): return "Batch '\(id)' was not found."
-        case .batchUnreadable(let id): return "Batch '\(id)' could not be read; nothing was changed."
-        case let .unsupportedGrowthSchema(found, supported): return "This Batch uses Growth schema \(found); this app supports up to \(supported)."
-        case .growthNotFound(let id): return "Growth '\(id)' was not found."
-        case .noParticipants: return "Select at least one Sample."
-        case .duplicateSampleUIDs(let uids): return "Samples were selected more than once: \(uids.joined(separator: ", "))."
-        case .sampleNotFound(let uid): return "Sample '\(uid)' does not exist."
-        case .sampleUnreadable(let uid): return "Sample '\(uid)' could not be read."
-        case let .sampleNotInBatch(uid, batch): return "Sample '\(uid)' does not belong to Batch '\(batch)'."
-        case .sampleTrashed(let uid): return "Sample '\(uid)' is in Trash and cannot be used."
-        case .validation(let issues): return issues.map { $0.errorDescription ?? $0.detail }.joined(separator: "\n")
-        case .operationConflict(let id): return "Operation '\(id)' was already used for a different request."
-        case .orderUncertain(let later): return "Later growths already involve these Samples (\(later.joined(separator: ", "))); confirm the real order first."
-        case .unknownOrderBasis(let id): return "The Growth '\(id)' the request was based on no longer exists."
-        case .staleEdit: return "This Growth was changed after you started editing. Review the current values and try again."
-        case .participantChangeNeedsConfirmation: return "Changing the participating Samples needs confirmation."
-        case .noLiveParticipantRemains: return "A Growth must keep at least one active Sample."
-        }
-    }
-}
-
 // MARK: - Store
 
 extension LibraryStore {
@@ -143,40 +37,44 @@ extension LibraryStore {
     @discardableResult
     func commitGrowthAppend(_ submission: GrowthAppendSubmission, rootURL: URL, rules: GrowthRules = .builtin, now: Date = Date(),
                             batchChanged: (BatchRecordChange) -> Void = { _ in }) throws -> GrowthCommitReceipt {
-        // Stored times have one-second precision; keep memory and disk identical.
-        let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
-
-        let (receipt, change) = try changeGrowths(batchID: submission.batchID, rootURL: rootURL) { record in
-            let growthID = Self.deterministicGrowthID(batchID: submission.batchID, operationID: submission.operationID)
-            let digest = submission.digest
-
-            // Replay: same operation already applied. Nothing is written again.
-            if let index = record.growths.firstIndex(where: { $0.id == growthID }) {
-                guard record.growths[index].creation == GrowthOperationRecord(id: submission.operationID, digest: digest) else {
-                    throw GrowthCommitError.operationConflict(submission.operationID)
-                }
-                return GrowthCommitReceipt(growth: record.growths[index], fingerprint: record.growths[index].fingerprint, index: index, replayed: true)
-            }
-
-            try validateParticipants(submission.sampleUIDs, batchID: submission.batchID, rootURL: rootURL, requireOperable: submission.sampleUIDs)
-            try checkOrder(submission.orderCheck, growths: record.growths, targets: submission.sampleUIDs)
-
-            let normalized = GrowthNormalizer.normalize(
-                fields: submission.fields, growthTypeID: submission.growthTypeID, origin: submission.origin, rules: rules,
-                enforceRequired: !submission.origin.isHistorical
-            )
-            guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
-
-            let growth = LibraryGrowth(
-                id: growthID, growthTypeId: submission.growthTypeID, occurredOn: normalized.occurredOn, sampleUIDs: submission.sampleUIDs,
-                parameters: normalized.parameters, provenance: normalized.provenance, pending: normalized.pending, rulesVersion: rules.version,
-                creation: GrowthOperationRecord(id: submission.operationID, digest: digest), recordedAt: now, updatedAt: now
-            )
-            record.growths.append(growth)
-            return GrowthCommitReceipt(growth: growth, fingerprint: growth.fingerprint, index: record.growths.count - 1, replayed: false)
+        let (receipt, change) = try changeGrowths(batchID: submission.batchID, rootURL: rootURL) {
+            try append(submission, to: &$0, rootURL: rootURL, rules: rules, now: now)
         }
         batchChanged(change)
         return receipt
+    }
+
+    /// What `commitGrowthAppend` would do now, with the same checks. Writes nothing.
+    func checkGrowthAppend(_ submission: GrowthAppendSubmission, rootURL: URL, rules: GrowthRules) throws -> GrowthCommitReceipt {
+        var record = try loadGrowthRecord(batchID: submission.batchID, rootURL: rootURL)
+        return try append(submission, to: &record, rootURL: rootURL, rules: rules, now: Date())
+    }
+
+    private func append(_ submission: GrowthAppendSubmission, to record: inout GrowthBatchRecord, rootURL: URL, rules: GrowthRules, now: Date) throws -> GrowthCommitReceipt {
+        // Stored times have one-second precision; keep memory and disk identical.
+        let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
+        let growthID = Self.deterministicGrowthID(batchID: submission.batchID, operationID: submission.operationID)
+        let creation = GrowthOperationRecord(id: submission.operationID, digest: submission.digest)
+        // Replay: same operation already applied. Nothing is written again.
+        if let index = record.growths.firstIndex(where: { $0.id == growthID }) {
+            guard record.growths[index].creation == creation else { throw GrowthCommitError.operationConflict(submission.operationID) }
+            return GrowthCommitReceipt(growth: record.growths[index], fingerprint: record.growths[index].fingerprint, index: index, replayed: true)
+        }
+        try validateParticipants(submission.sampleUIDs, batchID: submission.batchID, rootURL: rootURL, requireOperable: submission.sampleUIDs)
+        try submission.orderCheck.verify(growths: record.growths, targets: submission.sampleUIDs)
+        let normalized = GrowthNormalizer.normalize(
+            fields: submission.fields, growthTypeID: submission.growthTypeID, origin: submission.origin, rules: rules,
+            enforceRequired: !submission.origin.isHistorical
+        )
+        guard normalized.isValid else { throw GrowthCommitError.validation(normalized.issues) }
+        let growth = LibraryGrowth(
+            id: growthID, growthTypeId: submission.growthTypeID, occurredOn: normalized.occurredOn, sampleUIDs: submission.sampleUIDs,
+            parameters: normalized.parameters,
+            provenance: normalized.provenance.merging(submission.provenance.filter { normalized.provenance[$0.key] != nil }) { $1 },
+            pending: normalized.pending, rulesVersion: rules.version, creation: creation, recordedAt: now, updatedAt: now
+        )
+        record.growths.append(growth)
+        return GrowthCommitReceipt(growth: growth, fingerprint: growth.fingerprint, index: record.growths.count - 1, replayed: false)
     }
 
     @discardableResult
@@ -252,19 +150,6 @@ extension LibraryStore {
             guard sample.batchId == batchID else { throw GrowthCommitError.sampleNotInBatch(sampleUID: uid, batchID: batchID) }
             guard sample.deletedAt == nil else { throw GrowthCommitError.sampleTrashed(uid) }
         }
-    }
-
-    private func checkOrder(_ check: GrowthOrderCheck, growths: [LibraryGrowth], targets: [String]) throws {
-        guard case .observedTail(let tail) = check else { return }
-        let start: Int
-        if let tail {
-            guard let index = growths.firstIndex(where: { $0.id == tail }) else { throw GrowthCommitError.unknownOrderBasis(tail) }
-            start = index + 1
-        } else {
-            start = 0
-        }
-        let later = growths[start...].filter { growth in growth.sampleUIDs.contains { targets.contains($0) } }
-        guard later.isEmpty else { throw GrowthCommitError.orderUncertain(laterGrowthIDs: later.map(\.id)) }
     }
 
     static func deterministicGrowthID(batchID: String, operationID: String) -> String {

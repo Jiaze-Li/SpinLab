@@ -366,15 +366,17 @@ struct LibraryDetailView: View {
 
     @ViewBuilder
     func editNumericSection(draft: LibrarySampleEditDraft) -> some View {
+        // In a V2 Library growth conditions belong to the Batch: a Sample edit cannot change what is shown for them.
+        let values = draft.numericValues.filter { !appState.isV2LibraryLayout || !GrowthNumericFields.isGrowthCondition($0.key) }
         VStack(alignment: .leading, spacing: 8) {
             Text("Numeric Tags")
                 .font(.headline)
-            if draft.numericValues.isEmpty {
+            if values.isEmpty {
                 Text("No numeric tags")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(draft.numericValues) { entry in
+                ForEach(values) { entry in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(entry.key)
                             .font(.callout.weight(.semibold))
@@ -433,7 +435,7 @@ struct LibraryDetailView: View {
                     }
                 }
                 if !readOnlyFields.isEmpty {
-                    Text(Self.readOnlyMetadataHint(isV2Library: appState.isV2LibraryLayout))
+                    Text(Self.readOnlyMetadataHint(isV2Library: appState.isV2LibraryLayout, hasGrowths: appState.loadGrowthRecord(batchID: draft.batchId)?.growths.isEmpty == false))
                         .font(WorkbenchUIStyle.controlHintFont)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -449,8 +451,11 @@ struct LibraryDetailView: View {
     }
 
     /// Says where the values are changed. A V2 Library does not take changes from the Registry.
-    static func readOnlyMetadataHint(isV2Library: Bool) -> String {
-        "These values cannot be changed from a Sample. " + (isV2Library
+    static func readOnlyMetadataHint(isV2Library: Bool, hasGrowths: Bool) -> String {
+        guard !isV2Library || hasGrowths else {
+            return "These values are shown as they were first recorded. This Batch has no Growth record, so they cannot be changed here."
+        }
+        return "These values cannot be changed from a Sample. " + (isV2Library
             ? "Growth values are changed with Growth on the Batch page."
             : "Growth values are changed with Edit Batch on the Batch page, other values in the Registry.")
     }
@@ -599,7 +604,7 @@ struct LibraryDetailView: View {
 
     func makeDetailSections(for sample: LibrarySample) -> SampleDetailSections {
         let batch = lib.libraryExistingBatchesByID[sample.batchId]
-        return computationService.makeDetailSections(for: sample, batch: batch)
+        return computationService.makeDetailSections(for: sample, batch: batch, growths: appState.loadGrowthRecord(batchID: sample.batchId), listsLayers: true)
     }
 
     @ViewBuilder
