@@ -10,6 +10,8 @@ import SwiftUI
 /// - GroupBox 标题可按需修改
 struct WorkbenchTracePanel: View {
     let trace: WorkbenchRunTraceProjection?
+    /// 工作流自己的行，排在坐标轴之后。
+    var details: [WorkbenchRunTraceDetail] = []
 
     // TODO(用户设计): 调整 label 列宽、字号、是否折叠显示
     var labelWidth: CGFloat = 64
@@ -22,6 +24,9 @@ struct WorkbenchTracePanel: View {
                     traceRow(label: "Workflow",  value: trace.workflowID)
                     traceRow(label: "X Axis",    value: trace.axisMapping.xField)
                     traceRow(label: "Y Axis",    value: trace.axisMapping.yField)
+                    ForEach(details, id: \.label) { detail in
+                        traceRow(label: detail.label, value: detail.value)
+                    }
                     traceRow(label: "Inputs",    value: trace.inputFiles.joined(separator: "\n"))
                     traceRow(label: "Output",    value: trace.outputImagePath)
                     traceRow(label: "Generated", value: trace.generatedAt.formatted(.dateTime))

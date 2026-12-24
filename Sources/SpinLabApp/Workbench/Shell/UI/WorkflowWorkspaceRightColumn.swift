@@ -19,6 +19,7 @@ struct WorkflowWorkspaceRightColumn<Store: WorkbenchWorkspaceProviding, RightExt
                 rightExtra
                 WorkflowWorkspaceStatusBlock(
                     trace: store.currentRunTrace,
+                    traceDetails: store.runTraceDetails,
                     warningEntries: store.warningLog.entries
                 )
             }
