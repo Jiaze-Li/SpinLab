@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T15:11:20.452Z",
+  "task": {
+    "id": "feat/580-remove-obsidian-import",
+    "branch": "feat/580-remove-obsidian-import",
+    "title": "feat/580-remove-obsidian-import",
+    "task": "Development branch: feat/580-remove-obsidian-import",
+    "started": "2026-12-24T14:08:37Z",
+    "status": "In progress",
+    "current": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T14:08:37Z",
+        "text": "Remove the Obsidian to Registry import"
+      },
+      {
+        "at": "2026-12-24T14:25:21Z",
+        "text": "Move the energy, pulse and unit text out of the Registry code"
+      },
+      {
+        "at": "2026-12-24T14:25:33Z",
+        "text": "Merge feat/580-inbox-library-only"
+      },
+      {
+        "at": "2026-12-24T14:27:02Z",
+        "text": "Drop the importer's entries from the unused-code baseline"
+      },
+      {
+        "at": "2026-12-24T15:10:05Z",
+        "text": "Merge branch 'feat/580-inbox-library-only' into feat/580-remove-obsidian-import"
+      },
+      {
+        "at": "2026-12-24T15:10:26Z",
+        "text": "Merge main into feat/580-remove-obsidian-import"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "b4d4fdef9395a101ce70bea374f597bee3cf5c07",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T14:08:37Z",
+        "message": "Remove the Obsidian to Registry import"
+      },
+      {
+        "sha": "f08854a1875236dc4ea382fba24294a6a14dd2a3",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T14:08:37Z",
+        "message": "Move the energy, pulse and unit text out of the Registry code"
+      },
+      {
+        "sha": "402d7bd45209f892c57ee2ffba6b742d87dc0cf9",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T14:25:21Z",
+        "message": "Merge feat/580-inbox-library-only"
+      },
+      {
+        "sha": "d7512052afedfcef40cd13abef3b53c4f89a8962",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T14:25:33Z",
+        "message": "Drop the importer's entries from the unused-code baseline"
+      },
+      {
+        "sha": "0debbfc123c814c35d276c4481ff78f61273afd3",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T14:27:02Z",
+        "message": "Merge branch 'feat/580-inbox-library-only' into feat/580-remove-obsidian-import"
+      },
+      {
+        "sha": "8529d9d434b86fd524e5b51c8512541ebe37700a",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T15:10:05Z",
+        "message": "Merge main into feat/580-remove-obsidian-import"
+      },
+      {
+        "sha": "bf16d7462facb34401aea9c177167f5f65c7a3f5",
+        "branch": "feat/580-remove-obsidian-import",
+        "timestamp": "2026-12-24T15:10:26Z",
+        "message": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
