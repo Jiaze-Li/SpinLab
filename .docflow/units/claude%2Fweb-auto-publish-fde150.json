@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T04:57:33.157Z",
+  "task": {
+    "id": "claude/web-auto-publish-fde150",
+    "branch": "claude/web-auto-publish-fde150",
+    "title": "claude/web-auto-publish-fde150",
+    "task": "Development branch: claude/web-auto-publish-fde150",
+    "started": "2026-12-24T12:14:47+08:00",
+    "status": "In progress",
+    "current": "Bring in main with the reorganised Publish area",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T12:56:29+08:00",
+        "text": "Merge remote-tracking branch 'origin/publish-four-layers' into claude/web-auto-publish-fde150"
+      },
+      {
+        "at": "2026-12-24T12:56:49+08:00",
+        "text": "Publish the Web Library by itself after any Library change; hold if content would disappear"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "0926f9998660c1a6fbceabf103fe0a9051d7fcfe",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T12:14:47+08:00",
+        "message": "Merge remote-tracking branch 'origin/publish-four-layers' into claude/web-auto-publish-fde150"
+      },
+      {
+        "sha": "b9253a8d78d1f6f6742f561766f7f2b7858865da",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T12:56:29+08:00",
+        "message": "Publish the Web Library by itself after any Library change; hold if content would disappear"
+      },
+      {
+        "sha": "f9fb534e7e223f9925c55491fad9459bc37e5bb1",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T12:56:49+08:00",
+        "message": "Bring in main with the reorganised Publish area"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
