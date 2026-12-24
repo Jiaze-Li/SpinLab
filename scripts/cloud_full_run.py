@@ -119,6 +119,10 @@ def cancel(run: dict) -> None:
     ci_mac.api(f"actions/runs/{run['id']}/cancel", "-X", "POST")
 
 
+def rerun(run: dict) -> str:
+    return f"gh api -X POST repos/{ci_mac.REPO}/actions/runs/{run['id']}/rerun-failed-jobs"
+
+
 def test_lines(job: dict) -> list[str]:
     """What run_tests_in_parallel.py reported in a job."""
     log = subprocess.run(["gh", "api", f"repos/{ci_mac.REPO}/actions/jobs/{job['id']}/logs"],
@@ -164,7 +168,7 @@ def follow(head: str, current: dict) -> int:
     if step == "failed":
         print("\n".join(lines))
         print(f"[tests] the full run failed: {current['html_url']}\n[tests] after classifying the failure, repeat it on this "
-              f"commit with: gh api -X POST repos/{ci_mac.REPO}/actions/runs/{current['id']}/rerun-failed-jobs", flush=True)
+              f"commit with: {rerun(current)}", flush=True)
         return 1
     print("\n".join(line for line in lines if " tests ran" in line or "opt-in" in line or NOT_RUN in line))
     print(f"[tests] full run of {head} passed: {current['html_url']}", flush=True)
@@ -191,9 +195,11 @@ def run_python(head: str) -> int:
             return 0
         if job and job["conclusion"] == "failure":
             print(f"[python-tests] the Mac's part FAILED: {current['html_url']}\n[python-tests] the details are on Jack's Mac, "
-                  f"in ~/.cache/spinlab/{PYTHON_JOB}/{head}.log", flush=True)
+                  f"in ~/.cache/spinlab/{PYTHON_JOB}/{head}.log\n[python-tests] after classifying the failure, repeat them on "
+                  f"this commit with: {rerun(current)}", flush=True)
             return 1
-        # The build or the Swift tests before them ended without a pass, or the run was cancelled.
+        # The build or the Swift tests before them ended without a pass, or the run was cancelled. Then they start
+        # alone. When that did not reach them either, starting this command again tries once more.
         if alone:
             print(f"[python-tests] the Mac's part did not run: {current['html_url']}", flush=True)
             return 1

@@ -206,6 +206,7 @@ class PythonOnJacksMacTests(GitHubTestCase):
             self.assertEqual(self.run_it(github), code)
             self.assertEqual(github.sent, [])
         self.assertIn(f"python-suite-mac/{HEAD}.log", self.out.getvalue())
+        self.assertIn("actions/runs/1/rerun-failed-jobs", self.out.getvalue())
 
     def test_it_waits_while_the_swift_tests_before_them_still_run(self):
         swift = job("in_progress", None, label="spinlab-mac")
@@ -223,16 +224,18 @@ class PythonOnJacksMacTests(GitHubTestCase):
         self.assertGreater(self.now, 1100)
         self.assertEqual(github.sent, [])
 
-    def test_failed_swift_tests_do_not_stand_in_for_them(self):
-        github = FakeGitHub([job(conclusion="failure", label="spinlab-mac"), self.alone()], existing=1,
-                            python={1: python_job("skipped"), 2: python_job()})
-        self.assertEqual(self.run_it(github), 0)
-        self.assertEqual(len(github.did("/dispatches")), 1)
+    def test_a_run_that_failed_or_was_cancelled_before_them_does_not_stand_in_the_way(self):
+        for swift, python in (("failure", python_job("skipped")), ("cancelled", None), ("success", python_job("cancelled"))):
+            github = FakeGitHub([job(conclusion=swift, label="spinlab-mac"), self.alone()], existing=1,
+                                python={1: python, 2: python_job()})
+            self.assertEqual(self.run_it(github), 0, swift)
+            self.assertEqual(len(github.did("/dispatches")), 1, swift)
 
     def test_a_build_that_fails_is_not_repeated(self):
-        github = FakeGitHub([self.alone()], python={1: python_job("skipped")})
+        github = FakeGitHub([self.alone(), self.alone()], python={1: python_job("skipped"), 2: python_job()})
         self.assertEqual(self.run_it(github), 1)
         self.assertEqual(len(github.did("/dispatches")), 1)
+        self.assertEqual(self.run_it(github), 0)  # started again, for example after the Mac slept
 
 
 class SecondQueueTests(GitHubTestCase):
