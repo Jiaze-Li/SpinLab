@@ -25,24 +25,20 @@ enum AFMLocalSample: String {
 @Suite("AFM real-data acceptance (strict)")
 struct AFMRealDataAcceptanceTests {
 
-    /// Shared with the real-IBW cases in `AFMFigureFormatTests`.
-    static let root = AFMLocalSample.root
-    static let files = [AFMLocalSample.lno22, .lno15, .lno14, .lno23].map(\.rawValue)
-
     @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO22",
-          .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
     func loadsAndExportsLNO22() throws { try loadsAndExports(.lno22) }
 
     @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO15",
-          .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
     func loadsAndExportsLNO15() throws { try loadsAndExports(.lno15) }
 
     @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO14",
-          .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
     func loadsAndExportsLNO14() throws { try loadsAndExports(.lno14) }
 
     @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO23",
-          .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
     func loadsAndExportsLNO23() throws { try loadsAndExports(.lno23) }
 
     private func loadsAndExports(_ sample: AFMLocalSample) throws {
@@ -99,19 +95,19 @@ struct AFMRealDataAcceptanceTests {
     }
 
     @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO22",
-          .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
     func robustPlaneOnRealDataLNO22() throws { try robustPlaneOnRealData(.lno22) }
 
     @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO15",
-          .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno15.isPresent, AFMLocalSample.lno15.skipReason))
     func robustPlaneOnRealDataLNO15() throws { try robustPlaneOnRealData(.lno15) }
 
     @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO14",
-          .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno14.isPresent, AFMLocalSample.lno14.skipReason))
     func robustPlaneOnRealDataLNO14() throws { try robustPlaneOnRealData(.lno14) }
 
     @Test("Robust Plane on every real IBW: finite, warning-free, idempotent, source untouched, differs from Plane only moderately: LNO23",
-          .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
+          .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno23.isPresent, AFMLocalSample.lno23.skipReason))
     func robustPlaneOnRealDataLNO23() throws { try robustPlaneOnRealData(.lno23) }
 
     private func robustPlaneOnRealData(_ sample: AFMLocalSample) throws {

@@ -333,7 +333,7 @@ struct ThreeOmegaAutoPlotTests {
     /// Writes the 3ω preset sheet and the automatic Plots of the synthetic fixture as PNGs (#452 acceptance 5).
     @Test(
         "Evidence: render the 3ω preset sheet and the automatic Plots",
-        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_RENDER_DIR"] != nil)
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_RENDER_DIR"] != nil, "SPINLAB_AUTOPLOT_RENDER_DIR not set")
     )
     func renderEvidence() async throws {
         let out = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_RENDER_DIR"]), isDirectory: true)
@@ -369,7 +369,7 @@ struct ThreeOmegaAutoPlotTests {
     /// Never point it at the real Library: it applies a preset and saves Plots.
     @Test(
         "Real Library copy: 3ω auto run over all 3ω Samples (opt-in, counts only)",
-        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_LIBRARY_COPY"] != nil)
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_LIBRARY_COPY"] != nil, "SPINLAB_AUTOPLOT_LIBRARY_COPY not set")
     )
     func realLibraryCopyRun() async throws {
         let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_AUTOPLOT_LIBRARY_COPY"]), isDirectory: true)
@@ -459,7 +459,7 @@ struct ThreeOmegaAutoPlotTests {
     /// dual-harmonic (2ω & 3ω) comparison, formal plot save/reopen, and cleans up the temp Library.
     @Test(
         "Isolated local batch verification (opt-in via SPINLAB_THREE_OMEGA_BATCH_DIR)",
-        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"] != nil)
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"] != nil, "SPINLAB_THREE_OMEGA_BATCH_DIR not set")
     )
     func isolatedLocalBatchVerification() async throws {
         let batchURL = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_THREE_OMEGA_BATCH_DIR"]), isDirectory: true)

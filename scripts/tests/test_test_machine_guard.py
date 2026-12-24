@@ -136,6 +136,41 @@ class CandidateTests(unittest.TestCase):
             child.assert_not_called()
 
 
+class SecondQueueTests(unittest.TestCase):
+    """A final Swift run that waits for this Mac and for a GitHub Mac (scripts/cloud_full_run.py)."""
+
+    def wait(self, second_queue, game_mode="echo off", busy=False):
+        with tempfile.TemporaryDirectory() as tmp, open(Path(tmp) / "lock", "w") as holder, \
+             mock.patch.dict(os.environ, {"SPINLAB_SKIP_MACHINE_GUARD": "0"}), \
+             mock.patch.object(mod, "candidate", return_value="head"), \
+             mock.patch.object(mod, "run_child", return_value=0) as child:
+            os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            if busy:
+                fcntl.flock(holder, fcntl.LOCK_EX)
+            try:
+                return mod.main(["--lock-file", holder.name, "--lock-poll-sec", "0", "--game-mode-poll-sec", "0",
+                                 "--game-mode-cmd", game_mode, "--", "true"], expected="head", second_queue=second_queue)
+            finally:
+                self.started_here = child.called
+                fcntl.flock(holder, fcntl.LOCK_UN)
+                with open(holder.name) as released:
+                    fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_it_stops_waiting_once_the_run_started_elsewhere(self):
+        for reason in ({"busy": True}, {"game_mode": "echo on"}):
+            queue = mock.Mock()
+            queue.poll.side_effect = [False, True]
+            with self.subTest(**reason), self.assertRaises(mod.StartedElsewhere):
+                self.wait(queue, **reason)
+            self.assertFalse(self.started_here)
+
+    def test_a_free_mac_gives_up_the_other_place_before_it_starts(self):
+        queue = mock.Mock()
+        self.assertEqual(self.wait(queue), 0)
+        self.assertTrue(self.started_here)
+        self.assertEqual(queue.method_calls, [mock.call.give_up()])
+
+
 class HeavyTaskTests(unittest.TestCase):
     def test_nested_task_uses_one_lock_and_restores_environment_after_error(self):
         with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ):
