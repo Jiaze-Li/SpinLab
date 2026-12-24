@@ -125,6 +125,37 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     assert "test_a.py" not in mac and "GitHub part" not in mac
 
 
+def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "4")
+    stand_ins(mod.TESTS)
+    real, busy, overlaps = mod.run_file, [], []
+
+    def run_file(targets):
+        swift = Path(targets[0].split("::")[0]).name in mod.SWIFTPM
+        if swift:
+            overlaps.append(len(busy))
+            busy.append(1)
+        try:
+            return real(targets)
+        finally:
+            if swift:
+                busy.pop()
+
+    monkeypatch.setattr(mod, "run_file", run_file)
+    status, out = run({}, "mac")
+    assert status == 0, out
+    assert overlaps == [0] * len(mod.SWIFTPM)
+
+
+def test_every_file_that_runs_swift_in_the_checkout_is_listed():
+    used = {p.name for p in mod.TESTS.glob("test_*.py") if '["swift", "build"' in p.read_text()}
+    for harness in mod.TESTS.glob("*.mjs"):
+        if "cwd: repoRoot" in harness.read_text() and "'swift'" in harness.read_text():
+            used |= {p.name for p in mod.TESTS.glob("test_*.py") if harness.name in p.read_text()}
+    assert used - {"test_delivery_checks.py", "test_run_python_tests.py"} == mod.SWIFTPM
+
+
 RENAMED = "def test_mobile_photo_send_renamed():\n    pass\n"
 
 

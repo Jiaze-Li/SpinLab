@@ -50,6 +50,10 @@ ALSO_ON_MAC = {
     "test_web_library_publish_guards.py::test_publish_script_pushes_to_local_remote_then_reports_no_changes":
         "the app runs the publish script in macOS's own, older bash",
 }
+# These run `swift build` or `swift test` in this checkout. SwiftPM lets one of them at a time use .build,
+# until its tests end, and the others would use up their own time limits waiting. So they run in turn.
+SWIFTPM = {"test_migrate_d1_sample_notes.py", "test_mobile_browser_e2e.py", "test_mobile_note_e2e.py",
+           "test_mobile_result_e2e.py"}
 
 
 def pytest_targets(part: str, files: dict[str, Path]) -> dict[str, list[str]]:
@@ -97,6 +101,10 @@ def run_file(targets: list[str]) -> tuple[int, str, float]:
     return result.returncode, result.stdout, time.monotonic() - start
 
 
+def run_in_turn(targets: list[list[str]]) -> list[tuple[int, str, float]]:
+    return [run_file(t) for t in targets]
+
+
 def failure_context(code: int, secs: float, output: str) -> dict:
     """Retain bounded clues without saving captured output, parameters or assertion values."""
     tests = re.findall(r"^(?:FAILED|ERROR) [^\n ]*?::([\w.:]+)", output, re.M)
@@ -131,10 +139,11 @@ def main(part: str = "all", head: str = "") -> int:
     initial_load = format_loadavg()
     totals: dict[str, int] = {}
     with cf.ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(run_file, targets[name]): name for name in order}
-        for future in cf.as_completed(futures):
-            name = futures[future]
-            code, output, secs = future.result()
+        in_turn = [] if part == "linux" else [name for name in order if name in SWIFTPM]
+        groups = [g for g in [in_turn, *([name] for name in order if name not in in_turn)] if g]
+        futures = {pool.submit(run_in_turn, [targets[name] for name in group]): group for group in groups}
+        for name, (code, output, secs) in (
+                pair for future in cf.as_completed(futures) for pair in zip(futures[future], future.result())):
             lines = output.strip().splitlines()
             # Something may print after pytest's summary line, so it is not always the last one.
             summary = next((line for line in reversed(lines) if re.search(r"\d+ \w+.* in [\d.]+s", line)),

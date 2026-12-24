@@ -365,6 +365,7 @@ try {
 } finally {
   cdp.close();
   chrome.kill('SIGKILL');
+  server.closeAllConnections();
   server.close();
   try { rmSync(profileDir, { recursive: true, force: true }); } catch {}
 }
