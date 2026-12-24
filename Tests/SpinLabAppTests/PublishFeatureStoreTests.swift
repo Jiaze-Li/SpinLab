@@ -314,7 +314,7 @@ struct PublishFeatureStoreTests {
 
         let service = fixture.service()
         let fig = try fixture.figureFolder(sampleUID: fixture.uids[0], datasetID: fixture.datasetIDs[0])
-        let saved = try service.save(draft: fixture.week1(), figuresFolder: fig)
+        let saved = try service.save(draft: fixture.week1(), figuresFolder: fig, filling: ResearchEvidenceStandIn())
         let topicID = try #require(saved.topicID)
         let updateID = try #require(saved.updateID)
 

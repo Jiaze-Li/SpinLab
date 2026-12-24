@@ -119,7 +119,15 @@ enum ThreeOmegaStandardFigureRun {
                 return (nil, item)
             }
             declared = try ThreeOmegaStandardReader.availableHarmonics(resolved)
+            read.declaredHarmonics = declared
+            read.unconfirmedHarmonics = ThreeOmegaStandardReader.unconfirmedHarmonics(resolved)
         } catch {
+            let filed = WorkbenchV2InputRegistry.registration(for: entry)
+            if case .unmappedDataset? = error as? SemanticColumnLookupError {
+                read.isOtherMeasurement = !ThreeOmegaReadOnlyAnalysis.isThreeOmega(entry)
+            } else {
+                read.isOtherMeasurement = filed != nil && !ThreeOmegaReadOnlyAnalysis.isThreeOmega(entry)
+            }
             return failed(error.localizedDescription)
         }
         let fitter = ThreeOmegaFitUseCase()
@@ -147,7 +155,7 @@ enum ThreeOmegaStandardFigureRun {
         }
         for n in Figures.standardHarmonics where read.outcomes[n] == nil {
             if !declared.contains(n) {
-                read.outcomes[n] = .missingHarmonic("the Dataset has no \(SignalComponent.signalName(harmonic: n)) signal (it has: \(declared.map { "\($0)ω" }.joined(separator: ", ")))")
+                read.outcomes[n] = .missingHarmonic(Figures.DatasetRead.noSignal(harmonic: n, declared: declared))
             } else if n == 1 {
                 // The 1ω loop is read together with a higher harmonic of the same Dataset.
                 read.outcomes[1] = firstFailure.map(prefixed) ?? .missingHarmonic(

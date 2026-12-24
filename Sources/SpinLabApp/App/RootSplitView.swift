@@ -76,6 +76,7 @@ struct RootSplitView: View {
             let publishStore = appState.publish
             let worker = Task.detached(priority: .utility) {
                 await ResearchTopicSaveQueue.runLoop(
+                    filling: ThreeOmegaResearchEvidence.Filling(),
                     shouldKeepLocal: { draft, libraryRoot in
                         let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
                         return PublishFeatureStore.shouldKeepResearchSaveLocal(

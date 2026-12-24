@@ -357,7 +357,7 @@ struct ResearchTopicSyncTests {
                 if ResearchTopicSaveQueue.processNext(
                     requestsDirectory: requestsDir,
                     lease: appLease,
-                    assets: LibraryAssetService(libraryStore: LibraryStore()),
+                    assets: LibraryAssetService(libraryStore: LibraryStore()), filling: ResearchEvidenceStandIn(),
                     onSaved: { result, savedDraft, libRoot in
                         _ = PublishFeatureStore.recordResearchSaveForSync(
                             result: result, draft: savedDraft, libraryRoot: libRoot, webRepoPath: s.web.path,
@@ -904,7 +904,7 @@ struct ResearchTopicSyncTests {
                     if ResearchTopicSaveQueue.processNext(
                         requestsDirectory: requestsDir,
                         lease: appLease,
-                        assets: LibraryAssetService(libraryStore: LibraryStore()),
+                        assets: LibraryAssetService(libraryStore: LibraryStore()), filling: ResearchEvidenceStandIn(),
                         onSaved: { result, savedDraft, libRoot in
                             let outcome = PublishFeatureStore.recordResearchSaveForSync(
                                 result: result,
@@ -1187,7 +1187,7 @@ struct ResearchTopicSyncTests {
         let service = s.f.service()
         let scopeStore = ResearchPublishScopeStore(directory: s.publishDirectory)
         let syncStore = ResearchTopicSyncStore(directory: s.publishDirectory)
-        let saved = try service.save(draft: s.f.week1(), figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let saved = try service.save(draft: s.f.week1(), figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]), filling: ResearchEvidenceStandIn())
         let topicID = try #require(saved.topicID)
         let updateID = try #require(saved.updateID)
 
@@ -1475,7 +1475,7 @@ struct ResearchTopicSyncTests {
 
         // 1. Unrecorded update (saved directly with no sync record) stays local without authorization.
         let fig = try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0])
-        let saved = try service.save(draft: s.f.week1(), figuresFolder: fig)
+        let saved = try service.save(draft: s.f.week1(), figuresFolder: fig, filling: ResearchEvidenceStandIn())
         let topicID = try #require(saved.topicID)
 
         let unauthRetry = try ResearchTopicSyncCoordinator.retryFromPublishPage(
@@ -1500,7 +1500,7 @@ struct ResearchTopicSyncTests {
         localDraft.topic.title = "Local-only topic"
         localDraft.topic.question = "Should Retry bypass localOnly?"
         localDraft.localOnly = true
-        let localSaved = try service.save(draft: localDraft, figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]))
+        let localSaved = try service.save(draft: localDraft, figuresFolder: try s.f.figureFolder(sampleUID: s.f.uids[0], datasetID: s.f.datasetIDs[0]), filling: ResearchEvidenceStandIn())
         let localTopicID = try #require(localSaved.topicID)
         let localRetry = try ResearchTopicSyncCoordinator.retryFromPublishPage(
             topicID: localTopicID, service: service, scopeStore: scopeStore, syncStore: syncStore, publisher: publisher

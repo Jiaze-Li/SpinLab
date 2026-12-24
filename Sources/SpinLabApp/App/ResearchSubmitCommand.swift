@@ -346,23 +346,26 @@ enum ResearchSubmitCommand {
     /// Evidence that still names no figure after the loop figures were attached, and why none matched.
     static func withoutFigure(_ evidence: [ResearchEvidence]) -> [ResearchSubmitResult.EvidenceWithoutFigure] {
         evidence.filter(\.figures.isEmpty).map { item in
-            let missing = [item.harmonic == nil ? "harmonic" : nil, item.temperatureK == nil ? "temperatureK" : nil, item.device == nil ? "device" : nil].compactMap { $0 }
-            let reason = missing.isEmpty
-                ? "No drawn loop figure of this Sample, harmonic, temperature (within 0.2 K) and device matched it; see coverage.notDrawn for why a combination has no figure."
-                : "The evidence item has no \(missing.joined(separator: ", ")), so no figure was matched; name the figures or give them."
+            let reason = item.harmonic != nil
+                ? "No drawn loop figure of this Sample and harmonic matched it, by temperature (within \(ResearchEvidenceTolerance.temperatureK) K) and device or, when one of them is left out, by Dataset; see coverage.notDrawn for why a combination has no figure."
+                : "The evidence item has no harmonic, so no figure was matched; name the figures or give it."
             return .init(evidenceID: item.id, reason: reason)
         }
     }
 
     /// Evidence that names no figure gets the loop figures of the same Sample, harmonic and temperature that show its device, so the draft
-    /// needs no figure id (the ids exist only once SpinLab has drawn them). Evidence that names figures keeps its own.
+    /// needs no figure id (the ids exist only once SpinLab has drawn them). A draft that leaves device or temperature to SpinLab gets
+    /// the loop figures of that harmonic drawn from its Dataset. Evidence that names figures keeps its own.
     static func attachingFigures(to evidence: [ResearchEvidence], from figures: [ResearchFigure]) -> [ResearchEvidence] {
         evidence.map { item in
-            guard item.figures.isEmpty, let harmonic = item.harmonic, let temperature = item.temperatureK, let device = item.device else { return item }
+            guard item.figures.isEmpty, let harmonic = item.harmonic else { return item }
+            let datasets = Set(item.datasets.map(\.id))
             var item = item
-            item.figures = figures.filter {
-                $0.kind == .loopOverlay && $0.sampleUID == item.sampleUID && $0.harmonic == harmonic && ($0.device == device || $0.devices?.contains(device) == true)
-                    && abs(($0.temperatureK ?? -1e9) - temperature) < 0.2
+            item.figures = figures.filter { figure in
+                guard figure.kind == .loopOverlay, figure.sampleUID == item.sampleUID, figure.harmonic == harmonic else { return false }
+                guard let temperature = item.temperatureK, let device = item.device else { return figure.datasets.contains { datasets.contains($0.id) } }
+                return (figure.device == device || figure.devices?.contains(device) == true)
+                    && ResearchEvidenceTolerance.sameTemperature(figure.temperatureK ?? -1e9, temperature)
             }.map(\.id)
             return item
         }

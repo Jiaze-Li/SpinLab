@@ -135,12 +135,29 @@ struct ResearchTopicSubmitTests {
     @Test("Evidence that matched no drawn figure is listed with why, instead of going out with zero figures unnoticed")
     func unmatchedEvidenceIsListed() throws {
         let w = try World.make(); defer { w.cleanup() }
-        var draft = w.draft()
-        draft.evidence[0].temperatureK = 99
-        let result = try Self.decode(try w.run(["--draft", try w.write(draft).path, "--sample", w.e.s.uidA]))
+        // Only the 30° device is selected: with nothing to compare it with, no loop figure is drawn.
+        let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--dataset", w.device]))
         #expect(result.save?.state == "saved")
         #expect(result.evidenceWithoutFigure.map(\.evidenceID) == ["e1"])
         #expect(result.evidenceWithoutFigure.first?.reason.contains("matched") == true)
+    }
+
+    @Test("A draft that only selects gets SpinLab's numbers and the figures of its Dataset; a wrong condition saves nothing")
+    func selectionOnly() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        var draft = w.draft()
+        draft.evidence[0] = .init(id: "e1", sampleUID: w.e.s.uidA, harmonic: 3, datasets: [.init(id: w.device, revision: nil)], quantity: "R_AHE", method: "HFE")
+        func run(_ draft: ResearchDraft) throws -> ResearchSubmitResult { try Self.decode(try w.run(["--draft", try w.write(draft).path, "--sample", w.e.s.uidA])) }
+        var wrong = draft
+        wrong.evidence[0].temperatureK = 99
+        let refused = try run(wrong)
+        #expect(refused.state == "notSaved" && refused.save?.problems.contains { $0.contains("99 K") } == true, "\(refused)")
+        let result = try run(draft)
+        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty, "\(result)")
+        let url = w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")
+        let item = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)).evidence[0]
+        #expect(T().close(item.value, 0.002) && item.device == "30deg" && item.computed?.signal == "3ω X" && item.figures.count == 1, "\(item)")
+        #expect(try run(draft).save?.state == "alreadyStored")
     }
 
     @Test("Without a selection the update is judgement only: no figures, no analysis")
@@ -183,6 +200,12 @@ struct ResearchTopicSubmitTests {
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(figures: ["c"])], from: figures)[0].figures == ["c"])
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(device: nil)], from: figures)[0].figures.isEmpty, "nothing is guessed without a device")
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(temperature: nil)], from: figures)[0].figures.isEmpty)
+        // Left to SpinLab, they are found by Dataset and harmonic.
+        var drawn = figures
+        for index in drawn.indices where ["a", "b", "c", "f"].contains(drawn[index].id) { drawn[index].datasets = [.init(id: "ds", revision: 1)] }
+        var selected = evidence(temperature: nil)
+        selected.datasets = [.init(id: "ds", revision: nil)]
+        #expect(ResearchSubmitCommand.attachingFigures(to: [selected], from: drawn)[0].figures == ["a", "c"])
     }
 
     @Test("A hand-written draft may leave out a list it has nothing for")

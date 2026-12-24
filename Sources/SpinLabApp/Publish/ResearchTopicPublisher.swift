@@ -192,7 +192,8 @@ struct ResearchTopicPublisher {
         var entries: [String: WebStatus.Entry] = [:]
         for row in rows {
             var entry = entries[row.datasetID] ?? .init(usedRevisions: [], currentRevision: row.currentRevision, state: "current")
-            if !entry.usedRevisions.contains(row.usedRevision) { entry.usedRevisions.append(row.usedRevision) }
+            // Always there: a stored update without a revision is a damaged record and is not published.
+            if let used = row.usedRevision, !entry.usedRevisions.contains(used) { entry.usedRevisions.append(used) }
             if row.state == "missing" { entry.state = "missing" } else if row.state == "revised", entry.state != "missing" { entry.state = "revised" }
             entries[row.datasetID] = entry
         }
