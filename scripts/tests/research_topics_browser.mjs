@@ -424,7 +424,9 @@ try {
       text: document.querySelector('#claim-c3').innerText })`);
     assert.ok(evidence.revised >= 1 && evidence.flagged >= 1, 'revised Dataset marked');
     assert.match(evidence.text, /Rescaling assumes linear response/);
-    assert.match(evidence.text, /Computed by SpinLab · algorithm \d+ · signal 3ω X/, 'a number SpinLab computed says how');
+    assert.match(evidence.text, /Entered by the agent, not verified/, 'a rescaled number says SpinLab did not compute it');
+    const shownSources = await run(`[...document.querySelectorAll('.rs-evidence .rs-number-source')].map((x) => x.textContent)`);
+    assert.ok(shownSources.some((x) => /^Computed by SpinLab · algorithm \d+ · signal 3ω X$/.test(x)), 'a number SpinLab computed says how');
     assert.match(evidence.text, /4 mA rms/, 'the 4 mA condition is visible on the evidence, in mA');
     assert.doesNotMatch(await text('#topics-root'), /\d A rms/, 'no current is shown in amperes');
     await quality('update page');
