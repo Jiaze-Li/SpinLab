@@ -38,7 +38,6 @@ extension LibraryFeatureStore {
     }
 
     enum SelectionChangeOutcome {
-        case deferred
         case appliedDrawer(prefix: String, batchId: String, sampleId: String?)
         case appliedBrowser(prefix: String?, batchId: String?, sampleId: String?)
     }

@@ -18,10 +18,6 @@ final class WorkbenchMainSearchRuntime {
     /// (new live search, restore, clear, failure) so an in-flight async numeric-display
     /// refresh from an earlier transition can detect it's been superseded and skip its write.
     private var searchStateRevision: [String: Int] = [:]
-    /// In-flight post-restore numeric-display refreshes, keyed by workflow then revision.
-    /// Each removes itself when it finishes, so this holds only unfinished work. It exists so
-    /// callers (tests) can wait for the real task instead of polling on a clock.
-    private var numericDisplayRefreshTasks: [String: [Int: Task<Void, Never>]] = [:]
 
     init(store: WorkbenchFeatureStore, dataActor: any SpinLabDataActing) {
         self.store = store
@@ -92,13 +88,17 @@ final class WorkbenchMainSearchRuntime {
         return WorkbenchSelectedHitsSnapshot(selectedHits: selectedHits)
     }
 
-    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {
+    /// Returns the numeric-display refresh it starts, which finishes once its result is written or dropped as superseded.
+    @discardableResult
+    func restoreSearchState(
+        results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil
+    ) -> Task<Void, Never>? {
         searchResults[wf] = results
         setSearchQueryText(queryText, for: wf)
         setSearchMessage(message ?? "Restored from analysis pack (\(results.count) hit(s)).", for: wf)
         searchRunning[wf] = false
         projectSearchResults(results, for: wf)
-        refreshNumericDisplayCacheAfterRestore(results, for: wf)
+        return refreshNumericDisplayCacheAfterRestore(results, for: wf)
     }
 
     func runWorkflowMeasurementSearch(
@@ -462,34 +462,24 @@ final class WorkbenchMainSearchRuntime {
     private func refreshNumericDisplayCacheAfterRestore(
         _ results: [WorkflowMeasurementSearchHit],
         for wf: String
-    ) {
+    ) -> Task<Void, Never>? {
         let revision = bumpSearchStateRevision(for: wf)
         // Resolved now, while `store` is definitely alive; the Task below never touches
         // `store` again, so a `store` deallocated during the await cannot crash the write.
-        guard let writeCache = numericDisplayWriter(for: wf) else { return }
+        guard let writeCache = numericDisplayWriter(for: wf) else { return nil }
         let libraryRootPath = resolvedLibraryRootPath(for: wf)
         let capturedDataActor = dataActor
 
-        let task = Task {
+        return Task {
             let cache = await Self.buildNumericDisplayCache(
                 from: results,
                 libraryRootPath: libraryRootPath,
                 dataActor: capturedDataActor
             )
             await MainActor.run { [weak self] in
-                self?.numericDisplayRefreshTasks[wf]?[revision] = nil
                 guard let self, self.searchStateRevision[wf] == revision else { return }
                 writeCache(cache)
             }
-        }
-        numericDisplayRefreshTasks[wf, default: [:]][revision] = task
-    }
-
-    /// Suspends until every numeric-display refresh started so far for `wf` has finished
-    /// (written or dropped as superseded). Completion-based: no timeout, no polling.
-    func awaitNumericDisplayRefresh(for wf: String) async {
-        for task in (numericDisplayRefreshTasks[wf] ?? [:]).values {
-            await task.value
         }
     }
 }

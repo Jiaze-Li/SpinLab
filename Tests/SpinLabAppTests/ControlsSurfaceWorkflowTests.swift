@@ -149,7 +149,6 @@ struct ControlsSurfaceWorkflowTests {
             store.tabs.activeTab = tab
             let mode = descriptor(.threeOmega, appState).plot.mode
             #expect(mode == (tab == .temperatureDependence ? .dualAxis : .cartesianXY), "\(tab)")
-            #expect(WorkbenchWorkflowKind.threeOmega.controlsPlotModes.contains(mode))
         }
     }
 

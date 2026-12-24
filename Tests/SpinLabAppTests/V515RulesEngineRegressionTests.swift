@@ -257,7 +257,7 @@ struct V515RulesEngineRegressionTests {
         let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V515RegressionTests", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"
+                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.ruleSet.loadWarnings.joined(separator: "; "))"
             ])
         }
         return result.ruleSet

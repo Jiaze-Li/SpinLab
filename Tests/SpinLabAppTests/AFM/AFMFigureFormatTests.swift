@@ -151,8 +151,8 @@ struct AFMFigureFormatTests {
         let packState = try JSONDecoder().decode(AFMPackState.self, from: Data(#"{"processingConfiguration":{"activeChannelID":"c","planeLevelEnabled":true}}"#.utf8))
         let config = AFMPackConfig(packState: packState, displayState: legacyDisplay)
         let result = AFMPackResult(canonicalDataset: dataset)
-        let pack = AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
-                                config: try JSONEncoder().encode(config), result: try JSONEncoder().encode(result))
+        let pack = try AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
+                                config: config, result: result)
 
         func restore(_ cfg: AFMPackConfig) async throws -> Data {
             let store = AFMWorkspaceStore(workflowID: "afm")

@@ -7,44 +7,44 @@ final class V4117AnalysisPackVaultTests: XCTestCase {
 
     // MARK: - AnalysisVault CRUD
 
-    func testVaultAddAndGet() {
+    func testVaultAddAndGet() throws {
         let vault = AnalysisVault()
-        let pack = _makePack(label: "Test Pack")
+        let pack = try _makePack(label: "Test Pack")
         vault.add(pack)
         XCTAssertEqual(vault.get(id: pack.id)?.label, "Test Pack")
     }
 
-    func testVaultRemove() {
+    func testVaultRemove() throws {
         let vault = AnalysisVault()
-        let pack = _makePack(label: "Remove Me")
+        let pack = try _makePack(label: "Remove Me")
         vault.add(pack)
         vault.remove(id: pack.id)
         XCTAssertNil(vault.get(id: pack.id))
     }
 
-    func testVaultUpdate() {
+    func testVaultUpdate() throws {
         let vault = AnalysisVault()
-        var pack = _makePack(label: "Original")
+        var pack = try _makePack(label: "Original")
         vault.add(pack)
         pack.label = "Updated"
         vault.update(pack)
         XCTAssertEqual(vault.get(id: pack.id)?.label, "Updated")
     }
 
-    func testVaultUpdateNonexistent() {
+    func testVaultUpdateNonexistent() throws {
         let vault = AnalysisVault()
-        let pack = _makePack(label: "Ghost")
+        let pack = try _makePack(label: "Ghost")
         vault.update(pack)  // should not crash
         XCTAssertNil(vault.get(id: pack.id))
     }
 
     // MARK: - Workflow filtering + sort
 
-    func testPacksForWorkflowFilteredAndSorted() {
+    func testPacksForWorkflowFilteredAndSorted() throws {
         let vault = AnalysisVault()
-        vault.add(_makePack(label: "Zeta", workflowID: "3w"))
-        vault.add(_makePack(label: "Alpha", workflowID: "3w"))
-        vault.add(_makePack(label: "Beta", workflowID: "ahe"))  // different workflow
+        vault.add(try _makePack(label: "Zeta", workflowID: "3w"))
+        vault.add(try _makePack(label: "Alpha", workflowID: "3w"))
+        vault.add(try _makePack(label: "Beta", workflowID: "ahe"))  // different workflow
 
         let result = vault.packs(forWorkflow: "3w")
         XCTAssertEqual(result.count, 2)
@@ -146,8 +146,8 @@ final class V4117AnalysisPackVaultTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func _makePack(label: String, workflowID: String = "3w") -> AnalysisPack {
-        AnalysisPack(
+    private func _makePack(label: String, workflowID: String = "3w") throws -> AnalysisPack {
+        try AnalysisPack(
             label: label,
             workflowID: workflowID,
             filePaths: [],

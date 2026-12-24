@@ -427,13 +427,12 @@ final class WorkbenchFeatureStore {
     }
 
     /// Restores search state for any workflow (used by shell's Load Pack popover).
-    func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {
+    /// Returns the numeric-display refresh it starts.
+    @discardableResult
+    func restoreSearchState(
+        results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil
+    ) -> Task<Void, Never>? {
         mainSearchRuntime.restoreSearchState(results: results, queryText: queryText, for: wf, message: message)
-    }
-
-    /// Waits for the post-restore numeric-display refresh of `wf` to finish.
-    func awaitNumericDisplayRefresh(for wf: String) async {
-        await mainSearchRuntime.awaitNumericDisplayRefresh(for: wf)
     }
 
     func searchQueryText(for wf: String) -> String {

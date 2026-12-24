@@ -131,7 +131,7 @@ struct AHEStackGapTests {
 
     @MainActor
     @Test("AHEWorkspaceStore buildPackConfig/restoreFromPack round-trip stack/gap")
-    func storePackRoundTrip() {
+    func storePackRoundTrip() throws {
         let store = makeStore()
         store.minGapFraction = 0.25
 
@@ -139,7 +139,7 @@ struct AHEStackGapTests {
         #expect(config.minGapFraction == 0.25)
 
         let freshStore = makeStore()
-        let dummyPack = AnalysisPack(
+        let dummyPack = try AnalysisPack(
             label: "test",
             workflowID: "ahe",
             createdAt: .distantPast,

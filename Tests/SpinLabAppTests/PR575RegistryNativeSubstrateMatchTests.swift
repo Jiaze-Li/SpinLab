@@ -29,8 +29,7 @@ struct PR575RegistryNativeSubstrateMatchTests {
         ruleSet.loadWarnings = ruleSet.compile()
         return InlineRuleProvider(loadResult: RuleLoader.LoadResult(
             ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
-            metadata: RuleLoader.RuleMetadata(schemaVersion: ruleSet.version, sourceLabel: "test", sourcePath: "", contentHash: "test", loadedAt: .now)
+            metadata: RuleLoader.RuleMetadata(schemaVersion: ruleSet.version, sourceLabel: "test", sourcePath: "", contentHash: "test")
         ))
     }
 

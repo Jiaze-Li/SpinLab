@@ -594,14 +594,14 @@ struct LibraryFeatureStoreFacadeCallbackTests {
 @Suite("LibraryFeatureStore — selection change flow")
 struct LibraryFeatureStoreSelectionTests {
 
-    @Test("selectExistingDrawer sets selection when no dirty edit")
-    func selectDrawer_noDirtyEdit() {
+    @Test("Applying a Drawer selection reports it and moves Detail focus to the Drawer")
+    func applyDrawerSelection() {
         let store = TestFixtures.makeStore()
         let sample = TestFixtures.makeSample(id: "s1", batchId: "B1")
         store.libraryExistingGroups = [
             "STO": [LibraryPreviewBatchGroup(batchId: "B1", samples: [sample])]
         ]
-        let outcome = store.selectExistingDrawer(prefix: "STO", batchId: "B1", sampleId: "s1")
+        let outcome = store.applySelectionChange(.drawer(prefix: "STO", batchId: "B1", sampleId: "s1"))
         guard case let .appliedDrawer(prefix, batchId, sampleId) = outcome else {
             Issue.record("Expected .appliedDrawer, got \(outcome)")
             return

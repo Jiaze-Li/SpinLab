@@ -851,7 +851,7 @@ struct V563WorkflowStateBoundaryTests {
         store.restoreFromPack(
             config: config,
             result: result,
-            pack: AnalysisPack(
+            pack: try AnalysisPack(
                 id: UUID(),
                 label: "pack",
                 workflowID: "3w",
@@ -1215,7 +1215,7 @@ struct V563WorkflowStateBoundaryTests {
 
     @MainActor
     @Test("3ω pack restore migrates legacy RAHE-vs-T activeTab to combined RAHE")
-    func threeOmegaPackRestoreMigratesLegacyRAHEActiveTab() {
+    func threeOmegaPackRestoreMigratesLegacyRAHEActiveTab() throws {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let config = ThreeOmegaPackConfig(
             device: "",
@@ -1249,7 +1249,7 @@ struct V563WorkflowStateBoundaryTests {
             ),
             scalingResult: nil
         ),
-        pack: AnalysisPack(
+        pack: try AnalysisPack(
             id: UUID(),
             label: "pack",
             workflowID: "3w",

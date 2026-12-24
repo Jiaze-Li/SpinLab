@@ -127,7 +127,7 @@ struct V515RulesBookStateTests {
             let result = RuleLoader.shared.load()
             #expect(result.metadata.sourceLabel == "NotConfigured")
             #expect(result.metadata.sourcePath == "not-configured")
-            #expect(result.warnings.contains(where: { $0.contains("No Rules Book") }))
+            #expect(result.ruleSet.loadWarnings.contains(where: { $0.contains("No Rules Book") }))
         }
     }
 

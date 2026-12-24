@@ -7,22 +7,22 @@ import Foundation
 @MainActor
 struct V5114PackRestoreNoTraceCommitTests {
 
-    private func fixturePackRaw() -> AnalysisPack {
-        AnalysisPack(
+    private func fixturePack() throws -> AnalysisPack {
+        try AnalysisPack(
             label: "Fixture Pack",
             workflowID: "3omega",
             filePaths: ["/tmp/fixture.dat"],
             sampleKeys: ["sample-A"],
-            config: Data("{}".utf8),
-            result: Data("{}".utf8)
+            config: [String: String](),
+            result: [String: String]()
         )
     }
 
     // INV-2a: vault.add() is idempotent — adding the same pack ID twice stays at one entry
     @Test("INV-2a: vault add idempotent by pack ID")
-    func vaultAddIdempotent() {
+    func vaultAddIdempotent() throws {
         let vault = AnalysisVault()
-        let pack = fixturePackRaw()
+        let pack = try fixturePack()
 
         vault.add(pack)
         #expect(vault.packs.count == 1)
@@ -33,9 +33,9 @@ struct V5114PackRestoreNoTraceCommitTests {
 
     // INV-2b: vault.get() (read path used by loadPack) does not modify vault state
     @Test("INV-2b: vault read does not add entries — pack count unchanged after restore read")
-    func vaultReadDoesNotCommitTrace() {
+    func vaultReadDoesNotCommitTrace() throws {
         let vault = AnalysisVault()
-        let pack = fixturePackRaw()
+        let pack = try fixturePack()
         vault.add(pack)
 
         let countAfterSave = vault.packs.count

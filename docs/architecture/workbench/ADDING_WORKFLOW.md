@@ -97,8 +97,8 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
    composing `WorkflowWorkspaceLeftColumn` and `WorkflowWorkspaceRightColumn`. Wiring stays
    in shell/registry files; no physics enters the shell.
 
-6. **Controls.** Add the case's `controlsPlotModes` and `controlsDescriptor` in
-   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without them); the
+6. **Controls.** Add the case's `controlsDescriptor` in
+   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without it); the
    store's `controlsDescriptor(appState:globalPlotDefaults:)` reuses `standardControlsDescriptor`
    (Cartesian XY) or `heatmapControlsDescriptor` (Heatmap) and adds only its Specific content
    (`WorkbenchSpecificContent`: groups → rows → typed inputs, or a `WorkbenchLeafInput` view).

@@ -69,17 +69,18 @@ Visual rules (spacing, fonts): `specs/04_UI_RULES.md`.
 Start with `V513LibraryFeatureStoreFacadeTests.swift`, `V260MeasurementsDisplayTests.swift`,
 `V226LibrarySelectionSyncTests.swift` (pure sync-function coverage),
 `V570LibraryBrowserDrawerSelectionSplitTests.swift` (browser/drawer independence regression coverage),
-`V570LibrarySelectionSnapshotMigrationTests.swift` (legacy-snapshot-to-owner migration coverage), and
-`V570LibraryDetailMutationAndDirtyGuardTests.swift` (Detail mutation-permission scope + Drawer
-dirty-edit-session save/discard coverage, including saving a Drawer draft while Browser owns Detail
-focus).
+`V570LibrarySelectionSnapshotMigrationTests.swift` (legacy-snapshot-to-owner migration coverage),
+`V570LibraryDetailMutationAndDirtyGuardTests.swift` (Detail mutation-permission scope),
+`PR1LibraryNavigationTransactionTests.swift` (a dirty Drawer draft defers a navigation) and
+`PR191SaveAndSwitchOutcomeTests.swift` (saving a Drawer draft and switching, also while Browser owns
+Detail focus).
 
 ## Code Map
 
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore.swift` — Library feature store: stored state, init, and configureFacade wiring
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStoreOutcomes.swift` — outcome enums and result structs for library feature store operations
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Facade.swift` — public facade API wrapping detailed methods with injected cross-store callbacks
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+DrawerSelection.swift` — selection state changes, deferred selection guard, and selection normalization
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+DrawerSelection.swift` — selection state changes, the waiting navigation of a dirty draft, and selection normalization
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Projection.swift` — selection-driven projection load + measurement set CRUD + cascade deletion
 - `Sources/SpinLabApp/Library/State/LibraryState.swift` — raw Library state model (drawers, measurements, selection IDs)
 - `Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift` — Primary-pane content (Registry/Preview browser, Existing Drawer, search); current split-view replacement for the retired `LibraryView*.swift` family — see `Tests/SpinLabAppTests/PR1LibraryWorkspaceLifecycleTests.swift`

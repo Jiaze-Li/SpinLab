@@ -17,50 +17,23 @@ package enum PhysicalQuantityUnitFamily: Hashable, Sendable {
     case untyped
 }
 
-/// Minimum shared metadata for Tier-A quantities: identity, bare physics symbol, and unit-family
-/// membership. Deliberately does NOT own axis labels, manifest labels, math markup, or any other
+/// Minimum shared metadata for Tier-A quantities: identity and unit-family membership.
+/// Deliberately does NOT own symbols, axis labels, manifest labels, math markup, or any other
 /// context-dependent display wording — that remains the Workbench display vocabulary's
 /// responsibility (2026-08-08 audit §6). Consumers needing formatted display text still go
 /// through that layer; this registry is for Sidecar/MeasurementData/Workflow code that needs
 /// quantity/unit identity without a Workbench display dependency.
 package enum PhysicalQuantityRegistry {
-    package struct Entry: Hashable, Sendable {
-        package let symbol: String
-        package let unitFamily: PhysicalQuantityUnitFamily
-    }
-
-    package static func entry(for id: PhysicalQuantityID) -> Entry {
+    package static func unitFamily(for id: PhysicalQuantityID) -> PhysicalQuantityUnitFamily {
         switch id {
-        case .externalMagneticField:
-            return Entry(symbol: "H", unitFamily: .magneticField)
-        case .coerciveField:
-            return Entry(symbol: "Hc", unitFamily: .magneticField)
-        case .temperature:
-            return Entry(symbol: "T", unitFamily: .temperature)
-        case .current:
-            return Entry(symbol: "I", unitFamily: .current)
-        case .deviceAngle:
-            return Entry(symbol: "Ψ", unitFamily: .angle)
-        case .angleOffset:
-            return Entry(symbol: "φ", unitFamily: .angle)
-        case .voltage:
-            return Entry(symbol: "V", unitFamily: .voltage)
-        case .resistance1omega:
-            return Entry(symbol: "R(1ω)", unitFamily: .resistance)
-        case .resistance3omega:
-            return Entry(symbol: "R(3ω)", unitFamily: .resistance)
-        case .rxx:
-            return Entry(symbol: "Rxx", unitFamily: .resistance)
-        case .rxy:
-            return Entry(symbol: "Rxy", unitFamily: .resistance)
-        case .frequency:
-            return Entry(symbol: "f", unitFamily: .frequency)
-        case .reciprocalH:
-            return Entry(symbol: "H", unitFamily: .untyped)
-        case .reciprocalK:
-            return Entry(symbol: "K", unitFamily: .untyped)
-        case .reciprocalL:
-            return Entry(symbol: "L", unitFamily: .untyped)
+        case .externalMagneticField, .coerciveField: return .magneticField
+        case .temperature: return .temperature
+        case .current: return .current
+        case .deviceAngle, .angleOffset: return .angle
+        case .voltage: return .voltage
+        case .resistance1omega, .resistance3omega, .rxx, .rxy: return .resistance
+        case .frequency: return .frequency
+        case .reciprocalH, .reciprocalK, .reciprocalL: return .untyped
         }
     }
 

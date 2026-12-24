@@ -1100,7 +1100,7 @@ struct SamplePlotsOverviewTests {
         window.makeKeyAndOrderFront(nil)
 
         // 1. Select SA -> 2 charts
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SA"))
         #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2
@@ -1110,7 +1110,7 @@ struct SamplePlotsOverviewTests {
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "cA2" })
 
         // 2. Switch to SB -> 1 chart
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SB")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SB"))
         #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SB" &&
             appState.library.plotsOverviewItems.count == 1
@@ -1120,7 +1120,7 @@ struct SamplePlotsOverviewTests {
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "cA1" } == false)
 
         // 3. Switch to SC -> 0 charts (empty state)
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SC")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SC"))
         #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SC" &&
             appState.library.plotsOverviewItems.isEmpty
@@ -1128,7 +1128,7 @@ struct SamplePlotsOverviewTests {
         hostingView.layoutSubtreeIfNeeded()
 
         // 4. Switch back to SA -> 2 charts restored
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SA"))
         #expect(Self.waitUntil(polls: 150) {
             state.selectedSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2

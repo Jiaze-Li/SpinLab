@@ -24,14 +24,15 @@ struct RuleLoader {
         }
     }
 
-    private struct ConfigurationSnapshot {
+    /// The configuration a load starts under; `generation` decides whether its result may be cached.
+    struct ConfigurationSnapshot {
         var generation: Int
         var bookPaths: RulesConfigPaths?
         var internalPaths: AppInternalPaths
         var cached: LoadResult?
     }
 
-    private static func snapshot() -> ConfigurationSnapshot {
+    static func snapshot() -> ConfigurationSnapshot {
         withCacheLock {
             ConfigurationSnapshot(
                 generation: configurationGeneration,
@@ -53,10 +54,6 @@ struct RuleLoader {
         }
     }
 
-    static var currentConfigurationGeneration: Int {
-        withCacheLock { configurationGeneration }
-    }
-
     static var currentBookPaths: RulesConfigPaths? {
         withCacheLock { configuredBookPaths }
     }
@@ -74,7 +71,6 @@ struct RuleLoader {
         var sourceLabel: String
         var sourcePath: String
         var contentHash: String
-        var loadedAt: Date
 
         var fingerprint: String {
             "v\(schemaVersion):\(contentHash)"
@@ -86,8 +82,8 @@ struct RuleLoader {
     }
 
     struct LoadResult {
+        /// `ruleSet.loadWarnings` says what went wrong while loading.
         var ruleSet: FilenameRuleSet
-        var warnings: [String]
         var metadata: RuleMetadata
         var ruleSetVersion: Int
 
@@ -95,12 +91,10 @@ struct RuleLoader {
 
         init(
             ruleSet: FilenameRuleSet,
-            warnings: [String],
             metadata: RuleMetadata,
             ruleSetVersion: Int = 1
         ) {
             self.ruleSet = ruleSet
-            self.warnings = warnings
             self.metadata = metadata
             self.ruleSetVersion = ruleSetVersion
         }
@@ -133,13 +127,11 @@ struct RuleLoader {
         unavailable.loadWarnings = warnings
         return LoadResult(
             ruleSet: unavailable,
-            warnings: warnings,
             metadata: RuleMetadata(
                 schemaVersion: unavailable.version,
                 sourceLabel: "Fallback",
                 sourcePath: "builtin:fallback",
-                contentHash: hashHex(for: Data("fallback".utf8)),
-                loadedAt: Date()
+                contentHash: hashHex(for: Data("fallback".utf8))
             ),
             ruleSetVersion: ruleSetVersion
         )
@@ -150,17 +142,14 @@ struct RuleLoader {
         // See load()'s failure path above: empty, not fallback() — no Rule Book configured
         // means rule-dependent production behavior stays unavailable, not silently defaulted.
         var unavailable = FilenameRuleSet.empty()
-        let warning = "No Rules Book configured."
-        unavailable.loadWarnings = [warning]
+        unavailable.loadWarnings = ["No Rules Book configured."]
         return LoadResult(
             ruleSet: unavailable,
-            warnings: [warning],
             metadata: RuleMetadata(
                 schemaVersion: unavailable.version,
                 sourceLabel: "NotConfigured",
                 sourcePath: "not-configured",
-                contentHash: hashHex(for: Data("not-configured".utf8)),
-                loadedAt: Date()
+                contentHash: hashHex(for: Data("not-configured".utf8))
             ),
             ruleSetVersion: ruleSetVersion
         )
@@ -226,8 +215,7 @@ struct RuleLoader {
                 schemaVersion: ruleSet.version,
                 sourceLabel: label,
                 sourcePath: paths.importFiltersURL.path,
-                contentHash: hash,
-                loadedAt: Date()
+                contentHash: hash
             )
             logger.info(.import, "Rules loaded", metadata: [
                 "source": label,
@@ -235,7 +223,7 @@ struct RuleLoader {
                 "ruleVersion": "\(ruleSet.version)",
                 "fingerprint": metadata.fingerprint
             ])
-            return LoadResult(ruleSet: ruleSet, warnings: warnings, metadata: metadata)
+            return LoadResult(ruleSet: ruleSet, metadata: metadata)
         } catch {
             warnings.append("\(label) rule assembly failed: \(error.localizedDescription)")
             logger.error(.import, "Rule assembly failed", metadata: ["source": label, "reason": error.localizedDescription])

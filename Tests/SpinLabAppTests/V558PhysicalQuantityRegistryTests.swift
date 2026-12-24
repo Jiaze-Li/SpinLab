@@ -14,20 +14,20 @@ struct V558PhysicalQuantityRegistryTests {
 
     @Test("Angle, voltage, resistance and frequency have their own families; reciprocal coordinates stay untyped")
     func electricalAndAngleFamilies() {
-        #expect(PhysicalQuantityRegistry.entry(for: .deviceAngle).unitFamily == .angle)
-        #expect(PhysicalQuantityRegistry.entry(for: .voltage).unitFamily == .voltage)
-        #expect(PhysicalQuantityRegistry.entry(for: .rxx).unitFamily == .resistance)
-        #expect(PhysicalQuantityRegistry.entry(for: .rxy).unitFamily == .resistance)
-        #expect(PhysicalQuantityRegistry.entry(for: .frequency).unitFamily == .frequency)
-        #expect(PhysicalQuantityRegistry.entry(for: .reciprocalH).unitFamily == .untyped)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .deviceAngle) == .angle)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .voltage) == .voltage)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .rxx) == .resistance)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .rxy) == .resistance)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .frequency) == .frequency)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .reciprocalH) == .untyped)
     }
 
     @Test("Distinct quantities sharing a unit family remain distinct identities")
     func quantityIdentityIndependentOfUnitFamily() {
         // externalMagneticField and coerciveField share MagneticFieldUnit but are not equal.
         #expect(PhysicalQuantityID.externalMagneticField != .coerciveField)
-        #expect(PhysicalQuantityRegistry.entry(for: .externalMagneticField).unitFamily
-                == PhysicalQuantityRegistry.entry(for: .coerciveField).unitFamily)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: .externalMagneticField)
+                == PhysicalQuantityRegistry.unitFamily(for: .coerciveField))
     }
 
     // MARK: - MagneticFieldUnit (moved, behavior must be unchanged)

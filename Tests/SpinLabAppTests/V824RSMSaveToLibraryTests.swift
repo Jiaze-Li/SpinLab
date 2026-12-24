@@ -351,13 +351,13 @@ struct V824RSMSaveToLibraryTests {
             displayState: HeatmapTabRenderState(),
             cachedSearchResults: [hit]
         )
-        let fakePack = AnalysisPack(
+        let fakePack = try AnalysisPack(
             label: "Test Pack",
             workflowID: "rsm",
             createdAt: .distantPast,
             filePaths: [rsmFile.path],
             sampleKeys: [hit.sampleKey],
-            config: (try? JSONEncoder().encode(packConfig)) ?? Data(),
+            config: packConfig,
             result: Data()
         )
 
@@ -420,13 +420,13 @@ struct V824RSMSaveToLibraryTests {
             displayState: HeatmapTabRenderState(),
             cachedSearchResults: [hit]
         )
-        let fakePack = AnalysisPack(
+        let fakePack = try AnalysisPack(
             label: "Vault Test Pack",
             workflowID: "rsm",
             createdAt: .distantPast,
             filePaths: [rsmFile.path],
             sampleKeys: [hit.sampleKey],
-            config: (try? JSONEncoder().encode(packConfig)) ?? Data(),
+            config: packConfig,
             result: Data()
         )
 

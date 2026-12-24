@@ -9,8 +9,7 @@ final class SampleWorkSummaryIdentityTests: XCTestCase {
             sampleKey: sampleKey,
             displayTitle: "Title",
             workflowRows: [],
-            unknownWorkflowIDs: [],
-            lastRefreshedAt: Date(timeIntervalSince1970: 0)
+            unknownWorkflowIDs: []
         )
     }
 

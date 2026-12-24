@@ -184,7 +184,7 @@ struct RuleBookSSOTRepairTests {
             #expect(result.metadata.sourceLabel == "Fallback")
             #expect(result.ruleSet.importRules?.supportedFileExtensions.isEmpty == true,
                      "a corrupt Rule Book must not silently fall back to usable built-in extensions")
-            #expect(!result.warnings.isEmpty)
+            #expect(!result.ruleSet.loadWarnings.isEmpty)
         }
     }
 

@@ -16,7 +16,7 @@ struct RuleLoaderCacheGenerationTests {
                 try writeMinimalRulesBook(to: newPaths, batchPrefix: "NEW")
 
                 RuleLoader.configure(bookPaths: oldPaths, internalPaths: AppInternalPaths())
-                let staleGeneration = RuleLoader.currentConfigurationGeneration
+                let staleGeneration = RuleLoader.snapshot().generation
                 let staleResult = RuleLoader.shared.load()
 
                 // Rule Book switch happens while the "old" load is still in flight.
@@ -35,7 +35,7 @@ struct RuleLoaderCacheGenerationTests {
             try writeMinimalRulesBook(to: paths)
 
             RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
-            let staleGeneration = RuleLoader.currentConfigurationGeneration
+            let staleGeneration = RuleLoader.snapshot().generation
             let unconfigured = RuleLoader.shared.load()
             #expect(unconfigured.metadata.sourcePath == "not-configured")
 
@@ -53,7 +53,7 @@ struct RuleLoaderCacheGenerationTests {
         try withTempRulesDirectory(prefix: "SL-gen-ok") { _, paths in
             try writeMinimalRulesBook(to: paths)
             RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths())
-            let generation = RuleLoader.currentConfigurationGeneration
+            let generation = RuleLoader.snapshot().generation
             let result = RuleLoader.shared.load()
             #expect(RuleLoader.storeCached(result, ifGeneration: generation))
             #expect(RuleLoader.shared.loadCached().metadata.contentHash == result.metadata.contentHash)

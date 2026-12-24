@@ -62,7 +62,7 @@ not in the definitions is listed in the row's `unknownWorkflowIDs` ("Unknown: â€
 creates an ad-hoc column and is never silently dropped.
 
 `SampleWorkSummary { sampleKey, displayTitle, workflowRows, unknownWorkflowIDs,
-lastRefreshedAt, lastActivityAt }` and `WorkflowWorkSummary { sampleKey, workflowID,
+lastActivityAt }` and `WorkflowWorkSummary { sampleKey, workflowID,
 workflowDisplayName, fileCount, chartLinkedFileCount, status }` live in
 SpinLabDomain/SampleWorkTracker, with `MeasurementsSortOrder` (latest activity or sample name).
 

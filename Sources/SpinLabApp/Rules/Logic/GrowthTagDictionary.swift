@@ -1,8 +1,8 @@
 import Foundation
 
 /// The Tag Dictionary: the single, code-owned authority for what a Growth parameter *is*
-/// (stable ID, English label, meaning, value type, canonical unit, accepted unit spellings and
-/// built-in header aliases). Forms, Rules Book, Excel headers and files only *reference* these
+/// (stable ID, English label, value type, canonical unit, accepted unit spellings and
+/// built-in header aliases; the comment above each Tag says what it means). Forms, Rules Book, Excel headers and files only *reference* these
 /// Tags; none of them may redefine a Tag's meaning or unit. Contract: design-growth-data-contract
 /// §4 and §5.1.
 enum GrowthValueKind: String, Codable, Hashable, Sendable {
@@ -16,7 +16,6 @@ enum GrowthValueKind: String, Codable, Hashable, Sendable {
 struct GrowthTagDefinition: Hashable, Sendable {
     let id: String
     let label: String
-    let meaning: String
     let kind: GrowthValueKind
     /// Canonical stored unit. `nil` when the Tag is unitless or its unit is not confirmed
     /// (RHEED values: no unit is invented).
@@ -33,7 +32,6 @@ struct GrowthTagDefinition: Hashable, Sendable {
     init(
         id: String,
         label: String,
-        meaning: String,
         kind: GrowthValueKind,
         canonicalUnit: String? = nil,
         acceptedUnits: [String: Decimal] = [:],
@@ -43,7 +41,6 @@ struct GrowthTagDefinition: Hashable, Sendable {
     ) {
         self.id = id
         self.label = label
-        self.meaning = meaning
         self.kind = kind
         self.canonicalUnit = canonicalUnit
         self.acceptedUnits = acceptedUnits
@@ -148,47 +145,70 @@ enum GrowthTagDictionary {
     private static let frequencyUnits = units([("", 1), ("hz", 1), ("khz", 1000)])
 
     static let tags: [GrowthTagDefinition] = [
-        GrowthTagDefinition(id: growthDateTagID, label: "Growth Date",
-                            meaning: "Calendar date the growth actually took place (same authority as the Growth's occurrence time).",
-                            kind: .date),
-        GrowthTagDefinition(id: "lab", label: "Lab", meaning: "Laboratory where the growth was performed.", kind: .text),
-        GrowthTagDefinition(id: "material", label: "Material", meaning: "Material grown.", kind: .text),
-        GrowthTagDefinition(id: "growthTemperature", label: "Growth Temperature", meaning: "Substrate temperature during growth.",
+        // Calendar date the growth actually took place (same authority as the Growth's occurrence time).
+        GrowthTagDefinition(id: growthDateTagID, label: "Growth Date", kind: .date),
+        // Laboratory where the growth was performed.
+        GrowthTagDefinition(id: "lab", label: "Lab", kind: .text),
+        // Material grown.
+        GrowthTagDefinition(id: "material", label: "Material", kind: .text),
+        // Substrate temperature during growth.
+        GrowthTagDefinition(id: "growthTemperature", label: "Growth Temperature",
                             kind: .double, canonicalUnit: "°C", acceptedUnits: temperatureUnits, minimum: -273.15),
-        GrowthTagDefinition(id: "oxygenPressure", label: "Oxygen Pressure", meaning: "Oxygen background pressure during growth.",
+        // Oxygen background pressure during growth.
+        GrowthTagDefinition(id: "oxygenPressure", label: "Oxygen Pressure",
                             kind: .double, canonicalUnit: "mTorr", acceptedUnits: pressureUnits, minimum: 0),
-        GrowthTagDefinition(id: "sampleHeight", label: "Sample Height", meaning: "Target-to-substrate distance (substrate height).",
+        // Target-to-substrate distance (substrate height).
+        GrowthTagDefinition(id: "sampleHeight", label: "Sample Height",
                             kind: .double, canonicalUnit: "mm", acceptedUnits: units([("", 1), ("mm", 1), ("cm", 10)]), minimum: 0),
-        GrowthTagDefinition(id: "frontEnergy", label: "Front Energy", meaning: "Laser energy in front of the mirror / pre-optics.",
+        // Laser energy in front of the mirror / pre-optics.
+        GrowthTagDefinition(id: "frontEnergy", label: "Front Energy",
                             kind: .double, canonicalUnit: "mJ", acceptedUnits: energyUnits, minimum: 0),
-        GrowthTagDefinition(id: "laserOutputEnergy", label: "Laser Output Energy", meaning: "Laser output energy.",
+        // Laser output energy.
+        GrowthTagDefinition(id: "laserOutputEnergy", label: "Laser Output Energy",
                             kind: .double, canonicalUnit: "mJ", acceptedUnits: energyUnits, minimum: 0),
-        GrowthTagDefinition(id: "laserVoltage", label: "Laser Voltage", meaning: "Laser high-voltage setting.",
+        // Laser high-voltage setting.
+        GrowthTagDefinition(id: "laserVoltage", label: "Laser Voltage",
                             kind: .double, canonicalUnit: "kV", acceptedUnits: units([("", 1), ("kv", 1), ("v", Decimal(string: "0.001")!)]), minimum: 0),
-        GrowthTagDefinition(id: "attenuator", label: "Attenuator", meaning: "Whether the attenuator was in the beam path.", kind: .boolean),
-        GrowthTagDefinition(id: "prePulseCount", label: "Pre-ablation Pulses", meaning: "Pulses fired before growth (pre-ablation).",
+        // Whether the attenuator was in the beam path.
+        GrowthTagDefinition(id: "attenuator", label: "Attenuator", kind: .boolean),
+        // Pulses fired before growth (pre-ablation).
+        GrowthTagDefinition(id: "prePulseCount", label: "Pre-ablation Pulses",
                             kind: .integer, canonicalUnit: "pulses", acceptedUnits: pulseUnits, historicalUnits: units([("ps", 1)]), minimum: 0),
-        GrowthTagDefinition(id: "prePulseFrequency", label: "Pre-ablation Frequency", meaning: "Pulse frequency during pre-ablation.",
+        // Pulse frequency during pre-ablation.
+        GrowthTagDefinition(id: "prePulseFrequency", label: "Pre-ablation Frequency",
                             kind: .double, canonicalUnit: "Hz", acceptedUnits: frequencyUnits, minimum: 0, minimumIsExclusive: true),
-        GrowthTagDefinition(id: "growthPulseCount", label: "Growth Pulses", meaning: "Pulses fired during growth. Never a thickness or a time.",
+        // Pulses fired during growth. Never a thickness or a time.
+        GrowthTagDefinition(id: "growthPulseCount", label: "Growth Pulses",
                             kind: .integer, canonicalUnit: "pulses", acceptedUnits: pulseUnits, historicalUnits: units([("ps", 1)]), minimum: 0),
-        GrowthTagDefinition(id: "growthPulseFrequency", label: "Growth Pulse Frequency", meaning: "Pulse frequency during growth.",
+        // Pulse frequency during growth.
+        GrowthTagDefinition(id: "growthPulseFrequency", label: "Growth Pulse Frequency",
                             kind: .double, canonicalUnit: "Hz", acceptedUnits: frequencyUnits, minimum: 0, minimumIsExclusive: true),
-        GrowthTagDefinition(id: "rheedGrid", label: "RHEED Grid", meaning: "RHEED grid setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
-        GrowthTagDefinition(id: "rheedFocus", label: "RHEED Focus", meaning: "RHEED focus setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
-        GrowthTagDefinition(id: "rheedX1", label: "RHEED X1", meaning: "RHEED X1 setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
-        GrowthTagDefinition(id: "rheedY1", label: "RHEED Y1", meaning: "RHEED Y1 setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
-        GrowthTagDefinition(id: "rheedX2", label: "RHEED X2", meaning: "RHEED X2 setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
-        GrowthTagDefinition(id: "rheedY2", label: "RHEED Y2", meaning: "RHEED Y2 setting (device convention; unit unconfirmed).", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED grid setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedGrid", label: "RHEED Grid", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED focus setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedFocus", label: "RHEED Focus", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED X1 setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedX1", label: "RHEED X1", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED Y1 setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedY1", label: "RHEED Y1", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED X2 setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedX2", label: "RHEED X2", kind: .double, acceptedUnits: ["": 1]),
+        // RHEED Y2 setting (device convention; unit unconfirmed).
+        GrowthTagDefinition(id: "rheedY2", label: "RHEED Y2", kind: .double, acceptedUnits: ["": 1]),
         // Sputtering: only the defined, process-specific Tags. Working Pressure is not Oxygen Pressure;
         // Film Thickness is not Growth Pulses.
-        GrowthTagDefinition(id: "sputterPower", label: "Sputter Power", meaning: "Sputtering power.",
+
+        // Sputtering power.
+        GrowthTagDefinition(id: "sputterPower", label: "Sputter Power",
                             kind: .double, canonicalUnit: "W", acceptedUnits: units([("", 1), ("w", 1), ("kw", 1000)]), minimum: 0),
-        GrowthTagDefinition(id: "workingPressure", label: "Working Pressure", meaning: "Sputtering working-gas pressure.",
+        // Sputtering working-gas pressure.
+        GrowthTagDefinition(id: "workingPressure", label: "Working Pressure",
                             kind: .double, canonicalUnit: "mTorr", acceptedUnits: pressureUnits, minimum: 0),
-        GrowthTagDefinition(id: "depositionTime", label: "Deposition Time", meaning: "Sputter deposition time.",
+        // Sputter deposition time.
+        GrowthTagDefinition(id: "depositionTime", label: "Deposition Time",
                             kind: .double, canonicalUnit: "s", acceptedUnits: units([("", 1), ("s", 1), ("sec", 1), ("min", 60), ("h", 3600)]), minimum: 0),
-        GrowthTagDefinition(id: "filmThickness", label: "Film Thickness", meaning: "Deposited film thickness.",
+        // Deposited film thickness.
+        GrowthTagDefinition(id: "filmThickness", label: "Film Thickness",
                             kind: .double, canonicalUnit: "nm", acceptedUnits: units([("", 1), ("nm", 1), ("um", 1000), ("μm", 1000), ("µm", 1000)]), minimum: 0)
     ]
 

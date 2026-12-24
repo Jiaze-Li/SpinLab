@@ -177,11 +177,7 @@ extension SpinLabAppState {
         guard let pending = libraryFeatureStore.takePendingNavigation() else {
             return
         }
-        if let target = pending.target {
-            commitNavigation(target)
-        } else if let selection = pending.selection {
-            handleLibrarySelectionChangeOutcome(libraryFeatureStore.applySelectionChange(selection))
-        }
+        commitNavigation(pending.target)
     }
 
     func updateLibraryRoot(to url: URL) {
@@ -512,8 +508,6 @@ extension SpinLabAppState {
 
     func handleLibrarySelectionChangeOutcome(_ outcome: LibraryFeatureStore.SelectionChangeOutcome) {
         switch outcome {
-        case .deferred:
-            break
         case let .appliedDrawer(prefix, batchId, sampleId):
             libraryFeatureStore.refreshSelectedDrawerAppliedMeasurementsIfNeeded()
             appLogger.info(.ui, "Existing drawer selected", metadata: [

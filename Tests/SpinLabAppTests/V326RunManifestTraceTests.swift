@@ -57,8 +57,11 @@ struct V326RunManifestTraceTests {
             sampleKey: "S1", payload: payload, imageData: Data([0x00])
         )
 
-        #expect(!result.manifestPath.hasPrefix("/"))
-        #expect(result.manifestPath.hasSuffix(".manifest.json"))
+        // The path the Library index stores for the manifest.
+        let saved = try #require(LoadLatestChartArtifactUseCase(pathResolver: fixture.resolver).execute(sampleKey: "S1"))
+        #expect(!saved.manifestPath.hasPrefix("/"))
+        #expect(saved.manifestPath.hasSuffix(".manifest.json"))
+        #expect(saved.manifestPath == result.manifestPath)
     }
 
     // MARK: - Trace projection: reads from manifest, no recomputation
@@ -76,10 +79,7 @@ struct V326RunManifestTraceTests {
         )
         let manifest = try fixture.loadManifest(at: result.manifestPath)
 
-        let projection = BuildRunTraceProjectionUseCase().execute(
-            manifest: manifest,
-            manifestPath: result.manifestPath
-        )
+        let projection = BuildRunTraceProjectionUseCase().execute(manifest: manifest)
 
         #expect(projection.runID == manifest.runID)
         #expect(projection.workflowID == manifest.workflowID)
@@ -89,28 +89,6 @@ struct V326RunManifestTraceTests {
         #expect(projection.outputImagePath == manifest.outputImagePath)
         #expect(projection.generatedAt == manifest.generatedAt)
     }
-
-    @Test("projection manifestPath matches the path passed in, not recomputed")
-    func projectionManifestPathFromArgument() {
-        let manifest = WorkbenchRunManifest(
-            manifestID: "m1", runID: "r1", workflowID: "AHE",
-            inputFiles: ["a.dat"], filters: [:],
-            axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-            semanticParams: [:],
-            outputImagePath: "samples/S1/charts/chart_abc.png",
-            generatedAt: .distantPast, appVersion: "v3.2.6"
-        )
-
-        let projection = BuildRunTraceProjectionUseCase().execute(
-            manifest: manifest,
-            manifestPath: "samples/S1/charts/chart_abc.manifest.json"
-        )
-
-        #expect(projection.manifestPath == "samples/S1/charts/chart_abc.manifest.json")
-    }
-
-    // MARK: - Two runs produce independent traces
-
 }
 
 // MARK: - Helpers
