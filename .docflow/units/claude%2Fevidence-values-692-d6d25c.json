@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:41:00.651Z",
+  "updatedAt": "2026-12-24T05:41:28.354Z",
   "task": {
     "id": "claude/evidence-values-692-d6d25c",
     "branch": "claude/evidence-values-692-d6d25c",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/evidence-values-692-d6d25c",
     "started": "2026-12-24T12:11:28+08:00",
     "status": "In progress",
-    "current": "Check on the topic page that every evidence number names its source (#692)",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-24T12:40:44+08:00",
         "text": "Say in the Web Library and 3ω docs where evidence numbers come from (#692)"
+      },
+      {
+        "at": "2026-12-24T13:11:58+08:00",
+        "text": "Check on the topic page that every evidence number names its source (#692)"
+      },
+      {
+        "at": "2026-12-24T13:12:02+08:00",
+        "text": "Recompute the coverage of a Dataset that is in no figure or evidence (#692)"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "claude/evidence-values-692-d6d25c",
         "timestamp": "2026-12-24T12:40:44+08:00",
         "message": "Check on the topic page that every evidence number names its source (#692)"
+      },
+      {
+        "sha": "55b19d2badd5eb065be4b69fc6ac46a06416371b",
+        "branch": "claude/evidence-values-692-d6d25c",
+        "timestamp": "2026-12-24T13:11:58+08:00",
+        "message": "Recompute the coverage of a Dataset that is in no figure or evidence (#692)"
+      },
+      {
+        "sha": "42dc276c0590cc7a1e56cc84d28ea4a47978759c",
+        "branch": "claude/evidence-values-692-d6d25c",
+        "timestamp": "2026-12-24T13:12:02+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c"
       }
     ],
     "pr": {
