@@ -186,7 +186,7 @@ run worthless, so everything that can still ask for a change comes before it.
 | Step | What runs | What does not run |
 | --- | --- | --- |
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
-| 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
+| 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed. `./scripts/check_required_actions.sh` stops an app branch when something wrote into the installed app and broke its signature | The slow checks named on the left |
 | 3. Ready | The review bot, and GitHub's Mac check. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
 | 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required `python3 scripts/run_python_tests.py --final`, `python3 scripts/research_e2e.py` and GUI acceptance | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |

@@ -85,6 +85,19 @@ case "$build_state" in
   *) echo "Error: unknown app build state" >&2; exit 1 ;;
 esac
 
+# Checked here, before the review, because the fix may change the code under review (#865).
+signature="$(./scripts/app_build_state.sh signature "$app_path")"
+if [[ "$signature" == broken:* ]]; then
+  echo "App signature: $signature"
+  current_branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [[ "$build_state" != "no: branch-unaffected" && "$current_branch" != "main" && "$current_branch" != "HEAD" ]]; then
+    echo "Error: the installed app was changed after it was signed. Find out what wrote the file named above." >&2
+    echo "  If this branch or main still does that, fix it before the review. Then reinstall the app from a clean," >&2
+    echo "  up-to-date main (./scripts/build_desktop_app.sh debug) and run this check again." >&2
+    exit 1
+  fi
+fi
+
 if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends_publish" == false ]]; then
   echo "No rebuild or publish required"
 fi

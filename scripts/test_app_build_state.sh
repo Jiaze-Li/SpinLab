@@ -106,6 +106,19 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   mv icon Resources/AppIcon.icns
   echo new > Resources/WebLibraryTemplate/new.js
   check "untracked bundle input" 0 "$isolated"
+  # An installed app that something wrote into. The stub stands for codesign, which only macOS has.
+  mkdir -p "$SPINLAB_APP_BUNDLE_PATH"
+  printf '%s\n' '#!/bin/sh' 'echo "file added: x/__pycache__/y.pyc" >&2' 'exit 1' > "$TMP/bin/codesign"
+  chmod +x "$TMP/bin/codesign"
+  check "a broken app signature stops an app branch and names the file" 1 "App signature: broken: file added: x/__pycache__/y.pyc"
+  mv Resources/WebLibraryTemplate/new.js new.js
+  check "a branch without app changes only reports it" 0 "App signature: broken"
+  git stash -q -u && git checkout -q main
+  check "main still asks for the install that repairs it" 0 "Required: ./scripts/build_desktop_app.sh debug"
+  git checkout -q no-inputs && git stash pop -q
+  mv new.js Resources/WebLibraryTemplate/new.js
+  rm "$TMP/bin/codesign"
+  rmdir "$SPINLAB_APP_BUNDLE_PATH"
   check "web publication remains required" 0 "Required: ./scripts/publish_web_library.sh"
   # Exercise the real build directive and its failure without invoking macOS tools.
   printf '%s\n' '#!/bin/sh' 'echo "build $1"' 'exit 42' > scripts/build_desktop_app.sh
