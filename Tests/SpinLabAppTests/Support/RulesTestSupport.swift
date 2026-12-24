@@ -36,7 +36,7 @@ struct InlineRuleProvider: SpinLabRuleProviding {
     }
 }
 
-extension RegistrySubstrateRuleBook {
+extension SubstrateMatchRuleBook {
     /// Goes through the primary initializer with a frozen rule snapshot, so the compiled cache
     /// never sees a fingerprint change.
     init(ruleLoadResult: RuleLoader.LoadResult) {

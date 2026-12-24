@@ -54,6 +54,10 @@ Per channel, the sample key is `channelSampleKey ?? fileSampleKey ?? folderSampl
 
 No scopes means no reliable sample signal, so the item is review-required. Unresolved route metadata alone does not force review when every scope still matches exactly one sample.
 
+### Substrate check
+
+`InboxRoutingState` compares the substrate the file name states with the substrates of the active Library samples of the batch it names (`SubstrateMatchRuleBook`) and keeps the result in the snapshot's `substrateWarning`. It warns when none or several of them fit; substrate words that the rules do not know fit every sample. A sample without a stored substrate is left out. A file name without substrate words, or a batch the Library does not hold, gives no substrate warning. The warning informs the user; it never changes the verdict.
+
 In a V2 Library, Apply eligibility does not use this verdict: it needs the user's explicit V2 targets ([Confirm and apply](CONFIRM_AND_APPLY.md)).
 
 ## Tests
@@ -67,6 +71,7 @@ In a V2 Library, Apply eligibility does not use this verdict: it needs the user'
 - `Sources/SpinLabApp/Inbox/Logic/V2DuplicateSourceCheck.swift` — per-Sample duplicate Source check in a V2 Library
 - `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — extension filter from the Rules Book and `PendingImport` construction
 - `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and layered semantic extraction
+- `Sources/SpinLabApp/Inbox/Logic/SampleIDParser.swift` — sample ID of a file name, for files whose hints carry none
 - `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift` — semantic descriptor of a sample key
 - `Sources/SpinLabApp/Rules/Logic/SampleTokenization.swift` — token sets for coverage matching
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample-key normalisation for matching
@@ -77,6 +82,8 @@ In a V2 Library, Apply eligibility does not use this verdict: it needs the user'
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift` — snapshot from route and match signals
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift` — verdict rule
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift` — warning reasons
+- `Sources/SpinLabApp/Inbox/Logic/SubstrateMatchRuleBook.swift` — fits a file name's substrate to the Library samples of its batch
+- `Sources/SpinLabApp/Inbox/Logic/LibraryBatchNames.swift` — the batch names one Library batch ID gives
 - `Sources/SpinLabApp/Inbox/Logic/Presentation/PendingRoutePresentation.swift` — UI-facing route and warning projection
 - `Sources/SpinLabApp/Inbox/State/InboxRoutingState.swift` — the App layer's only routing surface
 - `Sources/SpinLabApp/Rules/Logic/RuleLoader.swift` — runtime rule loading and cache

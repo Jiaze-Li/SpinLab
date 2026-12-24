@@ -21,10 +21,3 @@ extension LibraryRegistryParser {
         self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
     }
 }
-
-extension RegistryLookupRuleBook {
-    /// Rule book over an in-memory rule load result instead of the shared rule provider.
-    init(ruleLoadResult: RuleLoader.LoadResult) {
-        self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
-    }
-}

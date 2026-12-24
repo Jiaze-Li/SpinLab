@@ -282,39 +282,26 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         return inboxRoutingState.cachedPendingRoutingSnapshot(for: pendingID)
     }
 
-    func pendingRoutePresentation(
-        for pending: SpinLabDomain.PendingImport,
-        substrateWarning: String?
-    ) -> PendingRoutePresentation {
+    func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
         _ = routingSnapshotRevision
-        return inboxRoutingState.pendingRoutePresentation(
-            for: pending,
-            substrateWarning: substrateWarning
-        )
+        return inboxRoutingState.pendingRoutePresentation(for: pending)
     }
 
     func previewPendingRoutePresentation(
         for pending: SpinLabDomain.PendingImport,
         routingDraft: PendingRoutingDraft,
-        sampleName: String,
-        substrateWarning: String?
+        sampleName: String
     ) -> PendingRoutePresentation {
         inboxRoutingState.previewPendingRoutePresentation(
             for: pending,
             routingDraft: routingDraft,
-            sampleName: sampleName,
-            substrateWarning: substrateWarning
+            sampleName: sampleName
         )
     }
 
-    func pendingRoutePresentationByID(
-        substrateWarning: (SpinLabDomain.PendingImport) -> String?
-    ) -> [UUID: PendingRoutePresentation] {
+    func pendingRoutePresentationByID() -> [UUID: PendingRoutePresentation] {
         _ = routingSnapshotRevision
-        return inboxRoutingState.pendingRoutePresentationByID(
-            pendingImports: pendingImports,
-            substrateWarning: substrateWarning
-        )
+        return inboxRoutingState.pendingRoutePresentationByID(pendingImports: pendingImports)
     }
 
     func pendingRoutePlan(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RoutePlan {

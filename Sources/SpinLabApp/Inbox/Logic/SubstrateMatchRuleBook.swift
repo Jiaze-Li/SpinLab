@@ -1,28 +1,13 @@
 import Foundation
 
-struct RegistrySubstrateResolution {
-    var resolvedSubstrate: String?
-    var warning: String?
-}
-
-protocol RegistrySubstrateRuleProviding {
-    func hasStandaloneOriginToken(fileName: String, originalFilePath: String?) -> Bool
-    func resolvedSubstrate(
-        sampleID: String,
-        substrateValue: String?,
-        substrateTags: [String],
-        allowsOriginToken: Bool
-    ) -> RegistrySubstrateResolution
-}
-
-/// Rule-derived lookup behavior for registry substrate resolution.
+/// Checks the substrate a file name states against the substrates of the Library samples of its batch.
 ///
 /// Does not permanently snapshot compiled rule data at init: `compiled` is a derived cache
 /// keyed by the active RuleLoader fingerprint (`SpinLabRuleProviding.loadResult()`), rebuilt
 /// whenever that fingerprint changes (a Rules save or Rules Book switch). This makes the type
 /// safe to construct once and keep long-lived — it never goes stale after RuleLoader is
 /// (re)configured, regardless of when in app startup it happened to be created.
-struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
+struct SubstrateMatchRuleBook {
     private let ruleProvider: any SpinLabRuleProviding
     private let cache: CompiledCache
 
@@ -46,7 +31,7 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
     }
 
     /// Thread-safe fingerprint-keyed cache box. A class (not a struct field) because the
-    /// protocol's lookup methods are non-mutating; the cache itself owns its mutable state.
+    /// lookup methods are non-mutating; the cache itself owns its mutable state.
     private final class CompiledCache: @unchecked Sendable {
         private let lock = NSLock()
         private var fingerprint: String?
@@ -68,7 +53,7 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
 
     /// Fetch once per public entry point and thread through as a parameter — not read via
     /// several independent computed-property accesses — so one `hasStandaloneOriginToken`/
-    /// `resolvedSubstrate` call always sees a single consistent rule-set version, even if a
+    /// `warning` call always sees a single consistent rule-set version, even if a
     /// concurrent Rules save changes the active fingerprint mid-resolution.
     private var compiled: Compiled { cache.current(for: ruleProvider) }
 
@@ -79,7 +64,6 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
     }
 
     private struct SubstrateCandidate {
-        var raw: String
         var treatment: String?
         var material: String?
         var orientation: String?
@@ -116,62 +100,28 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         return false
     }
 
-    func resolvedSubstrate(
-        sampleID: String,
-        substrateValue: String?,
-        substrateTags: [String],
+    /// Nil when exactly one Library substrate fits, or when there is nothing to compare: the file name carries
+    /// no substrate words, or no Library sample states a substrate. A sample without one is left out.
+    func warning(
+        batchName: String,
+        librarySubstrates: [String],
+        fileSubstrateTags: [String],
         allowsOriginToken: Bool
-    ) -> RegistrySubstrateResolution {
+    ) -> String? {
         let compiled = self.compiled
-        let normalizedTags = substrateTags.compactMap(normalized(_:))
-        guard let substrateValue else {
-            return RegistrySubstrateResolution(
-                resolvedSubstrate: nil,
-                warning: "Registry substrate is missing for \(sampleID)."
-            )
+        let tags = fileSubstrateTags.compactMap(normalized(_:))
+        let stored = librarySubstrates.compactMap(normalized(_:))
+        guard !tags.isEmpty, !stored.isEmpty else { return nil }
+
+        let constraints = substrateConstraints(from: tags, allowsOriginToken: allowsOriginToken, compiled: compiled)
+        let fitting = stored.filter {
+            substrateCandidate(parseSubstrateCandidate($0, compiled: compiled), satisfies: constraints, compiled: compiled)
         }
-
-        let variants = substrateValue
-            .split(whereSeparator: { $0 == "," || $0 == "，" })
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-
-        guard !variants.isEmpty else {
-            return RegistrySubstrateResolution(
-                resolvedSubstrate: nil,
-                warning: "Registry substrate is empty for \(sampleID)."
-            )
-        }
-
-        if normalizedTags.isEmpty {
-            if variants.count == 1 {
-                return RegistrySubstrateResolution(resolvedSubstrate: variants[0], warning: nil)
-            }
-            return RegistrySubstrateResolution(resolvedSubstrate: nil, warning: nil)
-        }
-
-        let constraints = substrateConstraints(from: normalizedTags, allowsOriginToken: allowsOriginToken, compiled: compiled)
-        let candidates = variants.map { parseSubstrateCandidate($0, compiled: compiled) }
-        let matches = candidates.filter { candidate in
-            substrateCandidate(candidate, satisfies: constraints, compiled: compiled)
-        }
-
-        if matches.count == 1 {
-            return RegistrySubstrateResolution(resolvedSubstrate: matches[0].raw, warning: nil)
-        }
-
-        let info = substrateConstraintDescription(constraints)
-        if matches.isEmpty {
-            return RegistrySubstrateResolution(
-                resolvedSubstrate: nil,
-                warning: "No substrate candidate matches parsed tags for \(sampleID) (\(info))."
-            )
-        }
-
-        return RegistrySubstrateResolution(
-            resolvedSubstrate: nil,
-            warning: "Multiple substrate candidates match parsed tags for \(sampleID) (\(info))."
-        )
+        guard fitting.count != 1 else { return nil }
+        let stated = substrateConstraintDescription(constraints)
+        return fitting.isEmpty
+            ? "No Library sample of \(batchName) has the substrate in the file name (\(stated))."
+            : "Several Library samples of \(batchName) fit the substrate in the file name (\(stated))."
     }
 
     private func normalized(_ value: String?) -> String? {
@@ -207,14 +157,13 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         return constraints
     }
 
-    /// A Registry candidate is a compound cell such as `STO 110`, `o STO(110)` or `HF STO(111)`, so it is read
-    /// through the shared segment classifier, the same entry point Registry sync and sample creation use (#575).
-    /// Reading the whole cell as one token missed the face whenever the Rules Book has no `STO<face>` alias for it
+    /// A sample's substrate is a compound text such as `STO 110`, `o STO(110)` or `HF STO(111)`, so it is read
+    /// through the shared segment classifier, the same entry point sample creation uses (#575).
+    /// Reading the whole text as one token missed the face whenever the Rules Book has no `STO<face>` alias for it
     /// (`STO 110` normalised to `STO110`, which no orientation rule names), which raised a false "No substrate
     /// candidate" warning for every STO(110) measurement (#577).
     private func parseSubstrateCandidate(_ substrate: String, compiled: Compiled) -> SubstrateCandidate {
         SubstrateCandidate(
-            raw: substrate,
             treatment: compiled.classifier.treatment(inSegment: substrate),
             material: compiled.classifier.material(inSegment: substrate),
             orientation: compiled.classifier.orientation(inSegment: substrate)
@@ -305,6 +254,6 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         if !constraints.orientations.isEmpty {
             parts.append("orientation=\(constraints.orientations.sorted().joined(separator: "/"))")
         }
-        return parts.isEmpty ? "no substrate constraints" : parts.joined(separator: ", ")
+        return parts.isEmpty ? "none that the rules know" : parts.joined(separator: ", ")
     }
 }

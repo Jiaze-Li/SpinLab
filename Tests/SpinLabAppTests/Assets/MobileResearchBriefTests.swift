@@ -105,8 +105,6 @@ struct MobileResearchBriefTests {
             persistence: LocalPersistenceStub(),
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: work.appending(path: "scan", directoryHint: .isDirectory)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
-            registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: DefaultRuleRuntimeCapability(),
             dataActor: SpinLabDataActor(),

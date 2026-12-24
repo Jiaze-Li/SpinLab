@@ -106,7 +106,6 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — paired file + sidecar write with rollback for V1 Inbox apply
 - `Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
 - `Sources/SpinLabApp/Library/Storage/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
-- `Sources/SpinLabApp/Inbox/State/ArchivedRecordResolverService.swift` — resolves archived record paths and validates archive directory integrity
 - `Sources/SpinLabApp/Library/Storage/DomainRepositories.swift` — AsyncStream repositories for pending imports and archived records
 - `Sources/SpinLabCore/AtomicFileWriter.swift` — atomic file writes with no partial file on disk, and creating a file only when its name is free (also between processes)
 - `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — registry install, managed `measurements/` directory, and managed-path detection
@@ -119,7 +118,7 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar recompute and dry-run diff
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol for sidecar read/write/recompute
 - `Sources/SpinLabApp/Library/Logic/SidecarConditionConversion.swift` — one-time conversion of legacy sidecar conditions to workflow-declared inputs, with backups
-- `Sources/SpinLabApp/Library/Logic/SidecarCompositionUseCase.swift` — composes a sidecar from parsed fields and Registry lookup context
+- `Sources/SpinLabApp/Library/Logic/SidecarCompositionUseCase.swift` — composes a sidecar from parsed fields and the confirmed draft
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Recompute.swift` — stale sidecar detection, recompute preview, and bulk recompute apply
 - `Sources/SpinLabApp/Library/UI/MeasurementConditionDetailView.swift` — shows and edits effective conditions of one measurement

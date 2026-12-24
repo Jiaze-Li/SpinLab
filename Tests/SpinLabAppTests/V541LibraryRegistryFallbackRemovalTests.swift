@@ -73,56 +73,6 @@ struct V541LibraryRegistryFallbackRemovalTests {
         #expect(FilenameRuleSet.fallback().substrateConfig == nil)
     }
 
-    // MARK: - RegistryMetadataAliasBook: no static fallbackAliases
-
-    @Test("RegistryMetadataAliasBook returns empty when registry absent — no silent fallback")
-    func metadataAliasBookReturnsEmptyWhenAbsent() throws {
-        // The alias book is private; observe it through the import draft it fills from registry metadata.
-        try withTempRulesBook { paths, _ in
-            #expect(registryBatchName().isEmpty, "no aliases without a registry")
-
-            try seedRegistryRules(at: paths.libraryImportRulesURL)
-            _ = RuleLoader.shared.reloadCached()
-            #expect(registryBatchName() == "PN7")
-        }
-    }
-
-    // MARK: - RegistryLookupRuleBook: no inline fallback values
-
-    @Test("RegistryLookupRuleBook with nil registry produces empty header keys — no inline fallback")
-    func lookupRuleBookEmptyWhenNoRegistry() throws {
-        try withTempRulesBook { paths, provider in
-            #expect(provider.registryRules() == nil)
-            let book = RegistryLookupRuleBook(ruleProvider: provider)
-            let headers: [Int: String] = [0: "sampleid", 1: "Batch", 2: "substrate"]
-            #expect(book.sampleColumnIndex(headerByColumn: headers) == nil)
-        }
-    }
-
-    @Test("RegistryLookupRuleBook with nil registry skips no sheets by name — no inline fallback")
-    func lookupRuleBookNoExclusionsWhenNoRegistry() throws {
-        try withTempRulesBook { paths, provider in
-            #expect(provider.registryRules() == nil)
-            let book = RegistryLookupRuleBook(ruleProvider: provider)
-            let emptyHeaders: [Int: String] = [0: "实验大纲"]
-            #expect(!book.shouldIndexSheet(named: "实验大纲", headerByColumn: emptyHeaders))
-        }
-    }
-
-    @Test("RegistryLookupRuleBook with registry present uses configured header aliases")
-    func lookupRuleBookUsesConfiguredAliases() throws {
-        try withTempRulesBook { paths, _ in
-            try seedRegistryRules(at: paths.libraryImportRulesURL)
-            RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: paths.configDirectoryURL))
-            let result = RuleLoader.shared.reloadCached()
-            let provider = InlineRuleProvider(loadResult: result)
-
-            let book = RegistryLookupRuleBook(ruleProvider: provider)
-            let headers: [Int: String] = [0: "sampleid", 1: "Batch"]
-            #expect(book.sampleColumnIndex(headerByColumn: headers) == 0)
-        }
-    }
-
     // MARK: - LibraryRegistryParser: empty init when registry absent
 
     @Test("LibraryRegistryParser initializes with empty aliases when registry is absent")
@@ -213,21 +163,4 @@ struct V541LibraryRegistryFallbackRemovalTests {
         #expect(registry["substrateMaterialTokens"] == nil)
         #expect(registry["substrateProcessingKeywords"] == nil)
     }
-}
-
-/// Runs the production import-draft builder with nothing but registry metadata to name the
-/// batch, so the alias list the private alias book hands out decides the result.
-private func registryBatchName() -> String {
-    let pending = SpinLabDomain.PendingImport(
-        fileName: "test.dat",
-        sourceFilePath: "/nonexistent/test.dat",
-        parsedHints: SpinLabDomain.ParsedFilenameHints()
-    )
-    let draft = AMRPHEMetadataExtension().defaultConfirmationDraft(
-        pending: pending,
-        suggestedProjectName: nil,
-        registryLookup: SampleRegistryLookupResult(sampleID: "S1", metadata: ["BatchID": "PN7"]),
-        fallbackSampleID: nil
-    )
-    return draft.batchName
 }

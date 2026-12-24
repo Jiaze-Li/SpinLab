@@ -18,7 +18,7 @@
 2. **CONFIRM_AND_APPLY.md** — how the user commits or discards pending items, and what apply writes
 3. **AGENT_CLI.md** — how the local Agent previews a folder without the GUI
 
-The Rules Book that drives parsing and routing is edited in the Rules region: [RULES_AUTHORING.md](../rules/RULES_AUTHORING.md). The sidecar file contract and Registry lookup are in the Library region: [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#sidecar-v1), [SAMPLE_METADATA_EDITING.md](../library/SAMPLE_METADATA_EDITING.md#registry).
+The Rules Book that drives parsing and routing is edited in the Rules region: [RULES_AUTHORING.md](../rules/RULES_AUTHORING.md). The sidecar file contract is in the Library region: [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#sidecar-v1).
 
 ## Cross-Domain Boundaries
 

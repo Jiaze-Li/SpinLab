@@ -24,7 +24,6 @@ extension SpinLabAppState {
     var confirmationDraftBuilder: InboxConfirmationDraftBuilder {
         InboxConfirmationDraftBuilder(
             metadataExtension: importPipeline.metadataExtension,
-            sampleRegistry: sampleRegistry,
             workflowDefinitions: workflowDefinitions
         )
     }
@@ -38,11 +37,7 @@ extension SpinLabAppState {
     }
 
     func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
-        let substrate = substrateWarning(for: pending, registryLookup: registryLookup(for: pending))
-        return inboxFeatureStore.pendingRoutePresentation(
-            for: pending,
-            substrateWarning: substrate
-        )
+        inboxFeatureStore.pendingRoutePresentation(for: pending)
     }
 
     func pendingRoutePresentation(
@@ -50,22 +45,15 @@ extension SpinLabAppState {
         routingDraft: PendingRoutingDraft,
         sampleName: String
     ) -> PendingRoutePresentation {
-        let substrate = substrateWarning(for: pending, registryLookup: registryLookup(for: pending))
-        return inboxFeatureStore.previewPendingRoutePresentation(
+        inboxFeatureStore.previewPendingRoutePresentation(
             for: pending,
             routingDraft: routingDraft,
-            sampleName: sampleName,
-            substrateWarning: substrate
+            sampleName: sampleName
         )
     }
 
     func pendingRoutePresentationByID() -> [UUID: PendingRoutePresentation] {
-        inboxFeatureStore.pendingRoutePresentationByID(
-            substrateWarning: { [weak self] pending in
-                guard let self else { return nil }
-                return self.substrateWarning(for: pending, registryLookup: self.registryLookup(for: pending))
-            }
-        )
+        inboxFeatureStore.pendingRoutePresentationByID()
     }
 
     func pendingDisplayWarningItems(for pending: SpinLabDomain.PendingImport) -> [PendingDisplayWarning] {
@@ -153,10 +141,6 @@ extension SpinLabAppState {
             }
             return false
         }
-    }
-
-    func registryLookup(for pending: SpinLabDomain.PendingImport) -> SampleRegistryLookupResult? {
-        confirmationDraftBuilder.registryLookup(for: pending)
     }
 
     func clearActiveAlert() {
@@ -257,16 +241,6 @@ extension SpinLabAppState {
             return true
         }
         return normalizedValue.caseInsensitiveCompare("UNKNOWN") == .orderedSame
-    }
-
-    private func substrateWarning(
-        for pending: SpinLabDomain.PendingImport,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String? {
-        archivedRecordResolverService.substrateWarning(
-            for: pending,
-            registryLookup: registryLookup
-        )
     }
 
     private func suggestedProject(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.Project? {

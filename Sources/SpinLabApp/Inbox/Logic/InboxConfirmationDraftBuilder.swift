@@ -2,26 +2,18 @@ import Foundation
 import SpinLabDomain
 
 /// The suggested confirmation draft of one pending file, built in one place for both callers:
-/// the Inbox page and the local Agent preview (#528). The same file, Rules Book, Registry and
-/// workflow definitions therefore give the same suggestion in both.
+/// the Inbox page and the local Agent preview (#528). The same file, Rules Book and
+/// workflow definitions therefore give the same suggestion in both. The sample, device and conditions come
+/// from the file's own names only; a value they do not state stays empty.
 struct InboxConfirmationDraftBuilder {
     let metadataExtension: any MetadataExtension
-    let sampleRegistry: any SampleRegistryIndexing
     let workflowDefinitions: [WorkflowDefinition]
 
-    func registryLookup(for pending: SpinLabDomain.PendingImport) -> SampleRegistryLookupResult? {
-        if let sampleID = pending.parsedHints.sampleIDs.first {
-            return sampleRegistry.lookup(sampleID: sampleID)
-        }
-        return sampleRegistry.lookup(from: pending.fileName)
-    }
-
     func draft(for pending: SpinLabDomain.PendingImport, suggestedProjectName: String?) -> PendingImportConfirmationDraft {
-        let resolvedSampleID = pending.parsedHints.sampleIDs.first ?? sampleRegistry.sampleID(from: pending.fileName)
+        let resolvedSampleID = pending.parsedHints.sampleIDs.first ?? SampleIDParser.extractSampleID(fromFilename: pending.fileName)
         var draft = metadataExtension.defaultConfirmationDraft(
             pending: pending,
             suggestedProjectName: suggestedProjectName,
-            registryLookup: registryLookup(for: pending),
             fallbackSampleID: resolvedSampleID
         )
         let rawDraftWorkflow = draft.workflowID.trimmingCharacters(in: .whitespacesAndNewlines)
