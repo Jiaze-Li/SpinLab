@@ -1,0 +1,70 @@
+name: Python Suite
+
+# GitHub's part of the Python suite (scripts/tests): every test that does not need a Mac.
+# scripts/run_python_tests.py holds the split and names what is left to the Mac;
+# "Python and standalone checks" in docs/architecture/TESTING_STRATEGY.md says when it is required.
+#
+# It runs for each push to a Ready pull request that needs the suite (scripts/delivery_checks), and by
+# hand on a branch. `python3 scripts/run_python_tests.py --final` on the Mac reads the result of the
+# job `python-suite`, so keep that name (LINUX_CHECK in scripts/delivery_evidence.py).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: python-suite-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    name: Does this change need the Python suite
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      required: ${{ steps.decide.outputs.required }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - id: decide
+        run: |
+          set -euo pipefail
+          required=true
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            python3 scripts/delivery_checks > "$RUNNER_TEMP/checks.json"
+            required="$(jq -r '.[] | objects | select(.id == "python-suite") | .required' "$RUNNER_TEMP/checks.json")"
+          fi
+          [[ "$required" == "true" || "$required" == "false" ]]
+          echo "required=$required" | tee -a "$GITHUB_OUTPUT"
+
+  python-suite:
+    name: python-suite
+    needs: scope
+    if: needs.scope.outputs.required == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Some tests read the history and origin/main.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Python packages
+        run: python3 -m pip install --quiet pytest matplotlib
+
+      - name: Every test that does not need a Mac
+        env:
+          SPINLAB_PYTHON_TEST_WORKERS: '4'
+        run: |
+          google-chrome --version
+          python3 -u scripts/run_python_tests.py --linux

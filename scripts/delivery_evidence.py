@@ -27,6 +27,7 @@ from typing import Callable
 BOT_LOGINS = {"jiaze-claude-review-bot", "jiaze-claude-review-bot[bot]"}
 BOT_MARKER = "<!-- agent-delivery:v1 -->"
 MAP_RE = re.compile(r"<!--\s*agent-delivery:acceptance-map\s+head=([0-9a-f]{7,40})\s*-->")
+LINUX_CHECK = "python-suite"  # the job name in .github/workflows/python-suite.yml
 JSON_BLOCK_RE = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 
 GAP_TEXT = {
@@ -155,6 +156,30 @@ def require_ready_review(head: str, gh_json: Callable = _gh_json) -> int:
     if results[-1].get("status") != "READY":
         raise ReviewPending(f"the review of #{number} at {head[:8]} is not READY ({results[-1].get('status')})")
     return number
+
+
+def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
+    """GitHub's part of the Python suite passed for ``head`` (.github/workflows/python-suite.yml).
+
+    Raises RecordsError with what to do next. A skipped run says that the change did not need the
+    suite, not that it passed, so it never counts.
+    """
+    start = "Start it with `gh workflow run python-suite.yml --ref <branch>`"
+    try:
+        answer = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100&check_name={LINUX_CHECK}")
+        runs = [r for r in answer["check_runs"]
+                if r["app"]["slug"] == "github-actions" and r["conclusion"] != "skipped"]
+        latest = max(runs, key=lambda r: r["id"], default=None)
+        state = latest and (latest["conclusion"] or latest["status"])
+    except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError) as error:
+        detail = (getattr(error, "stderr", None) or str(error)).strip()[:200]
+        raise RecordsError(f"GitHub's part of the Python suite could not be read ({detail})") from error
+    if state is None:
+        raise RecordsError(f"GitHub has not run its part of the Python suite for {head[:8]}. {start}")
+    if state in ("queued", "in_progress", "waiting", "pending", "requested"):
+        raise RecordsError(f"GitHub's part of the Python suite is not finished for {head[:8]} ({state}). Try again when it is")
+    if state != "success":
+        raise RecordsError(f"GitHub's part of the Python suite did not pass for {head[:8]} ({state})")
 
 
 def records_from_file(path: Path) -> list[dict]:

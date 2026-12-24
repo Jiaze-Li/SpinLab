@@ -30,6 +30,8 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 | Local full run (`./scripts/run_full_tests.sh --final`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the local full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
+| Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
+| Python suite on the Mac (`python3 scripts/run_python_tests.py --final`) | The tests that need the Mac: the ones named with their reason in `MAC_ONLY` and `ALSO_ON_MAC` of that script. It first asks for GitHub's result for the same commit and stops without a pass. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -56,26 +58,13 @@ passed first; the temporary branch has no PR of its own, so name them in `--with
 `SPINLAB_TEST_ALL_CHUNKS=1` ignores the earlier run and runs everything; use it to check a fix for a
 failure that needs load.
 
-After a failed `python3 scripts/run_python_tests.py --final`, the next final run can
-reuse complete passes from `test_publish_research_topics.py` and
-`test_research_topics_page.py`. It prints the credited files and count.
-`test_web_library_publish_guards.py` always runs because it can use the installed app.
-All other files run again, including files with skips or uncertain inputs. Nothing
-retries automatically. A previously failing file that now passes cleanly is marked
-`INTERMITTENT`. A skip in that file cannot clear the earlier failure.
-
-Credit requires the same clean commit and worktree, file list, environment (excluding
-temporary run paths and shell bookkeeping), Git settings, Python packages and tool
-identities, within two hours of the first run's start. Missing tools, requested
-screenshots, `PYTEST_ADDOPTS`, interrupted retries or invalid records disable reuse.
-`SPINLAB_TEST_ALL_CHUNKS=1` also forces all Python files to run. Success clears
-the resume record.
-
-The latest Python failure leaves a local `.build/spinlab-python-failure.json`
-with the commit, times, worker count, load, exit codes, available test names and
-locations, and timeout or Chrome exit clues. The clues are observations. Check
-the original output for the cause and assertion details. A successful retry keeps
-this report. Diagnostic failures write `.build/spinlab-python-diagnostic.json` separately.
+A failed Python run is repeated whole: the Mac's part is short, and GitHub's part costs no Mac time. The
+latest failure on the Mac leaves a local `.build/spinlab-python-failure.json` with the commit, times,
+worker count, load, exit codes, available test names and locations, and timeout or Chrome exit clues.
+The clues are observations. Check the original output for the cause and assertion details. Record a
+file that failed and then passes on the same commit as
+[Failure Classification](#failure-classification-before-editing) requires. Other runs write
+`.build/spinlab-python-diagnostic.json` separately.
 
 ### Which Mac
 
@@ -187,8 +176,8 @@ run worthless, so everything that can still ask for a change comes before it.
 | --- | --- | --- |
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
 | 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
-| 3. Ready | The review bot, and GitHub's Mac check. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
-| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required `python3 scripts/run_python_tests.py --final`, `python3 scripts/research_e2e.py` and GUI acceptance | |
+| 3. Ready | The review bot, GitHub's Mac check and, when required, GitHub's part of the Python suite. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
+| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Mac's part of the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` and GUI acceptance | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
 
 - **The program holds the order.** `--final` asks GitHub and stops before the build unless this commit is
@@ -196,7 +185,8 @@ run worthless, so everything that can still ask for a change comes before it.
   changes or a conflict with the local `origin/main`, and when HEAD moves while it waits or runs. A newer
   `main` that merges cleanly needs no sync. When no review result can exist (GitHub or the bot is down,
   or a temporary branch for several PRs), use `--final --without-review "<why>"` and record the reason
-  in the PR. It does not open the way for a Draft or a review that asks for changes.
+  in the PR. It does not open the way for a Draft or a review that asks for changes. For Python it runs
+  the whole suite on this machine, because GitHub's result is missing too.
 - **When a slow check fails,** classify it ([below](#failure-classification-before-editing)). An unchanged
   commit reruns only what has not passed ([Rerun after a failure](#rerun-after-a-failure)). A fix goes
   back to step 2: targeted tests, push, review, then the slow checks on the new commit.
@@ -343,12 +333,18 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - Changes affecting Web Library behavior, mobile writeback (phone note, result
   or operation flows), or static Web Library export (including
   `scripts/export_static_library.py` and `scripts/web_library_export/`) must
-  run `python3 scripts/run_python_tests.py --final` (all of `scripts/tests`, up to four files at once) as part of closeout, in addition to the otherwise
+  run the Python suite (all of `scripts/tests`) as part of closeout, in addition to the otherwise
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
-- Keep private function code out of public PR jobs. In the local full Python
-  suite, `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
+- The suite has two parts, split in `scripts/run_python_tests.py`. GitHub runs every test that is not in
+  its `MAC_ONLY` list. The Mac runs that list and the few tests in `ALSO_ON_MAC`, whose subject behaves
+  differently on macOS. A new test runs on GitHub unless it is added to a list with a reason. In both
+  parts a skipped test, or a listed name that no longer exists, fails the run, so no test can drop out
+  unnoticed. Neither part alone is the required result: `--final` on the Mac passes only when GitHub's
+  part passed for the same commit.
+- Keep private function code out of public PR jobs. In the Mac's part,
+  `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
   and the sibling `SpinLab-Web-Library` checkout with photo staging. Verify its
   result explicitly for photo changes. The packaged publishing case in
   `scripts/tests/test_web_library_publish_guards.py` requires the installed Mac app.
