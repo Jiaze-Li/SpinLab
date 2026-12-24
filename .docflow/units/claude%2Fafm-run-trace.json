@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T14:28:51.904Z",
+  "task": {
+    "id": "claude/afm-run-trace",
+    "branch": "claude/afm-run-trace",
+    "title": "claude/afm-run-trace",
+    "task": "Development branch: claude/afm-run-trace",
+    "started": "2026-12-24T14:28:32Z",
+    "status": "In progress",
+    "current": "Name the trace rows hook in SHELL_BLOCKS",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "d12e87c1d69973f61628cdd0f6616a5de91df071",
+        "branch": "claude/afm-run-trace",
+        "timestamp": "2026-12-24T14:28:32Z",
+        "message": "Name the trace rows hook in SHELL_BLOCKS"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
