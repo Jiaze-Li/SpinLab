@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:16:25.058Z",
+  "task": {
+    "id": "claude/mac-python-after-full-run",
+    "branch": "claude/mac-python-after-full-run",
+    "title": "claude/mac-python-after-full-run",
+    "task": "Development branch: claude/mac-python-after-full-run",
+    "started": "2026-12-24T13:16:08Z",
+    "status": "In progress",
+    "current": "Start the Python tests that need Jack's Mac from GitHub, after the full run there",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9040144b361d41e760928c8f33a8aff87e59a76b",
+        "branch": "claude/mac-python-after-full-run",
+        "timestamp": "2026-12-24T13:16:08Z",
+        "message": "Start the Python tests that need Jack's Mac from GitHub, after the full run there"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
