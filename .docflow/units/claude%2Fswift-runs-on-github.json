@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:40:38.648Z",
+  "updatedAt": "2026-12-24T08:43:26.612Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
     "status": "In progress",
-    "current": "Let a dispatched Cloud Test run go where its input says on every branch",
+    "current": "Test that workflows and check scripts named by Swift code need the full run",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-24T08:40:17Z",
         "text": "Name what Jack's Mac skipped too instead of keeping the label for good"
+      },
+      {
+        "at": "2026-12-24T08:42:57Z",
+        "text": "Let a dispatched Cloud Test run go where its input says on every branch"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "claude/swift-runs-on-github",
         "timestamp": "2026-12-24T08:40:17Z",
         "message": "Let a dispatched Cloud Test run go where its input says on every branch"
+      },
+      {
+        "sha": "7a3f39f80c9b8fb72773be95cea33a6b0fb54db2",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T08:42:57Z",
+        "message": "Test that workflows and check scripts named by Swift code need the full run"
       }
     ],
     "pr": {
