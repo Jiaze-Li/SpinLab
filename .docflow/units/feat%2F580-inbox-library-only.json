@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:52:59.288Z",
+  "updatedAt": "2026-12-24T14:08:50.038Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
@@ -8,11 +8,15 @@
     "task": "Development branch: feat/580-inbox-library-only",
     "started": "2026-12-24T13:47:25Z",
     "status": "In progress",
-    "current": "Inbox: take suggestions from the file name only and check the substrate against the Library",
+    "current": "Warn again when the rules know none of the substrate words and several samples fit",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T13:52:23Z",
+        "text": "Inbox: take suggestions from the file name only and check the substrate against the Library"
+      },
+      {
+        "at": "2026-12-24T14:08:29Z",
         "text": "Inbox: take suggestions from the file name only and check the substrate against the Library"
       }
     ],
@@ -28,6 +32,12 @@
         "branch": "feat/580-inbox-library-only",
         "timestamp": "2026-12-24T13:52:23Z",
         "message": "Inbox: take suggestions from the file name only and check the substrate against the Library"
+      },
+      {
+        "sha": "aac600f4314aae66f0de413468d4aacff011cb33",
+        "branch": "feat/580-inbox-library-only",
+        "timestamp": "2026-12-24T14:08:29Z",
+        "message": "Warn again when the rules know none of the substrate words and several samples fit"
       }
     ],
     "pr": {
