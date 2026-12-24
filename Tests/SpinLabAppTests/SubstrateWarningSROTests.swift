@@ -27,10 +27,7 @@ struct SubstrateWarningSROTests {
 
     /// A Registry holding one row per batch, its substrate cell written as in the real Registry (`STO 001, STO 110`).
     private static func registry(_ substrates: [String: String]) -> SnapshotSampleRegistryIndex {
-        let entries = Dictionary(uniqueKeysWithValues: substrates.map { batch, substrate in
-            (batch, SampleRegistrySnapshotEntry(sampleID: batch, prefix: "PN", sheetName: "PN", metadata: ["Substrate": substrate]))
-        })
-        return SnapshotSampleRegistryIndex(snapshot: SampleRegistrySnapshot(sourceFilePath: nil, prefixToSheet: ["PN": "PN"], entriesBySampleID: entries))
+        SnapshotSampleRegistryIndex(snapshot: SampleRegistrySnapshot(metadataBySampleID: substrates.mapValues { ["Substrate": $0] }))
     }
 
     private static func makeService(registry: SnapshotSampleRegistryIndex) -> InboxAgentPreviewService {

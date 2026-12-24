@@ -527,13 +527,6 @@ struct P0ReadOnlyStartupTests {
             if case .success = mutation.deleteExistingDrawer(batchId: "B1", rootPath: root.path, previewIndex: nil, libraryStore: library.libraryStore) {
                 Issue.record("delete must fail for \(damage)")
             }
-            // F005: create paths must not treat an unreadable Library as empty
-            if case .success = mutation.createDrawersFromPreview(preview: preview, rootPath: root.path, libraryStore: library.libraryStore, settings: settings) {
-                Issue.record("create-from-preview must fail for \(damage)")
-            }
-            if case .success = mutation.createDrawersForSelection(preview: preview, rootPath: root.path, batchId: "B1", sampleId: "Z", libraryStore: library.libraryStore, settings: settings) {
-                Issue.record("create-for-selection must fail for \(damage)")
-            }
             #expect(throws: LibraryIndexSyncError.self) {
                 _ = try mutation.commitMutation(rootURL: root, previewIndex: nil, precomputedDiff: nil, precomputedReview: nil, librarySyncService: sync)
             }
@@ -797,101 +790,5 @@ struct P0ReadOnlyStartupTests {
         #expect(!result.isPartial)
         let saved = try #require(library.libraryStore.loadIndex(from: root))
         #expect(Set(saved.samples.map { $0.legacySampleKey ?? $0.id }) == ["A", "C", "Z"])
-    }
-
-    // MARK: - F005: Create Drawers
-
-    private func previewOnlyB2(_ keys: [String]) -> LibraryPreview {
-        let b = LibraryBatch(id: "B2", displayName: "B2", sheetName: "STO", metadata: [:], numericTags: [:], numericDisplay: [:],
-                             sampleKeys: keys, updatedAt: Date())
-        let index = LibraryIndex(
-            version: 1, createdAt: Date(), updatedAt: Date(),
-            registryInternalPath: nil, registrySourcePath: nil, metadataColumnOrder: [],
-            batches: [b], samples: keys.map { sample($0, name: "S-\($0)", batchId: "B2") })
-        return LibraryPreview(index: index, warnings: [])
-    }
-
-    @Test("Create from a partial preview keeps existing Library content in the saved index")
-    func createFromPreviewKeepsExistingContent() throws {
-        let (root, _) = try makeSyncedLibrary()   // A, C in B1
-        defer { try? FileManager.default.removeItem(at: root) }
-        let library = freshLibrary(root)
-        let outcome = LibraryMutationService().createDrawersFromPreview(
-            preview: previewOnlyB2(["Q"]), rootPath: root.path, libraryStore: library.libraryStore, settings: library.librarySettings)
-        guard case .success = outcome else { Issue.record("healthy create must succeed: \(outcome)"); return }
-        let saved = try #require(library.libraryStore.loadIndex(from: root))
-        #expect(Set(saved.samples.map { $0.legacySampleKey ?? $0.id }) == ["A", "C", "Q"], "existing samples must not be dropped")
-    }
-
-    @Test("Create that partly fails reports PARTIAL with real counts and lists only what exists")
-    func createPartialIsHonest() throws {
-        let (root, appState) = try makeSyncedLibrary()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = appState.library.libraryStore
-        try blockBatchFolder("B3", root: root, store: store)
-        var twoBatches = previewOnlyB2(["Q1"])
-        twoBatches.index.batches.append(batch("B3", keys: ["Q2"]))
-        twoBatches.index.samples.append(sample("Q2", name: "S-Q2", batchId: "B3"))
-        let library = freshLibrary(root)
-        let outcome = LibraryMutationService().createDrawersFromPreview(
-            preview: twoBatches, rootPath: root.path, libraryStore: library.libraryStore, settings: library.librarySettings)
-        guard case let .partial(_, _, created, message) = outcome else { Issue.record("expected .partial, got \(outcome)"); return }
-        #expect(created == 1)
-        #expect(message.hasPrefix("PARTIAL: created 1 of 2"))
-        let saved = try #require(library.libraryStore.loadIndex(from: root))
-        #expect(Set(saved.samples.map { $0.legacySampleKey ?? $0.id }) == ["A", "C", "Q1"])
-    }
-
-    /// The failure must come from the index save stage (the creation entry's `indexSyncFailed`, which is only
-    /// reached after the drawer was written), and that drawer must then be rolled back.
-    private func expectIndexSaveFailureAndRollback(_ message: String, root: URL, store: LibraryStore,
-                                                   sourceLocation: SourceLocation = #_sourceLocation) {
-        #expect(message.contains("index could not be updated"), "failure must be the index-save stage, got: \(message)", sourceLocation: sourceLocation)
-        let batchDir = store.resolvedBatchDirectoryURL(root, batchID: "B2")
-        #expect(!FileManager.default.fileExists(atPath: batchDir.path), "rolled-back drawer folder must not remain", sourceLocation: sourceLocation)
-    }
-
-    private func message(of outcome: LibraryCreateDrawersMutationOutcome) -> String {
-        switch outcome {
-        case let .failure(message), let .success(_, _, _, message), let .partial(_, _, _, message): return message
-        }
-    }
-
-    @Test("Create is never reported as success when the index could not be saved")
-    func createWithIndexWriteFailureIsPartial() throws {
-        let (root, appState) = try makeSyncedLibrary()
-        let indexURL = appState.library.libraryStore.indexFileURL(root)
-        defer {
-            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: indexURL.path)
-            try? FileManager.default.removeItem(at: root)
-        }
-        let before = try fingerprintOf(indexURL)
-        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: indexURL.path)
-        let library = freshLibrary(root)
-        let service = LibraryMutationService()
-        let a = service.createDrawersFromPreview(
-            preview: previewOnlyB2(["Q"]), rootPath: root.path, libraryStore: library.libraryStore, settings: library.librarySettings)
-        // The one creation entry rolls the new drawer back when the index cannot be saved, so this is a clean failure.
-        if case .success = a { Issue.record("from-preview must not report success, got \(a)") }
-        expectIndexSaveFailureAndRollback(message(of: a), root: root, store: library.libraryStore)
-        let b = service.createDrawersForSelection(
-            preview: previewOnlyB2(["R"]), rootPath: root.path, batchId: "B2", sampleId: "R",
-            libraryStore: freshLibrary(root).libraryStore, settings: library.librarySettings)
-        if case .success = b { Issue.record("for-selection must not report success, got \(b)") }
-        expectIndexSaveFailureAndRollback(message(of: b), root: root, store: library.libraryStore)
-        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: indexURL.path)
-        #expect(try fingerprintOf(indexURL) == before, "old index must not be overwritten")
-    }
-
-    @Test("Control: Create for a selection on a healthy Library merges and keeps existing content")
-    func createForSelectionHealthy() throws {
-        let (root, _) = try makeSyncedLibrary()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let library = freshLibrary(root)
-        let outcome = LibraryMutationService().createDrawersForSelection(
-            preview: previewOnlyB2(["Q"]), rootPath: root.path, batchId: "B2", sampleId: "Q",
-            libraryStore: library.libraryStore, settings: library.librarySettings)
-        guard case .success = outcome else { Issue.record("healthy create must succeed: \(outcome)"); return }
-        #expect(Set(try #require(library.libraryStore.loadIndex(from: root)).samples.map { $0.legacySampleKey ?? $0.id }) == ["A", "C", "Q"])
     }
 }

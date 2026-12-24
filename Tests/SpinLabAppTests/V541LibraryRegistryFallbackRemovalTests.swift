@@ -228,7 +228,7 @@ private func registryBatchName() -> String {
     let draft = AMRPHEMetadataExtension().defaultConfirmationDraft(
         pending: pending,
         suggestedProjectName: nil,
-        registryLookup: SampleRegistryLookupResult(sampleID: "S1", prefix: "PN", sheetName: "s", metadata: ["BatchID": "PN7"]),
+        registryLookup: SampleRegistryLookupResult(sampleID: "S1", metadata: ["BatchID": "PN7"]),
         fallbackSampleID: nil
     )
     return draft.batchName

@@ -33,7 +33,6 @@ final class SpinLabAppState {
     let libraryArchiveScan: LibraryArchiveScanService
     var sampleRegistry: SampleRegistryIndexing
     let inboxFeatureStore: InboxFeatureStore
-    var registryFeatureStore: RegistryFeatureStore
     let libraryFeatureStore: LibraryFeatureStore
     let publishFeatureStore: PublishFeatureStore
     let workbenchFeatureStore: WorkbenchFeatureStore
@@ -198,7 +197,6 @@ final class SpinLabAppState {
             routingCapabilities: environment.routingCapabilities,
             ruleRuntime: environment.ruleRuntime
         )
-        self.registryFeatureStore = RegistryFeatureStore()
         self.libraryFeatureStore = LibraryFeatureStore(librarySettingsStore: librarySettingsStore)
         self.publishFeatureStore = PublishFeatureStore(publisher: environment.webLibraryPublisher)
         let interactionMemory = InteractionMemoryStore(persistence: environment.persistence)
@@ -208,7 +206,7 @@ final class SpinLabAppState {
         var sampleRegistry = environment.sampleRegistry
 
         if !sampleRegistry.isLoaded, let currentRegistryURL = environment.libraryArchiveScan.currentSampleRegistryFileURL() {
-            sampleRegistry = XLSXPrefixSampleRegistryIndex.fromFileURL(currentRegistryURL, previewRowCount: 10)
+            sampleRegistry = XLSXPrefixSampleRegistryIndex.fromFileURL(currentRegistryURL)
         }
         self.sampleRegistry = sampleRegistry
 
@@ -273,12 +271,6 @@ final class SpinLabAppState {
         setupRepositoryProjectionTasks()
         migrateManagedMeasurementPathsToOriginalIfPossible()
         libraryArchiveScan.clearManagedMeasurementCopies()
-        registryFeatureStore.applyPresentation(
-            registryCoordinator.makePresentation(
-                sampleRegistry: sampleRegistry,
-                registryLifecycleService: registryLifecycleService
-            )
-        )
         refreshRoutingRuleMetadata(forceReload: false)
         wireNameConflictChecker()
         loadExistingDrawers()
@@ -307,7 +299,7 @@ final class SpinLabAppState {
         persistence: SpinLabPersistence = LocalJSONPersistence(),
         inboxImportFilter: InboxImportFilterService = InboxImportFilterService(),
         libraryArchiveScan: LibraryArchiveScanService = LibraryArchiveScanService(),
-        sampleRegistry: SampleRegistryIndexing = XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
+        sampleRegistry: SampleRegistryIndexing = XLSXPrefixSampleRegistryIndex.fromEnvironment(),
         registrySubstrateRules: any RegistrySubstrateRuleProviding = RegistrySubstrateRuleBook(),
         routingCapabilities: RoutingCapabilities = .live,
         ruleRuntime: any RuleRuntimeCapability = DefaultRuleRuntimeCapability()

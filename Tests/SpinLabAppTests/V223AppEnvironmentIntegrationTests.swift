@@ -342,11 +342,11 @@ private actor MockDataActor: SpinLabDataActing {
         self.previewError = previewError
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
+    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
         if let loadError {
             throw loadError
         }
-        return SampleRegistrySnapshot.empty(sourceFilePath: xlsxURL.path)
+        return SampleRegistrySnapshot.empty
     }
 
     func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {

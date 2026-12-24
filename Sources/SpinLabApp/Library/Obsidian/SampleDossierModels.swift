@@ -30,29 +30,7 @@ enum DossierFieldReconciliation<Value: Hashable & Sendable>: Hashable, Sendable 
 /// One Batch's growth-field reconciliation between Library and Obsidian.
 struct BatchDossier: Hashable, Sendable {
     var batchId: String
-    var hasLibraryRecord: Bool
-    /// Obsidian note paths contributing to this batch (empty if Obsidian has
-    /// no record for this batch at all).
-    var obsidianNotePaths: [String]
     var growthFields: [ObsidianGrowthField: DossierFieldReconciliation<String>]
-    /// Sample keys under this batch known to either side.
-    var sampleKeys: [String]
-    var diagnostics: [ObsidianDiagnostic]
-}
-
-/// One Sample's reconciliation between Library and Obsidian.
-struct SampleDossier: Hashable, Sendable {
-    var sampleKey: String
-    var batchId: String
-    var hasLibraryRecord: Bool
-    var obsidianNotePaths: [String]
-    /// Test/measurement-status claims from Obsidian, keyed by workflow token.
-    /// Library today has no equivalent structured field, so these are always
-    /// `obsidianOnly` — surfaced as-is rather than forced into a
-    /// reconciliation shape with no Library counterpart to compare against.
-    var obsidianTestStatus: [String: [ObsidianFieldClaim]]
-    var obsidianSampleObservations: [ObsidianFieldClaim]
-    var diagnostics: [ObsidianDiagnostic]
 }
 
 /// Runtime-rebuildable join result. Never persisted as a source of truth
@@ -60,8 +38,4 @@ struct SampleDossier: Hashable, Sendable {
 /// `ObsidianVaultIndex` whenever needed.
 struct SampleDossierIndex: Sendable {
     var batches: [BatchDossier]
-    var samples: [SampleDossier]
-    /// Diagnostics that are not attributable to one specific batch/sample
-    /// (e.g. an Obsidian note whose batch identity never resolved at all).
-    var unattachedDiagnostics: [ObsidianDiagnostic]
 }

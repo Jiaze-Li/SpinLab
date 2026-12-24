@@ -81,7 +81,6 @@ Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRec
 - `Sources/SpinLabApp/Library/Registry/RegistrySheetFilter.swift` — sheet inclusion and exclusion
 - `Sources/SpinLabApp/Library/Registry/XLSXSheetValueReader.swift` — reads typed cell values from Registry sheets
 - `Sources/SpinLabApp/Inbox/Logic/RegistrySubstrateRuleBook.swift` — substrate-level Registry rules consumed by Inbox routing
-- `Sources/SpinLabApp/Library/State/RegistryFeatureStore.swift` — Registry feature state
 - `Sources/SpinLabApp/Library/State/RegistryCoordinator.swift` — coordinates Registry sync with Library drawers on load and refresh
 - `Sources/SpinLabApp/Library/State/RegistryFacade.swift` — Registry lookup and sync operations for the App shell
 - `Sources/SpinLabApp/Library/State/RegistryLifecycleService.swift` — Registry load, refresh, and version lifecycle

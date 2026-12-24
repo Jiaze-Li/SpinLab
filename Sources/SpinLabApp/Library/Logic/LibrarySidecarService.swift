@@ -32,21 +32,15 @@ struct LibrarySidecarService {
             break
         case .v2, .invalid:
             return LibraryStore.BackfillSidecarsResult(
-                scannedSampleCount: 0,
-                scannedMeasurementFileCount: 0,
                 createdSidecarCount: 0,
                 updatedSidecarCount: 0,
-                skippedExistingSidecarCount: 0,
                 failedSidecarCount: 0
             )
         }
         libraryStore.ensureRoot(at: rootURL)
         let batchDirectories = libraryStore.discoverBatchDirectories(rootURL: rootURL)
-        var scannedSampleCount = 0
-        var scannedMeasurementFileCount = 0
         var createdSidecarCount = 0
         var updatedSidecarCount = 0
-        var skippedExistingSidecarCount = 0
         var failedSidecarCount = 0
 
         let loadResult = ruleProvider.loadResult()
@@ -55,23 +49,17 @@ struct LibrarySidecarService {
             guard let batch = libraryStore.batchRecords.listed(in: batchDirectory) else { continue }
 
             for sample in libraryStore.decodeSamples(from: batchDirectory) {
-                scannedSampleCount += 1
                 let sampleDirectory = libraryStore.sampleDirectoryURL(rootURL, batchID: batch.id, sampleKey: sample.id)
                 let result = recomputeSidecars(in: sampleDirectory, sampleKey: sample.id, loadResult: loadResult)
-                scannedMeasurementFileCount += result.scannedMeasurementFileCount
                 createdSidecarCount += result.createdSidecarCount
                 updatedSidecarCount += result.updatedSidecarCount
-                skippedExistingSidecarCount += result.skippedExistingSidecarCount
                 failedSidecarCount += result.failedSidecarCount
             }
         }
 
         return LibraryStore.BackfillSidecarsResult(
-            scannedSampleCount: scannedSampleCount,
-            scannedMeasurementFileCount: scannedMeasurementFileCount,
             createdSidecarCount: createdSidecarCount,
             updatedSidecarCount: updatedSidecarCount,
-            skippedExistingSidecarCount: skippedExistingSidecarCount,
             failedSidecarCount: failedSidecarCount
         )
     }
@@ -104,10 +92,8 @@ struct LibrarySidecarService {
     // MARK: - Private helpers
 
     struct SidecarBackfillStats {
-        var scannedMeasurementFileCount: Int = 0
         var createdSidecarCount: Int = 0
         var updatedSidecarCount: Int = 0
-        var skippedExistingSidecarCount: Int = 0
         var failedSidecarCount: Int = 0
     }
 
@@ -135,7 +121,6 @@ struct LibrarySidecarService {
             guard !url.lastPathComponent.hasSuffix(".spinlab.json") else { continue }
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
 
-            stats.scannedMeasurementFileCount += 1
 
             let hints = parser.parse(from: url)
             let snapshot = SidecarCompositionUseCase.buildRuleSnapshot(
@@ -153,7 +138,6 @@ struct LibrarySidecarService {
                 case .success(let loaded):
                     existing = loaded
                 case .failure(let error):
-                    stats.skippedExistingSidecarCount += 1
                     logger.error(.library, "Sidecar read or decode failed — skipping",
                                  metadata: ["sidecarPath": sidecarURL.path, "reason": String(describing: error)])
                     continue

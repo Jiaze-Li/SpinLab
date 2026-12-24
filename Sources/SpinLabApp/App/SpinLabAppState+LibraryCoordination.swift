@@ -113,11 +113,6 @@ extension SpinLabAppState {
         refreshActionablePreviewGroups()
     }
 
-    func selectExistingDrawer(prefix: String, batchId: String, sampleId: String?) {
-        let outcome = libraryFeatureStore.selectExistingDrawer(prefix: prefix, batchId: batchId, sampleId: sampleId)
-        handleLibrarySelectionChangeOutcome(outcome)
-    }
-
     func selectBrowserSample() {
         let outcome = libraryFeatureStore.selectBrowserSample()
         handleLibrarySelectionChangeOutcome(outcome)
@@ -533,10 +528,6 @@ extension SpinLabAppState {
                 "sampleId": sampleId ?? "-"
             ])
         }
-    }
-
-    private func buildPreviewGroups(from preview: LibraryPreview) -> [String: [LibraryPreviewBatchGroup]] {
-        buildPreviewGroups(from: preview.index)
     }
 
     private func buildPreviewGroups(from index: LibraryIndex) -> [String: [LibraryPreviewBatchGroup]] {

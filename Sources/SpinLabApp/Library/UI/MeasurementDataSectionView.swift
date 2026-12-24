@@ -7,7 +7,6 @@ import SwiftUI
 /// - `availableWidth`: the width of the enclosing detail column (used for column count).
 struct MeasurementDataSectionView: View {
     let measurementData: WorkbenchMeasurementDataStore?
-    let conditionAliasBook: ConditionAliasBook?
     let availableWidth: CGFloat
     var onDeleteMetric: ((String) -> Void)? = nil  // identity key
     @State private var isExpanded = false
@@ -129,19 +128,4 @@ struct MeasurementDataSectionView: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
-}
-
-// MARK: - Formatting helpers (internal for testing)
-
-/// Formats a metric value + unit for display in `MeasurementDataSectionView`.
-/// Appends ` *` when the value was manually overridden.
-func measurementValueText(value: Double, unit: String, isOverridden: Bool) -> String {
-    let formatted = String(format: "%g", value)
-    return isOverridden ? "\(formatted) \(unit) *" : "\(formatted) \(unit)"
-}
-
-/// Returns the display label for a condition key, using alias book when available.
-/// Falls back to the raw key when `aliasBook` is nil.
-func conditionDisplayLabel(key: String, aliasBook: ConditionAliasBook?) -> String {
-    aliasBook?.displayLabel(for: key) ?? key
 }

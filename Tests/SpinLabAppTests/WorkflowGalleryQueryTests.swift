@@ -171,9 +171,7 @@ struct WorkflowGalleryQueryTests {
         let service = WorkflowGalleryQueryService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
         let result = service.execute()
 
-        #expect(result.totalReferenceCount == 4) // S1: 2, S2: 2
-        #expect(result.uniqueChartCount == 3)   // chart1, chartShared, chart2
-        #expect(result.items.count == 3)
+        #expect(result.items.count == 3)   // chart1, chartShared, chart2
 
         // Check shared chart deduplication
         let sharedItem = result.items.first { $0.chartIdentityKey == "chart_shared" }
@@ -227,9 +225,9 @@ struct WorkflowGalleryQueryTests {
 
         // Query all
         let allResult = service.execute()
-        #expect(allResult.workflowCounts["3w"] == 1)
-        #expect(allResult.workflowCounts["ahe"] == 1)
-        #expect(allResult.workflowCounts["RT"] == 1)
+        #expect(allResult.items.filter { $0.canonicalWorkflowID == "3w" }.count == 1)
+        #expect(allResult.items.filter { $0.canonicalWorkflowID == "ahe" }.count == 1)
+        #expect(allResult.items.filter { $0.canonicalWorkflowID == "RT" }.count == 1)
 
         // Filter 3w
         let result3w = service.execute(workflowID: "3w")
@@ -434,8 +432,7 @@ struct WorkflowGalleryQueryTests {
         #expect(pn90Item?.associatedSampleKeys == ["PN90"])
 
         // 3. 14 missing PNG records:
-        #expect(result.missingImageCount == 14)
-        #expect(result.missingManifestCount == 0)
+        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         let missingItems = result.items.filter { $0.imageStatus == .missingFile }
         #expect(missingItems.count == 14)
         for item in missingItems {
@@ -453,10 +450,7 @@ struct WorkflowGalleryQueryTests {
         }
 
         // 5. Total counts consistency:
-        // Total refs: 6 (LNO) + 3 (SRO) + 2 (AHE) + 1 (PN90) + 14 (Missing) + 7 (Unlinked) + 1 (Legacy) = 34
-        #expect(result.totalReferenceCount == 34)
         // Unique charts: 1 (LNO) + 1 (SRO) + 1 (AHE) + 1 (PN90) + 14 (Missing) + 7 (Unlinked) + 1 (Legacy) = 26
-        #expect(result.uniqueChartCount == 26)
         #expect(result.items.count == 26)
     }
 
@@ -482,7 +476,7 @@ struct WorkflowGalleryQueryTests {
         fix.createChartFiles(relImagePath: first.chartImagePath, relManifestPath: first.manifestPath)
         fix.createChartFiles(relImagePath: second.chartImagePath, relManifestPath: second.manifestPath)
         let result = WorkflowGalleryQueryService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions()).execute()
-        #expect(result.uniqueChartCount == 2)
+        #expect(result.items.count == 2)
         let ids = result.items.map(\.id)
         #expect(Set(ids).count == 2)
         #expect(ids.allSatisfy { !$0.isEmpty })
@@ -515,8 +509,7 @@ struct WorkflowGalleryQueryTests {
         let result = WorkflowGalleryQueryService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions()).execute()
 
         // Both S1 and nested sample PN107/SRO2|o|STO|110 must be discovered
-        #expect(result.uniqueChartCount == 2)
-        #expect(result.totalReferenceCount == 2)
+        #expect(result.items.count == 2)
 
         let nestedItem = result.items.first { $0.chartIdentityKey == "c_nested" }
         #expect(nestedItem != nil)
@@ -563,17 +556,15 @@ struct WorkflowGalleryQueryTests {
 
         let result = WorkflowGalleryQueryService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions()).execute()
 
-        // Total references: S1 has 2, S2 has 1, nested has 1 = 4
-        #expect(result.totalReferenceCount == 4)
         // Unique charts: c_shared, c_s1, c_nested_missing = 3
-        #expect(result.uniqueChartCount == 3)
+        #expect(result.items.count == 3)
 
         // Corrupt index must be recorded without failing the query
         #expect(result.unreadableSampleIndices == ["SCorrupt"])
 
         // Missing PNG must be flagged
-        #expect(result.missingImageCount == 1)
-        #expect(result.missingManifestCount == 0)
+        #expect(result.items.filter { $0.imageStatus == .missingFile }.count == 1)
+        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         let missingItem = result.items.first { $0.chartIdentityKey == "c_nested_missing" }
         #expect(missingItem?.imageStatus == .missingFile)
         #expect(missingItem?.manifestStatus == .available)
@@ -608,23 +599,21 @@ struct WorkflowGalleryQueryTests {
         let result = service.execute()
 
         // P0 closeout verified targets (real Library read-only reconciliation):
-        // 212 total references across all 51 sample directories
-        #expect(result.totalReferenceCount == 212)
         // 204 unique charts (201 shallow + 3 nested)
-        #expect(result.uniqueChartCount == 204)
+        #expect(result.items.count == 204)
         // 16 missing PNG records (14 shallow + 2 in PN109, PN110)
-        #expect(result.missingImageCount == 16)
+        #expect(result.items.filter { $0.imageStatus == .missingFile }.count == 16)
         // 0 missing manifests
-        #expect(result.missingManifestCount == 0)
+        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         // 0 corrupt sample indices
         #expect(result.unreadableSampleIndices.isEmpty)
 
         // Workflow breakdown
-        #expect(result.workflowCounts["3w"] == 191)
-        #expect(result.workflowCounts["RT"] == 1)
-        #expect(result.workflowCounts["ahe"] == 5)
-        #expect(result.workflowCounts["XY"] == 2)
-        #expect(result.workflowCounts["IV"] == 5)
+        #expect(result.items.filter { $0.canonicalWorkflowID == "3w" }.count == 191)
+        #expect(result.items.filter { $0.canonicalWorkflowID == "RT" }.count == 1)
+        #expect(result.items.filter { $0.canonicalWorkflowID == "ahe" }.count == 5)
+        #expect(result.items.filter { $0.canonicalWorkflowID == "XY" }.count == 2)
+        #expect(result.items.filter { $0.canonicalWorkflowID == "IV" }.count == 5)
     }
 
 }

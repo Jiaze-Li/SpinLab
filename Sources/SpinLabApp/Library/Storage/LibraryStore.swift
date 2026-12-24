@@ -10,11 +10,8 @@ final class LibraryStore {
     }
 
     struct BackfillSidecarsResult: Equatable {
-        var scannedSampleCount: Int
-        var scannedMeasurementFileCount: Int
         var createdSidecarCount: Int
         var updatedSidecarCount: Int
-        var skippedExistingSidecarCount: Int
         var failedSidecarCount: Int
     }
 

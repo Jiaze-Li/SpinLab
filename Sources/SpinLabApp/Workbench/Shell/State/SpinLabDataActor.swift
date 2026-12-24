@@ -4,10 +4,10 @@ import SpinLabDomain
 
 /// Runs Registry, Library preview and workflow-search reads off the main thread.
 actor SpinLabDataActor: SpinLabDataActing {
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int = 10) throws -> SampleRegistrySnapshot {
+    func loadRegistrySnapshot(from xlsxURL: URL) throws -> SampleRegistrySnapshot {
         let index: XLSXPrefixSampleRegistryIndex
         do {
-            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL, previewRowCount: previewRowCount)
+            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL)
         } catch {
             throw AppError.from(error, fallback: "Failed to parse sample registry.")
         }

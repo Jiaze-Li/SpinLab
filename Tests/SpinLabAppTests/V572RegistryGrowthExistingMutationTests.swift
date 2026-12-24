@@ -32,7 +32,7 @@ struct V572RegistryGrowthExistingMutationTests {
     /// conflict (700 vs 650).
     private func makeLNO1ConflictNote(path: String = "lno1.md", date: String = "2026-08-12", temperature: String = "700") -> ObsidianNoteRecord {
         ObsidianNoteRecord(
-            notePath: path, batchId: "LNO1", identity: .unresolvedSample,
+            notePath: path, batchId: "LNO1",
             growthClaims: [
                 .growthDate: claim(date, notePath: path, rawKey: "date"),
                 .growthTemperature: claim(temperature, notePath: path, rawKey: "temperature"),
@@ -41,8 +41,7 @@ struct V572RegistryGrowthExistingMutationTests {
                 .laserEnergy: claim("1.2", notePath: path, rawKey: "energy")
             ],
             rawFields: [claim("LNO", notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
-            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"), material: nil, orientation: nil)]
+            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"))]
         )
     }
 
@@ -50,12 +49,11 @@ struct V572RegistryGrowthExistingMutationTests {
         var batchesById: [String: ObsidianVaultIndex.BatchRecord] = [:]
         for note in notes {
             guard let batchId = note.batchId else { continue }
-            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:], notePaths: [])
+            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:])
             for (field, claim) in note.growthClaims { record.growthClaims[field, default: []].append(claim) }
-            record.notePaths.append(note.notePath)
             batchesById[batchId] = record
         }
-        return ObsidianVaultIndex(sourceRootPath: "/tmp/vault", noteCount: notes.count, batches: Array(batchesById.values), samples: [], diagnostics: [], notes: notes)
+        return ObsidianVaultIndex(batches: Array(batchesById.values), diagnostics: [], notes: notes)
     }
 
     private func buildPlan(fixtureURL: URL, notes: [ObsidianNoteRecord]) throws -> RegistryGrowthImportPlan {

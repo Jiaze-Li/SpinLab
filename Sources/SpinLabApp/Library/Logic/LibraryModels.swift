@@ -39,8 +39,6 @@ struct LibraryRefreshReview: Identifiable, Hashable {
     var removedSamples: [LibrarySample]
     var changedBatches: [LibraryBatchChange]
     var removedBatches: [LibraryBatch]
-    var autoAppliedChanges: [LibrarySampleChange]
-    var deferredNumericChanges: [LibrarySampleChange]
 
     var totalChangesCount: Int {
         newSamples.count + changedSamples.count + removedSamples.count + changedBatches.count + removedBatches.count
@@ -51,14 +49,12 @@ struct LibrarySampleChange: Identifiable, Hashable {
     var id: String { sample.id }
     var sample: LibrarySample
     var fieldChanges: [LibraryFieldChange]
-    var requiresConfirm: Bool
 }
 
 struct LibraryFieldChange: Hashable {
     var key: String
     var oldValue: String?
     var newValue: String?
-    var isNumeric: Bool
 }
 
 struct LibraryBatchChange: Identifiable, Hashable {
@@ -112,8 +108,6 @@ struct LibraryManualUpdateLogEntry: Identifiable, Hashable {
     var oldValue: String?
     var newValue: String?
     var status: LibraryManualLogStatus
-    var statusChangedAt: Date?
-    var statusChangedBy: String?
 }
 
 struct LibraryMetadataSyncLogEntry: Identifiable, Hashable {

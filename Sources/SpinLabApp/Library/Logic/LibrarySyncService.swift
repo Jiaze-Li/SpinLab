@@ -24,7 +24,6 @@ struct LibraryActionablePreviewState {
 }
 
 struct PrepareLibrarySyncReviewPlan {
-    var rootURL: URL
     var baselineIndex: LibraryIndex
     var diff: LibraryDiff
     var review: LibraryRefreshReview
@@ -39,7 +38,6 @@ enum PrepareLibrarySyncReviewResult {
 struct RefreshLibraryIncrementalPlan {
     var rootURL: URL
     var preview: LibraryPreview
-    var diff: LibraryDiff
     var message: String
 }
 
@@ -108,9 +106,7 @@ final class LibrarySyncService {
             changedSamples: diff.changedSamples.sorted { $0.sample.displayName < $1.sample.displayName },
             removedSamples: diff.removedSamples.sorted { $0.displayName < $1.displayName },
             changedBatches: diff.changedBatches.sorted { LibrarySort.compareBatch($0.batch.id, $1.batch.id) },
-            removedBatches: diff.removedBatches.sorted { LibrarySort.compareBatch($0.id, $1.id) },
-            autoAppliedChanges: diff.changedSamples.sorted { $0.sample.displayName < $1.sample.displayName },
-            deferredNumericChanges: []
+            removedBatches: diff.removedBatches.sorted { LibrarySort.compareBatch($0.id, $1.id) }
         )
     }
 
@@ -168,7 +164,6 @@ final class LibrarySyncService {
 
         return .success(
             PrepareLibrarySyncReviewPlan(
-                rootURL: rootURL,
                 baselineIndex: baselineIndex,
                 diff: diff,
                 review: review,
@@ -202,7 +197,6 @@ final class LibrarySyncService {
             RefreshLibraryIncrementalPlan(
                 rootURL: rootURL,
                 preview: preview,
-                diff: diff,
                 message: message
             )
         )

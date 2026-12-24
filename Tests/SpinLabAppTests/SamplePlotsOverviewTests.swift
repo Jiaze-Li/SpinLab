@@ -663,9 +663,8 @@ struct SamplePlotsOverviewTests {
 
         // 2. Scan all samples in the real library and verify historical edge cases
         let galleryResult = WorkflowGalleryQueryService(libraryRootURL: libraryURL, workflowDefinitions: defs).execute()
-        #expect(galleryResult.totalReferenceCount == 212)
-        #expect(galleryResult.uniqueChartCount == 204)
-        #expect(galleryResult.missingImageCount == 16)
+        #expect(galleryResult.items.count == 204)
+        #expect(galleryResult.items.filter { $0.imageStatus == .missingFile }.count == 16)
 
         // 3. Verify that the 7 historical unlinked charts are all discovered via SamplePlotsOverviewService
         var totalSurfacedPlotsAcrossSamples = 0

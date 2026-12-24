@@ -56,11 +56,6 @@ enum LibraryLayoutResolution: Equatable, Sendable {
         if case .invalid = self { return true }
         return false
     }
-
-    var error: LibraryLayoutError? {
-        if case let .invalid(err) = self { return err }
-        return nil
-    }
 }
 
 enum LibraryLayoutRouter {

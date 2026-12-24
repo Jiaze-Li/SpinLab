@@ -149,29 +149,6 @@ struct WorkflowGalleryItem: Identifiable, Hashable, Sendable {
 
 /// Aggregated result of a Workflow Gallery scan.
 struct WorkflowGalleryQueryResult: Sendable {
-    var items: [WorkflowGalleryItem]
-    var totalReferenceCount: Int
-    var uniqueChartCount: Int
-    var missingImageCount: Int
-    var missingManifestCount: Int
-    var unreadableSampleIndices: [String]
-    var workflowCounts: [String: Int] // canonicalWorkflowID -> count
-
-    init(
-        items: [WorkflowGalleryItem] = [],
-        totalReferenceCount: Int = 0,
-        uniqueChartCount: Int = 0,
-        missingImageCount: Int = 0,
-        missingManifestCount: Int = 0,
-        unreadableSampleIndices: [String] = [],
-        workflowCounts: [String: Int] = [:]
-    ) {
-        self.items = items
-        self.totalReferenceCount = totalReferenceCount
-        self.uniqueChartCount = uniqueChartCount
-        self.missingImageCount = missingImageCount
-        self.missingManifestCount = missingManifestCount
-        self.unreadableSampleIndices = unreadableSampleIndices
-        self.workflowCounts = workflowCounts
-    }
+    var items: [WorkflowGalleryItem] = []
+    var unreadableSampleIndices: [String] = []
 }

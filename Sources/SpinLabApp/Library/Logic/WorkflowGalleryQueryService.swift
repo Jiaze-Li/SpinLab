@@ -30,7 +30,6 @@ struct WorkflowGalleryQueryService: Sendable {
         let sampleKeys = Self.findSampleKeys(at: samplesURL, resolver: resolver, using: fm)
             .filter { !trashedKeys.contains($0) }
 
-        var totalRefs = 0
         var unreadableSampleKeys: [String] = []
 
         // Temporary storage for aggregating items: chartIdentityKey -> mutable entry
@@ -66,7 +65,6 @@ struct WorkflowGalleryQueryService: Sendable {
                 continue
             case .ok(let index):
                 for ref in index.references {
-                    totalRefs += 1
                     let key = ref.chartIdentityKey.isEmpty ? "path:\(ref.chartImagePath)" : "chart:\(ref.chartIdentityKey)"
                     let canonicalWf = WorkflowClassifier.canonicalID(for: ref.workflowID, definitions: workflowDefinitions)
 
@@ -95,14 +93,8 @@ struct WorkflowGalleryQueryService: Sendable {
 
         // 2. Classify assets and build final items
         var allItems: [WorkflowGalleryItem] = []
-        var missingImages = 0
-        var missingManifests = 0
-        var workflowCounts: [String: Int] = [:]
 
         for (_, entry) in aggregated {
-            // Workflow count tracks canonical ID across the whole library
-            workflowCounts[entry.canonicalWorkflowID, default: 0] += 1
-
             // Check asset files on disk
             let imageStatus: WorkflowGalleryAssetStatus
             if let imageURL = try? resolver.absoluteURL(for: entry.chartImagePath) {
@@ -110,18 +102,12 @@ struct WorkflowGalleryQueryService: Sendable {
             } else {
                 imageStatus = .missingFile
             }
-            if imageStatus == .missingFile {
-                missingImages += 1
-            }
 
             let manifestStatus: WorkflowGalleryAssetStatus
             if let manifestURL = try? resolver.absoluteURL(for: entry.manifestPath) {
                 manifestStatus = fm.fileExists(atPath: manifestURL.path) ? .available : .missingFile
             } else {
                 manifestStatus = .missingFile
-            }
-            if manifestStatus == .missingFile {
-                missingManifests += 1
             }
 
             let sortedSamples = entry.sampleKeys.sorted()
@@ -165,12 +151,7 @@ struct WorkflowGalleryQueryService: Sendable {
 
         return WorkflowGalleryQueryResult(
             items: sortedItems,
-            totalReferenceCount: totalRefs,
-            uniqueChartCount: aggregated.count,
-            missingImageCount: missingImages,
-            missingManifestCount: missingManifests,
-            unreadableSampleIndices: unreadableSampleKeys.sorted(),
-            workflowCounts: workflowCounts
+            unreadableSampleIndices: unreadableSampleKeys.sorted()
         )
     }
 

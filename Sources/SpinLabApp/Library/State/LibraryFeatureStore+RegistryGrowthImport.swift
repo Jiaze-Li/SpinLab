@@ -74,7 +74,7 @@ import Foundation
             let outcome = await Task.detached(priority: .userInitiated) { () -> Result<RegistryGrowthImportPlan, Error> in
                 do {
                     let ruleProvider = SpinLabRuleProvider.shared
-                    let obsidian = ObsidianVaultParser.parseVault(at: vaultURL, ruleProvider: ruleProvider)
+                    let obsidian = ObsidianVaultParser.parseVault(at: vaultURL)
                     let parseSettings = LibrarySettings(
                         rootPath: nil, rootBookmarkData: nil, registryInternalPath: nil,
                         registrySourcePath: registryURL.path, backupPath: nil, backupLastSyncedAt: nil,

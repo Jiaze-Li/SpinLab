@@ -125,20 +125,4 @@ import Foundation
             onCommitLibraryMutation?(context.rootURL, context.previewIndex)
         }
     }
-
-    func createDrawersFromPreview() {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = createDrawersFromPreview(mutationService: mutationService) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
-
-    func createDrawersForSelection(batchId: String?, sampleId: String?) {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = createDrawersForSelection(mutationService: mutationService, batchId: batchId, sampleId: sampleId) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
 }

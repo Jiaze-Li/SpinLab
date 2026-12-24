@@ -27,7 +27,7 @@ struct V545RegistryGrowthRealPreviewTests {
         let vaultBefore = try snapshotVault(at: vaultPath)
 
         try withBundledRules { provider in
-            let obsidian = ObsidianVaultParser.parseVault(at: URL(fileURLWithPath: vaultPath), ruleProvider: provider)
+            let obsidian = ObsidianVaultParser.parseVault(at: URL(fileURLWithPath: vaultPath))
             let library = try LibraryRegistryParser(ruleProvider: provider).parse(
                 xlsxURL: registryURL,
                 settings: LibrarySettings(
@@ -96,7 +96,7 @@ struct V545RegistryGrowthRealPreviewTests {
 
             print("""
             === Phase 5A Registry Growth Import — Real Vault/Registry Read-Only Preview ===
-            vault note total: \(obsidian.noteCount)
+            vault note total: \(obsidian.notes.count)
             registry batches known (pre-import): \(library.batches.count)
             candidate batches (from Obsidian): \(plan.items.count)
               - appendNewRow: \(plan.appendCount)

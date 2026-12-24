@@ -21,16 +21,14 @@ struct V544ObsidianRealVaultValidationTests {
     func realVaultReport() throws {
         let vaultPath = Self.vaultPath
 
-        try withBundledRules { provider in
+        try withBundledRules { _ in
             let before = try snapshotVault(at: vaultPath)
-            let index = ObsidianVaultParser.parseVault(at: URL(fileURLWithPath: vaultPath), ruleProvider: provider)
+            let index = ObsidianVaultParser.parseVault(at: URL(fileURLWithPath: vaultPath))
             let after = try snapshotVault(at: vaultPath)
             #expect(before == after, "read-only parse must never modify the vault")
 
             var duplicateBatchGroups = 0
-            for batch in index.batches where batch.notePaths.count > 1 { duplicateBatchGroups += 1 }
-            var duplicateSampleKeyGroups = 0
-            for sample in index.samples where sample.notePaths.count > 1 { duplicateSampleKeyGroups += 1 }
+            for batch in index.batches where index.notes.filter({ $0.batchId == batch.batchId }).count > 1 { duplicateBatchGroups += 1 }
 
             var conflictCount = 0
             for batch in index.batches {
@@ -42,23 +40,18 @@ struct V544ObsidianRealVaultValidationTests {
 
             print("""
             === Phase 4 Obsidian Vault Read-Only Validation ===
-            note total: \(index.noteCount)
+            note total: \(index.notes.count)
             resolved batches: \(index.batches.count)
-            resolved samples: \(index.samples.count)
             unresolved/ambiguous diagnostics: \(index.diagnostics.count)
-              - unresolvedSampleIdentity: \(index.diagnostics.filter { $0.kind == .unresolvedSampleIdentity }.count)
               - unresolvedBatchIdentity: \(index.diagnostics.filter { $0.kind == .unresolvedBatchIdentity }.count)
-              - ambiguousSampleIdentity: \(index.diagnostics.filter { $0.kind == .ambiguousSampleIdentity }.count)
               - ambiguousBatchIdentity: \(index.diagnostics.filter { $0.kind == .ambiguousBatchIdentity }.count)
               - missingGrowthDate: \(index.diagnostics.filter { $0.kind == .missingGrowthDate }.count)
             duplicate batch note-groups (>1 note per batch): \(duplicateBatchGroups)
-            duplicate sampleKey note-groups (>1 note per sample): \(duplicateSampleKeyGroups)
             in-vault growth-field conflicts across notes of the same batch: \(conflictCount)
-            example canonical sampleKeys: \(index.samples.prefix(5).map(\.sampleKey))
             === End Report ===
             """)
 
-            #expect(index.noteCount > 0)
+            #expect(!index.notes.isEmpty)
         }
     }
 

@@ -128,7 +128,6 @@ final class LibraryDiffEngine {
             }
             let changes = fieldChanges(old: existing, new: sample)
             if !changes.isEmpty {
-                let requiresConfirm = changes.contains(where: { $0.isNumeric })
                 var sampleToUpdate = sample
                 if sampleToUpdate.sampleUID == nil || sampleToUpdate.sampleUID?.isEmpty == true {
                     sampleToUpdate.sampleUID = existing.sampleUID
@@ -139,7 +138,7 @@ final class LibraryDiffEngine {
                 if sampleToUpdate.origin == nil || sampleToUpdate.origin?.isEmpty == true {
                     sampleToUpdate.origin = existing.origin
                 }
-                changed.append(LibrarySampleChange(sample: sampleToUpdate, fieldChanges: changes, requiresConfirm: requiresConfirm))
+                changed.append(LibrarySampleChange(sample: sampleToUpdate, fieldChanges: changes))
             }
         }
         for sample in current.samples where updatedSamples[sample.id] == nil {
@@ -219,8 +218,7 @@ final class LibraryDiffEngine {
                 LibraryFieldChange(
                     key: "Batch.displayName",
                     oldValue: oldDisplayName,
-                    newValue: newDisplayName,
-                    isNumeric: false
+                    newValue: newDisplayName
                 )
             )
         }
@@ -231,8 +229,7 @@ final class LibraryDiffEngine {
                 LibraryFieldChange(
                     key: "Batch.sheetName",
                     oldValue: oldSheetName,
-                    newValue: newSheetName,
-                    isNumeric: false
+                    newValue: newSheetName
                 )
             )
         }
@@ -248,8 +245,7 @@ final class LibraryDiffEngine {
                 LibraryFieldChange(
                     key: "Batch.sampleKeys",
                     oldValue: oldNonNativeKeys.joined(separator: ","),
-                    newValue: newSampleKeys.joined(separator: ","),
-                    isNumeric: false
+                    newValue: newSampleKeys.joined(separator: ",")
                 )
             )
         }
@@ -273,8 +269,7 @@ final class LibraryDiffEngine {
                 LibraryFieldChange(
                     key: key,
                     oldValue: oldValue,
-                    newValue: newValue,
-                    isNumeric: isNumeric
+                    newValue: newValue
                 )
             )
         }

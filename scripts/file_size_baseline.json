@@ -6,11 +6,11 @@
   "types": {
     "AHEWorkspaceStore": 1028,
     "LibraryAssetService": 4506,
-    "LibraryFeatureStore": 2430,
-    "LibraryStore": 1917,
+    "LibraryFeatureStore": 2344,
+    "LibraryStore": 1908,
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1015,
-    "SpinLabAppState": 3097,
+    "SpinLabAppState": 3079,
     "ThreeOmegaWorkspaceStore": 2626
   }
 }

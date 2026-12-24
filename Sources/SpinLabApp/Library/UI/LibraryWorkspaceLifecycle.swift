@@ -220,8 +220,6 @@ struct LibraryWorkspaceHost: ViewModifier {
     @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
 
-    private var lib: LibraryFeatureStore { appState.library }
-
     func body(content: Content) -> some View {
         content
             .modifier(LibraryWorkspaceObservers(state: state))
