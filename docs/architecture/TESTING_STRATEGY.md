@@ -239,6 +239,8 @@ run worthless, so everything that can still ask for a change comes before it.
 - **Builds.** `swift build` neither compiles nor runs tests, so use it for app-only edits; when tests
   follow at once, build and run them directly ([measurements](https://github.com/Jiaze-Li/SpinLab/blob/ca2c7dbe/docs/architecture/test-run-cost-2026-12-04/CI_PERFORMANCE_FOLLOWUP.md)).
   Never run a stale test binary after a failed build or a change to its inputs.
+- **Signature of the installed app.** `./scripts/check_required_actions.sh` stops an app branch in step 2 when something
+  wrote into the installed app and broke its signature, because the fix may belong in the change under review.
 - **GUI acceptance**, when [required](../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification),
   uses the isolated test bundle built from the commit of step 4. Check that its environment is available
   at the start.

@@ -57,6 +57,7 @@ Folders and their layers are declared in `scripts/architecture_rules.json` and e
 | **Only the checked snapshot is sent.** An update saved while a publish is being prepared appears nowhere in what leaves the Mac, not even its title | `ResearchTopicSyncTests`, `scripts/tests/test_publish_research_topics.py` |
 | **Only a person authorizes and releases.** A command can leave a request, never confirm it (isolated launches excepted); a request that changed under review, or belongs to another Library, confirms nothing | `ResearchTopicSyncTests`, `ResearchTopicPublishTests` |
 | **Before a release, the person sees everything that becomes public**, and a topic that cannot be read cannot be released | `ResearchTopicSyncTests` |
+| **A script never writes into the app bundle**, which would break the app's signature and make macOS forget its permissions. Every script starts through `BundledScript` | `V552WebLibraryPublishServiceTests`, `scripts/tests/test_bundled_scripts_leave_bundle_unchanged.py` |
 | **After a revocation, the Mac and the site do not contradict each other.** Nothing more is sent, nothing online is deleted, and the page shows no earlier check as valid now | `ResearchTopicSyncTests` |
 | **A state is never better than what was checked.** An older run cannot mark a newer update as synced, and a check counts only for the target it was made on | `ResearchTopicSyncTests` |
 | **Published updates never change**, and no push is forced | `scripts/tests/test_publish_research_topics.py` |
