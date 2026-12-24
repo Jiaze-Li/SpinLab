@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T15:32:07.608Z",
+  "task": {
+    "id": "cloud-test/580-registry",
+    "branch": "cloud-test/580-registry",
+    "title": "cloud-test/580-registry",
+    "task": "Development branch: cloud-test/580-registry",
+    "started": "2026-12-24T15:28:00Z",
+    "status": "In progress",
+    "current": "cloud build",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T15:28:48Z",
+        "text": "wip"
+      },
+      {
+        "at": "2026-12-24T15:29:14Z",
+        "text": "wip2"
+      },
+      {
+        "at": "2026-12-24T15:30:27Z",
+        "text": "wip3"
+      },
+      {
+        "at": "2026-12-24T15:31:49Z",
+        "text": "wip4"
+      },
+      {
+        "at": "2026-12-24T15:31:50Z",
+        "text": "wip5"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "95f0513f8018752cf85591918061c5c5d0856b79",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:28:00Z",
+        "message": "wip"
+      },
+      {
+        "sha": "5a85ceb8c0412628868b502a01db86cf30bfb004",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:28:48Z",
+        "message": "wip2"
+      },
+      {
+        "sha": "3b14137d9cd0b553f9492dec83525aadfc86e1d4",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:29:14Z",
+        "message": "wip3"
+      },
+      {
+        "sha": "78a9c0fbd26825f4e67b480dcbdaf85308073406",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:30:27Z",
+        "message": "wip4"
+      },
+      {
+        "sha": "e55947a55b5ca905ad72931fff24b87c2aa2f4d4",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:31:49Z",
+        "message": "wip5"
+      },
+      {
+        "sha": "4d24156a15a699d154a98f676499ed7dd4a87bde",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:31:50Z",
+        "message": "cloud build"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
