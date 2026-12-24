@@ -69,4 +69,6 @@ jobs:
           SPINLAB_PYTHON_TEST_WORKERS: '4'
         run: |
           google-chrome --version
+          # The page scripts look for Chrome where macOS has it unless this names it.
+          export SPINLAB_CHROME="$(command -v google-chrome)"
           python3 -u scripts/run_python_tests.py --linux
