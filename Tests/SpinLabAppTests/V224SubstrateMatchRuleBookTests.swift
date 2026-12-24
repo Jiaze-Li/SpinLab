@@ -27,6 +27,8 @@ struct V224SubstrateMatchRuleBookTests {
         #expect(warning(["HF STO(111)", "baked STO(111)"], ["STO"])?.contains("Several Library samples of PN40") == true)
         #expect(warning(["baked STO(111)"], ["HF", "STO"])?.contains("No Library sample of PN40") == true)
         #expect(warning(["HF STO(111)", "baked STO(111)"], []) == nil, "the file name states no substrate")
+        #expect(warning(["HF STO(111)", "baked STO(111)"], ["QQ9"])?.contains("Several Library samples of PN40") == true, "words the rules do not know")
+        #expect(warning(["HF STO(111)"], ["QQ9"]) == nil)
     }
 
     private func makeRules() -> SubstrateMatchRuleBook {

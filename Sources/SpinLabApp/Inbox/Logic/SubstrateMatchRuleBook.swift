@@ -100,7 +100,7 @@ struct SubstrateMatchRuleBook {
         return false
     }
 
-    /// Nil when exactly one Library substrate fits, or when the file name states no substrate the rules know.
+    /// Nil when exactly one Library substrate fits, or when the file name carries no substrate words at all.
     func warning(
         batchName: String,
         librarySubstrates: [String],
@@ -112,7 +112,6 @@ struct SubstrateMatchRuleBook {
         guard !tags.isEmpty else { return nil }
 
         let constraints = substrateConstraints(from: tags, allowsOriginToken: allowsOriginToken, compiled: compiled)
-        guard !(constraints.treatments.isEmpty && constraints.materials.isEmpty && constraints.orientations.isEmpty) else { return nil }
         let fitting = librarySubstrates.filter {
             substrateCandidate(parseSubstrateCandidate($0, compiled: compiled), satisfies: constraints, compiled: compiled)
         }
@@ -253,6 +252,6 @@ struct SubstrateMatchRuleBook {
         if !constraints.orientations.isEmpty {
             parts.append("orientation=\(constraints.orientations.sorted().joined(separator: "/"))")
         }
-        return parts.joined(separator: ", ")
+        return parts.isEmpty ? "none that the rules know" : parts.joined(separator: ", ")
     }
 }
