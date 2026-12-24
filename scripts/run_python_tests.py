@@ -103,7 +103,7 @@ def failure_context(code: int, secs: float, output: str) -> dict:
     places = re.findall(r"^(?:.*?/)?(test_\w+\.py:\d+):", output, re.M)
     return {"exit": code, "seconds": round(secs, 2), "load": format_loadavg(),
             "tests": tests[:20], "locations": places[:20],
-            "timeout": bool(re.search(r"TimeoutExpired|TimeoutError|timed out", output, re.I)),
+            "timeout": bool(re.search(r"TimeoutExpired|TimeoutError|timed out|not answered in time|NOT VERIFIED: Chrome", output, re.I)),
             "chrome_exit": "Chrome exited" in output}
 
 

@@ -123,6 +123,10 @@ python3 "$publish_root/scripts/check_web_library_page.py" \
 if [[ $page_check_status -eq 3 ]]; then
     # No headless browser on this machine: reported as NOT RUN (never as a pass), publishing continues.
     log "Page check NOT RUN: no headless browser found."
+elif [[ $page_check_status -eq 4 ]]; then
+    # Chrome ran out of time: not a broken page, but not a checked one either, so nothing goes out.
+    log "Page check not completed; nothing was committed or pushed."
+    exit "$page_check_status"
 elif [[ $page_check_status -ne 0 ]]; then
     log "Page check failed; nothing was committed or pushed."
     exit "$page_check_status"

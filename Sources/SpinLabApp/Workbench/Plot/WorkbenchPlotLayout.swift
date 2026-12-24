@@ -109,17 +109,6 @@ struct WorkbenchPlotLayout: Sendable {
                                  + style.symbolLabelGap,
                     y: cgRowY)
         }
-
-        // MARK: Canvas hit-test helper
-
-        var hitRect: CGRect {
-            let w = style.symbolWidth
-                  + style.symbolLabelGap
-                  + measuredLabelWidth
-            let h = style.rowHeight
-            // Block always extends rightward from cgOriginX ([line][gap][text]).
-            return CGRect(x: cgOriginX, y: cgRowY - h / 2, width: w, height: h)
-        }
     }
 
     struct PointHitTarget: Sendable {
@@ -137,7 +126,6 @@ struct WorkbenchPlotLayout: Sendable {
 
         let placement: Placement
         let pointDotHitRect: CGRect
-        let pointLabelHitRect: CGRect
         let drawAnchor: CGPoint
     }
 
@@ -150,7 +138,6 @@ struct WorkbenchPlotLayout: Sendable {
     let rendererSize:   CGSize
 
     let titleCenter:    CGPoint
-    let titleHitRect:   CGRect
     /// Whether the chart title should be drawn and hit-testable. When false, no top
     /// padding is reserved for it either — see `PlotAxisLayoutPlan.noTitleTopPadding`.
     let showTitle:      Bool
@@ -197,7 +184,6 @@ struct WorkbenchPlotLayout: Sendable {
     }
 
     let pointDotHitTargets:   [PointHitTarget]
-    let pointLabelHitTargets: [PointHitTarget]
 
     /// The rendered X-axis label text (after display-label override).
     let xAxisLabel:  String
@@ -255,7 +241,6 @@ struct WorkbenchPlotLayout: Sendable {
         }
         let plotRect = plan.plotRect
         let titleCenter = plan.titleCenter
-        let titleHitRect = plan.titleHitRect
         let xLabelCenter = plan.xLabelCenter
         let xLabelHitRect = plan.xLabelHitRect
         let yLabelCenter = plan.yLabelCenter
@@ -276,7 +261,7 @@ struct WorkbenchPlotLayout: Sendable {
 
         // Axis range — canonical resolved bounds, single source of truth shared with
         // PlotAxisLayoutPlan (tick pixel mapping) and WorkbenchChartRenderer (data-point
-        // pixel mapping). Computed unconditionally so hitTestSeries can use it.
+        // pixel mapping).
         let allXForHit = payload.series.flatMap(\.x)
         let axisXMin = bounds.xMin
         let axisXMax = bounds.xMax
@@ -285,9 +270,8 @@ struct WorkbenchPlotLayout: Sendable {
         let axisXSpan = axisXMax - axisXMin
         let axisYSpan = axisYMax - axisYMin
 
-        // Point dot + label hit targets (for series that carry point labels)
+        // Point dot hit targets (for series that carry point labels)
         var pointDotHitTargets:   [WorkbenchPlotLayout.PointHitTarget] = []
-        var pointLabelHitTargets: [WorkbenchPlotLayout.PointHitTarget] = []
         if !allXForHit.isEmpty, payload.series.contains(where: { !$0.pointLabels.isEmpty }) {
             let xSpanH = axisXSpan, ySpanH = axisYSpan
             let xMinH = axisXMin,   yMinH = axisYMin
@@ -304,11 +288,6 @@ struct WorkbenchPlotLayout: Sendable {
                         pointIndex: k,
                         hitRect: geometry.pointDotHitRect
                     ))
-                    pointLabelHitTargets.append(PointHitTarget(
-                        seriesIndex: si,
-                        pointIndex: k,
-                        hitRect: geometry.pointLabelHitRect
-                    ))
                 }
             }
         }
@@ -320,7 +299,6 @@ struct WorkbenchPlotLayout: Sendable {
             plotRect:      plotRect,
             rendererSize:  CGSize(width: w, height: h),
             titleCenter:   titleCenter,
-            titleHitRect:  titleHitRect,
             showTitle:     showTitle,
             xLabelCenter:  xLabelCenter,
             xLabelHitRect: xLabelHitRect,
@@ -333,7 +311,6 @@ struct WorkbenchPlotLayout: Sendable {
             legendStyle:   legendStyle,
             legendRows:    legendRows,
             pointDotHitTargets: pointDotHitTargets,
-            pointLabelHitTargets: pointLabelHitTargets,
             xAxisLabel:    xAxisLabel,
             yAxisLabel:    yAxisLabel,
             axisXMin:      axisXMin,
@@ -481,12 +458,6 @@ struct WorkbenchPlotLayout: Sendable {
             return PointLabelGeometry(
                 placement: .left,
                 pointDotHitRect: pointDotHitRect,
-                pointLabelHitRect: CGRect(
-                    x: center.x - dotDrawRadius - gap - labelWidth,
-                    y: center.y - labelHeight / 2,
-                    width: labelWidth,
-                    height: labelHeight
-                ),
                 drawAnchor: CGPoint(x: center.x - dotDrawRadius - gap, y: center.y)
             )
         }
@@ -495,12 +466,6 @@ struct WorkbenchPlotLayout: Sendable {
             return PointLabelGeometry(
                 placement: .below,
                 pointDotHitRect: pointDotHitRect,
-                pointLabelHitRect: CGRect(
-                    x: center.x - labelWidth / 2,
-                    y: center.y - dotDrawRadius - gap - labelHeight,
-                    width: labelWidth,
-                    height: labelHeight
-                ),
                 drawAnchor: CGPoint(x: center.x, y: center.y - dotDrawRadius - gap - labelHeight)
             )
         }
@@ -508,32 +473,10 @@ struct WorkbenchPlotLayout: Sendable {
         return PointLabelGeometry(
             placement: .right,
             pointDotHitRect: pointDotHitRect,
-            pointLabelHitRect: CGRect(
-                x: center.x + dotDrawRadius + gap,
-                y: center.y - labelHeight / 2,
-                width: labelWidth,
-                height: labelHeight
-            ),
             drawAnchor: CGPoint(x: center.x + dotDrawRadius + gap, y: center.y)
         )
     }
 
-    // MARK: - Coordinate conversion
-
-    /// Converts a CG-space rect to SwiftUI screen coordinates inside the fitted image area.
-    /// CG origin is bottom-left; PNG/screen origin is top-left — Y is flipped.
-    static func cgToScreen(
-        _ cgRect: CGRect,
-        fittedIn fitted: CGRect,
-        rendererWidth:  CGFloat,
-        rendererHeight: CGFloat
-    ) -> CGRect {
-        let context = CoordinateContext(
-            rendererSize: CGSize(width: rendererWidth, height: rendererHeight),
-            displayRect: fitted
-        )
-        return context.rendererToScreen(cgRect)
-    }
 }
 
 // MARK: - Axis hit-test
@@ -546,95 +489,5 @@ extension WorkbenchPlotLayout {
             xAxisHitRect: xTickHitRect.union(xLabelHitRect),
             yAxisHitRect: yTickHitRect.union(yLabelHitRect)
         )
-    }
-}
-
-// MARK: - Series hit-test
-
-extension WorkbenchPlotLayout {
-
-    /// Finds the series closest to `location` within `radius` screen points.
-    /// Uses axis extents derived from the payload data (matches renderer behavior for charts
-    /// without fixedXMin/fixedXMax, i.e. all 3ω stacked charts).
-    /// Returns the sampleID of the nearest hit series and its mid-polyline screen y.
-    /// radius: nil = always return nearest series in the plot area (no distance limit).
-    func hitTestSeries(
-        location: CGPoint,
-        fittedRect: CGRect,
-        payload: WorkbenchPlotPayload,
-        radius: CGFloat? = nil
-    ) -> (sampleID: String, screenY: CGFloat)? {
-        let series = payload.series
-        guard !series.isEmpty else { return nil }
-        guard !series.flatMap(\.x).isEmpty else { return nil }
-        let context = CoordinateContext(rendererSize: rendererSize, displayRect: fittedRect)
-
-        let xMin = axisXMin, xMax = axisXMax
-        let yMin = axisYMin, yMax = axisYMax
-        let xSpan = xMax - xMin
-        let ySpan = yMax - yMin
-        guard xSpan > 0, ySpan > 0 else { return nil }
-
-        func dataToScreen(_ x: Double, _ y: Double) -> CGPoint {
-            let cgX = plotRect.minX + CGFloat((x - xMin) / xSpan) * plotRect.width
-            let cgY = plotRect.minY + CGFloat((y - yMin) / ySpan) * plotRect.height
-            return context.rendererToScreen(CGPoint(x: cgX, y: cgY))
-        }
-
-        func screenDistance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
-            hypot(a.x - b.x, a.y - b.y)
-        }
-
-        func screenDistanceToSegment(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
-            let dx = b.x - a.x
-            let dy = b.y - a.y
-            let lenSq = dx * dx + dy * dy
-            if lenSq == 0 { return screenDistance(p, a) }
-            let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
-            return screenDistance(p, CGPoint(x: a.x + t * dx, y: a.y + t * dy))
-        }
-
-        var best: (sampleID: String, screenY: CGFloat, dist: CGFloat)?
-        for s in series {
-            guard let sid = s.sampleID else { continue }
-            guard s.x.count == s.y.count, !s.x.isEmpty else { continue }
-
-            // Walk original indices, skipping non-finite samples without compacting.
-            // A non-finite point breaks the segment chain the same way it breaks the
-            // drawn polyline: the finite point before it is never joined to the finite
-            // point after it.
-            var finitePoints: [CGPoint] = []
-            var previousPoint: CGPoint? = nil
-            var minDist: CGFloat = .infinity
-            for k in 0..<s.x.count {
-                let x = s.x[k], y = s.y[k]
-                guard x.isFinite, y.isFinite else {
-                    previousPoint = nil
-                    continue
-                }
-                let point = dataToScreen(x, y)
-                finitePoints.append(point)
-                if let prev = previousPoint {
-                    let d = screenDistanceToSegment(location, prev, point)
-                    if d < minDist { minDist = d }
-                } else {
-                    let d = screenDistance(location, point)
-                    if d < minDist { minDist = d }
-                }
-                previousPoint = point
-            }
-            guard !finitePoints.isEmpty else { continue }
-
-            if let r = radius, minDist > r { continue }
-
-            let midScreenY = finitePoints[finitePoints.count / 2].y
-            if best == nil || minDist < best!.dist ||
-               (abs(minDist - best!.dist) < 0.5 && abs(location.y - midScreenY) < abs(location.y - best!.screenY)) {
-                best = (sid, midScreenY, minDist)
-            }
-        }
-
-        let result = best.map { ($0.sampleID, $0.screenY) }
-        return result
     }
 }

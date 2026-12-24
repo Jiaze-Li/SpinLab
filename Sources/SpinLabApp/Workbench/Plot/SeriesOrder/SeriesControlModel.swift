@@ -19,12 +19,6 @@ struct SeriesControlItem: Identifiable, Hashable, Sendable {
 
     var id: String { identityKey }
 
-    /// Backward-compatible alias for older tests and call sites.
-    var label: String {
-        get { displayLabel }
-        set { displayLabel = newValue }
-    }
-
     init(
         identityKey: String,
         displayLabel: String,
@@ -47,33 +41,6 @@ struct SeriesControlItem: Identifiable, Hashable, Sendable {
         self.canReorder = canReorder
         self.canMoveUp = canMoveUp
         self.canMoveDown = canMoveDown
-    }
-
-    init(
-        identityKey: String,
-        sampleID: String? = nil,
-        sourceRef: String? = nil,
-        label: String,
-        originalIndex: Int,
-        displayLabel: String? = nil,
-        isVisible: Bool = true,
-        canRename: Bool = true,
-        canReorder: Bool = true,
-        canMoveUp: Bool = false,
-        canMoveDown: Bool = false
-    ) {
-        self.init(
-            identityKey: identityKey,
-            displayLabel: displayLabel ?? label,
-            sourceRef: sourceRef,
-            sampleID: sampleID,
-            originalIndex: originalIndex,
-            isVisible: isVisible,
-            canRename: canRename,
-            canReorder: canReorder,
-            canMoveUp: canMoveUp,
-            canMoveDown: canMoveDown
-        )
     }
 }
 
@@ -103,10 +70,6 @@ struct SeriesControlModel: Hashable, Sendable {
             ].joined(separator: ":")
         }
         .joined(separator: "|")
-    }
-
-    var displayLabels: [String] {
-        items.map(\.displayLabel)
     }
 
     static func fromPayload(

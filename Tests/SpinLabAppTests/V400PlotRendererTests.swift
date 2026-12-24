@@ -7,30 +7,25 @@ import XCTest
 final class V400WorkbenchPlotRendererTests: XCTestCase {
 
     func testFormatTick_compactScientificCases() {
-        let renderer = WorkbenchChartRenderer()
-
-        XCTAssertEqual(renderer.formatTick(2.0e-4, step: 1.0e-4), "2e-4")
-        XCTAssertEqual(renderer.formatTick(2.5e-4, step: 1.0e-4), "2.5e-4")
-        XCTAssertEqual(renderer.formatTick(2.25e-4, step: 1.0e-4), "2.25e-4")
-        XCTAssertEqual(renderer.formatTick(-1.0e-5, step: 1.0e-6), "-1e-5")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(2.0e-4, step: 1.0e-4), "2e-4")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(2.5e-4, step: 1.0e-4), "2.5e-4")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(2.25e-4, step: 1.0e-4), "2.25e-4")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(-1.0e-5, step: 1.0e-6), "-1e-5")
     }
 
     func testFormatTick_noKSuffixOnLargeValues() {
-        let renderer = WorkbenchChartRenderer()
-
-        XCTAssertEqual(renderer.formatTick(2000, step: 1000), "2000")
-        XCTAssertEqual(renderer.formatTick(90000, step: 10000), "9e4")
-        XCTAssertEqual(renderer.formatTick(160_000_000, step: 20_000_000), "1.6e8")
-        XCTAssertFalse(renderer.formatTick(1000, step: 500).hasSuffix("k"))
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(2000, step: 1000), "2000")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(90000, step: 10000), "9e4")
+        XCTAssertEqual(PlotAxisSpacingCalculator.formatTick(160_000_000, step: 20_000_000), "1.6e8")
+        XCTAssertFalse(PlotAxisSpacingCalculator.formatTick(1000, step: 500).hasSuffix("k"))
     }
 
     func testDenseSmallRangeXAxisReducesTickCount() {
-        let renderer = WorkbenchChartRenderer()
         var style = WorkbenchChartStyle()
         style.tickTargetX = 6
         style.tickLabelFontSize = 19
 
-        let result = renderer.resolvedXTicks(
+        let result = PlotAxisSpacingCalculator.resolvedXTicks(
             min: 2.0e-4,
             max: 2.6e-4,
             plotRect: CGRect(x: 0, y: 0, width: 40, height: 100),

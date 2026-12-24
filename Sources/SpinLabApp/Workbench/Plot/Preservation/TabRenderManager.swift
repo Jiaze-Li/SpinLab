@@ -284,18 +284,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         }
     }
 
-    /// Clears per-tab text overrides for a single tab while preserving legendPoint and seriesOrder.
-    func clearStatesForTab(_ tab: Tab) {
-        let lp = tabStates[tab]?.legendPoint
-        let so = tabStates[tab]?.seriesOrder
-        let hs = tabStates[tab]?.hiddenSeriesKeys ?? []
-        if lp != nil || so != nil || !hs.isEmpty {
-            tabStates[tab] = TabRenderState(legendPoint: lp, hiddenSeriesKeys: hs, seriesOrder: so)
-        } else {
-            tabStates[tab] = nil
-        }
-    }
-
     // MARK: - Pipeline bridge
 
     /// Builds a WorkbenchRenderPipeline.Input by combining per-tab state
@@ -437,10 +425,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         }
     }
 
-    func resetSeriesOrder() {
-        tabStates[activeTab]?.seriesOrder = nil
-    }
-
     func updateSeriesVisibility(identityKey: String, isVisible: Bool) {
         var state = tabStates[activeTab] ?? TabRenderState()
         var hidden = state.hiddenSeriesKeys
@@ -451,14 +435,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         }
         state.hiddenSeriesKeys = hidden
         tabStates[activeTab] = state
-    }
-
-    func updateAxisRangeOverride(_ override: AxisRangeOverride?) {
-        if let override, !override.isEmpty {
-            tabStates[activeTab, default: TabRenderState()].axisRangeOverride = override
-        } else {
-            tabStates[activeTab, default: TabRenderState()].axisRangeOverride = nil
-        }
     }
 
     /// Merges a single bound update into the latest per-tab state.

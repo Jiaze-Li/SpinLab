@@ -18,20 +18,27 @@ enum ResearchFigureSeal {
         return AppInternalPaths.userDataDirectory(in: appSupport).appending(path: keyFileName, directoryHint: .notDirectory)
     }
 
-    /// The key, created on first use when `create` is set; nil when there is none (and none may be made).
+    /// The key, created on first use when `create` is set; nil when there is none (and none may be made). There is only ever
+    /// one: when several threads or processes make the first key at the same moment, one of them wins and all get its key.
     static func key(at url: URL, create: Bool, fileManager: FileManager = .default) throws -> SymmetricKey? {
-        if fileManager.fileExists(atPath: url.path) {
-            let data = try Data(contentsOf: url)
-            if data.count == 32 { return SymmetricKey(data: data) }
-            throw AppError.validation("The key that marks SpinLab's figures is damaged: \(url.lastPathComponent).")
-        }
+        if let stored = try storedKey(at: url, fileManager: fileManager) { return stored }
         guard create else { return nil }
         let made = SymmetricKey(size: .bits256)
         let data = made.withUnsafeBytes { Data($0) }
-        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        return made
+        if try AtomicFileWriter(fileManager: fileManager).createIfAbsent(data, at: url, permissions: 0o600) { return made }
+        guard let first = try storedKey(at: url, fileManager: fileManager) else {
+            throw AppError.validation("The key that marks SpinLab's figures cannot be read: \(url.lastPathComponent).")
+        }
+        return first
+    }
+
+    private static func storedKey(at url: URL, fileManager: FileManager) throws -> SymmetricKey? {
+        guard fileManager.fileExists(atPath: url.path) else { return nil }
+        let data = try Data(contentsOf: url)
+        guard data.count == 32 else {
+            throw AppError.validation("The key that marks SpinLab's figures is damaged: \(url.lastPathComponent).")
+        }
+        return SymmetricKey(data: data)
     }
 
     static func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }

@@ -1,7 +1,5 @@
 import Foundation
-#if canImport(Darwin)
-import Darwin
-#endif
+import SpinLabCore
 
 /// The only way the local Agent writes into the researcher's personal archive (#528).
 ///
@@ -67,7 +65,7 @@ struct InboxAgentArchiveWriter {
             removeStaging(staging)
             return .failed("The original file changed after the plan was confirmed, so nothing was added.")
         }
-        switch Self.renameWithoutReplacing(staging, to: destination) {
+        switch AtomicFileWriter.renameWithoutReplacing(staging, to: destination) {
         case .renamed:
             break
         case .nameTaken:
@@ -107,28 +105,5 @@ struct InboxAgentArchiveWriter {
     private func removeStaging(_ url: URL) {
         guard url.lastPathComponent.hasPrefix(Self.stagingPrefix) else { return }
         try? fileManager.removeItem(at: url)
-    }
-
-    enum RenameResult: Equatable {
-        case renamed
-        case nameTaken
-        case failed(String)
-    }
-
-    /// An atomic rename that refuses to replace an existing name (macOS `renamex_np` with `RENAME_EXCL`).
-    static func renameWithoutReplacing(_ from: URL, to: URL) -> RenameResult {
-        #if canImport(Darwin)
-        let status = from.withUnsafeFileSystemRepresentation { fromPath in
-            to.withUnsafeFileSystemRepresentation { toPath -> Int32 in
-                guard let fromPath, let toPath else { return -1 }
-                return renamex_np(fromPath, toPath, UInt32(RENAME_EXCL))
-            }
-        }
-        if status == 0 { return .renamed }
-        if errno == EEXIST { return .nameTaken }
-        return .failed(String(cString: strerror(errno)))
-        #else
-        return .failed("adding to the archive needs macOS")
-        #endif
     }
 }

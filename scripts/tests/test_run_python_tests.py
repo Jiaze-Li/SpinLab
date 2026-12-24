@@ -53,6 +53,16 @@ def test_a_failing_broken_empty_or_crashed_file_fails_the_run(run, bad):
     assert "failed files: test_bad.py" in out
 
 
+@pytest.mark.parametrize("line", [
+    "E   subprocess.TimeoutExpired: Command 'node' timed out after 400 seconds",
+    "Error: Runtime.evaluate was not answered in time (load average 117 on 8 cores)",
+    "NOT VERIFIED: Chrome did not finish topics.html in 2 tries of 90 s each (load average 307 on 8 cores).",
+])
+def test_every_wait_that_ran_out_is_recorded_as_a_timeout(line):
+    assert mod.failure_context(1, 1.0, line)["timeout"]
+    assert not mod.failure_context(1, 1.0, "FAIL: sample list shows no prefix group headers")["timeout"]
+
+
 def test_no_files_fails(run):
     assert run({})[0] == 1
 

@@ -45,12 +45,6 @@ extension ThreeOmegaWorkspaceStore {
         return String(parts[3])
     }
 
-    func resetSeriesOrder() {
-        setFieldSweepSeriesOrder(nil)
-        _rerenderActiveTab()
-        _refreshManifestPayloads()
-    }
-
     /// Builds a minimal WorkbenchPlotSeries array from sweeps (for toIndexedOverrides translation).
     nonisolated static func _sweepsToFakeSeries(_ sweeps: [ThreeOmegaFieldSweepResult]) -> [WorkbenchPlotSeries] {
         sweeps.enumerated().map { _, sweep in

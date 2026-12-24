@@ -27,39 +27,6 @@ struct DualAxisChartRenderer {
 
     func renderPNG(
         payload: DualAxisPlotPayload,
-        options: DualAxisPlotLayout.Options = .init(),
-        style: WorkbenchChartStyle = .init(),
-        displayState: DualAxisDisplayStateSnapshot = .default,
-        legendPoint: CGPoint? = nil
-    ) throws -> Data {
-        let validLeft = payload.leftSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        let validRight = payload.rightSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        let layout = DualAxisPlotLayout.compute(
-            payload: payload,
-            validLeftSeries: validLeft,
-            validRightSeries: validRight,
-            options: options,
-            style: style,
-            displayState: displayState,
-            legendPoint: legendPoint
-        )
-        return try renderPNG(
-            payload: payload,
-            validLeftSeries: validLeft,
-            validRightSeries: validRight,
-            layout: layout,
-            options: options,
-            style: style,
-            displayState: displayState
-        )
-    }
-
-    func renderPNG(
-        payload: DualAxisPlotPayload,
         validLeftSeries: [DualAxisPlotSeries],
         validRightSeries: [DualAxisPlotSeries],
         layout: DualAxisPlotLayout,
