@@ -21,7 +21,7 @@ def history(tmp_path, monkeypatch):
     git("config", "user.name", "Fixture")
     git("config", "user.email", "test@example.org")
     Path("Sources").mkdir()
-    Path("Sources/App.swift").write_text('let paths = ["runtime.md", "scripts/publish_research_topics.py"]')
+    Path("Sources/App.swift").write_text('let paths = ["runtime.md", "used.yml", "check_used.py", "scripts/publish_research_topics.py"]')
     git("add", "Sources")
     git("commit", "-qm", "base")
     git("update-ref", "refs/remotes/origin/main", "HEAD")
@@ -42,6 +42,9 @@ def history(tmp_path, monkeypatch):
     ("Tests/Support/Helpers.swift", True), ("scripts/run_full_tests.sh", True),
     ("scripts/tests/test_guard.py", False), ("unknown", True),
     ("scripts/gui_validation/README.md", False), ("scripts/runtime.md", True),
+    # Workflows and check scripts need the full run only when Swift code names them.
+    (".github/workflows/used.yml", True), (".github/workflows/other.yml", False),
+    ("scripts/check_used.py", True), ("scripts/check_other.py", False),
     ("Resources/README.md", True), ("Tests/README.md", True),
     ("scripts/ci_needs_build.sh", False), ("scripts/research_e2e_pages.mjs", False),
     ("scripts/publish_research_topics.py", True), ("scripts/test_machine_guard.py", True),
