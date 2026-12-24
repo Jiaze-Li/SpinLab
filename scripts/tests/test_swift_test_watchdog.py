@@ -315,7 +315,8 @@ class SwiftTestWatchdogTests(unittest.TestCase):
         code, _, meta = self.wait_for_swiftpm_lock(IDLE_HOLDER, "")
         self.assertEqual(code, wd.EXIT_IDLE_TIMEOUT)
         self.assertIn("swiftpm_lock_holder_idle (PID ", meta["hang_reason"])
-        self.assertIn("time.sleep(60)", meta["hang_reason"])
+        # `ps` cuts a line at 80 characters, and the path of the Python that runs this can take most of them.
+        self.assertIn(" -c import time", meta["hang_reason"])
 
     def test_detect_phase_treats_swift_test_with_swiftc_as_build(self) -> None:
         procs_building = [
