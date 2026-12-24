@@ -467,7 +467,8 @@ final class PublishFeatureStore {
         )
     }
 
-    /// The person agreed to the removals on the page. Anything else that would disappear by now is held again.
+    /// The person agreed to the removals on the page, and only to those. If something else would disappear by now it
+    /// is held again and asks again, on purpose: they have not seen that list yet.
     func publishAnyway() {
         guard let removals = hold?.removals else { return }
         publishWebLibrary(trigger: .manual, approvedRemovals: removals.fingerprint)

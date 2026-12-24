@@ -131,7 +131,12 @@ def find_removals(published: dict[str, Any], exported: dict[str, Any]) -> dict[s
 
 
 def removals_fingerprint(removed: dict[str, dict[str, str]]) -> str:
-    """Names exactly this set of removals, so agreeing to one set never lets another through."""
+    """Names exactly this set of removals over all four kinds, by id.
+
+    The agreement a person gives is this value for the list they were shown. It is compared with the value of the
+    export about to go out, so a Sample emptied of its results or a Batch emptied of its Growth records, which are
+    entries of their own here, is held again unless it was on that list.
+    """
     ids = {kind: sorted(items) for kind, items in removed.items()}
     return hashlib.sha256(json.dumps(ids, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 

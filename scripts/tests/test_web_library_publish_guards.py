@@ -329,6 +329,27 @@ def test_changes_and_additions_are_not_removals() -> None:
     assert _removed_names(published, _snapshot(samples=other)) == {"samples": ["PN1 a"]}
 
 
+def test_an_agreement_names_all_four_kinds_so_no_other_removal_passes_with_it() -> None:
+    """Agreed: PN2 a goes. A Sample emptied of its results, a Batch emptied of its Growth records and a missing
+    Batch are each another set, alone or on top of it, although the Samples removed stay the same."""
+    published = _snapshot()
+    fingerprint = lambda exported: change_check.removals_fingerprint(change_check.find_removals(published, exported))
+    kept = published["samples"][0]
+    agreed = fingerprint(_snapshot(samples=[kept]))
+    others = [
+        _snapshot(samples=[{**kept, "results": {}}]),
+        _snapshot(samples=[kept], growth={"growths": []}),
+        _snapshot(samples=[kept], batches=published["batches"][:1]),
+        _snapshot(samples=[{**kept, "results": {}}, published["samples"][1]]),
+        _snapshot(growth={"growths": []}),
+    ]
+    fingerprints = [fingerprint(other) for other in others]
+    assert agreed not in fingerprints
+    assert len(set(fingerprints)) == len(others)
+    # Changes that remove nothing more do not ask again.
+    assert fingerprint(_snapshot(samples=[{**kept, "displayName": "renamed"}])) == agreed
+
+
 def _drop_samples(library: Path, *ids: str) -> None:
     path = library / "index" / "library_index.json"
     index = json.loads(path.read_text(encoding="utf-8"))
