@@ -73,7 +73,7 @@ struct LibraryDetailPaneFitTests {
     private static let exportKey = "SPINLAB_DETAIL_GUI_EXPORT_DIR"
 
     /// Not a check: writes the Library that `scripts/gui_validation/library_detail_fit_flow.js` runs on.
-    @Test("Export the two-Batch GUI fixture", .enabled(if: ProcessInfo.processInfo.environment[exportKey] != nil))
+    @Test("Export the two-Batch GUI fixture", .enabled(if: ProcessInfo.processInfo.environment[exportKey] != nil, "\(exportKey) not set"))
     func exportGUIFixture() throws {
         let destination = try #require(ProcessInfo.processInfo.environment[Self.exportKey])
         let s = try AssetTestSupport.makeScenario()
