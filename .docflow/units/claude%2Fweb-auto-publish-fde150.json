@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:28:43.158Z",
+  "updatedAt": "2026-12-24T06:45:26.293Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/web-auto-publish-fde150",
     "started": "2026-12-24T12:14:47+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150",
+    "current": "Show by test that a changed held update is checked again and a failed push is recorded",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-24T14:26:33+08:00",
         "text": "Show a web page update that could not be pushed, and notify when that lasts a day"
+      },
+      {
+        "at": "2026-12-24T14:44:48+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "claude/web-auto-publish-fde150",
         "timestamp": "2026-12-24T14:26:33+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150"
+      },
+      {
+        "sha": "7b93384a814bd2cc241026925ba76228772b0dd6",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T14:44:48+08:00",
+        "message": "Show by test that a changed held update is checked again and a failed push is recorded"
       }
     ],
     "pr": {
