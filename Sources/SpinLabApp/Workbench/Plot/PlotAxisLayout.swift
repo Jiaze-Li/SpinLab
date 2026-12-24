@@ -592,7 +592,6 @@ struct PlotAxisBounds: Sendable {
 struct PlotAxisLayoutPlan: Sendable {
     let plotRect: CGRect
     let titleCenter: CGPoint
-    let titleHitRect: CGRect
     let xLabelCenter: CGPoint
     let xLabelHitRect: CGRect
     let yLabelCenter: CGPoint
@@ -727,12 +726,6 @@ struct PlotAxisLayoutPlan: Sendable {
         }
 
         let titleCenter = CGPoint(x: plotRect.midX, y: h - effectivePaddingTop * 0.45)
-        let titleHitRect = showTitle
-            ? CGRect(
-                x: options.paddingLeft, y: h - effectivePaddingTop,
-                width: plotRect.width,  height: effectivePaddingTop * 0.9
-            )
-            : .zero
         let xLabelCenter = CGPoint(x: plotRect.midX, y: xLane.titleCenterY)
         let xLabelHitRect = CGRect(
             x: options.paddingLeft,
@@ -764,7 +757,6 @@ struct PlotAxisLayoutPlan: Sendable {
         return PlotAxisLayoutPlan(
             plotRect: plotRect,
             titleCenter: titleCenter,
-            titleHitRect: titleHitRect,
             xLabelCenter: xLabelCenter,
             xLabelHitRect: xLabelHitRect,
             yLabelCenter: yLabelCenter,

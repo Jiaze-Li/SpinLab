@@ -26,19 +26,6 @@ enum WorkbenchSeriesOrderKeyResolver {
     /// explicit 1-hit-to-many representation, not a fallback/guess.
     static let sourceHitIDMetadataKey = "sourceHitID"
 
-    static func resolve(for series: WorkbenchPlotSeries, originalIndex: Int) -> String {
-        if let seriesIdentityKey = normalizedIdentityComponent(series.metadata[seriesIdentityMetadataKey]) {
-            return seriesIdentityKey
-        }
-        if let sourceRef = series.sourceRef, !sourceRef.isEmpty {
-            return sourceRef
-        }
-        if let sampleID = series.sampleID, !sampleID.isEmpty {
-            return sampleID
-        }
-        return String(originalIndex)
-    }
-
     static func resolveIdentities(for series: [WorkbenchPlotSeries]) -> [WorkbenchSeriesIdentity] {
         let candidates = series.enumerated().map { index, series in
             IdentityCandidate(
@@ -59,10 +46,6 @@ enum WorkbenchSeriesOrderKeyResolver {
                 originalIndex: candidate.originalIndex
             )
         }
-    }
-
-    static func resolveIdentityKeys(for series: [WorkbenchPlotSeries]) -> [String] {
-        resolveIdentities(for: series).map(\.identityKey)
     }
 
     static func resolveOrderKeys(_ currentSeriesOrder: [String]?, series: [WorkbenchPlotSeries]) -> [String] {
@@ -194,14 +177,6 @@ enum WorkbenchSeriesIdentityMetadata {
             metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey] = sourceHitID
         }
         return metadata
-    }
-}
-
-extension WorkbenchPlotSeries {
-    func withSeriesIdentityKey(_ key: String) -> WorkbenchPlotSeries {
-        var copy = self
-        copy.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] = key
-        return copy
     }
 }
 

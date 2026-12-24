@@ -166,8 +166,6 @@ struct HeatmapColorScale: Sendable {
 
     // MARK: - Approved Gwyddion colormap (exact 256 entries from approved_palette.csv)
 
-    public static let approvedGwyddionPaletteSHA256 = "e146daecdcef85a77006ffe1f0008b2dbdb74f6db62bd7e41b9baec61aada04f"
-
     static let gwyddionStops: [(r: Double, g: Double, b: Double)] = [
         (0.0000000000, 0.0000000000, 0.0000000000), // 0
         (0.0068627451, 0.0009803922, 0.0009803922), // 1

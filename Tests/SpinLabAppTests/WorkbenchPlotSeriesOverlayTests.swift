@@ -35,34 +35,6 @@ final class WorkbenchPlotSeriesOverlayTests: XCTestCase {
         XCTAssertNil(decoded.displaySeries)
     }
 
-    func testOverlayResolverAppliesParentOffsetAndHidesHiddenParent() {
-        let base = WorkbenchPlotSeries(label: "base", x: [0, 1], y: [10, 20])
-            .withSeriesIdentityKey("series-a")
-        let overlay = WorkbenchPlotSeriesOverlay(
-            overlayIdentityKey: "overlay-a",
-            parentSeriesIdentityKey: "series-a",
-            series: WorkbenchPlotSeries(label: "fit", x: [0, 1], y: [1, 2])
-        )
-
-        let resolved = WorkbenchPlotSeriesOverlayResolver.resolve(
-            overlays: [overlay],
-            baseSeries: [base],
-            displayOffsetsByIdentityKey: ["series-a": 4.5]
-        )
-
-        XCTAssertEqual(resolved.count, 1)
-        XCTAssertEqual(resolved.first?.displaySeries?.y, [5.5, 6.5])
-
-        let hidden = WorkbenchPlotSeriesOverlayResolver.resolve(
-            overlays: [overlay],
-            baseSeries: [base],
-            displayOffsetsByIdentityKey: ["series-a": 4.5],
-            hiddenSeriesKeys: ["series-a"]
-        )
-
-        XCTAssertTrue(hidden.isEmpty)
-    }
-
     func testOverlayPipelinePreservesManifestAndRendersDisplayPayload() throws {
         let base = WorkbenchPlotSeries(label: "base", x: [0, 1, 2], y: [10, 20, 30])
             .withSeriesIdentityKey("series-a")

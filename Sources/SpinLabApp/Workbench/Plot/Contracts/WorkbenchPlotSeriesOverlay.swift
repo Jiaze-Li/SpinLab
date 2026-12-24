@@ -53,38 +53,3 @@ extension WorkbenchPlotSeriesOverlay: Codable {
         try c.encode(series, forKey: .series)
     }
 }
-
-enum WorkbenchPlotSeriesOverlayResolver {
-    static func resolve(
-        overlays: [WorkbenchPlotSeriesOverlay],
-        baseSeries: [WorkbenchPlotSeries],
-        displayOffsetsByIdentityKey: [String: Double],
-        hiddenSeriesKeys: Set<String> = []
-    ) -> [WorkbenchPlotSeriesOverlay] {
-        guard !overlays.isEmpty else { return [] }
-        let identities = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: baseSeries)
-        let visibleByIdentity = Dictionary(uniqueKeysWithValues: identities.map { ($0.identityKey, $0.originalIndex) })
-
-        return overlays.compactMap { overlay in
-            guard let parentIndex = visibleByIdentity[overlay.parentSeriesIdentityKey],
-                  let parentOffset = displayOffsetsByIdentityKey[overlay.parentSeriesIdentityKey] else {
-                return nil
-            }
-            guard !hiddenSeriesKeys.contains(overlay.parentSeriesIdentityKey) else {
-                return nil
-            }
-            var resolved = overlay
-            var displaySeries = overlay.series
-            displaySeries.y = displaySeries.y.map { $0 + parentOffset }
-            if let parent = baseSeries[safe: parentIndex] {
-                displaySeries.renderMode = overlay.series.renderMode
-                displaySeries.lineWidth = overlay.series.lineWidth
-                displaySeries.pointLabels = overlay.series.pointLabels
-                displaySeries.sourceRef = overlay.series.sourceRef ?? parent.sourceRef
-                displaySeries.sampleID = overlay.series.sampleID ?? parent.sampleID
-            }
-            resolved.displaySeries = displaySeries
-            return resolved
-        }
-    }
-}

@@ -87,8 +87,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
     var activeSeriesOrder: [String]? { get }
     /// Commits a new bottom-to-top series order from the canvas.
     func updateSeriesOrder(_ order: [String])
-    /// Resets to workflow default order.
-    func resetSeriesOrder()
 
     // MARK: Save to Library
 
@@ -125,7 +123,6 @@ extension WorkbenchWorkspaceProviding {
 
     var activeSeriesOrder: [String]? { nil }
     func updateSeriesOrder(_ order: [String]) {}
-    func resetSeriesOrder() {}
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }

@@ -10,6 +10,4 @@ import Foundation
 struct WorkbenchGraphicExportArtifacts: Sendable, Equatable {
     var pngData: Data?
     var pdfData: Data?
-
-    static let empty = WorkbenchGraphicExportArtifacts()
 }
