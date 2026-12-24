@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:58:46.056Z",
+  "updatedAt": "2026-12-24T17:01:50.455Z",
   "task": {
     "id": "feat/580-remove-registry",
     "branch": "feat/580-remove-registry",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-remove-registry",
     "started": "2026-12-24T16:42:46Z",
     "status": "In progress",
-    "current": "Keep the rules launch step at its size",
+    "current": "Test that an old snapshot keeps the Library selection",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-24T16:58:12Z",
         "text": "Test that the launch step keeps the rules file's registry section whole"
+      },
+      {
+        "at": "2026-12-24T17:01:32Z",
+        "text": "Keep the rules launch step at its size"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "feat/580-remove-registry",
         "timestamp": "2026-12-24T16:58:12Z",
         "message": "Keep the rules launch step at its size"
+      },
+      {
+        "sha": "4597040ec807853cba50dcaab44d34644659a5b7",
+        "branch": "feat/580-remove-registry",
+        "timestamp": "2026-12-24T17:01:32Z",
+        "message": "Test that an old snapshot keeps the Library selection"
       }
     ],
     "pr": {
