@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:43:14.901Z",
+  "updatedAt": "2026-12-24T16:43:21.170Z",
   "task": {
     "id": "feat/580-remove-registry",
     "branch": "feat/580-remove-registry",
@@ -19,7 +19,14 @@
         "message": "Remove the Registry Excel features and code"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 896,
+      "state": "open",
+      "title": "Remove the Registry Excel features and code",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/896",
+      "merged": false,
+      "updatedAt": "2026-12-24T16:43:04Z"
+    },
     "completed": null,
     "outcome": null
   }
