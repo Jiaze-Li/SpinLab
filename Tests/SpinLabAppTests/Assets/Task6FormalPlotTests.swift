@@ -97,7 +97,7 @@ struct Task6FormalPlotTests {
             configuration: stored.manifest.processingConfiguration
         )
         #expect(stored.values.flatMap { $0 }.map(\.bitPattern) == direct.values.flatMap { $0 }.map(\.bitPattern))
-        #expect(!stored.png.isEmpty && stored.manifest.nonFiniteCount == direct.nonFiniteCount)
+        #expect(loaded.files[AFMPlotCodec.pngName]?.isEmpty == false && stored.manifest.nonFiniteCount == direct.nonFiniteCount)
         // PDF is redrawn from the stored matrix alone.
         #expect(try AFMPlotCodec.render(stored: stored, styleDefaults: [:]).pdfData.count > 100)
         // Input Dataset untouched.
