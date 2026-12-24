@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:47:51.867Z",
+  "updatedAt": "2026-12-24T15:26:05.570Z",
   "task": {
     "id": "cloud-test-mac/afm-run-trace",
     "branch": "cloud-test-mac/afm-run-trace",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/afm-run-trace",
     "started": "2026-12-24T14:21:08Z",
     "status": "In progress",
-    "current": "Run the touched tests",
+    "current": "Check merged main",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-24T14:47:34Z",
         "text": "Give a figure without a run trace one when it is reprocessed"
+      },
+      {
+        "at": "2026-12-24T15:25:50Z",
+        "text": "Run the touched tests"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "cloud-test-mac/afm-run-trace",
         "timestamp": "2026-12-24T14:47:34Z",
         "message": "Run the touched tests"
+      },
+      {
+        "sha": "5262f08ecfddece73413600517679f54615b4823",
+        "branch": "cloud-test-mac/afm-run-trace",
+        "timestamp": "2026-12-24T15:25:50Z",
+        "message": "Check merged main"
       }
     ],
     "pr": null,
