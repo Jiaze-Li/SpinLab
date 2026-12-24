@@ -54,7 +54,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 WATCHDOG = REPO / "scripts" / "swift_test_watchdog.py"
 MODULE = "SpinLabAppTests"
-PACKAGE = "SpinLabPackageTests"
+# The built test bundle: one per package in SwiftPM's older build system, one per test target in the newer one.
+BUNDLES = ("SpinLabPackageTests", MODULE)
 CHUNKS_PER_WORKER = 3
 DIAGNOSTIC = os.environ.get("SPINLAB_TEST_DIAGNOSTIC") == "1"
 LOG_DIR = REPO / ".build" / ("spinlab-diagnostic-logs" if DIAGNOSTIC else "spinlab-test-logs")
@@ -112,11 +113,13 @@ def test_programs() -> dict | None:
         xctest = Path(xcrun("--find", "xctest"))
         helper = Path(xcrun("--find", "swift")).parent.parent / "libexec" / "swift" / "pm" / "swiftpm-testing-helper"
         developer = Path(xcrun("--sdk", "macosx", "--show-sdk-platform-path")) / "Developer"
-        bundle = (REPO / ".build" / "debug").resolve(strict=True) / f"{PACKAGE}.xctest"
+        products = (REPO / ".build" / "debug").resolve(strict=True)
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"[tests] {error}", flush=True)
         return None
-    binary = bundle / "Contents" / "MacOS" / PACKAGE
+    name = next((n for n in BUNDLES if (products / f"{n}.xctest").is_dir()), BUNDLES[0])
+    bundle = products / f"{name}.xctest"
+    binary = bundle / "Contents" / "MacOS" / name
     missing = [str(p) for p in (xctest, helper, binary) if not os.access(p, os.X_OK)]
     if missing:
         print(f"[tests] not found: {', '.join(missing)}", flush=True)

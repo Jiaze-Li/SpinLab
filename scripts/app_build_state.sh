@@ -6,6 +6,7 @@
 #   app_build_state.sh clean                      "yes" if those inputs are exactly what HEAD holds
 #   app_build_state.sh needs-build <app>          prints "yes: <why>" or "no: <why>"
 #   app_build_state.sh guard-install <app>        exit 0 if this checkout may replace <app>
+#   app_build_state.sh signature <app>            "ok", "none: <why>" or "broken: <what codesign says>"
 #   app_build_state.sh install-checkout           "yes" on a clean, up-to-date main checkout, else "no: <why>"
 set -euo pipefail
 
@@ -118,6 +119,18 @@ needs_build() {
   fi
 }
 
+# Is the installed app still exactly what was signed? A file written into the bundle breaks the signature, and macOS
+# then forgets the permissions given to SpinLab.
+signature() {
+  local app="$1" detail
+  [[ -d "$app" ]] || { echo "none: the app is not installed"; return; }
+  if detail="$(codesign --verify --deep --strict --verbose=2 "$app" 2>&1)"; then
+    echo "ok"
+  else
+    echo "broken: $(tr '\n' ' ' <<<"$detail")"
+  fi
+}
+
 refuse() {
   echo "Error: not replacing the installed app: $1" >&2
   echo "  To replace it anyway (a person's decision, never an automatic step):" >&2
@@ -210,6 +223,7 @@ case "${1:-}" in
   clean) clean ;;
   needs-build) needs_build "${2:?app path}" ;;
   guard-install) guard_install "${2:?app path}" ;;
+  signature) signature "${2:?app path}" ;;
   install-checkout) install_checkout ;;
-  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app> | install-checkout" >&2; exit 2 ;;
+  *) echo "Usage: $0 digest | clean | needs-build <app> | guard-install <app> | signature <app> | install-checkout" >&2; exit 2 ;;
 esac
