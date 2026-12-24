@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:59:47.610Z",
+  "updatedAt": "2026-12-24T16:13:10.904Z",
   "task": {
     "id": "cloud-test-mac/flaky-tests",
     "branch": "cloud-test-mac/flaky-tests",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/flaky-tests",
     "started": "2026-12-24T14:25:46Z",
     "status": "In progress",
-    "current": "Scratch: does measuring again heal it (never merge)",
+    "current": "Scratch: the fix under load (never merge)",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-24T15:59:30Z",
         "text": "Scratch: when is a range field too tall (never merge)"
+      },
+      {
+        "at": "2026-12-24T16:12:56Z",
+        "text": "Scratch: does measuring again heal it (never merge)"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "cloud-test-mac/flaky-tests",
         "timestamp": "2026-12-24T15:59:30Z",
         "message": "Scratch: does measuring again heal it (never merge)"
+      },
+      {
+        "sha": "45905558c8b92660c904a5bd94f6194fa6b3ba06",
+        "branch": "cloud-test-mac/flaky-tests",
+        "timestamp": "2026-12-24T16:12:56Z",
+        "message": "Scratch: the fix under load (never merge)"
       }
     ],
     "pr": null,
