@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:34:56.479Z",
+  "task": {
+    "id": "cleanup/dead-code-batch9-library-storage",
+    "branch": "cleanup/dead-code-batch9-library-storage",
+    "title": "cleanup/dead-code-batch9-library-storage",
+    "task": "Development branch: cleanup/dead-code-batch9-library-storage",
+    "started": "2026-12-24T09:34:40Z",
+    "status": "In progress",
+    "current": "Keep the source ID argument of verifiedSourceContent",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "aa883c5df5c941c78ac4f3c6270a53dd65532fbe",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T09:34:40Z",
+        "message": "Keep the source ID argument of verifiedSourceContent"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
