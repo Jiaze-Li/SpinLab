@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:01:10.363Z",
+  "updatedAt": "2026-12-24T16:17:09.993Z",
   "task": {
     "id": "claude/samples-create-command",
     "branch": "claude/samples-create-command",
     "title": "claude/samples-create-command",
     "task": "Development branch: claude/samples-create-command",
     "started": "2026-12-24T23:54:02+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Document that new-samples stops without a Rules Book (#894)",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 895,
-      "state": "open",
+      "state": "closed",
       "title": "Add an agent command that creates new Batches with their Samples and first Growth",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/895",
-      "merged": false,
-      "updatedAt": "2026-12-24T16:00:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T16:16:54Z",
+      "closedAt": "2026-12-24T16:16:54Z",
+      "updatedAt": "2026-12-24T16:16:54Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T16:16:54Z",
+    "outcome": "Merged"
   }
 }
