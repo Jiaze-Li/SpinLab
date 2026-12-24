@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T07:07:59.314Z",
+  "updatedAt": "2026-12-24T08:51:04.946Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
     "title": "claude/web-auto-publish-fde150",
     "task": "Development branch: claude/web-auto-publish-fde150",
     "started": "2026-12-24T12:14:47+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep a whole-site publish from adding Python cache files to the signed app",
     "next": "",
     "history": [
@@ -102,13 +102,15 @@
     ],
     "pr": {
       "number": 853,
-      "state": "open",
+      "state": "closed",
       "title": "Publish the Web Library by itself after any Library change and hold only important problems",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/853",
-      "merged": false,
-      "updatedAt": "2026-12-24T07:07:45Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T08:50:45Z",
+      "closedAt": "2026-12-24T08:50:45Z",
+      "updatedAt": "2026-12-24T08:50:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T08:50:45Z",
+    "outcome": "Merged"
   }
 }
