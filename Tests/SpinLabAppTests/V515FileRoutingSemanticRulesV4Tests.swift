@@ -26,13 +26,11 @@ struct V515FileRoutingSemanticRulesV4Tests {
         ruleSet.loadWarnings = ruleSet.compile()
         let loadResult = RuleLoader.LoadResult(
             ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
             metadata: RuleLoader.RuleMetadata(
                 schemaVersion: ruleSet.version,
                 sourceLabel: "test",
                 sourcePath: "",
-                contentHash: "test",
-                loadedAt: .now
+                contentHash: "test"
             )
         )
         return InlineRuleProvider(loadResult: loadResult)

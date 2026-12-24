@@ -1,16 +1,16 @@
 {
   "files": {
     "Sources/SpinLabApp/Library/Registry/RegistryGrowthImportPlanner.swift": 889,
-    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 874
+    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 873
   },
   "types": {
-    "AHEWorkspaceStore": 1028,
+    "AHEWorkspaceStore": 1025,
     "LibraryAssetService": 4256,
-    "LibraryFeatureStore": 2344,
+    "LibraryFeatureStore": 2310,
     "LibraryStore": 1869,
     "RegistryGrowthImportPlanner": 889,
     "RulesBootstrapper": 1015,
-    "SpinLabAppState": 3079,
-    "ThreeOmegaWorkspaceStore": 2626
+    "SpinLabAppState": 3065,
+    "ThreeOmegaWorkspaceStore": 2625
   }
 }

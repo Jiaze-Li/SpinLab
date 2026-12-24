@@ -5,7 +5,6 @@ package struct SampleWorkSummary: Hashable, Sendable, Identifiable {
     package let displayTitle: String
     package let workflowRows: [WorkflowWorkSummary]
     package let unknownWorkflowIDs: [String]
-    package let lastRefreshedAt: Date
     package let lastActivityAt: Date?
 
     package var id: String {
@@ -17,14 +16,12 @@ package struct SampleWorkSummary: Hashable, Sendable, Identifiable {
         displayTitle: String,
         workflowRows: [WorkflowWorkSummary],
         unknownWorkflowIDs: [String],
-        lastRefreshedAt: Date,
         lastActivityAt: Date? = nil
     ) {
         self.sampleKey = sampleKey
         self.displayTitle = displayTitle
         self.workflowRows = workflowRows
         self.unknownWorkflowIDs = unknownWorkflowIDs
-        self.lastRefreshedAt = lastRefreshedAt
         self.lastActivityAt = lastActivityAt
     }
 }

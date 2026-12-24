@@ -444,7 +444,6 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: WorkbenchAxisMapping(xField: activeView.xLabel, yField: activeView.yLabel),
             semanticParams: warningLog.recorded(in: ["view": activeView.rawValue]),
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

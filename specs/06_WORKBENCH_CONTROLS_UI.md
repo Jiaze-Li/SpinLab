@@ -447,7 +447,7 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
 
 Adding a workflow (see `ADDING_WORKFLOW.md`):
 
-1. Declare its Plot Mode(s) — `WorkbenchWorkflowKind.controlsPlotModes`
+1. Declare its Plot Mode(s) — the Plot adapter case its `controlsDescriptor(…)` returns
    (compile-time exhaustive).
 2. Provide the adapter (`controlsDescriptor(…)`: values + callbacks) and pass it from its
    `…WorkspaceView` to `WorkflowWorkspaceLeftColumn(controls:)`.
@@ -457,9 +457,9 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
    `scripts/check_controls_contract.sh`.
 
 - **CS-31** `WorkbenchWorkflowKind` is the registry (`WorkbenchControlsRegistry.swift`): every case
-  must return a non-empty `controlsPlotModes` and a `controlsDescriptor`; both switches are
-  exhaustive, and the contract test enumerates `allCases`, so a new case is checked without editing
-  a test list.
+  must return a `controlsDescriptor`, whose Plot adapter case is its Plot Mode; the switch is
+  exhaustive, and the contract test reads the Plot Modes of every case in `allCases`, so a new case
+  cannot be missed.
 - **CS-32** A workflow's `…WorkspaceView` (registered in `WorkflowWorkspaceRegistry`) hands its
   descriptor to `WorkflowWorkspaceLeftColumn(controls:)`; only the Workbench shell mounts
   `WorkbenchControlsSurface` and `WorkbenchPlotStylePopoverButton`. Direct use of a mode component

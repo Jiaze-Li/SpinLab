@@ -145,7 +145,7 @@ enum MeasurementLayoutExpander {
             if quantities.isEmpty { return "column '\(column.id)' has no quantity choice" }
             guard let unit = PhysicalQuantityUnitTag.typedUnit(column.sourceUnit) else { return "unknown unit '\(column.sourceUnit)'" }
             let family = MeasurementUnitCatalog.family(of: unit)
-            if let wrong = quantities.first(where: { PhysicalQuantityRegistry.entry(for: $0).unitFamily != family }) {
+            if let wrong = quantities.first(where: { PhysicalQuantityRegistry.unitFamily(for: $0) != family }) {
                 return "unit '\(column.sourceUnit)' does not measure '\(wrong.rawValue)'"
             }
         }

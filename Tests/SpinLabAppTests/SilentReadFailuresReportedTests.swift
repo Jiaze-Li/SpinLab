@@ -56,7 +56,7 @@ struct SilentReadFailuresReportedTests {
             try Data("{ broken".utf8).write(to: internalPaths.ruleSetStateURL)
 
             let result = RuleLoader().load(from: paths, internalPaths: internalPaths)
-            #expect(result.warnings.contains { $0.contains("library_import_rules.json") && $0.contains("registry settings are not used") })
+            #expect(result.ruleSet.loadWarnings.contains { $0.contains("library_import_rules.json") && $0.contains("registry settings are not used") })
             #expect(result.ruleSetVersion == 1)
         }
     }
@@ -67,7 +67,7 @@ struct SilentReadFailuresReportedTests {
         let library = try Self.tempDirectory("SL-424-vault"); defer { try? FileManager.default.removeItem(at: library) }
         let folder = library.appendingPathComponent("_spinlab/analysis_packs/ahe", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let pack = AnalysisPack(label: "Good", workflowID: "ahe", createdAt: .distantPast, filePaths: [], sampleKeys: [],
+        let pack = try AnalysisPack(label: "Good", workflowID: "ahe", createdAt: .distantPast, filePaths: [], sampleKeys: [],
                                 config: Data(), result: Data())
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(pack).write(to: folder.appendingPathComponent("\(pack.id.uuidString).json"))

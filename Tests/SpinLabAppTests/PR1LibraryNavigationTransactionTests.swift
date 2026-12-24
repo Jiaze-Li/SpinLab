@@ -133,6 +133,7 @@ struct PR1LibraryNavigationTransactionTests {
 
         #expect(snap(s) == before)
         #expect(!s.library.hasPendingSelectionChange())
+        #expect(s.library.libraryPendingSelectionChangePrompt == nil)
     }
 
     @Test("Discard drops the bound draft and then commits the pending navigation")
@@ -146,6 +147,7 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.library.librarySelectedBatchId == "PN2")
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
         #expect(!s.library.hasPendingSelectionChange())
+        #expect(s.library.libraryPendingSelectionChangePrompt == nil)
     }
 
     @Test("Save failure runs no pending navigation and keeps Route, Selection, Focus and Draft")
@@ -193,15 +195,17 @@ struct PR1LibraryNavigationTransactionTests {
         let s = makeState(dirty: true)
         let first = AppRoutePath.libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a")
         #expect(s.navigate(to: first) == .deferred)
-        let id = s.library.libraryState.pendingNavigation?.id
 
         #expect(s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-b")) == .blockedByPendingRequest)
         #expect(s.navigate(to: .inbox) == .blockedByPendingRequest)
         #expect(s.library.libraryState.pendingNavigation?.target == first)
-        #expect(s.library.libraryState.pendingNavigation?.id == id)
+        #expect(s.library.libraryState.pendingNavigation?.boundDraft.sampleId == "PN1-a")
 
         #expect(s.navigate(to: first) == .deferred)
-        #expect(s.library.libraryState.pendingNavigation?.id == id, "identical repeat keeps the same request")
+        #expect(s.library.libraryState.pendingNavigation?.target == first, "identical repeat keeps the same request")
+        s.discardAndContinuePendingLibrarySelectionChange()
+        #expect(s.library.librarySelectedSampleId == "PN2-a")
+        #expect(!s.library.hasPendingSelectionChange(), "one request, answered once")
     }
 
     @Test("re-opening the sample being edited is allowed")
@@ -209,6 +213,21 @@ struct PR1LibraryNavigationTransactionTests {
         let s = makeState(dirty: true)
         #expect(s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-a")) == .committed)
         #expect(s.library.librarySampleEditDraft?.substrateTagsText == "dirty")
+    }
+
+    @Test("dirty Drawer → Browser preview → the same Drawer sample: no prompt either way, the draft survives")
+    func browserAndBackToSameSampleKeepsDraft() {
+        let s = makeState(dirty: true)
+        _ = s.library.selectBrowserSample()
+        #expect(s.library.libraryActiveSelectionSource == .browser)
+        #expect(!s.library.hasPendingSelectionChange())
+
+        #expect(s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-a")) == .committed)
+        #expect(!s.library.hasPendingSelectionChange())
+        #expect(s.library.libraryPendingSelectionChangePrompt == nil)
+        #expect(s.library.libraryActiveSelectionSource == .drawer)
+        #expect(s.library.librarySampleEditDraft?.substrateTagsText == "dirty")
+        #expect(s.library.librarySampleEditIsDirty)
     }
 
     // MARK: - C: leaving the editing workspace

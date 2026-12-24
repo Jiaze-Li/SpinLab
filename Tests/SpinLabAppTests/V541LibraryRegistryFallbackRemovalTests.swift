@@ -189,12 +189,10 @@ struct V541LibraryRegistryFallbackRemovalTests {
             schemaVersion: 1,
             sourceLabel: "test",
             sourcePath: "",
-            contentHash: "test",
-            loadedAt: Date()
+            contentHash: "test"
         )
         let emptyResult = RuleLoader.LoadResult(
             ruleSet: FilenameRuleSet.fallback(),
-            warnings: [],
             metadata: metadata
         )
         let provider = InlineRuleProvider(loadResult: emptyResult)

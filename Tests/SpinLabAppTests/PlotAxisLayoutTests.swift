@@ -15,6 +15,18 @@ private func loadPlotAxisSource(_ relativePath: String) throws -> String {
     return try String(contentsOf: url, encoding: .utf8)
 }
 
+/// Each tick must sit where its value falls on the axis, in order.
+private func expectPositions(
+    _ positions: [CGFloat], of values: [Double], in range: ClosedRange<Double>,
+    from start: CGFloat, length: CGFloat, sourceLocation: SourceLocation = #_sourceLocation
+) {
+    #expect(positions.count == values.count, sourceLocation: sourceLocation)
+    for (position, value) in zip(positions, values) {
+        let expected = start + CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound)) * length
+        #expect(abs(position - expected) < 1e-6, "tick \(value)", sourceLocation: sourceLocation)
+    }
+}
+
 @Suite("PlotAxisLayout")
 struct PlotAxisLayoutTests {
     private func tickLabelWidth(_ labels: [String], _ style: WorkbenchChartStyle) -> CGFloat {
@@ -337,7 +349,9 @@ struct PlotAxisLayoutTests {
         let plan = PlotAxisLayoutPlan.compute(options: resolved, payload: payload, style: style)
 
         let directY = PlotAxisSpacingCalculator.niceTicks(min: 0, max: 360, targetCount: style.tickTargetY)
-        #expect(plan.yTicks.map(\.value) == directY.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: resolved)
+        expectPositions(plan.yTicks.map(\.tickPoint.y), of: directY.ticks, in: bounds.yMin...bounds.yMax,
+                        from: plan.plotRect.minY, length: plan.plotRect.height)
 
         let directX = PlotAxisSpacingCalculator.resolvedXTicks(
             min: 0,
@@ -345,7 +359,8 @@ struct PlotAxisLayoutTests {
             plotRect: plan.plotRect,
             style: style
         )
-        #expect(plan.xTicks.map(\.value) == directX.ticks)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directX.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("PlotAxisLayoutPlan.compute determines plotRect.minX from axis lane, not raw paddingLeft")
@@ -529,7 +544,6 @@ struct PlotAxisLayoutTests {
         let opts = WorkbenchChartRenderer.Options()
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
         #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite && $0.tickPoint.y.isFinite })
         #expect(plan.xTicks.allSatisfy { $0.labelPoint.x.isFinite && $0.labelPoint.y.isFinite })
     }
@@ -548,14 +562,16 @@ struct PlotAxisLayoutTests {
         let opts = WorkbenchChartRenderer.Options()
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
+        #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite })
         let directTicks = PlotAxisSpacingCalculator.resolvedXTicks(
             min: 0,
             max: 1,
             plotRect: plan.plotRect,
             style: WorkbenchChartStyle()
         )
-        #expect(plan.xTicks.map(\.value) == directTicks.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: opts)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directTicks.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("fixedXMin/fixedXMax still override the finite automatic X extent")
@@ -574,14 +590,16 @@ struct PlotAxisLayoutTests {
         opts.fixedXMax = 10
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
+        #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite })
         let directTicks = PlotAxisSpacingCalculator.resolvedXTicks(
             min: -10,
             max: 10,
             plotRect: plan.plotRect,
             style: WorkbenchChartStyle()
         )
-        #expect(plan.xTicks.map(\.value) == directTicks.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: opts)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directTicks.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("Shared axis-spacing logic stays out of RSM-owned sources")

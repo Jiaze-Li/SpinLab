@@ -103,16 +103,11 @@ struct V327V32PersistenceClosureTests {
             runID: "r42", appVersion: "v3.2.7"
         )
 
-        let trace = BuildRunTraceProjectionUseCase().execute(
-            manifest: result.manifest,
-            manifestPath: result.manifestPath
-        )
+        let trace = BuildRunTraceProjectionUseCase().execute(manifest: result)
 
         #expect(trace.runID == "r42")
         #expect(trace.outputImagePath == result.imagePath)
-        #expect(trace.manifestPath == result.manifestPath)
         #expect(!trace.outputImagePath.hasPrefix("/"))
-        #expect(!trace.manifestPath.hasPrefix("/"))
     }
 
     // MARK: - No non-atomic write path: V3.2 artifact writes use AtomicFileWriter

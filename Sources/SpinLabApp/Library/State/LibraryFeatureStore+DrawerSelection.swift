@@ -38,12 +38,10 @@ import Foundation
         return .apply(totalChanges: review.totalChangesCount)
     }
 
-    func selectExistingDrawer(prefix: String, batchId: String, sampleId: String?) -> SelectionChangeOutcome {
-        performSelectionChange(.drawer(prefix: prefix, batchId: batchId, sampleId: sampleId))
-    }
-
+    /// Moves Detail focus to the Browser. It never changes the Drawer sample being
+    /// edited, so it needs no dirty-draft guard; Drawer changes go through `navigate(to:)`.
     func selectBrowserSample() -> SelectionChangeOutcome {
-        performSelectionChange(.browser)
+        applySelectionChange(.browser)
     }
 
     func takePendingNavigation() -> LibraryPendingNavigation? {
@@ -70,7 +68,7 @@ import Foundation
     /// request is never silently overwritten.
     func deferNavigation(_ candidate: LibraryPendingNavigation, prompt: String) -> Bool {
         if let waiting = libraryState.pendingNavigation {
-            return waiting.selection == candidate.selection && waiting.target == candidate.target
+            return waiting.target == candidate.target
         }
         libraryState.pendingNavigation = candidate
         libraryPendingSelectionChangePrompt = prompt
@@ -87,12 +85,14 @@ import Foundation
         guard let bound = libraryState.pendingNavigation?.boundDraft else {
             return false
         }
-        return bound != currentDraftBinding
+        return !isCurrentDrawerIdentity(prefix: bound.prefix, batchId: bound.batchId, sampleId: bound.sampleId)
     }
 
     /// Whether `identity` is the Drawer sample currently being edited.
-    func isCurrentDrawerIdentity(prefix: String, batchId: String, sampleId: String?) -> Bool {
-        isCurrentDrawerSelection(prefix: prefix, batchId: batchId, sampleId: sampleId)
+    func isCurrentDrawerIdentity(prefix: String?, batchId: String?, sampleId: String?) -> Bool {
+        librarySelectedPrefix == prefix
+            && librarySelectedBatchId == batchId
+            && librarySelectedSampleId == sampleId
     }
 
     /// Data-driven (not user) route repair: a Sample Workspace whose Batch no
@@ -125,40 +125,6 @@ import Foundation
             return
         }
         commitSelection()
-    }
-
-    private func performSelectionChange(_ requested: LibraryPendingSelectionChange) -> SelectionChangeOutcome {
-        guard !deferSelectionChangeIfNeeded(requested) else {
-            return .deferred
-        }
-        return applySelectionChange(requested)
-    }
-
-    /// Dirty-edit deferral answers exactly one question: will this operation
-    /// change the Drawer sample currently being edited? Browser navigation
-    /// never changes Drawer identity, so it always bypasses this guard —
-    /// Browser focus changes must never trigger (or be blocked by) the
-    /// Drawer save/discard prompt.
-    private func deferSelectionChangeIfNeeded(_ requested: LibraryPendingSelectionChange) -> Bool {
-        guard case let .drawer(prefix, batchId, sampleId) = requested else {
-            return false
-        }
-        guard librarySampleEditIsDirty,
-              !isCurrentDrawerSelection(prefix: prefix, batchId: batchId, sampleId: sampleId) else {
-            return false
-        }
-
-        _ = deferNavigation(
-            LibraryPendingNavigation(selection: requested, boundDraft: currentDraftBinding),
-            prompt: "You have unsaved sample edits. Save before switching selection?"
-        )
-        return true
-    }
-
-    private func isCurrentDrawerSelection(prefix: String, batchId: String, sampleId: String?) -> Bool {
-        librarySelectedPrefix == prefix
-            && librarySelectedBatchId == batchId
-            && librarySelectedSampleId == sampleId
     }
 
     func applySelectionChange(_ requested: LibraryPendingSelectionChange) -> SelectionChangeOutcome {

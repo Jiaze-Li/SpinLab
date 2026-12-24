@@ -851,7 +851,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: axisMapping,
             semanticParams: ["series": "\(lastRenderedSampleKeys.count)"],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

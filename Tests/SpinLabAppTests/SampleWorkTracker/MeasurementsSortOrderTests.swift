@@ -4,7 +4,6 @@ import XCTest
 
 final class MeasurementsSortOrderTests: XCTestCase {
 
-    private let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func makeSummary(
         sampleKey: String,
@@ -16,7 +15,6 @@ final class MeasurementsSortOrderTests: XCTestCase {
             displayTitle: displayTitle,
             workflowRows: [],
             unknownWorkflowIDs: [],
-            lastRefreshedAt: fixedDate,
             lastActivityAt: lastActivityAt
         )
     }

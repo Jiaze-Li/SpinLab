@@ -24,7 +24,6 @@ extension SpinLabAppState {
         }
         if navigationRequiresDraftDecision(for: route) {
             let pending = LibraryPendingNavigation(
-                selection: drawerSelectionChange(for: route),
                 target: route,
                 boundDraft: libraryFeatureStore.currentDraftBinding
             )
@@ -73,13 +72,6 @@ extension SpinLabAppState {
             title: "Record Unavailable",
             message: "The archived record you asked to open no longer exists, so nothing was opened."
         )
-    }
-
-    private func drawerSelectionChange(for route: AppRoutePath) -> LibraryPendingSelectionChange? {
-        guard case let .libraryDrawer(prefix, batchId, sampleId) = route else {
-            return nil
-        }
-        return .drawer(prefix: prefix, batchId: batchId, sampleId: sampleId)
     }
 
     // MARK: Guard

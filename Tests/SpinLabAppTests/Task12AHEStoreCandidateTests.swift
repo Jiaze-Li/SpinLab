@@ -179,9 +179,13 @@ struct Task12AHEStoreCandidateTests {
         #expect(offer.candidates.count == 2)
         let computed = offer.candidates[0], corrected = offer.candidates[1]
         #expect(computed.origin == .computed)
-        #expect(corrected.origin == .manualOverride(reason: "checked by eye") && corrected.value == 0.012)
+        #expect(corrected.origin == .manualOverride(reason: "checked by eye", revision: store.resultOverrideRevision) && corrected.value == 0.012)
         #expect(store.isCurrent(computed) && store.isCurrent(corrected))
         #expect(store.resultOffer(sampleKey: h.sampleKey, metric: .rAHE).candidates.count == 1, "Hc override does not leak to R_AHE")
+
+        // Entering the very same value and reason again is still a later edit.
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "checked by eye")
+        #expect(!store.isCurrent(corrected))
 
         // Editing the override makes the older panel input stale; the computed value too (panel was opened with both).
         store.updateHcCandidate(rawValue: "0.013", rawReason: "again")
