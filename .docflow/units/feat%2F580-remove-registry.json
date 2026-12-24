@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T17:01:50.455Z",
+  "updatedAt": "2026-12-24T17:23:31.448Z",
   "task": {
     "id": "feat/580-remove-registry",
     "branch": "feat/580-remove-registry",
     "title": "feat/580-remove-registry",
     "task": "Development branch: feat/580-remove-registry",
     "started": "2026-12-24T16:42:46Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Test that an old snapshot keeps the Library selection",
     "next": "",
     "history": [
@@ -82,13 +82,15 @@
     ],
     "pr": {
       "number": 896,
-      "state": "open",
+      "state": "closed",
       "title": "Remove the Registry Excel features and code",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/896",
-      "merged": false,
-      "updatedAt": "2026-12-24T17:01:37Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T17:23:16Z",
+      "closedAt": "2026-12-24T17:23:16Z",
+      "updatedAt": "2026-12-24T17:23:16Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T17:23:16Z",
+    "outcome": "Merged"
   }
 }
