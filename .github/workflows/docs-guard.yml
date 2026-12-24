@@ -20,6 +20,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # Every branch of this repository as origin/<name>, also for a fork's pull request: the step on the
+          # skipped full Swift run compares with origin/main.
+          fetch-depth: 0
 
       # Also checks through the GitHub API that every "Planned" rule and every non-empty
       # baseline (BASELINE_OWNERS) links an open issue.
@@ -40,6 +44,13 @@ jobs:
       - name: PR names its issue
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_pr_issue_link.py
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+      # A PR that needs no full Swift run because no Swift test uses its scripts says so.
+      - name: PR notes a skipped full Swift run
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/delivery_checks --check-note
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
 
@@ -92,6 +103,8 @@ jobs:
       - name: Test runner, machine guard and disposition list
         run: |
           python3 -m pytest -q -rs \
+            scripts/tests/test_cloud_full_run.py \
+            scripts/tests/test_delivery_checks.py \
             scripts/tests/test_run_python_tests.py \
             scripts/tests/test_run_tests_in_parallel.py \
             scripts/tests/test_test_machine_guard.py \

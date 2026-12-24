@@ -158,14 +158,12 @@ struct ResearchTopicPublisher {
     }
 
     private func run(script: URL, stage: URL, scope: ResearchPublishScope, webRepo: URL, topicID: String, verifyOnly: String?) throws -> ResearchPublishResult {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = [
+        let process = BundledScript.makeProcess(executable: URL(fileURLWithPath: "/usr/bin/env"), arguments: [
             "python3", script.path,
             "--web-repo", webRepo.path, "--remote", scope.remote, "--branch", scope.branch, "--site", scope.site,
             "--topic", topicID, "--stage", stage.path, "--work-dir", scopeStore.workDirectory.path,
             "--verify-seconds", String(verifySeconds), "--verify-interval", String(verifyInterval),
-        ]
+        ])
         if let verifyOnly { process.arguments?.append(contentsOf: ["--verify-only", verifyOnly]) }
         let access = try Self.accessInput(site: scope.site, confirmed: scope.isConfirmedByPerson && isolation == nil,
                                           store: KeychainPhoneAccessTokenStore())
@@ -173,9 +171,7 @@ struct ResearchTopicPublisher {
         if access != nil {
             process.arguments?.append("--access-stdin")
             process.standardInput = input
-            var env = ProcessInfo.processInfo.environment
-            for key in ["SSLKEYLOGFILE", "NODE_DEBUG", "NODE_OPTIONS", "PYTHONINSPECT"] { env.removeValue(forKey: key) }
-            process.environment = env
+            for key in ["SSLKEYLOGFILE", "NODE_DEBUG", "NODE_OPTIONS", "PYTHONINSPECT"] { process.environment?.removeValue(forKey: key) }
         }
         try fileManager.createDirectory(at: scopeStore.workDirectory, withIntermediateDirectories: true)
         let out = Pipe()

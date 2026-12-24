@@ -1,12 +1,12 @@
-"""Tests for scripts/run_python_tests.py: every file runs, and one bad file fails the run."""
+"""Tests for scripts/run_python_tests.py: every test runs on GitHub or on the Mac, and one bad file fails the run."""
 import importlib.util
 import json
 import os
+import re
 import shutil
 import site
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -31,10 +31,10 @@ def run(tmp_path, monkeypatch, capfd):
     monkeypatch.setattr(mod, "TIMES_FILE", tmp_path / "times.json")
     monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "2")
 
-    def main(files):
+    def main(files, part="all"):
         for name, source in files.items():
             (tests / name).write_text(source)
-        return mod.main(), capfd.readouterr().out
+        return mod.main(part, needed=[*mod.MAC_ONLY, *mod.ALSO_ON_MAC]), capfd.readouterr().out
     return main
 
 
@@ -68,6 +68,148 @@ def test_no_files_fails(run):
     assert run({})[0] == 1
 
 
+# --- the split between GitHub and the Mac ----------------------------------------------------------
+
+LISTED = [*mod.MAC_ONLY, *mod.ALSO_ON_MAC, *mod.ELSEWHERE]
+SKIPPED = "import pytest\n@pytest.mark.skip(reason='no browser')\ndef test_x():\n    pass\n"
+
+
+def stand_ins(tests: Path) -> None:
+    """A passing test under every name in the lists."""
+    for name in {test.split("::")[0] for test in LISTED}:
+        source = "import unittest\ndef test_elsewhere():\n    pass\n"
+        for test in [t for t in LISTED if t.startswith(name + "::")]:
+            *cls, function = test.split("::")[1:]
+            source += (f"class {cls[0]}(unittest.TestCase):\n    def {function}(self):\n        pass\n" if cls
+                       else f"def {function}():\n    pass\n")
+        (tests / name).write_text(source)
+
+
+def test_the_lists_name_real_tests():
+    for test in LISTED:
+        name, *inside = test.split("::")
+        source = (mod.TESTS / name).read_text()
+        assert all(f"def {part}(" in source or f"class {part}(" in source for part in inside), test
+
+
+def test_every_test_runs_in_at_least_one_place():
+    tests = mod.TESTS
+    files = {p.name: p for p in tests.glob("test_*.py")}
+    linux = mod.pytest_targets("linux", files, [])
+    mac = mod.pytest_targets("mac", files, [*mod.MAC_ONLY, *mod.ALSO_ON_MAC])
+    assert set(linux) == set(files)
+    left_out = {t.split("scripts/tests/")[1] for targets in linux.values() for t in targets if t.startswith("--deselect=")}
+    on_mac = {str(Path(t).relative_to(tests)) for targets in mac.values() for t in targets}
+    assert left_out == set(mod.MAC_ONLY) | set(mod.ELSEWHERE) and set(mod.MAC_ONLY) <= on_mac
+    # Other jobs run the rest, and a change to what those tests check asks for them before the merge.
+    checks = (tests.parent / "delivery_checks").read_text()
+    for test in mod.ELSEWHERE:
+        assert f'"{Path(test.split("::")[0]).stem.removeprefix("test_")}"' in checks
+        assert test.split("::")[0] in (tests.parents[1] / ".github/workflows/controls-contract-guard.yml").read_text()
+
+
+@pytest.mark.parametrize("changed,files", [
+    (["Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift", "scripts/validate_web_library.py",
+      "Resources/WebLibraryTemplate/topics.js", "Resources/WebLibraryTemplate/compare.js",
+      "docs/PHONE_WRITEBACK_CONTRACT.md"], set()),
+    (["Resources/WebLibraryTemplate/app-photos.js"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
+    (["Sources/SpinLabApp/Library/Phone/PhoneNoteApplier.swift"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
+    (["scripts/test_files.py"], {"test_files"}),
+    (["scripts/publish_web_library.sh"], {"web_library_publish_guards"}),
+])
+def test_the_mac_runs_only_what_a_changed_file_calls_for(changed, files):
+    needed = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_on_mac(changed)}
+    assert needed == files
+
+
+def test_everything_the_phone_tests_load_calls_for_them():
+    """Their harnesses, the scripts of the two pages they open, and the Swift code that picks a phone entry up."""
+    root = mod.TESTS.parents[1]
+    template = root / "Resources/WebLibraryTemplate"
+    pages = "".join((template / page).read_text() for page in ("index.html", "new-sample.html"))
+    # Shared with the other pages, which the tests on GitHub cover: topics, comparison and research links.
+    shared = {"topics-core.js", "compare.js", "research-link.js"}
+    loaded = [f"Resources/WebLibraryTemplate/{name}" for name in re.findall(r'src="\./([\w-]+\.js)', pages) if name not in shared]
+    loaded += [f"scripts/tests/{p.name}" for p in mod.TESTS.glob("mobile_*harness.mjs")]
+    loaded += ["Resources/WebLibraryTemplate/index.html", "Resources/WebLibraryTemplate/sw.js", "scripts/export_static_library.py"]
+    loaded += [str(p.relative_to(root)) for p in (root / "Sources/SpinLabApp/Library/Phone").glob("*.swift")]
+    assert len(loaded) > 15
+    assert [path for path in loaded if not mod.PHONE.search(path)] == []
+
+
+def test_the_private_checkout_is_found_from_a_worktree(tmp_path):
+    from web_library_repo import web_library_repo
+    main, tree, private = tmp_path / "code/SpinLab", tmp_path / "elsewhere/tree", tmp_path / "code/SpinLab-Web-Library"
+    main.mkdir(parents=True)
+    for args in (["init", "-q"], ["-c", "user.name=F", "-c", "user.email=f@example.org", "commit", "-qm", "x", "--allow-empty"],
+                 ["worktree", "add", "-q", str(tree)]):
+        subprocess.run(["git", *args], cwd=main, check=True)
+    assert not web_library_repo(tree).exists()
+    private.mkdir()
+    assert web_library_repo(tree).samefile(private) and web_library_repo(main) == private
+
+
+def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    stand_ins(mod.TESTS)
+    status, linux = run({"test_a.py": PASSING}, "linux")
+    assert status == 0, linux
+    files = len(list(mod.TESTS.glob("test_*.py")))
+    left_out = [*mod.MAC_ONLY, *mod.ELSEWHERE]
+    assert f"{len(left_out)} deselected, {files + len(mod.ALSO_ON_MAC) - 1} passed" in linux
+    assert all(test in linux for test in left_out)  # the log says what is left to others
+    status, mac = run({}, "mac")
+    assert status == 0, mac
+    assert "test_a.py" not in mac and "GitHub part" not in mac
+
+
+def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "4")
+    stand_ins(mod.TESTS)
+    real, busy, overlaps = mod.run_file, [], []
+
+    def run_file(targets):
+        swift = Path(targets[0].split("::")[0]).name in mod.SWIFTPM
+        if swift:
+            overlaps.append(len(busy))
+            busy.append(1)
+        try:
+            return real(targets)
+        finally:
+            if swift:
+                busy.pop()
+
+    monkeypatch.setattr(mod, "run_file", run_file)
+    status, out = run({}, "mac")
+    assert status == 0, out
+    assert overlaps == [0] * 3
+
+
+def test_every_file_that_runs_swift_in_the_checkout_is_listed():
+    used = {p.name for p in mod.TESTS.glob("test_*.py") if '["swift", "build"' in p.read_text()}
+    for harness in mod.TESTS.glob("*.mjs"):
+        if "cwd: repoRoot" in harness.read_text() and "'swift'" in harness.read_text():
+            used |= {p.name for p in mod.TESTS.glob("test_*.py") if harness.name in p.read_text()}
+    assert used - {"test_delivery_checks.py", "test_run_python_tests.py"} == mod.SWIFTPM
+
+
+RENAMED = "def test_mobile_photo_send_renamed():\n    pass\n"
+
+
+@pytest.mark.parametrize("part,name,source,why", [
+    ("linux", "test_mobile_photo_cloud.py", RENAMED, "MAC_ONLY and ELSEWHERE name 1 of its tests, pytest found 0"),
+    ("mac", "test_mobile_photo_cloud.py", RENAMED, "failed files: test_mobile_photo_cloud.py"),
+    ("linux", "test_a.py", SKIPPED, "skipped here"),
+    ("mac", "test_test_files.py", SKIPPED, "skipped here"),
+])
+def test_a_skip_or_an_outdated_name_fails_the_part(run, tmp_path, monkeypatch, part, name, source, why):
+    monkeypatch.chdir(tmp_path)
+    stand_ins(mod.TESTS)
+    status, out = run({name: source}, part)
+    assert status == 1 and why in out and f"failed files: {name}" in out
+
+
 @pytest.fixture
 def runner(tmp_path):
     scripts = tmp_path / "scripts"
@@ -85,11 +227,8 @@ def runner(tmp_path):
     env.update(SPINLAB_TEST_LOCK_FILE=str(tmp_path / ".build/lock"), SPINLAB_GAME_MODE_CMD="echo off",
                HOME=str(tmp_path / ".build/home"))
     env.pop("PYTEST_ADDOPTS", None)
-    env["SPINLAB_CHROME"] = sys.executable  # tool identity only, never launched
     tools = tmp_path / ".build/bin"
     tools.mkdir(parents=True)
-    for name in ("node", "openssl"):
-        (tools / name).symlink_to(sys.executable)
     fake_review.install(tools)
     env["PATH"] = str(tools) + os.pathsep + env["PATH"]
 
@@ -97,9 +236,14 @@ def runner(tmp_path):
         return subprocess.run([sys.executable, *args], env=env, cwd=tmp_path,
                               capture_output=True, text=True, timeout=30)
 
-    def commit():
-        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"],
-                     ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+    def commit(change=None):
+        """The files as main, or with ``change`` a commit after main that adds this file."""
+        steps = [["init", "-q"], ["add", "."], ["commit", "-qm", "base"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]
+        if change:
+            (tmp_path / change).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / change).write_text("changed")
+            steps = [["add", "."], ["commit", "-qm", "change"]]
+        for args in steps:
             subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
                            cwd=tmp_path, check=True, env=env)
 
@@ -108,6 +252,7 @@ def runner(tmp_path):
 
 def test_python_command_needs_intent_and_takes_one_lock(runner):
     tests, _, commit, launch = runner
+    stand_ins(tests)
     (tests / "test_fixture.py").write_text(PASSING)
     commit()
     script = "scripts/run_python_tests.py"
@@ -118,127 +263,53 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     review.write_text("draft")
     early = launch(script, "--final")
     assert early.returncode == 2 and "still a Draft" in early.stderr and "files running" not in early.stdout
-    review.write_text("offline")
-    assert "1 passed" in launch(script, "--final", "--without-review", "GitHub is down").stdout
     review.unlink()
+    nothing = launch(script, "--final")
+    assert nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in nothing.stdout
+    assert "[machine-guard]" not in nothing.stdout  # it does not even wait for the Mac
+    commit("Resources/WebLibraryTemplate/photo-upload.js")
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
-        assert "1 passed" in result.stdout
+        assert "Mac part passed: 4 passed" in result.stdout and "test_fixture.py" not in result.stdout
 
 
-def test_final_only_reuses_complete_web_passes_and_preserves_failure(runner, tmp_path):
+def test_the_mac_part_needs_githubs_result_for_the_same_commit(runner):
     tests, _, commit, launch = runner
-    web, skipped = "test_publish_research_topics.py", "test_research_topics_page.py"
-    installed, broken = "test_web_library_publish_guards.py", "test_other.py"
-    (tests / web).write_text(PASSING)
-    (tests / skipped).write_text(PASSING + "\nimport pytest\ndef test_skip(): pytest.skip('fixture')\n")
-    (tests / broken).write_text(
-        "from pathlib import Path\ndef test_browser():\n"
-        "    assert Path('.build/repaired').exists(), 'Chrome exited (code 0) private-sentinel'\n")
-    (tests / installed).write_text(PASSING)
+    stand_ins(tests)
+    (tests / "test_fixture.py").write_text(PASSING)
+    commit()
+    script = "scripts/run_python_tests.py"
+    linux = tests.parents[1] / ".build/home/linux"
+    linux.parent.mkdir(parents=True, exist_ok=True)
+    for state, says in (("none", "gh workflow run python-suite.yml"), ("skipped", "gh workflow run python-suite.yml"),
+                        ("in_progress", "not finished"), ("failure", "did not pass")):
+        linux.write_text(state)
+        stopped = launch(script, "--final")
+        assert stopped.returncode == 2 and says in stopped.stderr and "files running" not in stopped.stdout, state
+    # Without GitHub nothing else has run the other tests, so all of them run here.
+    alone = launch(script, "--final", "--without-review", "GitHub is down")
+    assert alone.returncode == 0 and "whole suite passed" in alone.stdout and "test_fixture.py: 1 passed" in alone.stdout
+    # GitHub's own part needs neither a review nor a result.
+    github = launch(script, "--linux")
+    assert github.returncode == 0 and "GitHub part passed" in github.stdout, github.stdout + github.stderr
+
+
+def test_a_failure_leaves_bounded_clues(runner, tmp_path):
+    tests, _, commit, launch = runner
+    broken = "test_other.py"
+    (tests / broken).write_text("def test_browser():\n    assert False, 'Chrome exited (code 0) private-sentinel'\n")
     commit()
     script = "scripts/run_python_tests.py"
     build = tmp_path / ".build"
-    state, report = build / "spinlab-python-run.json", build / "spinlab-python-failure.json"
-    first = launch(script, "--final")
+    report = build / "spinlab-python-failure.json"
+    first = launch(script, "--final", "--without-review", "GitHub is down")
     assert first.returncode == 1, first.stdout + first.stderr
-    original = state.read_bytes(), report.read_bytes()
-    assert json.loads(original[0])["passed"] == {web: 1}
-    failure = json.loads(original[1])["failed"][broken]
+    original = report.read_bytes()
+    failure = json.loads(original)["failed"][broken]
     assert failure["tests"] == ["test_browser"] and failure["chrome_exit"] and failure["load"]
-    assert failure["locations"] == [broken + ":3"]
-    assert b"private-sentinel" not in original[1]
-    check = launch(script, "--diagnostic", "--reason", "under load")
-    assert check.returncode == 1 and "4 of 4 files running" in check.stdout
-    assert original == (state.read_bytes(), report.read_bytes())
-    (build / "repaired").touch()
-    retry = launch(script, "--final")
-    assert retry.returncode == 0 and "3 of 4 files running" in retry.stdout, retry.stdout + retry.stderr
-    assert f"[python-tests] {installed}: 1 passed" in retry.stdout
-    assert "INTERMITTENT" in retry.stdout and "4 passed, 1 skipped" in retry.stdout
-    assert not state.exists() and report.read_bytes() == original[1]
-    assert "4 of 4 files running" in launch(script, "--final").stdout
-
-
-def test_resume_requires_same_checkout_tools_and_settings(runner, tmp_path, monkeypatch):
-    tests, env, commit, _ = runner
-    files = sorted(mod.LOCAL_WEB)
-    for name in files:
-        (tests / name).write_text(PASSING)
-    commit()
-    monkeypatch.setattr(mod, "TESTS", tests)
-    for key in ("SPINLAB_CHROME", "PATH"):
-        monkeypatch.setenv(key, env[key])
-    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    monkeypatch.delenv("SPINLAB_RESEARCH_CAPTURES", raising=False)
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
-    key = mod.snapshot(head, files)
-    assert key
-    monkeypatch.setenv("SPINLAB_TEST_FILES", "fresh")
-    monkeypatch.setenv("TMPDIR", "fresh")
-    assert key == mod.snapshot(head, files)
-    assert key != mod.snapshot(head, files[:-1])
-    assert mod.snapshot("old", files) is None
-    with monkeypatch.context() as patch:
-        patch.setenv("SPINLAB_RULES_BOOK_DIR", "new")
-        assert key != mod.snapshot(head, files)
-        patch.setenv("SPINLAB_CHROME", "missing")
-        assert mod.snapshot(head, files) is None
-    (tests / files[0]).write_text("")
-    assert mod.snapshot(head, files) is None
-
-
-def test_old_credit_for_installed_app_is_rejected(tmp_path):
-    app = "test_web_library_publish_guards.py"
-    state = tmp_path / "state"
-    state.write_text(json.dumps(dict(key="abc", started=time.time(), passed={app: 1}, failed=["test_other.py"])))
-    assert not mod.prior_run(state, "abc", [app, "test_other.py"])
-
-
-def test_invalid_or_expired_record_never_skips_a_file(tmp_path):
-    files = sorted(mod.LOCAL_WEB)
-    state = tmp_path / "state"
-    data = dict(key="abc", passed={files[0]: 4}, failed=files[1:], started=time.time())
-    for change in (dict(key="old"), dict(started=time.time() - mod.RESUME_MAX_SEC - 1),
-                   dict(started=None), dict(failed=[files[0]]), dict(failed=[]),
-                   dict(passed={"unknown": 1}), dict(passed={files[0]: -1})):
-        state.write_text(json.dumps({**data, **change}))
-        assert not mod.prior_run(state, "abc", files)
-    state.write_text("{")
-    assert not mod.prior_run(state, "abc", files)
-
-
-@pytest.mark.parametrize("scenario", ["force", "changed", "skipped", "interrupted"])
-def test_resumed_runs_fail_closed(tmp_path, monkeypatch, capfd, scenario):
-    tests = tmp_path / "scripts/tests"
-    tests.mkdir(parents=True)
-    web = sorted(mod.LOCAL_WEB)[0]
-    for name in (web, "test_other.py"):
-        (tests / name).touch()
-    monkeypatch.setattr(mod, "TESTS", tests)
-    monkeypatch.setattr(mod, "TIMES_FILE", tmp_path / "times.json")
-    monkeypatch.setenv("SPINLAB_TEST_ALL_CHUNKS", "1" if scenario == "force" else "0")
-    state = tmp_path / ".build/spinlab-python-run.json"
-    mod.save_json(state, dict(key="same", started=time.time(), passed={web: 2}, failed=["test_other.py"]))
-    keys = iter(["same", "new" if scenario == "changed" else "same"])
-    monkeypatch.setattr(mod, "snapshot", lambda *_: next(keys))
-    seen = []
-
-    def run_file(path):
-        seen.append(path.name)
-        if scenario == "interrupted":
-            raise RuntimeError("interrupted")
-        return 0, ("1 skipped" if scenario == "skipped" else "1 passed") + " in 1s", 1
-
-    monkeypatch.setattr(mod, "run_file", run_file)
-    if scenario == "interrupted":
-        with pytest.raises(RuntimeError, match="interrupted"):
-            mod.main("head")
-        assert not state.exists()
-        return
-    assert mod.main("head") == (0 if scenario == "force" else 1)
-    assert ("test_other.py" in seen) and (web in seen) == (scenario == "force")
-    if scenario == "skipped":
-        assert "INTERMITTENT" not in capfd.readouterr().out
+    assert failure["locations"] == [broken + ":2"]
+    assert b"private-sentinel" not in original
+    assert launch(script, "--diagnostic", "--reason", "under load").returncode == 1
+    assert report.read_bytes() == original and (build / "spinlab-python-diagnostic.json").exists()
