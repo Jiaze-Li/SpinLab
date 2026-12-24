@@ -11,8 +11,7 @@ struct SampleGalleryTests {
         let chart = WorkflowGalleryItem(
             chartIdentityKey: "same", chartImagePath: "c.png", manifestPath: "c.json",
             canonicalWorkflowID: "ahe", rawWorkflowID: "ahe", generatedAt: .distantPast,
-            tabKey: nil, associatedSampleKeys: ["A"], isMultiSample: false, imageStatus: .missingFile,
-            manifestStatus: .missingFile, hasMeasurementAssociation: false, displayTitle: "History"
+            tabKey: nil, associatedSampleKeys: ["A"], isMultiSample: false, imageStatus: .missingFile, hasMeasurementAssociation: false, displayTitle: "History"
         )
         let plot = FormalPlotSummary(
             plotID: "same", revision: 2, isStale: true, title: "Field sweep", workflowLabel: "3ω",

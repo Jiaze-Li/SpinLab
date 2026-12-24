@@ -103,13 +103,6 @@ struct WorkflowGalleryQueryService: Sendable {
                 imageStatus = .missingFile
             }
 
-            let manifestStatus: WorkflowGalleryAssetStatus
-            if let manifestURL = try? resolver.absoluteURL(for: entry.manifestPath) {
-                manifestStatus = fm.fileExists(atPath: manifestURL.path) ? .available : .missingFile
-            } else {
-                manifestStatus = .missingFile
-            }
-
             let sortedSamples = entry.sampleKeys.sorted()
             let isMulti = sortedSamples.count > 1
             let hasMeasurement = !entry.chartIdentityKey.isEmpty && allIndexedMeasurementChartKeys.contains(entry.chartIdentityKey)
@@ -126,7 +119,6 @@ struct WorkflowGalleryQueryService: Sendable {
                 associatedSampleKeys: sortedSamples,
                 isMultiSample: isMulti,
                 imageStatus: imageStatus,
-                manifestStatus: manifestStatus,
                 hasMeasurementAssociation: hasMeasurement,
                 displayTitle: title
             ))

@@ -99,9 +99,8 @@ final class LibrarySyncService {
         return libraryDiffEngine.diff(current: effectiveBaseline, updated: previewIndex)
     }
 
-    func makeReview(diff: LibraryDiff, generatedAt: Date = Date()) -> LibraryRefreshReview {
+    func makeReview(diff: LibraryDiff) -> LibraryRefreshReview {
         LibraryRefreshReview(
-            generatedAt: generatedAt,
             newSamples: diff.newSamples.sorted { $0.displayName < $1.displayName },
             changedSamples: diff.changedSamples.sorted { $0.sample.displayName < $1.sample.displayName },
             removedSamples: diff.removedSamples.sorted { $0.displayName < $1.displayName },

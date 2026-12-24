@@ -77,9 +77,6 @@ struct WorkflowGalleryItem: Identifiable, Hashable, Sendable {
     /// Status of the PNG image on disk (.available, .missingFile, .unreadable).
     var imageStatus: WorkflowGalleryAssetStatus
 
-    /// Status of the .manifest.json on disk (.available, .missingFile, .unreadable).
-    var manifestStatus: WorkflowGalleryAssetStatus
-
     /// True if at least one sample's `measurement_plot_index.json` links to this chart identity.
     var hasMeasurementAssociation: Bool
 
@@ -97,7 +94,6 @@ struct WorkflowGalleryItem: Identifiable, Hashable, Sendable {
         associatedSampleKeys: [String],
         isMultiSample: Bool,
         imageStatus: WorkflowGalleryAssetStatus,
-        manifestStatus: WorkflowGalleryAssetStatus,
         hasMeasurementAssociation: Bool,
         displayTitle: String
     ) {
@@ -111,7 +107,6 @@ struct WorkflowGalleryItem: Identifiable, Hashable, Sendable {
         self.associatedSampleKeys = associatedSampleKeys
         self.isMultiSample = isMultiSample
         self.imageStatus = imageStatus
-        self.manifestStatus = manifestStatus
         self.hasMeasurementAssociation = hasMeasurementAssociation
         self.displayTitle = displayTitle
     }

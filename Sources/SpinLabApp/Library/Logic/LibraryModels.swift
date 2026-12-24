@@ -33,7 +33,6 @@ struct LibraryDiff: Hashable {
 
 struct LibraryRefreshReview: Identifiable, Hashable {
     var id: UUID = UUID()
-    var generatedAt: Date
     var newSamples: [LibrarySample]
     var changedSamples: [LibrarySampleChange]
     var removedSamples: [LibrarySample]
