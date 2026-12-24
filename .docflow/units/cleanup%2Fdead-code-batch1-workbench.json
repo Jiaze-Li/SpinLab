@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T03:38:39.197Z",
+  "task": {
+    "id": "cleanup/dead-code-batch1-workbench",
+    "branch": "cleanup/dead-code-batch1-workbench",
+    "title": "cleanup/dead-code-batch1-workbench",
+    "task": "Development branch: cleanup/dead-code-batch1-workbench",
+    "started": "2026-12-24T03:38:24Z",
+    "status": "In progress",
+    "current": "Remove 51 unused Workbench declarations (dead-code batch 1)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "8c461b453ffa36474e6c8bd45b6696da8a318b2d",
+        "branch": "cleanup/dead-code-batch1-workbench",
+        "timestamp": "2026-12-24T03:38:24Z",
+        "message": "Remove 51 unused Workbench declarations (dead-code batch 1)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
