@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:57:19.966Z",
+  "updatedAt": "2026-12-24T11:19:52.595Z",
   "task": {
     "id": "claude/parallel-groups-new-layout",
     "branch": "claude/parallel-groups-new-layout",
     "title": "claude/parallel-groups-new-layout",
     "task": "Development branch: claude/parallel-groups-new-layout",
     "started": "2026-12-24T09:14:42Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into claude/parallel-groups-new-layout",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 870,
-      "state": "open",
+      "state": "closed",
       "title": "Run the Swift test groups side by side with SwiftPM's newer build system too",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/870",
-      "merged": false,
-      "updatedAt": "2026-12-24T09:56:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T11:19:39Z",
+      "closedAt": "2026-12-24T11:19:39Z",
+      "updatedAt": "2026-12-24T11:19:39Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T11:19:39Z",
+    "outcome": "Merged"
   }
 }
