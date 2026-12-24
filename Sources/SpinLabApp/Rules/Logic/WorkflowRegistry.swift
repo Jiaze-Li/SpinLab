@@ -5,7 +5,6 @@ struct WorkflowBundle {
     let workflowExtension: WorkflowExtension
     let metadataExtension: MetadataExtension
     let analysisModule: AnalysisModuleExtension
-    let viewExtension: ViewExtension
     /// Rules the import pipeline reads its file extensions from. The default follows the active
     /// Rule Book; a caller that must not depend on that process-wide state injects its own.
     var importRuleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared
@@ -28,12 +27,6 @@ final class WorkflowRegistry {
         }
     }
 
-    func bundle(for workflow: WorkflowKey) -> WorkflowBundle? {
-        withLock {
-            bundlesByKind[workflow]
-        }
-    }
-
     func defaultBundle() -> WorkflowBundle {
         if let existing = withLock({
             if let configured = bundlesByKind[fallbackKind] {
@@ -48,8 +41,7 @@ final class WorkflowRegistry {
         return WorkflowBundle(
             workflowExtension: AMRPHEWorkflowExtension(),
             metadataExtension: AMRPHEMetadataExtension(),
-            analysisModule: AMRPHEAnalysisModuleExtension(),
-            viewExtension: AMRPHEViewExtension()
+            analysisModule: AMRPHEAnalysisModuleExtension()
         )
     }
 
@@ -58,32 +50,28 @@ final class WorkflowRegistry {
             WorkflowBundle(
                 workflowExtension: AMRPHEWorkflowExtension(),
                 metadataExtension: AMRPHEMetadataExtension(),
-                analysisModule: AMRPHEAnalysisModuleExtension(),
-                viewExtension: AMRPHEViewExtension()
+                analysisModule: AMRPHEAnalysisModuleExtension()
             )
         )
         register(
             WorkflowBundle(
                 workflowExtension: ThreeOmegaAHEWorkflowExtension(),
                 metadataExtension: ThreeOmegaAHEMetadataExtension(),
-                analysisModule: ThreeOmegaAHEAnalysisModuleExtension(),
-                viewExtension: ThreeOmegaAHEViewExtension()
+                analysisModule: ThreeOmegaAHEAnalysisModuleExtension()
             )
         )
         register(
             WorkflowBundle(
                 workflowExtension: XYRotationWorkflowExtension(),
                 metadataExtension: XYRotationMetadataExtension(),
-                analysisModule: XYRotationAnalysisModuleExtension(),
-                viewExtension: XYRotationViewExtension()
+                analysisModule: XYRotationAnalysisModuleExtension()
             )
         )
         register(
             WorkflowBundle(
                 workflowExtension: RSMWorkflowExtension(),
                 metadataExtension: RSMMetadataExtension(),
-                analysisModule: RSMAnalysisModuleExtension(),
-                viewExtension: RSMViewExtension()
+                analysisModule: RSMAnalysisModuleExtension()
             )
         )
     }

@@ -280,41 +280,11 @@ extension SpinLabAppState {
         confirmationDraftBuilder.canonicalWorkflowID(from: rawWorkflow)
     }
 
-    private func makeArchivedRecord(
-        from pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> SpinLabDomain.ArchivedRecord {
-        let context = ArchivedRecordBuildContext(
-            pending: pending,
-            draft: draft,
-            registryLookup: registryLookup,
-            domainContext: archivedRecordDomainContext
-        )
-        return importPipeline.workflowExtension.createArchivedRecord(context: context)
-    }
-
     private func isMissingConditionValue(_ value: String?) -> Bool {
         guard let normalizedValue = normalized(value) else {
             return true
         }
         return normalizedValue.caseInsensitiveCompare("UNKNOWN") == .orderedSame
-    }
-
-    private func metadataValue(in lookup: SampleRegistryLookupResult?, keys: [String]) -> String? {
-        archivedRecordResolverService.metadataValue(in: lookup, keys: keys)
-    }
-
-    private func measurementNotes(
-        for pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String {
-        archivedRecordResolverService.measurementNotes(
-            for: pending,
-            draft: draft,
-            registryLookup: registryLookup
-        )
     }
 
     private func substrateWarning(
