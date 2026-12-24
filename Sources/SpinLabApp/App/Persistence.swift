@@ -93,6 +93,8 @@ final class LocalJSONPersistence: SpinLabPersistence {
             return SpinLabInteractionSnapshot()
         }
 
+        // Every version is read as it is: the Library selection has the same fields in all of them, and the page checks
+        // it against the stored samples. Fields of the removed browser selection are ignored.
         if let envelope = try? decoder.decode(InteractionSnapshotEnvelope.self, from: data) {
             return envelope.snapshot
         }
