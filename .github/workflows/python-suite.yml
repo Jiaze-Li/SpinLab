@@ -52,6 +52,8 @@ jobs:
     if: needs.scope.outputs.required == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SPINLAB_PYTHON_TEST_WORKERS: '4'
     steps:
       # Some tests read the history and origin/main.
       - uses: actions/checkout@v5
@@ -62,14 +64,23 @@ jobs:
         with:
           node-version: 24
 
-      - name: Python packages
-        run: python3 -m pip install --quiet pytest matplotlib
-
-      - name: Every test that does not need a Mac
-        env:
-          SPINLAB_PYTHON_TEST_WORKERS: '4'
+      # The page scripts look for Chrome where macOS has it unless this names it.
+      - name: Chrome
         run: |
           google-chrome --version
-          # The page scripts look for Chrome where macOS has it unless this names it.
-          export SPINLAB_CHROME="$(command -v google-chrome)"
+          echo "SPINLAB_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
+      - name: Every test that does not need a Mac
+        run: &suite |
+          python3 --version
+          python3 -m pip install --quiet pytest matplotlib
           python3 -u scripts/run_python_tests.py --linux
+
+      # The same scripts run on Jack's Mac, whose Python is older than this machine's. What only a newer version
+      # understands has to fail here, not in a full run there. docs-guard.yml names the version too.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: The same tests with the Python version of Jack's Mac
+        run: *suite
