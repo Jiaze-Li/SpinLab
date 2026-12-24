@@ -30,7 +30,14 @@
         "message": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 851,
+      "state": "open",
+      "title": "Fill 3ω evidence numbers from the Dataset when a research update is saved",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/851",
+      "merged": false,
+      "updatedAt": "2026-12-24T04:12:02Z"
+    },
     "completed": null,
     "outcome": null
   }
