@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:25:37.786Z",
+  "task": {
+    "id": "cloud-test-github/dead-code-batch8",
+    "branch": "cloud-test-github/dead-code-batch8",
+    "title": "cloud-test-github/dead-code-batch8",
+    "task": "Development branch: cloud-test-github/dead-code-batch8",
+    "started": "2026-12-24T09:25:18Z",
+    "status": "In progress",
+    "current": "cloud test: dead-code-batch8",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:25:18Z",
+        "text": "Remove unused Library drawer-creation, dossier, alias and gallery-count code (dead-code batch 8)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "1417c10d8d3554c3d862bbff47422bbf3abb94e5",
+        "branch": "cloud-test-github/dead-code-batch8",
+        "timestamp": "2026-12-24T09:25:18Z",
+        "message": "Remove unused Library drawer-creation, dossier, alias and gallery-count code (dead-code batch 8)"
+      },
+      {
+        "sha": "f2d12fcae5c3999d780c9acecace7ff462c20c24",
+        "branch": "cloud-test-github/dead-code-batch8",
+        "timestamp": "2026-12-24T09:25:18Z",
+        "message": "cloud test: dead-code-batch8"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
