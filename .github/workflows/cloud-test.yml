@@ -43,7 +43,7 @@ jobs:
   build-and-test:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
-    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'macos-latest' || fromJSON('["self-hosted", "spinlab-mac"]') }}
+    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'macos-26-intel' || fromJSON('["self-hosted", "spinlab-mac"]') }}
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
@@ -117,8 +117,8 @@ jobs:
           # On Jack's Mac the build takes the same lock as his local runs and waits for Game Mode.
           guard=()
           if [[ "$ON_GITHUB" != "true" ]]; then guard=(python3 -u scripts/test_machine_guard.py --); fi
-          ${guard[@]+"${guard[@]}"} swift build --build-tests > build.log 2>&1 || status=$?
-          grep -E "error:" -A4 build.log | head -200 || true
+          ${guard[@]+"${guard[@]}"} swift build --build-tests -Xswiftc -continue-building-after-errors > build.log 2>&1 || status=$?
+          grep -E "error:" -A2 build.log | head -900 || true
           tail -3 build.log
           echo "build took $((SECONDS - start))s"
           exit $status
