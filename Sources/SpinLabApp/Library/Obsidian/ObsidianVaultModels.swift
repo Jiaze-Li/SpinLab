@@ -76,8 +76,6 @@ enum ObsidianIdentityResolution: Hashable, Sendable {
     case unresolvedSample
     /// no batch token could be extracted from the note at all.
     case unresolvedBatch
-    /// more than one conflicting batch token candidate found in the note.
-    case ambiguousBatch
 }
 
 enum ObsidianDiagnosticKind: String, Hashable, Sendable {

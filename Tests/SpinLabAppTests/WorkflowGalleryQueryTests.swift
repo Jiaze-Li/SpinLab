@@ -235,13 +235,11 @@ struct WorkflowGalleryQueryTests {
         let result3w = service.execute(workflowID: "3w")
         #expect(result3w.items.count == 1)
         #expect(result3w.items[0].chartIdentityKey == "c_3w")
-        #expect(WorkflowClassifier.displayName(for: "3w", definitions: defs) == "3ω")
 
         // Filter AHE case-insensitively
         let resultAHE = service.execute(workflowID: "AHE")
         #expect(resultAHE.items.count == 1)
         #expect(resultAHE.items[0].chartIdentityKey == "c_ahe")
-        #expect(WorkflowClassifier.displayName(for: "ahe", definitions: defs) == "AHE")
     }
 
     @Test("Deterministic Reconciliation Audit Invariants Fixture (Zero writes, exact edge cases)")

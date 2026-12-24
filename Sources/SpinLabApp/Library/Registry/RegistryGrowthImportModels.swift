@@ -240,11 +240,6 @@ struct RegistryGrowthImportPlan: Sendable {
     /// is *not* clean — it stays in `items` so the disagreement stays
     /// visible, and is not counted here.
     var existingCount: Int
-
-    var appendCount: Int { items.filter { if case .appendNewRow = $0.action { return true }; return false }.count }
-    var fillReservedCount: Int { items.filter { if case .fillReservedRow = $0.action { return true }; return false }.count }
-    var skipExistingCount: Int { items.filter { if case .skipExisting = $0.action { return true }; return false }.count }
-    var blockedCount: Int { items.filter { if case .blocked = $0.action { return true }; return false }.count }
 }
 
 /// Operation-type counts for a selected Apply — see

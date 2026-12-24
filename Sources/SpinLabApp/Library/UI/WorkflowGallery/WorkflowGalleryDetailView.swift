@@ -385,15 +385,6 @@ struct WorkflowGalleryDetailView: View {
         Self.findDrawerInfo(for: sampleKey, in: appState)
     }
 
-    /// Save, then run the waiting navigation. A failed save keeps the Gallery
-    /// route and the pending edit for retry. Returns whether the jump ran.
-    @discardableResult
-    static func saveThenSwitchIfPossible(in appState: any LibraryAppContext) -> Bool {
-        guard appState.library.hasPendingSelectionChange() else { return false }
-        appState.saveAndContinuePendingLibrarySelectionChange()
-        return !appState.library.hasPendingSelectionChange()
-    }
-
     /// "Open Sample" from the Gallery: one navigation request through the
     /// shared transaction. A dirty Drawer draft defers it behind the prompt.
     static func requestJumpToSample(

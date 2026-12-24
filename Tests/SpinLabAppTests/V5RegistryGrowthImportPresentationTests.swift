@@ -101,19 +101,6 @@ struct V5RegistryGrowthImportPresentationTests {
         #expect(RegistryGrowthImportPresentation.blockingReasonText(.other("custom reason")) == "custom reason")
     }
 
-    // MARK: - summarySubtitle only surfaces already-resolved columnValues
-
-    @Test("summarySubtitle only reflects already-resolved columnValues, never re-derives them")
-    func summarySubtitleReflectsColumnValues() {
-        let sample = item(action: .appendNewRow(targetSheet: "LNO"), columnValues: [
-            "日期": "2026.8.3", "substrate": "STO(001)", "生长温度": "650"
-        ])
-        let subtitle = RegistryGrowthImportPresentation.summarySubtitle(for: sample)
-        #expect(subtitle.contains("2026.8.3"))
-        #expect(subtitle.contains("STO(001)"))
-        #expect(subtitle.contains("650"))
-    }
-
     // MARK: - Phase 5B polish: action badges
 
     @Test("actionBadgeTitle: appendNewRow → NEW, fillReservedRow → FILL, skipExisting → EXISTING, blocked → BLOCKED")

@@ -79,9 +79,4 @@ final class WorkflowThumbnailCache: @unchecked Sendable {
         guard !Task.isCancelled else { return nil }
         return image
     }
-
-    /// Clears the in-memory cache.
-    func clear() {
-        cache.removeAllObjects()
-    }
 }

@@ -38,11 +38,6 @@ final class LibraryRegistryParser {
         )
     }
 
-    convenience init(ruleLoadResult: RuleLoader.LoadResult) {
-        let provider = InlineRuleProvider(loadResult: ruleLoadResult)
-        self.init(ruleProvider: provider)
-    }
-
     func parse(xlsxURL: URL, settings: LibrarySettings) throws -> ParsedResult {
         var warnings: [LibraryWarning] = []
         guard let file = XLSXFile(filepath: xlsxURL.path) else {
