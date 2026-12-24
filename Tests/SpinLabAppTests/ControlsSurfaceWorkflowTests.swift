@@ -388,21 +388,33 @@ private enum SurfaceSnapshots {
             // Z-range inner rows depend on the Z-domain mode (data state): compare at equal state.
             appState.workbench.rsmWorkspace.updateHeatmapZDomainState(appState.workbench.afmWorkspace.heatmapDisplayState.zDomainState)
             for kind in WorkbenchWorkflowKind.allCases {
-                let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-                let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
-                await Task.yield()
-                var perWidth: [CGFloat: Facts] = [:]
-                for width in ControlsSurfaceFixtures.representativeWidths {
-                    host.resize(to: width)
-                    await Task.yield()
-                    perWidth[width] = Facts(
-                        problems: ControlsGeometry.problems(host.probe, width: width),
-                        ids: host.probe.frames.keys.sorted(),
-                        common: section(host.probe, "common"), plot: section(host.probe, "plot"),
-                        hasSpecific: !d.specific.isEmpty)
+                // A surface with a misread text field says nothing about the workflow's layout. After ten such
+                // surfaces in a row the last one is compared as it is.
+                for _ in 0..<10 {
+                    let (perWidth, misread) = await measure(kind, appState)
+                    table[kind] = perWidth
+                    if misread { print("[MISREAD] \(kind)") }
+                    if !misread || ProcessInfo.processInfo.environment["EXP_NOFIX"] == "1" { break }
                 }
-                table[kind] = perWidth
             }
         }
+    }
+
+    private static func measure(_ kind: WorkbenchWorkflowKind, _ appState: SpinLabAppState) async -> ([CGFloat: Facts], misread: Bool) {
+        let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
+        let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
+        await Task.yield()
+        var perWidth: [CGFloat: Facts] = [:], misread = false
+        for width in ControlsSurfaceFixtures.representativeWidths {
+            host.resize(to: width)
+            await Task.yield()
+            misread = misread || host.hasMisreadField
+            perWidth[width] = Facts(
+                problems: ControlsGeometry.problems(host.probe, width: width),
+                ids: host.probe.frames.keys.sorted(),
+                common: section(host.probe, "common"), plot: section(host.probe, "plot"),
+                hasSpecific: !d.specific.isEmpty)
+        }
+        return (perWidth, misread)
     }
 }
