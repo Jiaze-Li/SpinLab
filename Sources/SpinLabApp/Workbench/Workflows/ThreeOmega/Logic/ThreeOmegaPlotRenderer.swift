@@ -36,17 +36,8 @@ struct ThreeOmegaPlotRenderer {
         displayUnits[quantity] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: quantity) ?? ""
     }
 
-    // Display-only overrides applied after payload construction (mirrors AHEWorkspaceStore pattern)
-    var titleOverride: String = ""
-    var xLabelOverride: String = ""
-    var yLabelOverride: String = ""
     var chartStyleOverrides: [String: String] = [:]
     var globalPlotDefaults: [String: String] = [:]
-    /// Canonical visual series order (chip/legend top-to-bottom order). Passed straight
-    /// through to WorkbenchRenderPipeline.Input.seriesOrder so the pipeline builds legend
-    /// rows in chip order regardless of the renderer-internal stacking/draw order used to
-    /// build the payload's series array.
-    var canonicalVisualSeriesOrder: [String]? = nil
 
     private struct StackedFieldSweepPayloads {
         let manifestPayload: WorkbenchPlotPayload
@@ -421,38 +412,8 @@ struct ThreeOmegaPlotRenderer {
         )
     }
 
-    /// Tab 7: Temperature Dependence — E_AHE^(3ω) / E_xx^3 and σxx vs T
-    /// Left axis uses the derived left-hand quantity from the scaling result:
-    /// E_AHE^(3ω) / E_xx^3 = scalingY × σxx.
-    mutating func renderTemperatureDependence(result: ThreeOmegaScalingResult) -> (Data?, DualAxisPlotLayout?, DualAxisPlotPayload?, [String]) {
-        guard var payload = makeTemperatureDependencePayload(result: result) else {
-            return (nil, nil, nil, [])
-        }
-        if !titleOverride.isEmpty {
-            payload.title = titleOverride
-        }
-        if !xLabelOverride.isEmpty {
-            payload.xLabel = xLabelOverride
-        }
-        if !yLabelOverride.isEmpty {
-            payload.leftYLabel = yLabelOverride
-        }
-        var w: [String] = []
-        let input = DualAxisRenderPipeline.Input(
-            payload: payload,
-            style: WorkbenchChartStyle.from(styleParams: globalPlotDefaults.merging(chartStyleOverrides) { _, new in new })
-        )
-        do {
-            let output = try DualAxisRenderPipeline.render(input)
-            w.append(contentsOf: output.warnings)
-            return (output.imageData, output.layout, payload, w)
-        } catch {
-            let reason = "dual-axis pipeline failure: \(error)"
-            fputs("[SpinLab] ThreeOmegaPlotRenderer: \(reason)\n", stderr)
-            return (nil, nil, nil, [reason])
-        }
-    }
-
+    /// Tab 7: Temperature Dependence — E_AHE^(3ω) / E_xx^3 and σxx vs T. The left axis uses
+    /// the derived left-hand quantity E_AHE^(3ω) / E_xx^3 = scalingY × σxx.
     func makeTemperatureDependencePayload(result: ThreeOmegaScalingResult) -> DualAxisPlotPayload? {
         guard !result.points.isEmpty else { return nil }
 

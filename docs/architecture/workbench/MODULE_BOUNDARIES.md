@@ -82,8 +82,7 @@ failure result, never a throw.
 
 - **PowerLawFit** — linear fit of y against xⁿ, mode `none`/`1`/`2`/`3`, optional
   `subtractIntercept`; result has slope, intercept, `rSquared`, line, diagnostics.
-  `PowerLawFitStateSnapshot { configuration, input?, result? }` lets an Assembly persist its
-  own copy; the module never owns a pack. `PowerLawFitRuntime` holds live state.
+  The module never owns a pack; an Assembly keeps its own configuration and result.
 - **AngularFit** — y(Ψ) = c0 + a·cos(mΨ) + b·sin(mΨ) with free intercept, mode
   `none`/`harmonic`, fold m in the configuration.
 - Consumer: IV (`IVPowerLawFitAdapter`, `IVAngularFitAdapter`). Fit-line rendering stays

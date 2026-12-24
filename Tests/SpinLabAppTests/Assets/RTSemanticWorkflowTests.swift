@@ -122,7 +122,7 @@ struct RTSemanticWorkflowTests {
         let results = try two.flatMap { analyze(e, try hit(e, $0)) }
         #expect(results.map(\.channelID) == ["ch1", "ch3"] && results[1].rxx == [8, 9, 7])
         #expect(results.map(\.device) == ["30deg", "60deg"])
-        let payload = try #require(RTPlotRenderer().makePayload(results: results))
+        let payload = try #require(RTPlotRenderer().makePayloads(results: results)?.manifestPayload)
         #expect(Set(payload.series.compactMap { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] }).count == 2)
 
         selected.channels = ["ch2"]

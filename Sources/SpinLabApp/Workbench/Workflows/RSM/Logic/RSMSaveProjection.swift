@@ -5,11 +5,8 @@ import Foundation
 struct RSMSaveProjection: Sendable {
     var workflowID: String
     var title: String
-    var activeView: RSMView
-    var detectorColumnName: String
     var xLabel: String
     var yLabel: String
-    var zLabel: String
     var sourceFileIdentity: String?
     var semanticParams: [String: String]
 }

@@ -84,12 +84,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         }
     }
 
-    func testRunScalingCompatibilityWrapperDelegatesToRefresh() throws {
-        let runScaling = try extractFunction("runScaling", from: try workspaceSource)
-
-        XCTAssertTrue(runScaling.contains("refreshTransportDerivedPlots(reason: \"manual\")"))
-    }
-
     func testClearPlotAndClearResultsBoundaries() throws {
         let source = try workspaceSource
         let clearPlot = try extractFunction("clearPlot", from: source)

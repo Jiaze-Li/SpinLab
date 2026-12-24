@@ -11,10 +11,6 @@ import SpinLabDomain
 protocol ActiveChartProviding: AnyObject {
     /// Manifest payload for the active chart. sourceRef must be populated on all series.
     var activeChartManifestPayload: WorkbenchPlotPayload? { get }
-    /// Sample keys associated with the active chart.
-    var activeChartSampleKeys: [String] { get }
-    /// Metric entries to persist alongside the chart (empty = no metrics for this tab).
-    func buildActiveChartMetrics() -> [PendingMetricEntry]
 }
 
 // MARK: - WorkbenchWorkspaceProviding
@@ -28,10 +24,6 @@ protocol ActiveChartProviding: AnyObject {
 /// against this protocol; workflow-specific content goes into ViewBuilder slots.
 @MainActor
 protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceProviding, AnalysisPackProviding, ActiveChartProviding {
-
-    // MARK: Search results (cachedSearchResults is a workflow/search compatibility cache used only where the current UI still needs search-result context; it is not a selected-hit fallback and must not drive restored selection identity.)
-
-    var cachedSearchResults: [WorkflowMeasurementSearchHit] { get }
 
     // MARK: Execution
 

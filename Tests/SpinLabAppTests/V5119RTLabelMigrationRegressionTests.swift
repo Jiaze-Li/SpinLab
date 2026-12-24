@@ -6,7 +6,7 @@ struct V5119RTLabelMigrationRegressionTests {
 
     @Test("RTPlotRenderer manifest payload keeps plain-text labels")
     func rtPlotRendererManifestAxisLabelsAreVocabularyPlainText() {
-        let payload = RTPlotRenderer().makePayload(results: [makeRTResult()])
+        let payload = RTPlotRenderer().makePayloads(results: [makeRTResult()])?.manifestPayload
         #expect(payload?.axisMapping.xField == "Temperature (K)")
         #expect(payload?.axisMapping.yField == "Rxx (Ω)")
     }

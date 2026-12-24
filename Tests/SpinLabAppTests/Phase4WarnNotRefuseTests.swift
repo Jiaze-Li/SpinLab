@@ -137,7 +137,7 @@ struct Phase4WarnNotRefuseTests {
         #expect(store.renderedImageData != nil && store.renderedImageData != firstImage)
         #expect(store.buildRunTrace()?.inputFiles == [b.path], "only the shown file is the source")
         #expect(store.buildPackConfig().packState.sourceFileIdentity == b.path)
-        #expect(store.activeChartSampleKeys == ["S2"])
+        #expect(store.cachedSampleKeys == ["S2"])
         #expect(store.activeView == .hk && store.chosenView == .hl, "the second scan adapts, the choice stays")
         #expect(store.heatmapDisplayState.colorScaleMode == .log10, "shared settings follow the pages")
         #expect(store.heatmapDisplayState.titleOverride.isEmpty, "a typed title stays with its file")

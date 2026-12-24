@@ -91,8 +91,8 @@ RSMFigureInput → RSMPlotComputation.run → RSMDataParser.interpret → Canoni
 - Formal Plot: `SingleFigureFormalPlotSaving` (`RSMWorkspaceStore+FormalPlot.swift`), only
   for a standard Dataset analysis (`RSMAnalysisCapture`) whose candidate matches the active
   view; encoded by `RSMPlotCodec` (`rsm_plot_v1`).
-- Chart save: `RSMSaveProjection` (workflow ID, title, view, detector column, X/Y/Z labels,
-  source identity, semantic params) → `SaveRSMChartToLibraryUseCase` via `executeRSMSave`.
+- Chart save: `RSMSaveProjection` (workflow ID, title, X/Y labels, source identity, semantic
+  params, which carry the view) → `SaveRSMChartToLibraryUseCase` via `executeRSMSave`.
   RSM never uses the Cartesian `SaveActiveChartToLibraryUseCase`; `activeChartManifestPayload`
   is nil. The save module never infers RSM identity, metrics or units.
 
