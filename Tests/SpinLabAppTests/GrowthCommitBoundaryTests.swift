@@ -187,7 +187,7 @@ struct GrowthCommitBoundaryTests {
         let edited = try edit(w, op: "e1", growth: g1.growth, fields: changed)
         #expect(edited.growth.id == g1.growth.id && edited.index == 0 && !edited.replayed)
         #expect(edited.growth.parameters["growthTemperature"] == .double(650))
-        #expect(edited.fingerprint != g1.fingerprint)
+        #expect(edited.growth.fingerprint != g1.growth.fingerprint)
         #expect(edited.growth.recordedAt == g1.growth.recordedAt)
 
         let bytes = try Data(contentsOf: w.batchJSON)
@@ -212,11 +212,11 @@ struct GrowthCommitBoundaryTests {
             { var g = g1.growth; g.sampleUIDs = [w.uidA]; return g }(),
             { var g = g1.growth; g.sampleUIDs = [w.uidB, w.uidA]; return g }()
         ]
-        #expect(Set(variants.map(\.fingerprint) + [g1.fingerprint]).count == variants.count + 1)
+        #expect(Set(variants.map(\.fingerprint) + [g1.growth.fingerprint]).count == variants.count + 1)
 
         let desktop = sro.map { $0.key == "oxygenPressure" ? GrowthRawField("oxygenPressure", "120") : $0 }
         let newer = try edit(w, op: "desktop", growth: g1.growth, fields: desktop)
-        #expect(throws: GrowthCommitError.staleEdit(currentFingerprint: newer.fingerprint)) {
+        #expect(throws: GrowthCommitError.staleEdit(currentFingerprint: newer.growth.fingerprint)) {
             try edit(w, op: "phone", growth: g1.growth, fields: sro.map { $0.key == "growthTemperature" ? GrowthRawField("growthTemperature", "500") : $0 })
         }
         let stored = try record(w).growths[0]
