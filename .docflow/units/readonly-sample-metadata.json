@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T01:48:19.685Z",
+  "updatedAt": "2026-12-24T02:02:48.917Z",
   "task": {
     "id": "readonly-sample-metadata",
     "branch": "readonly-sample-metadata",
     "title": "readonly-sample-metadata",
     "task": "Development branch: readonly-sample-metadata",
     "started": "2026-12-24T09:24:04+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Show every Metadata value of a Sample, also one its ordered list does not name",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 841,
-      "state": "open",
+      "state": "closed",
       "title": "Show Metadata that a Sample edit may not change as text",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/841",
-      "merged": false,
-      "updatedAt": "2026-12-24T01:47:44Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T02:02:33Z",
+      "closedAt": "2026-12-24T02:02:34Z",
+      "updatedAt": "2026-12-24T02:02:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T02:02:33Z",
+    "outcome": "Merged"
   }
 }
