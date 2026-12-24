@@ -1,54 +1,20 @@
 name: Cloud Test
 
-# Builds the app and its tests for agents without a Mac and runs the tests you pick, on a GitHub Mac
-# or, when asked, on Jack's Mac (the self-hosted runner labelled `spinlab-mac`). A few tests pass only on
-# his Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift): a GitHub Mac skips them by name.
-# "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
-#
-# Two uses:
-# - While developing: push to a branch named `cloud-test/<task>` (GitHub's Mac) or
-#   `cloud-test-mac/<task>` (Jack's Mac); the file `.cloud-test-filter` in that commit picks the tests
-#   (empty or missing: build only; `ALL`: every test; anything else: passed to `swift test --filter`).
-#   Not a check. Or dispatch it on any branch with the `filter` and `runner` inputs.
-# - The full run before a merge: scripts/cloud_full_run.py dispatches it with `ALL` on the pull
-#   request's own branch and finds the run by the name "Full Swift run", so keep that name.
-#
-# Safety: the self-hosted runner is on a public repository. This workflow has no pull_request
-# trigger and runs only in Jiaze-Li/SpinLab, so a fork can never start it. A fork pull request could
-# still add its own workflow that targets the runner; the repository setting "Require approval for
-# all external contributors" (Settings > Actions > General) stops that from running unapproved.
-run-name: ${{ inputs.filter == 'ALL' && format('Full Swift run ({0})', inputs.runner) || '' }}
-
+# Temporary: the Python suite and the research end-to-end test of pull request 868, for its exact commit, on a GitHub Mac.
 on:
   push:
-    branches:
-      - 'cloud-test/**'
-      - 'cloud-test-github/**'
-      - 'cloud-test-mac/**'
-  workflow_dispatch:
-    inputs:
-      filter:
-        description: 'Empty: build only. ALL: every test. Otherwise: swift test --filter value.'
-        required: false
-        default: ''
-      runner:
-        description: 'github: a GitHub macOS runner. mac: Jack''s Mac (spinlab-mac).'
-        type: choice
-        options: [github, mac]
-        default: github
-  # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on a GitHub Mac.
-  workflow_call:
+    branches: ['cloud-test-github/pr868-suites']
 
-# A newer push to the same branch cancels the older run, whether it came from here or Cloud Compile.
-concurrency:
-  group: cloud-test-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
 
 jobs:
   build-and-test:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
-    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-mac/') || inputs.runner == 'mac') && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
+    runs-on: macos-latest
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
@@ -59,7 +25,8 @@ jobs:
         uses: actions/checkout@v5
         with:
           # Enough history to find where the branch left main (the cache key below).
-          fetch-depth: 100
+          fetch-depth: 0
+          ref: claude/swift-runs-on-github
           # Keep .build on Jack's Mac (git clean -x would delete it and force a cold build).
           clean: ${{ env.ON_GITHUB == 'true' }}
 
@@ -75,7 +42,7 @@ jobs:
         if: env.ON_GITHUB == 'true'
         id: keys
         run: |
-          git fetch -q --no-tags --depth=100 origin main
+          git fetch -q --no-tags origin main
           base="$(git merge-base HEAD origin/main 2>/dev/null || echo none)"
           swift="$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')"
           pkg="${{ hashFiles('Package.swift', 'Package.resolved') }}"
@@ -128,40 +95,26 @@ jobs:
           echo "build took $((SECONDS - start))s"
           exit $status
 
-      # Saved even when the build or the tests fail, so the next push rebuilds only what it changed.
-      - name: Save build cache
-        if: always() && env.ON_GITHUB == 'true' && steps.build.outcome != 'skipped'
-        uses: actions/cache/save@v4
+      - uses: actions/setup-python@v6
         with:
-          path: .build
-          key: ${{ steps.keys.outputs.own }}${{ github.sha }}
-
-      # On Jack's Mac the tests, too, run under scripts/test_machine_guard.py, like his local full run:
-      # they wait for his own full run (one at a time per Mac) and for Game Mode, at lower priority.
-      - name: Tests
-        env:
-          INPUT_FILTER: ${{ inputs.filter }}
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tools
         run: |
-          guard=()
-          if [[ "$ON_GITHUB" == "true" ]]; then
-            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
-          else
-            guard=(python3 -u scripts/test_machine_guard.py --)
-          fi
-          filter="$INPUT_FILTER"
-          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
-          filter="$(printf '%s' "$filter" | tr -d '\r\n')"
-          if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
-          start=$SECONDS
-          status=0
-          if [[ "$filter" == "ALL" ]]; then
-            # GitHub's runner has 3 cores, so 3 processes there; on the Mac the script's default.
-            "${guard[@]}" python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
-            grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
-          else
-            "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
-            grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
-          fi
-          grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
-          echo "tests took $((SECONDS - start))s"
-          exit $status
+          python3 -m pip install --quiet pytest matplotlib numpy openpyxl
+          git rev-parse HEAD; git status --short; ls "/Applications/Google Chrome.app" | head -1
+      - name: Research end-to-end
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPINLAB_SKIP_MACHINE_GUARD: 1
+        run: python3 scripts/research_e2e.py --skip-build
+      - name: Python suite
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPINLAB_SKIP_MACHINE_GUARD: 1
+        run: |
+          python3 scripts/run_python_tests.py --diagnostic --reason 'trial on a GitHub Mac before the review'
