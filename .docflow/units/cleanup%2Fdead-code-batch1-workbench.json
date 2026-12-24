@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:38:39.197Z",
+  "updatedAt": "2026-12-24T03:42:05.420Z",
   "task": {
     "id": "cleanup/dead-code-batch1-workbench",
     "branch": "cleanup/dead-code-batch1-workbench",
@@ -19,7 +19,14 @@
         "message": "Remove 51 unused Workbench declarations (dead-code batch 1)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 847,
+      "state": "open",
+      "title": "Remove 51 unused Workbench declarations (dead-code batch 1)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/847",
+      "merged": false,
+      "updatedAt": "2026-12-24T03:41:51Z"
+    },
     "completed": null,
     "outcome": null
   }
