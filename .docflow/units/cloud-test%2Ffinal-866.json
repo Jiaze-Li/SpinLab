@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:54:31.115Z",
+  "task": {
+    "id": "cloud-test/final-866",
+    "branch": "cloud-test/final-866",
+    "title": "cloud-test/final-866",
+    "task": "Development branch: cloud-test/final-866",
+    "started": "2026-12-24T07:50:49Z",
+    "status": "In progress",
+    "current": "Trial: the full run of #866",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "9221f71624bbb8c7319874e3a2da42cd598bd3be",
+        "branch": "cloud-test/final-866",
+        "timestamp": "2026-12-24T07:50:49Z",
+        "message": "Trial: the full run of #866"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
