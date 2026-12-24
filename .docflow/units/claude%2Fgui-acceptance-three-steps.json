@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:13:24.014Z",
+  "updatedAt": "2026-12-24T10:35:18.564Z",
   "task": {
     "id": "claude/gui-acceptance-three-steps",
     "branch": "claude/gui-acceptance-three-steps",
     "title": "claude/gui-acceptance-three-steps",
     "task": "Development branch: claude/gui-acceptance-three-steps",
     "started": "2026-12-24T05:11:31Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Require GUI acceptance only for three costly steps and replay every flow at each checkup",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 856,
-      "state": "open",
+      "state": "closed",
       "title": "Require GUI acceptance only for publish release, adopting results and permanent deletion",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/856",
-      "merged": false,
-      "updatedAt": "2026-12-24T05:13:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T10:35:03Z",
+      "closedAt": "2026-12-24T10:35:03Z",
+      "updatedAt": "2026-12-24T10:35:03Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T10:35:03Z",
+    "outcome": "Merged"
   }
 }
