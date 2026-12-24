@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:58:06.111Z",
+  "updatedAt": "2026-12-24T11:01:48.329Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
     "title": "claude/python-suite-linux",
     "task": "Development branch: claude/python-suite-linux",
     "started": "2026-12-24T05:50:21Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Say in python-suite.yml which commit GitHub lists the run under",
     "next": "",
     "history": [
@@ -132,13 +132,15 @@
     ],
     "pr": {
       "number": 859,
-      "state": "open",
+      "state": "closed",
       "title": "Run the Python suite on GitHub's Linux machines and only what needs a Mac on the Mac",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/859",
-      "merged": false,
-      "updatedAt": "2026-12-24T09:57:49Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T11:01:36Z",
+      "closedAt": "2026-12-24T11:01:36Z",
+      "updatedAt": "2026-12-24T11:01:36Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T11:01:36Z",
+    "outcome": "Merged"
   }
 }
