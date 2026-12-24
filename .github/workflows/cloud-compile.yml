@@ -1,9 +1,12 @@
 name: Cloud Compile
 
-# Compiles the app and its tests on Jack's Mac at every push of Swift changes to a `claude/**` branch.
+# Compiles the app and its tests on a GitHub Mac at every push of Swift changes to a `claude/**` branch.
 # Cloud sessions push there and have no Swift compiler, so without this a missing import or a stale
 # call shows only once the pull request is Ready. No tests run, and it is not a required check. The
 # build itself is Cloud Test's; "Cloud Test" in docs/architecture/TESTING_STRATEGY.md explains both.
+#
+# Skipped for pushes from Jack's Mac, whose sessions commit as Jiaze-Li and compile there themselves.
+# Any other committer counts as a session without a compiler.
 #
 # Safety: like Cloud Test it has no pull_request trigger, so a fork can never start it.
 on:
@@ -22,4 +25,5 @@ permissions:
 jobs:
   compile:
     name: Compile
+    if: github.event.head_commit.committer.name != 'Jiaze-Li'
     uses: ./.github/workflows/cloud-test.yml

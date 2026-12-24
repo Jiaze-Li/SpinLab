@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The local full test run: the only place the whole `swift test` suite runs. GitHub runs the
-# script checks instead, so nothing runs in both places (table "Where checks run" in
-# docs/architecture/TESTING_STRATEGY.md).
+# The full test run: the only command that runs the whole `swift test` suite before a merge. On Jack's Mac
+# it runs here. Where there is no Swift, --final runs it on a GitHub Mac (scripts/cloud_full_run.py).
+# Table "Where checks run" in docs/architecture/TESTING_STRATEGY.md.
 #
 # Builds first, then runs every test without rebuilding, under the external hang watchdog
 # (scripts/swift_test_watchdog.py), and prints how long each step took. With --final the
@@ -35,7 +35,7 @@ if [[ $# -eq 0 ]]; then
   if [[ "${SPINLAB_TEST_DIAGNOSTIC:-}" == 1 ]]; then
     rm -rf "$repo_root/.build/spinlab-diagnostic-logs"
   else
-    rm -rf "$repo_root/.build/spinlab-test-logs"
+    rm -rf "$repo_root/.build/spinlab-test-logs" "$repo_root/.build/spinlab-skipped-tests.json"
   fi
 fi
 

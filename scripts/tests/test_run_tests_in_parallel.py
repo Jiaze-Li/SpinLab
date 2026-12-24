@@ -86,6 +86,7 @@ class CountCheckTests(unittest.TestCase):
              mock.patch.object(mod, "LOG_DIR", Path(self.dir) / "logs"), \
              mock.patch.object(mod, "STATE_FILE", Path(self.dir) / "state.json"), \
              mock.patch.object(mod, "TIMES_FILE", Path(self.dir) / "times.json"), \
+             mock.patch.object(mod, "SKIPPED_FILE", Path(self.dir) / "waiting.json"), \
              mock.patch.object(sys, "argv", ["x", "--workers", "1"]), \
              mock.patch("builtins.print"):
             return mod.main()
@@ -95,6 +96,38 @@ class CountCheckTests(unittest.TestCase):
 
     def test_missing_tests_fail_the_run(self):
         self.assertNotEqual(self.run_main([2, 1]), 0)
+
+
+class SkippedTests(unittest.TestCase):
+    """A test that did not run is named; on a GitHub Mac it must be one that needs Jack's Mac."""
+    LOG = """\
+➜  Test "real IBW" skipped: "needs Jack's Mac: his files"
+➜  Test noFixture() skipped.
+➜  Test optIn(value:) skipped: "SPINLAB_REAL_VAULT not set"
+✔  Test skippedNothing() passed after 0.001 seconds.
+"""
+
+    def report(self, skipped, on_github):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(out), \
+             mock.patch.object(mod, "SKIPPED_FILE", Path(folder) / "waiting.json"):
+            return mod.report_skipped(skipped, on_github), mod.load_json(mod.SKIPPED_FILE), out.getvalue()
+
+    def test_named_with_their_reason(self):
+        skipped = mod.skipped_tests(self.LOG)
+        self.assertEqual(skipped, [["real IBW", "needs Jack's Mac: his files"], ["noFixture()", "no reason given"],
+                                   ["optIn(value:)", "SPINLAB_REAL_VAULT not set"]])
+        status, saved, out = self.report(skipped, on_github=False)
+        self.assertEqual((status, saved), (0, {"skipped": ["real IBW (needs Jack's Mac: his files)", "noFixture() (no reason given)"]}))
+        self.assertIn(f"[tests] {mod.NOT_RUN}real IBW (needs Jack's Mac: his files)\n", out)
+        self.assertIn("1 opt-in tests skipped", out)
+
+    def test_only_marked_tests_may_wait_on_github(self):
+        marked, unmarked, opt_in = mod.skipped_tests(self.LOG)
+        self.assertEqual(self.report([marked, opt_in], on_github=True)[0], 0)
+        status, _, out = self.report([marked, unmarked], on_github=True)
+        self.assertEqual(status, 1)
+        self.assertIn("without `.onJacksMac`: noFixture()", out)
 
 
 class RerunTests(unittest.TestCase):
@@ -267,7 +300,8 @@ class GuardedRunTests(unittest.TestCase):
         scripts = self.repo / "scripts"
         scripts.mkdir(parents=True)
         for name in ("run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
-                     "test_machine_guard.py", "delivery_evidence.py", "test_files.py", "test_files_reaper.sh"):
+                     "test_machine_guard.py", "delivery_evidence.py", "test_files.py", "test_files_reaper.sh",
+                     "cloud_full_run.py", "ci_mac.py"):
             shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
         (self.repo / ".gitignore").write_text(".build/\n__pycache__/\n")
         (root / "swift").write_text("""#!/bin/bash
@@ -289,13 +323,13 @@ esac
 """)
         (root / "swift").chmod(0o755)
         # The programs `swift test` starts, and the built test bundle.
-        tools, bundle = root / "toolchain" / "usr", self.repo / ".build/arm64/debug/SpinLabPackageTests.xctest"
+        tools, self.bundle = root / "toolchain" / "usr", self.repo / ".build/arm64/debug/SpinLabPackageTests.xctest"
         self.helper = tools / "libexec/swift/pm/swiftpm-testing-helper"
         for path, text in (
             (root / "xcrun", f'case "$*" in *platform-path) echo {root} ;; *) echo {tools}/bin/$2 ;; esac'),
             (tools / "bin/xctest", "exit 3"),
             (self.helper, 'echo "$DYLD_FRAMEWORK_PATH" >> "$HOME/helper-calls"; exec swift test "$@"'),
-            (bundle / "Contents/MacOS/SpinLabPackageTests", ""),
+            (self.bundle / "Contents/MacOS/SpinLabPackageTests", ""),
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"#!/bin/bash\n{text}\n")
@@ -374,6 +408,13 @@ esac
         calls = (Path(self.env["HOME"]) / "helper-calls").read_text().splitlines()
         self.assertEqual(len(calls), 12)
         self.assertIn("/Developer/Library/Frameworks:", calls[0])
+        # SwiftPM's newer build system names the bundle after the test target.
+        old = self.bundle / "Contents/MacOS/SpinLabPackageTests"
+        old.rename(old.with_name("SpinLabAppTests"))
+        self.bundle.rename(self.bundle.with_name("SpinLabAppTests.xctest"))
+        newer = self.launch("--final")
+        self.assertEqual(newer.returncode, 0, newer)
+        self.assertIn("12 chunks on 4 workers", newer.stdout)
         self.helper.unlink()
         second = self.launch("--final")
         self.assertEqual(second.returncode, 0, second)

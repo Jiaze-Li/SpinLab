@@ -28,6 +28,8 @@ export async function startChrome(chromePath, profileDir, ms = 30000) {
   chrome.on('error', (error) => { ended = `could not be started (${error.message})`; });
   // `close` comes after the last of stderr, so the message below is complete.
   chrome.on('close', (code, signal) => { ended ??= `exited (code ${code}, signal ${signal})`; });
+  // Chrome's helper processes can outlive it and keep stderr open, and Node does not end while it is.
+  chrome.on('exit', () => { setTimeout(() => chrome.stderr.destroy(), 1000); });
 
   const portFile = join(profileDir, 'DevToolsActivePort');
   const start = Date.now();

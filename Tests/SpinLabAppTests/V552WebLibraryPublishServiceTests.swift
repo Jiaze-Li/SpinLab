@@ -61,6 +61,30 @@ struct V552WebLibraryPublishServiceTests {
         #expect(snapshot.contains(where: { $0.contains("--library-root /chosen/library") && $0.contains("--web-repo /chosen/web-repo") }))
     }
 
+    @Test("a Python script that imports its neighbour leaves no file in the app bundle")
+    func scriptsLeaveNoFileInTheBundle() async throws {
+        let bundle = try makeTemporaryRepoRoot(
+            scriptBody: """
+            #!/usr/bin/env bash
+            python3 "$(dirname "$0")/main.py"
+            """
+        )
+        let scripts = bundle.appending(path: "scripts")
+        try "import neighbour\n".write(to: scripts.appending(path: "main.py"), atomically: true, encoding: .utf8)
+        try "print('imported')\n".write(to: scripts.appending(path: "neighbour.py"), atomically: true, encoding: .utf8)
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: bundle).path ])
+        let before = try FileManager.default.subpathsOfDirectory(atPath: bundle.path).sorted()
+        let lines = PublishOutputCollector()
+        _ = try await service.publishWebLibrary(
+            publishRootURL: bundle,
+            libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
+        ) { kind, line in lines.append(kind: kind, line: line) }
+        #expect(lines.snapshot().map(\.1) == ["imported"])
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: bundle.path).sorted() == before)
+    }
+
     @Test("an isolated launch publishes with its own Rules Book, never with the script's default (the real one)", arguments: [true, false])
     func isolatedPublishUsesItsOwnRulesBook(configured: Bool) async throws {
         let repoRoot = try makeTemporaryRepoRoot(

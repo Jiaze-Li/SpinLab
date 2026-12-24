@@ -6,15 +6,28 @@ The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed ap
 
 ## Choosing the Minimum Sufficient Verification
 
-SpinLab is used mainly through AI agents, so a change is verified by command by default. Real GUI acceptance is required only for the last row, the steps a person must take in the app or that can lose data (Jack, 2026-12-22). When a change fits several rows, each of them applies.
+SpinLab is used mainly through AI agents and its interface is kept as a fallback, so a change is verified by command by default. A pull request needs real GUI acceptance only for the last row, the three steps where a mistake is costly (Jack, 2026-12-24). The other screens are replayed together [once per checkup](#replay-of-every-flow-at-each-checkup). When a change fits several rows, each of them applies.
 
 | Change type | Verification method | Notes |
 | --- | --- | --- |
 | Calculations, parsing, grouping, sorting, persistence model | Deterministic `swift test` | Zero user interference, fastest feedback |
 | Plot pixels, figure layout math, sheet geometry | Offline rendering / `CGImage` / `NSHostingView` tests (e.g. `AFMFigureFormatTests`, `AdaptiveSheetGeometryTests`) | Zero user interference, avoids launching the desktop app |
 | Behavior an agent command reaches (`--inbox-agent`) | Run the command on an isolated Library with synthetic data ([isolated launch](../../docs/architecture/ISOLATED_LAUNCH.md)) and check its numbers, figures and what it wrote | Proves the behavior, not the button that also triggers it |
-| Interface change outside the last row: a control, page, sheet or multi-step interaction | `swift test` for what the control does, plus offline rendering or geometry tests when layout changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
-| Interface step that gives or widens the publish authorization or releases a held-back update, adopts a result, or deletes or writes data | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Required even when a command does the same write. When unsure whether a change belongs here, it does. Zero model polling; never use ad-hoc clicks as final evidence |
+| Interface change outside the last row: a control, page, sheet or multi-step interaction, including one that writes data or makes a deletion that can be undone | `swift test` for what the control does and writes, plus offline rendering or geometry tests when layout or shown text changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
+| Interface step that (1) gives, widens or revokes the publish authorization or releases a held-back update, (2) adopts a result, or (3) deletes something that cannot be restored | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Only when the change touches the step itself: its button, its confirmation, when it is allowed, or what it writes, sends or deletes. Text or a figure added to the same page or sheet belongs to the row above. Zero model polling; never use ad-hoc clicks as final evidence |
+
+## Replay of every flow at each checkup
+
+Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), one per 15 merged PRs) replays all queue flows on current `main`, so the fallback interface stays usable although most PRs no longer run it. The number of the checkup issue stands in for the PR number:
+
+```zsh
+python3 scripts/gui_validation/gui_queue.py enqueue --pr <checkup issue> --sha origin/main --flows every
+python3 scripts/gui_validation/gui_queue.py run
+python3 scripts/gui_validation/gui_queue.py check --pr <checkup issue> --sha <the queued commit> --flows every
+```
+
+- The checkup report gives the result per flow. A failed flow ends its task, so queue the flows after it separately with `--flows`. Each failure is classified as product or script and gets an issue.
+- When the virtual machine is not available, the report says that the flows did not run, and the checkup may still close. When the previous checkup did not run them either, the report asks Jack to connect the disk.
 
 ## Scope of Automated GUI Acceptance (#605, approved by Jack 2026-12-18)
 
