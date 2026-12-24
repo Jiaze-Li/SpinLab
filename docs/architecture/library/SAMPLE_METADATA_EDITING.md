@@ -55,12 +55,9 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 The engine records a reason for the first three in `LibraryDiff.warnings`, which nothing reads. The page and the log show only the parser's warnings, such as a key that the XLSX defines twice. Offering this sync again, in any Library, requires showing these reasons first (#880).
 
-**Lookup.** `RegistryLookupRuleBook` decides which sheets are searched:
+**Sheets read.** Sheets prefixed `__` or listed in `excludedSheetNames` are skipped (`RegistrySheetFilter`).
 
-- Sheets prefixed `__` or listed in `excludedSheetNames` are skipped.
-- A sheet is indexed only if it has a sample-ID column matched by `sampleHeaderAliases` in `library_import_rules.json`.
-- A query goes directly from normalised sample ID to the indexed rows.
-- The prefix-to-sheet mapping is display metadata only; lookup does not depend on it.
+**Inbox.** The Inbox and the Inbox Agent never read the Registry: suggestions come from the file name, and the substrate check reads the Library ([ROUTING_PIPELINE.md](../inbox/ROUTING_PIPELINE.md#substrate-check)).
 
 ## Results
 
@@ -85,11 +82,8 @@ Start with `V220LibraryDiffEngineTests.swift`; for the stored record, `SampleRec
 - `Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift` — safe XLSX write-back: working copy, backup, fingerprint check, atomic replace
 - `Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift` — Registry write-back for an edited sample; metadata and numeric log sheets
 - `Sources/SpinLabApp/Library/State/LibraryMutationService.swift` — drawer creation and deletion, trash, and Registry refresh review
-- `Sources/SpinLabApp/Library/Registry/SampleRegistry.swift` — Registry lookup entry point
-- `Sources/SpinLabApp/Library/Registry/RegistryLookupRuleBook.swift` — lookup policy: sheet indexing and query path
 - `Sources/SpinLabApp/Library/Registry/RegistrySheetFilter.swift` — sheet inclusion and exclusion
 - `Sources/SpinLabApp/Library/Registry/XLSXSheetValueReader.swift` — reads typed cell values from Registry sheets
-- `Sources/SpinLabApp/Inbox/Logic/RegistrySubstrateRuleBook.swift` — substrate-level Registry rules consumed by Inbox routing
 - `Sources/SpinLabApp/Library/State/RegistryCoordinator.swift` — coordinates Registry sync with Library drawers on load and refresh
 - `Sources/SpinLabApp/Library/State/RegistryFacade.swift` — Registry lookup and sync operations for the App shell
 - `Sources/SpinLabApp/Library/State/RegistryLifecycleService.swift` — Registry load, refresh, and version lifecycle

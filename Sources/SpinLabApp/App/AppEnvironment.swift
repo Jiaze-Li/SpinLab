@@ -5,8 +5,6 @@ struct AppEnvironment {
     var persistence: SpinLabPersistence
     var inboxImportFilter: InboxImportFilterService
     var libraryArchiveScan: LibraryArchiveScanService
-    var sampleRegistry: SampleRegistryIndexing
-    var registrySubstrateRules: any RegistrySubstrateRuleProviding
     var routingCapabilities: RoutingCapabilities
     var ruleRuntime: any RuleRuntimeCapability
     var dataActor: any SpinLabDataActing
@@ -22,8 +20,6 @@ struct AppEnvironment {
             persistence: LocalJSONPersistence(),
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(),
-            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-            registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: DefaultRuleRuntimeCapability(),
             dataActor: SpinLabDataActor(),

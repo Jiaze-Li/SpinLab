@@ -4,13 +4,13 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// #577: a measurement matched to a Library sample whose Registry row lists its substrate gets no false
-/// "No substrate candidate" warning; a real mismatch still warns.
+/// #577: a measurement matched to a Library sample gets no false substrate warning; a file whose substrate no
+/// Library sample of its batch has still warns.
 /// #590: `SRO001` / `SRO110` is never a sample key on any path, also when the Rules Book lists `SRO` as a batch prefix.
-/// Synthetic folders, Registry snapshots and test Libraries only.
+/// Synthetic folders and test Libraries only.
 @Suite("Substrate warning for SRO face names and SRO never a sample key", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct SubstrateWarningSROTests {
-    private static let noCandidate = "No substrate candidate"
+    private static let noCandidate = "No Library sample of PN999"
 
     private static func tempFolder(_ tag: String) throws -> URL {
         let url = FileManager.default.temporaryDirectory
@@ -25,18 +25,12 @@ struct SubstrateWarningSROTests {
         try Data(text.utf8).write(to: url)
     }
 
-    /// A Registry holding one row per batch, its substrate cell written as in the real Registry (`STO 001, STO 110`).
-    private static func registry(_ substrates: [String: String]) -> SnapshotSampleRegistryIndex {
-        SnapshotSampleRegistryIndex(snapshot: SampleRegistrySnapshot(metadataBySampleID: substrates.mapValues { ["Substrate": $0] }))
-    }
-
-    private static func makeService(registry: SnapshotSampleRegistryIndex) -> InboxAgentPreviewService {
+    private static func makeService() -> InboxAgentPreviewService {
         let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
         return InboxAgentPreviewService(
             importPipeline: pipeline,
             draftBuilder: InboxConfirmationDraftBuilder(
                 metadataExtension: pipeline.metadataExtension,
-                sampleRegistry: registry,
                 workflowDefinitions: WorkflowDefinitionStore().loadResult().definitions
             )
         )
@@ -78,8 +72,8 @@ struct SubstrateWarningSROTests {
 
     // MARK: - #577 no false substrate warning
 
-    @Test("PN999_SRO110 matched to PN999 - STO(110) with Registry 'STO 001, STO 110' gets no substrate warning; STO(001) neither")
-    func matchedSampleWithRegistryFaceHasNoWarning() throws {
+    @Test("PN999_SRO110 matched to PN999 - STO(110) gets no substrate warning; STO(001) neither")
+    func matchedSampleHasNoWarning() throws {
         try withSeededRulesBook { paths, _ in
             try Self.listSROAsBatchPrefix(in: paths)
             let input = try Self.tempFolder("input")
@@ -88,7 +82,7 @@ struct SubstrateWarningSROTests {
             try Self.write("t,v\n1,2\n", "PN999_SRO110_0deg_123w.csv", in: input)
             try Self.write("t,v\n1,3\n", "PN999_SRO001_0deg_123w.csv", in: input)
 
-            let plan = Self.preview(Self.makeService(registry: Self.registry(["PN999": "STO 001, STO 110"])), input: input, library: library)
+            let plan = Self.preview(Self.makeService(), input: input, library: library)
             let m110 = try #require(plan.measurements.first { $0.analysisInput == "PN999_SRO110_0deg_123w.csv" })
             let m001 = try #require(plan.measurements.first { $0.analysisInput == "PN999_SRO001_0deg_123w.csv" })
             #expect(m110.sample.match == "matched")
@@ -99,38 +93,82 @@ struct SubstrateWarningSROTests {
         }
     }
 
-    @Test("a Registry row with no STO 110 still warns for a SRO110 file")
+    @Test("a batch with no STO(110) sample in the Library warns for a SRO110 file; a batch the Library lacks does not")
     func realMismatchStillWarns() throws {
         try withSeededRulesBook { paths, _ in
             try Self.listSROAsBatchPrefix(in: paths)
             let input = try Self.tempFolder("input")
-            let library = try Self.makeLibrary(["PN999 STO(110)"])
+            let library = try Self.makeLibrary(["PN999 STO(001)"])
             defer { [input, library].forEach { try? FileManager.default.removeItem(at: $0) } }
             try Self.write("t,v\n1,2\n", "PN999_SRO110_0deg_123w.csv", in: input)
+            try Self.write("t,v\n1,3\n", "PN998_SRO110_0deg_123w.csv", in: input)
 
-            let plan = Self.preview(Self.makeService(registry: Self.registry(["PN999": "STO 001"])), input: input, library: library)
-            let m = try #require(plan.measurements.first)
-            #expect(m.warnings.contains { $0.message.contains(Self.noCandidate) }, "\(m.warnings)")
+            let plan = Self.preview(Self.makeService(), input: input, library: library)
+            let known = try #require(plan.measurements.first { $0.analysisInput.hasPrefix("PN999") })
+            let unknown = try #require(plan.measurements.first { $0.analysisInput.hasPrefix("PN998") })
+            #expect(known.warnings.contains { $0.source == "librarySubstrate" && $0.message.contains(Self.noCandidate) }, "\(known.warnings)")
+            #expect(unknown.sample.match == "notInLibrary")
+            #expect(!unknown.warnings.contains { $0.source == "librarySubstrate" }, "\(unknown.warnings)")
         }
     }
 
-    @Test("Registry cells are read as compound segments: spaced, bracketed and treated faces; no treatment ≡ origin")
-    func registryCellsResolveLikeRegistrySync() throws {
-        try withSeededRulesBook { _, provider in
-            let book = RegistrySubstrateRuleBook(ruleProvider: provider)
-            func resolve(_ cell: String, _ tags: [String], origin: Bool = false) -> RegistrySubstrateResolution {
-                book.resolvedSubstrate(sampleID: "PN999", substrateValue: cell, substrateTags: tags, allowsOriginToken: origin)
+    @Test("a batch ID with two names is found by either name")
+    func batchWithTwoNamesIsFoundByEither() throws {
+        try withSeededRulesBook { _, _ in
+            let routing = InboxRoutingState(routingCapabilities: .live, ruleRuntime: DefaultRuleRuntimeCapability())
+            let sample = LibrarySample(
+                id: "PN999/SRO3|STO|001", displayName: "PN999/SRO3 - STO(001)", batchId: "PN999/SRO3",
+                substrateRaw: "STO 001, STO 110", substrateDisplay: "STO(001)", substrateTokens: ["STO", "001"], substrateTags: ["STO", "001"],
+                metadata: [:], numericTags: [:], numericDisplay: [:], updatedAt: .now
+            )
+            routing.rebuildDrawerMatchCandidates(from: [sample])
+            func warning(_ id: String, _ tags: [String]) -> String? {
+                routing.pendingRoutingSnapshot(for: SpinLabDomain.PendingImport(
+                    fileName: "\(id)_x.csv", sourceFilePath: "/nonexistent/\(id)_x.csv",
+                    parsedHints: SpinLabDomain.ParsedFilenameHints(sampleIDs: [id], substrateTags: tags)
+                )).substrateWarning
             }
-            #expect(resolve("STO 001, STO 110", ["STO", "110"]).resolvedSubstrate == "STO 110")
-            #expect(resolve("STO(001), STO(110)", ["STO", "110"]).resolvedSubstrate == "STO(110)")
-            #expect(resolve("STO 001, STO 110", ["STO", "001"]).resolvedSubstrate == "STO 001")
-            // A file tagged with the origin treatment matches a cell with no treatment written (#575 rule).
-            #expect(resolve("baked STO 110, STO 110", ["o", "STO", "110"], origin: true).resolvedSubstrate == "STO 110")
-            #expect(resolve("o STO(110)", ["STO", "110"]).resolvedSubstrate == "o STO(110)")
+            #expect(warning("PN999", ["STO", "110"]) != nil)
+            #expect(warning("sro3", ["STO", "110"]) != nil)
+            #expect(warning("PN999", ["STO", "001"]) == nil)
+            #expect(warning("PN99", ["STO", "110"]) == nil, "another batch")
+            routing.clearDrawerMatchCandidates()
+            #expect(warning("PN999", ["STO", "110"]) == nil)
+        }
+    }
+
+    @Test("Library substrates are read as compound segments: spaced, bracketed and treated faces; no treatment ≡ origin")
+    func librarySubstratesResolveLikeSampleCreation() throws {
+        try withSeededRulesBook { _, provider in
+            let book = SubstrateMatchRuleBook(ruleProvider: provider)
+            func warning(_ library: [String], _ tags: [String], origin: Bool = false) -> String? {
+                book.warning(batchName: "PN999", librarySubstrates: library, fileSubstrateTags: tags, allowsOriginToken: origin)
+            }
+            #expect(warning(["STO 001", "STO 110"], ["STO", "110"]) == nil)
+            #expect(warning(["STO(001)", "STO(110)"], ["STO", "110"]) == nil)
+            // A file tagged with the origin treatment matches a sample with no treatment written (#575 rule).
+            #expect(warning(["baked STO 110", "STO 110"], ["o", "STO", "110"], origin: true) == nil)
+            #expect(warning(["o STO(110)"], ["STO", "110"]) == nil)
             // Real differences still warn.
-            #expect(resolve("STO 001", ["STO", "110"]).warning?.contains(Self.noCandidate) == true)
-            #expect(resolve("baked STO 110", ["o", "STO", "110"], origin: true).warning?.contains(Self.noCandidate) == true)
-            #expect(resolve("NGO 110", ["STO", "110"]).warning?.contains(Self.noCandidate) == true)
+            #expect(warning(["STO 001"], ["STO", "110"])?.contains(Self.noCandidate) == true)
+            #expect(warning(["baked STO 110"], ["o", "STO", "110"], origin: true)?.contains(Self.noCandidate) == true)
+            #expect(warning(["NGO 110"], ["STO", "110"])?.contains(Self.noCandidate) == true)
+        }
+    }
+
+    // MARK: - #580 nothing is filled in from outside the file name
+
+    @Test("temperature and device stay empty when the file name does not state them")
+    func unstatedConditionsStayEmpty() throws {
+        try withSeededRulesBook { _, _ in
+            let input = try Self.tempFolder("blank")
+            defer { try? FileManager.default.removeItem(at: input) }
+            try Self.write("t,v\n1,2\n", "PN999_123w.csv", in: input)
+            let plan = Self.makeService().preview(.init(inputRoot: input, libraryRoot: nil, archiveRoot: nil, answers: nil, rulesBook: "seeded"))
+            let m = try #require(plan.measurements.first)
+            #expect(m.conditions[ConditionFieldCatalog.temperatureID] == nil)
+            #expect(m.conditions[ConditionFieldCatalog.deviceID] == nil)
+            #expect(m.conditions.values.allSatisfy { $0.source == "rule" }, "\(m.conditions)")
         }
     }
 
@@ -144,7 +182,6 @@ struct SubstrateWarningSROTests {
             let tokens = ["SRO110", "SRO001", "sro110", "SRO1", "PN999"]
             #expect(ruleSet.sampleIDs(from: tokens) == ["SRO1", "PN999"])
             #expect(ruleSet.sampleIDsWithSources(from: tokens).map(\.value) == ruleSet.sampleIDs(from: tokens))
-            #expect(RegistryLookupRuleBook().sampleIDCandidates(from: "SRO110_PN999") == ["PN999"])
         }
     }
 
@@ -154,14 +191,11 @@ struct SubstrateWarningSROTests {
             try Self.listSROAsBatchPrefix(in: paths)
             let fileName = "SRO110_0deg_123w.csv"
             #expect(SampleIDParser.extractSampleID(fromFilename: fileName) == nil)
-            let registry = Self.registry(["SRO110": "STO 110"])
-            #expect(registry.sampleID(from: fileName) == nil)
-            #expect(registry.lookup(from: fileName) == nil)
 
             let input = try Self.tempFolder("fallback")
             defer { try? FileManager.default.removeItem(at: input) }
             try Self.write("t,v\n1,2\n", fileName, in: input)
-            let service = Self.makeService(registry: registry)
+            let service = Self.makeService()
             let pending = try #require(service.pendingImport(for: input.appending(path: fileName)))
             #expect(pending.parsedHints.sampleIDs.isEmpty)
             let draft = service.draftBuilder.draft(for: pending, suggestedProjectName: nil)

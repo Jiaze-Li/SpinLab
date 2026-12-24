@@ -1,22 +1,6 @@
 import Foundation
 import SpinLabDomain
 
-private enum RegistryMetadataField: String {
-    case batch
-    case sample
-    case measurement
-    case device
-    case temperature
-}
-
-private enum RegistryMetadataAliasBook {
-    private static let ruleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared
-
-    static func aliases(for field: RegistryMetadataField) -> [String] {
-        ruleProvider.ruleSet().registry?.metadataLookupAliases[field.rawValue] ?? []
-    }
-}
-
 protocol WorkflowExtension {
     var workflow: WorkflowKey { get }
 }
@@ -26,7 +10,6 @@ protocol MetadataExtension {
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
         suggestedProjectName: String?,
-        registryLookup: SampleRegistryLookupResult?,
         fallbackSampleID: String?
     ) -> PendingImportConfirmationDraft
 }
@@ -54,7 +37,6 @@ struct AMRPHEMetadataExtension: MetadataExtension {
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
         suggestedProjectName: String?,
-        registryLookup: SampleRegistryLookupResult?,
         fallbackSampleID: String?
     ) -> PendingImportConfirmationDraft {
         var draft = PendingImportConfirmationDraft(
@@ -67,64 +49,12 @@ struct AMRPHEMetadataExtension: MetadataExtension {
             newProjectName: ""
         )
 
-        if let registryLookup {
-            applyRegistryMetadata(registryLookup, to: &draft)
-        }
-
         if let sampleID = fallbackSampleID,
            draft.sampleName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             draft.sampleName = sampleID
         }
 
         return draft
-    }
-
-    private func applyRegistryMetadata(_ lookup: SampleRegistryLookupResult, to draft: inout PendingImportConfirmationDraft) {
-        draft.batchName = firstNonEmpty(
-            draft.batchName,
-            metadataValue(in: lookup, keys: RegistryMetadataAliasBook.aliases(for: .batch))
-        )
-        draft.sampleName = firstNonEmpty(
-            draft.sampleName,
-            metadataValue(in: lookup, keys: RegistryMetadataAliasBook.aliases(for: .sample))
-        )
-        draft.measurementName = firstNonEmpty(
-            draft.measurementName,
-            metadataValue(in: lookup, keys: RegistryMetadataAliasBook.aliases(for: .measurement))
-        )
-        let tempKey = ConditionFieldCatalog.temperatureID
-        if draft.conditionValues[tempKey, default: ""].isEmpty,
-           let v = metadataValue(in: lookup, keys: RegistryMetadataAliasBook.aliases(for: .temperature)) {
-            draft.conditionValues[tempKey] = v
-        }
-        let deviceKey = ConditionFieldCatalog.deviceID
-        if draft.conditionValues[deviceKey, default: ""].isEmpty,
-           let v = metadataValue(in: lookup, keys: RegistryMetadataAliasBook.aliases(for: .device)) {
-            draft.conditionValues[deviceKey] = v
-        }
-    }
-
-    private func firstNonEmpty(_ candidates: String?...) -> String {
-        for candidate in candidates {
-            guard let candidate else { continue }
-            let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed
-            }
-        }
-        return ""
-    }
-
-    private func metadataValue(in lookup: SampleRegistryLookupResult, keys: [String]) -> String? {
-        for key in keys {
-            for (existingKey, value) in lookup.metadata where existingKey.caseInsensitiveCompare(key) == .orderedSame {
-                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    return trimmed
-                }
-            }
-        }
-        return nil
     }
 }
 
@@ -158,7 +88,6 @@ struct ThreeOmegaAHEMetadataExtension: MetadataExtension {
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
         suggestedProjectName: String?,
-        registryLookup: SampleRegistryLookupResult?,
         fallbackSampleID: String?
     ) -> PendingImportConfirmationDraft {
         PendingImportConfirmationDraft(
@@ -201,7 +130,6 @@ struct XYRotationMetadataExtension: MetadataExtension {
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
         suggestedProjectName: String?,
-        registryLookup: SampleRegistryLookupResult?,
         fallbackSampleID: String?
     ) -> PendingImportConfirmationDraft {
         PendingImportConfirmationDraft(
@@ -244,7 +172,6 @@ struct RSMMetadataExtension: MetadataExtension {
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
         suggestedProjectName: String?,
-        registryLookup: SampleRegistryLookupResult?,
         fallbackSampleID: String?
     ) -> PendingImportConfirmationDraft {
         PendingImportConfirmationDraft(

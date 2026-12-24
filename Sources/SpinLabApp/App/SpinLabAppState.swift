@@ -28,10 +28,8 @@ final class SpinLabAppState {
     // MARK: - Internal stored properties (cross-file extension access)
 
     let importPipeline: SpinLabImportPipeline
-    let archivedRecordResolverService: ArchivedRecordResolverService
     let analysisModule: AnalysisModuleExtension
     let libraryArchiveScan: LibraryArchiveScanService
-    var sampleRegistry: SampleRegistryIndexing
     let inboxFeatureStore: InboxFeatureStore
     let libraryFeatureStore: LibraryFeatureStore
     let publishFeatureStore: PublishFeatureStore
@@ -186,7 +184,6 @@ final class SpinLabAppState {
         self.analysisModule = workflowBundle.analysisModule
         self.inboxImportFilter = environment.inboxImportFilter
         self.libraryArchiveScan = environment.libraryArchiveScan
-        self.archivedRecordResolverService = ArchivedRecordResolverService(registrySubstrateRules: environment.registrySubstrateRules)
         self.rulesBookSettings = rulesBookSettings
         self.isIsolatedLaunch = environment.isIsolatedLaunch
         self.phoneAccessTokenProvider = environment.phoneAccessTokenProvider
@@ -202,13 +199,6 @@ final class SpinLabAppState {
         let interactionMemory = InteractionMemoryStore(persistence: environment.persistence)
         self.interactionSnapshotCoordinator = InteractionSnapshotCoordinator(interactionMemory: interactionMemory)
         self.dataActor = environment.dataActor
-
-        var sampleRegistry = environment.sampleRegistry
-
-        if !sampleRegistry.isLoaded, let currentRegistryURL = environment.libraryArchiveScan.currentSampleRegistryFileURL() {
-            sampleRegistry = XLSXPrefixSampleRegistryIndex.fromFileURL(currentRegistryURL)
-        }
-        self.sampleRegistry = sampleRegistry
 
         // Idempotent: the production entry point (SpinLabApp.init) already runs this before
         // constructing AppEnvironment.live() so rule-dependent environment objects are never
@@ -299,8 +289,6 @@ final class SpinLabAppState {
         persistence: SpinLabPersistence = LocalJSONPersistence(),
         inboxImportFilter: InboxImportFilterService = InboxImportFilterService(),
         libraryArchiveScan: LibraryArchiveScanService = LibraryArchiveScanService(),
-        sampleRegistry: SampleRegistryIndexing = XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-        registrySubstrateRules: any RegistrySubstrateRuleProviding = RegistrySubstrateRuleBook(),
         routingCapabilities: RoutingCapabilities = .live,
         ruleRuntime: any RuleRuntimeCapability = DefaultRuleRuntimeCapability()
     ) {
@@ -310,8 +298,6 @@ final class SpinLabAppState {
                 persistence: persistence,
                 inboxImportFilter: inboxImportFilter,
                 libraryArchiveScan: libraryArchiveScan,
-                sampleRegistry: sampleRegistry,
-                registrySubstrateRules: registrySubstrateRules,
                 routingCapabilities: routingCapabilities,
                 ruleRuntime: ruleRuntime,
                 dataActor: SpinLabDataActor()

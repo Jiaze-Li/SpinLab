@@ -9,11 +9,14 @@ final class InboxRoutingState {
     private let ruleRuntime: any RuleRuntimeCapability
     private let sampleKeyNormalizer = SampleKeyNormalizer()
     private let pendingRoutePresentationBuilder = PendingRoutePresentationBuilder()
+    private let substrateMatchRules = SubstrateMatchRuleBook()
 
     private var pendingRoutingSnapshotByID: [UUID: SpinLabDomain.PendingRoutingSnapshot] = [:]
     private var pendingRoutingDraftsByID: [UUID: PendingRoutingDraft] = [:]
     private var drawerMatchIndex = DrawerMatchIndex()
     private var drawerMatchSamples: [LibrarySample] = []
+    /// Substrates of the Library samples of each batch, by every name the batch ID gives (upper case).
+    private var librarySubstratesByBatchName: [String: [String]] = [:]
     private var drawerMatchRuleFingerprint: String = "unknown"
     private var routingRuleFingerprint: String = "unknown"
 
@@ -98,42 +101,28 @@ final class InboxRoutingState {
         pendingRoutingSnapshot(for: pending).verdict
     }
 
-    func pendingRoutePresentation(
-        for pending: SpinLabDomain.PendingImport,
-        substrateWarning: String?
-    ) -> PendingRoutePresentation {
-        let routingSnapshot = pendingRoutingSnapshot(for: pending)
-        return pendingRoutePresentationBuilder.build(
-            pending: pending,
-            routingSnapshot: routingSnapshot,
-            substrateWarning: substrateWarning
-        )
+    func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
+        pendingRoutePresentationBuilder.build(pending: pending, routingSnapshot: pendingRoutingSnapshot(for: pending))
     }
 
     func previewPendingRoutePresentation(
         for pending: SpinLabDomain.PendingImport,
         routingDraft: PendingRoutingDraft,
-        sampleName: String,
-        substrateWarning: String?
+        sampleName: String
     ) -> PendingRoutePresentation {
         let routingSnapshot = previewPendingRoutingSnapshot(
             for: pending,
             routingDraft: routingDraft,
             sampleName: sampleName
         )
-        return pendingRoutePresentationBuilder.build(
-            pending: pending,
-            routingSnapshot: routingSnapshot,
-            substrateWarning: substrateWarning
-        )
+        return pendingRoutePresentationBuilder.build(pending: pending, routingSnapshot: routingSnapshot)
     }
 
     func pendingRoutePresentationByID(
-        pendingImports: [SpinLabDomain.PendingImport],
-        substrateWarning: (SpinLabDomain.PendingImport) -> String?
+        pendingImports: [SpinLabDomain.PendingImport]
     ) -> [UUID: PendingRoutePresentation] {
         Dictionary(uniqueKeysWithValues: pendingImports.map { pending in
-            (pending.id, pendingRoutePresentation(for: pending, substrateWarning: substrateWarning(pending)))
+            (pending.id, pendingRoutePresentation(for: pending))
         })
     }
 
@@ -192,12 +181,19 @@ final class InboxRoutingState {
 
     func rebuildDrawerMatchCandidates(from samples: [LibrarySample]) {
         drawerMatchSamples = samples
+        librarySubstratesByBatchName = [:]
+        for sample in samples {
+            for name in LibraryBatchNames.names(of: sample.batchId) {
+                librarySubstratesByBatchName[name.uppercased(), default: []].append(sample.substrateDisplay)
+            }
+        }
         drawerMatchIndex = routingCapabilities.matcher.makeIndex(from: samples)
         drawerMatchRuleFingerprint = ruleRuntime.loadRulesCached().metadata.fingerprint
     }
 
     func clearDrawerMatchCandidates() {
         drawerMatchSamples = []
+        librarySubstratesByBatchName = [:]
         drawerMatchIndex = DrawerMatchIndex()
         drawerMatchRuleFingerprint = ruleRuntime.loadRulesCached().metadata.fingerprint
     }
@@ -244,7 +240,26 @@ final class InboxRoutingState {
             scopes: snapshot.scopes,
             workflowID: parsed.workflowID
         )
+        snapshot.substrateWarning = librarySubstrateWarning(for: pending)
         return snapshot
+    }
+
+    /// Compares the substrate the file name states with the Library samples of the batch it names. A batch the
+    /// Library does not hold gives no warning here: the file is then already reported as not in the Library.
+    private func librarySubstrateWarning(for pending: SpinLabDomain.PendingImport) -> String? {
+        guard let batchName = pending.parsedHints.sampleIDs.first ?? SampleIDParser.extractSampleID(fromFilename: pending.fileName),
+              let substrates = librarySubstratesByBatchName[batchName.uppercased()] else {
+            return nil
+        }
+        return substrateMatchRules.warning(
+            batchName: batchName,
+            librarySubstrates: substrates,
+            fileSubstrateTags: pending.parsedHints.substrateTags,
+            allowsOriginToken: substrateMatchRules.hasStandaloneOriginToken(
+                fileName: pending.fileName,
+                originalFilePath: pending.originalFilePath
+            )
+        )
     }
 
     private func resolveNameConflictWarning(

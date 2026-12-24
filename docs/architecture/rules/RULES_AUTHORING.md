@@ -54,7 +54,7 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 ## Consumers
 
 - Workbench reads workflow definitions read-only through `WorkflowDefinitionStore`; workflows are edited only in the Rules panel.
-- Inbox routing, Registry lookup and Library batch prefixes reload from the shared `RuleLoader` cache after a save.
+- Inbox routing and Library batch prefixes reload from the shared `RuleLoader` cache after a save.
 
 ## Tests
 

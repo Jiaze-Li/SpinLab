@@ -23,18 +23,18 @@ struct V221RoutePresentationTests {
             ],
             unresolvedScopes: ["file"],
             conflicts: [],
-            routePlan: SpinLabDomain.RoutePlan()
+            routePlan: SpinLabDomain.RoutePlan(),
+            substrateWarning: "No Library sample of PN41 has the substrate in the file name (material=STO)."
         )
 
         let warnings = aggregator.aggregate(
             parsedWarnings: ["Parser warning", "Parser warning"],
-            substrateWarning: "Registry substrate is missing for PN41.",
             routingSnapshot: snapshot
         )
 
         #expect(warnings.count == 3)
         #expect(warnings.contains(where: { $0.message == "Parser warning" && $0.source == .parser }))
-        #expect(warnings.contains(where: { $0.source == .registrySubstrate }))
+        #expect(warnings.contains(where: { $0.source == .librarySubstrate }))
         #expect(warnings.contains(where: { $0.reasonCode == SpinLabDomain.RoutingWarningReason.noMatchingLibraryDrawer.rawValue }))
         #expect(warnings.contains(where: { $0.reasonCode == SpinLabDomain.RoutingWarningReason.noMatchingLibraryDrawer.rawValue && $0.affectedScopes == ["file"] }))
     }
@@ -70,7 +70,6 @@ struct V221RoutePresentationTests {
 
         let warnings = aggregator.aggregate(
             parsedWarnings: [],
-            substrateWarning: nil,
             routingSnapshot: snapshot
         )
 

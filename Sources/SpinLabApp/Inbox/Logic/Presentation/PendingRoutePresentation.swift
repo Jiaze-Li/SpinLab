@@ -9,7 +9,7 @@ enum PendingWarningSeverity: String, Hashable {
 
 enum PendingWarningSource: String, Hashable {
     case parser
-    case registrySubstrate
+    case librarySubstrate
     case routing
 }
 
@@ -43,7 +43,6 @@ struct PendingRoutePresentation: Hashable {
 struct PendingWarningAggregator {
     func aggregate(
         parsedWarnings: [String],
-        substrateWarning: String?,
         routingSnapshot: SpinLabDomain.PendingRoutingSnapshot?
     ) -> [PendingDisplayWarning] {
         var warnings: [PendingDisplayWarning] = []
@@ -57,13 +56,13 @@ struct PendingWarningAggregator {
             )
         })
 
-        if let substrateWarning {
+        if let substrateWarning = normalized(routingSnapshot?.substrateWarning) {
             warnings.append(
                 PendingDisplayWarning(
                     message: substrateWarning,
-                    source: .registrySubstrate,
+                    source: .librarySubstrate,
                     severity: .warning,
-                    reasonCode: "registry-substrate",
+                    reasonCode: "library-substrate",
                     affectedScopes: []
                 )
             )
@@ -131,13 +130,11 @@ struct PendingRoutePresentationBuilder {
 
     func build(
         pending: SpinLabDomain.PendingImport,
-        routingSnapshot: SpinLabDomain.PendingRoutingSnapshot?,
-        substrateWarning: String?
+        routingSnapshot: SpinLabDomain.PendingRoutingSnapshot?
     ) -> PendingRoutePresentation {
         let verdict = routingSnapshot?.verdict ?? .reviewRequired
         let warnings = warningAggregator.aggregate(
             parsedWarnings: pending.parsedHints.warnings,
-            substrateWarning: substrateWarning,
             routingSnapshot: routingSnapshot
         )
         return PendingRoutePresentation(

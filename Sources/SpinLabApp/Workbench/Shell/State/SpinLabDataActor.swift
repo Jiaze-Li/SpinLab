@@ -1,17 +1,18 @@
+import CoreXLSX
 import Foundation
 import SpinLabCore
 import SpinLabDomain
 
 /// Runs Registry, Library preview and workflow-search reads off the main thread.
 actor SpinLabDataActor: SpinLabDataActing {
-    func loadRegistrySnapshot(from xlsxURL: URL) throws -> SampleRegistrySnapshot {
-        let index: XLSXPrefixSampleRegistryIndex
+    func checkRegistryWorkbook(at xlsxURL: URL) throws {
+        let hasWorkbook: Bool
         do {
-            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL)
+            hasWorkbook = try XLSXFile(filepath: xlsxURL.path)?.parseWorkbooks().isEmpty == false
         } catch {
             throw AppError.from(error, fallback: "Failed to parse sample registry.")
         }
-        return index.snapshot
+        guard hasWorkbook else { throw AppError.io("Unable to open XLSX file at \(xlsxURL.path).") }
     }
 
     func parseLibraryPreview(registryPath: String, settings: LibrarySettings) throws -> LibraryPreviewParseSnapshot {

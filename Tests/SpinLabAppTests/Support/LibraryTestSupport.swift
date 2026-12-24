@@ -22,13 +22,6 @@ extension LibraryRegistryParser {
     }
 }
 
-extension RegistryLookupRuleBook {
-    /// Rule book over an in-memory rule load result instead of the shared rule provider.
-    init(ruleLoadResult: RuleLoader.LoadResult) {
-        self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
-    }
-}
-
 @MainActor
 extension LibraryFeatureStore {
     /// Applies only the pending selection (if any) and clears the pending record. The app

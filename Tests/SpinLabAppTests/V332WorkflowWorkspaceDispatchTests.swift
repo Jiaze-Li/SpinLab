@@ -275,7 +275,7 @@ private actor StubSearchDataActor: SpinLabDataActing {
         self.failingQuery = failingQuery
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
+    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
         throw NSError(domain: "StubSearchDataActor", code: 1)
     }
 
