@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:12:23.342Z",
+  "updatedAt": "2026-12-24T06:20:55.577Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/web-auto-publish-fde150",
     "started": "2026-12-24T12:14:47+08:00",
     "status": "In progress",
-    "current": "Show by test that agreeing to one removal never lets another kind through",
+    "current": "Bring in the page check time limit and give held updates their own exit code",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T13:11:58+08:00",
         "text": "Bring in main with the reorganised Publish area"
+      },
+      {
+        "at": "2026-12-24T14:20:32+08:00",
+        "text": "Show by test that agreeing to one removal never lets another kind through"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "claude/web-auto-publish-fde150",
         "timestamp": "2026-12-24T13:11:58+08:00",
         "message": "Show by test that agreeing to one removal never lets another kind through"
+      },
+      {
+        "sha": "7df46a762f40cd5ac39bcce1ef4b3f945f815a82",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T14:20:32+08:00",
+        "message": "Bring in the page check time limit and give held updates their own exit code"
       }
     ],
     "pr": {
