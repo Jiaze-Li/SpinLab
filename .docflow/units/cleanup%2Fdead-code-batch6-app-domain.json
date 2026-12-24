@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T07:18:57.727Z",
+  "updatedAt": "2026-12-24T07:19:12.626Z",
   "task": {
     "id": "cleanup/dead-code-batch6-app-domain",
     "branch": "cleanup/dead-code-batch6-app-domain",
@@ -19,7 +19,14 @@
         "message": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 863,
+      "state": "open",
+      "title": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/863",
+      "merged": false,
+      "updatedAt": "2026-12-24T07:18:46Z"
+    },
     "completed": null,
     "outcome": null
   }
