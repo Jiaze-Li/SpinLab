@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:47:43.825Z",
+  "task": {
+    "id": "cloud-test/580-inbox",
+    "branch": "cloud-test/580-inbox",
+    "title": "cloud-test/580-inbox",
+    "task": "Development branch: cloud-test/580-inbox",
+    "started": "2026-12-24T13:47:27Z",
+    "status": "In progress",
+    "current": "cloud test filter",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "510ea9fe5ebd91a18ecf4269e7fc9ca572e773bd",
+        "branch": "cloud-test/580-inbox",
+        "timestamp": "2026-12-24T13:47:27Z",
+        "message": "cloud test filter"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
