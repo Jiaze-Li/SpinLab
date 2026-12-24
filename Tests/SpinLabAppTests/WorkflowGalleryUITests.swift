@@ -111,7 +111,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN104|o|STO|111"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Alpha Plot"
         )
@@ -127,7 +126,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN59|o|STO|111", "PN60|o|STO|111"],
             isMultiSample: true,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Beta Multi Plot"
         )
@@ -143,7 +141,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN97|o|STO|110"],
             isMultiSample: false,
             imageStatus: .missingFile,
-            manifestStatus: .available,
             hasMeasurementAssociation: false,
             displayTitle: "Gamma Missing Plot"
         )
@@ -263,7 +260,7 @@ struct WorkflowGalleryUITests {
             canonicalWorkflowID: "3w", rawWorkflowID: "3w",
             generatedAt: Date(), tabKey: nil,
             associatedSampleKeys: ["S1"], isMultiSample: false,
-            imageStatus: .available, manifestStatus: .missingFile,
+            imageStatus: .available,
             hasMeasurementAssociation: false, displayTitle: "New Plot"
         )
         state.selectedItem = item
@@ -317,7 +314,7 @@ struct WorkflowGalleryUITests {
             canonicalWorkflowID: "3w", rawWorkflowID: "3w",
             generatedAt: Date(), tabKey: nil,
             associatedSampleKeys: ["OldSample"], isMultiSample: false,
-            imageStatus: .available, manifestStatus: .missingFile,
+            imageStatus: .available,
             hasMeasurementAssociation: false, displayTitle: "Old Chart"
         )
         state.currentWorkflowID = "3w"
@@ -436,7 +433,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN104|o|STO|111"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Single Sample Plot"
         )
@@ -452,7 +448,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN59|o|STO|111", "PN60|o|STO|111"],
             isMultiSample: true,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Multi Sample Comparison"
         )
@@ -596,7 +591,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "3ω Chart"
         )
@@ -611,7 +605,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "AHE Chart"
         )
@@ -731,7 +724,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .missingFile,
             hasMeasurementAssociation: true,
             displayTitle: "Plot A"
         )
@@ -747,7 +739,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .missingFile,
             hasMeasurementAssociation: true,
             displayTitle: "Plot B"
         )
@@ -823,7 +814,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "AHE Plot"
         )
@@ -839,7 +829,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "3W Plot"
         )
@@ -1160,7 +1149,6 @@ struct WorkflowGalleryUITests {
         await galleryState.loadGallery(workflowID: "3w", libraryRootURL: rootURL1, workflowDefinitions: defs)
         let missingItem = try #require(galleryState.items.first { $0.chartIdentityKey == "chart_3w_missing" })
         #expect(missingItem.imageStatus == .missingFile, "Query service discovered missing PNG")
-        #expect(missingItem.manifestStatus == .available, "Manifest was present")
 
         // Filter missing only
         galleryState.filterOption = .missingOnly

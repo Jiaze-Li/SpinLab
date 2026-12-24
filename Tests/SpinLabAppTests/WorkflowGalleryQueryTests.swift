@@ -432,11 +432,9 @@ struct WorkflowGalleryQueryTests {
         #expect(pn90Item?.associatedSampleKeys == ["PN90"])
 
         // 3. 14 missing PNG records:
-        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         let missingItems = result.items.filter { $0.imageStatus == .missingFile }
         #expect(missingItems.count == 14)
         for item in missingItems {
-            #expect(item.manifestStatus == .available)
             #expect(item.associatedSampleKeys == ["SampleMissing"])
         }
 
@@ -446,7 +444,6 @@ struct WorkflowGalleryQueryTests {
         for item in unlinkedItems {
             #expect(item.hasMeasurementAssociation == false)
             #expect(item.imageStatus == .available)
-            #expect(item.manifestStatus == .available)
         }
 
         // 5. Total counts consistency:
@@ -515,7 +512,6 @@ struct WorkflowGalleryQueryTests {
         #expect(nestedItem != nil)
         #expect(nestedItem?.associatedSampleKeys == [nestedKey])
         #expect(nestedItem?.imageStatus == .available)
-        #expect(nestedItem?.manifestStatus == .available)
     }
 
     @Test("Comprehensive coverage: normal, nested, missing-PNG, corrupt-index, and cross-sample")
@@ -564,10 +560,8 @@ struct WorkflowGalleryQueryTests {
 
         // Missing PNG must be flagged
         #expect(result.items.filter { $0.imageStatus == .missingFile }.count == 1)
-        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         let missingItem = result.items.first { $0.chartIdentityKey == "c_nested_missing" }
         #expect(missingItem?.imageStatus == .missingFile)
-        #expect(missingItem?.manifestStatus == .available)
         #expect(missingItem?.associatedSampleKeys == [nestedKey])
 
         // Multi-sample deduplication
@@ -604,7 +598,6 @@ struct WorkflowGalleryQueryTests {
         // 16 missing PNG records (14 shallow + 2 in PN109, PN110)
         #expect(result.items.filter { $0.imageStatus == .missingFile }.count == 16)
         // 0 missing manifests
-        #expect(result.items.allSatisfy { $0.manifestStatus == .available })
         // 0 corrupt sample indices
         #expect(result.unreadableSampleIndices.isEmpty)
 

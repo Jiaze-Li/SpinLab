@@ -25,7 +25,6 @@ struct LibraryFeatureStorePureLogicTests {
     func syncDecision_noChanges() {
         let store = TestFixtures.makeStore()
         store.libraryRefreshReview = LibraryRefreshReview(
-            generatedAt: Date(),
             newSamples: [],
             changedSamples: [],
             removedSamples: [],
@@ -44,7 +43,6 @@ struct LibraryFeatureStorePureLogicTests {
         let store = TestFixtures.makeStore()
         let sample = TestFixtures.makeSample(id: "s1", batchId: "b1")
         store.libraryRefreshReview = LibraryRefreshReview(
-            generatedAt: Date(),
             newSamples: [sample],
             changedSamples: [],
             removedSamples: [],
