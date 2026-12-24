@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:52:15.928Z",
+  "task": {
+    "id": "cloud-test/580-obsidian",
+    "branch": "cloud-test/580-obsidian",
+    "title": "cloud-test/580-obsidian",
+    "task": "Development branch: cloud-test/580-obsidian",
+    "started": "2026-12-24T13:52:02Z",
+    "status": "In progress",
+    "current": "Cloud test filter (throwaway)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T13:52:02Z",
+        "text": "Remove the Obsidian to Registry import"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "b3c86c630912b10ca5150101ffdf71295eabd916",
+        "branch": "cloud-test/580-obsidian",
+        "timestamp": "2026-12-24T13:52:02Z",
+        "message": "Remove the Obsidian to Registry import"
+      },
+      {
+        "sha": "220747401f3d5b26f4dbdbe59de4fbec23cc7290",
+        "branch": "cloud-test/580-obsidian",
+        "timestamp": "2026-12-24T13:52:02Z",
+        "message": "Cloud test filter (throwaway)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
