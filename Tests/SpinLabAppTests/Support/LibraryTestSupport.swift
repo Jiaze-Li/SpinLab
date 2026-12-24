@@ -3,13 +3,6 @@
 // only tests call is not product code).
 @testable import SpinLabApp
 
-extension RegistryGrowthImportPlan {
-    var appendCount: Int { items.filter { if case .appendNewRow = $0.action { return true }; return false }.count }
-    var fillReservedCount: Int { items.filter { if case .fillReservedRow = $0.action { return true }; return false }.count }
-    var skipExistingCount: Int { items.filter { if case .skipExisting = $0.action { return true }; return false }.count }
-    var blockedCount: Int { items.filter { if case .blocked = $0.action { return true }; return false }.count }
-}
-
 extension LibrarySampleEmptyCheckResult {
     /// Anything but a provably empty sample needs the user's confirmation before deletion.
     var requiresConfirmation: Bool {
