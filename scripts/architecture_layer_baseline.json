@@ -20,7 +20,6 @@
   {"area": "Library", "from": "Storage", "to": "Logic", "type": "LibrarySort"},
   {"area": "Library", "from": "Storage", "to": "Logic", "type": "LibraryXLSXSyncService"},
   {"area": "Library", "from": "Storage", "to": "Logic", "type": "SampleIdentityRule"},
-  {"area": "Library", "from": "UI", "to": "Logic", "type": "LibraryRegistryParser"},
   {"area": "Library", "from": "UI", "to": "Logic", "type": "LibraryResultService"},
   {"area": "Library", "from": "UI", "to": "Logic", "type": "NativeSampleCreationService"},
   {"area": "Library", "from": "UI", "to": "Logic", "type": "SamplePlotsOverviewService"},

@@ -3,7 +3,7 @@ import Foundation
 /// The raw values of one "new sample" form, exactly as entered (no unit conversion).
 /// The desktop New Sample window and phone submissions (task 8) both produce this one shape,
 /// and `makeDraft` is the only place that turns it into numeric tags, so every entrance
-/// yields the same tags and units (units live in `LibraryRegistryParser.numericUnits`).
+/// yields the same tags and units (units live in `NumericFieldText.units`).
 struct NewSampleFields: Codable, Equatable, Sendable {
     struct Rheed: Codable, Equatable, Sendable {
         var grid: Double?
@@ -46,7 +46,7 @@ struct NewSampleFields: Codable, Equatable, Sendable {
     var hasAttenuator: Bool = false
     var prePulseCount: Double?
     var growthPulseCount: Double?
-    /// Pulse frequency in Hz; nil means the confirmed default (`RegistryGrowthPulseMapper.defaultHz`).
+    /// Pulse frequency in Hz; nil means the confirmed default (`GrowthPulseText.defaultHz`).
     var frequency: Double?
     var purpose: String = ""
     var note: String = ""
@@ -108,11 +108,11 @@ struct NewSampleFields: Codable, Equatable, Sendable {
     }
 
     /// Numeric tag name and value for each number field, in schema order. Names with an entry in
-    /// `LibraryRegistryParser.numericUnits` get their unit from there.
+    /// `NumericFieldText.units` get their unit from there.
     private var numericValues: [(tag: String, value: Double?)] {
         NewSampleFormSchema.shared.numberFields.map { field in
             let value = number(forKey: field.key)
-            return (field.tag, field.key == "frequency" ? (value ?? Double(RegistryGrowthPulseMapper.defaultHz)) : value)
+            return (field.tag, field.key == "frequency" ? (value ?? Double(GrowthPulseText.defaultHz)) : value)
         }
     }
 
@@ -212,7 +212,7 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         put("purpose", purpose)
         if hasAttenuator { metadata["attenuator"] = "yes" }
         for field in NewSampleFormSchema.shared.rheedFields {
-            if let value = rheedValue(forKey: field.key) { metadata[field.metadataKey] = Self.plain(value) }
+            if let value = rheedValue(forKey: field.key) { metadata[field.metadataKey] = NumericFieldText.plain(value) }
         }
 
         var numericTags: [String: Double] = [:]
@@ -220,7 +220,7 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         for (tag, value) in numericValues {
             guard let value else { continue }
             numericTags[tag] = value
-            numericDisplay[tag] = LibraryRegistryParser.numericDisplay(canonicalKey: tag, number: value)
+            numericDisplay[tag] = NumericFieldText.text(value, field: tag)
         }
 
         let normalizedNote = note.replacingOccurrences(of: "\r\n", with: "\n")
@@ -247,10 +247,6 @@ struct NewSampleFields: Codable, Equatable, Sendable {
     /// Growth-material choices from the Rules Book.
     static func growthMaterialOptions(provider: any SpinLabRuleProviding = SpinLabRuleProvider.shared) -> [String] {
         provider.registryRules()?.growthMaterialOptions ?? []
-    }
-
-    private static func plain(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(value)
     }
 }
 

@@ -16,7 +16,7 @@ import Foundation
 ///                                        number of its own) between primary
 ///                                        and laser: attenuator was in the
 ///                                        beam path, not a fourth component
-enum RegistryGrowthEnergyMapper {
+enum GrowthEnergyText {
     /// The three named semantic components. `primary` is the mirror-front
     /// (镜前) or attenuator (衰减镜) pre-optics energy; `voltage` is the
     /// laser high-voltage setting; `output` is the downstream/laser (激光)
