@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:27:23.822Z",
+  "task": {
+    "id": "cloud-test-github/mac-tests-trim2",
+    "branch": "cloud-test-github/mac-tests-trim2",
+    "title": "cloud-test-github/mac-tests-trim2",
+    "task": "Development branch: cloud-test-github/mac-tests-trim2",
+    "started": "2026-12-24T09:27:07Z",
+    "status": "In progress",
+    "current": "Trial: AFM and menu tests",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:27:09Z",
+        "text": "Split the synthetic scan's height into terms"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "8bd5363f93663876e9647505598e5f5cecd6a49d",
+        "branch": "cloud-test-github/mac-tests-trim2",
+        "timestamp": "2026-12-24T09:27:07Z",
+        "message": "Split the synthetic scan's height into terms"
+      },
+      {
+        "sha": "504cfdb656fe875ecd9b05fe136006b73d43c674",
+        "branch": "cloud-test-github/mac-tests-trim2",
+        "timestamp": "2026-12-24T09:27:09Z",
+        "message": "Trial: AFM and menu tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
