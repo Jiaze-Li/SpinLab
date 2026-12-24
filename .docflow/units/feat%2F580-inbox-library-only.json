@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:27:17.932Z",
+  "updatedAt": "2026-12-24T15:09:41.721Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
     "title": "feat/580-inbox-library-only",
     "task": "Development branch: feat/580-inbox-library-only",
     "started": "2026-12-24T13:47:25Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Leave Library samples without a substrate out of the substrate check",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 891,
-      "state": "open",
+      "state": "closed",
       "title": "Inbox: take suggestions from the file name and check the substrate against the Library",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/891",
-      "merged": false,
-      "updatedAt": "2026-12-24T14:27:03Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T15:09:28Z",
+      "closedAt": "2026-12-24T15:09:28Z",
+      "updatedAt": "2026-12-24T15:09:28Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T15:09:28Z",
+    "outcome": "Merged"
   }
 }
