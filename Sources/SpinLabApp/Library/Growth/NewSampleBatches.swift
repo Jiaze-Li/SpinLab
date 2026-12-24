@@ -83,6 +83,9 @@ struct NewSampleBatches {
         guard plan.schema == NewSamplePlan.schemaName else { throw AppError.validation("The plan is not a \(NewSamplePlan.schemaName) file") }
         guard !plan.batches.isEmpty else { throw AppError.validation("The plan names no Batch") }
         guard store.resolveLayout(at: rootURL).isV2 else { throw AppError.validation("new-samples needs a V2 Library") }
+        guard !choices.materials.isEmpty, !labOptions.isEmpty, !materialOptions.isEmpty else {
+            throw AppError.validation("new-samples needs a Rules Book with substrate materials, Labs and growth materials to check the plan against")
+        }
         guard Set(plan.batches.map { folder($0.batchID) }).count == plan.batches.count else { throw AppError.validation("The plan names a Batch more than once") }
         guard Set(plan.batches.map { $0.submissionID.lowercased() }).count == plan.batches.count else { throw AppError.validation("The plan uses a submissionID more than once") }
         let index = try store.readOnlyCompleteIndex(rootURL: rootURL)

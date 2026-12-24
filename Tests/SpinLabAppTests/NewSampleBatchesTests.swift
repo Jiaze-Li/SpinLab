@@ -166,6 +166,7 @@ struct NewSampleBatchesTests {
             }
             #expect(throws: (any Error).self) { try run("add", "--plan", planURL.path) }
             #expect(throws: (any Error).self) { try run("create", "--library", w.root.path) }
+            withUnconfiguredRules { #expect(throws: (any Error).self) { try run("check", "--plan", planURL.path, "--library", w.root.path) } }
 
             let checked = try run("check", "--plan", planURL.path, "--library", w.root.path)
             #expect(checked.exitCode == 0)
