@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:46:49.507Z",
+  "updatedAt": "2026-12-24T09:48:55.355Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,7 +8,7 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Merge #859 into mac-tests-both-queues",
+    "current": "Do not take a pass at GitHub for AFM code",
     "next": "",
     "history": [
       {
@@ -26,6 +26,14 @@
       {
         "at": "2026-12-24T09:46:33Z",
         "text": "Merge main (#868) into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T09:48:25Z",
+        "text": "Merge #859 into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T09:48:37Z",
+        "text": "Merge commit 'refs/pull/859/head' of https://github.com/Jiaze-Li/spinlab into mac-tests-both-queues"
       }
     ],
     "commits": [
@@ -58,6 +66,18 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T09:46:33Z",
         "message": "Merge #859 into mac-tests-both-queues"
+      },
+      {
+        "sha": "1341d2b2bf4d09b9359a627d55fab7d07962f046",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:48:25Z",
+        "message": "Merge commit 'refs/pull/859/head' of https://github.com/Jiaze-Li/spinlab into mac-tests-both-queues"
+      },
+      {
+        "sha": "620381e9355f3337913e30dfc3948be5f61d29a6",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:48:37Z",
+        "message": "Do not take a pass at GitHub for AFM code"
       }
     ],
     "pr": null,
