@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T10:11:38.321Z",
+  "updatedAt": "2026-12-24T10:48:19.991Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
     "status": "In progress",
-    "current": "Check the stored picture files where tests read the decoded picture",
+    "current": "Read the Growth fingerprint from the stored Growth in the boundary tests",
     "next": "",
     "history": [
       {
@@ -42,6 +42,10 @@
       {
         "at": "2026-12-24T10:11:00Z",
         "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "at": "2026-12-24T10:48:04Z",
+        "text": "Check the stored picture files where tests read the decoded picture"
       }
     ],
     "commits": [
@@ -98,6 +102,12 @@
         "branch": "cleanup/dead-code-batch9-library-storage",
         "timestamp": "2026-12-24T10:11:00Z",
         "message": "Check the stored picture files where tests read the decoded picture"
+      },
+      {
+        "sha": "d6527ee6602f92732b136434190aaadc551f3ff1",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T10:48:04Z",
+        "message": "Read the Growth fingerprint from the stored Growth in the boundary tests"
       }
     ],
     "pr": {
