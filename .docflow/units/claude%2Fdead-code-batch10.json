@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:47:21.751Z",
+  "updatedAt": "2026-12-24T13:51:52.205Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/dead-code-batch10",
     "started": "2026-12-24T13:47:03Z",
     "status": "In progress",
-    "current": "Remove 25 unused declarations and move their tests to the real entry points",
+    "current": "Say where the Save and Switch tests are now",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T13:51:28Z",
+        "text": "Remove 25 unused declarations and move their tests to the real entry points"
+      }
+    ],
     "commits": [
       {
         "sha": "0423a1dc37989447ec82404952822719e0d5d28b",
         "branch": "claude/dead-code-batch10",
         "timestamp": "2026-12-24T13:47:03Z",
         "message": "Remove 25 unused declarations and move their tests to the real entry points"
+      },
+      {
+        "sha": "f7ffd2c719a6b20cef9b03f61673ad14f84c29e2",
+        "branch": "claude/dead-code-batch10",
+        "timestamp": "2026-12-24T13:51:28Z",
+        "message": "Say where the Save and Switch tests are now"
       }
     ],
     "pr": null,
