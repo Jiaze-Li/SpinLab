@@ -13,7 +13,7 @@ struct GrowthConversionPlan: Codable, Sendable {
     }
 
     struct Field: Codable, Sendable {
-        /// Tag ID or a header the Growth rules know.
+        /// Tag ID or, without `readFrom`, a header the Growth rules know.
         var key: String
         var value: String
         /// The original text, when `value` is a reading of it.
@@ -98,6 +98,10 @@ struct GrowthConversion {
 
     private func check(_ planned: GrowthConversionPlan.Batch, batch: LibraryBatch?, samples: [LibrarySample]) -> GrowthConversionReport.Batch {
         func refused(_ reason: String) -> GrowthConversionReport.Batch { .init(batchID: planned.batchID, state: "refused", reason: reason) }
+        // Without a Tag ID the original text could not be kept with its value.
+        if let field = planned.fields.first(where: { $0.readFrom != nil && GrowthTagDictionary.tag($0.key) == nil }) {
+            return refused("'\(field.key)' is a reading of other text and needs a Tag ID.")
+        }
         do {
             let receipt = try store.checkGrowthAppend(submission(planned), rootURL: rootURL, rules: rules)
             if !receipt.replayed {
@@ -122,7 +126,7 @@ struct GrowthConversion {
     private func submission(_ planned: GrowthConversionPlan.Batch) -> GrowthAppendSubmission {
         var provenance: [String: GrowthProvenance] = [:]
         for field in planned.fields {
-            guard let text = field.readFrom, GrowthTagDictionary.tag(field.key) != nil else { continue }
+            guard let text = field.readFrom else { continue }
             provenance[field.key] = GrowthProvenance(kind: field.inferred == true ? .inferred : .converted, raw: text, rule: "reviewed-reading")
         }
         return GrowthAppendSubmission(

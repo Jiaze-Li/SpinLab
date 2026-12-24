@@ -92,6 +92,7 @@ struct GrowthConversionTests {
         try refuses({ plan in plan.reviewedSamples = plan.reviewedSamples.filter { $0.key == plan.reviewedSamples.keys.sorted()[0] } }, "Samples of this Batch")
         try refuses({ $0.fields.append(.init(key: "growthTemperature", value: "90 C")) }, "two different values")
         try refuses({ $0.batchID = "ZZ9" }, "not found")
+        try refuses({ $0.fields[1].readFrom = "55 mT (gauge)" }, "needs a Tag ID")
 
         #expect(try w.run(w.plan(["ZZ2"]), write: true).state == "converted")
         try refuses({ $0.fields[0].value = "720 C" }, "already used")
