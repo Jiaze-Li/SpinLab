@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:17:47.652Z",
+  "task": {
+    "id": "mac-tests-both-queues",
+    "branch": "mac-tests-both-queues",
+    "title": "mac-tests-both-queues",
+    "task": "Development branch: mac-tests-both-queues",
+    "started": "2026-12-24T09:14:25Z",
+    "status": "In progress",
+    "current": "Ask Jack's Mac for a Python test only when a changed file calls for it",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:17:16Z",
+        "text": "Merge PR 859 to build on it"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "deda4d268c9db0d52c343083908a62118ddd4a05",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:14:25Z",
+        "message": "Merge PR 859 to build on it"
+      },
+      {
+        "sha": "ed92bf0f650f3217833c2aa39fa671dc0c17b975",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:17:16Z",
+        "message": "Ask Jack's Mac for a Python test only when a changed file calls for it"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
