@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:32:07.148Z",
+  "updatedAt": "2026-12-24T11:26:07.622Z",
   "task": {
     "id": "cleanup/dead-code-batch3-shell",
     "branch": "cleanup/dead-code-batch3-shell",
@@ -8,11 +8,15 @@
     "task": "Development branch: cleanup/dead-code-batch3-shell",
     "started": "2026-12-24T06:21:11Z",
     "status": "In progress",
-    "current": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)",
+    "current": "Merge remote-tracking branch 'origin/main' into cleanup/dead-code-batch3-shell",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T06:22:41Z",
+        "text": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
+      },
+      {
+        "at": "2026-12-24T11:24:57Z",
         "text": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
       }
     ],
@@ -28,6 +32,12 @@
         "branch": "cleanup/dead-code-batch3-shell",
         "timestamp": "2026-12-24T06:22:41Z",
         "message": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
+      },
+      {
+        "sha": "e77f6c4cc923f76c58684b727fa105ff3f7235d7",
+        "branch": "cleanup/dead-code-batch3-shell",
+        "timestamp": "2026-12-24T11:24:57Z",
+        "message": "Merge remote-tracking branch 'origin/main' into cleanup/dead-code-batch3-shell"
       }
     ],
     "pr": {
