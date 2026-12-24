@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:02:00.398Z",
+  "task": {
+    "id": "claude/bundled-script-guard",
+    "branch": "claude/bundled-script-guard",
+    "title": "claude/bundled-script-guard",
+    "task": "Development branch: claude/bundled-script-guard",
+    "started": "2026-12-24T09:00:34Z",
+    "status": "In progress",
+    "current": "Start every bundled script through one place and check the app signature before review",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "0d49adb1299dccec73441178223ca959a22087e2",
+        "branch": "claude/bundled-script-guard",
+        "timestamp": "2026-12-24T09:00:34Z",
+        "message": "Start every bundled script through one place and check the app signature before review"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
