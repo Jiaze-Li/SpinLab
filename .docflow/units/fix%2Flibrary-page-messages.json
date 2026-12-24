@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T17:29:51.888Z",
+  "updatedAt": "2026-12-24T18:42:21.940Z",
   "task": {
     "id": "fix/library-page-messages",
     "branch": "fix/library-page-messages",
     "title": "fix/library-page-messages",
     "task": "Development branch: fix/library-page-messages",
     "started": "2026-12-24T17:29:32Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Show what a Library action reported on the Library page",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 899,
-      "state": "open",
+      "state": "closed",
       "title": "Show what a Library action reported on the Library page",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/899",
-      "merged": false,
-      "updatedAt": "2026-12-24T17:29:37Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T18:42:08Z",
+      "closedAt": "2026-12-24T18:42:09Z",
+      "updatedAt": "2026-12-24T18:42:09Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T18:42:08Z",
+    "outcome": "Merged"
   }
 }
