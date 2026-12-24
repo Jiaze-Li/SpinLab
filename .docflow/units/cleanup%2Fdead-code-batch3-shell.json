@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T06:21:39.278Z",
+  "task": {
+    "id": "cleanup/dead-code-batch3-shell",
+    "branch": "cleanup/dead-code-batch3-shell",
+    "title": "cleanup/dead-code-batch3-shell",
+    "task": "Development branch: cleanup/dead-code-batch3-shell",
+    "started": "2026-12-24T06:21:11Z",
+    "status": "In progress",
+    "current": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "905c9d5c8506df139fc1c8390bdcaa3e34e54166",
+        "branch": "cleanup/dead-code-batch3-shell",
+        "timestamp": "2026-12-24T06:21:11Z",
+        "message": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
