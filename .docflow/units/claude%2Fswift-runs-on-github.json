@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:51:50.803Z",
+  "task": {
+    "id": "claude/swift-runs-on-github",
+    "branch": "claude/swift-runs-on-github",
+    "title": "claude/swift-runs-on-github",
+    "task": "Development branch: claude/swift-runs-on-github",
+    "started": "2026-12-24T07:51:29Z",
+    "status": "In progress",
+    "current": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7ecedc9d8685ea018044635218a22dd4b0efd44a",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T07:51:29Z",
+        "message": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
