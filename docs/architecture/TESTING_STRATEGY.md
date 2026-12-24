@@ -27,9 +27,9 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 | Where | What runs |
 |---|---|
-| Local full run (`./scripts/run_full_tests.sh --final`) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
+| Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or, from a session without a Mac, on GitHub's ([Full run without a Mac](#full-run-without-a-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
-| Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the local full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
+| Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -99,25 +99,42 @@ free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
 
 The page tests start the installed Google Chrome without a window. If Chrome is not allowed to run in the background (System Settings, General, Login Items & Extensions), macOS may ask such a Chrome to quit in the middle of a test, and the test reports `Chrome exited (code 0`. To confirm, look in the system log for `is not allowed to run non-foreground` from `loginwindow` at that moment. Allowing Chrome there is the Mac owner's decision. It is not a page failure, and a longer wait does not help.
 
+### Full run without a Mac
+
+In a session without Swift, `./scripts/run_full_tests.sh --final` runs the same suite through
+`scripts/cloud_full_run.py`: it dispatches Cloud Test with `ALL` on the pull request's branch, for exactly
+the pushed HEAD, and waits. Its pass is merge evidence like a local full run. If the command is cut off,
+start it again: it goes on with the run of that commit, or reports its result.
+
+- **GitHub's Mac first, Jack's as backup.** With no GitHub Mac within eight minutes the run moves to Jack's Mac.
+- **Tests that need Jack's Mac.** Those that read measurement files on his Mac, or measure a menu that is
+  drawn differently elsewhere, carry `.onJacksMac("why")`
+  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). A GitHub Mac skips them and names each one. Any
+  other skipped test fails the run there, unless its reason names the `SPINLAB_` setting that turns it on.
+- **They stay owed.** After such a pass the script labels the pull request `waits-for-jacks-mac` and names
+  the tests in a comment. The next passed full run on Jack's Mac whose commit contains the merged change,
+  local or through Cloud Test, removes the label and says so. A test that his Mac skipped too, for
+  example because its file is gone, is named there: no full run covers it.
+- **Straight to Jack's Mac** when the change touches what those tests check (AFM, heatmaps, menus,
+  Obsidian, Registry), or when ten merged pull requests carry the label.
+
 ### Cloud Test
 
 Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a
 temporary workflow: push to a branch named `cloud-test/<task>` with the test selection in
 `.cloud-test-filter` (empty: build only; `ALL`: every test; otherwise a `swift test --filter` value),
-or dispatch it with the `filter` input. A `cloud-test/<task>` branch runs on Jack's Mac, the
-self-hosted runner labelled `spinlab-mac`: its checkout keeps `.build` between runs, so builds are
-incremental, and its build and tests run under `scripts/test_machine_guard.py` like a local full run (one at a
-time per Mac, waiting for Game Mode). When the Mac is off, push to `cloud-test-github/<task>` (or
-dispatch with `runner: github`) to use a GitHub macOS runner, which reuses main's build cache on a new
-branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes; its
-queue is GitHub's (5 to 15 minutes, or cancelled after 15 minutes without a runner) and real-data AFM
-tests and tests that need local fonts fail there. The workflow runs only in this repository and has no
-pull request trigger, so a fork cannot start it. It is a development aid, not a check: it never
-replaces the local full run, and its result is not merge evidence.
+or dispatch it with the `filter` input. It runs on a GitHub Mac, which reuses main's build cache on a new
+branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes. GitHub
+cancels a run that has had no Mac for 15 minutes. For Jack's Mac, the self-hosted runner labelled
+`spinlab-mac`, push to `cloud-test-mac/<task>` or dispatch with `runner: mac`: its checkout keeps
+`.build` between runs, and its build and tests run under `scripts/test_machine_guard.py` like a local
+full run (one at a time per Mac, waiting for Game Mode). The workflow runs only in this repository and has
+no pull request trigger, so a fork cannot start it. A run you start yourself is a development aid, not
+merge evidence; the full run before a merge goes through `--final`, which first checks the review.
 
-A push of Swift changes to a `claude/**` branch starts its build alone, without tests, on Jack's Mac
+A push of Swift changes to a `claude/**` branch starts its build alone, without tests, on a GitHub Mac
 (`.github/workflows/cloud-compile.yml`), so a compile error shows on the commit while the pull
-request is still a Draft. It waits while the Mac is off and never moves to a GitHub runner by itself.
+request is still a Draft. Pushes from Jack's Mac are left out: those sessions compile there.
 
 ### Shared machine lock
 
@@ -327,7 +344,7 @@ change takes the strictest row. Stricter task or project acceptance still applie
 | Change | Local closeout |
 | --- | --- |
 | Documentation or CI configuration only | The matching document, CI or script checks; full `swift test` not required |
-| Standalone build, packaging or install scripts with no effect on Swift behavior | Related script tests and applicable real build / install acceptance; full `swift test` not required |
+| Scripts that no Swift test uses, such as build, packaging or install scripts | Related script tests and applicable real build / install acceptance; full `swift test` not required, and the PR description says so |
 | Test code or test support only | Affected tests; full `swift test` for shared fixtures, test isolation, the global harness, or unclear impact |
 | Swift app behavior, scientific algorithms, data persistence, cross-module logic, dependencies or package definition, or unclear impact | Applicable targeted tests and full `swift test` |
 
@@ -337,6 +354,11 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - A version bump does not raise the scope: ignore the version-string change in
   `AppVersion.swift` when choosing the row. The version check and applicable
   build / install acceptance still apply.
+- `scripts/delivery_checks` decides whether a script is used: a full run is required when Swift code names
+  the script, or when a script that Swift code reaches names or imports it. It also stays required for the
+  programs that run the Swift tests, for non-code files in `scripts/`, and for anything unknown. When only
+  unused scripts changed, put the line from `python3 scripts/delivery_checks --note` into the PR
+  description; Docs Guard fails without it.
 - Some Swift tests and app code read non-Swift files (design documents,
   resources, scripts). Before skipping the full run, search `Tests/` and
   `Sources/` for the changed file names and paths, and run the tests that depend

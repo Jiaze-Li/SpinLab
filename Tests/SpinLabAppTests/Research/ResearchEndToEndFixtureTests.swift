@@ -40,7 +40,7 @@ struct ResearchEndToEndFixtureTests {
 
     static let step = ProcessInfo.processInfo.environment["SPINLAB_RESEARCH_E2E_STEP"] ?? "library"
 
-    @Test("Build the synthetic Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "library"))
+    @Test("Build the synthetic Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "library", "SPINLAB_RESEARCH_E2E_DIR not set"))
     func buildLibrary() throws {
         let out = try #require(Self.directory)
         let e = try R.env(); defer { P2a.cleanup(e) }
@@ -146,7 +146,7 @@ struct ResearchEndToEndFixtureTests {
         return Data((([lines[0]] + rows).joined(separator: "\r\n") + "\r\n").utf8)
     }
 
-    @Test("Correct one Dataset of that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "revise"))
+    @Test("Correct one Dataset of that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "revise", "SPINLAB_RESEARCH_E2E_DIR not set"))
     func reviseDataset() throws {
         let out = try #require(Self.directory)
         let library = out.appending(path: "library", directoryHint: .isDirectory)
