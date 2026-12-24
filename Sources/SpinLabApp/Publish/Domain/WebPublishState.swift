@@ -46,7 +46,7 @@ struct WebPublishHold: Codable, Equatable, Sendable {
         case .removals: return "Web page update held: published content would disappear"
         case .export: return "Web page update stopped: the Library could not be exported"
         case .validate: return "Web page update stopped: the exported data did not pass validation"
-        case .check: return "Web page update stopped: the page check failed"
+        case .check: return "Web page update stopped: the page check did not pass"
         case .conflict: return "Web page update stopped: the Web Repository has a conflict"
         }
     }

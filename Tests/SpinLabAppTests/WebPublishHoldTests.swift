@@ -348,6 +348,22 @@ struct WebPublishHoldTests {
         #expect(WebPublishHold(outcome: resolve("The remote cannot be reached; later."), stamp: "s", now: Date()) == nil)
     }
 
+    @Test("a page check that ran out of time is a stopped check, not removed content, and is told once although its load figure changes")
+    func unfinishedPageCheck() throws {
+        func hold(load: Int) throws -> WebPublishHold {
+            let outcome = PublishOutcomeResolver.resolve(exitCode: 4, outputLines: [
+                .init(kind: .stdout, line: "[publish-web] Checking the exported page in a headless browser..."),
+                .init(kind: .stderr, line: "NOT VERIFIED: Chrome did not finish (load average \(load) on 10 cores)."),
+                .init(kind: .stdout, line: "[publish-web] Page check not completed; nothing was committed or pushed."),
+            ])
+            return try #require(WebPublishHold(outcome: outcome, stamp: "s", now: Date()))
+        }
+        let first = try hold(load: 40)
+        #expect(first.kind == .check)
+        #expect(first.summary.hasPrefix("NOT VERIFIED"))
+        #expect(try first.isSameProblem(as: hold(load: 55)))
+    }
+
     @Test("notifications stay silent from 22:30 to 07:00 in Singapore and come after that; one that cannot be shown stays due")
     func quietHours() async throws {
         let fixture = try makeFixture()

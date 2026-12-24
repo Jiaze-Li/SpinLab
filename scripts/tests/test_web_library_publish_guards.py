@@ -151,13 +151,16 @@ def test_asset_check_flags_unversioned_scripts_placeholder_and_missing_headers(t
 
 # --- real page check (AC-10, AC-12) ----------------------------------------------------------------
 
+GOOD_RESULT = {
+    "stage": "done", "errors": [],
+    "samples": {"groupHeads": 2, "flatRows": 0, "syncHidden": False, "syncText": "Synced 11-16 08:00", "newSampleHref": "./new-sample.html"},
+    "compare": {"modeTabs": 2, "activeMode": "compare", "groupHeads": 0, "compareEmpty": 1},
+    "restored": {"activeMode": "samples", "groupHeads": 2, "flatRows": 0},
+}
+
+
 def test_page_check_evaluation_rules() -> None:
-    good = {
-        "stage": "done", "errors": [],
-        "samples": {"groupHeads": 2, "flatRows": 0, "syncHidden": False, "syncText": "Synced 11-16 08:00", "newSampleHref": "./new-sample.html"},
-        "compare": {"modeTabs": 2, "activeMode": "compare", "groupHeads": 0, "compareEmpty": 1},
-        "restored": {"activeMode": "samples", "groupHeads": 2, "flatRows": 0},
-    }
+    good = GOOD_RESULT
     assert page_check.evaluate(good) == []
     flat = json.loads(json.dumps(good))
     flat["samples"]["groupHeads"] = 0
@@ -172,6 +175,48 @@ def test_page_check_evaluation_rules() -> None:
     stuck = json.loads(json.dumps(good))
     stuck["restored"]["groupHeads"] = 0
     assert any("restore" in f for f in page_check.evaluate(stuck))
+
+
+def _library_dom(result: dict) -> str:
+    return f'<pre id="check-result">{json.dumps(result)}</pre>'
+
+
+GOOD_PAGE = _library_dom(GOOD_RESULT)
+WRONG_PAGE = _library_dom({**GOOD_RESULT, "samples": {**GOOD_RESULT["samples"], "groupHeads": 0}})
+TOPICS_PAGE = '<main id="topics-root" data-state="empty">'
+STUCK_TOPICS_PAGE = '<main id="topics-root" data-state="loading">'
+TOO_SLOW = subprocess.TimeoutExpired("chrome", 90)
+
+
+@pytest.mark.parametrize(("answers", "exit_code", "says"), [
+    ([TOO_SLOW, GOOD_PAGE, TOO_SLOW, TOPICS_PAGE], 0, "PASS"),  # one slow start per page is tried again
+    ([TOO_SLOW, TOO_SLOW], 4, "NOT VERIFIED: Chrome did not finish the Library page in 2 tries of 90 s each (load average "),
+    ([GOOD_PAGE, TOO_SLOW, TOO_SLOW], 4, "NOT VERIFIED: Chrome did not finish topics.html in 2 tries of 90 s each (load average "),
+    ([WRONG_PAGE, TOO_SLOW, TOO_SLOW], 1, "FAIL: sample list shows no prefix group headers"),  # slowness never hides a wrong page
+    ([GOOD_PAGE, STUCK_TOPICS_PAGE], 1, "FAIL: topics.html ended in state 'loading'"),  # a wrong page gets no second try
+])
+def test_page_check_tells_a_slow_chrome_from_a_wrong_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    answers: list, exit_code: int, says: str,
+) -> None:
+    (tmp_path / "index.html").write_text("<body></body>", encoding="utf-8")
+    left, profiles = list(answers), []
+
+    def dump_dom(chrome: str, url: str, profile_dir: Path) -> str:
+        profiles.append(profile_dir)
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(page_check, "dump_dom", dump_dom)
+    monkeypatch.setattr(page_check, "find_chrome", lambda: "chrome")
+    monkeypatch.setattr(sys, "argv", ["check_web_library_page.py", "--output-dir", str(tmp_path)])
+    assert page_check.main() == exit_code
+    printed = capsys.readouterr()
+    assert says in (printed.err if exit_code == 4 else printed.out)
+    assert ("PASS" in printed.out) == (exit_code == 0)
+    assert left == [] and len(set(profiles)) == len(answers)  # every answer used, each from a Chrome of its own
 
 
 def test_page_check_reports_not_run_without_a_browser(tmp_path: Path) -> None:
@@ -371,16 +416,16 @@ def test_publish_is_held_when_a_sample_would_disappear_until_exactly_that_is_all
 
     _drop_samples(library, "PN1-a")
     held = _run_publish(env)
-    assert held.returncode == 4, held.stdout + held.stderr
+    assert held.returncode == change_check.HELD, held.stdout + held.stderr
     first = _held(held)
     assert first["samples"] == ["PN1-a"] and first["batches"] == [] and first["results"] == [] and first["growths"] == []
     assert _git("rev-parse", "HEAD", cwd=bare) == head == _git("rev-parse", "HEAD", cwd=web)
-    assert _run_publish(env).returncode == 4, "held again, not taken as already published"
+    assert _run_publish(env).returncode == change_check.HELD, "held again, not taken as already published"
 
     # Agreeing to one set of removals does not let another one through.
     _drop_samples(library, "PN2-a")
     other = _run_publish(env, "--allow-removals", first["fingerprint"])
-    assert other.returncode == 4
+    assert other.returncode == change_check.HELD
     assert _held(other)["samples"] == ["PN1-a", "PN2-a"]
     assert _git("rev-parse", "HEAD", cwd=bare) == head
 
@@ -397,7 +442,7 @@ def test_a_held_publish_goes_out_by_itself_when_the_content_is_back(tmp_path: Pa
     library = Path(env["SPINLAB_LIBRARY_ROOT"])
     assert _run_publish(env).returncode == 0
     _drop_samples(library, "PN1-a")
-    assert _run_publish(env).returncode == 4
+    assert _run_publish(env).returncode == change_check.HELD
     _make_library(library)
     back = _run_publish(env)
     assert back.returncode == 0, back.stdout + back.stderr
@@ -449,6 +494,36 @@ def test_a_merge_conflict_stops_the_publish_and_stays_reported(tmp_path: Path) -
         assert stopped.returncode == 1, stopped.stdout + stopped.stderr
         assert "[publish-web] Conflict: " in stopped.stdout
         assert _git("rev-parse", "HEAD", cwd=bare) == remote_head
+
+
+def test_publish_script_stops_before_git_when_chrome_never_answers(tmp_path: Path) -> None:
+    env, web, bare = _publish_fixture(tmp_path)
+    heads = _git("rev-parse", "HEAD", cwd=bare), _git("rev-parse", "HEAD", cwd=web)
+    chrome = tmp_path / "chrome"
+    chrome.write_text("#!/bin/sh\nexec sleep 600\n", encoding="utf-8")
+    chrome.chmod(0o755)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    # A copy of the publish files, so that the time limit can be short here without a setting that could change the real one.
+    root = tmp_path / "root"
+    for rel in ("scripts", "Resources/WebLibraryTemplate", "Sources/SpinLabApp/config"):
+        shutil.copytree(ROOT / rel, root / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    check = root / "scripts" / "check_web_library_page.py"
+    source = check.read_text(encoding="utf-8")
+    assert source.count("PAGE_LIMIT_SECONDS = 90\n") == 1
+    check.write_text(source.replace("PAGE_LIMIT_SECONDS = 90\n", "PAGE_LIMIT_SECONDS = 1\n"), encoding="utf-8")
+
+    stopped = subprocess.run(["/bin/bash", str(root / "scripts" / "publish_web_library.sh")], capture_output=True, text=True,
+                             env={**env, "SPINLAB_CHROME": str(chrome), "TMPDIR": str(scratch)})
+    assert stopped.returncode == 4, stopped.stdout + stopped.stderr
+    # The app shows the last line of stderr as the reason, and the last step named on stdout as the stage.
+    assert stopped.stderr.splitlines()[-1].startswith("NOT VERIFIED: Chrome did not finish the Library page")
+    assert "load average" in stopped.stderr and "Traceback" not in stopped.stderr
+    assert "nothing was committed or pushed" in stopped.stdout.splitlines()[-1]
+    assert "Checking web snapshot changes" not in stopped.stdout and "Page check failed" not in stopped.stdout
+    assert (_git("rev-parse", "HEAD", cwd=bare), _git("rev-parse", "HEAD", cwd=web)) == heads
+    assert _git("diff", "--cached", "--name-only", cwd=web) == ""
+    assert list(scratch.glob("spinlab-page-check-*")) == []
 
 
 def test_publish_script_has_no_library_of_its_own(tmp_path: Path) -> None:

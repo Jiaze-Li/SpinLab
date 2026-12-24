@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decides whether the exported snapshot may be published: nothing to publish, publish, or hold.
 
-Exit codes: 0 no meaningful change, 10 publish, 4 held because published content would disappear (one line
+Exit codes: 0 no meaningful change, 10 publish, 5 held because published content would disappear (one line
 `HELD {json}` says what), anything else is a failure. "Publish" is never 1, so a crash of this check cannot pass
 for a go-ahead.
 """
@@ -19,7 +19,7 @@ from typing import Any
 
 REPORT_PATH = "public/data/export_report.json"
 LIBRARY_PATH = "public/data/library.json"
-NO_CHANGES, PUBLISH, HELD, FAILED = 0, 10, 4, 2
+NO_CHANGES, PUBLISH, HELD, FAILED = 0, 10, 5, 2
 # Research topics are published on their own (publish_research_topics.py); the whole-Library export neither writes nor commits them.
 EXCLUDE_RESEARCH = ":(exclude)public/research"
 

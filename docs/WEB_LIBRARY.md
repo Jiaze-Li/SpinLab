@@ -29,7 +29,7 @@ How the static Web Library is built, published and edited as a whole. How resear
 - Publish displays the selected Library path, the configured Web Repository path, the bundled script/template version (`AppVersion.current` + short SHA-1 fingerprint), and the last run's outcome, stage, and timestamp.
 - "Pushed to GitHub" is the most the app can know. Whether Cloudflare finished deploying is never checked and is shown as not verified.
 - The script runs: export → validate → real page check in headless Chrome → change check (nothing new, publish, or [hold](#held-updates)) → git commit/push. Both the Library (`SPINLAB_LIBRARY_ROOT` / `--library-root`) and the Web Repository (`SPINLAB_WEB_LIBRARY_DIR` / `--web-repo`) come from SpinLab settings and have no default fallback; if either is unset, missing on disk, or (for the Web Repository) not a Git repository, publishing refuses to start at the launch stage and explains why.
-- The page check (`scripts/check_web_library_page.py`) opens the exported page and asserts the grouped sample list, the Synced time, the New sample entry and Compare mode, and that `topics.html` ends in a plain `empty` or `ready` state. Without Chrome it prints `NOT RUN` (exit 3), never PASS, and publishing continues. If it fails the script stops before git.
+- The page check (`scripts/check_web_library_page.py`) opens the exported page and asserts the grouped sample list, the Synced time, the New sample entry and Compare mode, and that `topics.html` ends in a plain `empty` or `ready` state. Without Chrome it prints `NOT RUN` (exit 3), never PASS, and publishing continues. If it fails the script stops before git. A page gets 90 s, and once more in a fresh Chrome when that runs out; it normally needs about a second, so running out points to an overloaded Mac. If the second try runs out too, the check ends as `NOT VERIFIED` (exit 4) with the load average, the Publish page shows that sentence, and the script stops before git as well. Do not raise the limit to get past it: a page that never finishes looks the same, and the same result on an idle Mac means the page is at fault.
 
 ### Automatic publish
 
@@ -47,7 +47,7 @@ These stop a publish before the push and wait for a person. The page stays as it
 | Held because | Goes on when |
 |---|---|
 | Published Samples, Batches, results or Growth records would disappear (`check_web_library_changes.py` compares the export with the committed snapshot; a Sample is the same while its UID stays) | The content is back, or a person presses **Publish anyway** on the Publish page. That lets through exactly the listed removals (`--allow-removals <fingerprint>`); any other set is held again |
-| Export, validation or page check failed | A later try works; there is no way to publish anyway |
+| Export, validation or page check failed, or the page check ran out of time | A later try works; there is no way to publish anyway |
 | The Web Repository has a conflict: an unfinished or failed merge, or unrelated staged files | A person resolves it there; nothing is forced |
 
 The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A lost connection is not a hold: it is tried again after 10 minutes, and a snapshot that was committed but not pushed goes out then.

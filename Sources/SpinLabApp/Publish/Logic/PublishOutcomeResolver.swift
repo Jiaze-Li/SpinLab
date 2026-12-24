@@ -4,7 +4,7 @@ import Foundation
 enum PublishOutcomeResolver {
     static let noChangesMarker = "No web snapshot changes"
 
-    static let heldExitCode: Int32 = 4
+    static let heldExitCode: Int32 = 5
     private static let heldPrefix = "HELD "
     private static let conflictPrefix = "[publish-web] Conflict: "
 
