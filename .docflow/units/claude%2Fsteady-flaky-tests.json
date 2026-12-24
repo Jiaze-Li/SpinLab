@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T16:39:01.220Z",
+  "task": {
+    "id": "claude/steady-flaky-tests",
+    "branch": "claude/steady-flaky-tests",
+    "title": "claude/steady-flaky-tests",
+    "task": "Development branch: claude/steady-flaky-tests",
+    "started": "2026-12-24T16:38:16Z",
+    "status": "In progress",
+    "current": "Make two tests hold on a busy Mac",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ac43023dfae30585bf197afb49ebc38588bf445f",
+        "branch": "claude/steady-flaky-tests",
+        "timestamp": "2026-12-24T16:38:16Z",
+        "message": "Make two tests hold on a busy Mac"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
