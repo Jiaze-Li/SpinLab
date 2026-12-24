@@ -37,7 +37,6 @@ protocol InboxAppContext: AnyObject {
     func pendingMissingRequiredTagLabels(
         for pending: SpinLabDomain.PendingImport, draftOverride: PendingImportConfirmationDraft?
     ) -> [String]
-    func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation
     func pendingRoutePresentation(
         for pending: SpinLabDomain.PendingImport, routingDraft: PendingRoutingDraft, sampleName: String
     ) -> PendingRoutePresentation

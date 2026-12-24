@@ -309,10 +309,6 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         return inboxRoutingState.cachedPendingRoutingSnapshot(for: pendingID)
     }
 
-    func matchedExistingLibraryDrawer(sampleInput: String) -> String? {
-        inboxRoutingState.matchedExistingLibraryDrawer(sampleInput: sampleInput)
-    }
-
     func pendingRoutePresentation(
         for pending: SpinLabDomain.PendingImport,
         substrateWarning: String?

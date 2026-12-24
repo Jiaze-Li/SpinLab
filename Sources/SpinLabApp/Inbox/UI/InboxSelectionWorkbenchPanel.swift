@@ -34,7 +34,6 @@ struct InboxSelectionWorkbenchPanel: View {
             sampleName: draft.sampleName
         )
     }
-    private var routePlan: SpinLabDomain.RoutePlan { routingSnapshot.routePlan }
     private var warnings: [PendingDisplayWarning] { routingPresentation.warningItems }
     private var visibleWarnings: [String] {
         warnings

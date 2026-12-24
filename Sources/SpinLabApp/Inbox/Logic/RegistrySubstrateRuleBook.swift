@@ -90,16 +90,6 @@ struct RegistrySubstrateRuleBook: RegistrySubstrateRuleProviding {
         self.cache = CompiledCache()
     }
 
-    /// Delegates to the primary initializer, so this also goes through `CompiledCache` — but
-    /// wrapped in an `InlineRuleProvider`, whose `loadResult()` always returns the same frozen
-    /// `ruleLoadResult` (it doesn't re-consult RuleLoader). The cache therefore never sees a
-    /// fingerprint change and effectively stays pinned to that one snapshot. That's intentional
-    /// here: this initializer exists for callers that explicitly want a frozen rule snapshot
-    /// (e.g. a specific historical `RuleLoader.LoadResult`), not the live-updating default.
-    init(ruleLoadResult: RuleLoader.LoadResult) {
-        self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
-    }
-
     func hasStandaloneOriginToken(fileName: String, originalFilePath: String?) -> Bool {
         let compiled = self.compiled
         var texts: [String] = [fileName]

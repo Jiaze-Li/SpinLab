@@ -15,7 +15,6 @@ final class SpinLabAppState {
         didSet { persistInteractionSnapshotIfReady(source: "selectedAreaChange") }
     }
     var inbox: InboxFeatureStore { inboxFeatureStore }
-    var registry: RegistryFeatureStore { registryFeatureStore }
     var library: LibraryFeatureStore { libraryFeatureStore }
     var publish: PublishFeatureStore { publishFeatureStore }
     var workbench: WorkbenchFeatureStore { workbenchFeatureStore }
@@ -143,14 +142,12 @@ final class SpinLabAppState {
     )
     let libraryPreviewComputationService = LibraryPreviewComputationService()
     let libraryMutationService = LibraryMutationService()
-    let coordinator = AppCoordinator()
     let applyCoordinator = ApplyCoordinator()
     let autoPlotRunner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow(), ThreeOmegaAutoPlotWorkflow()])
     let inboxArchiveApplyService = InboxArchiveApplyService()
 
     // MARK: - Private stored properties
 
-    private let persistence: SpinLabPersistence
     private let inboxRepository: InboxRepository
     private let libraryRepository: LibraryRepository
     private let inboxImportFilter: InboxImportFilterService
@@ -183,7 +180,6 @@ final class SpinLabAppState {
         rulesBookSettings: RulesBookSettings,
         librarySettingsStore: LibrarySettingsStore = LibrarySettingsStore()
     ) {
-        self.persistence = environment.persistence
         self.inboxRepository = InboxRepository(persistence: environment.persistence)
         self.libraryRepository = LibraryRepository(persistence: environment.persistence)
         self.workflow = workflowBundle.workflowExtension.workflow

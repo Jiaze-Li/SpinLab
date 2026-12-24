@@ -7,12 +7,6 @@ struct ConditionFieldCatalog {
     static let fieldID = BuiltInConditionID.field
     static let deviceID = BuiltInConditionID.device
 
-    static let builtInConditionIDs: Set<String> = [
-        temperatureID,
-        currentID,
-        fieldID
-    ]
-
     static let builtInConditionLabels: [String: String] = [
         temperatureID: "Temperature",
         currentID: "Current",
@@ -63,8 +57,6 @@ struct ConditionFieldCatalog {
 struct ConditionDefinitionOption: Identifiable, Equatable {
     let id: String
     let label: String
-
-    var description: String { label }
 
     /// The declared condition options derived from workflow inputs and built-in condition labels.
     static func options(from ruleSet: FilenameRuleSet) -> [ConditionDefinitionOption] {
