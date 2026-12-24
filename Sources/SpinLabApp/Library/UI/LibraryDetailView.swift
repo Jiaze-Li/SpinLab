@@ -211,7 +211,7 @@ struct LibraryDetailView: View {
                                 )
                                 if state.isMetadataSectionExpanded {
                                     Group {
-                                        if sample.orderedMetadata.isEmpty {
+                                        if sections.metadataFields.isEmpty {
                                             Text("No metadata")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)

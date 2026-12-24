@@ -37,6 +37,17 @@ struct SampleEditReadOnlyMetadataTests {
         #expect(saved.metadata == Self.sample.metadata)
     }
 
+    @Test("A Metadata value missing from the ordered list is shown on the page and in the editor")
+    func unorderedValueIsShown() {
+        var sample = Self.sample
+        sample.metadata["remark"] = "synthetic-remark"
+        let expected = ["device", "生长温度", "remark"]
+        #expect(LibrarySampleEditService().makeDraft(from: sample).metadataValues.map(\.key) == expected)
+        let shown = LibraryViewComputationService().makeDetailSections(for: sample).metadataFields
+        #expect(shown.map(\.label) == expected)
+        #expect(shown.last?.value == "synthetic-remark")
+    }
+
     @Test("The editor has a field for the numeric value and none for Metadata, unless the Sample owns it")
     func editorFieldsFollowTheDraft() throws {
         let shared = try fieldValues(editing: LibrarySampleEditService().makeDraft(from: Self.sample))
