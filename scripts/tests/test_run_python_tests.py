@@ -29,6 +29,7 @@ def run(tmp_path, monkeypatch, capfd):
     tests.mkdir(parents=True)
     monkeypatch.setattr(mod, "TESTS", tests)
     monkeypatch.setattr(mod, "TIMES_FILE", tmp_path / "times.json")
+    monkeypatch.setattr(mod, "build_first", lambda tests: True)
     monkeypatch.setenv("SPINLAB_PYTHON_TEST_WORKERS", "2")
 
     def main(files, part="all"):
@@ -137,7 +138,8 @@ def test_everything_the_phone_tests_load_calls_for_them():
     assert [path for path in loaded if not mod.PHONE.search(path)] == []
 
 
-def test_the_private_checkout_is_found_from_a_worktree(tmp_path):
+def test_the_private_checkout_is_found_from_a_worktree(tmp_path, monkeypatch):
+    monkeypatch.delenv("SPINLAB_PRIVATE_WEB_CHECKOUT", raising=False)
     from web_library_repo import web_library_repo
     main, tree, private = tmp_path / "code/SpinLab", tmp_path / "elsewhere/tree", tmp_path / "code/SpinLab-Web-Library"
     main.mkdir(parents=True)
@@ -147,6 +149,8 @@ def test_the_private_checkout_is_found_from_a_worktree(tmp_path):
     assert not web_library_repo(tree).exists()
     private.mkdir()
     assert web_library_repo(tree).samefile(private) and web_library_repo(main) == private
+    monkeypatch.setenv("SPINLAB_PRIVATE_WEB_CHECKOUT", str(tmp_path / "named"))
+    assert web_library_repo(tree) == tmp_path / "named"
 
 
 def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
@@ -216,7 +220,7 @@ def runner(tmp_path):
     tests = scripts / "tests"
     tests.mkdir(parents=True)
     for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_machine_guard.py",
-                 "delivery_evidence.py", "test_files.py", "test_files_reaper.sh"):
+                 "delivery_evidence.py", "test_files.py", "test_files_reaper.sh", "cloud_full_run.py", "ci_mac.py"):
         shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
 
     (tmp_path / ".gitignore").write_text(".build/\n__pycache__/\n")
@@ -230,6 +234,8 @@ def runner(tmp_path):
     tools = tmp_path / ".build/bin"
     tools.mkdir(parents=True)
     fake_review.install(tools)
+    (tools / "swift").write_text('#!/bin/sh\necho "swift $*"\n[ ! -e "$HOME/build-fails" ]\n')
+    (tools / "swift").chmod(0o755)
     env["PATH"] = str(tools) + os.pathsep + env["PATH"]
 
     def launch(*args):
@@ -273,6 +279,36 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
         assert "Mac part passed: 4 passed" in result.stdout and "test_fixture.py" not in result.stdout
+        assert result.stdout.index("swift build --build-tests") < result.stdout.index("files running")
+    # The job after a full run on Jack's Mac asks for the same tests, without a review or GitHub's result.
+    review.write_text("offline")
+    job = launch(script, "--mac")
+    assert job.returncode == 0 and "Mac part passed: 4 passed" in job.stdout, job.stdout + job.stderr
+    (review.parent / "build-fails").touch()
+    unbuilt = launch(script, "--mac")
+    assert unbuilt.returncode == 1 and "the build failed" in unbuilt.stdout and "files running" not in unbuilt.stdout
+
+
+def test_the_macs_job_fails_when_it_has_nothing_to_run(runner):
+    tests, _, commit, launch = runner
+    stand_ins(tests)
+    commit()
+    empty = launch("scripts/run_python_tests.py", "--mac")
+    assert empty.returncode == 1 and "nothing ran" in empty.stdout
+
+
+def test_a_session_without_swift_asks_jacks_mac(monkeypatch):
+    import cloud_full_run
+    import delivery_evidence
+    import test_machine_guard as guard
+    monkeypatch.setattr(guard, "candidate", lambda: "a" * 40)
+    monkeypatch.setattr(delivery_evidence, "require_ready_review", lambda head: 7)
+    monkeypatch.setattr(delivery_evidence, "require_linux_python", lambda head: None)
+    monkeypatch.setattr("run_python_tests.changed_files", lambda: ["Resources/WebLibraryTemplate/app-photos.js"])
+    monkeypatch.setattr(guard.shutil, "which", lambda name: None)
+    monkeypatch.setattr(cloud_full_run, "run_python", lambda head: 41 if head == "a" * 40 else 1)
+    monkeypatch.chdir(mod.TESTS.parents[1])
+    assert guard.run_suite("python", ["--final"]) == 41
 
 
 def test_the_mac_part_needs_githubs_result_for_the_same_commit(runner):

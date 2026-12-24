@@ -301,7 +301,7 @@ class GuardedRunTests(unittest.TestCase):
         scripts.mkdir(parents=True)
         for name in ("run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py",
                      "test_machine_guard.py", "delivery_evidence.py", "test_files.py", "test_files_reaper.sh",
-                     "cloud_full_run.py", "ci_mac.py"):
+                     "cloud_full_run.py", "ci_mac.py", "run_python_tests.py"):
             shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
         (self.repo / ".gitignore").write_text(".build/\n__pycache__/\n")
         (root / "swift").write_text("""#!/bin/bash

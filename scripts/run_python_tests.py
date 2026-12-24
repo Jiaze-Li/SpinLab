@@ -8,7 +8,9 @@ and a name in the lists that no longer exists, fails the place that is responsib
 
 Usage: python3 scripts/run_python_tests.py --final   (after the review passed)
            asks for GitHub's result for this commit, then runs what this change needs from the Mac
+           (in a session without Swift: a run on Jack's Mac does them, scripts/cloud_full_run.py)
        python3 scripts/run_python_tests.py --linux   (the GitHub part)
+       python3 scripts/run_python_tests.py --mac     (the Mac's part alone, for .github/workflows/cloud-test.yml)
        ... --final --without-review "<why>", --diagnostic --reason "<why>"   (the whole suite here)
 See TESTING_STRATEGY.md. Each test file runs in a pytest process of its own, several at once.
 SPINLAB_PYTHON_TEST_WORKERS sets how many files run at once (default: half the CPU cores, at most
@@ -127,6 +129,14 @@ def run_in_turn(targets: list[list[str]]) -> list[tuple[int, str, float]]:
     return [run_file(t) for t in targets]
 
 
+def build_first(tests: list[str]) -> bool:
+    """The tests that run Swift have time limits that fit a built checkout, not a first build."""
+    if not SWIFTPM & {test.split("::")[0] for test in tests}:
+        return True
+    print("[python-tests] building first: some of these tests run Swift", flush=True)
+    return subprocess.run(["swift", "build", "--build-tests"]).returncode == 0
+
+
 def failure_context(code: int, secs: float, output: str) -> dict:
     """Retain bounded clues without saving captured output, parameters or assertion values."""
     tests = re.findall(r"^(?:FAILED|ERROR) [^\n ]*?::([\w.:]+)", output, re.M)
@@ -142,6 +152,12 @@ def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> 
     files = {p.name: p for p in sorted(TESTS.glob("test_*.py"))}
     if not files:
         print(f"[python-tests] ERROR: no test files in {TESTS}")
+        return 1
+    if part == "mac" and not needed:
+        print("[python-tests] ERROR: nothing in this change needs Jack's Mac, so nothing ran")
+        return 1
+    if part == "mac" and not build_first(needed):
+        print("[python-tests] ERROR: the build failed, so no test ran")
         return 1
     started = time.time()
     targets = pytest_targets(part, files, needed or [])
@@ -212,9 +228,10 @@ if __name__ == "__main__":
                       needed_on_mac(changed_files()) if part == "mac" else None))
     import test_machine_guard
     # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
-    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux"}.get(tuple(sys.argv[1:]), "all")
+    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--mac",): "mac", ("--linux",): "linux"}.get(
+        tuple(sys.argv[1:]), "all")
     os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
-    if sys.argv[1:] == ["--linux"]:
+    if sys.argv[1:] in (["--linux"], ["--mac"]):
         os.chdir(TESTS.parent.parent)
         sys.exit(test_machine_guard.main(["--", sys.executable, "scripts/run_python_tests.py", "--spinlab-guarded"]))
     sys.exit(test_machine_guard.suite_entry("python", sys.argv[1:]))

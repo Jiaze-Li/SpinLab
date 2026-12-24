@@ -10,6 +10,9 @@ on the same commit it goes on with the run that exists, so a session that was cu
   whichever comes first does it. The other one is given up.
 - A few tests read real AFM files on Jack's Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift). A change
   to AFM code runs only there. Any other change does not need them, and a GitHub Mac names them as not run.
+- A few Python tests need Jack's Mac too (MAC_ONLY in scripts/run_python_tests.py). When the change calls for
+  them, a full run there does them afterwards. `python3 scripts/run_python_tests.py --final` in a session without
+  Swift waits for that, or starts them there alone: run_python().
 """
 from __future__ import annotations
 
@@ -19,10 +22,14 @@ import subprocess
 import time
 
 import ci_mac
+import run_python_tests
 from run_tests_in_parallel import NOT_RUN
 
 WORKFLOW = "actions/workflows/cloud-test.yml"
 TITLE = "Full Swift run"  # run-name in cloud-test.yml
+JOB = "Cloud Test"  # the job that builds and runs Swift tests
+PYTHON_TITLE = "Python tests"  # the end of the run-name when the Python tests follow, or the start when alone
+PYTHON_JOB = "python-suite-mac"
 # What the `.onJacksMac` tests check.
 MAC_AREAS = re.compile(r"^(Sources|Tests)/.*(AFM|IBW)")
 POLL = 20
@@ -33,9 +40,12 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def changed_files(head: str) -> list[str]:
+    return git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", head), head).splitlines()
+
+
 def needs_jacks_mac(head: str) -> bool:
-    base = git("merge-base", "origin/main", head)
-    return any(map(MAC_AREAS.search, git("diff", "--name-only", "--no-renames", base, head).splitlines()))
+    return any(map(MAC_AREAS.search, changed_files(head)))
 
 
 def next_step(job: dict | None, now: datetime.datetime) -> str:
@@ -60,36 +70,57 @@ def pushed_branch(head: str) -> str | None:
     return branch if any(r["ref"] == f"refs/heads/{branch}" and r["object"]["sha"] == head for r in refs) else None
 
 
+def runs_of(head: str) -> list[dict]:
+    """The runs of Cloud Test that were started by hand on this commit, newest first."""
+    runs = ci_mac.api(f"{WORKFLOW}/runs?event=workflow_dispatch&head_sha={head}&per_page=100")["workflow_runs"]
+    return sorted(runs, key=lambda r: -r["id"])
+
+
 def full_runs(head: str) -> list[dict]:
     """The full runs of this commit that count, newest first: for AFM code only those on Jack's Mac."""
-    runs = ci_mac.api(f"{WORKFLOW}/runs?event=workflow_dispatch&head_sha={head}&per_page=100")["workflow_runs"]
     title = f"{TITLE} (mac)" if needs_jacks_mac(head) else TITLE
-    return sorted((r for r in runs if r["display_title"].startswith(title)), key=lambda r: -r["id"])
+    return [r for r in runs_of(head) if r["display_title"].startswith(title)]
 
 
-def dispatch(branch: str, runner: str) -> None:
-    ci_mac.api(f"{WORKFLOW}/dispatches", "-X", "POST", "-f", f"ref={branch}",
-               "-f", "inputs[filter]=ALL", "-f", f"inputs[runner]={runner}")
+def python_runs(head: str) -> list[dict]:
+    """The runs of this commit that hold the Python tests that need Jack's Mac, newest first."""
+    return [r for r in runs_of(head) if PYTHON_TITLE in r["display_title"]]
+
+
+def dispatch(branch: str, runner: str, filter: str = "ALL", python: bool = False) -> None:
+    ci_mac.api(f"{WORKFLOW}/dispatches", "-X", "POST", "-f", f"ref={branch}", "-f", f"inputs[filter]={filter}",
+               "-f", f"inputs[runner]={runner}", *(["-f", "inputs[python]=true"] if python else []))
+
+
+def new_run(head: str, branch: str, runs, **inputs) -> dict:
+    """Dispatch Cloud Test and return the run it became in ``runs(head)``."""
+    known = {r["id"] for r in runs(head)}
+    dispatch(branch, **inputs)
+    for _ in range(30):
+        time.sleep(5)
+        if new := [r for r in runs(head) if r["id"] not in known]:
+            return new[0]
+    raise ValueError(f"GitHub started no run of {head[:8]}. Is it pushed to {branch}?")
 
 
 def start(branch: str, head: str, runner: str) -> dict:
-    known = {r["id"] for r in full_runs(head)}
-    dispatch(branch, runner)
-    for _ in range(30):
-        time.sleep(5)
-        if new := [r for r in full_runs(head) if r["id"] not in known]:
-            print(f"[tests] full run on {MACS[runner]}: {new[0]['html_url']}", flush=True)
-            return new[0]
-    raise ValueError(f"GitHub started no full run of {head[:8]}. Is it pushed to {branch}?")
+    python = runner == "mac" and bool(run_python_tests.needed_on_mac(changed_files(head)))
+    run = new_run(head, branch, full_runs, runner=runner, python=python)
+    print(f"[tests] full run on {MACS[runner]}: {run['html_url']}", flush=True)
+    return run
 
 
-def job_of(run: dict) -> dict | None:
-    jobs = ci_mac.api(f"actions/runs/{run['id']}/jobs")["jobs"]
-    return jobs[0] if jobs else None
+def job_of(run: dict, name: str = JOB) -> dict | None:
+    """None while the job does not exist yet: GitHub lists one that waits for another only when that has ended."""
+    return next((j for j in ci_mac.api(f"actions/runs/{run['id']}/jobs")["jobs"] if j["name"] == name), None)
 
 
 def cancel(run: dict) -> None:
     ci_mac.api(f"actions/runs/{run['id']}/cancel", "-X", "POST")
+
+
+def rerun(run: dict) -> str:
+    return f"gh api -X POST repos/{ci_mac.REPO}/actions/runs/{run['id']}/rerun-failed-jobs"
 
 
 def test_lines(job: dict) -> list[str]:
@@ -137,11 +168,42 @@ def follow(head: str, current: dict) -> int:
     if step == "failed":
         print("\n".join(lines))
         print(f"[tests] the full run failed: {current['html_url']}\n[tests] after classifying the failure, repeat it on this "
-              f"commit with: gh api -X POST repos/{ci_mac.REPO}/actions/runs/{current['id']}/rerun-failed-jobs", flush=True)
+              f"commit with: {rerun(current)}", flush=True)
         return 1
     print("\n".join(line for line in lines if " tests ran" in line or "opt-in" in line or NOT_RUN in line))
     print(f"[tests] full run of {head} passed: {current['html_url']}", flush=True)
     return 0
+
+
+def run_python(head: str) -> int:
+    """The Python tests that need Jack's Mac, for a session elsewhere. Their output stays on his Mac."""
+    current, alone = next(iter(python_runs(head)), None), False
+    while True:
+        if current is None:
+            branch = pushed_branch(head)
+            if branch is None:
+                raise ValueError(f"Push {head[:8]} to a branch of {ci_mac.REPO} first: Jack's Mac can only test what GitHub has.")
+            current, alone = new_run(head, branch, python_runs, runner="mac", filter="", python=True), True
+        print(f"[python-tests] waiting for Jack's Mac: {current['html_url']}", flush=True)
+        while (job := job_of(current, PYTHON_JOB)) is None or job["status"] != "completed":
+            if job is None and ci_mac.api(f"actions/runs/{current['id']}")["status"] == "completed":
+                job = job_of(current, PYTHON_JOB)  # it may have come and gone between the two looks
+                break
+            time.sleep(POLL)
+        if job and job["conclusion"] == "success":
+            print(f"[python-tests] the Mac's part passed at {head}: {current['html_url']}", flush=True)
+            return 0
+        if job and job["conclusion"] == "failure":
+            print(f"[python-tests] the Mac's part FAILED: {current['html_url']}\n[python-tests] the details are on Jack's Mac, "
+                  f"in ~/.cache/spinlab/{PYTHON_JOB}/{head}.log\n[python-tests] after classifying the failure, repeat them on "
+                  f"this commit with: {rerun(current)}", flush=True)
+            return 1
+        # The build or the Swift tests before them ended without a pass, or the run was cancelled. Then they start
+        # alone. When that did not reach them either, starting this command again tries once more.
+        if alone:
+            print(f"[python-tests] the Mac's part did not run: {current['html_url']}", flush=True)
+            return 1
+        current = None
 
 
 class SecondQueue:
