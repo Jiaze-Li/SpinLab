@@ -284,9 +284,12 @@ try {
     return box().value;
   })()`);
   assert.equal(typed, 'typed now', 'A note typed before the saved draft arrives must not be replaced');
+
+  console.log('MOBILE_NOTE_CHROME_E2E_PASS');
 } finally {
   cdp.close();
   chrome.kill('SIGKILL');
+  server.closeAllConnections();
   server.close();
   rmSync(profileDir, { recursive: true, force: true });
 }

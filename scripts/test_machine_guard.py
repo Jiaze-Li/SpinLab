@@ -414,6 +414,18 @@ def require_review(head: str, reason: Optional[str] = None) -> None:
     print(f"[tests] review of #{number} is READY", flush=True)
 
 
+def require_linux_python(head: str) -> None:
+    """The Mac runs only its own Python tests, so GitHub must have passed the others for this commit."""
+    import delivery_evidence
+
+    try:
+        delivery_evidence.require_linux_python(head)
+    except delivery_evidence.RecordsError as error:
+        raise ValueError(f"{error}. If GitHub cannot run it, use --final --without-review '<why>', "
+                         "which runs the whole suite here.") from error
+    print("[tests] GitHub's part of the Python suite passed", flush=True)
+
+
 def run_suite(suite: str, args: Sequence[str]) -> int:
     root = Path(__file__).resolve().parent.parent
     os.chdir(root)
@@ -425,6 +437,8 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
             len(args) == 3 and list(args[:2]) == ["--final", "--without-review"] and args[2].strip()):
         expected = candidate()
         require_review(expected, args[2] if len(args) == 3 else None)
+        if not swift and len(args) == 1:
+            require_linux_python(expected)
         print(f"[tests] final {suite} verification at {expected}", flush=True)
         if swift and shutil.which("swift") is None:
             import cloud_full_run
