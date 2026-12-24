@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T01:24:26.168Z",
+  "task": {
+    "id": "readonly-sample-metadata",
+    "branch": "readonly-sample-metadata",
+    "title": "readonly-sample-metadata",
+    "task": "Development branch: readonly-sample-metadata",
+    "started": "2026-12-24T09:24:04+08:00",
+    "status": "In progress",
+    "current": "Show Metadata that a Sample edit may not change as text in the Sample editor",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "24b9a847607edba6c1ac4249dc730eda47d7e82b",
+        "branch": "readonly-sample-metadata",
+        "timestamp": "2026-12-24T09:24:04+08:00",
+        "message": "Show Metadata that a Sample edit may not change as text in the Sample editor"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
