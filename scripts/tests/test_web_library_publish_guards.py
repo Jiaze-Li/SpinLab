@@ -229,6 +229,15 @@ def test_page_check_reports_not_run_without_a_browser(tmp_path: Path) -> None:
     assert "PASS" not in result.stdout
 
 
+def test_page_check_does_not_wait_for_a_program_chrome_left_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After about 20 s Chrome starts its updater, which outlives it and keeps its output open."""
+    chrome = tmp_path / "chrome"
+    chrome.write_text("#!/bin/sh\nsleep 20 &\necho '<html>page ✓</html>'\n", encoding="utf-8")
+    chrome.chmod(0o755)
+    monkeypatch.setattr(page_check, "PAGE_LIMIT_SECONDS", 5)
+    assert page_check.dump_dom(str(chrome), "http://127.0.0.1/", tmp_path) == "<html>page ✓</html>\n"
+
+
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")
 def test_real_chrome_sees_grouped_list_sync_time_new_sample_and_compare(tmp_path: Path) -> None:
     library = tmp_path / "lib"
