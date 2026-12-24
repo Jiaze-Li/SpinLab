@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:03:26.065Z",
+  "updatedAt": "2026-12-24T11:07:09.187Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,7 +8,7 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Merge main (#859) into mac-tests-both-queues",
+    "current": "Say what does not end the wait for this Mac",
     "next": "",
     "history": [
       {
@@ -54,6 +54,10 @@
       {
         "at": "2026-12-24T11:02:04Z",
         "text": "Merge commit 'origin/main^1' into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T11:06:50Z",
+        "text": "Merge main (#859) into mac-tests-both-queues"
       }
     ],
     "commits": [
@@ -128,6 +132,12 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T11:02:04Z",
         "message": "Merge main (#859) into mac-tests-both-queues"
+      },
+      {
+        "sha": "480b115dfa3fbbfaedb7fa64a46b746f8feec0f0",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T11:06:50Z",
+        "message": "Say what does not end the wait for this Mac"
       }
     ],
     "pr": {
