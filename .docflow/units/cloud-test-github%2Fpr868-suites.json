@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:45:22.872Z",
+  "updatedAt": "2026-12-24T09:14:39.019Z",
   "task": {
     "id": "cloud-test-github/pr868-suites",
     "branch": "cloud-test-github/pr868-suites",
@@ -8,12 +8,16 @@
     "task": "Development branch: cloud-test-github/pr868-suites",
     "started": "2026-12-24T07:52:53Z",
     "status": "In progress",
-    "current": "Temporary: the final suites for the reviewed commit",
+    "current": "Temporary: the Python suite alone, without the build log in the checkout",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T08:45:08Z",
         "text": "Temporary: Python suite and research end-to-end test on a GitHub Mac"
+      },
+      {
+        "at": "2026-12-24T09:14:17Z",
+        "text": "Temporary: the final suites for the reviewed commit"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "cloud-test-github/pr868-suites",
         "timestamp": "2026-12-24T08:45:08Z",
         "message": "Temporary: the final suites for the reviewed commit"
+      },
+      {
+        "sha": "7b2e2b00979295f49f78eb67b4340e225ef52512",
+        "branch": "cloud-test-github/pr868-suites",
+        "timestamp": "2026-12-24T09:14:17Z",
+        "message": "Temporary: the Python suite alone, without the build log in the checkout"
       }
     ],
     "pr": null,
