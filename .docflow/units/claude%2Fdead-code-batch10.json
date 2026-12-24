@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:53:29.530Z",
+  "updatedAt": "2026-12-24T13:54:53.426Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/dead-code-batch10",
     "started": "2026-12-24T13:47:03Z",
     "status": "In progress",
-    "current": "Check the duplicate guard outside the macro",
+    "current": "Build test packs through the encoding initialiser",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-24T13:53:12Z",
         "text": "Say where the Save and Switch tests are now"
+      },
+      {
+        "at": "2026-12-24T13:54:36Z",
+        "text": "Check the duplicate guard outside the macro"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "claude/dead-code-batch10",
         "timestamp": "2026-12-24T13:53:12Z",
         "message": "Check the duplicate guard outside the macro"
+      },
+      {
+        "sha": "d91c472d400e9999c27c19d6c8835cf694240d93",
+        "branch": "claude/dead-code-batch10",
+        "timestamp": "2026-12-24T13:54:36Z",
+        "message": "Build test packs through the encoding initialiser"
       }
     ],
     "pr": {
