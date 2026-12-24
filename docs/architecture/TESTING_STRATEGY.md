@@ -31,7 +31,7 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 | macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
-| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
+| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. When the change calls for none, that pass is the result and no Mac is needed. Otherwise it builds first when one of these tests runs Swift. Those take turns, because SwiftPM lets only one command at a time use `.build`. A session without Swift gets the result from a run on Jack's Mac ([Python tests on Jack's Mac](#python-tests-on-jacks-mac)). |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -107,6 +107,19 @@ run of that commit, or reports its result.
   the run at GitHub, unless its reason names the `SPINLAB_` setting that turns it on.
 - **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
   must match `MAC_AREAS`.
+
+### Python tests on Jack's Mac
+
+A session elsewhere needs no session on Jack's Mac for the Python tests that only his Mac can run. The job
+`python-suite-mac` of Cloud Test runs them there:
+
+- **After a full Swift run** that GitHub started on his Mac, in the same folder, when a changed file calls for them.
+- **Alone, after a build,** when `python3 scripts/run_python_tests.py --final` finds no such run for the commit. It
+  starts one, waits, and reports the result. If the command is cut off, start it again.
+- **Private output.** These tests read the private web checkout, named by `SPINLAB_PRIVATE_WEB_CHECKOUT` in the
+  workflow. They start only by hand or through these commands, never from a pull request, and the token can only
+  read. The public log says only `passed` or `failed`. The details of a failure stay in
+  `~/.cache/spinlab/python-suite-mac/<commit>.log` on his Mac for 14 days.
 
 ### Cloud Test
 
@@ -386,7 +399,8 @@ change takes the strictest row. Stricter task or project acceptance still applie
 
   They need a headless browser and the sibling `SpinLab-Web-Library` checkout;
   record that checkout's commit and local changes with the result, since it is
-  part of what was tested. Before pytest, ensure the Swift test build is
+  part of what was tested. `scripts/run_python_tests.py --final` builds first by itself.
+  Before a direct pytest, ensure the Swift test build is
   current: reuse a successful full `swift test` or other successful test
   build from the same checkout and build configuration for the same HEAD and
   effective inputs, otherwise run
