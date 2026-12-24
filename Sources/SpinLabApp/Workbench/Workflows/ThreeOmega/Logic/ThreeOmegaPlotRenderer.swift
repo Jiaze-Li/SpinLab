@@ -23,9 +23,6 @@ struct ThreeOmegaPlotRenderer {
     static let sigmaXXLegendLabel = #"math:σ_{xx}"#
 
     var workflowID: String = WorkflowKey.threeOmega.rawValue
-    var showGrid: Bool = false
-    var legendAnchor: String = ""           // "" = top-right (default)
-    var legendPoint: CGPoint? = nil         // normalized free-position; overrides anchor
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.
     var minGapFraction: Double = 0.15
     /// The 3ω default title template; the Workbench page starts from it too.
@@ -43,14 +40,8 @@ struct ThreeOmegaPlotRenderer {
     var titleOverride: String = ""
     var xLabelOverride: String = ""
     var yLabelOverride: String = ""
-    var seriesLabelOverrides: [Int: String] = [:]
-    var seriesRenderMode: SeriesRenderMode = .line
     var chartStyleOverrides: [String: String] = [:]
     var globalPlotDefaults: [String: String] = [:]
-    var hiddenPointLabelsBySeries: [Int: Set<Int>] = [:]
-    var axisRangeOverride: AxisRangeOverride? = nil
-    var tickOverride: PlotTickOverride? = nil
-    var showPointTags: Bool = true
     /// Canonical visual series order (chip/legend top-to-bottom order). Passed straight
     /// through to WorkbenchRenderPipeline.Input.seriesOrder so the pipeline builds legend
     /// rows in chip order regardless of the renderer-internal stacking/draw order used to

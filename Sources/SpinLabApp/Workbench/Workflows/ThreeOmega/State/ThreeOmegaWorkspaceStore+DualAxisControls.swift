@@ -10,11 +10,8 @@ extension ThreeOmegaWorkspaceStore {
 
         let displaySnapshot = temperatureDependenceDisplayState.workbenchSnapshot()
         let capturedWorkflowID = workflowID
-        let capturedShowGrid = tabs.showPlotGrid
-        let capturedRenderMode = tabs.seriesRenderMode
         let capturedStyleOverrides = tabs.chartStyleOverrides
         let capturedGlobalPlotDefaults = globalPlotDefaults
-        let capturedLegendAnchor = tabs.legendAnchor
         let capturedLegendPoint = tabs.activeState.legendPoint?.cgPoint
         let capturedMinGap = minGapFraction
         let capturedTemplate = titleTemplate
@@ -27,11 +24,8 @@ extension ThreeOmegaWorkspaceStore {
         Task.detached(priority: .userInitiated) { [weak self] in
             var renderer = ThreeOmegaPlotRenderer()
             renderer.workflowID = capturedWorkflowID
-            renderer.showGrid = capturedShowGrid
-            renderer.seriesRenderMode = capturedRenderMode
             renderer.chartStyleOverrides = capturedStyleOverrides
             renderer.globalPlotDefaults = capturedGlobalPlotDefaults
-            renderer.legendAnchor = capturedLegendAnchor
             renderer.minGapFraction = capturedMinGap
             renderer.titleTemplate = capturedTemplate
             renderer.titleTokens = capturedTokens

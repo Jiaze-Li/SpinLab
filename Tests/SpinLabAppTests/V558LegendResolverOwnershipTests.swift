@@ -37,8 +37,6 @@ struct V558LegendResolverOwnershipTests {
         let allowedFiles: Set<String> = [
             "WorkbenchRenderPipeline.swift", // the only pipeline step allowed to write .label,
                                               // and it delegates the decision to LegendResolver
-            "TabRenderManager.swift",        // applySeriesLabelOverrides: same override-apply
-                                              // helper the pipeline uses, not a second policy
             "WorkbenchResultContracts.swift", // WorkbenchPlotSeries' own init assignment (`self.label
                                                // = label`) — declaring the type, not a workflow bypass
             "DualAxisPlotPayload.swift",      // DualAxisPlotSeries' own init assignment — a separate,

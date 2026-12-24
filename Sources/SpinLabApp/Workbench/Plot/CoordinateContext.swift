@@ -13,13 +13,6 @@ struct CoordinateContext: Sendable {
         self.displayRect = displayRect
     }
 
-    init?(rendererSize: CGSize, imageSize: CGSize, containerSize: CGSize) {
-        guard rendererSize.width > 0, rendererSize.height > 0 else { return nil }
-        guard let fitted = Self.widthDrivenDisplayRect(imageSize, in: containerSize) else { return nil }
-        self.rendererSize = rendererSize
-        self.displayRect = fitted
-    }
-
     func rendererToScreen(_ point: CGPoint) -> CGPoint {
         let scaleX = displayRect.width / rendererSize.width
         let scaleY = displayRect.height / rendererSize.height
@@ -58,17 +51,5 @@ struct CoordinateContext: Sendable {
             width: bottomRight.x - topLeft.x,
             height: topLeft.y - bottomRight.y
         )
-    }
-
-    /// Uses the available container width as the primary driver for display size.
-    /// This preserves aspect ratio while letting the plot grow smoothly as the
-    /// plot column widens.
-    static func widthDrivenDisplayRect(_ imageSize: CGSize, in container: CGSize) -> CGRect? {
-        guard container.width > 0, container.height > 0,
-              imageSize.width > 0, imageSize.height > 0 else { return nil }
-        let imageAspect = imageSize.width / imageSize.height
-        let w = container.width
-        let h = w / imageAspect
-        return CGRect(x: 0, y: 0, width: w, height: h)
     }
 }

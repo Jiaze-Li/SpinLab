@@ -68,12 +68,3 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-
-extension WorkflowWorkspaceActionBar where ActionBarTrailing == EmptyView {
-    init(workflowID: String, store: Store, workbench: WorkbenchFeatureStore) {
-        self.workflowID = workflowID
-        self.store = store
-        self.workbench = workbench
-        self.actionBarTrailing = EmptyView()
-    }
-}
