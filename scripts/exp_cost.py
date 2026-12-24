@@ -68,7 +68,7 @@ def only(types):
         if t not in per_type: say("ONLY missing", t); continue
         t0, c0 = time.time(), cpu()
         r = subprocess.run(P["swift-testing"]("^" + runner.MODULE + r"\." + t + "/"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-        say("ONLY", t, "exit", r.returncode, f"wall {time.time()-t0:.1f}s cpu {cpu()-c0:.1f}", (re.findall(r"Test run with .*", r.stdout) or ["?"])[0], *re.findall(r"✘ Test .* failed after.*", r.stdout)[:5])
+        say("ONLY", t, "exit", r.returncode, f"wall {time.time()-t0:.1f}s cpu {cpu()-c0:.1f}", (re.findall(r"Test run with .*", r.stdout) or ["?"])[0], *re.findall(r"✘ Test .* failed after.*", r.stdout)[:5], "| settle ok", r.stdout.count("SETTLE-OK"), "diff", r.stdout.count("SETTLE-DIFF"), re.findall(r"SETTLE-DIFF.*", r.stdout)[:3], re.findall(r"recorded an issue at (MobileResearch.*)", r.stdout)[:4])
 
 def parallel(tag, workers, per_worker=3, env=None, bal=False):
     e = dict(os.environ, SPINLAB_TEST_WORKERS=str(workers), SPINLAB_KEEP_TEST_LOGS="1", SPINLAB_TEST_ALL_CHUNKS="1", **(env or {}))
@@ -97,9 +97,9 @@ mode = (REPO / ".exp-mode").read_text().split()
 say("cores", os.cpu_count(), "load", os.getloadavg(), "types", len(per_type), "tests", sum(per_type.values()), "xctest types", len(xct), sum(per_type[t] for t in xct))
 for m in mode:
     if m == "serial": serial()
-    elif m.startswith("patch:"):
+    elif m.startswith("patch:") or m.startswith("undo:"):
         t = time.time()
-        a = subprocess.run(["git", "apply", m[6:]], capture_output=True, text=True); say("apply", m, a.returncode, a.stderr[:300])
+        a = subprocess.run(["git", "apply", *(["-R"] if m[0] == "u" else []), m.split(":")[1]], capture_output=True, text=True); say("apply", m, a.returncode, a.stderr[:300])
         b = subprocess.run(["swift", "build", "--build-tests"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         say("rebuild", b.returncode, f"{time.time()-t:.0f}s", "" if b.returncode == 0 else "\n".join(l for l in b.stdout.splitlines() if "error:" in l)[:3000])
         if b.returncode: sys.exit(1)

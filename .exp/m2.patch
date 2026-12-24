@@ -1,0 +1,10 @@
+--- a/Sources/SpinLabApp/App/SpinLabAppState+LibraryCoordination.swift
++++ b/Sources/SpinLabApp/App/SpinLabAppState+LibraryCoordination.swift
+@@ -281,6 +281,7 @@
+             libraryFeatureStore.libraryDrawerMessage = "Saved notes for \(sample.displayName)."
+             return true
+         } catch {
++            publishFeatureStore.libraryChanged()
+             libraryFeatureStore.libraryDrawerError = error.localizedDescription
+             return false
+         }

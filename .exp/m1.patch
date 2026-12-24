@@ -1,0 +1,11 @@
+--- a/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift
++++ b/Sources/SpinLabApp/Publish/State/PublishFeatureStore.swift
+@@ -264,6 +264,8 @@
+         recoverPendingResearchSyncs()
+         guard autoPublishEnabled else { return }
+         autoPublisher.requestPublish()
++        let late = autoPublishDelay
++        Task { @MainActor [weak self] in try? await Task.sleep(for: late + late / 2); self?.autoPublisher.requestPublish() }
+     }
+ 
+     // MARK: Research topic sync (#710)

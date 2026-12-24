@@ -1,0 +1,16 @@
+--- a/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift
++++ b/Tests/SpinLabAppTests/ControlsSurfaceTestSupport.swift
+@@ -103,6 +103,13 @@
+             same = !now.isEmpty && now == frames ? same + 1 : 0
+             frames = now
+         }
++        let early = probe.frames
++        for _ in 0..<3 {
++            hosting.layoutSubtreeIfNeeded()
++            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
++        }
++        let late = probe.frames
++        print(early == late ? "SETTLE-OK" : "SETTLE-DIFF \(late.filter { early[$0.key] != $0.value }.count) of \(late.count)")
+     }
+ 
+     var width: CGFloat { hosting.bounds.width }
