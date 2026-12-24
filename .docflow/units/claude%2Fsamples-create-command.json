@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T16:01:07.186Z",
+  "task": {
+    "id": "claude/samples-create-command",
+    "branch": "claude/samples-create-command",
+    "title": "claude/samples-create-command",
+    "task": "Development branch: claude/samples-create-command",
+    "started": "2026-12-24T23:54:02+08:00",
+    "status": "In progress",
+    "current": "Document that new-samples stops without a Rules Book (#894)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-25T00:00:40+08:00",
+        "text": "Add an agent command that creates new batches with their samples and first growth (#894)"
+      },
+      {
+        "at": "2026-12-25T00:00:48+08:00",
+        "text": "Say that new-samples needs a Rules Book when none is configured (#894)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "9760d433a5b7f992fa93b248fa8e2444cf776641",
+        "branch": "claude/samples-create-command",
+        "timestamp": "2026-12-24T23:54:02+08:00",
+        "message": "Add an agent command that creates new batches with their samples and first growth (#894)"
+      },
+      {
+        "sha": "4dfb7ef07d8c01b4197cf827638bc37735047836",
+        "branch": "claude/samples-create-command",
+        "timestamp": "2026-12-25T00:00:40+08:00",
+        "message": "Say that new-samples needs a Rules Book when none is configured (#894)"
+      },
+      {
+        "sha": "57885352587ebb65c3fe5f646023d0212bb9c6fa",
+        "branch": "claude/samples-create-command",
+        "timestamp": "2026-12-25T00:00:48+08:00",
+        "message": "Document that new-samples stops without a Rules Book (#894)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
