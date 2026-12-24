@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:21:53.376Z",
+  "updatedAt": "2026-12-24T11:21:56.389Z",
   "task": {
     "id": "cleanup/dead-code-batch7-workbench-render",
     "branch": "cleanup/dead-code-batch7-workbench-render",
@@ -19,7 +19,14 @@
         "message": "Check that the RSM adapter starts from the loader's output"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 873,
+      "state": "open",
+      "title": "Remove unused Workbench render, layout and analysis code (dead-code batch 7)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/873",
+      "merged": false,
+      "updatedAt": "2026-12-24T11:21:42Z"
+    },
     "completed": null,
     "outcome": null
   }
