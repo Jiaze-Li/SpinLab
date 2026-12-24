@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T10:48:22.233Z",
+  "updatedAt": "2026-12-24T11:15:09.495Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
     "status": "In progress",
-    "current": "Read the Growth fingerprint from the stored Growth in the boundary tests",
+    "current": "Delete the Registry sheet row index that nothing reads any more",
     "next": "",
     "history": [
       {
@@ -46,6 +46,18 @@
       {
         "at": "2026-12-24T10:48:04Z",
         "text": "Check the stored picture files where tests read the decoded picture"
+      },
+      {
+        "at": "2026-12-24T11:14:04Z",
+        "text": "Read the Growth fingerprint from the stored Growth in the boundary tests"
+      },
+      {
+        "at": "2026-12-24T11:14:04Z",
+        "text": "Delete two Library fields that nothing reads any more"
+      },
+      {
+        "at": "2026-12-24T11:14:53Z",
+        "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
       }
     ],
     "commits": [
@@ -108,6 +120,24 @@
         "branch": "cleanup/dead-code-batch9-library-storage",
         "timestamp": "2026-12-24T10:48:04Z",
         "message": "Read the Growth fingerprint from the stored Growth in the boundary tests"
+      },
+      {
+        "sha": "ba499eb5f42f481e03e52b0726f8af14b5034caa",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T11:14:04Z",
+        "message": "Delete two Library fields that nothing reads any more"
+      },
+      {
+        "sha": "909f656344f1938057b759458bdf5c54491ca1a2",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T11:14:04Z",
+        "message": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "sha": "e335cedfe057caa4388f772d5e692c644056b6e1",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T11:14:53Z",
+        "message": "Delete the Registry sheet row index that nothing reads any more"
       }
     ],
     "pr": {
