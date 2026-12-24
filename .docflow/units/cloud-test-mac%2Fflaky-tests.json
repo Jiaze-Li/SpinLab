@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:38:13.225Z",
+  "updatedAt": "2026-12-24T16:52:11.296Z",
   "task": {
     "id": "cloud-test-mac/flaky-tests",
     "branch": "cloud-test-mac/flaky-tests",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/flaky-tests",
     "started": "2026-12-24T14:25:46Z",
     "status": "In progress",
-    "current": "Scratch: final fix, before and after under load (never merge)",
+    "current": "Scratch: strict before and after in one process (never merge)",
     "next": "",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-12-24T16:37:56Z",
         "text": "Scratch: what ends a wrong field height (never merge)"
+      },
+      {
+        "at": "2026-12-24T16:51:53Z",
+        "text": "Scratch: final fix, before and after under load (never merge)"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "cloud-test-mac/flaky-tests",
         "timestamp": "2026-12-24T16:37:56Z",
         "message": "Scratch: final fix, before and after under load (never merge)"
+      },
+      {
+        "sha": "5235817eb5b82600146f00cbe52f651d700aa163",
+        "branch": "cloud-test-mac/flaky-tests",
+        "timestamp": "2026-12-24T16:51:53Z",
+        "message": "Scratch: strict before and after in one process (never merge)"
       }
     ],
     "pr": null,
