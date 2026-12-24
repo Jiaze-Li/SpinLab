@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:13:17.909Z",
+  "task": {
+    "id": "cloud-test-github/mac-tests-trim",
+    "branch": "cloud-test-github/mac-tests-trim",
+    "title": "cloud-test-github/mac-tests-trim",
+    "task": "Development branch: cloud-test-github/mac-tests-trim",
+    "started": "2026-12-24T09:07:07Z",
+    "status": "In progress",
+    "current": "Trial: AFM and menu tests",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:12:57Z",
+        "text": "Merge remote-tracking branch 'pr/868' into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T09:12:57Z",
+        "text": "Keep only the real-AFM-file tests on Jack's Mac and let a busy Mac's full run also wait for a GitHub Mac"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "85103afe2a880c44c356a6b724958f36a827ed8c",
+        "branch": "cloud-test-github/mac-tests-trim",
+        "timestamp": "2026-12-24T09:07:07Z",
+        "message": "Merge remote-tracking branch 'pr/868' into mac-tests-both-queues"
+      },
+      {
+        "sha": "873b9b1cfeec018e50162813584e3580c167968f",
+        "branch": "cloud-test-github/mac-tests-trim",
+        "timestamp": "2026-12-24T09:12:57Z",
+        "message": "Keep only the real-AFM-file tests on Jack's Mac and let a busy Mac's full run also wait for a GitHub Mac"
+      },
+      {
+        "sha": "011e630a64d75400ecf66e0390634ce0c31605fe",
+        "branch": "cloud-test-github/mac-tests-trim",
+        "timestamp": "2026-12-24T09:12:57Z",
+        "message": "Trial: AFM and menu tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
