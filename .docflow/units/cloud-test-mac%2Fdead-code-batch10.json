@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:51:58.082Z",
+  "task": {
+    "id": "cloud-test-mac/dead-code-batch10",
+    "branch": "cloud-test-mac/dead-code-batch10",
+    "title": "cloud-test-mac/dead-code-batch10",
+    "task": "Development branch: cloud-test-mac/dead-code-batch10",
+    "started": "2026-12-24T13:51:39Z",
+    "status": "In progress",
+    "current": "Run the touched tests",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "e26a4734b454ba9727953ae41946ce8e582a6afe",
+        "branch": "cloud-test-mac/dead-code-batch10",
+        "timestamp": "2026-12-24T13:51:39Z",
+        "message": "Run the touched tests"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
