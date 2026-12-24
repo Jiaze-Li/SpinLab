@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:15:21.528Z",
+  "updatedAt": "2026-12-24T03:15:25.005Z",
   "task": {
     "id": "growth/convert-old-parameters",
     "branch": "growth/convert-old-parameters",
@@ -36,7 +36,7 @@
       "title": "Turn old growth conditions into Growth records and show only those afterwards",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/843",
       "merged": false,
-      "updatedAt": "2026-12-24T03:13:04Z"
+      "updatedAt": "2026-12-24T03:15:11Z"
     },
     "completed": null,
     "outcome": null
