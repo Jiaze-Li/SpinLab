@@ -95,9 +95,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         }()
         let harnessURL = publishRootURL.appending(path: "scripts/tests/web_library_compare_harness.js")
 
-        let process = Process()
-        process.executableURL = shellURL
-        process.arguments = [
+        let arguments = [
             scriptURL.path,
             "--library-root", libraryRootURL.path,
             "--web-repo", webRepoURL.path,
@@ -105,8 +103,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             "--schema-path", schemaURL.path,
             "--harness-path", harnessURL.path,
         ] + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
-        process.currentDirectoryURL = publishRootURL
-        var environment = ProcessInfo.processInfo.environment
+        var environment = BundledScript.environment
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path
         environment["SPINLAB_LIBRARY_ROOT"] = libraryRootURL.path
         environment["SPINLAB_WEB_LIBRARY_DIR"] = webRepoURL.path
@@ -116,7 +113,8 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         if let isolation {
             environment["SPINLAB_RULES_BOOK_DIR"] = await Self.isolatedRulesBookURL(isolation).path
         }
-        process.environment = environment
+        let process = BundledScript.makeProcess(executable: shellURL, arguments: arguments, environment: environment)
+        process.currentDirectoryURL = publishRootURL
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
