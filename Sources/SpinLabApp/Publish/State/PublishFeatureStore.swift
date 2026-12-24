@@ -122,7 +122,10 @@ final class PublishFeatureStore {
     /// `webRepoPath/.git` exist on disk before invoking `publisher`. Tests that pass synthetic path strings
     /// with a mock `publisher` may set this to `false` or create real temporary directories.
     @ObservationIgnored var validatePathsOnDisk: Bool
+    /// Quiet time after the last change before the automatic publish. Set it before the first change.
+    @ObservationIgnored var autoPublishDelay: Duration = .seconds(5)
     @ObservationIgnored private lazy var autoPublisher = WebLibraryAutoPublisher(
+        delay: autoPublishDelay,
         isPublishing: { [weak self] in self?.isRunning ?? false },
         startPublish: { [weak self] in self?.publishWebLibrary(trigger: .automatic) }
     )

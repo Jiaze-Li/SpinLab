@@ -119,11 +119,18 @@ struct MobileResearchBriefTests {
         let state = SpinLabAppState(environment: environment, rulesBookSettings: rules,
                                     librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL, isolation: isolation))
         state.publish.autoPublishEnabled = true
+        state.publish.autoPublishDelay = .milliseconds(200)
         return App(state: state, publisher: publisher)
     }
 
-    /// Longer than the automatic publish waits after a change (5 s), so a request still owed would have arrived.
-    func settle() async throws { try await Task.sleep(for: .seconds(7)) }
+    /// Longer than the automatic publish waits after a change (0.2 s here), and until nothing is owed or running any
+    /// more, so a request still owed would have arrived.
+    func settle(_ app: App) async throws {
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(await MainActorPolling.wait(polls: 1500, interval: .milliseconds(20)) {
+            !app.state.publish.hasPendingWholeLibraryAutoPublish && !app.state.publish.isRunning
+        })
+    }
 
     func sample(_ f: ThreeOmegaAutoPlotTests.Fixture) throws -> LibrarySample {
         let index = try f.e.s.store.syncIndexFromFilesystem(rootURL: f.root)
@@ -191,7 +198,7 @@ struct MobileResearchBriefTests {
         #expect(isolated.state.library.librarySettings.webLibraryRepoPath == nil)
         #expect(isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
         #expect(!isolated.state.saveSampleNotes(sample: sampleBefore, notes: text))
-        try await settle()
+        try await settle(isolated)
         #expect(isolated.publisher.calls.isEmpty)
         #expect(isolated.state.publish.outcome == .idle)
 
@@ -217,12 +224,12 @@ struct MobileResearchBriefTests {
         #expect(live.state.library.libraryDrawerError != nil)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
         #expect(try Data(contentsOf: sampleJSON) == unwritten)
-        try await settle()
+        try await settle(live)
         #expect(live.publisher.calls.isEmpty)
 
         // Recovery: the confirmed save works, and reaches the publisher once, with the previewed destination.
         #expect(live.state.saveSampleNotes(sample: sampleBefore, notes: text))
-        try await settle()
+        try await settle(live)
         #expect(live.publisher.calls.map(\.web) == [destination])
         #expect(live.publisher.calls.map(\.library) == [f.root.path])
 
@@ -230,7 +237,7 @@ struct MobileResearchBriefTests {
         let saved = try Data(contentsOf: sampleJSON)
         #expect(!live.state.saveSampleNotes(sample: sampleBefore, notes: text))
         #expect(live.state.library.libraryDrawerError != nil)
-        try await settle()
+        try await settle(live)
         #expect(try Data(contentsOf: sampleJSON) == saved)
         #expect(live.publisher.calls.count == 1)
 
