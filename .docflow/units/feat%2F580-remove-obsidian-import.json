@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:30:11.946Z",
+  "updatedAt": "2026-12-24T16:05:29.953Z",
   "task": {
     "id": "feat/580-remove-obsidian-import",
     "branch": "feat/580-remove-obsidian-import",
     "title": "feat/580-remove-obsidian-import",
     "task": "Development branch: feat/580-remove-obsidian-import",
     "started": "2026-12-24T14:08:37Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into feat/580-remove-obsidian-import",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 893,
-      "state": "open",
+      "state": "closed",
       "title": "Remove the Obsidian to Registry import",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/893",
-      "merged": false,
-      "updatedAt": "2026-12-24T15:29:53Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T16:05:13Z",
+      "closedAt": "2026-12-24T16:05:13Z",
+      "updatedAt": "2026-12-24T16:05:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T16:05:13Z",
+    "outcome": "Merged"
   }
 }
