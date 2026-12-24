@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T01:24:29.985Z",
+  "updatedAt": "2026-12-24T01:47:56.476Z",
   "task": {
     "id": "readonly-sample-metadata",
     "branch": "readonly-sample-metadata",
@@ -8,15 +8,26 @@
     "task": "Development branch: readonly-sample-metadata",
     "started": "2026-12-24T09:24:04+08:00",
     "status": "In progress",
-    "current": "Show Metadata that a Sample edit may not change as text in the Sample editor",
+    "current": "Show every Metadata value of a Sample, also one its ordered list does not name",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T09:47:38+08:00",
+        "text": "Show Metadata that a Sample edit may not change as text in the Sample editor"
+      }
+    ],
     "commits": [
       {
         "sha": "24b9a847607edba6c1ac4249dc730eda47d7e82b",
         "branch": "readonly-sample-metadata",
         "timestamp": "2026-12-24T09:24:04+08:00",
         "message": "Show Metadata that a Sample edit may not change as text in the Sample editor"
+      },
+      {
+        "sha": "c110882e0ba65054205d9f099fc3616668a87450",
+        "branch": "readonly-sample-metadata",
+        "timestamp": "2026-12-24T09:47:38+08:00",
+        "message": "Show every Metadata value of a Sample, also one its ordered list does not name"
       }
     ],
     "pr": {
