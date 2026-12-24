@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:07:09.995Z",
+  "updatedAt": "2026-12-24T11:09:32.672Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,7 +8,7 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Say what does not end the wait for this Mac",
+    "current": "Merge #870 (test groups side by side with the newer build system)",
     "next": "",
     "history": [
       {
@@ -58,6 +58,10 @@
       {
         "at": "2026-12-24T11:06:50Z",
         "text": "Merge main (#859) into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T11:08:53Z",
+        "text": "Say what does not end the wait for this Mac"
       }
     ],
     "commits": [
@@ -138,6 +142,12 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T11:06:50Z",
         "message": "Say what does not end the wait for this Mac"
+      },
+      {
+        "sha": "f0206e13000f86d8727666ae9fdc69c6ccaa4cce",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T11:08:53Z",
+        "message": "Merge #870 (test groups side by side with the newer build system)"
       }
     ],
     "pr": {
