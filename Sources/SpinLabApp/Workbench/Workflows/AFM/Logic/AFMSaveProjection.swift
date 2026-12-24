@@ -9,7 +9,6 @@ struct AFMSaveProjection: Sendable {
     var channelSemanticType: String?
     var xLabel: String
     var yLabel: String
-    var zLabel: String
     var sourceFileIdentity: String?
     var semanticParams: [String: String]
 }

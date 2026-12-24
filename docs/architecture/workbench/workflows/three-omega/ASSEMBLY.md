@@ -93,8 +93,8 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
   spacing parameter; old `stackOffsetMultiplier` is ignored, saved Gap kept (specs/06 CS-35a).
 - Scaling Law: temperature point labels; R² is added to the plot title (seen on saved Plots) only for one full-range fit; the result panel shows R² for every segment.
 - Default title template `#tab #method #device #sample #氧压 #能量`; series labels default to
-  temperature. Render paths pass `tabs.legendAnchor` to `ThreeOmegaPlotRenderer` directly, not via
-  `TabRenderManager.buildPipelineInput`.
+  temperature. Render paths pass the legend anchor, grid and line mode from
+  `ThreeOmegaRendererGlobalSettings` explicitly to `TabRenderManager.buildPipelineInput`.
 
 ## Results and Save
 

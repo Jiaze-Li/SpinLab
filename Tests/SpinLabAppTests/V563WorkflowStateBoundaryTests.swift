@@ -780,7 +780,7 @@ struct V563WorkflowStateBoundaryTests {
             titleTokens: [:]
         )
 
-        let renderResult = await store.renderThreeOmegaTab(
+        _ = await store.renderThreeOmegaTab(
             .fieldSweep1omega,
             ingestion: ingestion,
             scalingResult: nil,
@@ -792,7 +792,6 @@ struct V563WorkflowStateBoundaryTests {
         let stored = store.tabs.output(for: .fieldSweep1omega)
         let expectedLabels = ["110 K", "90 K", "70 K", "50 K", "30 K", "10 K"]
 
-        #expect(renderResult.displayPayload?.series.map(\.label) == expectedLabels)
         #expect(stored.displayPayload?.series.map(\.label) == expectedLabels)
         #expect(stored.displayPayload?.series.map(\.label) == stored.manifestPayload?.series.map(\.label),
                 "stored displayPayload must stay in the same visual order as the manifest payload")

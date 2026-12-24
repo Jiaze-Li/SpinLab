@@ -26,7 +26,7 @@ Adding a workflow: [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md).
 
 Readiness is a derived, read-only, non-persistent projection of module-owned state; it must never become a second canonical state.
 
-`WorkbenchReadinessProjection` (`Shell/State/WorkbenchReadAdapter.swift`) carries `searchResultCount`, `selectedCount`, `isRunning` and the flags `hasFoundData` / `hasSelectedData`. Result and saved state are not part of it: the result header reads the store directly (below).
+`WorkbenchReadinessProjection` (`Shell/State/WorkbenchReadinessProjection.swift`) carries `searchResultCount`, `selectedCount`, `isRunning` and the flags `hasFoundData` / `hasSelectedData`. Result and saved state are not part of it: the result header reads the store directly (below).
 
 `WorkflowWorkspaceActionBar` gates Select All on `hasFoundData`, Analyze on `hasSelectedData`, and shows progress on `isRunning`. These stay direct, outside readiness:
 
