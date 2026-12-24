@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""GitHub's Macs first, Jack's Mac as backup, for the macOS jobs of Controls Contract Guard.
+"""Which Mac does the macOS checks of a Ready pull request: a GitHub Mac or Jack's Mac.
 
-  ci_mac.py choose <event> <head repository> <run id> <attempt>   prints the JSON value for `runs-on`
-  ci_mac.py watch <run id>                                        moves a pull request's run that got no Mac
+  ci_mac.py first <run id> <attempt>    waits until one of them can start, and prints `github` or `own`
 
-A run starts on a GitHub Mac. `watch` (workflow mac-backup.yml) cancels and restarts a run whose macOS
-job still has no machine after WAIT seconds; `choose` sees that the attempt before got none and picks
-Jack's Mac. Any other re-run starts on a GitHub Mac again. Only pull requests from this repository can
-reach Jack's Mac: a fork's code never does.
+Controls Contract Guard asks for both Macs at once, with the same steps. The first one that is free does the
+work, and the workflow then cancels the other job. A GitHub Mac is free when the job has a machine. Jack's Mac
+is free when the job has the runner and no other heavy task holds the Mac (the step FREE). Only pull requests
+from this repository reach Jack's Mac: the workflow never asks for it for a fork.
 """
 import contextlib
-import datetime
 import json
 import subprocess
 import sys
 import time
 
 REPO = "Jiaze-Li/SpinLab"
-GITHUB, OWN = "macos-latest", ["self-hosted", "spinlab-mac"]
-# Of 167 jobs that got a GitHub Mac in December 2026, 135 had it within 2 minutes; most others took 5 or 10.
-# Jack chose 8 minutes: a job moved earlier often only queues on his Mac behind other work.
+GITHUB = "macos-latest"
+FREE = "Wait until this Mac is free"  # a step of the job on Jack's Mac
+POLL = 10
+# How long a full Swift run waits for a GitHub Mac before it moves (scripts/cloud_full_run.py). Of 167 jobs that
+# got one in December 2026, 135 had it within 2 minutes; most others took 5 or 10. Jack chose 8 minutes.
 WAIT = 8 * 60
 
 
@@ -27,21 +27,24 @@ def got_no_github_mac(job):
     return GITHUB in job["labels"] and not job["runner_id"]
 
 
-def choose(event, head_repo, previous_jobs):
-    if event == "pull_request" and head_repo == REPO and any(map(got_no_github_mac, previous_jobs)):
-        return OWN
-    return GITHUB
-
-
-def next_step(run, jobs, now):
-    """`move` the run to Jack's Mac, `wait`, or `done` (nothing left to watch)."""
-    if run["status"] == "completed":
-        return "done"
-    macs = [job for job in jobs if GITHUB in job["labels"]]
-    waiting = [job for job in macs if job["status"] != "completed" and got_no_github_mac(job)]
-    if any((now - datetime.datetime.fromisoformat(job["created_at"])).total_seconds() >= WAIT for job in waiting):
-        return "move"
-    return "wait" if waiting or not macs else "done"
+def first(jobs):
+    """`github` or `own` once it is known which Mac does the work, else None."""
+    places = {}
+    for job in jobs:
+        if job["conclusion"] == "skipped":  # a job for other events
+            continue
+        if GITHUB in job["labels"]:
+            places["github"] = job, not got_no_github_mac(job)
+        elif "spinlab-mac" in job["labels"]:
+            places["own"] = job, any(s["name"] == FREE and s["conclusion"] == "success" for s in job["steps"] or [])
+    for place in ("github", "own"):  # both at once: leave Jack's Mac to him
+        if place in places and places[place][1]:
+            return place
+    # GitHub gives up a job that had no Mac for 15 minutes. Then only the other one is left, if it did not end too.
+    left = [place for place, (job, _) in places.items() if job["status"] != "completed"]
+    if len(places) < 2 or len(left) == 2:
+        return None
+    return left[0] if left else "github"
 
 
 PAUSES = (5, 15, 30, 60)
@@ -59,7 +62,7 @@ def one_try():
 
 
 def api(path, *args):
-    """One GitHub API call. A server error is retried: failing between cancel and restart would lose the run."""
+    """One GitHub API call. A server error is retried."""
     for pause in (*PAUSES, None):
         done = subprocess.run(["gh", "api", f"repos/{REPO}/{path}", *args], capture_output=True, text=True)
         if done.returncode == 0:
@@ -72,37 +75,19 @@ def api(path, *args):
         time.sleep(pause)
 
 
-def watch(run_id):
-    path = f"actions/runs/{run_id}"
+def wait_for_first(run_id, attempt):
+    """GitHub's answer can fail for a while; the time limit of the job ends the wait."""
     while True:
-        run = api(path)
-        step = next_step(run, api(f"{path}/jobs")["jobs"], datetime.datetime.now(datetime.timezone.utc))
-        print(f"{run['status']}: {step}", flush=True)
-        if step == "done":
-            return
-        if step == "move":
-            break
-        time.sleep(15)
-    api(f"{path}/cancel", "-X", "POST")
-    while api(path)["status"] != "completed":
-        time.sleep(5)
-    # A newer push has its own run, which restarting this one would cancel.
-    if api(f"git/ref/heads/{run['head_branch']}")["object"]["sha"] != run["head_sha"]:
-        print("a newer commit was pushed: not restarted")
-        return
-    api(f"{path}/rerun", "-X", "POST")
-    print("restarted on Jack's Mac")
-
-
-def main(argv):
-    if argv[0] == "watch":
-        watch(argv[1])
-        return
-    event, head_repo, run_id, attempt = argv[1:]
-    previous = int(attempt) - 1
-    jobs = api(f"actions/runs/{run_id}/attempts/{previous}/jobs")["jobs"] if previous else []
-    print(json.dumps(choose(event, head_repo, jobs)))
+        try:
+            with one_try():
+                if place := first(api(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")["jobs"]):
+                    return place
+        except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+            print(f"GitHub did not answer ({type(error).__name__}), asking again", file=sys.stderr, flush=True)
+        time.sleep(POLL)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if sys.argv[1:2] != ["first"] or len(sys.argv) != 4:
+        sys.exit(__doc__)
+    print(wait_for_first(*sys.argv[2:]))
