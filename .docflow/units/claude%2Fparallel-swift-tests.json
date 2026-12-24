@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T07:33:31.995Z",
+  "updatedAt": "2026-12-24T08:51:04.427Z",
   "task": {
     "id": "claude/parallel-swift-tests",
     "branch": "claude/parallel-swift-tests",
     "title": "claude/parallel-swift-tests",
     "task": "Development branch: claude/parallel-swift-tests",
     "started": "2026-12-24T07:32:08Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Run the full Swift suite's groups side by side and stop counting a lock wait as a hang",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 866,
-      "state": "open",
+      "state": "closed",
       "title": "Run the full Swift suite's groups side by side and stop counting a lock wait as a hang",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/866",
-      "merged": false,
-      "updatedAt": "2026-12-24T07:33:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T08:50:48Z",
+      "closedAt": "2026-12-24T08:50:48Z",
+      "updatedAt": "2026-12-24T08:50:48Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T08:50:48Z",
+    "outcome": "Merged"
   }
 }
