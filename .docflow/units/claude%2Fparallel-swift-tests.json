@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:33:38.737Z",
+  "task": {
+    "id": "claude/parallel-swift-tests",
+    "branch": "claude/parallel-swift-tests",
+    "title": "claude/parallel-swift-tests",
+    "task": "Development branch: claude/parallel-swift-tests",
+    "started": "2026-12-24T07:32:08Z",
+    "status": "In progress",
+    "current": "Run the full Swift suite's groups side by side and stop counting a lock wait as a hang",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ad8c54b291f200125f7837e49c9e3fbe3187b875",
+        "branch": "claude/parallel-swift-tests",
+        "timestamp": "2026-12-24T07:32:08Z",
+        "message": "Run the full Swift suite's groups side by side and stop counting a lock wait as a hang"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
