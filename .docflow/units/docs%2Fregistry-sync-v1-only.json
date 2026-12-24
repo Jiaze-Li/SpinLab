@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:34:21.626Z",
+  "updatedAt": "2026-12-24T13:46:00.188Z",
   "task": {
     "id": "docs/registry-sync-v1-only",
     "branch": "docs/registry-sync-v1-only",
     "title": "docs/registry-sync-v1-only",
     "task": "Development branch: docs/registry-sync-v1-only",
     "started": "2026-12-24T13:33:44Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Say that Registry sync is V1 only and which rows it leaves out",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 888,
-      "state": "open",
+      "state": "closed",
       "title": "Say that Registry sync is V1 only and which rows it leaves out [no-release]",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/888",
-      "merged": false,
-      "updatedAt": "2026-12-24T13:34:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T13:45:44Z",
+      "closedAt": "2026-12-24T13:45:44Z",
+      "updatedAt": "2026-12-24T13:45:45Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T13:45:44Z",
+    "outcome": "Merged"
   }
 }
