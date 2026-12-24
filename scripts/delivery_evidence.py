@@ -163,25 +163,27 @@ def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
 
     Raises RecordsError with what to do next. A skipped run says that the change did not need the
     suite, not that it passed, so it never counts. Check runs belong to one commit, which also holds the
-    split and the tests, so a pass cannot come from another version of them. Of several runs of that
-    commit the newest decides, whether it was started by a push, by hand or as a rerun.
+    split and the tests, so a pass cannot come from another version of them. When the commit has several
+    runs (started by a push and by hand), every one that ended by itself must have passed: a pass never
+    hides a failure, whichever came first. A rerun replaces the result of the run it repeats.
     """
     start = "Start it with `gh workflow run python-suite.yml --ref <branch>`"
     try:
-        answer = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100&check_name={LINUX_CHECK}")
-        runs = [r for r in answer["check_runs"]
-                if r["app"]["slug"] == "github-actions" and r["conclusion"] != "skipped"]
-        latest = max(runs, key=lambda r: r["id"], default=None)
-        state = latest and (latest["conclusion"] or latest["status"])
+        answer = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs"
+                         f"?filter=latest&per_page=100&check_name={LINUX_CHECK}")
+        states = {r["conclusion"] or r["status"] for r in answer["check_runs"] if r["app"]["slug"] == "github-actions"}
     except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError) as error:
         detail = (getattr(error, "stderr", None) or str(error)).strip()[:200]
         raise RecordsError(f"GitHub's part of the Python suite could not be read ({detail})") from error
-    if state is None:
+    states -= {"skipped", "cancelled"}
+    if not states:
         raise RecordsError(f"GitHub has not run its part of the Python suite for {head[:8]}. {start}")
-    if state in ("queued", "in_progress", "waiting", "pending", "requested"):
-        raise RecordsError(f"GitHub's part of the Python suite is not finished for {head[:8]} ({state}). Try again when it is")
-    if state != "success":
-        raise RecordsError(f"GitHub's part of the Python suite did not pass for {head[:8]} ({state})")
+    if unfinished := states & {"queued", "in_progress", "waiting", "pending", "requested"}:
+        raise RecordsError(f"GitHub's part of the Python suite is not finished for {head[:8]} "
+                           f"({', '.join(sorted(unfinished))}). Try again when it is")
+    if states != {"success"}:
+        raise RecordsError(f"GitHub's part of the Python suite did not pass for {head[:8]} "
+                           f"({', '.join(sorted(states - {'success'}))}). Find the cause, then rerun that run or push the fix")
 
 
 def records_from_file(path: Path) -> list[dict]:

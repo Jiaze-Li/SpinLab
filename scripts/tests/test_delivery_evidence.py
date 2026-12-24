@@ -51,7 +51,7 @@ class ScenarioReplay(unittest.TestCase):
 
 
 class LinuxPython(unittest.TestCase):
-    """GitHub's part of the Python suite counts only when its newest real run passed."""
+    """GitHub's part of the Python suite counts only when every real run of the commit passed."""
 
     def result(self, *runs):
         checks = [{"id": i, "app": {"slug": app}, "status": "completed" if end else "queued", "conclusion": end}
@@ -62,15 +62,16 @@ class LinuxPython(unittest.TestCase):
             return str(error)
         return "passed"
 
-    def test_newest_real_run_decides(self):
+    def test_every_real_run_of_the_commit_must_have_passed(self):
         ours = "github-actions"
-        self.assertEqual(self.result(("failure", ours), ("success", ours)), "passed")
-        self.assertEqual(self.result(("success", ours), ("skipped", ours)), "passed")
-        self.assertIn("did not pass", self.result(("success", ours), ("failure", ours)))
-        self.assertIn("did not pass", self.result(("cancelled", ours)))
+        self.assertEqual(self.result(("success", ours)), "passed")
+        self.assertEqual(self.result(("success", ours), ("skipped", ours), ("cancelled", ours)), "passed")
+        for other in ("failure", "timed_out"):  # in either order
+            self.assertIn("did not pass", self.result(("success", ours), (other, ours)))
+            self.assertIn("did not pass", self.result((other, ours), ("success", ours)))
         self.assertIn("not finished", self.result(("success", ours), (None, ours)))
         self.assertIn("not finished", self.result(("failure", ours), (None, ours)))
-        self.assertIn("has not run", self.result(("skipped", ours)))
+        self.assertIn("has not run", self.result(("skipped", ours), ("cancelled", ours)))
         self.assertIn("has not run", self.result(("success", "another-app")))
         self.assertIn("has not run", self.result())
 
