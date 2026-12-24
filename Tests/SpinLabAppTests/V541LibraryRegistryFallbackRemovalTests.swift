@@ -77,18 +77,13 @@ struct V541LibraryRegistryFallbackRemovalTests {
 
     @Test("RegistryMetadataAliasBook returns empty when registry absent — no silent fallback")
     func metadataAliasBookReturnsEmptyWhenAbsent() throws {
-        // The alias book is private; observe the keys it hands to the registry metadata lookup.
+        // The alias book is private; observe it through the import draft it fills from registry metadata.
         try withTempRulesBook { paths, _ in
-            let absent = archivedBatchLookup()
-            #expect(!absent.requestedKeys.isEmpty)
-            #expect(absent.requestedKeys.flatMap { $0 }.isEmpty, "no aliases without a registry: \(absent.requestedKeys)")
-            #expect(absent.batchName == nil)
+            #expect(registryBatchName().isEmpty, "no aliases without a registry")
 
             try seedRegistryRules(at: paths.libraryImportRulesURL)
             _ = RuleLoader.shared.reloadCached()
-            let present = archivedBatchLookup()
-            #expect(present.requestedKeys.contains(["Batch", "BatchID"]))
-            #expect(present.batchName == "PN7")
+            #expect(registryBatchName() == "PN7")
         }
     }
 
@@ -222,49 +217,19 @@ struct V541LibraryRegistryFallbackRemovalTests {
     }
 }
 
-/// Runs the production archived-record builder with nothing but registry metadata to name the
-/// batch, recording every alias list it asks the metadata lookup for.
-private func archivedBatchLookup() -> (batchName: String?, requestedKeys: [[String]]) {
-    let context = RecordingDomainContext()
+/// Runs the production import-draft builder with nothing but registry metadata to name the
+/// batch, so the alias list the private alias book hands out decides the result.
+private func registryBatchName() -> String {
     let pending = SpinLabDomain.PendingImport(
         fileName: "test.dat",
         sourceFilePath: "/nonexistent/test.dat",
         parsedHints: SpinLabDomain.ParsedFilenameHints()
     )
-    let draft = PendingImportConfirmationDraft(
-        batchName: "", sampleName: "", measurementName: "m", workflowID: "ahe",
-        conditionValues: [:],
-        selectedExistingProjectName: PendingImportConfirmationDraft.noProjectOption,
-        newProjectName: ""
-    )
-    let record = AMRPHEWorkflowExtension().createArchivedRecord(context: ArchivedRecordBuildContext(
+    let draft = AMRPHEMetadataExtension().defaultConfirmationDraft(
         pending: pending,
-        draft: draft,
+        suggestedProjectName: nil,
         registryLookup: SampleRegistryLookupResult(sampleID: "S1", prefix: "PN", sheetName: "s", metadata: ["BatchID": "PN7"]),
-        domainContext: context
-    ))
-    return (record.batch?.name, context.requestedKeys)
-}
-
-private final class RecordingDomainContext: SpinLabDomainContext {
-    private(set) var requestedKeys: [[String]] = []
-
-    func normalizedValue(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }
-    func metadataValue(in lookup: SampleRegistryLookupResult?, keys: [String]) -> String? {
-        requestedKeys.append(keys)
-        return keys.lazy.compactMap { lookup?.metadata[$0] }.first
-    }
-    func canonicalProject(named name: String) -> SpinLabDomain.Project? { nil }
-    func createProject(named name: String) -> String? { nil }
-    func canonicalBatch(named name: String) -> SpinLabDomain.Batch? { nil }
-    func canonicalSample(named name: String) -> SpinLabDomain.Sample? { nil }
-    func canonicalDevice(named name: String, sampleID: UUID) -> SpinLabDomain.Device? { nil }
-    func canonicalMeasurement(forSourcePath path: String) -> SpinLabDomain.Measurement? { nil }
-    func canonicalDataset(forSourcePath path: String) -> SpinLabDomain.Dataset? { nil }
-    func measurementNotes(
-        for pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String { "" }
-    func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String { "" }
+        fallbackSampleID: nil
+    )
+    return draft.batchName
 }

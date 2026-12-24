@@ -19,35 +19,6 @@ struct ArchivedRecordResolverService {
         return nil
     }
 
-    func measurementNotes(
-        for pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String {
-        var lines: [String] = []
-
-        let temp = (draft.conditionValues[ConditionFieldCatalog.temperatureID] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !temp.isEmpty {
-            lines.append("Measurement temperature: \(temp)")
-        }
-
-        let growthTemperature = pending.parsedHints.growthTemperature
-            ?? metadataValue(in: registryLookup, keys: ["生长温度", "Growth Temperature", "growthtemperature"])
-        if let growthTemperature {
-            lines.append("Growth temperature: \(growthTemperature)")
-        }
-
-        if let rotationHint = pending.parsedHints.rotationHint {
-            lines.append("Rotation hint: \(rotationHint)")
-        }
-
-        if let warning = substrateWarning(for: pending, registryLookup: registryLookup) {
-            lines.append("Substrate warning: \(warning)")
-        }
-
-        return lines.joined(separator: "\n")
-    }
-
     func substrateWarning(
         for pending: SpinLabDomain.PendingImport,
         registryLookup: SampleRegistryLookupResult?

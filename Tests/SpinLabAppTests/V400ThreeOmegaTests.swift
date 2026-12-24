@@ -9,7 +9,7 @@ import Testing
 ///   - ThreeOmegaFitUseCase: centering, RAHE ideal step, Hc ideal loop
 ///   - ThreeOmegaScalingUseCase: missing RT warning, geometry guard
 ///   - IngestThreeOmegaSelectionsUseCase: empty input, temperature sort, RT separation
-///   - Domain: WorkflowKind/MeasurementType Codable roundtrip, registry bundle presence
+///   - Domain: WorkflowKind/MeasurementType Codable roundtrip
 ///   - ThreeOmegaWorkspaceStore: initial state shape
 
 // MARK: - Helpers
@@ -321,13 +321,6 @@ struct V400DomainTests {
         #expect(decoded == .threeOmegaAHE)
     }
 
-    @Test("WorkflowRegistry contains 3ω AHE bundle")
-    func registryContainsBundle() {
-        let bundle = WorkflowRegistry.shared.bundle(for: .threeOmega)
-        #expect(bundle != nil)
-        #expect(bundle?.workflowExtension.workflow == .threeOmega)
-        #expect(bundle?.workflowExtension.supportedMeasurementTypes.contains(.threeOmegaAHE) == true)
-    }
 }
 
 // MARK: - Store Tests

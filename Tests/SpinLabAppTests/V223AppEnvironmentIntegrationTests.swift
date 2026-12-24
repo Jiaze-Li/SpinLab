@@ -205,7 +205,6 @@ struct V223AppEnvironmentIntegrationTests {
             workflowExtension: AMRPHEWorkflowExtension(),
             metadataExtension: AMRPHEMetadataExtension(ruleProvider: bundleRuleProvider),
             analysisModule: AMRPHEAnalysisModuleExtension(),
-            viewExtension: AMRPHEViewExtension(),
             importRuleProvider: bundleRuleProvider
         )
         let appState = SpinLabAppState(
