@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:47:42.847Z",
+  "updatedAt": "2026-12-24T13:52:39.507Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
@@ -10,12 +10,23 @@
     "status": "In progress",
     "current": "Inbox: take suggestions from the file name only and check the substrate against the Library",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T13:52:23Z",
+        "text": "Inbox: take suggestions from the file name only and check the substrate against the Library"
+      }
+    ],
     "commits": [
       {
         "sha": "c6a0437ebc0f7590e46c7d9c3445ca6e976dd235",
         "branch": "feat/580-inbox-library-only",
         "timestamp": "2026-12-24T13:47:25Z",
+        "message": "Inbox: take suggestions from the file name only and check the substrate against the Library"
+      },
+      {
+        "sha": "7628e11e187968b76ac48f09292faa5e2b34ea28",
+        "branch": "feat/580-inbox-library-only",
+        "timestamp": "2026-12-24T13:52:23Z",
         "message": "Inbox: take suggestions from the file name only and check the substrate against the Library"
       }
     ],
