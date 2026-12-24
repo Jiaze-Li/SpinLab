@@ -261,11 +261,15 @@ struct MathMarkupRendererTests {
             tickToPlotGap: 5,
             baseLeftPadding: 80
         )
-        #expect(longLane.axisTitleTextWidth > shortLane.axisTitleTextWidth,
+        let shortTextWidth = PlotTextMeasurer.measuredWidth("R(3ω) (Ω)", fontSize: 25, fontName: style.fontName)
+        let longTextWidth = PlotTextMeasurer.measuredWidth(
+            "math:E_{AHE}^{3ω} / (E_{xx}^{3}·σ_{xx}) × 10^{2} (Ω·μm^{3}·V^{-2})", fontSize: 25, fontName: style.fontName
+        )
+        #expect(longTextWidth > shortTextWidth,
                 "Scaling-law label must have greater text width than short label (precondition)")
         #expect(abs(longLane.requiredLeftPadding - shortLane.requiredLeftPadding) < 4,
                 "requiredLeftPadding must not grow with Y title text length")
-        #expect(longLane.axisTitleLaneWidth < longLane.axisTitleTextWidth,
+        #expect(longLane.axisTitleLaneWidth < longTextWidth,
                 "axisTitleLaneWidth must be smaller than text width for a rotated title")
     }
 

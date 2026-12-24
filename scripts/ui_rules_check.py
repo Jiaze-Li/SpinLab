@@ -75,7 +75,6 @@ EXTRA_FILES = (
     "Library/Logic/LibraryResultService.swift",
     "Workbench/Shell/Logic/HeatmapTitleResolution.swift",
     "Workbench/Shell/Logic/SelectedHitsLayout.swift",
-    "Workbench/Shell/Logic/WorkbenchRunTraceProviding.swift",
     "Workbench/Shell/Logic/XYCurvesFormalPlotSaving.swift",
     "Workbench/Workflows/ThreeOmega/Logic/ThreeOmegaRenderedPlots.swift",
 )

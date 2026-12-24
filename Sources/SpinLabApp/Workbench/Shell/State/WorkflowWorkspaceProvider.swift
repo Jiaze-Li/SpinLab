@@ -17,13 +17,12 @@ protocol ActiveChartProviding: AnyObject {
 
 /// Unified capability contract for all workflow workspace stores.
 ///
-/// Inherits canvas interaction (`WorkbenchPlottingStore`), run-trace read surface
-/// (`WorkbenchRunTraceProviding`), pack save/load (`AnalysisPackProviding`),
+/// Inherits canvas interaction (`WorkbenchPlottingStore`), pack save/load (`AnalysisPackProviding`),
 /// and chart data (`ActiveChartProviding`).
 /// `WorkflowWorkspaceLeftColumn`/`WorkflowWorkspaceRightColumn` render shared UI
 /// against this protocol; workflow-specific content goes into ViewBuilder slots.
 @MainActor
-protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceProviding, AnalysisPackProviding, ActiveChartProviding {
+protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProviding, ActiveChartProviding {
 
     // MARK: Execution
 
@@ -50,8 +49,9 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
 
     var warningLog: WorkbenchWarningLog { get set }
 
-    // MARK: Trace (writable — satisfies WorkbenchRunTraceProviding's get-only)
+    // MARK: Trace (workspace level, not part of the Plot System)
 
+    /// Trace of the most recent run; nil = not run yet.
     var currentRunTrace: WorkbenchRunTraceProjection? { get set }
 
     /// Build a trace snapshot from the current analysis state.
@@ -75,8 +75,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
 
     // MARK: Series reordering (opt-in)
 
-    /// Bottom-to-top per-series order keys for the active tab; nil = workflow default order.
-    var activeSeriesOrder: [String]? { get }
     /// Commits a new bottom-to-top series order from the canvas.
     func updateSeriesOrder(_ order: [String])
 
@@ -113,7 +111,6 @@ extension WorkbenchWorkspaceProviding {
         currentRunTrace = buildRunTrace()
     }
 
-    var activeSeriesOrder: [String]? { nil }
     func updateSeriesOrder(_ order: [String]) {}
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }

@@ -104,9 +104,6 @@ struct V324ChartIdentityOverwriteTests {
         let first = try useCase.execute(sampleKey: "S1", payload: payload, imageData: pngData, generatedAt: sameMoment)
         let second = try useCase.execute(sampleKey: "S1", payload: payload, imageData: pngData, generatedAt: sameMoment)
 
-        #expect(!first.isOverwrite)
-        #expect(second.isOverwrite)
-        #expect(first.chartIdentityKey == second.chartIdentityKey)
         #expect(first.imagePath == second.imagePath)
         #expect(first.manifestPath == second.manifestPath)
     }
@@ -152,7 +149,7 @@ struct V324ChartIdentityOverwriteTests {
         let resultA = try useCase.execute(sampleKey: "S1", payload: payloadA, imageData: pngData)
         let resultB = try useCase.execute(sampleKey: "S1", payload: payloadB, imageData: pngData)
 
-        #expect(resultA.chartIdentityKey != resultB.chartIdentityKey)
+        #expect(WorkbenchChartIdentity.makeIdentityKey(from: payloadA) != WorkbenchChartIdentity.makeIdentityKey(from: payloadB))
         #expect(resultA.imagePath != resultB.imagePath)
         #expect(resultA.manifestPath != resultB.manifestPath)
     }
@@ -180,7 +177,7 @@ struct V324ChartIdentityOverwriteTests {
 
         #expect(resultA.imagePath != resultB.imagePath)
         #expect(resultA.manifestPath != resultB.manifestPath)
-        #expect(resultA.chartIdentityKey != resultB.chartIdentityKey)
+        #expect(WorkbenchChartIdentity.makeIdentityKey(from: payloadA) != WorkbenchChartIdentity.makeIdentityKey(from: payloadB))
     }
 
     // MARK: - Index upsert behavior

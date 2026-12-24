@@ -53,9 +53,7 @@ struct AFMEndToEndRealFileTests {
             batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -104,9 +102,7 @@ struct AFMEndToEndRealFileTests {
             batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
         await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
@@ -165,9 +161,7 @@ struct AFMEndToEndRealFileTests {
             batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
         await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }

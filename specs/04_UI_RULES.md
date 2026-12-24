@@ -51,7 +51,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 |---|---|---|
 | VC-1/2 | `WorkbenchUIStyle` roles; `WorkbenchCheckbox` shared primitive (`WorkbenchControlLayout.swift`) | `ControlsSurfaceLayoutTests` role probe; AST rule `controls-literal-text-style` |
 | VC-3 | same tokens; `scripts/controls_contract_ast.py` | `scripts/test_controls_contract.sh` negative fixture |
-| VC-4 | size tokens in `WorkbenchInputWidth`; per-control probe in `WorkbenchControlLayout.swift` | `ControlsSurfaceLayoutTests` minimum-size problems |
+| VC-4 | size tokens in `WorkbenchInputWidth`; per-control probe `WorkbenchLayoutProbe` (test support), fed by `WorkbenchControlLayout.swift` | `ControlsSurfaceLayoutTests` minimum-size problems |
 | VC-5 | `WorkbenchFlowLayout` / `WorkbenchControlRow` baseline placement | `ControlsSurfaceLayoutTests` baseline problems |
 | VC-6/7 | `WorkbenchControlMetrics`, `WorkbenchFlowPlanner` | `WorkbenchFlowPlannerTests`, `ControlsSurfaceLayoutTests` |
 | VC-8 | `workbenchContentFitMenu`, `WorkbenchControlRow(atomic:)` | `ControlsRepeatedRowAndCompactMenuTests` |

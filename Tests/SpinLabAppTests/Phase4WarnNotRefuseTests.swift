@@ -64,9 +64,7 @@ struct Phase4WarnNotRefuseTests {
     }
 
     private func snapshot(_ hits: [WorkflowMeasurementSearchHit]) -> WorkbenchSelectedHitsSnapshot {
-        WorkbenchSelectedHitsSnapshot(
-            workflowID: .rsm, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        WorkbenchSelectedHitsSnapshot( selectedHits: hits
         )
     }
 

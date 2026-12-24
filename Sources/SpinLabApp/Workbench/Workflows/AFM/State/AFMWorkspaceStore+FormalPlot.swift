@@ -21,11 +21,6 @@ extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
         )
     }
 
-    /// Records the user's explicit Open-from-Library target. It is dropped as soon as the Dataset or channel changes.
-    func setOpenedFormalPlot(_ target: FormalPlotReplaceTarget?) {
-        openedFormalPlotTarget = target
-    }
-
     func saveFormalPlot(
         mode: FormalPlotSaveMode, currentRootURL: URL?, service: LibraryAssetService? = nil, onComplete: (() -> Void)? = nil
     ) {

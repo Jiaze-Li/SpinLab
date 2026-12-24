@@ -1476,7 +1476,6 @@ private func heatmapTabRenderStateJSONKeys(_ state: HeatmapTabRenderState) throw
             CanonicalRSMPoint(h: 1, k: 0, l: 1, detector: 4),
         ],
         title: "RSM",
-        sourceRef: "test",
         detectorColumnName: "Intensity"
     )
     let payload = try RSMHeatmapPayloadBuilder.build(from: dataset)

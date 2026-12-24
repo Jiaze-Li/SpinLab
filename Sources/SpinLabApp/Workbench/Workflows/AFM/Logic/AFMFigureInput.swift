@@ -9,7 +9,6 @@ struct AFMAnalysisCapture: Equatable, Sendable {
     let libraryRootPath: String
     let datasetID: String
     let datasetRevision: Int
-    let sourceID: String
     let sampleUID: String
 }
 
@@ -43,7 +42,7 @@ struct AFMFigureInput: Sendable {
         }
         return AFMFigureInput(dataset: context.dataset, warnings: warnings, capture: AFMAnalysisCapture(
             libraryRootPath: libraryRootPath, datasetID: context.datasetID, datasetRevision: context.revision,
-            sourceID: context.sourceID, sampleUID: context.sampleUID
+            sampleUID: context.sampleUID
         ))
     }
 }

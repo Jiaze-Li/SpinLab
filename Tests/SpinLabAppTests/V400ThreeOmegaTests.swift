@@ -399,12 +399,7 @@ struct V400WorkspaceStoreTests {
     func runAnalysisEmptySelection() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let emptySnapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.threeOmega.rawValue,
-            queryText: "",
-            selectedIDs: [],
-            selectedHits: [],
-            sourceHitCount: 0,
-            selectionSource: .canonicalSnapshot
+            selectedHits: []
         )
         store.runAnalysis(selectedHitsSnapshot: emptySnapshot)
         #expect(store.analysisMessage != nil)
@@ -441,7 +436,7 @@ struct V400PlotRendererTests {
     func mixedAngleTitleOmitsSingleDevice() {
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTemplate = "#tab #device"
-        let title = renderer.resolvedTitle(for: "R(1ω)", device: "angle_sweep", deviceMode: "angleSweep")
+        let title = renderer._defaultTitle("R(1ω)", device: "angle_sweep", deviceMode: "angleSweep")
         #expect(!title.contains("0deg"))
     }
 
@@ -449,7 +444,7 @@ struct V400PlotRendererTests {
     func singleDeviceTitleIncludesDevice() {
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTemplate = "#tab #device"
-        let title = renderer.resolvedTitle(for: "R(1ω)", device: "0deg", deviceMode: "single")
+        let title = renderer._defaultTitle("R(1ω)", device: "0deg", deviceMode: "single")
         #expect(title.contains("0deg"))
     }
 

@@ -54,7 +54,7 @@ struct WorkbenchSampleHandoffTests {
         let message = WorkbenchSampleHandoffCoordinator(context: appState).handOff(hits: h, workflowID: "afm", isAnalyzing: false) { snapshots.append($0) }
         #expect(message == nil)
         #expect(snapshots.count == 1)
-        #expect(snapshots.first?.selectedIDs == Set(h.map(\.id)))
+        #expect(snapshots.first?.selectedHits.map(\.id) == h.map(\.id))
     }
 
     @Test("RSM with several files selects all of them and runs once (one figure per file)")

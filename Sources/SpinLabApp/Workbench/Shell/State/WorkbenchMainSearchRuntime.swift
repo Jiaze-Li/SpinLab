@@ -64,27 +64,16 @@ final class WorkbenchMainSearchRuntime {
         searchRunning[wf] ?? false
     }
 
-    func searchSnapshot(for wf: String) -> WorkbenchSearchSnapshot {
-        WorkbenchSearchSnapshot(
-            workflowID: wf,
-            queryText: searchQueryText(for: wf),
-            results: searchResultsList(for: wf),
-            isRunning: isSearchRunning(for: wf),
-            message: searchMessage(for: wf)
-        )
-    }
-
     /// Builds a run-scoped selected-hit read surface.
     /// Hit cache is the canonical source for selected hits; current search results supplement for seeds
-    /// (pack-restored IDs that have no cached hit object yet). Current results remain authoritative
-    /// for sourceHitCount and the select-all denominator.
+    /// (pack-restored IDs that have no cached hit object yet). Current results come first,
+    /// in their own order.
     func selectedHitsSnapshot(
         for wf: String,
         selectedIDs: Set<String>,
         hitCache: [String: WorkflowMeasurementSearchHit]
     ) -> WorkbenchSelectedHitsSnapshot {
-        let canonical = searchSnapshot(for: wf)
-        let sourceHits = canonical.results
+        let sourceHits = searchResultsList(for: wf)
 
         // Source-ordered hits that are selected and present in current results.
         var seen = Set<String>()
@@ -100,14 +89,7 @@ final class WorkbenchMainSearchRuntime {
             }
         }
 
-        return WorkbenchSelectedHitsSnapshot(
-            workflowID: wf,
-            queryText: canonical.queryText,
-            selectedIDs: selectedIDs,
-            selectedHits: selectedHits,
-            sourceHitCount: sourceHits.count,
-            selectionSource: .canonicalSnapshot
-        )
+        return WorkbenchSelectedHitsSnapshot(selectedHits: selectedHits)
     }
 
     func restoreSearchState(results: [WorkflowMeasurementSearchHit], queryText: String, for wf: String, message: String? = nil) {

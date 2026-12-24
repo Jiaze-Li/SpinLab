@@ -43,12 +43,11 @@ enum RSMPlotComputation {
     static func run(
         measurement: LoadedMeasurement,
         title: String,
-        sourceRef: String,
         requestedView: RSMView,
         adaptView: Bool,
         display: DisplayInput
     ) throws -> Candidate {
-        let dataset = RSMDataParser.interpret(measurement, title: title, sourceRef: sourceRef)
+        let dataset = RSMDataParser.interpret(measurement, title: title)
         let view = adaptView && !dataset.isViewCompatible(requestedView) ? dataset.recommendedView : requestedView
         return try renderCandidate(dataset: dataset, view: view, title: title, display: display)
     }

@@ -25,8 +25,6 @@ struct IVAngleDependenceUseCase {
         guard fitMode != .none else {
             return IVAngleDependenceResult(
                 points: [],
-                distinctAngleCount: 0,
-                isSufficient: false,
                 warnings: ["Angular plot requires an active Fit mode (1ω/2ω/3ω)."]
             )
         }
@@ -64,15 +62,12 @@ struct IVAngleDependenceUseCase {
 
         points.sort { $0.angleDeg < $1.angleDeg }
         let distinctAngleCount = Self.countDistinctValidAngles(withAngle.map(\.angleDeg))
-        let isSufficient = distinctAngleCount >= Self.minimumDistinctAngles
-        if !isSufficient {
+        if distinctAngleCount < Self.minimumDistinctAngles {
             warnings.append("Angular plot needs at least \(Self.minimumDistinctAngles) distinct angles; found \(distinctAngleCount).")
         }
 
         return IVAngleDependenceResult(
             points: points,
-            distinctAngleCount: distinctAngleCount,
-            isSufficient: isSufficient,
             warnings: warnings
         )
     }

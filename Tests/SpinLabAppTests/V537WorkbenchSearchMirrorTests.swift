@@ -225,7 +225,6 @@ struct V537WorkbenchSearchMirrorTests {
 
         let snap = wfs.searchSnapshot(for: .ahe)
 
-        #expect(snap.workflowID == .ahe)
         #expect(snap.queryText == "ahe pn31")
         #expect(snap.results == hits)
         #expect(snap.isRunning == false)

@@ -103,7 +103,7 @@ struct RSMV2InputTests {
         #expect(loaded.capture?.sampleUID == env.s.uidA)
         #expect(loaded.measurement.format == .rsmText)
         #expect(loaded.measurement.rowCount == 4)
-        let dataset = RSMDataParser.interpret(loaded.measurement, title: "HL", sourceRef: rsmRef.stableID)
+        let dataset = RSMDataParser.interpret(loaded.measurement, title: "HL")
         #expect(dataset.points.count == 4)
         #expect(dataset.points[0].detector == 100.0)
         #expect(dataset.points[3].detector == 300.0)
@@ -153,12 +153,7 @@ struct RSMV2InputTests {
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         store.lastLibraryRootPath = env.s.root.path
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.rsm.rawValue,
-            queryText: "rsm",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         ))
 
         for _ in 0..<200 where store.isAnalyzing {

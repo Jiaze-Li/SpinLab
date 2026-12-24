@@ -35,7 +35,6 @@ struct HeatmapPlotLayoutAspectTests {
         let options = HeatmapPlotLayout.Options(width: 800, height: 600)
         let layout = HeatmapPlotLayout.compute(payload: payload, options: options)
 
-        #expect(layout.aspectPolicy == .fill)
         // With paddingLeft/paddingRight = 80, available width is 640
         #expect(layout.gridRect.width == 640)
         // With paddingTop = 60, paddingBottom = 80, available height is 460
@@ -50,7 +49,6 @@ struct HeatmapPlotLayoutAspectTests {
         let options = HeatmapPlotLayout.Options(width: 800, height: 600)
         let layout = HeatmapPlotLayout.compute(payload: payload, options: options)
 
-        #expect(layout.aspectPolicy == .physical)
         #expect(abs(layout.gridRect.width - layout.gridRect.height) < 1e-6, "5µm x 5µm must render square")
         #expect(layout.gridRect.height == 460)
         #expect(layout.gridRect.width == 460)
@@ -63,7 +61,6 @@ struct HeatmapPlotLayoutAspectTests {
         let options = HeatmapPlotLayout.Options(width: 800, height: 600)
         let layout = HeatmapPlotLayout.compute(payload: payload, options: options)
 
-        #expect(layout.aspectPolicy == .physical)
         let ratio = layout.gridRect.width / layout.gridRect.height
         #expect(abs(ratio - 2.0) < 1e-4, "10µm x 5µm scan must render with 2:1 width-to-height ratio")
         #expect(layout.gridRect.width == 640)
@@ -77,7 +74,6 @@ struct HeatmapPlotLayoutAspectTests {
         let options = HeatmapPlotLayout.Options(width: 800, height: 600)
         let layout = HeatmapPlotLayout.compute(payload: payload, options: options)
 
-        #expect(layout.aspectPolicy == .physical)
         let ratio = layout.gridRect.width / layout.gridRect.height
         #expect(abs(ratio - 0.5) < 1e-4, "5µm x 10µm scan must render with 1:2 width-to-height ratio")
         #expect(layout.gridRect.height == 460)
@@ -148,7 +144,6 @@ struct HeatmapPlotLayoutAspectTests {
         let dataset = CanonicalRSMDataset(
             points: pts,
             title: "RSM Test",
-            sourceRef: "test.dat",
             detectorColumnName: "Intensity"
         )
         let payload = try RSMHeatmapPayloadBuilder.build(from: dataset)

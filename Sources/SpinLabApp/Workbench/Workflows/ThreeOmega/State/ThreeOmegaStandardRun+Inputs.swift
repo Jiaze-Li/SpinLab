@@ -175,9 +175,7 @@ extension ThreeOmegaWorkspaceStore {
         let hits = standardRun.lastAnalyzedHits
         // Not what it showed: a harmonic that gave no sweep must not stop the next one; a run being read is replaced.
         guard hits.contains(where: { $0.inputRef != nil }) else { return }
-        runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
+        runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits))
     }
 
     /// A standard RT Dataset is one channel (specs/03 K7). One that still holds several (standardized before

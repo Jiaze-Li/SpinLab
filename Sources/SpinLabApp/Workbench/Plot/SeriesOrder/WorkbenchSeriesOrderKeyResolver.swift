@@ -9,7 +9,6 @@ struct WorkbenchSeriesIdentity: Hashable, Sendable {
     let identityKey: String
     let sampleID: String?
     let sourceRef: String?
-    let metadataSignature: String?
     let originalIndex: Int
 }
 
@@ -42,7 +41,6 @@ enum WorkbenchSeriesOrderKeyResolver {
                 identityKey: key,
                 sampleID: candidate.sampleID,
                 sourceRef: candidate.sourceRef,
-                metadataSignature: candidate.metadataSignature,
                 originalIndex: candidate.originalIndex
             )
         }

@@ -94,12 +94,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
         let hit = makeHit(sourceFilePath: url.path)
         store.cachedSearchResults = [hit]
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         ))
 
         var attempts = 0

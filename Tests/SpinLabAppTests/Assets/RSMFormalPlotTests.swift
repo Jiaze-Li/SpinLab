@@ -24,7 +24,6 @@ struct RSMFormalPlotTests {
         let candidate = try RSMPlotComputation.run(
             measurement: measurement,
             title: "PN100 · HL",
-            sourceRef: "dst_rsm_1",
             requestedView: .hl,
             adaptView: true,
             display: .init(displayState: display)
@@ -76,7 +75,7 @@ struct RSMFormalPlotTests {
         )
         let measurement = try RSMTextLoader.parseMeasurement(text: Self.sampleRSM, sourceFilePath: "scan_hl.txt")
         let candidate = try RSMPlotComputation.run(
-            measurement: measurement, title: "HL Scan", sourceRef: stored.datasetIDs[0],
+            measurement: measurement, title: "HL Scan",
             requestedView: .hl, adaptView: true, display: .init(displayState: .init())
         )
         let input = PlotInputRef(datasetID: stored.datasetIDs[0], channelID: measurementFileChannelID, revision: 1)

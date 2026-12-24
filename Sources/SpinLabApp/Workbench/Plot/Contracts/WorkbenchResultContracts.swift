@@ -192,9 +192,8 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
 
 /// Identifies how a metric value override was produced (Adj-7).
 /// Stored in `WorkbenchMetricOverrideInfo.source` for audit and future UI drill-down.
-/// Per-series AHE metric extraction result, keyed by sampleKey for stable mapping.
+/// AHE metric extraction result of one series. The extractor returns these keyed by sample key.
 struct AHEExtractedMetric: Equatable, Sendable {
-    var sampleKey: String
     var hc: Double
     var rAHE: Double
 }

@@ -38,12 +38,7 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
 
     private func makeSelectedHitsSnapshot(selectedHits: [WorkflowMeasurementSearchHit]) -> WorkbenchSelectedHitsSnapshot {
         WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "PN31",
-            selectedIDs: Set(selectedHits.map(\.id)),
-            selectedHits: selectedHits,
-            sourceHitCount: selectedHits.count,
-            selectionSource: .canonicalSnapshot
+            selectedHits: selectedHits
         )
     }
 

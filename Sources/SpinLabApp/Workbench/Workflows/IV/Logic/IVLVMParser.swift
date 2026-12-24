@@ -47,21 +47,11 @@ struct IVLVMParser {
 
     var marker: String = "Tableau:"
 
-    /// Parses `fileURL` and returns an `IVSweep` with raw channel data.
+    /// Parses `fileURL` into an `IVSweep` with raw channel data and the loader's row diagnostics.
     ///
     /// - Parameters:
     ///   - temperatureOverride: When provided, bypasses filename-based temperature extraction.
     ///   - fieldOverride: When provided, sets fieldT directly instead of defaulting to 0.
-    func parse(fileURL: URL,
-               temperatureOverride: Double? = nil,
-               fieldOverride: Double? = nil) throws -> IVSweep {
-        try parseWithDiagnostics(
-            fileURL: fileURL,
-            temperatureOverride: temperatureOverride,
-            fieldOverride: fieldOverride
-        ).sweep
-    }
-
     func parseWithDiagnostics(fileURL: URL,
                               temperatureOverride: Double? = nil,
                               fieldOverride: Double? = nil) throws -> (sweep: IVSweep, diagnostics: [MeasurementDiagnostic]) {

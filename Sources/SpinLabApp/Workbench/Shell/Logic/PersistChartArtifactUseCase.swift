@@ -2,10 +2,7 @@ import Foundation
 import SpinLabCore
 
 struct ChartArtifactPersistenceResult: Sendable {
-    var chartIdentityKey: String
-    var imagePath: String       // relative to library root
     var manifestPath: String    // relative to library root
-    var isOverwrite: Bool
     var manifest: WorkbenchRunManifest
 }
 
@@ -89,11 +86,9 @@ struct PersistChartArtifactUseCase {
         )
 
         // Upsert reference into each sample's results_index.json.
-        // isOverwrite is determined at identity level (not file-level) so that a title
-        // change — which produces a new filename — still reports as an overwrite.
-        // Stale paths are collected when the filename changed and cleaned up after commit.
+        // A title change produces a new filename for the same identity: the old paths are collected
+        // here and cleaned up after commit.
         var indexEntries: [(URL, Data)] = []
-        var isOverwrite = false
         var staleRelPaths = Set<String>()
         let uniqueKeys: [String] = {
             var seen = Set<String>()
@@ -104,12 +99,9 @@ struct PersistChartArtifactUseCase {
             let indexAbsURL = try layout.resultsIndexURL(sampleKey: sk)
             let loadedIndex = indexStore.loadResultsIndexForMutation(sampleKey: sk, generatedAt: generatedAt)
             let mutation = indexStore.upsertChartReference(into: loadedIndex, reference: reference, updatedAt: generatedAt)
-            if let previous = mutation.previousReference {
-                isOverwrite = true
-                if previous.chartImagePath != imageRelPath {
-                    staleRelPaths.insert(previous.chartImagePath)
-                    staleRelPaths.insert(previous.manifestPath)
-                }
+            if let previous = mutation.previousReference, previous.chartImagePath != imageRelPath {
+                staleRelPaths.insert(previous.chartImagePath)
+                staleRelPaths.insert(previous.manifestPath)
             }
             indexEntries.append((indexAbsURL, try indexStore.encodeResultsIndex(mutation.index)))
 
@@ -143,30 +135,8 @@ struct PersistChartArtifactUseCase {
         }
 
         return ChartArtifactPersistenceResult(
-            chartIdentityKey: identityKey,
-            imagePath: imageRelPath,
             manifestPath: manifestRelPath,
-            isOverwrite: isOverwrite,
             manifest: manifest
-        )
-    }
-
-    /// Convenience wrapper for single-sample callers.
-    func execute(
-        sampleKey: String,
-        payload: WorkbenchPlotPayload,
-        imageData: Data,
-        runID: String = UUID().uuidString,
-        generatedAt: Date = Date(),
-        appVersion: String = AppVersion.current
-    ) throws -> ChartArtifactPersistenceResult {
-        try execute(
-            sampleKeys: [sampleKey],
-            payload: payload,
-            imageData: imageData,
-            runID: runID,
-            generatedAt: generatedAt,
-            appVersion: appVersion
         )
     }
 }

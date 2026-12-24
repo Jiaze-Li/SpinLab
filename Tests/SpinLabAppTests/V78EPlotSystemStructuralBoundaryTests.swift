@@ -80,19 +80,17 @@ struct V78EPlotSystemStructuralBoundaryTests {
             }
         }
         #expect(inPlottingStore, "protocol WorkbenchPlottingStore was not found — scan never ran")
-        #expect(!src.contains("protocol WorkbenchRunTraceProviding"), "Plot System contract file must not contain WorkbenchRunTraceProviding")
     }
 
-    @Test("WorkbenchWorkspaceProviding composes WorkbenchPlottingStore and WorkbenchRunTraceProviding")
-    func workspaceProvidingComposesBoth() throws {
+    @Test("WorkbenchWorkspaceProviding composes WorkbenchPlottingStore and owns the run trace")
+    func workspaceProvidingOwnsRunTrace() throws {
         let src = try Self.source(at: "Sources/SpinLabApp/Workbench/Shell/State/WorkflowWorkspaceProvider.swift")
-        // The protocol declaration line must include both
         guard let declLine = src.components(separatedBy: "\n").first(where: { $0.contains("protocol WorkbenchWorkspaceProviding") }) else {
             Issue.record("WorkbenchWorkspaceProviding declaration not found")
             return
         }
         #expect(declLine.contains("WorkbenchPlottingStore"), "WorkbenchWorkspaceProviding must inherit WorkbenchPlottingStore")
-        #expect(declLine.contains("WorkbenchRunTraceProviding"), "WorkbenchWorkspaceProviding must inherit WorkbenchRunTraceProviding")
+        #expect(src.contains("var currentRunTrace: WorkbenchRunTraceProjection? { get set }"), "WorkbenchWorkspaceProviding must own currentRunTrace")
     }
 
     @Test("WorkbenchPlottingStore remains interaction-only")

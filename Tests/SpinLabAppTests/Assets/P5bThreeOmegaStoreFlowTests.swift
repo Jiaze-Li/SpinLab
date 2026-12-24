@@ -50,9 +50,7 @@ struct P5bThreeOmegaStoreFlowTests {
     }
 
     func run(_ store: ThreeOmegaWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: store.workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits
         ))
         for _ in 0..<800 where store.isAnalyzing { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!store.isAnalyzing)

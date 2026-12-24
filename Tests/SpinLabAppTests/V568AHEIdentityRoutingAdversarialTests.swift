@@ -107,12 +107,7 @@ struct V568AHEIdentityRoutingAdversarialTests {
 
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .ahe,
-            queryText: "PN10 PN20",
-            selectedIDs: Set([hitA.id, hitB.id]),
-            selectedHits: [hitA, hitB],
-            sourceHitCount: 2,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hitA, hitB]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -196,12 +191,7 @@ struct V568AHEIdentityRoutingAdversarialTests {
 
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .ahe,
-            queryText: "PN30",
-            selectedIDs: Set([multiChannelHit.id]),
-            selectedHits: [multiChannelHit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [multiChannelHit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
