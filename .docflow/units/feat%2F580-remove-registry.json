@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:48:27.112Z",
+  "updatedAt": "2026-12-24T16:51:11.925Z",
   "task": {
     "id": "feat/580-remove-registry",
     "branch": "feat/580-remove-registry",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/580-remove-registry",
     "started": "2026-12-24T16:42:46Z",
     "status": "In progress",
-    "current": "Drop the removed workbook and logger names from two script checks",
+    "current": "Say where the rules file's other registry fields are kept",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T16:47:52Z",
         "text": "Remove the Registry Excel features and code"
+      },
+      {
+        "at": "2026-12-24T16:50:56Z",
+        "text": "Drop the removed workbook and logger names from two script checks"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/580-remove-registry",
         "timestamp": "2026-12-24T16:47:52Z",
         "message": "Drop the removed workbook and logger names from two script checks"
+      },
+      {
+        "sha": "2c83a2397048e11481e7a971fdc8e89f78ee85dc",
+        "branch": "feat/580-remove-registry",
+        "timestamp": "2026-12-24T16:50:56Z",
+        "message": "Say where the rules file's other registry fields are kept"
       }
     ],
     "pr": {
