@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:23:23.728Z",
+  "updatedAt": "2026-12-24T11:26:07.203Z",
   "task": {
     "id": "cleanup/dead-code-batch4-library2",
     "branch": "cleanup/dead-code-batch4-library2",
@@ -8,15 +8,26 @@
     "task": "Development branch: cleanup/dead-code-batch4-library2",
     "started": "2026-12-24T08:22:16Z",
     "status": "In progress",
-    "current": "Remove unused Library code (dead-code batch 4)",
+    "current": "Merge branch 'cleanup/dead-code-batch3-shell' into cleanup/dead-code-batch4-library2",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T11:25:14Z",
+        "text": "Remove unused Library code (dead-code batch 4)"
+      }
+    ],
     "commits": [
       {
         "sha": "14af532e4360dddc42856c50ba84667491b8ab49",
         "branch": "cleanup/dead-code-batch4-library2",
         "timestamp": "2026-12-24T08:22:16Z",
         "message": "Remove unused Library code (dead-code batch 4)"
+      },
+      {
+        "sha": "a46c5e88421a823cd499d7f59cd1b9d51822561b",
+        "branch": "cleanup/dead-code-batch4-library2",
+        "timestamp": "2026-12-24T11:25:14Z",
+        "message": "Merge branch 'cleanup/dead-code-batch3-shell' into cleanup/dead-code-batch4-library2"
       }
     ],
     "pr": {
