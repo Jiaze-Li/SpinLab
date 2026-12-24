@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:16:31.548Z",
+  "task": {
+    "id": "cloud-test/gui-rule-856",
+    "branch": "cloud-test/gui-rule-856",
+    "title": "cloud-test/gui-rule-856",
+    "task": "Development branch: cloud-test/gui-rule-856",
+    "started": "2026-12-24T05:16:16Z",
+    "status": "In progress",
+    "current": "Cloud Test: all tests for #856",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3a6b26c1acf6777d835431ed38bc06b2cf31ec9f",
+        "branch": "cloud-test/gui-rule-856",
+        "timestamp": "2026-12-24T05:16:16Z",
+        "message": "Cloud Test: all tests for #856"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
