@@ -25,10 +25,6 @@ enum AFMLocalSample: String {
 @Suite("AFM real-data acceptance (strict)")
 struct AFMRealDataAcceptanceTests {
 
-    /// Shared with the real-IBW cases in `AFMFigureFormatTests`.
-    static let root = AFMLocalSample.root
-    static let files = [AFMLocalSample.lno22, .lno15, .lno14, .lno23].map(\.rawValue)
-
     @Test("every real IBW loads, plots with defaults, and exports PNG + PDF: LNO22",
           .onJacksMac("real IBW files"), .enabled(if: AFMLocalSample.lno22.isPresent, AFMLocalSample.lno22.skipReason))
     func loadsAndExportsLNO22() throws { try loadsAndExports(.lno22) }

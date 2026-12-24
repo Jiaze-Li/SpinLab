@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import site
 import subprocess
@@ -33,7 +34,7 @@ def run(tmp_path, monkeypatch, capfd):
     def main(files, part="all"):
         for name, source in files.items():
             (tests / name).write_text(source)
-        return mod.main(part), capfd.readouterr().out
+        return mod.main(part, needed=[*mod.MAC_ONLY, *mod.ALSO_ON_MAC]), capfd.readouterr().out
     return main
 
 
@@ -69,22 +70,23 @@ def test_no_files_fails(run):
 
 # --- the split between GitHub and the Mac ----------------------------------------------------------
 
+LISTED = [*mod.MAC_ONLY, *mod.ALSO_ON_MAC, *mod.ELSEWHERE]
 SKIPPED = "import pytest\n@pytest.mark.skip(reason='no browser')\ndef test_x():\n    pass\n"
 
 
 def stand_ins(tests: Path) -> None:
-    """A passing test under every name in the Mac's lists."""
-    for name in {test.split("::")[0] for test in [*mod.MAC_ONLY, *mod.ALSO_ON_MAC]}:
+    """A passing test under every name in the lists."""
+    for name in {test.split("::")[0] for test in LISTED}:
         source = "import unittest\ndef test_elsewhere():\n    pass\n"
-        for test in [t for t in [*mod.MAC_ONLY, *mod.ALSO_ON_MAC] if t.startswith(name + "::")]:
+        for test in [t for t in LISTED if t.startswith(name + "::")]:
             *cls, function = test.split("::")[1:]
             source += (f"class {cls[0]}(unittest.TestCase):\n    def {function}(self):\n        pass\n" if cls
                        else f"def {function}():\n    pass\n")
         (tests / name).write_text(source)
 
 
-def test_the_mac_lists_name_real_tests():
-    for test in [*mod.MAC_ONLY, *mod.ALSO_ON_MAC]:
+def test_the_lists_name_real_tests():
+    for test in LISTED:
         name, *inside = test.split("::")
         source = (mod.TESTS / name).read_text()
         assert all(f"def {part}(" in source or f"class {part}(" in source for part in inside), test
@@ -93,11 +95,46 @@ def test_the_mac_lists_name_real_tests():
 def test_every_test_runs_in_at_least_one_place():
     tests = mod.TESTS
     files = {p.name: p for p in tests.glob("test_*.py")}
-    linux, mac = mod.pytest_targets("linux", files), mod.pytest_targets("mac", files)
+    linux = mod.pytest_targets("linux", files, [])
+    mac = mod.pytest_targets("mac", files, [*mod.MAC_ONLY, *mod.ALSO_ON_MAC])
     assert set(linux) == set(files)
     left_out = {t.split("scripts/tests/")[1] for targets in linux.values() for t in targets if t.startswith("--deselect=")}
     on_mac = {str(Path(t).relative_to(tests)) for targets in mac.values() for t in targets}
-    assert left_out == set(mod.MAC_ONLY) and left_out <= on_mac
+    assert left_out == set(mod.MAC_ONLY) | set(mod.ELSEWHERE) and set(mod.MAC_ONLY) <= on_mac
+    # Other jobs run the rest, and a change to what those tests check asks for them before the merge.
+    checks = (tests.parent / "delivery_checks").read_text()
+    for test in mod.ELSEWHERE:
+        assert f'"{Path(test.split("::")[0]).stem.removeprefix("test_")}"' in checks
+        assert test.split("::")[0] in (tests.parents[1] / ".github/workflows/controls-contract-guard.yml").read_text()
+
+
+@pytest.mark.parametrize("changed,files", [
+    (["Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift", "scripts/validate_web_library.py",
+      "Resources/WebLibraryTemplate/topics.js", "Resources/WebLibraryTemplate/compare.js",
+      "docs/PHONE_WRITEBACK_CONTRACT.md"], set()),
+    (["Resources/WebLibraryTemplate/app-photos.js"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
+    (["Sources/SpinLabApp/Library/Phone/PhoneNoteApplier.swift"], {"browser_e2e", "note_e2e", "photo_cloud", "result_e2e"}),
+    (["scripts/test_files.py"], {"test_files"}),
+    (["scripts/publish_web_library.sh"], {"web_library_publish_guards"}),
+])
+def test_the_mac_runs_only_what_a_changed_file_calls_for(changed, files):
+    needed = {Path(test.split("::")[0]).stem.removeprefix("test_").removeprefix("mobile_") for test in mod.needed_on_mac(changed)}
+    assert needed == files
+
+
+def test_everything_the_phone_tests_load_calls_for_them():
+    """Their harnesses, the scripts of the two pages they open, and the Swift code that picks a phone entry up."""
+    root = mod.TESTS.parents[1]
+    template = root / "Resources/WebLibraryTemplate"
+    pages = "".join((template / page).read_text() for page in ("index.html", "new-sample.html"))
+    # Shared with the other pages, which the tests on GitHub cover: topics, comparison and research links.
+    shared = {"topics-core.js", "compare.js", "research-link.js"}
+    loaded = [f"Resources/WebLibraryTemplate/{name}" for name in re.findall(r'src="\./([\w-]+\.js)', pages) if name not in shared]
+    loaded += [f"scripts/tests/{p.name}" for p in mod.TESTS.glob("mobile_*harness.mjs")]
+    loaded += ["Resources/WebLibraryTemplate/index.html", "Resources/WebLibraryTemplate/sw.js", "scripts/export_static_library.py"]
+    loaded += [str(p.relative_to(root)) for p in (root / "Sources/SpinLabApp/Library/Phone").glob("*.swift")]
+    assert len(loaded) > 15
+    assert [path for path in loaded if not mod.PHONE.search(path)] == []
 
 
 def test_the_private_checkout_is_found_from_a_worktree(tmp_path):
@@ -118,8 +155,9 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     status, linux = run({"test_a.py": PASSING}, "linux")
     assert status == 0, linux
     files = len(list(mod.TESTS.glob("test_*.py")))
-    assert f"{len(mod.MAC_ONLY)} deselected, {files + len(mod.ALSO_ON_MAC) - 1} passed" in linux
-    assert all(test in linux for test in mod.MAC_ONLY)  # the log says what is left to the Mac
+    left_out = [*mod.MAC_ONLY, *mod.ELSEWHERE]
+    assert f"{len(left_out)} deselected, {files + len(mod.ALSO_ON_MAC) - 1} passed" in linux
+    assert all(test in linux for test in left_out)  # the log says what is left to others
     status, mac = run({}, "mac")
     assert status == 0, mac
     assert "test_a.py" not in mac and "GitHub part" not in mac
@@ -145,7 +183,7 @@ def test_swiftpm_tests_never_overlap_on_the_mac(run, tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "run_file", run_file)
     status, out = run({}, "mac")
     assert status == 0, out
-    assert overlaps == [0] * len(mod.SWIFTPM)
+    assert overlaps == [0] * 3
 
 
 def test_every_file_that_runs_swift_in_the_checkout_is_listed():
@@ -160,7 +198,7 @@ RENAMED = "def test_mobile_photo_send_renamed():\n    pass\n"
 
 
 @pytest.mark.parametrize("part,name,source,why", [
-    ("linux", "test_mobile_photo_cloud.py", RENAMED, "MAC_ONLY names 1 of its tests, pytest found 0"),
+    ("linux", "test_mobile_photo_cloud.py", RENAMED, "MAC_ONLY and ELSEWHERE name 1 of its tests, pytest found 0"),
     ("mac", "test_mobile_photo_cloud.py", RENAMED, "failed files: test_mobile_photo_cloud.py"),
     ("linux", "test_a.py", SKIPPED, "skipped here"),
     ("mac", "test_test_files.py", SKIPPED, "skipped here"),
@@ -198,9 +236,14 @@ def runner(tmp_path):
         return subprocess.run([sys.executable, *args], env=env, cwd=tmp_path,
                               capture_output=True, text=True, timeout=30)
 
-    def commit():
-        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"],
-                     ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+    def commit(change=None):
+        """The files as main, or with ``change`` a commit after main that adds this file."""
+        steps = [["init", "-q"], ["add", "."], ["commit", "-qm", "base"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]
+        if change:
+            (tmp_path / change).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / change).write_text("changed")
+            steps = [["add", "."], ["commit", "-qm", "change"]]
+        for args in steps:
             subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org", *args],
                            cwd=tmp_path, check=True, env=env)
 
@@ -221,11 +264,15 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
     early = launch(script, "--final")
     assert early.returncode == 2 and "still a Draft" in early.stderr and "files running" not in early.stdout
     review.unlink()
+    nothing = launch(script, "--final")
+    assert nothing.returncode == 0 and "nothing in this change needs Jack's Mac" in nothing.stdout
+    assert "[machine-guard]" not in nothing.stdout  # it does not even wait for the Mac
+    commit("Resources/WebLibraryTemplate/photo-upload.js")
     for prefix in ([], ["scripts/test_machine_guard.py", "--", sys.executable]):
         result = launch(*prefix, script, "--final")
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.count("[machine-guard] start:") == 1
-        assert "Mac part passed" in result.stdout and "test_fixture.py" not in result.stdout
+        assert "Mac part passed: 4 passed" in result.stdout and "test_fixture.py" not in result.stdout
 
 
 def test_the_mac_part_needs_githubs_result_for_the_same_commit(runner):

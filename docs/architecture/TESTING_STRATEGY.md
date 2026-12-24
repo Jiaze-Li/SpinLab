@@ -27,11 +27,11 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 
 | Where | What runs |
 |---|---|
-| Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or, from a session without a Mac, on GitHub's ([Full run without a Mac](#full-run-without-a-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
+| Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | Daily and by hand on a GitHub Mac | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
-| Python suite on the Mac (`python3 scripts/run_python_tests.py --final`) | The tests that need the Mac: the ones named with their reason in `MAC_ONLY` and `ALSO_ON_MAC` of that script. It first asks for GitHub's result for the same commit and stops without a pass. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
+| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -88,24 +88,25 @@ free. Jack's Mac, the self-hosted runner `spinlab-mac`, is the backup
 
 The page tests start the installed Google Chrome without a window. If Chrome is not allowed to run in the background (System Settings, General, Login Items & Extensions), macOS may ask such a Chrome to quit in the middle of a test, and the test reports `Chrome exited (code 0`. To confirm, look in the system log for `is not allowed to run non-foreground` from `loginwindow` at that moment. Allowing Chrome there is the Mac owner's decision. It is not a page failure, and a longer wait does not help.
 
-### Full run without a Mac
+### Full run on a GitHub Mac
 
-In a session without Swift, `./scripts/run_full_tests.sh --final` runs the same suite through
-`scripts/cloud_full_run.py`: it dispatches Cloud Test with `ALL` on the pull request's branch, for exactly
-the pushed HEAD, and waits. Its pass is merge evidence like a local full run. If the command is cut off,
-start it again: it goes on with the run of that commit, or reports its result.
+`./scripts/run_full_tests.sh --final` can run the same suite on a GitHub Mac (`scripts/cloud_full_run.py`): it
+dispatches Cloud Test with `ALL` on the pull request's branch, for exactly the pushed HEAD, and waits. Its
+pass is merge evidence like a local full run. If the command is cut off, start it again: it goes on with the
+run of that commit, or reports its result.
 
-- **GitHub's Mac first, Jack's as backup.** With no GitHub Mac within eight minutes the run moves to Jack's Mac.
-- **Tests that need Jack's Mac.** Those that read measurement files on his Mac, or measure a menu that is
-  drawn differently elsewhere, carry `.onJacksMac("why")`
-  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). A GitHub Mac skips them and names each one. Any
-  other skipped test fails the run there, unless its reason names the `SPINLAB_` setting that turns it on.
-- **They stay owed.** After such a pass the script labels the pull request `waits-for-jacks-mac` and names
-  the tests in a comment. The next passed full run on Jack's Mac whose commit contains the merged change,
-  local or through Cloud Test, removes the label and says so. A test that his Mac skipped too, for
-  example because its file is gone, is named there: no full run covers it.
-- **Straight to Jack's Mac** when the change touches what those tests check (AFM, heatmaps, menus,
-  Obsidian, Registry), or when ten merged pull requests carry the label.
+- **On Jack's Mac.** When the Mac is free the run starts there at once. While another task holds it, or a game
+  runs, the command waits in GitHub's queue as well. The first Mac that is free does the run, and the other
+  place is given up. Without GitHub it only waits for the Mac.
+- **In a session without Swift.** GitHub's Mac first. With no GitHub Mac within eight minutes the run moves to
+  Jack's Mac.
+- **Tests that need Jack's Mac.** Those that read his real AFM files carry `.onJacksMac("why")`
+  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). A change to AFM code (`MAC_AREAS` in
+  `scripts/cloud_full_run.py`) therefore runs only on his Mac. For any other change they are not required: a
+  GitHub Mac names them as not run, and every full run on his Mac includes them. Any other skipped test fails
+  the run at GitHub, unless its reason names the `SPINLAB_` setting that turns it on.
+- **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
+  must match `MAC_AREAS`.
 
 ### Cloud Test
 
@@ -200,7 +201,7 @@ run worthless, so everything that can still ask for a change comes before it.
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
 | 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
 | 3. Ready | The review bot, GitHub's Mac check and, when required, GitHub's part of the Python suite. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
-| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Mac's part of the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` and GUI acceptance | |
+| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` and GUI acceptance | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
 
 - **The program holds the order.** `--final` asks GitHub and stops before the build unless this commit is
@@ -273,8 +274,7 @@ maintenance cost, not a target test count or line count.
   permission to waive it. Keep test inputs isolated from real user data
   except for authorized read-only real-data acceptance.
   The data-dependent cases in the AFM real-data suites
-  (`AFMRealDataAcceptanceTests`,
-  `AFMRealFileSmokeTests`, and `AFMEndToEndRealFileTests`) are optional by
+  (`AFMRealDataAcceptanceTests` and `AFMRealFileSmokeTests`) are optional by
   default: when local input data is missing they should show as skipped, not
   as passed or failed. Cases in those suites that need no local data must
   always run. When the task requires real-data acceptance, missing inputs or
@@ -367,18 +367,17 @@ change takes the strictest row. Stricter task or project acceptance still applie
   applicable checks. This is a behavior-based scope: shared code, templates,
   scripts and fixtures that affect these flows count. Unrelated desktop image,
   PDF and other exports do not trigger this requirement by themselves.
-- The suite has two parts, split in `scripts/run_python_tests.py`. GitHub runs every test that is not in
-  its `MAC_ONLY` list. The Mac runs that list and the few tests in `ALSO_ON_MAC`, whose subject behaves
-  differently on macOS. A new test runs on GitHub unless it is added to a list with a reason. In both
-  parts a skipped test, or a listed name that no longer exists, fails the run, so no test can drop out
-  unnoticed. Neither part alone is the required result: `--final` on the Mac passes only when GitHub's
-  part passed for the same commit.
+- The suite is split in `scripts/run_python_tests.py`. GitHub runs every test that is not in its
+  `MAC_ONLY` or `ELSEWHERE` list. `MAC_ONLY` and `ALSO_ON_MAC` name, with a reason, the tests that Jack's Mac
+  runs, and the changed files that call for each. `ELSEWHERE` names the tests that a GitHub Mac runs in another
+  job. A new test runs on GitHub unless it is added to a list with a reason. In both parts a skipped test, or
+  a listed name that no longer exists, fails the run, so no test can drop out unnoticed. `--final` passes only
+  when GitHub's part passed for the same commit, and it can run anywhere when no changed file calls for the Mac.
 - Keep private function code out of public PR jobs. In the Mac's part,
   `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
   and the `SpinLab-Web-Library` checkout with photo staging next to the main checkout (a Git worktree
   uses the one of its main checkout). Verify its
-  result explicitly for photo changes. The packaged publishing case in
-  `scripts/tests/test_web_library_publish_guards.py` requires the installed Mac app.
+  result explicitly for photo changes.
 - For mobile writeback changes, these three browser-based end-to-end tests
   must actually execute and pass:
   - `scripts/tests/test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection`
