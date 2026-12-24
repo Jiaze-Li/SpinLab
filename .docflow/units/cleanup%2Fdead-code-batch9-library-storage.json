@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:30:47.457Z",
+  "updatedAt": "2026-12-24T12:39:27.700Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
     "title": "cleanup/dead-code-batch9-library-storage",
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Delete Growth plan count helpers whose only test is gone",
     "next": "",
     "history": [
@@ -172,13 +172,15 @@
     ],
     "pr": {
       "number": 875,
-      "state": "open",
+      "state": "closed",
       "title": "Remove unused Library data and storage code (dead-code batch 9)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/875",
-      "merged": false,
-      "updatedAt": "2026-12-24T11:28:15Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T12:39:11Z",
+      "closedAt": "2026-12-24T12:39:11Z",
+      "updatedAt": "2026-12-24T12:39:11Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T12:39:11Z",
+    "outcome": "Merged"
   }
 }
