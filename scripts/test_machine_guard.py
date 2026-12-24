@@ -36,6 +36,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -231,10 +232,20 @@ def write_lock_metadata(fd: int, meta: dict) -> None:
     os.fsync(fd)
 
 
+class StartedElsewhere(Exception):
+    """The task that waits for this Mac has started on another one."""
+
+
+def look_elsewhere(second_queue) -> None:
+    if second_queue is not None and second_queue.poll():
+        raise StartedElsewhere
+
+
 def acquire_lock(
     lock_path: Path,
     poll_sec: float,
     meta: dict,
+    second_queue=None,
 ) -> Tuple[int, float]:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
@@ -256,7 +267,12 @@ def acquire_lock(
                 )
                 announced = True
                 last_log = now
-            time.sleep(max(0.05, poll_sec))
+            try:
+                look_elsewhere(second_queue)
+                time.sleep(max(0.05, poll_sec))
+            except BaseException:
+                os.close(fd)
+                raise
         except BaseException:
             os.close(fd)
             raise
@@ -269,6 +285,7 @@ def acquire_lock(
 def wait_for_game_mode(
     poll_sec: float,
     detector: Callable[[], Tuple[str, str]],
+    second_queue=None,
 ) -> Tuple[str, str, float]:
     wait_start = time.monotonic()
     last_log = 0.0
@@ -294,6 +311,7 @@ def wait_for_game_mode(
             )
             announced = True
             last_log = now
+        look_elsewhere(second_queue)
         time.sleep(max(0.05, poll_sec))
 
 
@@ -413,6 +431,18 @@ def require_review(head: str, reason: Optional[str] = None) -> None:
     print(f"[tests] review of #{number} is READY", flush=True)
 
 
+def require_linux_python(head: str) -> None:
+    """The Mac runs only its own Python tests, so GitHub must have passed the others for this commit."""
+    import delivery_evidence
+
+    try:
+        delivery_evidence.require_linux_python(head)
+    except delivery_evidence.RecordsError as error:
+        raise ValueError(f"{error}. If GitHub cannot run it, use --final --without-review '<why>', "
+                         "which runs the whole suite here.") from error
+    print("[tests] GitHub's part of the Python suite passed", flush=True)
+
+
 def run_suite(suite: str, args: Sequence[str]) -> int:
     root = Path(__file__).resolve().parent.parent
     os.chdir(root)
@@ -424,7 +454,19 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
             len(args) == 3 and list(args[:2]) == ["--final", "--without-review"] and args[2].strip()):
         expected = candidate()
         require_review(expected, args[2] if len(args) == 3 else None)
+        if not swift and len(args) == 1:
+            require_linux_python(expected)
+            import run_python_tests
+
+            needed = run_python_tests.needed_on_mac(run_python_tests.changed_files())
+            if not needed:
+                print(f"[python-tests] nothing in this change needs Jack's Mac: passed at {expected}", flush=True)
+                return 0
         print(f"[tests] final {suite} verification at {expected}", flush=True)
+        if swift and shutil.which("swift") is None:
+            import cloud_full_run
+
+            return cloud_full_run.run(expected)
     elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
         if swift:
             os.environ["SPINLAB_TEST_DIAGNOSTIC"] = "1"
@@ -444,7 +486,20 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         if expected and status == 0 and candidate() != expected:
             raise ValueError("HEAD changed during verification. Discard this result.")
         return status
-    return main(["--", *command], expected=expected)
+    if not (swift and expected):  # only the full Swift run has a second queue
+        return main(["--", *command], expected=expected)
+    import cloud_full_run
+
+    second_queue = cloud_full_run.SecondQueue(expected)
+    if second_queue.look(start=False):  # an earlier command was cut off
+        return second_queue.result()
+    try:
+        return main(["--", *command], expected=expected, second_queue=second_queue)
+    except StartedElsewhere:
+        return second_queue.result()
+    except BaseException:
+        second_queue.give_up()
+        raise
 
 
 def suite_entry(suite: str, args: Sequence[str]) -> int:
@@ -455,14 +510,16 @@ def suite_entry(suite: str, args: Sequence[str]) -> int:
         return 2
 
 
-def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None) -> int:
+def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None, second_queue=None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     task = Path(args.command[0]).name
     if task == "swift" and args.command[1:2] in (["build"], ["test"]):
         task += "-" + args.command[1]
     elif task.startswith("python") and "scripts/run_python_tests.py" in args.command:
         task = "python-suite"
-    with machine_slot(task, args) as result:
+    with machine_slot(task, args, second_queue) as result:
+        if second_queue is not None:
+            second_queue.give_up()
         if expected and candidate() != expected:
             raise ValueError("HEAD changed while queued. Replan verification on the current commit.")
         rc = run_child(wrap_with_nice(args.command, args.nice))
@@ -473,7 +530,7 @@ def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None
 
 
 @contextmanager
-def machine_slot(task: str, args: Optional[argparse.Namespace] = None):
+def machine_slot(task: str, args: Optional[argparse.Namespace] = None, second_queue=None):
     """Share the process lock with in-process tasks, including their children."""
     result = {"exit": "interrupted"}
     if args is None:
@@ -506,8 +563,8 @@ def machine_slot(task: str, args: Optional[argparse.Namespace] = None):
             lock_wait = game_wait = 0.0
             label = "skipped (SPINLAB_SKIP_MACHINE_GUARD=1)"
         else:
-            lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta)
-            gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector)
+            lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta, second_queue)
+            gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector, second_queue)
             meta["phase"] = "running"
             meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             write_lock_metadata(lock_fd, meta)

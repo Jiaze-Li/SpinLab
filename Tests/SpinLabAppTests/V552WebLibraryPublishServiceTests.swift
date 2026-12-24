@@ -24,7 +24,8 @@ struct V552WebLibraryPublishServiceTests {
         let exitCode = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in
             lines.append(kind: kind, line: line)
         }
@@ -51,12 +52,37 @@ struct V552WebLibraryPublishServiceTests {
         _ = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/chosen/library"),
-            webRepoURL: URL(fileURLWithPath: "/chosen/web-repo")
+            webRepoURL: URL(fileURLWithPath: "/chosen/web-repo"),
+            approvedRemovals: nil
         ) { kind, line in lines.append(kind: kind, line: line) }
         let snapshot = lines.snapshot().map(\.1)
         #expect(snapshot.contains("root=/chosen/library"))
         #expect(snapshot.contains("web=/chosen/web-repo"))
         #expect(snapshot.contains(where: { $0.contains("--library-root /chosen/library") && $0.contains("--web-repo /chosen/web-repo") }))
+    }
+
+    @Test("a Python script that imports its neighbour leaves no file in the app bundle")
+    func scriptsLeaveNoFileInTheBundle() async throws {
+        let bundle = try makeTemporaryRepoRoot(
+            scriptBody: """
+            #!/usr/bin/env bash
+            python3 "$(dirname "$0")/main.py"
+            """
+        )
+        let scripts = bundle.appending(path: "scripts")
+        try "import neighbour\n".write(to: scripts.appending(path: "main.py"), atomically: true, encoding: .utf8)
+        try "print('imported')\n".write(to: scripts.appending(path: "neighbour.py"), atomically: true, encoding: .utf8)
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: bundle).path ])
+        let before = try FileManager.default.subpathsOfDirectory(atPath: bundle.path).sorted()
+        let lines = PublishOutputCollector()
+        _ = try await service.publishWebLibrary(
+            publishRootURL: bundle,
+            libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
+        ) { kind, line in lines.append(kind: kind, line: line) }
+        #expect(lines.snapshot().map(\.1) == ["imported"])
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: bundle.path).sorted() == before)
     }
 
     @Test("an isolated launch publishes with its own Rules Book, never with the script's default (the real one)", arguments: [true, false])
@@ -81,7 +107,8 @@ struct V552WebLibraryPublishServiceTests {
         _ = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in lines.append(kind: kind, line: line) }
         let used = try #require(lines.snapshot().map(\.1).first { $0.hasPrefix("rules=") }?.dropFirst("rules=".count))
         #expect(IsolatedLaunch.canonical(URL(fileURLWithPath: String(used))).path.hasPrefix(config.path + "/"))
@@ -108,7 +135,8 @@ struct V552WebLibraryPublishServiceTests {
             _ = try await service.publishWebLibrary(
                 publishRootURL: repoRoot,
                 libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-                webRepoURL: URL(fileURLWithPath: "/tmp/web")
+                webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
             ) { _, _ in }
             Issue.record("Expected publishWebLibrary to throw when system tools are missing")
         } catch let error as AppError {
@@ -132,7 +160,8 @@ struct V552WebLibraryPublishServiceTests {
                     _ = try await service.publishWebLibrary(
                         publishRootURL: repoRoot,
                         libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-                        webRepoURL: URL(fileURLWithPath: "/tmp/web")
+                        webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
                     ) { _, _ in }
                     return "returned"
                 } catch {
@@ -168,7 +197,8 @@ struct V552WebLibraryPublishServiceTests {
         let exitCode = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in
             lines.append(kind: kind, line: line)
         }

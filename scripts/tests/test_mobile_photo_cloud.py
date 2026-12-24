@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from web_library_repo import web_library_repo
+
 ROOT = Path(__file__).resolve().parents[2]
-WEB_REPO = ROOT.parent / "SpinLab-Web-Library"
+WEB_REPO = web_library_repo(ROOT)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="NOT RUN: node not installed")

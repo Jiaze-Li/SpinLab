@@ -61,7 +61,7 @@ struct ResearchTopicSyncTests {
             // Start a local HTTP server on an ephemeral port.
             let portFile = root.appending(path: "port.txt")
             let pyScript = """
-            import functools, http.server, sys
+            import functools, http.server, socketserver, sys
             class QuietHandler(http.server.SimpleHTTPRequestHandler):
                 def __init__(self, *args, **kwargs):
                     super().__init__(*args, directory=sys.argv[1], **kwargs)
@@ -71,6 +71,10 @@ struct ResearchTopicSyncTests {
                 # Chrome opens 6+ concurrent connections for CSS/JS/data; Python's default backlog (5) can reset them.
                 request_queue_size = 64
                 daemon_threads = True
+                def server_bind(self):
+                    # HTTPServer also looks up the host's name here, which takes longer than the wait below on a GitHub Mac.
+                    socketserver.TCPServer.server_bind(self)
+                    self.server_name, self.server_port = self.server_address
                 def handle_error(self, request, client_address):
                     _, exc, _ = sys.exc_info()
                     if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
@@ -89,7 +93,7 @@ struct ResearchTopicSyncTests {
             self.server = server
 
             var foundPort: Int?
-            for _ in 0..<250 {
+            for _ in 0..<1000 {
                 if let text = try? String(contentsOf: portFile, encoding: .utf8),
                    let p = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     foundPort = p
@@ -1673,7 +1677,7 @@ private final class CountingWebLibraryPublisher: WebLibraryPublishingCapability,
     func publishWebLibrary(
         publishRootURL: URL,
         libraryRootURL: URL,
-        webRepoURL: URL,
+        webRepoURL: URL, approvedRemovals: String?,
         onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
     ) async throws -> Int32 {
         await counter.increment()

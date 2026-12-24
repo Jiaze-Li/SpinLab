@@ -47,7 +47,7 @@ struct BackgroundPhoneIntakeTests {
         var calls: Int { lock.lock(); defer { lock.unlock() }; return count }
 
         func publishWebLibrary(
-            publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL,
+            publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL, approvedRemovals: String?,
             onOutput: @escaping @Sendable (WebLibraryPublishOutputKind, String) -> Void
         ) async throws -> Int32 {
             lock.lock(); count += 1; lock.unlock()
@@ -118,6 +118,7 @@ struct BackgroundPhoneIntakeTests {
         env.publisher = publisher
         env.publishRootURL = fixture.webRepoURL
         env.statusStore = BackgroundPhoneIntake.StatusStore(url: fixture.statusURL)
+        env.publishStateStore = WebPublishStateStore(url: fixture.statusURL.deletingLastPathComponent().appending(path: "web_publish_state.json"))
         env.now = { now }
         return env
     }

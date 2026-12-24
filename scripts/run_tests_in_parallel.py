@@ -7,9 +7,14 @@ well under one CPU core busy for most of the run. Several processes, each with i
 thread and its own Rules gate, run the same tests on more cores.
 
 What stays the same: every test runs exactly once. The top-level test types listed by
-`swift test list` are split into chunks; a pool of worker slots runs one chunk per `swift test`
+`swift test list` are split into chunks; a pool of worker slots runs one chunk per test
 process, each under scripts/swift_test_watchdog.py. At the end the script checks that the chunks
 together ran exactly as many tests as `swift test list` lists, and fails otherwise.
+
+No SwiftPM around the chunks: `swift test --skip-build` holds SwiftPM's lock on .build until its tests
+end, so several of them run one after the other, and a waiting one looks like a hang. The chunks
+therefore start the programs `swift test` itself starts (test_programs). If this Xcode lacks one of
+them, one `swift test` at a time runs instead.
 
 Order: the slowest chunk starts first (estimated from this Mac's earlier runs), so no long chunk is
 left alone at the end.
@@ -24,6 +29,11 @@ After a failed run (state in .build/spinlab-full-run.json, so per worktree):
 - Changed code: every chunk runs, the ones that failed first. If one of those fails again, no
   further chunk starts, because the fix did not work.
 SPINLAB_TEST_ALL_CHUNKS=1 ignores the earlier run.
+
+Skipped tests are never silent. The end of the run names each one and why (NOT_RUN), unless the reason is
+a SPINLAB_ setting that turns the test on. On a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1,
+Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked `.onJacksMac` may be skipped; any other
+fails the run.
 
 Usage (after `swift build --build-tests`):
     run_tests_in_parallel.py [--workers N] [--skip TYPE ...] [--code FINGERPRINT]
@@ -49,6 +59,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 WATCHDOG = REPO / "scripts" / "swift_test_watchdog.py"
 MODULE = "SpinLabAppTests"
+# The built test bundle: one per package in SwiftPM's older build system, one per test target in the newer one.
+BUNDLES = ("SpinLabPackageTests", MODULE)
 CHUNKS_PER_WORKER = 3
 DIAGNOSTIC = os.environ.get("SPINLAB_TEST_DIAGNOSTIC") == "1"
 LOG_DIR = REPO / ".build" / ("spinlab-diagnostic-logs" if DIAGNOSTIC else "spinlab-test-logs")
@@ -65,6 +77,7 @@ GATED_RE = re.compile(
 )
 SWIFT_TESTING_RE = re.compile(r"Test run with (\d+) tests? in \d+ suites? (?:passed|failed)")
 XCTEST_RE = re.compile(r"Executed (\d+) tests?, with \d+ failures?")
+LISTED_RE = re.compile(rf"(?:^|\.\.\.){MODULE}\.(\S.*)$")  # SwiftPM's lock message ends in "..." without a newline
 FAIL_RE = re.compile(r"✘|error:|' failed \(")
 
 
@@ -75,19 +88,68 @@ def default_workers() -> int:
     return max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
-def listed_tests(skip: set[str]) -> collections.Counter:
-    """Tests per top-level type, from `swift test list` (one line per test)."""
+def listed_tests(skip: set[str]) -> tuple[collections.Counter, set[str]]:
+    """Tests per top-level type, from `swift test list` (one line per test), and which of these types
+    are XCTest classes: only Swift Testing names end in a parameter list."""
     out = subprocess.run(
         ["swift", "test", "list", "--skip-build"], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout
     per_type: collections.Counter = collections.Counter()
+    xctest: set[str] = set()
     for line in out.splitlines():
-        line = line.strip()
-        if line.startswith(MODULE + "."):
-            name = line[len(MODULE) + 1:].split("/", 1)[0].split(".", 1)[0]
+        match = LISTED_RE.search(line.strip())
+        if match:
+            name = match.group(1).split("/", 1)[0].split(".", 1)[0]
             if name not in skip:
                 per_type[name] += 1
-    return per_type
+                if not line.rstrip().endswith(")"):
+                    xctest.add(name)
+    return per_type, xctest
+
+
+def test_programs() -> dict | None:
+    """What `swift test` runs on macOS: the `xctest` tool for XCTest classes and SwiftPM's testing helper for
+    Swift Testing suites, both on the built test bundle and with Xcode's test libraries on the search path.
+    None when a part is missing."""
+    def xcrun(*args: str) -> str:
+        return subprocess.run(["xcrun", *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        xctest = Path(xcrun("--find", "xctest"))
+        helper = Path(xcrun("--find", "swift")).parent.parent / "libexec" / "swift" / "pm" / "swiftpm-testing-helper"
+        developer = Path(xcrun("--sdk", "macosx", "--show-sdk-platform-path")) / "Developer"
+        products = (REPO / ".build" / "debug").resolve(strict=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"[tests] {error}", flush=True)
+        return None
+    name = next((n for n in BUNDLES if (products / f"{n}.xctest").is_dir()), BUNDLES[0])
+    bundle = products / f"{name}.xctest"
+    binary = bundle / "Contents" / "MacOS" / name
+    missing = [str(p) for p in (xctest, helper, binary) if not os.access(p, os.X_OK)]
+    if missing:
+        print(f"[tests] not found: {', '.join(missing)}", flush=True)
+        return None
+
+    def search(name: str, *paths: Path) -> str:
+        return f"{name}=" + ":".join([*filter(None, [os.environ.get(name)]), *map(str, paths)])
+
+    # Set by `env` and not here: macOS removes DYLD_* variables when a system program such as python3 starts.
+    env = ["/usr/bin/env", "NO_COLOR=1", search("DYLD_LIBRARY_PATH", developer / "usr" / "lib"),
+           search("DYLD_FRAMEWORK_PATH", *(developer / "Library" / d for d in ("Frameworks", "PrivateFrameworks")))]
+    return {
+        "xctest": lambda names: [*env, "SWIFT_TESTING_ENABLED=0", str(xctest), "-XCTest", names, str(bundle)],
+        "swift-testing": lambda regex: [*env, str(helper), "--test-bundle-path", str(binary), "--filter", regex,
+                                        str(binary), "--testing-library", "swift-testing"],
+    }
+
+
+def chunk_commands(types: list[str], xctest: set[str], programs: dict | None) -> list[list[str]]:
+    suites = [t for t in types if t not in xctest] if programs else types
+    regex = "^" + re.escape(MODULE) + r"\.(" + "|".join(re.escape(t) for t in suites) + r")(/|\.|$)"
+    if not programs:
+        return [["swift", "test", "--skip-build", "--filter", regex]]
+    classes = ",".join(f"{MODULE}.{t}" for t in types if t in xctest)
+    return ([programs["xctest"](classes)] if classes else []) + ([programs["swift-testing"](regex)] if suites else [])
 
 
 def rules_gated_types() -> set[str]:
@@ -114,6 +176,29 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
         chunks[i].append(t)
         load[i] += per_type[t]
     return [c for c in chunks if c]
+
+
+SKIP_RE = re.compile(r'Test (?:"(.+)"|(\w+\(.*?\))) skipped(?:: "(.*)")?')
+NOT_RUN = "did not run: "
+
+
+def skipped_tests(log: str) -> list[list[str]]:
+    """[test, reason] for each test that a chunk skipped."""
+    return [[m.group(1) or m.group(2), m.group(3) or "no reason given"] for m in SKIP_RE.finditer(log)]
+
+
+def report_skipped(skipped: list[list[str]], on_github: bool) -> int:
+    """Name the tests that did not run. Non-zero when a GitHub Mac skipped one that is not marked for Jack's Mac."""
+    named = [s for s in skipped if "SPINLAB_" not in s[1]]
+    if len(named) < len(skipped):
+        print(f"[tests] {len(skipped) - len(named)} opt-in tests skipped: their SPINLAB_ setting is not set", flush=True)
+    for name, why in named:
+        print(f"[tests] {NOT_RUN}{name} ({why})", flush=True)
+    unmarked = [name for name, why in named if not why.startswith("needs Jack's Mac: ")]
+    if on_github and unmarked:
+        print(f"[tests] ERROR: skipped on a GitHub Mac without `.onJacksMac`: {'; '.join(unmarked)}", flush=True)
+        return 1
+    return 0
 
 
 def load_json(path: Path) -> dict:
@@ -163,21 +248,20 @@ def slowest_first(chunks: list[list[str]], times: dict) -> list[list[str]]:
     return sorted(chunks, key=lambda c: -sum(times.get(t, average) for t in c))
 
 
-def run_chunk(k: int, types: list[str], logdir: Path) -> tuple[int, int, int, float, Path]:
+def run_chunk(k: int, commands: list[list[str]], logdir: Path) -> tuple[int, int, int, float, Path]:
     """Run one chunk under the watchdog with its usual limits (SPINLAB_WATCHDOG_MAX_SEC, default
     900 s; SPINLAB_WATCHDOG_IDLE_SEC, default 240 s; both reach the chunk through the inherited
-    environment). Before chunking, the whole suite ran as one process under the same limits;
-    a chunk holds about 1/(workers*3) of it (the full parallel run took 185-188 s on a GitHub Mac).
+    environment). A chunk holds about 1/(workers*3) of the suite.
     A chunk the watchdog kills returns its non-zero code (124 idle, 125 max time), which main()
     makes the run's status, so a kill always fails the run and is never hidden."""
-    regex = "^" + re.escape(MODULE) + r"\.(" + "|".join(re.escape(t) for t in types) + r")(/|\.|$)"
     log = logdir / f"chunk{k:02d}.log"
     start = time.monotonic()
+    status = 0
     with open(log, "w") as fh:
-        status = subprocess.run(
-            [sys.executable, "-u", str(WATCHDOG), "--", "swift", "test", "--skip-build", "--filter", regex],
-            cwd=REPO, stdout=fh, stderr=subprocess.STDOUT,
-        ).returncode
+        for command in commands:
+            code = subprocess.run([sys.executable, "-u", str(WATCHDOG), "--", *command],
+                                  cwd=REPO, stdout=fh, stderr=subprocess.STDOUT).returncode
+            status = status or code
     secs = time.monotonic() - start
     text = log.read_text(errors="replace")
     swift_testing = sum(int(m.group(1)) for m in SWIFT_TESTING_RE.finditer(text))
@@ -196,8 +280,13 @@ def main() -> int:
         print(code_fingerprint() or "")
         return 0
     workers = max(1, a.workers)
+    count = workers * CHUNKS_PER_WORKER
 
-    per_type = listed_tests(set(a.skip))
+    per_type, xctest = listed_tests(set(a.skip))
+    programs = test_programs()
+    if not programs:
+        print("[tests] running one `swift test` at a time instead, which takes longer", flush=True)
+        workers = 1
     expected = sum(per_type.values())
     # Only code that did not change since before the build is what the test binary holds.
     fingerprint = a.code if a.code and a.code == code_fingerprint() else None
@@ -221,7 +310,6 @@ def main() -> int:
         print(f"[tests] same code as the failed run at {time.strftime('%H:%M', time.localtime(earlier['saved_at']))}: "
               f"running only the {len(chunks)} chunks that have not passed", flush=True)
     else:
-        count = workers * CHUNKS_PER_WORKER
         # Failures all over the place say nothing about one fix: then run everything as usual.
         if len(failed_before) <= count // 2:
             suspects = [c for c in ([t for t in chunk if t in per_type] for chunk in failed_before) if c]
@@ -237,7 +325,7 @@ def main() -> int:
     results: dict[int, tuple[int, int, int, float, Path]] = {}
     stopped = False
     with cf.ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(run_chunk, k, c, logdir): k for k, c in enumerate(chunks)}
+        futures = {pool.submit(run_chunk, k, chunk_commands(c, xctest, programs), logdir): k for k, c in enumerate(chunks)}
         for fut in cf.as_completed(futures):
             if fut.cancelled():
                 continue
@@ -256,7 +344,8 @@ def main() -> int:
     for k in sorted(results):
         code, st, xc, secs, log = results[k]
         if code == 0:
-            passed = passed + [{"types": chunks[k], "ran": st + xc}]
+            passed = passed + [{"types": chunks[k], "ran": st + xc,
+                                "skipped": skipped_tests(log.read_text(errors="replace"))}]
             tests = sum(per_type[t] for t in chunks[k])
             times.update({t: secs * per_type[t] / tests for t in chunks[k]})
         else:
@@ -276,6 +365,10 @@ def main() -> int:
     if ran != expected:
         print(f"[tests] ERROR: ran {ran} tests but `swift test list` lists {expected}; this run counts as failed.", flush=True)
         status = status or 1
+
+    if status == 0:
+        status = report_skipped([s for c in passed for s in c.get("skipped", [])],
+                                os.environ.get("SPINLAB_ON_GITHUB_MAC") == "1")
 
     if failed and not DIAGNOSTIC:
         # A suspect that never started has not been cleared, so it stays first in the next run.

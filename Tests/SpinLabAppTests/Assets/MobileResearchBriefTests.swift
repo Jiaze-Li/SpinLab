@@ -75,7 +75,7 @@ struct MobileResearchBriefTests {
         private var recorded: [(library: String, web: String)] = []
         var calls: [(library: String, web: String)] { lock.withLock { recorded } }
 
-        func publishWebLibrary(publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL,
+        func publishWebLibrary(publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL, approvedRemovals: String?,
                                onOutput: @escaping @Sendable (WebLibraryPublishOutputKind, String) -> Void) async throws -> Int32 {
             lock.withLock { recorded.append((libraryRootURL.path, webRepoURL.path)) }
             return 0

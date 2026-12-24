@@ -323,7 +323,7 @@ struct ThreeOmegaBatchOverviewTests {
     /// synthetic Round 2 multi-sample 123w folder for isolated native GUI acceptance.
     @Test(
         "Export synthetic multi-round 3ω GUI fixture (opt-in via SPINLAB_3W_BATCH_GUI_EXPORT_DIR)",
-        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"] != nil)
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"] != nil, "SPINLAB_3W_BATCH_GUI_EXPORT_DIR not set")
     )
     func exportSyntheticBatchGUIFixture() throws {
         let outDir = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"]), isDirectory: true)

@@ -3,33 +3,23 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-/// End-to-end AFM workspace smoke test against the representative real `.ibw` file, exercised
-/// through `AFMWorkspaceStore` (Analyze -> channel default -> Plane Level/Line Flatten/Zero
-/// toggles, all without re-reading the source file). Real-file cases are reported as skipped when
-/// the file isn't present on this machine — see `AFMRealFileSmokeTests` for the lower-level adapter-only smoke
-/// test and the "never commit the real file" rationale.
-@Suite("AFM workspace end-to-end (real file, local machine only)")
-struct AFMEndToEndRealFileTests {
+/// The AFM workspace from the file to the saved Plot, through `AFMWorkspaceStore`: Analyze, default channel,
+/// Plane Level / Line Flatten / Zero toggles without reading the file again, restore and Save to Library.
+/// The input is a synthetic `.ibw` file, so it runs on every Mac. `AFMRealDataAcceptanceTests` reads real files.
+@Suite("AFM workspace end-to-end")
+struct AFMWorkspaceEndToEndTests {
 
-    private static let candidatePaths: [String] = [
-        AFMLocalSample.lno22.url.path,
-        "/Users/jack/Library/Group Containers/UBF8T346G9.OneDriveStandaloneSuite/OneDrive - National University of Singapore.noindex/OneDrive - National University of Singapore/Desktop/Y1 MRAM/experiment results/sample data/LiJiaze AFM/LSMO/LSMO13_CONTACT_0000.ibw",
-    ]
-
-    private static func locateRepresentativeFile() -> URL? {
-        for path in candidatePaths where FileManager.default.fileExists(atPath: path) {
-            let url = URL(fileURLWithPath: path)
-            if let handle = try? FileHandle(forReadingFrom: url),
-               let firstByte = try? handle.read(upToCount: 1)?.first,
-               firstByte != 0 {
-                return url
-            }
-        }
-        return nil
+    /// Writes one scan into a folder of its own, which the caller deletes.
+    private func writeScan() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("afm-e2e-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("Scan.ibw")
+        try IBWFixtureBuilder.asylumScan(low: -2, high: 6).write(to: url)
+        return url
     }
 
-    /// Generous turn budgets: these tests read a real multi-megabyte `.ibw` while the full suite runs
-    /// in parallel; counting main-actor turns via `MainActorPolling` avoids expiring on queue delay.
+    /// Generous turn budgets, because the full suite runs in parallel; counting main-actor turns via
+    /// `MainActorPolling` avoids expiring on queue delay.
     @MainActor
     private func waitUntil(polls: Int = 4_500, predicate: () -> Bool) async {
         if await MainActorPolling.wait(polls: polls, interval: .milliseconds(20), until: predicate) {
@@ -40,17 +30,16 @@ struct AFMEndToEndRealFileTests {
 
     @MainActor
     @Test(
-        "Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file",
-        .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+        "Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file"
     )
     func endToEndWorkspaceSmoke() async throws {
-        let url = try #require(Self.locateRepresentativeFile())
+        let url = try writeScan()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = AFMWorkspaceStore(workflowID: "afm")
         let hit = WorkflowMeasurementSearchHit(
             sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
-            batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
+            batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
         let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
@@ -85,12 +74,11 @@ struct AFMEndToEndRealFileTests {
 
     @MainActor
     @Test(
-        "AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting",
-        .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+        "AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting"
     )
     func packRoundTrip() async throws {
-        let url = try #require(Self.locateRepresentativeFile())
+        let url = try writeScan()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = AFMWorkspaceStore(workflowID: "afm")
         let vault = AnalysisVault()
         store.vault = vault
@@ -99,7 +87,7 @@ struct AFMEndToEndRealFileTests {
         let hit = WorkflowMeasurementSearchHit(
             sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
-            batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
+            batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
         let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
@@ -109,8 +97,6 @@ struct AFMEndToEndRealFileTests {
         store.updateSurfaceLevel(.plane)
         store.updateLineFlattenOrder(.order1)
         store.updateScaleBar(AFMScaleBarSetting(mode: .manual, manualLengthMicrometers: 2))
-        try await Task.sleep(nanoseconds: 2_500_000_000)   // let the async rerender settle
-
         let config = store.buildPackConfig()
         let result = store.buildPackResult()
         #expect(result.canonicalDataset != nil, "pack result must carry the ingestion result so restore never re-parses the source file")
@@ -129,7 +115,8 @@ struct AFMEndToEndRealFileTests {
             restoreSearchState: { _, _ in },
             seedSelection: { _, _ in }
         )
-        await waitUntil { !restoredStore.isAnalyzing && restoredStore.renderedImageData != nil }
+        // Both stores draw their latest settings asynchronously.
+        await waitUntil { !restoredStore.isAnalyzing && restoredStore.renderedImageData != nil && restoredStore.renderedImageData == store.renderedImageData }
 
         #expect(restoredStore.processingConfiguration.lineFlattenOrder == .order1)
         #expect(restoredStore.processingConfiguration.surfaceLevel == .plane)
@@ -142,12 +129,11 @@ struct AFMEndToEndRealFileTests {
 
     @MainActor
     @Test(
-        "AFM Save to Library succeeds after analysis and writes a real chart artifact",
-        .enabled(if: Self.locateRepresentativeFile() != nil,
-                 "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
+        "AFM Save to Library succeeds after analysis and writes a real chart artifact"
     )
     func saveToLibrarySucceeds() async throws {
-        let url = try #require(Self.locateRepresentativeFile())
+        let url = try writeScan()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let libDir = FileManager.default.temporaryDirectory.appendingPathComponent("afm-save-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: libDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: libDir) }
@@ -158,7 +144,7 @@ struct AFMEndToEndRealFileTests {
         let hit = WorkflowMeasurementSearchHit(
             sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
-            batchID: "LSMO13", sampleKey: "LSMO13|b|LSMO|001", sampleSubstrate: "LSMO",
+            batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
         let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
