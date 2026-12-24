@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:34:44.304Z",
+  "updatedAt": "2026-12-24T14:47:51.867Z",
   "task": {
     "id": "cloud-test-mac/afm-run-trace",
     "branch": "cloud-test-mac/afm-run-trace",
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-24T14:34:28Z",
         "text": "Run the touched tests"
+      },
+      {
+        "at": "2026-12-24T14:47:34Z",
+        "text": "Run the touched tests"
+      },
+      {
+        "at": "2026-12-24T14:47:34Z",
+        "text": "Give a figure without a run trace one when it is reprocessed"
       }
     ],
     "commits": [
@@ -47,6 +55,18 @@
         "sha": "337ea4e8730a287b6ab5af351afadd2aaa4acd94",
         "branch": "cloud-test-mac/afm-run-trace",
         "timestamp": "2026-12-24T14:34:28Z",
+        "message": "Run the touched tests"
+      },
+      {
+        "sha": "e0e521b08b5c8054862f6a910d85a936359c9f52",
+        "branch": "cloud-test-mac/afm-run-trace",
+        "timestamp": "2026-12-24T14:47:34Z",
+        "message": "Give a figure without a run trace one when it is reprocessed"
+      },
+      {
+        "sha": "d4e9091f84380d4163dec16f128a9f5cd49a9739",
+        "branch": "cloud-test-mac/afm-run-trace",
+        "timestamp": "2026-12-24T14:47:34Z",
         "message": "Run the touched tests"
       }
     ],
