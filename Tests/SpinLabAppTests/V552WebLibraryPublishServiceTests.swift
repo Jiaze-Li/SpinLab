@@ -179,6 +179,21 @@ struct V552WebLibraryPublishServiceTests {
         #expect(capturedLines.contains(where: { $0.0 == .stderr && $0.1 == "failure-line" }))
     }
 
+    @Test("a second whole-site publish on this Mac cannot start while the lock is held, and can once it is released")
+    func onlyOnePublishHoldsTheLock() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spinlab-publish-lock-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let first = try await WebLibraryPublishRun.PublishLock.acquire(in: directory, timeout: .zero)
+        await #expect(throws: AppError.self) {
+            _ = try await WebLibraryPublishRun.PublishLock.acquire(in: directory, timeout: .zero)
+        }
+        first.release()
+        let next = try await WebLibraryPublishRun.PublishLock.acquire(in: directory, timeout: .zero)
+        next.release()
+    }
+
     private func makeFakeToolsDirectory(in root: URL) throws -> URL {
         let binDir = root.appendingPathComponent("fake-bin", isDirectory: true)
         try FileManager.default.createDirectory(at: binDir, withIntermediateDirectories: true)

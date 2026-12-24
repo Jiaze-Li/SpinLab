@@ -1,15 +1,6 @@
 import Foundation
 import SpinLabCore
 
-/// Structured reason why a saved research update stays local instead of syncing (#710, #716).
-/// Callers branch on this value rather than matching words inside human-facing messages.
-enum ResearchSyncHoldReason: String, Codable, Equatable, Sendable {
-    case localOnly
-    case heldBack
-    case unauthorized
-    case decisionUnrecorded
-}
-
 /// Shared answer formatting and recording helper for post-save research sync decisions (#716).
 enum ResearchSyncDecision {
     static func unrecordedNote(detail: String? = nil) -> String {

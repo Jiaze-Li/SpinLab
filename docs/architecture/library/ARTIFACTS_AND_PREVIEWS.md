@@ -56,4 +56,4 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift` — classifies chart assets as active, orphan, or missing; archives orphan files into deleted-charts/
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+ChartAudit.swift` — triggers chart asset audit and orphan archive operations; refreshes audit state
 - `Sources/SpinLabApp/Library/UI/ChartAssetAuditView.swift` — chart audit sheet: shows counts, selectable orphan list, archive actions
-- `Sources/SpinLabApp/Publish/WebLibraryPublishService.swift` — runs the bundled web-library publish script for `PublishFeatureStore` and streams its output (owner: Publish, see `docs/WEB_LIBRARY.md`)
+- `Sources/SpinLabApp/Publish/Logic/WebLibraryPublishService.swift` — runs the bundled web-library publish script for `PublishFeatureStore` and streams its output (owner: [Publish](../publish/INDEX.md))
