@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:24:25.867Z",
+  "updatedAt": "2026-12-24T06:19:56.721Z",
   "task": {
     "id": "claude/figure-seal-key-race-afce2a",
     "branch": "claude/figure-seal-key-race-afce2a",
     "title": "claude/figure-seal-key-race-afce2a",
     "task": "Development branch: claude/figure-seal-key-race-afce2a",
     "started": "2026-12-24T13:23:43+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Create the research figure seal key once, however many threads or processes ask first (#846)",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 857,
-      "state": "open",
+      "state": "closed",
       "title": "Create the research figure seal key once, however many threads or processes ask first",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/857",
-      "merged": false,
-      "updatedAt": "2026-12-24T05:24:06Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T06:19:43Z",
+      "closedAt": "2026-12-24T06:19:43Z",
+      "updatedAt": "2026-12-24T06:19:43Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T06:19:43Z",
+    "outcome": "Merged"
   }
 }
