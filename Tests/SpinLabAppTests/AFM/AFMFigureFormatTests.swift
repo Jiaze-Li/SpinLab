@@ -242,7 +242,7 @@ struct AFMZColorbarTickTests {
     }
 
     @Test("real IBW: top label is one line `upper limit + nm` (no-break), other ticks numbers only, bottom keeps the lower limit",
-          arguments: AFMRealDataAcceptanceTests.files)
+          .onJacksMac("real IBW files"), arguments: AFMRealDataAcceptanceTests.files)
     func topLabelCarriesUnit(relative: String) throws {
         let (out, unit) = try Self.renderReal(relative)
         let layout = out.layout
@@ -260,7 +260,7 @@ struct AFMZColorbarTickTests {
     }
 
     @Test("real IBW: tick marks sit at their Z heights in the PNG, labels are black Arial ink right of the bar, unit once; PDF embeds only Arial",
-          arguments: AFMRealDataAcceptanceTests.files)
+          .onJacksMac("real IBW files"), arguments: AFMRealDataAcceptanceTests.files)
     func realIBWColorbarPixelsAndFonts(relative: String) throws {
         let (out, unit) = try Self.renderReal(relative)
         let layout = out.layout

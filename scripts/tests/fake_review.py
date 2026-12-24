@@ -11,6 +11,9 @@ import json, os, pathlib, subprocess, sys
 note = pathlib.Path(os.environ["HOME"], "review")
 state = note.read_text().strip() if note.exists() else "READY"
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+if "issues?labels=" in sys.argv[-1]:  # merged pull requests that wait for Jack's Mac
+    print("[]")
+    sys.exit()
 if state == "offline":
     sys.exit("error connecting to api.github.com")
 if sys.argv[-1].endswith("/pulls"):

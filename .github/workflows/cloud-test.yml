@@ -1,25 +1,30 @@
 name: Cloud Test
 
-# A development aid for agents without a Mac: builds the app and its tests on Jack's Mac (the
-# self-hosted runner labelled `spinlab-mac`) or, as a fallback, a GitHub macOS runner, and runs the
-# tests you pick. It is not a check, and it does not replace the local full
-# run (`./scripts/run_full_tests.sh`): real-data AFM tests and tests that need Jack's fonts cannot
-# pass here. "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
+# Builds the app and its tests for agents without a Mac and runs the tests you pick, on a GitHub Mac
+# or, when asked, on Jack's Mac (the self-hosted runner labelled `spinlab-mac`). A few tests pass only on
+# his Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift): a GitHub Mac skips them by name.
+# "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
 #
-# Start it by pushing to a branch named `cloud-test/<task>` (runs on Jack's Mac) or
-# `cloud-test-github/<task>` (runs on GitHub's Mac); the file `.cloud-test-filter` in that commit
-# picks the tests (empty or missing: build only; `ALL`: every test; anything else: passed to
-# `swift test --filter`). Or dispatch it on any branch with the `filter` and `runner` inputs.
+# Two uses:
+# - While developing: push to a branch named `cloud-test/<task>` (GitHub's Mac) or
+#   `cloud-test-mac/<task>` (Jack's Mac); the file `.cloud-test-filter` in that commit picks the tests
+#   (empty or missing: build only; `ALL`: every test; anything else: passed to `swift test --filter`).
+#   Not a check. Or dispatch it on any branch with the `filter` and `runner` inputs.
+# - The full run before a merge: scripts/cloud_full_run.py dispatches it with `ALL` on the pull
+#   request's own branch and finds the run by the name "Full Swift run", so keep that name.
 #
 # Safety: the self-hosted runner is on a public repository. This workflow has no pull_request
 # trigger and runs only in Jiaze-Li/SpinLab, so a fork can never start it. A fork pull request could
 # still add its own workflow that targets the runner; the repository setting "Require approval for
 # all external contributors" (Settings > Actions > General) stops that from running unapproved.
+run-name: ${{ inputs.filter == 'ALL' && format('Full Swift run ({0})', inputs.runner) || '' }}
+
 on:
   push:
     branches:
       - 'cloud-test/**'
       - 'cloud-test-github/**'
+      - 'cloud-test-mac/**'
   workflow_dispatch:
     inputs:
       filter:
@@ -27,11 +32,11 @@ on:
         required: false
         default: ''
       runner:
-        description: 'mac: Jack''s Mac (spinlab-mac). github: a GitHub macOS runner.'
+        description: 'github: a GitHub macOS runner. mac: Jack''s Mac (spinlab-mac).'
         type: choice
-        options: [mac, github]
-        default: mac
-  # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on Jack's Mac.
+        options: [github, mac]
+        default: github
+  # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on a GitHub Mac.
   workflow_call:
 
 # A newer push to the same branch cancels the older run, whether it came from here or Cloud Compile.
@@ -43,12 +48,12 @@ jobs:
   build-and-test:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
-    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'macos-latest' || fromJSON('["self-hosted", "spinlab-mac"]') }}
+    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-mac/') || inputs.runner == 'mac') && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
       # download is needed; GitHub's runners start empty and use the Actions cache instead.
-      ON_GITHUB: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'true' || 'false' }}
+      ON_GITHUB: ${{ (startsWith(github.ref_name, 'cloud-test-mac/') || inputs.runner == 'mac') && 'false' || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -139,7 +144,7 @@ jobs:
         run: |
           guard=()
           if [[ "$ON_GITHUB" == "true" ]]; then
-            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3
+            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
           else
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
@@ -155,7 +160,7 @@ jobs:
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
           else
             "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
-            grep -E "Test run with|Executed [0-9]+ test" test.log | tail -3 || true
+            grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
           fi
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
           echo "tests took $((SECONDS - start))s"

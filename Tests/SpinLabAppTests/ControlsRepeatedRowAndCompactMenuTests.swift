@@ -36,7 +36,8 @@ struct ControlsRepeatedRowAndCompactMenuTests {
         NSHostingView(rootView: IntrinsicPicker(titles: titles, env: env)).fittingSize.width
     }
 
-    @Test("Heatmap menus: exactly the Picker's own width (never narrower), stable across selections, no overflow")
+    @Test("Heatmap menus: exactly the Picker's own width (never narrower), stable across selections, no overflow",
+          .onJacksMac("the menu widths of his macOS version"))
     func heatmapContentFitMenus() async {
         let interpTitles = HeatmapInterpolationMode.menuOptions.map(\.controlTitle)
         let presetTitles = HeatmapPercentilePreset.visiblePresets.map(\.menuTitle)
