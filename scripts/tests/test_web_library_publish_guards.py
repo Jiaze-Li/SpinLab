@@ -449,6 +449,20 @@ def test_a_held_publish_goes_out_by_itself_when_the_content_is_back(tmp_path: Pa
     assert "No web snapshot changes" in back.stdout
 
 
+def test_a_whole_publish_adds_no_file_to_the_app_bundle(tmp_path: Path) -> None:
+    env, _, bare = _publish_fixture(tmp_path)
+    bundle = tmp_path / "bundle"
+    for rel in ("scripts", "Resources/WebLibraryTemplate", "Sources/SpinLabApp/config"):
+        shutil.copytree(ROOT / rel, bundle / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    before = sorted(bundle.rglob("*"))
+    env = {k: v for k, v in env.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "PYTHONPATH")}
+    result = subprocess.run(["/bin/bash", str(bundle / "scripts" / "publish_web_library.sh")], capture_output=True, text=True,
+                            env={**env, "SPINLAB_CHROME": str(tmp_path / "no-such-chrome")})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
+    assert sorted(bundle.rglob("*")) == before
+
+
 def test_a_crash_of_the_change_check_is_never_a_go_ahead(tmp_path: Path) -> None:
     result = subprocess.run(
         [sys.executable, str(SCRIPTS / "check_web_library_changes.py"), "--repo-dir", str(tmp_path)], capture_output=True, text=True)

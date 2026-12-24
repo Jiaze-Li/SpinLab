@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature, and macOS would then
+# forget the permissions Jack gave SpinLab. This covers every Python step below, whatever it imports.
+export PYTHONDONTWRITEBYTECODE=1
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 publish_root="${SPINLAB_PUBLISH_ROOT:-$(cd "$script_dir/.." && pwd)}"
 
