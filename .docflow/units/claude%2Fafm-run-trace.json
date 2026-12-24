@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:49:11.551Z",
+  "updatedAt": "2026-12-24T15:25:04.473Z",
   "task": {
     "id": "claude/afm-run-trace",
     "branch": "claude/afm-run-trace",
     "title": "claude/afm-run-trace",
     "task": "Development branch: claude/afm-run-trace",
     "started": "2026-12-24T14:28:32Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Name the trace rows hook in SHELL_BLOCKS",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 892,
-      "state": "open",
+      "state": "closed",
       "title": "Show the channel, processing settings and instrument leveling in the AFM run trace",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/892",
-      "merged": false,
-      "updatedAt": "2026-12-24T14:48:57Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T15:24:34Z",
+      "closedAt": "2026-12-24T15:24:34Z",
+      "updatedAt": "2026-12-24T15:24:34Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T15:24:34Z",
+    "outcome": "Merged"
   }
 }
