@@ -178,24 +178,32 @@
     const axisKey = { temperature: "t", sample: "s" };
     const axisLabel = (axis, v) => (axis === "update" ? updTitle(v) : label[axisKey[axis]](v));
 
-    // Show the two reported values only for an exact, matched pair. Converting
-    // display units never changes the stored value or draws a scientific inference.
+    // Show the two reported values only for a matched pair: one R_AHE for each device, of a Dataset drawn in this figure, at
+    // its harmonic. What SpinLab computed carries the measured conditions of its own Dataset, a little different for every
+    // sweep of the figure, so they are not compared. What an agent entered must state this figure's conditions.
+    // Converting display units never changes the stored value or draws a scientific inference.
     function readout(f) {
       if (f.kind !== "loopOverlay" || !Array.isArray(f.devices) || f.devices.length !== 2
         || !f.devices.every((v) => typeof v === "string") || !f.sampleUID || !Number.isFinite(f.temperatureK)
         || !Number.isInteger(f.harmonic) || (f.datasets || []).some((ds) => R.datasetMark(ctx.status, ds))) return "";
       const data = ctx.updates.find((u) => u.id === f._u)?.data;
+      const drawn = new Set((f.datasets || []).map((d) => d.id));
       const rows = (data?.evidence || []).filter((e) => e.figures?.includes(f.id) && e.quantity === "R_AHE"
-        && e.sampleUID === f.sampleUID && e.temperatureK === f.temperatureK && e.harmonic === f.harmonic);
+        && e.sampleUID === f.sampleUID && e.harmonic === f.harmonic && (e.datasets || []).some((d) => drawn.has(d.id)));
+      const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.01 * Math.max(Math.abs(a), Math.abs(b));
+      const stated = (e) => e.computed || (Math.abs(e.temperatureK - f.temperatureK) < 0.2
+        && near(e.currentRmsA, f.conditions?.currentRmsA) && near(e.frequencyHz, f.conditions?.frequencyHz));
       const [a, b] = f.devices.map((device) => rows.find((e) => e.device === device));
       if (rows.length !== 2 || !a || !b || a === b || !a.method || a.method !== b.method
-        || ![a, b].every((e) => e.unit === "Ω" && Number.isFinite(e.value) && !R.evidenceMarks(ctx, e).length
-          && Number.isFinite(e.currentRmsA) && e.currentRmsA === f.conditions?.currentRmsA
-          && Number.isFinite(e.frequencyHz) && e.frequencyHz === f.conditions?.frequencyHz)) return "";
+        || ![a, b].every((e) => e.unit === "Ω" && Number.isFinite(e.value) && !R.evidenceMarks(ctx, e).length && stated(e))) return "";
       const scale = { "Ω": 1, "mΩ": 1e3, "µΩ": 1e6, "μΩ": 1e6 }[f.unit];
       if (!Number.isFinite(scale)) return "";
+      const name = (e) => e.device.replace(/deg$/, "°");
+      const [sa, sb] = [a, b].map(R.evidenceSource);
+      const source = sa === sb ? sa : `${name(a)}: ${sa} · ${name(b)}: ${sb}`;
       return `<div class="rs-values"><span>R<sub>AHE</sub> · ${esc(a.method)}</span>${[a, b].map((e) =>
-        `<span>${esc(e.device.replace(/deg$/, "°"))} <strong>${esc(Number((e.value * scale).toPrecision(4)))} ${esc(f.unit)}</strong></span>`).join("")}</div>`;
+        `<span>${esc(name(e))} <strong>${esc(Number((e.value * scale).toPrecision(4)))} ${esc(f.unit)}</strong></span>`).join("")}</div>
+        <div class="rs-evidence-line rs-number-source">${esc(source)}</div>`;
     }
 
     function panel(tag, title, figure, selection) {

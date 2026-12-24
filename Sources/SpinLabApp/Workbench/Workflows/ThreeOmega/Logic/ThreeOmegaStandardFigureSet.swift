@@ -75,6 +75,8 @@ enum ThreeOmegaStandardFigureSet {
         var extraction: Extraction?
         // Original transverse voltage on this sweep's retained rows. Never used for fitting.
         var reportVolts: [Double]? = nil
+        /// The 1ω loop is the Hall resistance the instrument calculated (`Reading.hallFromInstrument`).
+        var hallFromInstrument = false
     }
 
     /// What reading one Dataset at one harmonic came to.
@@ -89,23 +91,7 @@ enum ThreeOmegaStandardFigureSet {
         var sweep: Sweep? { if case let .sweep(s) = self { return s } else { return nil } }
     }
 
-    /// One selected Dataset: its place (Sample, device, temperature) as far as it is known, and what each harmonic gave.
-    struct DatasetRead: Sendable {
-        var datasetID: String
-        var sampleUID: String
-        /// Normalised device name; nil when the Dataset names none.
-        var device: String?
-        /// Known from the data, or from the confirmed conditions when the data could not be read.
-        var temperatureK: Double?
-        var outcomes: [Int: Outcome] = [:]
-        /// Set when the Dataset could not be read at all; every harmonic is then a read failure.
-        var failure: String?
-
-        func outcome(_ harmonic: Int) -> Outcome {
-            if let failure { return .readFailure(failure) }
-            return outcomes[harmonic] ?? .missingHarmonic("the Dataset has no \(SignalComponent.signalName(harmonic: harmonic)) signal")
-        }
-    }
+    typealias DatasetRead = ThreeOmegaDatasetRead
 
     /// A figure to draw: its record, what it shows and the field range its Sample's figures share.
     struct Spec: Sendable {
@@ -141,7 +127,7 @@ enum ThreeOmegaStandardFigureSet {
             Sweep(
                 datasetID: reading.input.datasetID, revision: revision, device: s.device, harmonic: harmonic, temperatureK: s.temperatureK,
                 currentRmsA: s.iRms, frequencyHz: s.frequencyHz, field: s.field, raw: raw, processed: processed, warnings: reading.warnings,
-                reportVolts: harmonic == 1 ? s.v1 : s.vN
+                reportVolts: harmonic == 1 ? s.v1 : s.vN, hallFromInstrument: harmonic == 1 && reading.hallFromInstrument
             )
         }
         var out: [Int: Sweep] = [:]

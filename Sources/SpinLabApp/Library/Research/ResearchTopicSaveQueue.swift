@@ -3,7 +3,9 @@ import SpinLabCore
 
 /// Request payload written by `--inbox-agent topics save` when another SpinLab process holds the Library writable.
 struct ResearchSaveRequest: Codable, Equatable, Sendable {
-    static let schemaVersion = "spinlab.research-save-request/v1"
+    /// v2: the app that saves computes the evidence numbers itself (#692). An open app from before that would store what the
+    /// agent typed, so it must not pick the request up: it skips every other version and the command gets no answer.
+    static let schemaVersion = "spinlab.research-save-request/v2"
     var schema = schemaVersion
     var requestID: String
     var libraryRoot: String
@@ -117,7 +119,7 @@ enum ResearchTopicSaveQueue {
                 return ResearchSaveResult(
                     state: "noAnswer",
                     topicID: draft.topic.id,
-                    problems: ["SpinLab has this Library open but did not pick up the request within \(Int(max(1, timeout.rounded())))s. Nothing was written."]
+                    problems: ["SpinLab has this Library open but did not pick up the request within \(Int(max(1, timeout.rounded())))s. Nothing was written. If SpinLab was updated while it was open, quit it, open it again and repeat the command."]
                 )
             } catch {
                 AppLogger.shared.info(.library, "Pending research save request was already claimed before withdrawal", metadata: [
@@ -164,6 +166,7 @@ enum ResearchTopicSaveQueue {
         requestsDirectory: URL,
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
+        filling: any ResearchEvidenceFilling,
         fileManager: FileManager = .default,
         shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
         onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
@@ -213,7 +216,7 @@ enum ResearchTopicSaveQueue {
             }
             defer { removeBestEffort(processingURL, context: "claimed request folder", fileManager: fileManager) }
 
-            var outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, fileManager: fileManager, shouldKeepLocal: shouldKeepLocal)
+            var outcome = executeClaimed(processingURL: processingURL, lease: lease, assets: assets, filling: filling, fileManager: fileManager, shouldKeepLocal: shouldKeepLocal)
             if ["saved", "alreadyStored"].contains(outcome.result.state), let draft = outcome.draft, let targetRoot = outcome.libraryRoot {
                 onSaved?(&outcome.result, draft, targetRoot)
             }
@@ -227,6 +230,7 @@ enum ResearchTopicSaveQueue {
         processingURL: URL,
         lease: LibraryWriteLease,
         assets: LibraryAssetService,
+        filling: any ResearchEvidenceFilling,
         fileManager: FileManager,
         shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)?
     ) -> (result: ResearchSaveResult, draft: ResearchDraft?, libraryRoot: URL?) {
@@ -248,7 +252,7 @@ enum ResearchTopicSaveQueue {
                 fileManager: fileManager
             )
             let keepLocal = shouldKeepLocal?(request.draft, targetRoot)
-            let result = try service.save(draft: request.draft, figuresFolder: figuresURL, keepLocal: keepLocal)
+            let result = try service.save(draft: request.draft, figuresFolder: figuresURL, keepLocal: keepLocal, filling: filling)
             return (result, request.draft, targetRoot)
         } catch {
             return (ResearchSaveResult(state: "refused", problems: [error.localizedDescription]), nil, nil)
@@ -281,6 +285,7 @@ enum ResearchTopicSaveQueue {
 
     /// Background polling loop for `--inbox-agent topics save` requests while the app holds a Library writable (#666).
     static func runLoop(
+        filling: any ResearchEvidenceFilling,
         requestsDirectory: URL = defaultRequestsDirectory(),
         lease: LibraryWriteLease = .shared,
         pollInterval: Duration = appPollInterval,
@@ -293,6 +298,7 @@ enum ResearchTopicSaveQueue {
                 requestsDirectory: requestsDirectory,
                 lease: lease,
                 assets: assets,
+                filling: filling,
                 shouldKeepLocal: shouldKeepLocal,
                 onSaved: onSaved
             ) {}

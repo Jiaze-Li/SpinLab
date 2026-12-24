@@ -284,23 +284,35 @@ try {
     const pairs = await run(`(() => {
       const conditions = { currentRmsA: .002, frequencyHz: 17 };
       const dims = { sampleUID: 'a', temperatureK: 50, harmonic: 3 };
-      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed' };
-      const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE',
-        figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
-      const update = { id: 'u', data: { figures: [f], evidence } };
-      const read = () => {
+      const datasets = [{ id: 'd0', revision: 1 }, { id: 'd45', revision: 1 }];
+      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed', datasets };
+      const read = (change) => {
+        const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE', datasets: [datasets[i]],
+          figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
+        change(evidence);
+        const update = { id: 'u', data: { figures: [f], evidence } };
         const div = document.createElement('div');
         Research.mountFigures(div, { topicId: 't', updates: [update] }, update);
-        return [...div.querySelectorAll('.rs-values strong')].map(e => e.textContent);
+        return [[...div.querySelectorAll('.rs-values strong')].map(e => e.textContent), div.querySelector('.rs-number-source')?.textContent ?? ''];
       };
-      const matched = read();
-      evidence[0].frequencyHz = 18;
-      const mismatched = read();
-      evidence[0].frequencyHz = 17;
-      evidence.push(evidence[0]);
-      return [matched, mismatched, read()];
+      const computed = { signal: '3ω X', algorithm: 1 };
+      return {
+        entered: read(() => {}),
+        rounded: read(e => { e[0].temperatureK = 50.1; e[1].currentRmsA = .00201; }),
+        otherFrequency: read(e => { e[0].frequencyHz = 18; }),
+        otherTemperature: read(e => { e[0].temperatureK = 51; }),
+        // Two sweeps SpinLab measured at slightly different conditions, neither of them the figure's own mean.
+        computed: read(e => { Object.assign(e[0], { computed, temperatureK: 50.0012, currentRmsA: .0020004 }); Object.assign(e[1], { computed, temperatureK: 50.0031, currentRmsA: .0019993 }); }),
+        mixed: read(e => { e[0].computed = computed; }),
+        otherDataset: read(e => { e[1].computed = computed; e[1].datasets = [{ id: 'elsewhere', revision: 1 }]; }),
+        twice: read(e => { e.push(e[0]); }),
+      };
     })()`);
-    assert.deepEqual(pairs, [['1000 μΩ', '2000 μΩ'], [], []], 'no paired readout for mismatched or duplicate evidence');
+    const both = ['1000 μΩ', '2000 μΩ'], agent = 'Entered by the agent, not verified', spinlab = 'Computed by SpinLab · algorithm 1 · signal 3ω X';
+    assert.deepEqual(pairs, {
+      entered: [both, agent], rounded: [both, agent], otherFrequency: [[], ''], otherTemperature: [[], ''],
+      computed: [both, spinlab], mixed: [both, `0°: ${spinlab} · 45°: ${agent}`], otherDataset: [[], ''], twice: [[], ''],
+    }, 'a paired readout says who the numbers are from, and there is none for mismatched or duplicate evidence');
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
     await quality('recent');
     await shot('1-recent');
@@ -389,6 +401,8 @@ try {
     const revised = await run(`({ c1: !!document.querySelector('#claim-c1 .rs-revised'), c2: document.querySelector('#claim-c2 .rs-revised')?.innerText ?? '',
       c3: document.querySelector('#claim-c3 .rs-revised a')?.getAttribute('href') ?? '' })`);
     assert.equal(await run(`!!document.querySelector('#chg-h')`), false, 'the first report has no previous-change filler');
+    const sources = await run(`[...document.querySelectorAll('.rs-evidence .rs-number-source')].map((x) => x.textContent)`);
+    assert.ok(sources.length && sources.every((x) => x === 'Entered by the agent, not verified'), 'numbers from before SpinLab filled them say so');
     assert.equal(revised.c1, false, 'a claim nothing revises is not marked');
     assert.match(revised.c2, /Revised later[\s\S]*revised by/);
     assert.match(revised.c3, /update=upd_a2_next_ten#claim-c3/, 'the mark links to the overturning claim');
@@ -412,6 +426,9 @@ try {
       text: document.querySelector('#claim-c3').innerText })`);
     assert.ok(evidence.revised >= 1 && evidence.flagged >= 1, 'revised Dataset marked');
     assert.match(evidence.text, /Rescaling assumes linear response/);
+    assert.match(evidence.text, /Entered by the agent, not verified/, 'a rescaled number says SpinLab did not compute it');
+    const shownSources = await run(`[...document.querySelectorAll('.rs-evidence .rs-number-source')].map((x) => x.textContent)`);
+    assert.ok(shownSources.some((x) => /^Computed by SpinLab · algorithm \d+ · signal 3ω X$/.test(x)), 'a number SpinLab computed says how');
     assert.match(evidence.text, /4 mA rms/, 'the 4 mA condition is visible on the evidence, in mA');
     assert.doesNotMatch(await text('#topics-root'), /\d A rms/, 'no current is shown in amperes');
     await quality('update page');

@@ -66,6 +66,10 @@ struct ResearchTopicStore {
         guard update.schema == ResearchContract.updateSchema, update.id == updateID, update.topicID == topicID else {
             throw ResearchStoreError.damaged("\(label) is not the update \(updateID) of topic \(topicID)")
         }
+        // A draft may leave a revision to SpinLab, a stored update may not: without it nobody can tell which data was used.
+        for ref in update.evidence.flatMap(\.datasets) + update.figures.flatMap(\.datasets) where ref.revision == nil {
+            throw ResearchStoreError.damaged("\(label) names Dataset \(ref.id) without its revision")
+        }
         for figure in update.figures {
             for name in [figure.image, figure.data] {
                 let file = updateURL(topicID: topicID, updateID: updateID).appending(path: name)

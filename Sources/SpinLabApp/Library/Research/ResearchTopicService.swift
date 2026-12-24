@@ -4,7 +4,8 @@ import SpinLabCore
 
 /// Saves, lists and reads Research Topics (#666). `save` validates the whole draft against the Library first and writes
 /// nothing when anything is wrong; an update that is stored is never changed; the same content saved again returns the
-/// stored update. It never writes a Note, Result, Source, Dataset or Plot.
+/// stored update. The evidence numbers SpinLab can compute are filled in here, before anything is written, by the `filling` the
+/// caller passes (`ResearchEvidenceFilling`). It never writes a Note, Result, Source, Dataset or Plot.
 struct ResearchTopicService {
     let rootURL: URL
     let assets: LibraryAssetService
@@ -98,7 +99,9 @@ struct ResearchTopicService {
 
     // MARK: save
 
-    func save(draft: ResearchDraft, figuresFolder: URL?, keepLocal: Bool? = nil) throws -> ResearchSaveResult {
+    func save(
+        draft: ResearchDraft, figuresFolder: URL?, keepLocal: Bool? = nil, filling: any ResearchEvidenceFilling
+    ) throws -> ResearchSaveResult {
         if let reason = layoutRefusal() { return .init(state: "refused", problems: [reason]) }
         guard lease.holdsWritableLease(for: rootURL) else {
             var reason = "The Library is open in another SpinLab or cannot be opened for writing"
@@ -129,19 +132,38 @@ struct ResearchTopicService {
             sameQuestion = try topic(withQuestion: draft.topic.question ?? "")
         }
 
+        problems += Self.claimedComputation(draft)
         let validation = try validate(draft: draft, set: prepared?.set, earlier: existing?.updates ?? [])
         problems += validation.problems
-        let digest = try prepared.map { try Self.digest(draft: draft, prepared: $0) }
-        // Same content, saved again, is the stored update; but only a draft that is itself valid gets that answer.
-        if let found = sameQuestion {
-            let sameTitle = (draft.topic.title ?? "").trimmed == found.topic.title.trimmed
-            if let stored = found.updates.first(where: { $0.contentDigest == digest }), sameTitle, problems.isEmpty {
-                return .init(state: "alreadyStored", topicID: found.topic.id, updateID: stored.id, writer: writer, problems: notes)
-            }
-            problems.append("A topic with this question already exists: \(found.topic.id) (\"\(found.topic.title)\"). Add the update to it with topic.id, or ask before starting a second topic.")
+        // Where the same content may already be: the topic named, or the one with this question and title.
+        let sameTopic = sameQuestion.flatMap { (draft.topic.title ?? "").trimmed == $0.topic.title.trimmed ? $0 : nil }
+        let known = existing ?? sameTopic
+        func alreadyStored(_ stored: ResearchUpdate) -> ResearchSaveResult {
+            .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, writer: writer, problems: notes)
         }
-        if problems.isEmpty, let digest, let stored = existing?.updates.first(where: { $0.contentDigest == digest }) {
-            return .init(state: "alreadyStored", topicID: stored.topicID, updateID: stored.id, writer: writer, problems: notes)
+        // Same content, saved again, is the stored update; but only a draft that is itself valid gets that answer. The draft as
+        // it was handed in comes first, before anything is computed: an update from before SpinLab filled the numbers is found so.
+        // An update SpinLab filled is not: its numbers are computed again, so a change of data or calculation is noticed.
+        if problems.isEmpty, let prepared, let known {
+            let asHandedIn = Set(try Self.digestsAsHandedIn(draft: draft, prepared: prepared))
+            if let stored = known.updates.first(where: { asHandedIn.contains($0.contentDigest) && $0.evidence.allSatisfy { $0.computed == nil } }) { return alreadyStored(stored) }
+        }
+        let filled = draft.schema == ResearchContract.draftSchema
+            ? try fill(draft, with: filling, skipping: validation.unusableDatasets) : (draft: draft, problems: [])
+        problems += filled.problems
+        let digest = try prepared.map { try Self.digest(draft: filled.draft, prepared: $0) }
+        if problems.isEmpty, let prepared, let known {
+            if let stored = known.updates.first(where: { $0.contentDigest == digest }) { return alreadyStored(stored) }
+            if let latest = known.updates.last {
+                switch Self.repeated(filled.draft, set: prepared.set, of: latest) {
+                case .no: break
+                case .unchanged: return alreadyStored(latest)
+                case let .otherNumbers(lines): problems += Self.staleProblems(lines, latest: latest)
+                }
+            }
+        }
+        if let found = sameQuestion {
+            problems.append("A topic with this question already exists: \(found.topic.id) (\"\(found.topic.title)\"). Add the update to it with topic.id, or ask before starting a second topic.")
         }
         guard problems.isEmpty, let prepared, let digest else {
             return .init(state: "refused", topicID: draft.topic.id, problems: problems + notes)
@@ -157,7 +179,7 @@ struct ResearchTopicService {
             kind: draft.kind, title: draft.title, summary: draft.summary, author: draft.author, appVersion: AppVersion.current,
             claims: draft.claims.map { Self.resolving($0, to: updateID) },
             synthesis: Self.resolving(draft.synthesis, to: updateID),
-            evidence: draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
+            evidence: filled.draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
             localOnly: effectiveLocalOnly ? true : nil
         )
@@ -274,9 +296,11 @@ struct ResearchTopicService {
         )
     }
 
-    /// SHA-256 over the draft's content (not the topic target, time, IDs or version) and the figure set with its file bytes.
+    /// SHA-256 over the draft's content (not the topic target, time, IDs or version, nor how SpinLab computed a number) and the
+    /// figure set with its file bytes.
     static func digest(draft: ResearchDraft, prepared: PreparedFigures) throws -> String {
         var body = draft
+        for index in body.evidence.indices { body.evidence[index].computed = nil }
         body.topic = .init(id: nil, title: nil, question: nil)
         let encoder = ResearchTopicStore.makeEncoder()
         var hasher = SHA256()

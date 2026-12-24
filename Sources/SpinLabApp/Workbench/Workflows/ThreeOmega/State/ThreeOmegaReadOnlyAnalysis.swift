@@ -326,7 +326,7 @@ enum ThreeOmegaReadOnlyAnalysis {
     }
 
     /// The archive name, for search only: what can be analysed is judged from the columns.
-    private static func isThreeOmega(_ entry: MeasurementCatalogEntry) -> Bool {
+    static func isThreeOmega(_ entry: MeasurementCatalogEntry) -> Bool {
         WorkbenchV2InputRegistry.registration(for: entry)?.workflowID.lowercased() == "3w"
     }
 

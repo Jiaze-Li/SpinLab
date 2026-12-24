@@ -52,6 +52,11 @@ extension ThreeOmegaStandardReader {
         return check.toConfirm[0]
     }
 
+    /// The harmonics (2ω and higher) whose signal is recorded on a channel nobody confirmed for this Sample, ascending.
+    static func unconfirmedHarmonics(_ resolved: ResolvedMeasurement) -> [Int] {
+        Set(unconfirmedVoltages(resolved).compactMap { if case let .order(n) = $0.harmonic { n } else { nil } }).sorted()
+    }
+
     /// 2ω Y and higher-order X voltages on channels nobody confirmed for this Sample.
     private static func unconfirmedVoltages(_ resolved: ResolvedMeasurement) -> [MeasurementColumnSemantics] {
         resolved.columnsOnUnconfirmedChannels(voltageQuery).filter {
