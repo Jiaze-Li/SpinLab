@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:02:00.398Z",
+  "updatedAt": "2026-12-24T09:57:04.020Z",
   "task": {
     "id": "claude/bundled-script-guard",
     "branch": "claude/bundled-script-guard",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/bundled-script-guard",
     "started": "2026-12-24T09:00:34Z",
     "status": "In progress",
-    "current": "Start every bundled script through one place and check the app signature before review",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/bundled-script-guard",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T09:56:19Z",
+        "text": "Start every bundled script through one place and check the app signature before review"
+      }
+    ],
     "commits": [
       {
         "sha": "0d49adb1299dccec73441178223ca959a22087e2",
         "branch": "claude/bundled-script-guard",
         "timestamp": "2026-12-24T09:00:34Z",
         "message": "Start every bundled script through one place and check the app signature before review"
+      },
+      {
+        "sha": "0c6c2836c79ae18a1c460a174828bc16d4635a65",
+        "branch": "claude/bundled-script-guard",
+        "timestamp": "2026-12-24T09:56:19Z",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/bundled-script-guard"
       }
     ],
     "pr": {
