@@ -603,39 +603,8 @@ final class WorkbenchFeatureStore {
         print("[PERF][workbench] selectWorkflow end workflow=\(resolvedID) elapsed=\(Double(DispatchTime.now().uptimeNanoseconds - perfStart.uptimeNanoseconds) / 1_000_000)ms")
     }
 
-    func canonicalProject(named name: String) -> SpinLabDomain.Project? {
-        archivedRecords.compactMap { $0.project }.first { namesEqual($0.name, name) }
-            ?? projectCatalog.first { namesEqual($0.name, name) }
-    }
-
-    func canonicalBatch(named name: String) -> SpinLabDomain.Batch? {
-        archivedRecords.compactMap { $0.batch }.first { namesEqual($0.name, name) }
-    }
-
-    func canonicalSample(named name: String) -> SpinLabDomain.Sample? {
-        archivedRecords.map(\.sample).first { namesEqual($0.name, name) }
-    }
-
-    func canonicalDevice(named name: String, sampleID: UUID) -> SpinLabDomain.Device? {
-        archivedRecords.compactMap(\.device).first {
-            $0.sampleID == sampleID && namesEqual($0.name, name)
-        }
-    }
-
-    func canonicalMeasurement(forSourcePath path: String) -> SpinLabDomain.Measurement? {
-        archivedRecords.map(\.measurement).first {
-            $0.sourceFilePath == path
-        }
-    }
-
     func conditionLabel(for definitionID: String) -> String {
         conditionDefinitionOptions.first(where: { $0.id == definitionID })?.label ?? definitionID
-    }
-
-    func canonicalDataset(forSourcePath path: String) -> SpinLabDomain.Dataset? {
-        archivedRecords.map(\.dataset).first {
-            $0.sourceFilePath == path
-        }
     }
 
     func suggestedProject(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.Project? {
@@ -684,10 +653,6 @@ final class WorkbenchFeatureStore {
 
     func clearWorkflowMeasurementSearch(workflowID wf: String) {
         mainSearchRuntime.clearWorkflowMeasurementSearch(workflowID: wf)
-    }
-
-    private func namesEqual(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.caseInsensitiveCompare(rhs) == .orderedSame
     }
 
 

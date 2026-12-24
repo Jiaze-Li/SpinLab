@@ -31,7 +31,6 @@ final class SpinLabAppState {
     let importPipeline: SpinLabImportPipeline
     let archivedRecordResolverService: ArchivedRecordResolverService
     let analysisModule: AnalysisModuleExtension
-    let viewExtension: ViewExtension
     let libraryArchiveScan: LibraryArchiveScanService
     var sampleRegistry: SampleRegistryIndexing
     let inboxFeatureStore: InboxFeatureStore
@@ -148,43 +147,6 @@ final class SpinLabAppState {
     let applyCoordinator = ApplyCoordinator()
     let autoPlotRunner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow(), ThreeOmegaAutoPlotWorkflow()])
     let inboxArchiveApplyService = InboxArchiveApplyService()
-    @ObservationIgnored
-    lazy var archivedRecordDomainContext: SpinLabDomainContext = ArchivedRecordDomainContextAdapter(
-        normalizedValueProvider: { [weak self] value in
-            self?.normalized(value)
-        },
-        metadataValueProvider: { [weak self] lookup, keys in
-            self?.archivedRecordResolverService.metadataValue(in: lookup, keys: keys)
-        },
-        canonicalProjectProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalProject(named: name)
-        },
-        canonicalBatchProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalBatch(named: name)
-        },
-        canonicalSampleProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalSample(named: name)
-        },
-        canonicalDeviceProvider: { [weak self] name, sampleID in
-            self?.workbenchFeatureStore.canonicalDevice(named: name, sampleID: sampleID)
-        },
-        canonicalMeasurementProvider: { [weak self] path in
-            self?.workbenchFeatureStore.canonicalMeasurement(forSourcePath: path)
-        },
-        canonicalDatasetProvider: { [weak self] path in
-            self?.workbenchFeatureStore.canonicalDataset(forSourcePath: path)
-        },
-        measurementNotesProvider: { [weak self] pending, draft, lookup in
-            self?.archivedRecordResolverService.measurementNotes(
-                for: pending,
-                draft: draft,
-                registryLookup: lookup
-            ) ?? ""
-        },
-        defaultResultSummaryProvider: { [weak self] measurement in
-            self?.analysisModule.defaultResultSummary(for: measurement) ?? ""
-        }
-    )
 
     // MARK: - Private stored properties
 
@@ -227,7 +189,6 @@ final class SpinLabAppState {
         self.workflow = workflowBundle.workflowExtension.workflow
         self.importPipeline = workflowBundle.importPipeline
         self.analysisModule = workflowBundle.analysisModule
-        self.viewExtension = workflowBundle.viewExtension
         self.inboxImportFilter = environment.inboxImportFilter
         self.libraryArchiveScan = environment.libraryArchiveScan
         self.archivedRecordResolverService = ArchivedRecordResolverService(registrySubstrateRules: environment.registrySubstrateRules)

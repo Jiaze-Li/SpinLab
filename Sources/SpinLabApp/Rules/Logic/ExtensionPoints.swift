@@ -7,7 +7,6 @@ private enum RegistryMetadataField: String {
     case measurement
     case device
     case temperature
-    case project
 }
 
 private enum RegistryMetadataAliasBook {
@@ -18,39 +17,11 @@ private enum RegistryMetadataAliasBook {
     }
 }
 
-protocol SpinLabDomainContext {
-    func normalizedValue(_ value: String?) -> String?
-    func metadataValue(in lookup: SampleRegistryLookupResult?, keys: [String]) -> String?
-    func canonicalProject(named name: String) -> SpinLabDomain.Project?
-    func createProject(named name: String) -> String?
-    func canonicalBatch(named name: String) -> SpinLabDomain.Batch?
-    func canonicalSample(named name: String) -> SpinLabDomain.Sample?
-    func canonicalDevice(named name: String, sampleID: UUID) -> SpinLabDomain.Device?
-    func canonicalMeasurement(forSourcePath path: String) -> SpinLabDomain.Measurement?
-    func canonicalDataset(forSourcePath path: String) -> SpinLabDomain.Dataset?
-    func measurementNotes(
-        for pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String
-    func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String
-}
-
-struct ArchivedRecordBuildContext {
-    let pending: SpinLabDomain.PendingImport
-    let draft: PendingImportConfirmationDraft
-    let registryLookup: SampleRegistryLookupResult?
-    let domainContext: SpinLabDomainContext
-}
-
 protocol WorkflowExtension {
     var workflow: WorkflowKey { get }
-    var supportedMeasurementTypes: [SpinLabDomain.MeasurementType] { get }
-    func createArchivedRecord(context: ArchivedRecordBuildContext) -> SpinLabDomain.ArchivedRecord
 }
 
 protocol MetadataExtension {
-    var workflow: WorkflowKey { get }
     func parseFilename(from fileURL: URL) -> SpinLabDomain.ParsedFilenameHints
     func defaultConfirmationDraft(
         pending: SpinLabDomain.PendingImport,
@@ -61,26 +32,14 @@ protocol MetadataExtension {
 }
 
 protocol AnalysisModuleExtension {
-    var workflow: WorkflowKey { get }
     func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String
-}
-
-protocol ViewExtension {
-    var workflow: WorkflowKey { get }
-    var displayName: String { get }
 }
 
 struct AMRPHEWorkflowExtension: WorkflowExtension {
     let workflow: WorkflowKey = .ahe
-    let supportedMeasurementTypes: [SpinLabDomain.MeasurementType] = [.amrPhe]
-
-    func createArchivedRecord(context: ArchivedRecordBuildContext) -> SpinLabDomain.ArchivedRecord {
-        buildArchivedRecord(context: context, measurementType: .amrPhe, rawSeriesName: "Raw AMR/PHE")
-    }
 }
 
 struct AMRPHEMetadataExtension: MetadataExtension {
-    let workflow: WorkflowKey = .ahe
     private let ruleProvider: any SpinLabRuleProviding
 
     init(ruleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared) {
@@ -170,27 +129,15 @@ struct AMRPHEMetadataExtension: MetadataExtension {
 }
 
 struct AMRPHEAnalysisModuleExtension: AnalysisModuleExtension {
-    let workflow: WorkflowKey = .ahe
-
     func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String {
         "AMR/PHE result placeholder for \(measurement.name)"
     }
-}
-
-struct AMRPHEViewExtension: ViewExtension {
-    let workflow: WorkflowKey = .ahe
-    let displayName: String = "Default AMR/PHE Plot View"
 }
 
 // MARK: - 3ω AHE Extension Bundle
 
 struct ThreeOmegaAHEWorkflowExtension: WorkflowExtension {
     let workflow: WorkflowKey = .threeOmega
-    let supportedMeasurementTypes: [SpinLabDomain.MeasurementType] = [.threeOmegaAHE]
-
-    func createArchivedRecord(context: ArchivedRecordBuildContext) -> SpinLabDomain.ArchivedRecord {
-        buildArchivedRecord(context: context, measurementType: .threeOmegaAHE, rawSeriesName: "Raw 3w")
-    }
 }
 
 struct ThreeOmegaAHEMetadataExtension: MetadataExtension {
@@ -227,27 +174,15 @@ struct ThreeOmegaAHEMetadataExtension: MetadataExtension {
 }
 
 struct ThreeOmegaAHEAnalysisModuleExtension: AnalysisModuleExtension {
-    let workflow: WorkflowKey = .threeOmega
-
     func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String {
         "3w result for \(measurement.name)"
     }
-}
-
-struct ThreeOmegaAHEViewExtension: ViewExtension {
-    let workflow: WorkflowKey = .threeOmega
-    let displayName: String = "3w Workspace"
 }
 
 // MARK: - XY Rotation
 
 struct XYRotationWorkflowExtension: WorkflowExtension {
     let workflow: WorkflowKey = .xyRotation
-    let supportedMeasurementTypes: [SpinLabDomain.MeasurementType] = [.xyRotation]
-
-    func createArchivedRecord(context: ArchivedRecordBuildContext) -> SpinLabDomain.ArchivedRecord {
-        buildArchivedRecord(context: context, measurementType: .xyRotation, rawSeriesName: "Raw XY Rotation")
-    }
 }
 
 struct XYRotationMetadataExtension: MetadataExtension {
@@ -282,27 +217,15 @@ struct XYRotationMetadataExtension: MetadataExtension {
 }
 
 struct XYRotationAnalysisModuleExtension: AnalysisModuleExtension {
-    let workflow: WorkflowKey = .xyRotation
-
     func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String {
         "XY Rotation result for \(measurement.name)"
     }
-}
-
-struct XYRotationViewExtension: ViewExtension {
-    let workflow: WorkflowKey = .xyRotation
-    let displayName: String = "XY Rotation Workspace"
 }
 
 // MARK: - RSM
 
 struct RSMWorkflowExtension: WorkflowExtension {
     let workflow: WorkflowKey = .rsm
-    let supportedMeasurementTypes: [SpinLabDomain.MeasurementType] = [.rsm]
-
-    func createArchivedRecord(context: ArchivedRecordBuildContext) -> SpinLabDomain.ArchivedRecord {
-        buildArchivedRecord(context: context, measurementType: .rsm, rawSeriesName: "Raw RSM")
-    }
 }
 
 struct RSMMetadataExtension: MetadataExtension {
@@ -337,131 +260,13 @@ struct RSMMetadataExtension: MetadataExtension {
 }
 
 struct RSMAnalysisModuleExtension: AnalysisModuleExtension {
-    let workflow: WorkflowKey = .rsm
-
     func defaultResultSummary(for measurement: SpinLabDomain.Measurement) -> String {
         "RSM result for \(measurement.name)"
     }
-}
-
-struct RSMViewExtension: ViewExtension {
-    let workflow: WorkflowKey = .rsm
-    let displayName: String = "RSM Workspace"
 }
 
 /// Seeds conditionValues from parsed filename hints using well-known field keys.
 /// This is a best-effort mapping; the UI filters displayed fields by workflow definition.
 private func seedConditionValues(from hints: SpinLabDomain.ParsedFilenameHints) -> [String: String] {
     ConditionFieldCatalog.conditionValues(from: hints)
-}
-
-private func buildArchivedRecord(
-    context: ArchivedRecordBuildContext,
-    measurementType: SpinLabDomain.MeasurementType,
-    rawSeriesName: String
-) -> SpinLabDomain.ArchivedRecord {
-    let pending = context.pending
-    let draft = context.draft
-    let registryLookup = context.registryLookup
-    let domainContext = context.domainContext
-
-    let sampleIDFromFilename = pending.parsedHints.sampleIDs.first
-    let batchName = domainContext.normalizedValue(draft.batchName)
-        ?? sampleIDFromFilename
-        ?? domainContext.metadataValue(in: registryLookup, keys: RegistryMetadataAliasBook.aliases(for: .batch))
-    let sampleName = domainContext.normalizedValue(draft.sampleName)
-        ?? pending.parsedHints.sampleName
-        ?? batchName
-        ?? "Unassigned Sample"
-    let measurementName = domainContext.normalizedValue(draft.measurementName)
-        ?? domainContext.metadataValue(in: registryLookup, keys: RegistryMetadataAliasBook.aliases(for: .measurement))
-        ?? pending.parsedHints.measurementName
-        ?? pending.fileName
-    let deviceName = domainContext.normalizedValue(draft.conditionValues[ConditionFieldCatalog.deviceID])
-        ?? domainContext.metadataValue(in: registryLookup, keys: RegistryMetadataAliasBook.aliases(for: .device))
-    let projectName = draft.resolvedProjectName
-        ?? domainContext.metadataValue(in: registryLookup, keys: RegistryMetadataAliasBook.aliases(for: .project))
-
-    var project = projectName.flatMap { domainContext.canonicalProject(named: $0) }
-    var sample = domainContext.canonicalSample(named: sampleName) ?? SpinLabDomain.Sample(name: sampleName)
-    let batch = batchName.flatMap { domainContext.canonicalBatch(named: $0) } ?? batchName.map { SpinLabDomain.Batch(name: $0) }
-
-    if let projectID = project?.id {
-        if !sample.projectIDs.contains(projectID) {
-            sample.projectIDs.append(projectID)
-        }
-        if project?.sampleIDs.contains(sample.id) == false {
-            project?.sampleIDs.append(sample.id)
-        }
-    }
-
-    let device = deviceName.flatMap { name in
-        domainContext.canonicalDevice(named: name, sampleID: sample.id)
-            ?? SpinLabDomain.Device(sampleID: sample.id, name: name)
-    }
-
-    let measurement = domainContext.canonicalMeasurement(forSourcePath: pending.sourceFilePath).map { existing in
-        var linked = existing
-        linked.name = measurementName
-        linked.measurementType = measurementType
-        linked.sampleID = sample.id
-        linked.batchID = batch?.id
-        linked.deviceID = device?.id
-        linked.sourceFilePath = pending.sourceFilePath
-        linked.originalFilePath = pending.originalFilePath
-        linked.notes = domainContext.measurementNotes(for: pending, draft: draft, registryLookup: registryLookup)
-        if linked.acquiredAt == nil {
-            linked.acquiredAt = pending.importedAt
-        }
-        return linked
-    } ?? SpinLabDomain.Measurement(
-        name: measurementName,
-        measurementType: measurementType,
-        sampleID: sample.id,
-        batchID: batch?.id,
-        deviceID: device?.id,
-        sourceFilePath: pending.sourceFilePath,
-        originalFilePath: pending.originalFilePath,
-        acquiredAt: pending.importedAt,
-        notes: domainContext.measurementNotes(for: pending, draft: draft, registryLookup: registryLookup)
-    )
-
-    let dataset = domainContext.canonicalDataset(forSourcePath: pending.sourceFilePath).map { existing in
-        var linked = existing
-        linked.measurementID = measurement.id
-        linked.sourceFilePath = pending.sourceFilePath
-        linked.originalFilePath = pending.originalFilePath
-        return linked
-    } ?? SpinLabDomain.Dataset(
-        measurementID: measurement.id,
-        sourceFilePath: pending.sourceFilePath,
-        originalFilePath: pending.originalFilePath,
-        columns: ["Field", "Rxx", "Rxy"],
-        series: [
-            SpinLabDomain.PlotSeries(
-                name: rawSeriesName,
-                points: [
-                    SpinLabDomain.PlotPoint(x: -1.0, y: 1.0),
-                    SpinLabDomain.PlotPoint(x: 0.0, y: 1.2),
-                    SpinLabDomain.PlotPoint(x: 1.0, y: 1.1)
-                ]
-            )
-        ]
-    )
-
-    let result = SpinLabDomain.Result(
-        measurementID: measurement.id,
-        summary: domainContext.defaultResultSummary(for: measurement),
-        rating: nil
-    )
-
-    return SpinLabDomain.ArchivedRecord(
-        project: project,
-        batch: batch,
-        sample: sample,
-        device: device,
-        measurement: measurement,
-        dataset: dataset,
-        latestResult: result
-    )
 }

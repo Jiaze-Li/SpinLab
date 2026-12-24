@@ -266,7 +266,7 @@ extension SpinLabDomain {
         package var id: String { rawValue }
     }
 
-    /// Legacy persisted type used at the import pipeline boundary (MeasurementExtensionPoint.supportedMeasurementTypes).
+    /// Legacy persisted type stored on `Measurement.measurementType`.
     /// Not a workflow catalog, route key, or workspace key. Prefer WorkflowKey for all runtime workflow identity.
     package enum MeasurementType: String, Codable, CaseIterable, Hashable, Identifiable {
         case amrPhe = "AMR/PHE"
