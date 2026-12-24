@@ -57,6 +57,8 @@ extension RulesBootstrapper {
         // Files still at version 1 keep the V1 behaviour below, unchanged.
         if let fileVersion = existing.version, fileVersion >= GrowthRules.minimumRulesFileVersion { return }
 
+        // The section is carried over whole: `RegistryDraft` also holds the fields this app does not read and writes
+        // them back, so only the two option lists below can change.
         var merged = LibraryRegistryFileDraft(
             version: existing.version ?? bundleDraft.version,
             registry: existing.registry ?? bundleDraft.registry

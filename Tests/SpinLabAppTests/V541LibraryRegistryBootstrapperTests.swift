@@ -32,17 +32,20 @@ struct V541LibraryRegistryBootstrapperTests {
             RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
 
             let data = try Data(contentsOf: paths.libraryImportRulesURL)
-            let onDisk = try JSONDecoder().decode(LibraryRegistryFileDraft.self, from: data)
-            // Fields of the removed spreadsheet import stay exactly as the user's file has them.
             let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             let registry = try #require(json["registry"] as? [String: Any])
-            #expect(registry["sampleHeaderAliases"] as? [String] == ["user-sample"])
-            #expect(registry["excludedSheetNames"] as? [String] == ["user-sheet"])
-            #expect(registry["sampleCellSeparators"] as? String == "|")
-            #expect(registry["numericKeyAliases"] as? [String: [String]] == ["user-key": ["custom"]])
-            // An older file without the new-sample option lists gets the bundled defaults.
-            #expect(onDisk.registry.labOptions == ["E3-L4", "Tlab"])
-            #expect(onDisk.registry.growthMaterialOptions == ["SRO", "LSMO", "LNO", "NCO", "STO", "NNO"])
+            // The two lists get the bundled defaults; every other field stays exactly as the user's file has it.
+            let expected: [String: Any] = [
+                "sampleHeaderAliases": ["user-sample"],
+                "batchHeaderAliases": ["user-batch"],
+                "substrateHeaderAliases": ["user-substrate"],
+                "excludedSheetNames": ["user-sheet"],
+                "sampleCellSeparators": "|",
+                "numericKeyAliases": ["user-key": ["custom"]],
+                "labOptions": ["E3-L4", "Tlab"],
+                "growthMaterialOptions": ["SRO", "LSMO", "LNO", "NCO", "STO", "NNO"]
+            ]
+            #expect(registry as NSDictionary == expected as NSDictionary)
 
             let backupFiles = try FileManager.default.contentsOfDirectory(
                 atPath: paths.configDirectoryURL.path
