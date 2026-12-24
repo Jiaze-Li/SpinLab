@@ -27,10 +27,6 @@ struct RegistryLookupRuleBook: RegistryLookupRuleProviding {
         parseSampleIDsFromTokens = ruleSet.sampleIDs(from:)
     }
 
-    init(ruleLoadResult: RuleLoader.LoadResult) {
-        self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
-    }
-
     func shouldIndexSheet(named sheetName: String, headerByColumn: [Int: String]) -> Bool {
         guard !RegistrySheetFilter.shouldSkipSheet(named: sheetName, excludedSheetNames: excludedSheetNames) else {
             return false

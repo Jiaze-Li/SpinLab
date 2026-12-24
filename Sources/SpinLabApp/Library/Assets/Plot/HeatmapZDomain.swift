@@ -171,23 +171,6 @@ struct HeatmapZDomainState: Codable, Hashable, Sendable {
         }
     }
 
-    func validationIssue(rawValues: [Double]) -> HeatmapZDomainValidationIssue? {
-        switch mode {
-        case .auto:
-            return nil
-        case .manual:
-            return Self.validationIssue(for: manualRange)
-        case .percentile:
-            let clamp = activePercentileClamp
-            guard let clamp else { return .percentileInvalidClamp }
-            guard clamp.isValid else { return .percentileInvalidClamp }
-            guard Self.percentileDomain(for: clamp, rawValues: rawValues) != nil else {
-                return .percentileCollapsedDomain
-            }
-            return nil
-        }
-    }
-
     func resolve(rawValues: [Double]) -> HeatmapZDomainResolution {
         switch mode {
         case .auto:

@@ -23,17 +23,6 @@ struct LibraryPrimaryView: View {
     @State var isShowingCreateSampleSheet = false
     @State var registryPrefill: RegistryPrefill?
 
-    // Persisted interaction fields live in LibraryWorkspaceState (stable owner);
-    // forwarded here so the page code reads/writes them unchanged.
-    var isLibrarySettingsExpanded: Bool {
-        get { state.isLibrarySettingsExpanded }
-        nonmutating set { state.isLibrarySettingsExpanded = newValue }
-    }
-    var isRegistryWorkspaceExpanded: Bool {
-        get { state.isRegistryWorkspaceExpanded }
-        nonmutating set { state.isRegistryWorkspaceExpanded = newValue }
-    }
-
     var body: some View {
         librarySettingsColumn
         .padding(.horizontal, 16)
@@ -80,11 +69,6 @@ struct LibraryPrimaryView: View {
     }
 
     // Drawer selection (Existing Drawer / search list).
-    var selectedPrefix: String? {
-        get { appState.library.librarySelectedPrefix }
-        nonmutating set { appState.library.librarySelectedPrefix = newValue }
-    }
-
     var selectedBatchId: String? {
         get { appState.library.librarySelectedBatchId }
         nonmutating set { appState.library.librarySelectedBatchId = newValue }
@@ -110,10 +94,6 @@ struct LibraryPrimaryView: View {
     var browserSelectedSampleId: String? {
         get { appState.library.libraryBrowserSelectedSampleId }
         nonmutating set { appState.library.libraryBrowserSelectedSampleId = newValue }
-    }
-
-    var selectedSample: LibrarySample? {
-        state.selectedSample(appState)
     }
 
     var libraryColumnHeader: some View {
@@ -288,10 +268,6 @@ extension LibraryPrimaryView {
 
     var selectedBatchSamples: [LibrarySample] {
         state.selectedBatchSamples(appState)
-    }
-
-    var selectedExistingBatchSamples: [LibrarySample] {
-        state.selectedExistingBatchSamples(appState)
     }
 }
 

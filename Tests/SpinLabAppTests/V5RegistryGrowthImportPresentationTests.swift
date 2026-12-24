@@ -101,19 +101,6 @@ struct V5RegistryGrowthImportPresentationTests {
         #expect(RegistryGrowthImportPresentation.blockingReasonText(.other("custom reason")) == "custom reason")
     }
 
-    // MARK: - summarySubtitle only surfaces already-resolved columnValues
-
-    @Test("summarySubtitle only reflects already-resolved columnValues, never re-derives them")
-    func summarySubtitleReflectsColumnValues() {
-        let sample = item(action: .appendNewRow(targetSheet: "LNO"), columnValues: [
-            "日期": "2026.8.3", "substrate": "STO(001)", "生长温度": "650"
-        ])
-        let subtitle = RegistryGrowthImportPresentation.summarySubtitle(for: sample)
-        #expect(subtitle.contains("2026.8.3"))
-        #expect(subtitle.contains("STO(001)"))
-        #expect(subtitle.contains("650"))
-    }
-
     // MARK: - Phase 5B polish: action badges
 
     @Test("actionBadgeTitle: appendNewRow → NEW, fillReservedRow → FILL, skipExisting → EXISTING, blocked → BLOCKED")
@@ -193,65 +180,6 @@ struct V5RegistryGrowthImportPresentationTests {
         // they were a legitimate material/orientation pair.
         let label = RegistryGrowthImportPresentation.humanSampleLabel(for: "||o2Pressure|200mT")
         #expect(label == "Unrecognized sample")
-    }
-
-    // MARK: - Phase 5B UI info-design: sourceFieldHeaders grouping
-
-    @Test("sourceFieldHeaders groups unique human Registry headers by note path, no raw key/value")
-    func sourceFieldHeadersGroupsUniqueHumanHeadersByNotePath() {
-        let sample = item(
-            action: .appendNewRow(targetSheet: "LNO"),
-            sourceNotePaths: ["A.md", "B.md"],
-            provenance: [
-                RegistryGrowthValueProvenance(columnHeader: "编号", notePath: "A.md", rawKey: "batchId", rawValue: "LNO15"),
-                RegistryGrowthValueProvenance(columnHeader: "日期", notePath: "A.md", rawKey: "date", rawValue: "2026.8.11"),
-                RegistryGrowthValueProvenance(columnHeader: "氧压", notePath: "B.md", rawKey: "o2Pressure", rawValue: "200mT")
-            ]
-        )
-        let groups = RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample)
-        #expect(groups.map(\.notePath) == ["A.md", "B.md"])
-        #expect(groups[0].fieldHeaders == ["编号", "日期"])
-        #expect(groups[1].fieldHeaders == ["氧压"])
-    }
-
-    @Test("sourceFieldHeaders is order-preserving over sourceNotePaths and de-duplicates repeated headers")
-    func sourceFieldHeadersDeduplicatesAndPreservesOrder() {
-        let sample = item(
-            action: .appendNewRow(targetSheet: "LNO"),
-            sourceNotePaths: ["A.md"],
-            provenance: [
-                RegistryGrowthValueProvenance(columnHeader: "编号", notePath: "A.md", rawKey: "batchId", rawValue: "LNO15"),
-                RegistryGrowthValueProvenance(columnHeader: "编号", notePath: "A.md", rawKey: "batchId", rawValue: "LNO15")
-            ]
-        )
-        let groups = RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample)
-        #expect(groups.count == 1)
-        #expect(groups[0].fieldHeaders == ["编号"])
-    }
-
-    @Test("sourceFieldHeaders drops notes that are associated but contributed no final Registry field")
-    func sourceFieldHeadersDropsNonContributingNotes() {
-        let sample = item(
-            action: .appendNewRow(targetSheet: "LNO"),
-            sourceNotePaths: ["A.md", "B.md"],
-            provenance: [
-                RegistryGrowthValueProvenance(columnHeader: "编号", notePath: "A.md", rawKey: "batchId", rawValue: "LNO15")
-            ]
-        )
-        let groups = RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample)
-        #expect(groups.map(\.notePath) == ["A.md"])
-        #expect(!groups.map(\.notePath).contains("B.md"))
-    }
-
-    @Test("associatedSourceNotePaths lists every associated note, with no fabricated field attribution, when an item carries zero provenance")
-    func associatedSourceNotePathsFallsBackWithoutFabricatingAttribution() {
-        let sample = item(
-            action: .skipExisting(targetSheet: "LNO", rowNumber: 5),
-            sourceNotePaths: ["A.md", "B.md"],
-            provenance: []
-        )
-        #expect(RegistryGrowthImportPresentation.sourceFieldHeaders(for: sample).isEmpty)
-        #expect(RegistryGrowthImportPresentation.associatedSourceNotePaths(for: sample) == ["A.md", "B.md"])
     }
 
     // MARK: - Phase 5B information-design: growth-field human labels

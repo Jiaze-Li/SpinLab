@@ -4,15 +4,6 @@ enum LibrarySampleEmptyCheckResult: Equatable, Sendable {
     case empty
     case nonEmpty(reasons: [String])
     case unreadable(reason: String)
-
-    var requiresConfirmation: Bool {
-        switch self {
-        case .empty:
-            return false
-        case .nonEmpty, .unreadable:
-            return true
-        }
-    }
 }
 
 /// Fail-closed read-only check determining whether a sample is truly empty

@@ -525,7 +525,8 @@ struct WorkflowGalleryUITests {
         #expect(appState.library.librarySelectedBatchId == "PN104")
 
         // Saving without an active base sample must fail without losing the pending edit.
-        let switchedAfterFailedSave = WorkflowGalleryDetailView.saveThenSwitchIfPossible(in: appState)
+        appState.saveAndContinuePendingLibrarySelectionChange()
+        let switchedAfterFailedSave = !appState.library.hasPendingSelectionChange()
         #expect(switchedAfterFailedSave == false)
         #expect(appState.library.currentRoute == .workflowGallery(workflowID: "3w"))
         #expect(appState.library.hasPendingSelectionChange() == true)

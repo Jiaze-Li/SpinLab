@@ -56,19 +56,6 @@ final class LibrarySampleEditService {
         )
     }
 
-    func isDirty(draft: LibrarySampleEditDraft, base sample: LibrarySample) -> Bool {
-        guard draft.sampleId == sample.id else {
-            return false
-        }
-        do {
-            let candidate = try apply(draft: draft, to: sample, at: sample.updatedAt)
-            return candidate != sample
-        } catch {
-            // Keep Save enabled on invalid numeric input so user can correct then retry.
-            return true
-        }
-    }
-
     func apply(draft: LibrarySampleEditDraft, to base: LibrarySample, at timestamp: Date = .now) throws -> LibrarySample {
         guard draft.sampleId == base.id else {
             throw EditError.missingSample

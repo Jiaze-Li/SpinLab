@@ -70,23 +70,6 @@ enum RegistryGrowthImportPresentation {
         item.targetSheetHint ?? "—"
     }
 
-    /// Order-preserving summary of the columns the planner already resolved
-    /// for this item — never re-normalizes or re-derives a value, only picks
-    /// which already-resolved `columnValues` to show inline.
-    static func summarySubtitle(for item: RegistryGrowthImportItem) -> String {
-        let order: [RegistryGrowthFieldMapping.Field] = [
-            .date, .substrate, .growthTemperature, .oxygenPressure, .laserEnergy
-        ]
-        let availableHeaders = Set(item.columnValues.keys)
-        var parts: [String] = []
-        for field in order {
-            guard let header = RegistryGrowthFieldMapping.header(for: field, availableHeaders: availableHeaders),
-                  let value = item.columnValues[header], !value.isEmpty else { continue }
-            parts.append(value)
-        }
-        return parts.joined(separator: " · ")
-    }
-
     static func existingSummary(for item: RegistryGrowthImportItem) -> String {
         guard case let .skipExisting(sheet, rowNumber) = item.action else { return "" }
         return "\(sheet) row \(rowNumber)"
@@ -131,8 +114,8 @@ enum RegistryGrowthImportPresentation {
         }
     }
 
-    /// First compact summary line: substrate · date. Same already-resolved
-    /// `columnValues` lookup as `summarySubtitle`, just a narrower field set.
+    /// First compact summary line: substrate · date, from the already-resolved
+    /// `columnValues` only.
     static func compactPrimaryLine(for item: RegistryGrowthImportItem) -> String {
         joinedFields([.substrate, .date], for: item)
     }
@@ -302,45 +285,5 @@ enum RegistryGrowthImportPresentation {
             break
         }
         return labels.joined(separator: " · ")
-    }
-
-    /// Groups an item's provenance entries by source note path, keeping only
-    /// the human-readable Registry column headers each note contributed —
-    /// never `rawKey`/`rawValue`/values (already shown in Registry Preview).
-    /// Only returns notes that actually contributed at least one final
-    /// Registry field: `sourceNotePaths` names every note *associated* with
-    /// the batch, but `provenance` is what backs the selected values, so a
-    /// note with an empty `fieldHeaders` group here would misrepresent an
-    /// uninvolved note as a value source. Order follows `item.sourceNotePaths`
-    /// (the item-level source contract); reads only `sourceNotePaths` and
-    /// `provenance`, never recomputes an authoritative source, a value,
-    /// routing, or identity.
-    static func sourceFieldHeaders(for item: RegistryGrowthImportItem) -> [(notePath: String, fieldHeaders: [String])] {
-        var orderedPaths: [String] = []
-        for path in item.sourceNotePaths where !orderedPaths.contains(path) {
-            orderedPaths.append(path)
-        }
-        return orderedPaths.compactMap { path in
-            var headers: [String] = []
-            for entry in item.provenance where entry.notePath == path && !headers.contains(entry.columnHeader) {
-                headers.append(entry.columnHeader)
-            }
-            guard !headers.isEmpty else { return nil }
-            return (notePath: path, fieldHeaders: headers)
-        }
-    }
-
-    /// Every Obsidian note associated with an item, ordered and deduplicated,
-    /// regardless of whether it contributed a final Registry field. Fallback
-    /// display only — for items that carry no `provenance` at all (e.g.
-    /// Existing/Blocked items never populate it), so the UI still shows
-    /// which notes the batch came from without fabricating field
-    /// attribution `sourceFieldHeaders` cannot support.
-    static func associatedSourceNotePaths(for item: RegistryGrowthImportItem) -> [String] {
-        var ordered: [String] = []
-        for path in item.sourceNotePaths where !ordered.contains(path) {
-            ordered.append(path)
-        }
-        return ordered
     }
 }
