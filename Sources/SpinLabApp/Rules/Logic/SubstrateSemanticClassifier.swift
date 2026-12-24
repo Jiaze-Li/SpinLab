@@ -16,16 +16,6 @@ struct SubstrateSemanticClassifier {
         orientations = compiled.substrateOrientationEntries
     }
 
-    init(
-        materials: [FilenameRuleSet.CompiledSubstrateEntry],
-        treatments: [FilenameRuleSet.CompiledSubstrateEntry],
-        orientations: [FilenameRuleSet.CompiledSubstrateEntry]
-    ) {
-        self.materials = materials
-        self.treatments = treatments
-        self.orientations = orientations
-    }
-
     // MARK: - Compound-segment matching
     //
     // This is the ONLY matching entry point — used identically for a full substrate

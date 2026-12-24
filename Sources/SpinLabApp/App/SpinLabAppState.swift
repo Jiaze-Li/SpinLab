@@ -46,7 +46,6 @@ final class SpinLabAppState {
     var phonePickupInFlight = false
     /// Phone Growth submissions waiting for the user's confirmation or discard (they stay in the cloud queue).
     var heldPhoneSubmissions: [HeldPhoneSubmission] = []
-    let dataActor: any SpinLabDataActing
     @ObservationIgnored
     var contentFingerprintCache: [String: String] = [:]
     @ObservationIgnored
@@ -173,7 +172,6 @@ final class SpinLabAppState {
         self.publishFeatureStore = PublishFeatureStore(publisher: environment.webLibraryPublisher)
         let interactionMemory = InteractionMemoryStore(persistence: environment.persistence)
         self.interactionSnapshotCoordinator = InteractionSnapshotCoordinator(interactionMemory: interactionMemory)
-        self.dataActor = environment.dataActor
 
         // Idempotent: the production entry point (SpinLabApp.init) already runs this before
         // constructing AppEnvironment.live() so rule-dependent environment objects are never

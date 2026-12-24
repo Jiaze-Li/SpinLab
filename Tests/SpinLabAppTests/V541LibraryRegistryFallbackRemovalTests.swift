@@ -70,7 +70,7 @@ struct V541LibraryRegistryFallbackRemovalTests {
     @Test("Bundled sample_identification.json decodes substrate materials")
     func bundledSubstrateIsDecodable() throws {
         withBundledRules { provider in
-            let config = provider.substrateConfig()
+            let config = provider.ruleSet().substrateConfig
             #expect(config != nil, "sample_identification.json must provide substrateConfig")
             if let config {
                 #expect(!config.materials.isEmpty)
@@ -82,24 +82,8 @@ struct V541LibraryRegistryFallbackRemovalTests {
     func substrateConfigNilWhenAbsent() throws {
         try withTempRulesBook { _, provider in
             // The minimal book has no substrate materials; none may appear from a fallback.
-            #expect(provider.substrateConfig()?.materials.isEmpty ?? true)
+            #expect(provider.ruleSet().substrateConfig?.materials.isEmpty ?? true)
         }
-    }
-
-    @Test("InlineRuleProvider.substrateConfig() returns nil when ruleSet has no substrateConfig")
-    func inlineProviderSubstrateNilWhenAbsent() throws {
-        let metadata = RuleLoader.RuleMetadata(
-            schemaVersion: 1,
-            sourceLabel: "test",
-            sourcePath: "",
-            contentHash: "test"
-        )
-        let emptyResult = RuleLoader.LoadResult(
-            ruleSet: FilenameRuleSet.fallback(),
-            metadata: metadata
-        )
-        let provider = InlineRuleProvider(loadResult: emptyResult)
-        #expect(provider.substrateConfig() == nil)
     }
 
     // MARK: - The bundled file holds only what New Sample reads

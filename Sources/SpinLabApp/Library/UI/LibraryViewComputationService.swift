@@ -15,11 +15,6 @@ struct LibrarySearchFilters {
 }
 
 struct LibraryViewComputationService {
-    func displayValue(_ value: String?) -> String {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmed?.isEmpty == false) ? trimmed! : "∅"
-    }
-
     func isLongField(_ value: String) -> Bool {
         if value.count > 68 {
             return true

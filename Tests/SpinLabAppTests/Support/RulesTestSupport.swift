@@ -30,10 +30,6 @@ struct InlineRuleProvider: SpinLabRuleProviding {
     func importRules() -> FilenameRuleSet.ImportRules {
         cachedLoadResult.ruleSet.importRules ?? FilenameRuleSet.fallback().importRules!
     }
-
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? {
-        cachedLoadResult.ruleSet.substrateConfig
-    }
 }
 
 extension SubstrateMatchRuleBook {

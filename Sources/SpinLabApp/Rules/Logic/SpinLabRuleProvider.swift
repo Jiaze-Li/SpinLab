@@ -6,7 +6,6 @@ protocol SpinLabRuleProviding {
     func ruleSet() -> FilenameRuleSet
     func registryRules() -> FilenameRuleSet.RegistryRules?
     func importRules() -> FilenameRuleSet.ImportRules
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig?
 }
 
 struct SpinLabRuleProvider: SpinLabRuleProviding {
@@ -38,9 +37,5 @@ struct SpinLabRuleProvider: SpinLabRuleProviding {
 
     func importRules() -> FilenameRuleSet.ImportRules {
         ruleSet().importRules ?? fallback.importRules!
-    }
-
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? {
-        ruleSet().substrateConfig
     }
 }
