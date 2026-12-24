@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:14:26.283Z",
+  "updatedAt": "2026-12-24T14:20:55.896Z",
   "task": {
     "id": "cloud-test-github/flaky-tests-b",
     "branch": "cloud-test-github/flaky-tests-b",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test-github/flaky-tests-b",
     "started": "2026-12-24T14:14:11Z",
     "status": "In progress",
-    "current": "Scratch: shorter plan (never merge)",
+    "current": "Scratch: two plans side by side (never merge)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T14:20:36Z",
+        "text": "Scratch: shorter plan (never merge)"
+      }
+    ],
     "commits": [
       {
         "sha": "83d17073afe2af1765cd75924c932210dca70ac0",
         "branch": "cloud-test-github/flaky-tests-b",
         "timestamp": "2026-12-24T14:14:11Z",
         "message": "Scratch: shorter plan (never merge)"
+      },
+      {
+        "sha": "58991164a174681a68a64786a0724c475acf7754",
+        "branch": "cloud-test-github/flaky-tests-b",
+        "timestamp": "2026-12-24T14:20:36Z",
+        "message": "Scratch: two plans side by side (never merge)"
       }
     ],
     "pr": null,
