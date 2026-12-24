@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:06:39.644Z",
+  "task": {
+    "id": "cloud-test-mac/probe",
+    "branch": "cloud-test-mac/probe",
+    "title": "cloud-test-mac/probe",
+    "task": "Development branch: cloud-test-mac/probe",
+    "started": "2026-12-24T13:06:00Z",
+    "status": "In progress",
+    "current": "Trial: what the runner on Jack's Mac can read",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f939e1b8544e5334874440de92b941ebe342258d",
+        "branch": "cloud-test-mac/probe",
+        "timestamp": "2026-12-24T13:06:00Z",
+        "message": "Trial: what the runner on Jack's Mac can read"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
