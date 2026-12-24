@@ -101,30 +101,6 @@ struct DualAxisPlotLayout: Sendable {
 
     static func compute(
         payload: DualAxisPlotPayload,
-        options: Options = .init(),
-        style: WorkbenchChartStyle = .init(),
-        displayState: DualAxisDisplayStateSnapshot = .default,
-        legendPoint: CGPoint? = nil
-    ) -> DualAxisPlotLayout {
-        let validLeft = payload.leftSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        let validRight = payload.rightSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        return compute(
-            payload: payload,
-            validLeftSeries: validLeft,
-            validRightSeries: validRight,
-            options: options,
-            style: style,
-            displayState: displayState,
-            legendPoint: legendPoint
-        )
-    }
-
-    static func compute(
-        payload: DualAxisPlotPayload,
         validLeftSeries: [DualAxisPlotSeries],
         validRightSeries: [DualAxisPlotSeries],
         options: Options = .init(),

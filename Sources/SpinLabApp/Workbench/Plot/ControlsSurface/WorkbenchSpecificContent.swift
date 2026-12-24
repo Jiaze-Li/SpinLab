@@ -77,37 +77,6 @@ struct WorkbenchSpecificInput {
         }
     }
 
-    static func text(_ id: String, prompt: String = "", text: Binding<String>, fills: Bool = true) -> WorkbenchSpecificInput {
-        WorkbenchSpecificInput(id: id, fills: fills) {
-            AnyView(
-                TextField(prompt, text: text)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WorkbenchUIStyle.controlValueFont)
-                    .frame(minWidth: WorkbenchInputWidth.compact, idealWidth: WorkbenchInputWidth.standard, maxWidth: fills ? .infinity : WorkbenchInputWidth.wide)
-                    .workbenchControl(.textField)
-            )
-        }
-    }
-
-    static func number(_ id: String, prompt: String = "", value: Binding<Double>, onCommit: (() -> Void)? = nil) -> WorkbenchSpecificInput {
-        WorkbenchSpecificInput(id: id) {
-            AnyView(
-                TextField(prompt, value: value, format: .number)
-                    .textFieldStyle(.roundedBorder)
-                    .font(WorkbenchUIStyle.controlValueFont)
-                    .frame(minWidth: WorkbenchInputWidth.compact, idealWidth: WorkbenchInputWidth.standard, maxWidth: WorkbenchInputWidth.standard)
-                    .workbenchControl(.textField)
-                    .onSubmit { onCommit?() }
-            )
-        }
-    }
-
-    static func button(_ id: String, title: String, action: @escaping () -> Void) -> WorkbenchSpecificInput {
-        WorkbenchSpecificInput(id: id) {
-            AnyView(Button(title, action: action).buttonStyle(.bordered).controlSize(.small))
-        }
-    }
-
     static func readout(_ id: String, text: String) -> WorkbenchSpecificInput {
         WorkbenchSpecificInput(id: id) {
             AnyView(Text(text).workbenchTextRole(.value).fixedSize(horizontal: false, vertical: true))

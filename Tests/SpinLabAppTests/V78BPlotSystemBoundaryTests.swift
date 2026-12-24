@@ -415,7 +415,7 @@ struct V78BPlotSystemBoundaryTests {
         #expect(manager.state(for: .only).seriesLabelOverrides.isEmpty)
     }
 
-    @Test("Payload opting into defaultPointTagsVisible keeps point-label hit targets when showPointTags is false")
+    @Test("Payload opting into defaultPointTagsVisible keeps point hit targets when showPointTags is false")
     func payloadOptingIntoDefaultPointTagsKeepsLabelsWhenTagsOff() throws {
         let payload = WorkbenchPlotPayload(
             workflowID: "generic",
@@ -432,10 +432,10 @@ struct V78BPlotSystemBoundaryTests {
 
         let output = try WorkbenchRenderPipeline.render(input)
 
-        #expect(!output.layout.pointLabelHitTargets.isEmpty)
+        #expect(!output.layout.pointDotHitTargets.isEmpty)
     }
 
-    @Test("Payload without defaultPointTagsVisible strips point-label hit targets when showPointTags is false")
+    @Test("Payload without defaultPointTagsVisible strips point hit targets when showPointTags is false")
     func payloadWithoutDefaultPointTagsStripsLabelsWhenTagsOff() throws {
         let payload = WorkbenchPlotPayload(
             workflowID: "generic",
@@ -451,6 +451,6 @@ struct V78BPlotSystemBoundaryTests {
 
         let output = try WorkbenchRenderPipeline.render(input)
 
-        #expect(output.layout.pointLabelHitTargets.isEmpty)
+        #expect(output.layout.pointDotHitTargets.isEmpty)
     }
 }

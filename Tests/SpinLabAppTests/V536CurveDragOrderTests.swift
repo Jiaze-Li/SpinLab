@@ -567,150 +567,6 @@ struct V536CurveDragOrderTests {
 
     // MARK: - Test case 7: Canvas hit-test
 
-    @Test("hitTestSeries returns the nearest series within radius")
-    func hitTestSeriesFindsNearestSeries() {
-        // Two horizontal series at y=0 and y=1 in data space
-        let seriesLow  = WorkbenchPlotSeries(label: "Low",  x: [0, 1], y: [0.0, 0.0], sourceRef: "/tmp/low.csv", sampleID: "low")
-        let seriesHigh = WorkbenchPlotSeries(label: "High", x: [0, 1], y: [1.0, 1.0], sourceRef: "/tmp/high.csv", sampleID: "high")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [seriesLow, seriesHigh],
-            reverseSeriesForLegend: false,
-            seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        // Use 1:1 pixel-to-screen mapping for simplicity
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-
-        // Data extents with 5% margin: yMin=-0.05, yMax=1.05, ySpan=1.1
-        // CG y for y=0: plotRect.minY + (0.05/1.1)*plotRect.height
-        let yMin = -0.05, ySpan = 1.1
-        let lowCGY = layout.plotRect.minY + CGFloat((0.0 - yMin) / ySpan) * layout.plotRect.height
-        // Screen y = (rendererH - cgY) * scaleY + fittedRect.minY (Y-flipped)
-        let lowScreenY = fittedRect.minY + (CGFloat(opts.height) - lowCGY) * (fittedRect.height / CGFloat(opts.height))
-        // Use midX of fitted rect as x (horizontal series spans full width)
-        let hitLocation = CGPoint(x: fittedRect.midX, y: lowScreenY)
-
-        let hit = layout.hitTestSeries(location: hitLocation, fittedRect: fittedRect, payload: payload, radius: 8)
-        #expect(hit?.sampleID == "low", "Should hit 'low' series at computed screen position")
-    }
-
-    @Test("hitTestSeries returns nil outside 8pt radius")
-    func hitTestSeriesMissesOutsideRadius() {
-        let series = WorkbenchPlotSeries(label: "A", x: [0, 1], y: [0.5, 0.5], sourceRef: "/tmp/A.csv", sampleID: "A")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [series], reverseSeriesForLegend: false, seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-
-        // Location far from any series (outside plot area)
-        let farPoint = CGPoint(x: -100, y: -100)
-        let hit = layout.hitTestSeries(location: farPoint, fittedRect: fittedRect, payload: payload, radius: 8)
-        #expect(hit == nil, "Should miss when location is far from all series")
-    }
-
-    @Test("hitTestSeries can grab a visibly stacked curve away from the exact stroke center")
-    func hitTestSeriesFindsOffsetStackedCurve() {
-        let low = WorkbenchPlotSeries(label: "Low", x: [0, 1], y: [0.0, 0.0], sourceRef: "/tmp/low.csv", sampleID: "low")
-        let high = WorkbenchPlotSeries(label: "High", x: [0, 1], y: [1.0, 1.0], sourceRef: "/tmp/high.csv", sampleID: "high")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [low, high],
-            reverseSeriesForLegend: false,
-            seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-
-        let yMin = -0.05
-        let ySpan = 1.1
-        let lowCGY = layout.plotRect.minY + CGFloat((0.0 - yMin) / ySpan) * layout.plotRect.height
-        let lowScreenY = fittedRect.minY + (CGFloat(opts.height) - lowCGY) * (fittedRect.height / CGFloat(opts.height))
-        let offsetLocation = CGPoint(x: fittedRect.midX + 9, y: lowScreenY + 6)
-
-        let hit = layout.hitTestSeries(location: offsetLocation, fittedRect: fittedRect, payload: payload, radius: 14)
-        #expect(hit?.sampleID == "low", "Visible curve should still be draggable with a small pointer offset")
-    }
-
-    @Test("hitTestSeries works when fitted image rect is narrower than the renderer plotRect")
-    func hitTestSeriesWorksWithNarrowFittedRect() {
-        let low = WorkbenchPlotSeries(label: "Low", x: [0, 1], y: [0.0, 0.0], sourceRef: "/tmp/low.csv", sampleID: "low")
-        let high = WorkbenchPlotSeries(label: "High", x: [0, 1], y: [1.0, 1.0], sourceRef: "/tmp/high.csv", sampleID: "high")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [low, high],
-            reverseSeriesForLegend: false,
-            seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: 629, height: 471.75)
-
-        let yMin = -0.05
-        let ySpan = 1.1
-        let lowCGY = layout.plotRect.minY + CGFloat((0.0 - yMin) / ySpan) * layout.plotRect.height
-        let lowScreenY = fittedRect.minY + (CGFloat(opts.height) - lowCGY) * (fittedRect.height / CGFloat(opts.height))
-        let hitLocation = CGPoint(x: fittedRect.midX, y: lowScreenY)
-
-        let hit = layout.hitTestSeries(location: hitLocation, fittedRect: fittedRect, payload: payload, radius: 14)
-        #expect(hit?.sampleID == "low", "Hit-testing should use the fitted image rect, not the renderer plotRect width")
-    }
-
-    @Test("hitTestSeries can hit a data-space curve spanning x=-3...3 and y around -1...1")
-    func hitTestSeriesHitsDataSpaceCurve() {
-        let xs = stride(from: -3.0, through: 3.0, by: 1.0).map { $0 }
-        let ys = xs.map { sin($0) * 0.9 }
-        let series = WorkbenchPlotSeries(label: "Wave", x: xs, y: ys, sourceRef: "/tmp/wave.csv", sampleID: "wave")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "H", yField: "R"),
-            series: [series],
-            reverseSeriesForLegend: false,
-            seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: 629, height: 471.75)
-
-        let xMin = xs.min() ?? 0
-        let xMax = xs.max() ?? 1
-        let yMin = ys.min() ?? 0
-        let yMax = ys.max() ?? 1
-        let targetX = 0.0
-        let targetY = 0.0
-        let cgX = layout.plotRect.minX + CGFloat((targetX - xMin) / (xMax - xMin)) * layout.plotRect.width
-        let cgY = layout.plotRect.minY + CGFloat((targetY - yMin) / (yMax - yMin)) * layout.plotRect.height
-        let screenX = fittedRect.minX + cgX * (fittedRect.width / CGFloat(opts.width))
-        let screenY = fittedRect.minY + (CGFloat(opts.height) - cgY) * (fittedRect.height / CGFloat(opts.height))
-
-        let hit = layout.hitTestSeries(location: CGPoint(x: screenX, y: screenY), fittedRect: fittedRect, payload: payload, radius: 14)
-        #expect(hit?.sampleID == "wave")
-    }
-
-    @Test("hitTestSeries skips series without sampleID")
-    func hitTestSeriesSkipsNilSampleID() {
-        let seriesNoID = WorkbenchPlotSeries(label: "NoID", x: [0, 1], y: [0.5, 0.5], sourceRef: "/tmp/noid.csv")
-        let payload = WorkbenchPlotPayload(
-            workflowID: "test", workflowDisplayName: "test", title: "",
-            axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
-            series: [seriesNoID], reverseSeriesForLegend: false, seriesReorderable: true
-        )
-        let opts = WorkbenchChartRenderer.Options()
-        let layout = WorkbenchPlotLayout.compute(options: opts, payload: payload, legendPoint: nil)
-        let fittedRect = CGRect(x: 0, y: 0, width: CGFloat(opts.width), height: CGFloat(opts.height))
-        let hit = layout.hitTestSeries(location: fittedRect.center, fittedRect: fittedRect, payload: payload, radius: 50)
-        #expect(hit == nil, "Series without sampleID must be skipped")
-    }
-
     // MARK: - Test case 8: Series identity storage
 
     @Test("updateSeriesLabel stores override by stable identity key")
@@ -744,9 +600,12 @@ struct V536CurveDragOrderTests {
         let sampleIDSeries = WorkbenchPlotSeries(label: "", x: [], y: [], sampleID: "sample-b")
         let indexSeries = WorkbenchPlotSeries(label: "", x: [], y: [])
 
-        #expect(WorkbenchSeriesOrderKeyResolver.resolve(for: sourceRefSeries, originalIndex: 7) == "/tmp/a.csv")
-        #expect(WorkbenchSeriesOrderKeyResolver.resolve(for: sampleIDSeries, originalIndex: 7) == "sample-b")
-        #expect(WorkbenchSeriesOrderKeyResolver.resolve(for: indexSeries, originalIndex: 7) == "7")
+        func key(_ series: WorkbenchPlotSeries) -> String? {
+            WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: [series]).first?.identityKey
+        }
+        #expect(key(sourceRefSeries) == "/tmp/a.csv")
+        #expect(key(sampleIDSeries) == "sample-b")
+        #expect(key(indexSeries) == "0")
     }
 
     @Test("migrateStateIfNeeded converts Int-string keys to sampleID")

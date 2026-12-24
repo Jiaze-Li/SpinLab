@@ -419,29 +419,6 @@ struct WorkbenchChartRenderer {
         }
     }
 
-    func measureTextWidth(_ text: String, size: CGFloat, bold: Bool = false, style: WorkbenchChartStyle = .init()) -> CGFloat {
-        PlotTextMeasurer.measuredWidth(
-            text,
-            fontSize: size,
-            fontName: style.fontName,
-            bold: bold,
-            boldFontName: style.boldFontName
-        )
-    }
-
-    func formatTick(_ value: Double, step: Double) -> String {
-        PlotAxisSpacingCalculator.formatTick(value, step: step)
-    }
-
-    func resolvedXTicks(
-        min: Double,
-        max: Double,
-        plotRect: CGRect,
-        style: WorkbenchChartStyle = .init()
-    ) -> (ticks: [Double], step: Double, targetCount: Int) {
-        PlotAxisSpacingCalculator.resolvedXTicks(min: min, max: max, plotRect: plotRect, style: style)
-    }
-
     // MARK: - Axis tick marks + numeric labels
 
     private func drawAxisTicks(

@@ -62,7 +62,6 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
         )
 
         XCTAssertEqual(geometry.placement, .left)
-        assertRect(geometry.pointLabelHitRect, CGRect(x: 32.5, y: 40, width: 50, height: 20))
         assertRect(geometry.pointDotHitRect, CGRect(x: 83, y: 43, width: 14, height: 14))
         assertPoint(geometry.drawAnchor, CGPoint(x: 82.5, y: 50))
     }
@@ -74,7 +73,6 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
         )
 
         XCTAssertEqual(geometry.placement, .below)
-        assertRect(geometry.pointLabelHitRect, CGRect(x: -5, y: 67.5, width: 50, height: 20))
         assertRect(geometry.pointDotHitRect, CGRect(x: 13, y: 88, width: 14, height: 14))
         assertPoint(geometry.drawAnchor, CGPoint(x: 20, y: 67.5))
     }
@@ -86,7 +84,6 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
         )
 
         XCTAssertEqual(geometry.placement, .left)
-        assertRect(geometry.pointLabelHitRect, CGRect(x: 32.5, y: 85, width: 50, height: 20))
         assertRect(geometry.pointDotHitRect, CGRect(x: 83, y: 88, width: 14, height: 14))
         assertPoint(geometry.drawAnchor, CGPoint(x: 82.5, y: 95))
     }
@@ -98,7 +95,6 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
         )
 
         XCTAssertEqual(geometry.placement, .right)
-        assertRect(geometry.pointLabelHitRect, CGRect(x: 27.5, y: 40, width: 50, height: 20))
         assertRect(geometry.pointDotHitRect, CGRect(x: 13, y: 43, width: 14, height: 14))
         assertPoint(geometry.drawAnchor, CGPoint(x: 27.5, y: 50))
     }
@@ -119,10 +115,6 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
             legendPoint: nil
         )
 
-        guard let hitTarget = layout.pointLabelHitTargets.first else {
-            XCTFail("Expected one point-label hit target")
-            return
-        }
         guard let dotTarget = layout.pointDotHitTargets.first else {
             XCTFail("Expected one point-dot hit target")
             return
@@ -139,10 +131,9 @@ final class V712PointLabelGeometryParityTests: XCTestCase {
             plotRect: layout.plotRect
         )
 
-        XCTAssertEqual(hitTarget.seriesIndex, 0)
-        XCTAssertEqual(hitTarget.pointIndex, 0)
+        XCTAssertEqual(dotTarget.seriesIndex, 0)
+        XCTAssertEqual(dotTarget.pointIndex, 0)
         XCTAssertEqual(geometry.placement, .left)
-        assertRect(hitTarget.hitRect, geometry.pointLabelHitRect)
         assertRect(dotTarget.hitRect, geometry.pointDotHitRect)
     }
 }
