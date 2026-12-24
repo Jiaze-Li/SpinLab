@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:12:40.628Z",
+  "task": {
+    "id": "claude/gui-acceptance-three-steps",
+    "branch": "claude/gui-acceptance-three-steps",
+    "title": "claude/gui-acceptance-three-steps",
+    "task": "Development branch: claude/gui-acceptance-three-steps",
+    "started": "2026-12-24T05:11:31Z",
+    "status": "In progress",
+    "current": "Require GUI acceptance only for three costly steps and replay every flow at each checkup",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f536e27c7daad3eb6a460636392775b027d494f6",
+        "branch": "claude/gui-acceptance-three-steps",
+        "timestamp": "2026-12-24T05:11:31Z",
+        "message": "Require GUI acceptance only for three costly steps and replay every flow at each checkup"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
