@@ -1,0 +1,30 @@
+name: Mac probe
+# Trial only: can the runner on Jack's Mac read what the phone tests need? Prints yes or no, no contents.
+on:
+  push:
+    branches: [cloud-test-mac/probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'Jiaze-Li/SpinLab'
+    runs-on: [self-hosted, spinlab-mac]
+    timeout-minutes: 3
+    steps:
+      - run: |
+          python3 --version; command -v python3
+          python3 -c 'import pytest, matplotlib; print("pytest", pytest.__version__)' || true
+          node --version || true
+          node -e 'require("node:sqlite"); console.log("node:sqlite yes")' 2>&1 | tail -1 || true
+          [ -d "/Applications/Google Chrome.app" ] && echo chrome yes
+          command -v gh git swift || true
+          python3 - <<'P'
+          import subprocess, os
+          web = os.path.expanduser("~/Downloads/scripts/SpinLab-Web-Library")
+          code = "import os,sys; w=sys.argv[1]; os.listdir(w); open(w+'/functions/api/ops/attachment.js').read(1); print('web checkout readable')"
+          try:
+              r = subprocess.run(["python3", "-c", code, web], capture_output=True, text=True, timeout=20)
+              print(r.stdout.strip() or r.stderr.strip().splitlines()[-1].split(":")[0:2])
+          except subprocess.TimeoutExpired:
+              print("web checkout: no answer in 20 s (macOS may be asking)")
+          P
