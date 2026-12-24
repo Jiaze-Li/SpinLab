@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:09:32.672Z",
+  "updatedAt": "2026-12-24T11:22:44.818Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
     "title": "mac-tests-both-queues",
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge #870 (test groups side by side with the newer build system)",
     "next": "",
     "history": [
@@ -152,13 +152,15 @@
     ],
     "pr": {
       "number": 877,
-      "state": "open",
+      "state": "closed",
       "title": "Need Jack's Mac for fewer tests, and give a full run the first free Mac",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/877",
-      "merged": false,
-      "updatedAt": "2026-12-24T11:09:17Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T11:22:23Z",
+      "closedAt": "2026-12-24T11:22:24Z",
+      "updatedAt": "2026-12-24T11:22:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T11:22:23Z",
+    "outcome": "Merged"
   }
 }
