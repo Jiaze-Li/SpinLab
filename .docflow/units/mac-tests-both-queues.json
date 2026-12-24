@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:42:43.309Z",
+  "updatedAt": "2026-12-24T09:46:49.507Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,7 +8,7 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Merge main (#868) into mac-tests-both-queues",
+    "current": "Merge #859 into mac-tests-both-queues",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T09:42:25Z",
         "text": "Measure menu widths in a window, so the check holds on every Mac"
+      },
+      {
+        "at": "2026-12-24T09:46:33Z",
+        "text": "Merge main (#868) into mac-tests-both-queues"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T09:42:25Z",
         "message": "Merge main (#868) into mac-tests-both-queues"
+      },
+      {
+        "sha": "598b792c0252dce9ad9528d0b514ec60b51301eb",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:46:33Z",
+        "message": "Merge #859 into mac-tests-both-queues"
       }
     ],
     "pr": null,
