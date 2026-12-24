@@ -67,7 +67,7 @@ SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <fol
 | Which files are analysis inputs | `SpinLabImportPipeline` extensions and the PPMS slim/full pairing of `InboxImportFilterService` |
 | Sample, workflow, conditions | `InboxConfirmationDraftBuilder` (the page's `defaultConfirmationDraft` calls the same builder) |
 | Library match and route status | `InboxRoutingState` over the active Library samples |
-| Warnings | `PendingRoutePresentationBuilder` with the Registry substrate check |
+| Warnings | `PendingRoutePresentationBuilder`, with the Library substrate check of `InboxRoutingState` |
 | Already stored in the Library | `V2DuplicateSourceCheck` (same bytes, same Sample) |
 
 `InboxAgentPreviewTests` checks that the preview and the page suggest the same values for the same file.
@@ -75,7 +75,7 @@ SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <fol
 ## The preview file (`spinlab.inbox-agent.preview/v1`)
 
 - **measurements**: one per analysis input, with every file of its instrument run folder (`analysisInput`,
-  `slimCopy`, `companion`). Each value carries its source: `rule` (with the rule reference), `registry`,
+  `slimCopy`, `companion`). Each value carries its source: `rule` (with the rule reference),
   `folder` (folder-name fallback), `default`, `answer` or `none`. A guess is never labelled `rule`.
 - **status** per measurement: `ready`, `needsAnswer`, `alreadyInLibrary`, `duplicateInBatch` (same bytes as
   another file of this batch), `emptyFile` (a 0-byte full CSV whose PPMS slim copy holds data: archived as it is, never stored and never asked about),
@@ -91,8 +91,7 @@ SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <fol
 - **Destination parts**: `personalArchive.segments` gives each folder with its source:
   `folder` (an existing archive folder is reused; names compare by letters and digits only, so `3W` and `3-w`
   are one), `rule` (made from the confirmed Library sample as `<batch> <face>`, or the device the Inbox rule read
-  from the file name) or `answer`. A batch ID that names several identifiers, such as `PN108/SRO3` (read as the Registry
-  reads such a cell), fits an existing folder of any of them (`PN108 110`), and a new folder takes the first. The
+  from the file name) or `answer`. A batch ID that names several identifiers, such as `PN108/SRO3`, fits an existing folder of any of them (`PN108 110`), and a new folder takes the first. The
   type folder is the workflow's ID or display name among the archive root's folders. Anything the rule and the archive cannot settle is a question (`archiveTypeFolder`,
   `archiveSampleFolder` when several folders fit, the sample shows no face or its batch ID cannot be a folder name,
   `archiveDevice`), each listing the folders that may fit, or every folder there when none does, answered with

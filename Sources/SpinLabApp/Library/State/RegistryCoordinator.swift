@@ -4,7 +4,6 @@ import SpinLabCore
 struct RegistryLoadContext {
     var installedURL: URL
     var sourceURL: URL?
-    var registryState: SampleRegistryIndexing
 }
 
 typealias RegistryLoadOutcome = WorkflowOutcome<RegistryLoadContext>
@@ -33,18 +32,8 @@ struct RegistryCoordinator {
         }
 
         do {
-            let snapshot = try await registryLifecycleService.loadSnapshot(
-                from: installedURL,
-                dataActor: dataActor
-            )
-            let registryState = SnapshotSampleRegistryIndex(snapshot: snapshot)
-            return .success(
-                RegistryLoadContext(
-                    installedURL: installedURL,
-                    sourceURL: sourceURL,
-                    registryState: registryState
-                )
-            )
+            try await dataActor.checkRegistryWorkbook(at: installedURL)
+            return .success(RegistryLoadContext(installedURL: installedURL, sourceURL: sourceURL))
         } catch {
             return .failure(AppError.from(error, fallback: "Failed to load sample registry."))
         }
@@ -68,18 +57,8 @@ struct RegistryCoordinator {
         }
 
         do {
-            let snapshot = try await registryLifecycleService.loadSnapshot(
-                from: fallbackURL,
-                dataActor: dataActor
-            )
-            let registryState = SnapshotSampleRegistryIndex(snapshot: snapshot)
-            return .success(
-                RegistryLoadContext(
-                    installedURL: fallbackURL,
-                    sourceURL: nil,
-                    registryState: registryState
-                )
-            )
+            try await dataActor.checkRegistryWorkbook(at: fallbackURL)
+            return .success(RegistryLoadContext(installedURL: fallbackURL, sourceURL: nil))
         } catch {
             return .failure(AppError.from(error, fallback: "Failed to reload sample registry."))
         }

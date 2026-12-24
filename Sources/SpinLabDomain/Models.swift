@@ -208,6 +208,8 @@ extension SpinLabDomain {
         package var conflicts: [String] = []
         package var routePlan: RoutePlan
         package var nameConflictWarning: String?
+        /// The file name's substrate fits none, or more than one, of the Library samples of its batch.
+        package var substrateWarning: String?
 
         package init(
             mode: RoutingScopeMode,
@@ -216,7 +218,8 @@ extension SpinLabDomain {
             unresolvedScopes: [String] = [],
             conflicts: [String] = [],
             routePlan: RoutePlan,
-            nameConflictWarning: String? = nil
+            nameConflictWarning: String? = nil,
+            substrateWarning: String? = nil
         ) {
             self.mode = mode
             self.verdict = verdict
@@ -225,6 +228,7 @@ extension SpinLabDomain {
             self.conflicts = conflicts
             self.routePlan = routePlan
             self.nameConflictWarning = nameConflictWarning
+            self.substrateWarning = substrateWarning
         }
     }
 

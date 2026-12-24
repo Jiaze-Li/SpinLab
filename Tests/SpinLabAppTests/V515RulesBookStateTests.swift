@@ -159,8 +159,6 @@ struct V515RulesBookStateTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-v515-startup-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-                        registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),
                         dataActor: SpinLabDataActor()
@@ -207,8 +205,6 @@ struct V515RulesBookStateTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-v515-partial-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-                        registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),
                         dataActor: SpinLabDataActor()
@@ -265,8 +261,6 @@ struct V515RulesBookStateTests {
                                 rootURL: FileManager.default.temporaryDirectory
                                     .appendingPathComponent("spinlab-v515-switch-\(UUID().uuidString)", isDirectory: true)
                             ),
-                            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-                            registrySubstrateRules: RegistrySubstrateRuleBook(),
                             routingCapabilities: .live,
                             ruleRuntime: DefaultRuleRuntimeCapability(),
                             dataActor: SpinLabDataActor()
@@ -312,8 +306,6 @@ struct V515RulesBookStateTests {
                                 rootURL: FileManager.default.temporaryDirectory
                                     .appendingPathComponent("spinlab-v515-migrate-\(UUID().uuidString)", isDirectory: true)
                             ),
-                            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
-                            registrySubstrateRules: RegistrySubstrateRuleBook(),
                             routingCapabilities: .live,
                             ruleRuntime: DefaultRuleRuntimeCapability(),
                             dataActor: SpinLabDataActor()

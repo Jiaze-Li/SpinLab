@@ -22,13 +22,11 @@ extension SpinLabAppState {
     }
 
     func applyLoadedRegistryContext(_ context: RegistryLoadContext) {
-        sampleRegistry = context.registryState
         updateLibraryRegistryPaths(installedURL: context.installedURL, sourceURL: context.sourceURL)
         libraryFeatureStore.libraryPreview = nil
         libraryFeatureStore.libraryPreviewWarnings = []
         libraryFeatureStore.libraryPreviewMessage = nil
         libraryFeatureStore.librarySyncStatusMessage = nil
-        refreshPendingDrawerMatches()
     }
 
     func resolveRegistrySourceURL() -> URL? {

@@ -250,7 +250,7 @@ private actor StubNumericDisplayDataActor: SpinLabDataActing {
         self.delayNanoseconds = delayNanoseconds
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
+    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
         throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 1)
     }
 
@@ -279,7 +279,7 @@ private actor StubSearchAndNumericDisplayDataActor: SpinLabDataActing {
         self.bySampleKey = bySampleKey
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
+    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
         throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 1)
     }
 

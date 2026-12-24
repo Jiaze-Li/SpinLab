@@ -76,7 +76,7 @@ extension InboxAgentPreviewService {
         // 2. The sample's folder: batch and crystal face, as the Library names the sample. A batch ID that names
         //    several identifiers ("PN108/SRO3", #637) fits a folder of any of them; a new folder takes the first.
         let facet = Self.facet(of: sample.substrateDisplay)
-        let batchNames = Self.batchNames(of: sample.batchId)
+        let batchNames = LibraryBatchNames.names(of: sample.batchId)
         let batchKeys = batchNames.map(Self.tokens)
         let siblings = archive.subfolders(at: typePath)
         let sampleFolder: InboxAgentPreview.Value
@@ -129,13 +129,6 @@ extension InboxAgentPreviewService {
         var plan = archive.plan(for: m.files, folder: destination)
         plan.segments = .init(typeFolder: type, sampleFolder: sampleFolder, deviceFolder: device)
         m.personalArchive = plan
-    }
-
-    /// The batch names a Library batch ID gives, in order: each identifier of a cell such as "PN108/SRO3" (the same
-    /// reading as the Registry's), or the whole ID when it names none.
-    static func batchNames(of batchId: String) -> [String] {
-        let names = RegistryIdentifierCell.parse(batchId).identifiers.map(\.raw)
-        return names.isEmpty ? [batchId] : names
     }
 
     /// A single safe folder name: no separators, not hidden, not "." or "..".

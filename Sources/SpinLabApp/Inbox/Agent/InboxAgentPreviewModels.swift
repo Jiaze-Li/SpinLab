@@ -112,7 +112,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var reason: String?
     }
 
-    /// A value and where it came from: "rule" (a Rules Book rule), "registry", "folder" (folder-name
+    /// A value and where it came from: "rule" (a Rules Book rule), "folder" (folder-name
     /// fallback), "answer" (an answer for this batch) or "none". An AI guess is never labelled "rule".
     struct Value: Codable, Equatable {
         var value: String?

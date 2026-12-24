@@ -22,7 +22,6 @@ struct InboxAgentPreviewService {
 
     var importPipeline: SpinLabImportPipeline
     var draftBuilder: InboxConfirmationDraftBuilder
-    var registrySubstrateRules: any RegistrySubstrateRuleProviding = RegistrySubstrateRuleBook()
     var routingCapabilities: RoutingCapabilities = .live
     var ruleRuntime: any RuleRuntimeCapability = DefaultRuleRuntimeCapability()
     var libraryStore = LibraryStore()
@@ -40,7 +39,6 @@ struct InboxAgentPreviewService {
         let library = loadLibrary(request.libraryRoot)
         let routing = InboxRoutingState(routingCapabilities: routingCapabilities, ruleRuntime: ruleRuntime)
         routing.rebuildDrawerMatchCandidates(from: library.samples)
-        let resolver = ArchivedRecordResolverService(registrySubstrateRules: registrySubstrateRules)
         let presentationBuilder = PendingRoutePresentationBuilder()
         let router = archiveRouter(for: request)
         // An input folder inside the personal archive holds archived files, which are never trashed.
@@ -70,17 +68,13 @@ struct InboxAgentPreviewService {
                 continue
             }
             guard let pending = pendingImport(for: scanned.analysisInput.url) else { continue }
-            let lookup = draftBuilder.registryLookup(for: pending)
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
             let snapshot = routing.pendingRoutingSnapshot(for: pending)
-            let presentation = presentationBuilder.build(
-                pending: pending, routingSnapshot: snapshot,
-                substrateWarning: resolver.substrateWarning(for: pending, registryLookup: lookup)
-            )
+            let presentation = presentationBuilder.build(pending: pending, routingSnapshot: snapshot)
             var measurement = InboxAgentPreview.Measurement(
                 id: id, folder: scanned.folder, analysisInput: scanned.analysisInput.relativePath, files: files,
                 workflow: workflowValue(draft: draft, hints: pending.parsedHints),
-                sample: sampleTarget(draft: draft, hints: pending.parsedHints, lookup: lookup, snapshot: snapshot, library: library, routing: routing),
+                sample: sampleTarget(draft: draft, hints: pending.parsedHints, snapshot: snapshot, library: library, routing: routing),
                 measurementName: draft.measurementName,
                 conditions: conditionValues(draft: draft, hints: pending.parsedHints),
                 routeStatus: presentation.verdict.rawValue,
@@ -242,7 +236,7 @@ struct InboxAgentPreviewService {
 
     private func sampleTarget(
         draft: PendingImportConfirmationDraft, hints: SpinLabDomain.ParsedFilenameHints,
-        lookup: SampleRegistryLookupResult?, snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary,
+        snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary,
         routing: InboxRoutingState
     ) -> InboxAgentPreview.SampleTarget {
         let name = draft.sampleName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -254,8 +248,6 @@ struct InboxAgentPreviewService {
             rule = ref
         } else if !name.isEmpty, hints.folderDerivedSampleKeys.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
             source = "folder"
-        } else if lookup != nil, !name.isEmpty {
-            source = "registry"
         } else {
             source = name.isEmpty ? "none" : "default"
         }
@@ -296,10 +288,8 @@ struct InboxAgentPreviewService {
             guard !value.isEmpty else { continue }
             if let rule = hints.hintSources["condition.\(key)"] {
                 values[key] = .init(value: value, source: "rule", rule: rule)
-            } else if hints.typedConditions[key] != nil || hints.conditionValues[key] != nil {
-                values[key] = .init(value: value, source: "rule", rule: nil)
             } else {
-                values[key] = .init(value: value, source: "registry", rule: nil)
+                values[key] = .init(value: value, source: "rule", rule: nil)
             }
         }
         return values

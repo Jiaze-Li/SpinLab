@@ -63,7 +63,7 @@ struct V515OriginTreatmentSemanticTests {
     @Test("hasStandaloneOriginToken returns true for 'origin' token in filename")
     func hasStandaloneOriginTokenForOrigin() throws {
         let provider = try makeProvider(config: Self.configWithOrigin)
-        let ruleBook = RegistrySubstrateRuleBook(ruleLoadResult: RuleLoader.LoadResult(
+        let ruleBook = SubstrateMatchRuleBook(ruleLoadResult: RuleLoader.LoadResult(
             ruleSet: provider.ruleSet(),
             warnings: [],
             metadata: RuleLoader.RuleMetadata(
