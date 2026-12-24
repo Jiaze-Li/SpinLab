@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:59:48.439Z",
+  "task": {
+    "id": "cloud-test-github/cost-serial",
+    "branch": "cloud-test-github/cost-serial",
+    "title": "cloud-test-github/cost-serial",
+    "task": "Development branch: cloud-test-github/cost-serial",
+    "started": "2026-12-24T07:59:33Z",
+    "status": "In progress",
+    "current": "TEMPORARY experiment: serial profile",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ac5b60694b6ef1658a8a37e40772fe1244e49e99",
+        "branch": "cloud-test-github/cost-serial",
+        "timestamp": "2026-12-24T07:59:33Z",
+        "message": "TEMPORARY experiment: serial profile"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
