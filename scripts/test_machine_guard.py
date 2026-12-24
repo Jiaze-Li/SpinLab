@@ -36,6 +36,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -425,6 +426,10 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         expected = candidate()
         require_review(expected, args[2] if len(args) == 3 else None)
         print(f"[tests] final {suite} verification at {expected}", flush=True)
+        if swift and shutil.which("swift") is None:
+            import cloud_full_run
+
+            return cloud_full_run.run(expected)
     elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
         if swift:
             os.environ["SPINLAB_TEST_DIAGNOSTIC"] = "1"
@@ -444,7 +449,12 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         if expected and status == 0 and candidate() != expected:
             raise ValueError("HEAD changed during verification. Discard this result.")
         return status
-    return main(["--", *command], expected=expected)
+    status = main(["--", *command], expected=expected)
+    if swift and expected and status == 0:
+        import cloud_full_run
+
+        cloud_full_run.settle_here(expected)
+    return status
 
 
 def suite_entry(suite: str, args: Sequence[str]) -> int:
