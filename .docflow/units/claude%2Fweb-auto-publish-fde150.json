@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:57:33.157Z",
+  "updatedAt": "2026-12-24T04:57:38.427Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
@@ -40,7 +40,14 @@
         "message": "Bring in main with the reorganised Publish area"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 853,
+      "state": "open",
+      "title": "Publish the Web Library by itself after any Library change and hold only important problems",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/853",
+      "merged": false,
+      "updatedAt": "2026-12-24T04:57:20Z"
+    },
     "completed": null,
     "outcome": null
   }
