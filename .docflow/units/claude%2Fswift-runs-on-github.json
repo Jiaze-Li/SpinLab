@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:09:08.805Z",
+  "updatedAt": "2026-12-24T08:17:13.891Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
     "status": "In progress",
-    "current": "Settle through GitHub's compare and count a script named without its ending as used",
+    "current": "Keep the skip reporting together in run_tests_in_parallel.py",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T08:08:48Z",
         "text": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses"
+      },
+      {
+        "at": "2026-12-24T08:16:56Z",
+        "text": "Settle through GitHub's compare and count a script named without its ending as used"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/swift-runs-on-github",
         "timestamp": "2026-12-24T08:08:48Z",
         "message": "Settle through GitHub's compare and count a script named without its ending as used"
+      },
+      {
+        "sha": "a60487e12cf32ca209892da15c1ccd8e3081da57",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T08:16:56Z",
+        "message": "Keep the skip reporting together in run_tests_in_parallel.py"
       }
     ],
     "pr": {
