@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T17:38:46.592Z",
+  "task": {
+    "id": "cloud-test-mac/flaky-tests-main",
+    "branch": "cloud-test-mac/flaky-tests-main",
+    "title": "cloud-test-mac/flaky-tests-main",
+    "task": "Development branch: cloud-test-mac/flaky-tests-main",
+    "started": "2026-12-24T17:38:29Z",
+    "status": "In progress",
+    "current": "Scratch: check the two steadied tests on merged main",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b7f06d6ff47369259097643ec5b33a5e7a1fc526",
+        "branch": "cloud-test-mac/flaky-tests-main",
+        "timestamp": "2026-12-24T17:38:29Z",
+        "message": "Scratch: check the two steadied tests on merged main"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
