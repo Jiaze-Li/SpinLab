@@ -21,15 +21,3 @@ extension LibraryRegistryParser {
         self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
     }
 }
-
-@MainActor
-extension LibraryFeatureStore {
-    /// Applies only the pending selection (if any) and clears the pending record. The app
-    /// commits whole navigations through `SpinLabAppState` instead.
-    func applyPendingSelectionChangeIfNeeded() -> SelectionChangeOutcome? {
-        guard let pending = takePendingNavigation(), let selection = pending.selection else {
-            return nil
-        }
-        return applySelectionChange(selection)
-    }
-}

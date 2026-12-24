@@ -357,7 +357,7 @@ enum MeasurementMappingValidator {
             if derived.kind != MeasurementMappingProfile.currentFromRatioKind { return "unknown derived column '\(derived.kind)'" }
             if profile.deviceScope != .singleDevice { return "derived columns are only for singleDevice profiles" }
             for (reference, family) in [(derived.voltage, PhysicalQuantityUnitFamily.voltage), (derived.resistance, .resistance)] {
-                if PhysicalQuantityRegistry.entry(for: reference.quantity).unitFamily != family { return "derived column uses the wrong quantity" }
+                if PhysicalQuantityRegistry.unitFamily(for: reference.quantity) != family { return "derived column uses the wrong quantity" }
                 if let problem = referenceProblem(reference, in: candidates) { return problem }
             }
             let voltage = candidates.filter {
@@ -380,7 +380,7 @@ enum MeasurementMappingValidator {
             let families: [(MeasurementMappingProfile.SignalReference, PhysicalQuantityUnitFamily)] =
                 [(check.resistance, .resistance), (check.voltage, .voltage), (check.current, .current)]
             for (reference, family) in families {
-                if PhysicalQuantityRegistry.entry(for: reference.quantity).unitFamily != family { return "consistency check uses the wrong quantity" }
+                if PhysicalQuantityRegistry.unitFamily(for: reference.quantity) != family { return "consistency check uses the wrong quantity" }
                 if let problem = referenceProblem(reference, in: candidates) { return problem }
             }
             let bases = [check.voltage, check.current].map { reference in

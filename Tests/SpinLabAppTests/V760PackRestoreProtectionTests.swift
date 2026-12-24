@@ -751,15 +751,15 @@ struct V760RequiredFieldDecodeFailureTests {
             ingestionResult: ThreeOmegaIngestionResult(fieldSweeps: [], rtResult: nil, device: ""),
             scalingResult: nil
         )
-        let resultData = try JSONEncoder().encode(result)
-        let pack = AnalysisPack(
+        var pack = try AnalysisPack(
             label: "Corrupt Config Pack",
             workflowID: "3w",
             filePaths: [],
             sampleKeys: [],
-            config: Data(badConfigJSON.utf8),
-            result: resultData
+            config: Data(),
+            result: result
         )
+        pack.config = Data(badConfigJSON.utf8)
         vault.add(pack)
 
         let priorIngestionResult = store.ingestionResult

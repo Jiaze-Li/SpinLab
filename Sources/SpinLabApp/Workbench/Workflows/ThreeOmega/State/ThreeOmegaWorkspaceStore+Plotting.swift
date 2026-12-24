@@ -200,7 +200,6 @@ extension ThreeOmegaWorkspaceStore: WorkbenchWorkspaceProviding {
                 "rtLoaded":     result.rtResult != nil ? "yes" : "no"
             ],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

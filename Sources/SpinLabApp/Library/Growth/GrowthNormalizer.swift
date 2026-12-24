@@ -30,21 +30,6 @@ enum GrowthInputOrigin: Hashable, Sendable {
 }
 
 struct GrowthIssue: Hashable, Sendable, LocalizedError {
-    enum Code: String, Hashable, Sendable {
-        case unknownGrowthType
-        case tagNotInType
-        case missingRequired
-        case nonFiniteValue
-        case notWholeNumber
-        case belowMinimum
-        case unsupportedUnit
-        case unparseable
-        case missingYear
-        case conflictingValues
-        case invalidOccurrenceDate
-    }
-
-    var code: Code
     var key: String
     var detail: String
 
@@ -79,7 +64,7 @@ enum GrowthNormalizer {
     private enum Parsed {
         case value(GrowthValue, GrowthProvenance)
         case pending(GrowthPendingItem.Reason)
-        case issue(GrowthIssue.Code, String)
+        case issue(String)
     }
 
     private struct Builder {
@@ -100,7 +85,7 @@ enum GrowthNormalizer {
             guard let existing else { return incoming }
             if existing.value == incoming.value { return existing.rank >= incoming.rank ? existing : incoming }
             if existing.rank != incoming.rank { return existing.rank > incoming.rank ? existing : incoming }
-            issues.append(GrowthIssue(code: .conflictingValues, key: key,
+            issues.append(GrowthIssue(key: key,
                                       detail: "\(tagID) was given two different values (\(existing.value.canonicalText) and \(incoming.value.canonicalText))."))
             return existing
         }
@@ -115,7 +100,7 @@ enum GrowthNormalizer {
         allowedExtraTagIDs: Set<String> = []
     ) -> GrowthNormalizationResult {
         guard let config = rules.config(for: growthTypeID) else {
-            return GrowthNormalizationResult(issues: [GrowthIssue(code: .unknownGrowthType, key: growthTypeID, detail: "Unknown Growth Type.")])
+            return GrowthNormalizationResult(issues: [GrowthIssue(key: growthTypeID, detail: "Unknown Growth Type.")])
         }
         var builder = Builder()
 
@@ -146,7 +131,7 @@ enum GrowthNormalizer {
 
         let allowed = Set(config.tagIDs).union(allowedExtraTagIDs)
         for (tagID, candidate) in builder.candidates where !allowed.contains(tagID) && candidate.provenance.kind != .defaulted {
-            builder.issues.append(GrowthIssue(code: .tagNotInType, key: tagID, detail: "\(tagID) is not a field of Growth Type \(growthTypeID)."))
+            builder.issues.append(GrowthIssue(key: tagID, detail: "\(tagID) is not a field of Growth Type \(growthTypeID)."))
         }
         if enforceRequired {
             for tagID in config.requiredTagIDs {
@@ -159,7 +144,7 @@ enum GrowthNormalizer {
                     present = false
                 }
                 if !present {
-                    builder.issues.append(GrowthIssue(code: .missingRequired, key: tagID, detail: "\(tagID) is required for Growth Type \(growthTypeID)."))
+                    builder.issues.append(GrowthIssue(key: tagID, detail: "\(tagID) is required for Growth Type \(growthTypeID)."))
                 }
             }
         }
@@ -195,18 +180,10 @@ enum GrowthNormalizer {
             if origin.isHistorical {
                 builder.pending.append(GrowthPendingItem(key: key, raw: raw, reason: reason))
             } else {
-                builder.issues.append(GrowthIssue(code: issueCode(for: reason), key: key, detail: "Could not read '\(raw)' as \(tag.label)."))
+                builder.issues.append(GrowthIssue(key: key, detail: "Could not read '\(raw)' as \(tag.label)."))
             }
-        case .issue(let code, let detail):
-            builder.issues.append(GrowthIssue(code: code, key: key, detail: detail))
-        }
-    }
-
-    private static func issueCode(for reason: GrowthPendingItem.Reason) -> GrowthIssue.Code {
-        switch reason {
-        case .unsupportedUnit: return .unsupportedUnit
-        case .missingYear: return .missingYear
-        default: return .unparseable
+        case .issue(let detail):
+            builder.issues.append(GrowthIssue(key: key, detail: detail))
         }
     }
 
@@ -232,7 +209,7 @@ enum GrowthNormalizer {
     private static func parseNumber(tag: GrowthTagDefinition, raw: String, origin: GrowthInputOrigin) -> Parsed {
         let whole = NSRange(raw.startIndex..., in: raw)
         if nonFinitePattern.firstMatch(in: raw, range: whole) != nil {
-            return .issue(.nonFiniteValue, "\(tag.label) must be a finite number.")
+            return .issue("\(tag.label) must be a finite number.")
         }
         guard let match = numberPattern.firstMatch(in: raw, range: whole),
               let numberRange = Range(match.range(at: 1), in: raw),
@@ -245,13 +222,13 @@ enum GrowthNormalizer {
             return .pending(.unsupportedUnit)
         }
         guard let number = Decimal(string: numberText) else {
-            return .issue(.nonFiniteValue, "\(tag.label) is out of range.")
+            return .issue("\(tag.label) is out of range.")
         }
         let converted = number * factor
         let doubleValue = NSDecimalNumber(decimal: converted).doubleValue
-        guard doubleValue.isFinite else { return .issue(.nonFiniteValue, "\(tag.label) must be a finite number.") }
+        guard doubleValue.isFinite else { return .issue("\(tag.label) must be a finite number.") }
         if !tag.satisfiesMinimum(doubleValue) {
-            return .issue(.belowMinimum, "\(tag.label) is below the allowed range.")
+            return .issue("\(tag.label) is below the allowed range.")
         }
         let provenance = GrowthProvenance(kind: unit.isEmpty ? .entered : .converted, raw: raw, rule: nil)
         if tag.kind == .integer {
@@ -259,7 +236,7 @@ enum GrowthNormalizer {
             var source = converted
             NSDecimalRound(&rounded, &source, 0, .plain)
             guard rounded == converted, abs(doubleValue) < 9_000_000_000_000_000 else {
-                return .issue(.notWholeNumber, "\(tag.label) must be a whole number.")
+                return .issue("\(tag.label) must be a whole number.")
             }
             return .value(.integer(Int(NSDecimalNumber(decimal: converted).int64Value)), provenance)
         }
@@ -290,7 +267,7 @@ enum GrowthNormalizer {
         case .canonical(let text):
             return .value(.text(text), GrowthProvenance(kind: text == raw ? .entered : .converted, raw: raw, rule: nil))
         case .notACalendarDate:
-            return .issue(.invalidOccurrenceDate, "'\(raw)' is not a real calendar date.")
+            return .issue("'\(raw)' is not a real calendar date.")
         case .unparseable:
             return .pending(.unparseable)
         case .noMatch:
@@ -309,8 +286,8 @@ enum GrowthNormalizer {
         case .value(let value, let provenance):
             builder.assign(energyTag.id, Candidate(value: value, provenance: provenance, rank: rankExplicit), key: key)
             return
-        case .issue(let code, let detail):
-            builder.issues.append(GrowthIssue(code: code, key: key, detail: detail))
+        case .issue(let detail):
+            builder.issues.append(GrowthIssue(key: key, detail: detail))
             return
         case .pending:
             break
@@ -324,7 +301,7 @@ enum GrowthNormalizer {
         for (tagID, value) in parts {
             guard let value, let tag = GrowthTagDictionary.tag(tagID) else { continue }
             guard value.isFinite else {
-                builder.issues.append(GrowthIssue(code: .nonFiniteValue, key: key, detail: "\(tag.label) must be a finite number."))
+                builder.issues.append(GrowthIssue(key: key, detail: "\(tag.label) must be a finite number."))
                 continue
             }
             builder.assign(tagID, Candidate(value: .double(value), provenance: provenance, rank: rankExplicit), key: key)
@@ -362,7 +339,7 @@ enum GrowthNormalizer {
         if origin.isHistorical {
             builder.pending.append(GrowthPendingItem(key: key, raw: raw, reason: .ambiguousValue))
         } else {
-            builder.issues.append(GrowthIssue(code: .unparseable, key: key, detail: "Could not read '\(raw)'."))
+            builder.issues.append(GrowthIssue(key: key, detail: "Could not read '\(raw)'."))
         }
     }
 

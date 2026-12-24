@@ -17,7 +17,6 @@ struct BuildSampleWorkSummariesUseCase {
     struct Input {
         let hits: [WorkflowMeasurementSearchHit]
         let workflowColumns: [WorkflowColumn]
-        let refreshedAt: Date
     }
 
     let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
@@ -60,7 +59,6 @@ struct BuildSampleWorkSummariesUseCase {
                     displayTitle: displayTitle,
                     workflowRows: workflowRows,
                     unknownWorkflowIDs: unknownWorkflowIDs,
-                    lastRefreshedAt: input.refreshedAt,
                     lastActivityAt: lastActivityAt
                 )
             )

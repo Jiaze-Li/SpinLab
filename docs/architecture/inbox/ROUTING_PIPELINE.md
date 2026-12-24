@@ -5,7 +5,7 @@ A dropped file becomes a pending item with a parsed reading, a route plan and a 
 ## Intake
 
 1. `InboxImportFilterService` expands the dropped files and folders (hidden files skipped) and keeps files whose extension is in `import_filters.json` `supportedFileExtensions` and not in `ignoredFileExtensions`; both lists are read live from the active Rules Book.
-2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path, case-insensitive file name or SHA-256 content fingerprint (`ContentFingerprintService`) is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
+2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path or case-insensitive file name, and then `InboxFeatureStore.startImportFiles` one whose SHA-256 content fingerprint (`ContentFingerprintService`), is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
 3. `SpinLabImportPipeline` (`ImportPipeline.swift`) turns each accepted file into a `PendingImport` carrying the filename reading.
 
 ## Layers
@@ -67,7 +67,7 @@ In a V2 Library, Apply eligibility does not use this verdict: it needs the user'
 ## Code Map
 
 - `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — expands drops, filters by extension, runs the duplicate guard
-- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — refuses a file already known by path, file name or content fingerprint
+- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — refuses a file already known by path or file name
 - `Sources/SpinLabApp/Inbox/Logic/V2DuplicateSourceCheck.swift` — per-Sample duplicate Source check in a V2 Library
 - `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — extension filter from the Rules Book and `PendingImport` construction
 - `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and layered semantic extraction

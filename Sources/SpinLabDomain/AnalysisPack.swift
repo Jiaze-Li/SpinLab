@@ -49,29 +49,6 @@ package struct AnalysisPack: Codable, Hashable, Sendable, Identifiable {
         self.result = try encoder.encode(result)
     }
 
-    /// Raw init with pre-encoded Data blobs.
-    package init(
-        id: UUID = UUID(),
-        label: String,
-        workflowID: String,
-        createdAt: Date = Date(),
-        filePaths: [String],
-        sampleKeys: [String],
-        sourceFingerprint: String = "",
-        config: Data,
-        result: Data
-    ) {
-        self.id = id
-        self.label = label
-        self.workflowID = workflowID
-        self.createdAt = createdAt
-        self.filePaths = filePaths
-        self.sampleKeys = sampleKeys
-        self.sourceFingerprint = sourceFingerprint
-        self.config = config
-        self.result = result
-    }
-
     /// Decode the config blob into a typed struct.
     package func decodeConfig<C: Decodable>(_ type: C.Type) throws -> C {
         try JSONDecoder().decode(type, from: config)

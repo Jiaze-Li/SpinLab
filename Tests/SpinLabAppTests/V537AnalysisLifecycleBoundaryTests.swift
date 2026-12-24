@@ -115,7 +115,6 @@ struct V537AnalysisLifecycleBoundaryTests {
             axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
             semanticParams: ["state": "seeded"],
             outputImagePath: "/tmp/seed.png",
-            manifestPath: "/tmp/seed.json",
             generatedAt: .distantPast
         )
     }
@@ -494,7 +493,6 @@ struct V537AnalysisLifecycleBoundaryTests {
             axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
             semanticParams: ["state": "sentinel"],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: .distantPast
         )
         store.currentRunTrace = sentinel

@@ -5,7 +5,7 @@ import Foundation
 /// A workflow declares which of these it renders; the Surface owns the control list,
 /// order and layout for each. Adding a case requires a shared Plot component and its
 /// contract tests first — see `specs/06_WORKBENCH_CONTROLS_UI.md` (CS-14).
-enum WorkbenchPlotMode: String, CaseIterable, Hashable {
+enum WorkbenchPlotMode: String, Hashable {
     case cartesianXY
     case dualAxis
     case heatmap

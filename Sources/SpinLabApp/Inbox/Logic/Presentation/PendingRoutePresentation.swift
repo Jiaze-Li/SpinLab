@@ -33,7 +33,6 @@ struct PendingDisplayWarning: Hashable, Identifiable {
 }
 
 struct PendingRoutePresentation: Hashable {
-    var pendingID: UUID
     var verdict: SpinLabDomain.RouteStatus
     var routeStatusTitle: String
     var isLibraryMatched: Bool
@@ -138,7 +137,6 @@ struct PendingRoutePresentationBuilder {
             routingSnapshot: routingSnapshot
         )
         return PendingRoutePresentation(
-            pendingID: pending.id,
             verdict: verdict,
             routeStatusTitle: verdict.displayTitle,
             isLibraryMatched: verdict == .libraryMatched,

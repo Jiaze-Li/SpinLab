@@ -341,7 +341,7 @@ struct SampleResultAssignmentSheet: View {
         switch candidate.origin {
         case .computed:
             return "Computed: \(format(candidate.value)) \(candidate.unit)"
-        case let .manualOverride(reason):
+        case let .manualOverride(reason, _):
             return "Manual correction: \(format(candidate.value)) \(candidate.unit) (\(reason))"
         }
     }

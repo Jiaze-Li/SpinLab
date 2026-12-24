@@ -1,12 +1,7 @@
 import Foundation
 import SpinLabCore
 
-struct ChartArtifactPersistenceResult: Sendable {
-    var manifestPath: String    // relative to library root
-    var manifest: WorkbenchRunManifest
-}
-
-/// Writes a rendered chart and its manifest to the Library.
+/// Writes a rendered chart and its manifest to the Library, and returns the manifest it wrote.
 struct PersistChartArtifactUseCase {
     let writer: AtomicFileWritingCapability
     let pathResolver: LibraryPathResolver
@@ -28,7 +23,7 @@ struct PersistChartArtifactUseCase {
         runID: String = UUID().uuidString,
         generatedAt: Date = Date(),
         appVersion: String = AppVersion.current
-    ) throws -> ChartArtifactPersistenceResult {
+    ) throws -> WorkbenchRunManifest {
         try LibraryLayoutRouter.requireV1ArtifactWriteAllowed(
             rootURL: pathResolver.libraryRootURL,
             operation: "PersistChartArtifact"
@@ -134,9 +129,6 @@ struct PersistChartArtifactUseCase {
             }
         }
 
-        return ChartArtifactPersistenceResult(
-            manifestPath: manifestRelPath,
-            manifest: manifest
-        )
+        return manifest
     }
 }

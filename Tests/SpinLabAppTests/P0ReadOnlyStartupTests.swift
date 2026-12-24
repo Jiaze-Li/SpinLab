@@ -143,7 +143,7 @@ struct P0ReadOnlyStartupTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "A"
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "A")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "A"))
         appState.library.loadWorkbenchResultsForCurrentSelection()
         appState.library.loadMeasurementDataForCurrentSelection()
 
@@ -266,7 +266,7 @@ struct P0ReadOnlyStartupTests {
         appState.library.librarySelectedSampleId = "A"
         let before = Self.snapshot(root)
 
-        _ = appState.library.selectExistingDrawer(prefix: "B", batchId: "B1", sampleId: "A")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "A"))
 
         #expect(appState.library.measurementPlotIndex?.entries["run1.lvm"] == ["k1"], "in-memory index must still be available")
         #expect(Self.snapshot(root) == before, "selection must not write measurement_plot_index.json")

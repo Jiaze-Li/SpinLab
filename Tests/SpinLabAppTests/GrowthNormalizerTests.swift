@@ -122,19 +122,20 @@ struct GrowthNormalizerTests {
     @Test("Non-finite numbers, fractional integers and out-of-range values are rejected, never truncated or passed")
     func illegalValuesAreRejected() {
         for raw in ["nan", "inf", "-Infinity"] {
-            #expect(normalize([("growthTemperature", raw)]).issues.first?.code == .nonFiniteValue, Comment(rawValue: raw))
-            #expect(normalize([("growthTemperature", raw)], origin: .historical(pldConventions: true)).issues.first?.code == .nonFiniteValue, Comment(rawValue: raw))
+            #expect(normalize([("growthTemperature", raw)]).issues.first?.detail.contains("must be a finite number") == true, Comment(rawValue: raw))
+            #expect(normalize([("growthTemperature", raw)], origin: .historical(pldConventions: true)).issues.first?.detail.contains("must be a finite number") == true, Comment(rawValue: raw))
         }
-        #expect(normalize([("growthPulseCount", "2000.5")]).issues.first?.code == .notWholeNumber)
+        #expect(normalize([("growthPulseCount", "2000.5")]).issues.first?.detail.contains("must be a whole number") == true)
         #expect(normalize([("growthPulseCount", "2000.0")]).parameters["growthPulseCount"] == .integer(2000))
-        #expect(normalize([("oxygenPressure", "-5")]).issues.first?.code == .belowMinimum)
-        #expect(normalize([("growthPulseFrequency", "0")]).issues.first?.code == .belowMinimum)
-        #expect(normalize([("growthTemperature", "1e999")]).issues.first?.code == .nonFiniteValue)
+        #expect(normalize([("oxygenPressure", "-5")]).issues.first?.detail.contains("is below the allowed range") == true)
+        #expect(normalize([("growthPulseFrequency", "0")]).issues.first?.detail.contains("is below the allowed range") == true)
+        let overflow = normalize([("growthTemperature", "1e999")]).issues.first?.detail
+        #expect(overflow?.contains("must be a finite number") == true || overflow?.contains("is out of range") == true)
     }
 
     @Test("Free text in a numeric field: rejected interactively, kept raw and pending for historical input")
     func unparseableText() {
-        #expect(normalize([("growthTemperature", "about 600")]).issues.first?.code == .unparseable)
+        #expect(normalize([("growthTemperature", "about 600")]).issues.first?.detail.contains("Could not read 'about 600'") == true)
         let historical = normalize([("growthTemperature", "about 600"), ("oxygenPressure", "100")], origin: .historical(pldConventions: false))
         #expect(historical.isValid)
         #expect(historical.parameters["oxygenPressure"] == .double(100) && historical.parameters["growthTemperature"] == nil)
@@ -144,7 +145,7 @@ struct GrowthNormalizerTests {
     @Test("Conflicting duplicates are reported; equal duplicates merge; unknown headers never become Tags")
     func duplicatesAndUnknownHeaders() {
         let conflict = normalize([("氧压", "100"), ("oxygenPressure", "200")])
-        #expect(conflict.issues.first?.code == .conflictingValues)
+        #expect(conflict.issues.first?.detail.contains("was given two different values") == true)
         let merged = normalize([("氧压", "100 mT"), ("oxygenPressure", "0.1 Torr")])
         #expect(merged.isValid && merged.parameters["oxygenPressure"] == .double(100))
         let unknown = normalize([("某新字段", "42"), ("materiaL", "SRO")])
@@ -154,19 +155,19 @@ struct GrowthNormalizerTests {
 
     @Test("Fields belonging to another Growth Type are refused; Sputtering fields stay distinct from PLD ones")
     func typeMembership() {
-        #expect(normalize([("sputterPower", "40")], type: GrowthTypeID.pld).issues.first?.code == .tagNotInType)
+        #expect(normalize([("sputterPower", "40")], type: GrowthTypeID.pld).issues.first?.detail.contains("sputterPower is not a field of Growth Type pld") == true)
         let sputter = normalize([("material", "Co"), ("sputterPower", "40 W"), ("filmThickness", "0.007 um"), ("workingPressure", "5 mTorr")],
                                 type: GrowthTypeID.sputtering, required: true)
         #expect(sputter.isValid)
         #expect(sputter.parameters["filmThickness"] == .double(7) && sputter.parameters["workingPressure"] == .double(5))
         #expect(sputter.parameters["oxygenPressure"] == nil && sputter.parameters["growthPulseCount"] == nil)
-        #expect(normalize([], type: "mbe").issues.first?.code == .unknownGrowthType)
+        #expect(normalize([], type: "mbe").issues.first?.detail.contains("Unknown Growth Type") == true)
     }
 
     @Test("Required fields are enforced for new input only; unknown-state text does not satisfy them")
     func requiredFields() {
-        #expect(normalize([("oxygenPressure", "100")], required: true).issues.first?.code == .missingRequired)
-        #expect(normalize([("material", "未知")], required: true).issues.first?.code == .missingRequired)
+        #expect(normalize([("oxygenPressure", "100")], required: true).issues.first?.detail.contains("is required for Growth Type") == true)
+        #expect(normalize([("material", "未知")], required: true).issues.first?.detail.contains("is required for Growth Type") == true)
         #expect(normalize([("material", "SRO")], required: true).isValid)
         #expect(normalize([("oxygenPressure", "100")], required: false).isValid)
     }
@@ -178,12 +179,12 @@ struct GrowthNormalizerTests {
         #expect(normalize([("growthDate", "2026-11-30")]).occurredOn == "2026-11-30")
         #expect(normalize([("生长日期", "2026/1/5")]).occurredOn == "2026-01-05")
         #expect(normalize([("growthDate", "2026年11月30日")]).occurredOn == "2026-11-30")
-        #expect(normalize([("growthDate", "2026-02-30")]).issues.first?.code == .invalidOccurrenceDate)
+        #expect(normalize([("growthDate", "2026-02-30")]).issues.first?.detail.contains("'2026-02-30' is not a real calendar date") == true)
         let noYear = normalize([("growthDate", "11/30")], origin: .historical(pldConventions: true))
         #expect(noYear.occurredOn == nil && noYear.pending.first?.reason == .missingYear)
-        #expect(normalize([("growthDate", "11/30")]).issues.first?.code == .missingYear)
+        #expect(normalize([("growthDate", "11/30")]).issues.first?.detail.contains("Could not read '11/30'") == true)
         #expect(normalize([("growthDate", "")]).occurredOn == nil)
-        #expect(normalize([("growthDate", "2026-11-30"), ("生长日期", "2026-12-01")]).issues.first?.code == .conflictingValues)
+        #expect(normalize([("growthDate", "2026-11-30"), ("生长日期", "2026-12-01")]).issues.first?.detail.contains("was given two different values") == true)
     }
 
     // MARK: Options and defaults

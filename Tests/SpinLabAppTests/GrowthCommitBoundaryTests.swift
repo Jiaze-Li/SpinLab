@@ -151,7 +151,9 @@ struct GrowthCommitBoundaryTests {
             _ = try append(w, op: "bad", fields: [GrowthRawField("growthPulseCount", "2000.5"), GrowthRawField("oxygenPressure", "nan")], uids: [w.uidA])
             Issue.record("expected validation failure")
         } catch GrowthCommitError.validation(let issues) {
-            #expect(Set(issues.map(\.code)) == [.notWholeNumber, .nonFiniteValue, .missingRequired])
+            let kinds = ["must be a whole number", "must be a finite number", "is required for Growth Type"]
+            for kind in kinds { #expect(issues.contains { $0.detail.contains(kind) }, "\(kind): \(issues)") }
+            #expect(issues.allSatisfy { issue in kinds.contains { issue.detail.contains($0) } }, "\(issues)")
         }
         #expect(try Data(contentsOf: w.batchJSON) == before)
         #expect(try record(w).growths.isEmpty)

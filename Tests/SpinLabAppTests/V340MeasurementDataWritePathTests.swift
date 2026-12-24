@@ -256,7 +256,7 @@ struct V340MeasurementDataWritePathTests {
             .execute(sampleKey: sampleKey, record: record)
 
         // Verify manifest runID
-        #expect(chartResult.manifest.runID == sharedRunID)
+        #expect(chartResult.runID == sharedRunID)
 
         // Verify metric record runID from disk
         let metricPath = "samples/\(sampleKey)/_spinlab/measurement_data.json"
@@ -266,6 +266,6 @@ struct V340MeasurementDataWritePathTests {
         let store = try decoder.decode(WorkbenchMeasurementDataStore.self, from: metricData)
 
         #expect(store.records.first?.runID == sharedRunID)
-        #expect(chartResult.manifest.runID == store.records.first?.runID)
+        #expect(chartResult.runID == store.records.first?.runID)
     }
 }

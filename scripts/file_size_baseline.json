@@ -1,14 +1,14 @@
 {
   "files": {
-    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 874
+    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 873
   },
   "types": {
-    "AHEWorkspaceStore": 1028,
+    "AHEWorkspaceStore": 1025,
     "LibraryAssetService": 4256,
-    "LibraryFeatureStore": 1955,
+    "LibraryFeatureStore": 1921,
     "LibraryStore": 1869,
     "RulesBootstrapper": 1015,
-    "SpinLabAppState": 3034,
-    "ThreeOmegaWorkspaceStore": 2626
+    "SpinLabAppState": 3020,
+    "ThreeOmegaWorkspaceStore": 2625
   }
 }
