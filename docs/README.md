@@ -44,7 +44,7 @@ Each file format has an **adapter** that reads the file: `.ibw` (AFM), `.dat` (P
 | Rules (separate window, opened from the Inbox) | How file names are split, which workflow a file belongs to, units and mappings | [Rules architecture](architecture/rules/INDEX.md) |
 | Library | What was measured for this Batch / Sample, and which plots and results does it have? | [Library architecture](architecture/library/INDEX.md) |
 | Workbench | Analyse, plot and compute results from this data by hand (kept as a fallback; new analysis features go to the agent command line, [specs/02](../specs/02_STRUCTURE.md) §6) | [Workbench architecture](architecture/workbench/INDEX.md) |
-| Publish | Publish selected data to the Web Library | [Web Library](WEB_LIBRARY.md) |
+| Publish | Publish selected data to the Web Library | [Publish architecture](architecture/publish/INDEX.md) |
 
 Screen rules: [UI](../specs/04_UI_RULES.md), [plots](../specs/05_PLOT_RULES.md), [Workbench controls](../specs/06_WORKBENCH_CONTROLS_UI.md).
 
@@ -73,7 +73,7 @@ Intended use: the researcher asks an AI agent started in this repository (Claude
 | Data model | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | Target model for new work; not all of it is implemented |
 | UI, plots, Workbench controls | [04](../specs/04_UI_RULES.md), [05](../specs/05_PLOT_RULES.md), [06](../specs/06_WORKBENCH_CONTROLS_UI.md) | Each has one owning document |
 | Standard table format | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | Dataset format for all table-type measurements |
-| How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench |
+| How the code is organised | [architecture/INDEX.md](architecture/INDEX.md) | Then each region: Inbox, Library, Rules, Workbench, Publish |
 | Answering research questions with an AI | [SCIENCE_OPERATIONS.md](SCIENCE_OPERATIONS.md) | Shared by Claude, Codex and AGY |
 | AI entry point and key rules | [CLAUDE.md](../CLAUDE.md) | Read automatically when an AI opens the repository; engineering rules are in [AGENTS.md](../AGENTS.md), loaded with it |
 | Task order and progress | [GitHub issues](https://github.com/Jiaze-Li/SpinLab/issues), pinned [roadmap #323](https://github.com/Jiaze-Li/SpinLab/issues/323) | Progress is not recorded in repository files |

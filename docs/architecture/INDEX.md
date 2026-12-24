@@ -62,7 +62,7 @@ For a change request, pick the region below by responsibility, then read its dis
 | Inbox | Import, parse, route, match, pending review, apply-to-library | [`architecture/inbox/INDEX.md`](inbox/INDEX.md) |
 | Library | Archived measurement browsing/editing, library persistence, registry sync, sidecar viewing | [`architecture/library/INDEX.md`](library/INDEX.md) |
 | Workbench | Measurement search, workflow analysis, shell blocks, plot shell, chart/metric persistence | [`architecture/workbench/INDEX.md`](workbench/INDEX.md) |
-| Publish | Web library publishing: manual/automatic trigger, the one orchestration entry, web repository setting (`LibrarySettings.webLibraryRepoPath`), bundled runtime assets, task status, script output, script launcher (Library data stays with Library) | this file; `docs/WEB_LIBRARY.md` |
+| Publish | The Publish page and both ways of publishing: the whole Library site (manual/automatic trigger, the one orchestration entry, bundled runtime assets, script launcher) and research topics (authorization, held updates, sync state, recovery). Library data stays with Library | [`architecture/publish/INDEX.md`](publish/INDEX.md) |
 | Rules | Runtime rule config, rule loading/migration, RulesPanel UI | [`architecture/rules/INDEX.md`](rules/INDEX.md) |
 | Cross-cutting | App shell, global DI/navigation/logging, Domain contracts, Registry bridge, shared UI/storage | this file; see below |
 
@@ -83,6 +83,12 @@ Key risks: the sidecar is shared by Library, Inbox and Workbench; Workbench writ
 Dispatch entry: [`architecture/workbench/INDEX.md`](workbench/INDEX.md)
 
 Key risks: condition projection depends on the Rules Book; search reads Library sidecars; Workbench writes Library `_spinlab` artifacts.
+
+## Publish
+
+Dispatch entry: [`architecture/publish/INDEX.md`](publish/INDEX.md)
+
+Key risks: a research update a person has not released must never leave the Mac; the open app, the background collector and the command line share one sync record; both ways of publishing meet at the same remote.
 
 ## Rules
 

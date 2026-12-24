@@ -1,6 +1,6 @@
 # SpinLab Ecosystem
 
-SpinLab is split into three repositories with deliberately different responsibilities. This page owns the repository boundaries; how publishing works is in [WEB_LIBRARY.md](WEB_LIBRARY.md), and how phone writes reach the desktop is in [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
+SpinLab is split into three repositories with deliberately different responsibilities. This page owns the repository boundaries; how publishing works is in [Publish architecture](architecture/publish/INDEX.md) and [WEB_LIBRARY.md](WEB_LIBRARY.md), and how phone writes reach the desktop is in [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
 
 | Repository | Primary role | Data ownership | Deployment relationship |
 |---|---|---|---|
