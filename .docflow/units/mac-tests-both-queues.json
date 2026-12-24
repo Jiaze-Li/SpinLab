@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:17:47.652Z",
+  "updatedAt": "2026-12-24T09:38:20.225Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,12 +8,16 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Ask Jack's Mac for a Python test only when a changed file calls for it",
+    "current": "Measure menu widths in a window, so the check holds on every Mac",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T09:17:16Z",
         "text": "Merge PR 859 to build on it"
+      },
+      {
+        "at": "2026-12-24T09:38:04Z",
+        "text": "Ask Jack's Mac for a Python test only when a changed file calls for it"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T09:17:16Z",
         "message": "Ask Jack's Mac for a Python test only when a changed file calls for it"
+      },
+      {
+        "sha": "50c0c3b875a7447a443d7e730327cfe0fe311cf7",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T09:38:04Z",
+        "message": "Measure menu widths in a window, so the check holds on every Mac"
       }
     ],
     "pr": null,
