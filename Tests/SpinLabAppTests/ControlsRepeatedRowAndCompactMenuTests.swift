@@ -20,12 +20,11 @@ struct ControlsRepeatedRowAndCompactMenuTests {
     // MARK: Heatmap
 
     /// What a real SwiftUI menu Picker needs for `titles` in an environment, measured on its own
-    /// (no production sizing code involved). Some macOS versions size a Picker to its widest option, others
-    /// to the selected one, so a width is only comparable for the same selection.
+    /// (no production sizing code involved). A Picker sizes to its widest option, whatever is selected.
     private struct IntrinsicPicker<Env: ViewModifier>: View {
         let titles: [String]
         let env: Env
-        @State var selection: Int
+        @State var selection = 0
         var body: some View {
             Picker("", selection: $selection) { ForEach(titles.indices, id: \.self) { Text(titles[$0]).tag($0) } }
                 .labelsHidden().pickerStyle(.menu).fixedSize().modifier(env)
@@ -33,22 +32,38 @@ struct ControlsRepeatedRowAndCompactMenuTests {
     }
     private struct Plain: ViewModifier { func body(content: Content) -> some View { content } }
 
-    private func intrinsicWidth<E: ViewModifier>(_ titles: [String], selected: Int = 0, env: E = Plain()) -> CGFloat {
-        NSHostingView(rootView: IntrinsicPicker(titles: titles, env: env, selection: selected)).fittingSize.width
+    private func intrinsicWidth<E: ViewModifier>(_ titles: [String], env: E = Plain()) -> CGFloat {
+        widthInWindow(IntrinsicPicker(titles: titles, env: env))
     }
 
-    @Test("Heatmap menus: exactly the Picker's own width for every selection (never narrower), no overflow")
+    /// Measured in a window, as the app shows it. Outside one, a menu Picker can report the width of its
+    /// selected option instead of its widest, depending on the Mac.
+    private func widthInWindow(_ view: some View) -> CGFloat {
+        let hosting = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        for _ in 0..<3 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        return hosting.fittingSize.width
+    }
+
+    @Test("Heatmap menus: exactly the Picker's own width (never narrower), stable across selections, no overflow")
     func heatmapContentFitMenus() async {
         let interpTitles = HeatmapInterpolationMode.menuOptions.map(\.controlTitle)
         let presetTitles = HeatmapPercentilePreset.visiblePresets.map(\.menuTitle)
-        let preset = F.heatmap(mode: .percentile).zDomainState.percentilePreset
-        let selectedPreset = HeatmapPercentilePreset.visiblePresets.firstIndex(of: preset) ?? 0
-        let expectedPreset = max(intrinsicWidth(presetTitles, selected: selectedPreset), WorkbenchInputWidth.menuMinimum)
+        let expectedInterp = intrinsicWidth(interpTitles)
+        let expectedPreset = intrinsicWidth(presetTitles)
+        for title in interpTitles { #expect(intrinsicWidth([title]) <= expectedInterp + 0.5, "\(title)") }
+        for title in presetTitles { #expect(intrinsicWidth([title]) <= expectedPreset + 0.5, "\(title)") }
+        #expect(expectedInterp >= WorkbenchInputWidth.menuMinimum && expectedPreset >= WorkbenchInputWidth.menuMinimum)
 
         for withAxes in [false, true] {
             for mode in [HeatmapZDomainMode.auto, .manual, .percentile] {
-                for (index, interpolation) in HeatmapInterpolationMode.menuOptions.enumerated() {
-                    let expectedInterp = max(intrinsicWidth(interpTitles, selected: index), WorkbenchInputWidth.menuMinimum)
+                var interpWidths: [CGFloat] = []
+                var presetWidths: [CGFloat] = []
+                for interpolation in HeatmapInterpolationMode.menuOptions {
                     let name = "\(withAxes ? "RSM" : "AFM")/\(mode)/\(interpolation)"
                     let h = await host(.heatmap(F.heatmap(mode: mode, withAxes: withAxes, interpolation: interpolation)), width: 300)
                     for width in [300, 364, 520, 720] as [CGFloat] {
@@ -61,11 +76,13 @@ struct ControlsRepeatedRowAndCompactMenuTests {
                             Issue.record("\(name)@\(Int(width)): rows missing"); continue
                         }
                         #expect(interp.width + tolerance >= expectedInterp && interp.width <= expectedInterp + tolerance, "\(name)@\(Int(width)) interpolation \(interp.width) vs \(expectedInterp)")
+                        interpWidths.append(interp.width)
                         let preset = frames["controls.plot.zRange.preset"]
                         let presetContent = frames["controls.plot.zRange.preset#content"]
                         if mode == .percentile {
                             guard let preset, let presetContent else { Issue.record("\(name)@\(Int(width)): Preset missing"); continue }
                             #expect(presetContent.width + tolerance >= expectedPreset && presetContent.width <= expectedPreset + tolerance, "\(name)@\(Int(width)) preset \(presetContent.width) vs \(expectedPreset)")
+                            presetWidths.append(presetContent.width)
                             let sameLine = preset.minY < zMode.maxY - 1 && zMode.minY < preset.maxY - 1
                             if width >= 520 { #expect(sameLine, "\(name)@\(Int(width)): Preset should share Z range's line (\(zMode) vs \(preset))") }
                             #expect(sameLine ? preset.minX >= zMode.maxX - tolerance : preset.minY >= zMode.maxY - tolerance)
@@ -76,8 +93,11 @@ struct ControlsRepeatedRowAndCompactMenuTests {
                               + " zMode=\(Int(zMode.width))x\(Int(zMode.height))")
                     }
                 }
+                #expect(Set(interpWidths.map { $0.rounded() }).count == 1, "interpolation width jumps with selection: \(interpWidths)")
+                #expect(Set(presetWidths.map { $0.rounded() }).count <= 1, "preset width varies: \(presetWidths)")
             }
         }
+        print("SIZES intrinsic interpolation=\(expectedInterp) preset=\(expectedPreset)")
     }
 
     @Test("Regression: the production Picker is never narrower than its own intrinsic width in any environment (clipped to 'N…' / '0…' otherwise)")
@@ -98,7 +118,7 @@ struct ControlsRepeatedRowAndCompactMenuTests {
         func check<E: ViewModifier>(_ name: String, _ env: E) {
             for titles in [HeatmapInterpolationMode.menuOptions.map(\.controlTitle), HeatmapPercentilePreset.visiblePresets.map(\.menuTitle)] {
                 let need = intrinsicWidth(titles, env: env)
-                let got = NSHostingView(rootView: Production(titles: titles, env: env)).fittingSize.width
+                let got = widthInWindow(Production(titles: titles, env: env))
                 #expect(got + 0.5 >= need, "\(name) \(titles): production \(got) < intrinsic \(need)")
                 print("SIZES regression \(name) \(titles.first ?? ""): intrinsic=\(need) production=\(got)")
             }
