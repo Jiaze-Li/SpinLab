@@ -36,6 +36,7 @@ SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json
         --site <https address> --audience <text> --topics all|<id,id> \
         [--library <folder>] [--out <file>]
 SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <folder>] [--out <file>]
+SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <folder>] [--out <file>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -342,6 +343,15 @@ A failure names its step and keeps what is already safe. The same command run ag
 - Nothing is written unless every Batch passes. A Batch is refused when it has Growth records already, when its text, numbers or Samples differ from the reviewed ones, or when a value breaks the Growth rules. Running the same plan again writes nothing.
 - The old text and numbers stay stored. A value read from other text, or inferred, keeps that text and says so in its provenance.
 - `state` is `checked` or `converted` (exit 0), `partial` (exit 1: a write failed and the Batches after it were not touched) or `refused` (exit 3, nothing written).
+
+## New Batches (`new-samples`, `spinlab.new-samples/v1`)
+
+`new-samples` (`NewSampleBatches`) creates new Batches with their Samples and first Growth in a V2 Library, through the same creation entry as the New Sample window and the phone page. The plan (`spinlab.new-sample-plan/v1`) is made outside the app, holds real sample data and never enters the repository. Per Batch it gives a `submissionID` (a new UUID), `batchID`, `substrates` (`treatment`, `material`, `orientation`; one Sample each; an empty treatment means untreated), `growthType`, `growth` (Tag ID to the value as typed) and an optional `note` for every Sample.
+
+- `new-samples check` reads only and reports the Samples and values that would be written, and in `notGiven` the Growth fields without a value. `new-samples create` takes the write lease (SpinLab must be closed).
+- Nothing is written unless every Batch passes. A Batch is refused when it is already in the Library, when a substrate, Lab or material is not in the Rules Book, when a field does not belong to the Growth Type, or when a value cannot be read. The New Sample window adds Samples to an existing Batch; this command does not.
+- The Sample and Growth identities come from `submissionID`. Running the same plan again writes nothing (`alreadyCreated`), and completes a Batch that an interrupted run left without its Growth.
+- `state` is `checked` or `created` (exit 0), `partial` (exit 1: a write failed, that Batch was taken back and the ones after it were not touched) or `refused` (exit 3, nothing written).
 
 ## Limits
 
