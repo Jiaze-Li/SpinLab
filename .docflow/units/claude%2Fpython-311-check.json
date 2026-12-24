@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:09:48.470Z",
+  "task": {
+    "id": "claude/python-311-check",
+    "branch": "claude/python-311-check",
+    "title": "claude/python-311-check",
+    "task": "Development branch: claude/python-311-check",
+    "started": "2026-12-24T13:09:34Z",
+    "status": "In progress",
+    "current": "Run the Python checks with the Python version of Jack's Mac too",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c4af11aff1a372b4d95d4be4be747d900c5a6127",
+        "branch": "claude/python-311-check",
+        "timestamp": "2026-12-24T13:09:34Z",
+        "message": "Run the Python checks with the Python version of Jack's Mac too"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
