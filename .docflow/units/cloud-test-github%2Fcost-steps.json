@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:20:50.927Z",
+  "updatedAt": "2026-12-24T08:23:25.564Z",
   "task": {
     "id": "cloud-test-github/cost-steps",
     "branch": "cloud-test-github/cost-steps",
@@ -14,6 +14,10 @@
       {
         "at": "2026-12-24T08:20:35Z",
         "text": "TEMPORARY experiment: all trial changes together"
+      },
+      {
+        "at": "2026-12-24T08:22:48Z",
+        "text": "TEMPORARY experiment: trial changes one by one"
       }
     ],
     "commits": [
@@ -27,6 +31,12 @@
         "sha": "fbd51c65722901ded1f681d61f99e666e181ea3e",
         "branch": "cloud-test-github/cost-steps",
         "timestamp": "2026-12-24T08:20:35Z",
+        "message": "TEMPORARY experiment: trial changes one by one"
+      },
+      {
+        "sha": "01edf5d63b68bf54f0df46b45a7a754c039ac4ed",
+        "branch": "cloud-test-github/cost-steps",
+        "timestamp": "2026-12-24T08:22:48Z",
         "message": "TEMPORARY experiment: trial changes one by one"
       }
     ],
