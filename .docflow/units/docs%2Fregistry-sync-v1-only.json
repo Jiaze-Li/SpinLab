@@ -19,7 +19,14 @@
         "message": "Say that Registry sync is V1 only and which rows it leaves out"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 888,
+      "state": "open",
+      "title": "Say that Registry sync is V1 only and which rows it leaves out [no-release]",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/888",
+      "merged": false,
+      "updatedAt": "2026-12-24T13:34:09Z"
+    },
     "completed": null,
     "outcome": null
   }
