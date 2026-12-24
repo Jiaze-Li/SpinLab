@@ -34,6 +34,11 @@ def test_address_of_a_started_chrome(tmp_path):
     assert profile.is_dir()
 
 
+def test_a_helper_that_outlives_chrome_does_not_keep_node_waiting(tmp_path):
+    out, seconds, _ = start(tmp_path, 'sleep 25 &\nprintf "4321\\n/devtools/browser/abc\\n" > "$dir/DevToolsActivePort"\nexec sleep 20\n', 10000)
+    assert out.startswith("up ") and seconds < 15
+
+
 def test_a_crash_is_reported_at_once_with_its_output(tmp_path):
     out, seconds, profile = start(tmp_path, "echo 'no usable sandbox' >&2\nexit 7\n", 20000)
     assert "exited (code 7, signal null)" in out and "no usable sandbox" in out
