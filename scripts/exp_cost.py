@@ -106,6 +106,9 @@ for m in mode:
         P = runner.test_programs(); per_type, xct = runner.listed_tests({"ControlsContractGuardTests"})
     elif m.startswith("par:"):
         _, w, c = m.split(":"); parallel(m, int(w), int(c))
+    elif m.startswith("shared:"):  # the temporary folder shared, as before 12-23, in place of one per process
+        os.makedirs("/tmp/shared-test-files", exist_ok=True)
+        _, w, c = m.split(":"); parallel(m, int(w), int(c), env={"SPINLAB_TEST_FILES": "/tmp/shared-test-files"})
     elif m.startswith("only:"): only(m[5:])
     elif m.startswith("bal:"):
         _, w, c = m.split(":"); parallel(m, int(w), int(c), bal=True)
