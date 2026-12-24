@@ -49,7 +49,7 @@ jobs:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
     # A dispatched run goes where its `runner` input says, a push where the branch name says.
-    runs-on: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
+    runs-on: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-26-intel' }}
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
