@@ -15,6 +15,7 @@ struct V545RegistryGrowthRealPreviewTests {
 
     @Test(
         "read-only import plan preview against the real vault + real Registry, if present on this machine",
+        .onJacksMac("the real Obsidian vault and Registry workbook"),
         .enabled(if: FileManager.default.fileExists(atPath: vaultPath), "optional local Obsidian vault is not present"),
         .enabled(if: FileManager.default.fileExists(atPath: registryPath), "optional local Registry workbook is not present")
     )

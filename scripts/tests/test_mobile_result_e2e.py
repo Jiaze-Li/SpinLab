@@ -9,9 +9,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_web_library_page as page_check
+from web_library_repo import web_library_repo
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB_REPO = ROOT.parent / "SpinLab-Web-Library"
+WEB_REPO = web_library_repo(ROOT)
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None, reason="NOT RUN: no headless browser")

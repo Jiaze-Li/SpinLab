@@ -16,6 +16,7 @@ struct V544ObsidianRealVaultValidationTests {
 
     @Test(
         "read-only parse report against the real vault, if present on this machine",
+        .onJacksMac("the real Obsidian vault"),
         .enabled(if: FileManager.default.fileExists(atPath: vaultPath), "optional local Obsidian vault is not present")
     )
     func realVaultReport() throws {

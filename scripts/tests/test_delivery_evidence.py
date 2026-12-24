@@ -50,6 +50,41 @@ class ScenarioReplay(unittest.TestCase):
             self.assertEqual(run("--records", str(path)).returncode, 0)
 
 
+class LinuxPython(unittest.TestCase):
+    """GitHub's part of the Python suite counts only when every real run of the commit passed."""
+
+    def result(self, *runs):
+        checks = [{"id": i, "app": {"slug": app}, "status": "completed" if end else "queued", "conclusion": end}
+                  for i, (end, app) in enumerate(runs)]
+        try:
+            evidence.require_linux_python("a" * 40, lambda *_: {"check_runs": checks})
+        except evidence.RecordsError as error:
+            return str(error)
+        return "passed"
+
+    def test_every_real_run_of_the_commit_must_have_passed(self):
+        ours = "github-actions"
+        self.assertEqual(self.result(("success", ours)), "passed")
+        self.assertEqual(self.result(("success", ours), ("skipped", ours), ("cancelled", ours)), "passed")
+        for other in ("failure", "timed_out"):  # in either order
+            self.assertIn("did not pass", self.result(("success", ours), (other, ours)))
+            self.assertIn("did not pass", self.result((other, ours), ("success", ours)))
+        self.assertIn("not finished", self.result(("success", ours), (None, ours)))
+        self.assertIn("not finished", self.result(("failure", ours), (None, ours)))
+        self.assertIn("has not run", self.result(("skipped", ours), ("cancelled", ours)))
+        self.assertIn("has not run", self.result(("success", "another-app")))
+        self.assertIn("has not run", self.result())
+
+    def test_unreadable_answer_is_not_a_pass(self):
+        with self.assertRaisesRegex(evidence.RecordsError, "could not be read"):
+            evidence.require_linux_python("a" * 40, lambda *_: {"message": "Not Found"})
+
+    def test_the_workflow_job_has_the_name_that_is_read(self):
+        workflow = (SCRIPTS.parent / ".github/workflows/python-suite.yml").read_text(encoding="utf-8")
+        self.assertIn(f"\n    name: {evidence.LINUX_CHECK}\n", workflow)
+        self.assertIn("scripts/run_python_tests.py --linux", workflow)
+
+
 class Rules(unittest.TestCase):
     HEAD = "a" * 40
 

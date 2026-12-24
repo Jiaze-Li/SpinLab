@@ -1373,6 +1373,16 @@ def test_every_queue_flow_has_a_verifier_spec():
     assert not missing, f"flows without a FLOW_SPECS entry in verify_replay.py: {missing}"
 
 
+def test_flows_every_means_the_whole_list_and_all_stays_the_default_three():
+    """The checkup replays "every" flow; a new flow must not be left out, and "all" must keep its meaning."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("spinlab_gui_queue_every", GUI_QUEUE_PY)
+    q = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(q)
+    assert q.parse_flows("every") == q.KNOWN_FLOWS and set(q.ALL_FLOWS) < set(q.KNOWN_FLOWS)
+    assert q.parse_flows("all") == q.ALL_FLOWS
+
+
 def test_guest_task_evidence_is_final_when_the_task_ends():
     """The driver daemon keeps writing after the task (it logs the guest's shutdown); the evidence must not change with it."""
     with tempfile.TemporaryDirectory() as td:
@@ -1412,6 +1422,7 @@ def main():
     tests = [
         test_guest_task_evidence_is_final_when_the_task_ends,
         test_every_queue_flow_has_a_verifier_spec,
+        test_flows_every_means_the_whole_list_and_all_stays_the_default_three,
         test_assert_all_windows_on_vd,
         test_gallery_phase_exact_counts_and_window_bounds,
         test_batch_screening_explicit_phase_and_confirm_sheet_vd,
