@@ -280,7 +280,8 @@ enum BackgroundPhoneIntake {
             record.changeSeenAt = nil
             return
         }
-        // The same content would be held again: it waits for a person, or for the next change.
+        // The same content would be held again: it waits for a person. Any later change gives another stamp and is
+        // checked again, so another set of removals is held and told anew.
         if let hold = state.hold, hold.kind == .removals, hold.stamp == stamp {
             record.publishOwed = false
             record.lastPublishState = "held"

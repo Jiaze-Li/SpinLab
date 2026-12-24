@@ -258,6 +258,37 @@ struct WebPublishHoldTests {
         #expect(fixture.state.hold == nil)
     }
 
+    @Test("a held update whose content changes again is checked again: another set of removals is held and told anew")
+    func otherRemovalsAreHeldAndToldAgain() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.cleanUp() }
+        try await publishFirst(fixture)
+        let notices = Notices()
+        var site = Site()
+        site.samples.removeLast()
+        try fixture.write(site)
+        for seconds in [120.0, 180, 240] { try await backgroundRun(fixture, at: seconds, notices: notices) }
+        let first = try #require(fixture.state.hold)
+        #expect(notices.all.count == 1)
+
+        site.growth.growths = []
+        try fixture.write(site)
+        for seconds in [300.0, 360, 420] { try await backgroundRun(fixture, at: seconds, notices: notices) }
+        let second = try #require(fixture.state.hold)
+        #expect(second.stamp != first.stamp)
+        #expect(second.removals?.groups.map(\.label) == ["Samples", "Growth records"])
+        #expect(notices.all.count == 2)
+
+        // Both are back and something else changed: it goes out.
+        site = Site()
+        site.samples[0].displayName = "renamed"
+        try fixture.write(site)
+        for seconds in [480.0, 540] { try await backgroundRun(fixture, at: seconds, notices: notices) }
+        #expect(fixture.state.hold == nil)
+        #expect(try fixture.publishCount == 3)
+        #expect(notices.all.count == 2)
+    }
+
     private func makeStore(_ fixture: Fixture) -> PublishFeatureStore {
         let store = PublishFeatureStore(publisher: WebLibraryPublishService(isolation: nil), publishRootURL: fixture.publishRoot)
         store.publishStateURL = fixture.stateStore.url
@@ -345,6 +376,11 @@ struct WebPublishHoldTests {
         let conflict = resolve("Conflict: an unfinished merge is waiting.")
         #expect(conflict == .failed(stage: .conflict, summary: "an unfinished merge is waiting."))
         #expect(WebPublishHold(outcome: conflict, stamp: "s", now: Date())?.kind == .conflict)
+
+        for line in ["Push was rejected 3 times; the snapshot is committed here and will be pushed by the next publish.",
+                     "The remote cannot be reached; the snapshot is committed here and will be pushed by the next publish."] {
+            #expect(WebPublishHold(outcome: resolve(line), stamp: "s", now: Date())?.kind == .publish)
+        }
 
         let fixture = try makeFixture()
         defer { fixture.cleanUp() }

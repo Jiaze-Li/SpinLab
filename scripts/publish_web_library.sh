@@ -178,6 +178,8 @@ fi
 
 # Research topics are pushed by their own scoped publish, which works in a private clone, so the remote may have moved
 # since this checkout last fetched. Take its new commits in (never a forced push) and push again, a few times at most.
+# Giving up here is not silent: SpinLab reads a failure after "Publishing changes" as an update that was not sent, shows
+# it on the Publish page, tries again and notifies when it lasts a day (WebPublishHold, kind publish).
 attempt=1
 until git push; do
     if [[ $attempt -ge 3 ]]; then
