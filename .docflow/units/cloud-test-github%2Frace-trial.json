@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:01:19.602Z",
+  "task": {
+    "id": "cloud-test-github/race-trial",
+    "branch": "cloud-test-github/race-trial",
+    "title": "cloud-test-github/race-trial",
+    "task": "Development branch: cloud-test-github/race-trial",
+    "started": "2026-12-24T13:01:02Z",
+    "status": "In progress",
+    "current": "Trial: cancel one queued job from inside a run",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "808ef2fe41fef6e38697b7eb30b486d189d530ca",
+        "branch": "cloud-test-github/race-trial",
+        "timestamp": "2026-12-24T13:01:02Z",
+        "message": "Trial: cancel one queued job from inside a run"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
