@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:18:57.727Z",
+  "task": {
+    "id": "cleanup/dead-code-batch6-app-domain",
+    "branch": "cleanup/dead-code-batch6-app-domain",
+    "title": "cleanup/dead-code-batch6-app-domain",
+    "task": "Development branch: cleanup/dead-code-batch6-app-domain",
+    "started": "2026-12-24T07:18:27Z",
+    "status": "In progress",
+    "current": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "64aa6791021deac3edc8dd0b4a15f541444733bc",
+        "branch": "cleanup/dead-code-batch6-app-domain",
+        "timestamp": "2026-12-24T07:18:27Z",
+        "message": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
