@@ -48,12 +48,13 @@ jobs:
   build-and-test:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
-    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-mac/') || inputs.runner == 'mac') && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
+    # A dispatched run goes where its `runner` input says, a push where the branch name says.
+    runs-on: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
       # download is needed; GitHub's runners start empty and use the Actions cache instead.
-      ON_GITHUB: ${{ (startsWith(github.ref_name, 'cloud-test-mac/') || inputs.runner == 'mac') && 'false' || 'true' }}
+      ON_GITHUB: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && 'false' || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -148,6 +149,7 @@ jobs:
           else
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
+          # A dispatched run, the full run before a merge included, tests what its input says. Only a push reads the file.
           filter="$INPUT_FILTER"
           if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
