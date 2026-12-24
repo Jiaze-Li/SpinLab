@@ -65,58 +65,6 @@ import SpinLabCore
         }
     }
 
-    func createDrawersFromPreview(
-        mutationService: LibraryMutationService
-    ) -> MutationCommitContext? {
-        libraryDrawerError = nil
-        libraryDrawerMessage = nil
-
-        switch mutationService.createDrawersFromPreview(
-            preview: libraryPreview,
-            rootPath: librarySettings.rootPath,
-            libraryStore: libraryStore,
-            settings: librarySettings
-        ) {
-        case let .failure(message):
-            libraryDrawerError = message
-            return nil
-        case let .success(rootURL, previewIndex, _, message):
-            libraryDrawerMessage = message
-            return MutationCommitContext(rootURL: rootURL, previewIndex: previewIndex)
-        case let .partial(rootURL, previewIndex, _, message):
-            libraryDrawerError = message
-            return MutationCommitContext(rootURL: rootURL, previewIndex: previewIndex)
-        }
-    }
-
-    func createDrawersForSelection(
-        mutationService: LibraryMutationService,
-        batchId: String?,
-        sampleId: String?
-    ) -> MutationCommitContext? {
-        libraryDrawerError = nil
-        libraryDrawerMessage = nil
-
-        switch mutationService.createDrawersForSelection(
-            preview: libraryPreview,
-            rootPath: librarySettings.rootPath,
-            batchId: batchId,
-            sampleId: sampleId,
-            libraryStore: libraryStore,
-            settings: librarySettings
-        ) {
-        case let .failure(message):
-            libraryDrawerError = message
-            return nil
-        case let .success(rootURL, previewIndex, _, message):
-            libraryDrawerMessage = message
-            return MutationCommitContext(rootURL: rootURL, previewIndex: previewIndex)
-        case let .partial(rootURL, previewIndex, _, message):
-            libraryDrawerError = message
-            return MutationCommitContext(rootURL: rootURL, previewIndex: previewIndex)
-        }
-    }
-
     func deleteExistingDrawer(
         mutationService: LibraryMutationService,
         batchId: String
@@ -299,7 +247,7 @@ import SpinLabCore
         }
     }
 
-    func backfillSidecarsForCurrentRoot() -> BackfillSidecarsOutcome? {
+    func backfillSidecarsForCurrentRoot() -> LibraryStore.BackfillSidecarsResult? {
         guard let rootPath = librarySettings.rootPath else {
             libraryRootVerificationMessage = "No Library Root selected."
             return nil
@@ -308,17 +256,7 @@ import SpinLabCore
         let result = librarySidecarService.recomputeAllMeasurementSidecars(rootURL: rootURL)
         appliedMeasurementsCacheBySampleID.removeAll()
         refreshSelectedDrawerAppliedMeasurementsIfNeeded()
-        let summary = """
-        Sidecar recompute complete: scanned \(result.scannedSampleCount) samples, \
-        \(result.scannedMeasurementFileCount) measurement files; created \(result.createdSidecarCount), \
-        updated \(result.updatedSidecarCount), \
-        skipped \(result.skippedExistingSidecarCount), failed \(result.failedSidecarCount).
-        """
-        return BackfillSidecarsOutcome(
-            rootPath: rootPath,
-            result: result,
-            summaryMessage: summary
-        )
+        return result
     }
 
     func applyLoadedLibraryPreview(

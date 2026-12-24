@@ -41,7 +41,7 @@ struct V515RulesSaveSingleReloadPropagationTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-single-reload-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
+                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
                         registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),

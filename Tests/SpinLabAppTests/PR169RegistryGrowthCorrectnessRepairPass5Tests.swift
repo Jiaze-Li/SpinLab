@@ -23,12 +23,11 @@ struct PR169RegistryGrowthCorrectnessRepairPass5Tests {
         var batchesById: [String: ObsidianVaultIndex.BatchRecord] = [:]
         for note in notes {
             guard let batchId = note.batchId else { continue }
-            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:], notePaths: [])
+            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:])
             for (field, claim) in note.growthClaims { record.growthClaims[field, default: []].append(claim) }
-            record.notePaths.append(note.notePath)
             batchesById[batchId] = record
         }
-        return ObsidianVaultIndex(sourceRootPath: "/tmp/vault", noteCount: notes.count, batches: Array(batchesById.values), samples: [], diagnostics: [], notes: notes)
+        return ObsidianVaultIndex(batches: Array(batchesById.values), diagnostics: [], notes: notes)
     }
 
     private func buildPlan(fixtureURL: URL, notes: [ObsidianNoteRecord]) throws -> RegistryGrowthImportPlan {
@@ -45,11 +44,10 @@ struct PR169RegistryGrowthCorrectnessRepairPass5Tests {
 
     private func makeMaterialNote(batchId: String, path: String, material: String) -> ObsidianNoteRecord {
         ObsidianNoteRecord(
-            notePath: path, batchId: batchId, identity: .unresolvedSample,
+            notePath: path, batchId: batchId,
             growthClaims: [:],
             rawFields: [claim(material, notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
-            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"), material: nil, orientation: nil)]
+            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"))]
         )
     }
 
@@ -115,11 +113,10 @@ struct PR169RegistryGrowthCorrectnessRepairPass5Tests {
         ]
         if let oxygenPressure { growthClaims[.oxygenPressure] = claim(oxygenPressure, notePath: path, rawKey: "pressure") }
         return ObsidianNoteRecord(
-            notePath: path, batchId: "LNO1", identity: .unresolvedSample,
+            notePath: path, batchId: "LNO1",
             growthClaims: growthClaims,
             rawFields: [claim(material, notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
-            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"), material: nil, orientation: nil)]
+            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"))]
         )
     }
 

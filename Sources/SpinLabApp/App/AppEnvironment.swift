@@ -17,12 +17,12 @@ struct AppEnvironment {
     var makePendingSampleTransport: @Sendable (PhoneAccessToken) -> any PendingSampleTransport = { URLSessionPendingSampleTransport(token: $0) }
     var makePhoneOperationTransport: @Sendable (PhoneAccessToken) -> any PhoneOperationTransport = { URLSessionPhoneOperationTransport(token: $0) }
 
-    static func live(previewRowCount: Int = 10) -> AppEnvironment {
+    static func live() -> AppEnvironment {
         AppEnvironment(
             persistence: LocalJSONPersistence(),
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(),
-            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: previewRowCount),
+            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: DefaultRuleRuntimeCapability(),

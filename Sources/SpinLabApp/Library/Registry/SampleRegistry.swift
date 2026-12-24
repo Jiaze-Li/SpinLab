@@ -3,33 +3,14 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
-struct SampleRegistrySnapshotEntry: Codable, Hashable, Sendable {
-    let sampleID: String
-    let prefix: String
-    let sheetName: String
-    let metadata: [String: String]
-}
+struct SampleRegistrySnapshot: Hashable, Sendable {
+    /// Registry row metadata by normalized sample ID.
+    let metadataBySampleID: [String: [String: String]]
 
-struct SampleRegistrySnapshot: Codable, Hashable, Sendable {
-    let sourceFilePath: String?
-    let prefixToSheet: [String: String]
-    let entriesBySampleID: [String: SampleRegistrySnapshotEntry]
-
-    static func empty(sourceFilePath: String? = nil) -> SampleRegistrySnapshot {
-        SampleRegistrySnapshot(sourceFilePath: sourceFilePath, prefixToSheet: [:], entriesBySampleID: [:])
-    }
-}
-
-struct RegistryPrefixEntry: Identifiable, Hashable {
-    let prefix: String
-    let sheetName: String
-
-    var id: String { prefix }
+    static let empty = SampleRegistrySnapshot(metadataBySampleID: [:])
 }
 
 protocol SampleRegistryIndexing {
-    var sourceFilePath: String? { get }
-    var prefixToSheet: [String: String] { get }
     var isLoaded: Bool { get }
     func sampleID(from filename: String) -> String?
     func lookup(sampleID: String) -> SampleRegistryLookupResult?
@@ -39,9 +20,7 @@ protocol SampleRegistryIndexing {
 struct SnapshotSampleRegistryIndex: SampleRegistryIndexing {
     let snapshot: SampleRegistrySnapshot
 
-    var sourceFilePath: String? { snapshot.sourceFilePath }
-    var prefixToSheet: [String: String] { snapshot.prefixToSheet }
-    var isLoaded: Bool { !snapshot.entriesBySampleID.isEmpty }
+    var isLoaded: Bool { !snapshot.metadataBySampleID.isEmpty }
 
     func sampleID(from filename: String) -> String? {
         SampleIDParser.extractSampleID(fromFilename: filename)
@@ -49,15 +28,10 @@ struct SnapshotSampleRegistryIndex: SampleRegistryIndexing {
 
     func lookup(sampleID: String) -> SampleRegistryLookupResult? {
         let normalized = sampleID.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !normalized.isEmpty, let entry = snapshot.entriesBySampleID[normalized] else {
+        guard !normalized.isEmpty, let metadata = snapshot.metadataBySampleID[normalized] else {
             return nil
         }
-        return SampleRegistryLookupResult(
-            sampleID: sampleID,
-            prefix: entry.prefix,
-            sheetName: entry.sheetName,
-            metadata: entry.metadata
-        )
+        return SampleRegistryLookupResult(sampleID: sampleID, metadata: metadata)
     }
 
     func lookup(from filename: String) -> SampleRegistryLookupResult? {
@@ -70,30 +44,22 @@ struct SnapshotSampleRegistryIndex: SampleRegistryIndexing {
 
 final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
     private struct IndexedRegistryRow {
-        let sheetName: String
         let sheetOrder: Int
         let rowNumber: Int
         let metadata: [String: String]
     }
 
     private let lookupRules: any RegistryLookupRuleProviding
-    private let entriesBySampleID: [String: SampleRegistrySnapshotEntry]
+    private let metadataBySampleID: [String: [String: String]]
 
-    let sourceFilePath: String?
-    let prefixToSheet: [String: String]
     let isLoaded: Bool = true
 
     var snapshot: SampleRegistrySnapshot {
-        SampleRegistrySnapshot(
-            sourceFilePath: sourceFilePath,
-            prefixToSheet: prefixToSheet,
-            entriesBySampleID: entriesBySampleID
-        )
+        SampleRegistrySnapshot(metadataBySampleID: metadataBySampleID)
     }
 
     init(
         xlsxURL: URL,
-        previewRowCount: Int = 10,
         lookupRules: any RegistryLookupRuleProviding = RegistryLookupRuleBook()
     ) throws {
         guard let file = XLSXFile(filepath: xlsxURL.path) else {
@@ -101,7 +67,6 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
         }
 
         self.lookupRules = lookupRules
-        sourceFilePath = xlsxURL.path
 
         guard let workbook = try file.parseWorkbooks().first else {
             throw NSError(domain: "SampleRegistry", code: 2, userInfo: [NSLocalizedDescriptionKey: "No workbook found in XLSX file."])
@@ -116,47 +81,44 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
             return (sheetName: name, path: path)
         }
 
-        let built = try Self.buildIndex(
+        metadataBySampleID = try Self.buildIndex(
             file: file,
             sharedStrings: sharedStrings,
             orderedSheets: orderedSheets,
-            previewRowCount: max(1, previewRowCount),
             lookupRules: lookupRules
         )
-        entriesBySampleID = built.entriesBySampleID
-        prefixToSheet = built.prefixToSheet
     }
 
-    static func fromEnvironment(previewRowCount: Int = 10) -> SampleRegistryIndexing {
+    static func fromEnvironment() -> SampleRegistryIndexing {
         let logger = AppLogger.shared
         guard let xlsxURL = registryFileURLFromEnvironment() else {
-            return SnapshotSampleRegistryIndex(snapshot: .empty())
+            return SnapshotSampleRegistryIndex(snapshot: .empty)
         }
 
         let index: XLSXPrefixSampleRegistryIndex
         do {
-            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL, previewRowCount: previewRowCount)
+            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL)
         } catch {
             logger.error(.import, "Failed to load sample registry from environment", metadata: [
                 "path": xlsxURL.path,
                 "reason": error.localizedDescription
             ])
-            return SnapshotSampleRegistryIndex(snapshot: .empty(sourceFilePath: xlsxURL.path))
+            return SnapshotSampleRegistryIndex(snapshot: .empty)
         }
         return SnapshotSampleRegistryIndex(snapshot: index.snapshot)
     }
 
-    static func fromFileURL(_ xlsxURL: URL, previewRowCount: Int = 10) -> SampleRegistryIndexing {
+    static func fromFileURL(_ xlsxURL: URL) -> SampleRegistryIndexing {
         let logger = AppLogger.shared
         let index: XLSXPrefixSampleRegistryIndex
         do {
-            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL, previewRowCount: previewRowCount)
+            index = try XLSXPrefixSampleRegistryIndex(xlsxURL: xlsxURL)
         } catch {
             logger.error(.import, "Failed to load sample registry from file URL", metadata: [
                 "path": xlsxURL.path,
                 "reason": error.localizedDescription
             ])
-            return SnapshotSampleRegistryIndex(snapshot: .empty(sourceFilePath: xlsxURL.path))
+            return SnapshotSampleRegistryIndex(snapshot: .empty)
         }
         return SnapshotSampleRegistryIndex(snapshot: index.snapshot)
     }
@@ -201,11 +163,9 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
         file: XLSXFile,
         sharedStrings: SharedStrings?,
         orderedSheets: [(sheetName: String, path: String)],
-        previewRowCount: Int,
         lookupRules: any RegistryLookupRuleProviding
-    ) throws -> (entriesBySampleID: [String: SampleRegistrySnapshotEntry], prefixToSheet: [String: String]) {
+    ) throws -> [String: [String: String]] {
         var rowsBySampleID: [String: [IndexedRegistryRow]] = [:]
-        var prefixToSheet: [String: String] = [:]
 
         for (sheetOrder, sheet) in orderedSheets.enumerated() {
             guard let worksheet = try? file.parseWorksheet(at: sheet.path),
@@ -220,7 +180,6 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
                 continue
             }
 
-            var previewCount = 0
             for (rowOffset, row) in rows.dropFirst().enumerated() {
                 guard let rawSampleID = XLSXSheetValueReader.rowValue(row: row, atColumn: sampleColumn, sharedStrings: sharedStrings) else {
                     continue
@@ -238,7 +197,6 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
                     trimValues: false
                 )
                 let indexed = IndexedRegistryRow(
-                    sheetName: sheet.sheetName,
                     sheetOrder: sheetOrder,
                     rowNumber: rowOffset + 2,
                     metadata: metadata
@@ -246,14 +204,7 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
 
                 for candidate in candidates {
                     rowsBySampleID[candidate, default: []].append(indexed)
-                    if previewCount < previewRowCount,
-                       let prefix = SampleIDParser.extractPrefix(fromSampleID: candidate),
-                       prefixToSheet[prefix] == nil {
-                        prefixToSheet[prefix] = sheet.sheetName
-                    }
                 }
-
-                previewCount += 1
             }
         }
 
@@ -266,38 +217,17 @@ final class XLSXPrefixSampleRegistryIndex: SampleRegistryIndexing {
             }
         }
 
-        var entriesBySampleID: [String: SampleRegistrySnapshotEntry] = [:]
-        entriesBySampleID.reserveCapacity(rowsBySampleID.count)
-
-        for (sampleID, rows) in rowsBySampleID {
-            guard let first = rows.first else {
-                continue
-            }
-            let prefix = SampleIDParser.extractPrefix(fromSampleID: sampleID) ?? ""
-            entriesBySampleID[sampleID] = SampleRegistrySnapshotEntry(
-                sampleID: sampleID,
-                prefix: prefix,
-                sheetName: first.sheetName,
-                metadata: first.metadata
-            )
-        }
-
-        return (entriesBySampleID, prefixToSheet)
+        return rowsBySampleID.compactMapValues { $0.first?.metadata }
     }
 
     private func lookupInternal(sampleID: String) -> SampleRegistryLookupResult? {
         let normalizedSampleID = lookupRules.normalizedLookupSampleID(sampleID)
         guard !normalizedSampleID.isEmpty,
-              let entry = entriesBySampleID[normalizedSampleID] else {
+              let metadata = metadataBySampleID[normalizedSampleID] else {
             return nil
         }
 
-        return SampleRegistryLookupResult(
-            sampleID: sampleID,
-            prefix: entry.prefix,
-            sheetName: entry.sheetName,
-            metadata: entry.metadata
-        )
+        return SampleRegistryLookupResult(sampleID: sampleID, metadata: metadata)
     }
 
 }
@@ -313,14 +243,6 @@ enum SampleIDParser {
 
     static func extractSampleIDs(fromTokens tokens: [String]) -> [String] {
         ruleProvider.ruleSet().sampleIDs(from: tokens)
-    }
-
-    static func extractPrefix(fromSampleID sampleID: String) -> String? {
-        let letters = sampleID.prefix(while: \.isLetter)
-        guard letters.count >= 2 else {
-            return nil
-        }
-        return letters.uppercased()
     }
 
     private static func tokenize(_ value: String, separators: String) -> [String] {

@@ -55,21 +55,17 @@ extension LibraryFeatureStore {
 
     // MARK: - Measurement Data load (V3.4.3)
 
-    /// Loads the `WorkbenchMeasurementDataStore` and `ConditionAliasBook` for the current selection.
+    /// Loads the `WorkbenchMeasurementDataStore` for the current selection.
     /// Called automatically from selection changes; idempotent when called manually.
     func loadMeasurementDataForCurrentSelection() {
         guard let sampleKey = currentSelectionSampleId,
               let rootPath = librarySettings.rootPath else {
             measurementData = nil
-            conditionAliasBook = nil
             return
         }
         let rootURL = URL(fileURLWithPath: rootPath)
         let resolver = LibraryPathResolver(libraryRootURL: rootURL)
         measurementData = LoadMeasurementDataUseCase(pathResolver: resolver).execute(sampleKey: sampleKey)
-        // Alias config is library-level; nil on any failure is non-fatal (Adj-5).
-        let aliasConfigURL = rootURL.appending(path: "_spinlab/condition_aliases.json")
-        conditionAliasBook = try? ConditionAliasConfigLoader().load(from: aliasConfigURL)
     }
 
     // MARK: - Metric record deletion (V4.1.11)

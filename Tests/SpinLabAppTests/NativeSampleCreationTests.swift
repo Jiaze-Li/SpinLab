@@ -2289,7 +2289,6 @@ struct NativeSampleCreationTests {
         try store.ensureRootDirectories(at: root)
         let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let settings = LibrarySettings.default
-        let mutationService = LibraryMutationService()
 
         // 1. Create a native sample "PROT_S1" in batch "PROT_BATCH" with specific scientific fields
         let nativeDraft = CreateNativeSampleDraft(
@@ -2342,15 +2341,6 @@ struct NativeSampleCreationTests {
             sampleKeys: [createdNativeSample.id],
             updatedAt: Date()
         )
-        let previewIndex = LibraryIndex(
-            createdAt: Date(),
-            updatedAt: Date(),
-            registryInternalPath: nil,
-            registrySourcePath: nil,
-            batches: [registryBatch],
-            samples: [collidingRegistrySample]
-        )
-        let preview = LibraryPreview(index: previewIndex, warnings: [])
 
         // Helper to verify native sample's scientific data on disk and in index is completely uncorrupted
         func verifyNativeSampleUncorrupted(context: String) throws {
@@ -2376,37 +2366,7 @@ struct NativeSampleCreationTests {
             #expect(indexedSample?.metadata["Target"] == "SrRuO3")
         }
 
-        // --- Path 1: createDrawersFromPreview must refuse to overwrite ---
-        let outcomePreview = mutationService.createDrawersFromPreview(
-            preview: preview,
-            rootPath: root.path,
-            libraryStore: store,
-            settings: settings
-        )
-        guard case let .failure(previewError) = outcomePreview else {
-            Issue.record("Expected createDrawersFromPreview to fail on native sample conflict, got \(outcomePreview)")
-            return
-        }
-        #expect(previewError.contains("Cannot overwrite existing native sample"), "Error message should identify native conflict: \(previewError)")
-        try verifyNativeSampleUncorrupted(context: "After createDrawersFromPreview")
-
-        // --- Path 2: createDrawersForSelection must refuse to overwrite ---
-        let outcomeSelection = mutationService.createDrawersForSelection(
-            preview: preview,
-            rootPath: root.path,
-            batchId: "PROT_BATCH",
-            sampleId: createdNativeSample.id,
-            libraryStore: store,
-            settings: settings
-        )
-        guard case let .failure(selectionError) = outcomeSelection else {
-            Issue.record("Expected createDrawersForSelection to fail on native sample conflict, got \(outcomeSelection)")
-            return
-        }
-        #expect(selectionError.contains("Cannot overwrite existing native sample"), "Error message should identify native conflict: \(selectionError)")
-        try verifyNativeSampleUncorrupted(context: "After createDrawersForSelection")
-
-        // --- Direct Path 3: LibraryStore.createDrawer throws LibraryDrawerError.nativeSampleConflict ---
+        // --- LibraryStore.createDrawer throws LibraryDrawerError.nativeSampleConflict ---
         #expect(throws: LibraryDrawerError.self) {
             try store.createDrawer(for: collidingRegistrySample, batch: registryBatch, rootURL: root)
         }
@@ -2424,7 +2384,6 @@ struct NativeSampleCreationTests {
         try store.ensureRootDirectories(at: root)
         let diffEngine = LibraryDiffEngine(ruleProvider: FixedRules.bundled)
         let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: diffEngine)
-        let mutationService = LibraryMutationService()
         let settings = LibrarySettings.default
 
         // 1. Set up a native manual sample with origin == "native" and sourceSheetName == nil
@@ -2507,21 +2466,6 @@ struct NativeSampleCreationTests {
         #expect(reloadedSample?.numericTags["GrowthTemp"] == 780.0)
         #expect(try String(contentsOf: dataFile, encoding: .utf8) == "HISTORICAL_MANUAL_MEASUREMENT_DATA")
         #expect(try String(contentsOf: plotFile, encoding: .utf8) == "HISTORICAL_PLOT_IMAGE_DATA")
-
-        // 5. createDrawersFromPreview & createDrawersForSelection must also reject overwriting it
-        let outcomePreview = mutationService.createDrawersFromPreview(preview: preview, rootPath: root.path, libraryStore: store, settings: settings)
-        guard case let .failure(prevError) = outcomePreview else {
-            Issue.record("Expected createDrawersFromPreview to reject overwrite of legacy manual sample")
-            return
-        }
-        #expect(prevError.contains("Cannot overwrite existing native sample"))
-
-        let outcomeSelection = mutationService.createDrawersForSelection(preview: preview, rootPath: root.path, batchId: "LEG_BATCH", sampleId: "LEG_MANUAL_S1", libraryStore: store, settings: settings)
-        guard case let .failure(selError) = outcomeSelection else {
-            Issue.record("Expected createDrawersForSelection to reject overwrite of legacy manual sample")
-            return
-        }
-        #expect(selError.contains("Cannot overwrite existing native sample"))
     }
 
     @Test("F001: Legacy sample without origin or sheet name is NOT frozen and still receives Registry updates")

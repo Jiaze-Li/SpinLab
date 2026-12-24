@@ -27,8 +27,8 @@ struct V571RegistryGrowthImportCompactExistingTests {
     /// conflict warning that would keep the item visible.
     private func stubNote(path: String, batchId: String) -> ObsidianNoteRecord {
         ObsidianNoteRecord(
-            notePath: path, batchId: batchId, identity: .unresolvedSample,
-            growthClaims: [:], rawFields: [], testStatus: [:], sampleObservations: [], substrateEntries: []
+            notePath: path, batchId: batchId,
+            growthClaims: [:], rawFields: [], substrateEntries: []
         )
     }
 
@@ -44,14 +44,12 @@ struct V571RegistryGrowthImportCompactExistingTests {
         growthClaims[.pulseCount] = claim("200/3000", notePath: path, rawKey: "pulse")
 
         return ObsidianNoteRecord(
-            notePath: path, batchId: batchId, identity: .unresolvedSample,
+            notePath: path, batchId: batchId,
             growthClaims: growthClaims,
             rawFields: [claim(material, notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
             substrateEntries: [ObsidianSubstrateEntry(
                 raw: substrate,
-                provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate),
-                material: nil, orientation: nil
+                provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate)
             )]
         )
     }
@@ -60,16 +58,14 @@ struct V571RegistryGrowthImportCompactExistingTests {
         var batchesById: [String: ObsidianVaultIndex.BatchRecord] = [:]
         for note in notes {
             guard let batchId = note.batchId else { continue }
-            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:], notePaths: [])
+            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:])
             for (field, claim) in note.growthClaims {
                 record.growthClaims[field, default: []].append(claim)
             }
-            record.notePaths.append(note.notePath)
             batchesById[batchId] = record
         }
         return ObsidianVaultIndex(
-            sourceRootPath: "/tmp/vault", noteCount: notes.count,
-            batches: Array(batchesById.values), samples: [], diagnostics: [], notes: notes
+            batches: Array(batchesById.values), diagnostics: [], notes: notes
         )
     }
 

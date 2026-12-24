@@ -2,28 +2,14 @@ import Foundation
 
 /// Pure join of `LibraryIndex` and `ObsidianVaultIndex` into a
 /// `SampleDossierIndex`. Never mutates either input, never touches disk,
-/// never writes the Registry. Batch join is exact `batchId` equality; Sample
-/// join is exact canonical `sampleKey` equality — no fuzzy matching (Phase 4
-/// spec §13).
+/// never writes the Registry. Batch join is exact `batchId` equality — no fuzzy
+/// matching (Phase 4 spec §13).
 enum SampleDossierBuilder {
     static func build(library: LibraryIndex, obsidian: ObsidianVaultIndex) -> SampleDossierIndex {
         let libraryBatchesByID = Dictionary(uniqueKeysWithValues: library.batches.map { ($0.id, $0) })
         let obsidianBatchesByID = Dictionary(uniqueKeysWithValues: obsidian.batches.map { ($0.batchId, $0) })
-        let librarySamplesByKey = Dictionary(uniqueKeysWithValues: library.samples.map { ($0.id, $0) })
-        let obsidianSamplesByKey = Dictionary(uniqueKeysWithValues: obsidian.samples.map { ($0.sampleKey, $0) })
 
         let allBatchIDs = Set(libraryBatchesByID.keys).union(obsidianBatchesByID.keys)
-        let allSampleKeys = Set(librarySamplesByKey.keys).union(obsidianSamplesByKey.keys)
-
-        var diagnosticsByBatch: [String: [ObsidianDiagnostic]] = [:]
-        var unattached: [ObsidianDiagnostic] = []
-        for diagnostic in obsidian.diagnostics {
-            if let batchId = batchId(forNotePath: diagnostic.notePath, in: obsidian) {
-                diagnosticsByBatch[batchId, default: []].append(diagnostic)
-            } else {
-                unattached.append(diagnostic)
-            }
-        }
 
         var batchDossiers: [BatchDossier] = []
         for batchId in allBatchIDs.sorted() {
@@ -39,42 +25,10 @@ enum SampleDossierBuilder {
                 }
             }
 
-            let sampleKeys = allSampleKeys.filter { key in
-                (librarySamplesByKey[key]?.batchId == batchId) || (obsidianSamplesByKey[key]?.batchId == batchId)
-            }.sorted()
-
-            batchDossiers.append(BatchDossier(
-                batchId: batchId,
-                hasLibraryRecord: libraryBatch != nil,
-                obsidianNotePaths: obsidianBatch?.notePaths ?? [],
-                growthFields: growthFields,
-                sampleKeys: sampleKeys,
-                diagnostics: (diagnosticsByBatch[batchId] ?? []).sorted { $0.notePath < $1.notePath }
-            ))
+            batchDossiers.append(BatchDossier(batchId: batchId, growthFields: growthFields))
         }
 
-        var sampleDossiers: [SampleDossier] = []
-        for sampleKey in allSampleKeys.sorted() {
-            let librarySample = librarySamplesByKey[sampleKey]
-            let obsidianSample = obsidianSamplesByKey[sampleKey]
-            guard let batchId = librarySample?.batchId ?? obsidianSample?.batchId else { continue }
-
-            sampleDossiers.append(SampleDossier(
-                sampleKey: sampleKey,
-                batchId: batchId,
-                hasLibraryRecord: librarySample != nil,
-                obsidianNotePaths: obsidianSample?.notePaths ?? [],
-                obsidianTestStatus: obsidianSample?.testStatus ?? [:],
-                obsidianSampleObservations: obsidianSample?.sampleObservations ?? [],
-                diagnostics: []
-            ))
-        }
-
-        return SampleDossierIndex(
-            batches: batchDossiers,
-            samples: sampleDossiers,
-            unattachedDiagnostics: unattached.sorted { $0.notePath < $1.notePath }
-        )
+        return SampleDossierIndex(batches: batchDossiers)
     }
 
     // MARK: - Growth field reconciliation
@@ -202,9 +156,5 @@ enum SampleDossierBuilder {
         case .growthEnvironment:
             return trimmed.lowercased()
         }
-    }
-
-    private static func batchId(forNotePath notePath: String, in obsidian: ObsidianVaultIndex) -> String? {
-        obsidian.notes.first { $0.notePath == notePath }?.batchId
     }
 }

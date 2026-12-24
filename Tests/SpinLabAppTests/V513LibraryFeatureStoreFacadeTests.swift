@@ -25,14 +25,11 @@ struct LibraryFeatureStorePureLogicTests {
     func syncDecision_noChanges() {
         let store = TestFixtures.makeStore()
         store.libraryRefreshReview = LibraryRefreshReview(
-            generatedAt: Date(),
             newSamples: [],
             changedSamples: [],
             removedSamples: [],
             changedBatches: [],
-            removedBatches: [],
-            autoAppliedChanges: [],
-            deferredNumericChanges: []
+            removedBatches: []
         )
         let result = store.applyPreparedSyncReviewDecision()
         guard case .noChanges = result else {
@@ -46,14 +43,11 @@ struct LibraryFeatureStorePureLogicTests {
         let store = TestFixtures.makeStore()
         let sample = TestFixtures.makeSample(id: "s1", batchId: "b1")
         store.libraryRefreshReview = LibraryRefreshReview(
-            generatedAt: Date(),
             newSamples: [sample],
             changedSamples: [],
             removedSamples: [],
             changedBatches: [],
-            removedBatches: [],
-            autoAppliedChanges: [],
-            deferredNumericChanges: []
+            removedBatches: []
         )
         let result = store.applyPreparedSyncReviewDecision()
         guard case let .apply(totalChanges) = result else {
@@ -70,7 +64,7 @@ struct LibraryFeatureStorePureLogicTests {
         let store = TestFixtures.makeStore()
         let indicators = LibrarySyncChangeIndicators(
             batchStatusByID: ["b1": .added, "b2": .changed],
-            sampleChangesByID: ["s1": [LibraryFieldChange(key: "name", oldValue: "A", newValue: "B", isNumeric: false)]],
+            sampleChangesByID: ["s1": [LibraryFieldChange(key: "name", oldValue: "A", newValue: "B")]],
             batchChangesByID: [:]
         )
         store.applySyncChangeIndicators(indicators)

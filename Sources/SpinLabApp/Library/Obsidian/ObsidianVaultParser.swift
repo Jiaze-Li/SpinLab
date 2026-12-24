@@ -3,31 +3,20 @@ import Foundation
 /// Read-only, deterministic, side-effect-free parser turning Obsidian growth
 /// and sample notes into an `ObsidianVaultIndex`. Never writes to the vault.
 ///
-/// Identity resolution reuses the exact same substrate classifier every other
-/// import path uses (`SubstrateSemanticClassifier`, compiled from the shared
-/// rule provider) so a substrate token means the same thing here as it does
-/// in the Registry and filename/free-text paths (Phase 3B). Batch identity is
-/// a filename-derived alpha+digit token (e.g. `PN109`, `LNO17`) — the same
-/// kind of token the Registry/import paths already treat as batch identity,
-/// not a new Obsidian-specific ID.
+/// Batch identity is a filename-derived alpha+digit token (e.g. `PN109`,
+/// `LNO17`) — the same kind of token the Registry/import paths already treat
+/// as batch identity, not a new Obsidian-specific ID. Substrate entries stay
+/// raw text; the import planner classifies them.
 enum ObsidianVaultParser {
     private static let batchTokenPattern = #"^[A-Za-z]+[0-9]+$"#
 
+    /// Free-text observation keys; never growth evidence.
     private static let sampleObservationKeys: Set<String> = ["core", "purpose", "note"]
 
-    /// `ruleProvider` defaults to the process-wide shared singleton (the
-    /// production path, matching `SampleSemanticDescriptor`'s own default),
-    /// but callers — chiefly tests — can inject an `InlineRuleProvider` built
-    /// from a fixed `RuleLoader.LoadResult` instead. Tests that don't need to
-    /// touch the global `RuleLoader.configure(...)` singleton at all avoid
-    /// racing every *other* test in the process that also configures it
-    /// (Swift Testing's `.serialized` only serializes within one suite).
     static func parseVault(
         at rootURL: URL,
-        fileManager: FileManager = .default,
-        ruleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared
+        fileManager: FileManager = .default
     ) -> ObsidianVaultIndex {
-        let classifier = SubstrateSemanticClassifier(compiled: ruleProvider.ruleSet().compiled)
         let noteURLs = enumerateMarkdownFiles(at: rootURL, fileManager: fileManager)
         var notes: [ObsidianNoteRecord] = []
         var diagnostics: [ObsidianDiagnostic] = []
@@ -36,20 +25,14 @@ enum ObsidianVaultParser {
             guard let contents = try? String(contentsOf: url, encoding: .utf8) else {
                 continue
             }
-            guard let record = parseNote(contents: contents, url: url, rootURL: rootURL, classifier: classifier, diagnostics: &diagnostics) else {
+            guard let record = parseNote(contents: contents, url: url, rootURL: rootURL, diagnostics: &diagnostics) else {
                 continue
             }
             notes.append(record)
         }
 
-        let batches = aggregateBatches(from: notes)
-        let samples = aggregateSamples(from: notes)
-
         return ObsidianVaultIndex(
-            sourceRootPath: rootURL.path,
-            noteCount: noteURLs.count,
-            batches: batches,
-            samples: samples,
+            batches: aggregateBatches(from: notes),
             diagnostics: diagnostics,
             notes: notes
         )
@@ -61,7 +44,6 @@ enum ObsidianVaultParser {
         contents: String,
         url: URL,
         rootURL: URL,
-        classifier: SubstrateSemanticClassifier,
         diagnostics: inout [ObsidianDiagnostic]
     ) -> ObsidianNoteRecord? {
         guard let frontmatter = ObsidianFrontmatterParser.parse(contents) else {
@@ -77,35 +59,17 @@ enum ObsidianVaultParser {
 
         var growthClaims: [ObsidianGrowthField: ObsidianFieldClaim] = [:]
         var rawFields: [ObsidianFieldClaim] = []
-        var testStatus: [String: ObsidianFieldClaim] = [:]
-        var sampleObservations: [ObsidianFieldClaim] = []
         var parsedSubstrateEntries: [ObsidianSubstrateEntry] = []
 
         for (key, value) in frontmatter {
             let normalizedKey = key.lowercased()
 
             if normalizedKey == "substrate" {
-                parsedSubstrateEntries.append(contentsOf: substrateEntries(from: value, rawKey: key, notePath: notePath, classifier: classifier))
+                parsedSubstrateEntries.append(contentsOf: substrateEntries(from: value, rawKey: key, notePath: notePath))
                 continue
             }
 
-            if let workflowToken = testWorkflowToken(fromKey: normalizedKey) {
-                if case .scalar(let raw) = value, !raw.isEmpty {
-                    testStatus[workflowToken] = ObsidianFieldClaim(
-                        value: raw,
-                        provenance: ObsidianProvenance(notePath: notePath, rawKey: key, rawValue: raw)
-                    )
-                }
-                continue
-            }
-
-            if sampleObservationKeys.contains(normalizedKey) {
-                if case .scalar(let raw) = value, !raw.isEmpty {
-                    sampleObservations.append(ObsidianFieldClaim(
-                        value: raw,
-                        provenance: ObsidianProvenance(notePath: notePath, rawKey: key, rawValue: raw)
-                    ))
-                }
+            if isTestStatusKey(normalizedKey) || sampleObservationKeys.contains(normalizedKey) {
                 continue
             }
 
@@ -135,23 +99,11 @@ enum ObsidianVaultParser {
             ))
         }
 
-        let identity = resolveIdentity(
-            batchId: batchId,
-            fileStem: fileStem,
-            substrateEntries: parsedSubstrateEntries,
-            notePath: notePath,
-            classifier: classifier,
-            diagnostics: &diagnostics
-        )
-
         return ObsidianNoteRecord(
             notePath: notePath,
             batchId: batchId,
-            identity: identity,
             growthClaims: growthClaims,
             rawFields: rawFields,
-            testStatus: testStatus,
-            sampleObservations: sampleObservations,
             substrateEntries: parsedSubstrateEntries
         )
     }
@@ -162,8 +114,7 @@ enum ObsidianVaultParser {
     /// filename token — batch identity always appears first in every note
     /// name observed in the real vault (e.g. `pn104 110`, `pn106 SRO1`,
     /// `lno17`); any later batch-shaped token (`SRO1`, `sro3`, …) is a
-    /// free-text nickname, not a competing batch candidate, so it is treated
-    /// as a substrate/orientation hint instead (see `resolveIdentity`).
+    /// free-text nickname, not a competing batch candidate.
     /// `.ambiguousBatchIdentity` is reserved for a future evidence source
     /// (e.g. a conflicting frontmatter batch field) that this phase's vault
     /// schema does not yet carry.
@@ -186,8 +137,7 @@ enum ObsidianVaultParser {
     private static func substrateEntries(
         from value: ObsidianFrontmatterValue,
         rawKey: String,
-        notePath: String,
-        classifier: SubstrateSemanticClassifier
+        notePath: String
     ) -> [ObsidianSubstrateEntry] {
         let rawValues: [String]
         switch value {
@@ -199,134 +149,21 @@ enum ObsidianVaultParser {
         return rawValues.map { raw in
             ObsidianSubstrateEntry(
                 raw: raw,
-                provenance: ObsidianProvenance(notePath: notePath, rawKey: rawKey, rawValue: raw),
-                material: classifier.material(inSegment: raw),
-                orientation: classifier.orientation(inSegment: raw)
+                provenance: ObsidianProvenance(notePath: notePath, rawKey: rawKey, rawValue: raw)
             )
         }
     }
 
-    // MARK: - Sample identity resolution
-
-    private static func resolveIdentity(
-        batchId: String?,
-        fileStem: String,
-        substrateEntries: [ObsidianSubstrateEntry],
-        notePath: String,
-        classifier: SubstrateSemanticClassifier,
-        diagnostics: inout [ObsidianDiagnostic]
-    ) -> ObsidianIdentityResolution {
-        guard let batchId else {
-            // Batch-level diagnostic already recorded by resolveBatchId.
-            return .unresolvedBatch
-        }
-
-        let leftoverFilenameTokens: [String] = {
-            let batchTokenUpper = batchId
-            return fileStem
-                .split(whereSeparator: { $0 == " " || $0 == "_" || $0 == "-" })
-                .map(String.init)
-                .filter { $0.uppercased() != batchTokenUpper }
-        }()
-
-        func filenameOrientationHints() -> Set<String> {
-            Set(leftoverFilenameTokens.compactMap { classifier.orientation(inSegment: $0) })
-        }
-
-        // Treatment/processing evidence reuses the same shared classifier every
-        // other identity entry point uses (Phase 3B) — never a bespoke Obsidian
-        // parser. Evidence sources are the winning substrate entry's raw text
-        // (a compound segment may carry material+orientation+treatment all at
-        // once, e.g. "b STO 111") and any leftover filename token that matches
-        // a single treatment entry on its own.
-        func processingTokens(fromEntryRaw entryRaw: String) -> Set<String> {
-            var tokens = Set(classifier.treatments(inSegment: entryRaw))
-            for token in leftoverFilenameTokens {
-                if let treatment = classifier.treatment(inSegment: token) {
-                    tokens.insert(treatment)
-                }
-            }
-            return tokens
-        }
-
-        switch substrateEntries.count {
-        case 0:
-            diagnostics.append(ObsidianDiagnostic(
-                kind: .unresolvedSampleIdentity,
-                notePath: notePath,
-                message: "Batch '\(batchId)' resolved but note carries no substrate entry to resolve a Sample identity from."
-            ))
-            return .unresolvedSample
-
-        case 1:
-            let entry = substrateEntries[0]
-            guard let material = entry.material, let orientation = entry.orientation else {
-                diagnostics.append(ObsidianDiagnostic(
-                    kind: .unresolvedSampleIdentity,
-                    notePath: notePath,
-                    message: "Batch '\(batchId)' resolved but substrate entry '\(entry.raw)' did not classify to both material and orientation."
-                ))
-                return .unresolvedSample
-            }
-            let key = canonicalKey(
-                batch: batchId,
-                processingTokens: processingTokens(fromEntryRaw: entry.raw),
-                material: material,
-                orientation: orientation
-            )
-            return .resolvedSample(sampleKey: key)
-
-        default:
-            let hints = filenameOrientationHints()
-            guard hints.count == 1, let hint = hints.first else {
-                diagnostics.append(ObsidianDiagnostic(
-                    kind: .ambiguousSampleIdentity,
-                    notePath: notePath,
-                    message: "Batch '\(batchId)' has \(substrateEntries.count) substrate entries and no unique filename disambiguator; Sample identity left unresolved."
-                ))
-                return .unresolvedSample
-            }
-            let matching = substrateEntries.filter { $0.orientation == hint }
-            guard matching.count == 1, let entry = matching.first, let material = entry.material else {
-                diagnostics.append(ObsidianDiagnostic(
-                    kind: .ambiguousSampleIdentity,
-                    notePath: notePath,
-                    message: "Batch '\(batchId)' filename hint '\(hint)' did not uniquely resolve one of \(substrateEntries.count) substrate entries."
-                ))
-                return .unresolvedSample
-            }
-            let key = canonicalKey(
-                batch: batchId,
-                processingTokens: processingTokens(fromEntryRaw: entry.raw),
-                material: material,
-                orientation: entry.orientation ?? hint
-            )
-            return .resolvedSample(sampleKey: key)
-        }
-    }
-
-    private static func canonicalKey(batch: String, processingTokens: Set<String>, material: String, orientation: String) -> String {
-        let descriptor = SampleSemanticDescriptor.withPrevalidatedTokens(
-            batch: batch,
-            processingTokens: processingTokens,
-            material: material,
-            orientation: orientation
-        )
-        // material/orientation are both non-nil by construction at every call
-        // site above, so canonicalKey never falls back to "UNKNOWN" here.
-        return descriptor.canonicalKey ?? "\(batch)||\(material)|\(orientation)"
-    }
-
-    private static func testWorkflowToken(fromKey normalizedKey: String) -> String? {
+    /// `test_3w`, `test xy`, … — a measurement-status key, never growth evidence.
+    private static func isTestStatusKey(_ normalizedKey: String) -> Bool {
         guard normalizedKey.hasPrefix("test") else {
-            return nil
+            return false
         }
         var remainder = normalizedKey.dropFirst(4)
         if remainder.hasPrefix("_") || remainder.hasPrefix(" ") {
             remainder = remainder.dropFirst()
         }
-        let token = String(remainder).trimmingCharacters(in: .whitespaces)
-        return token.isEmpty ? nil : token
+        return !remainder.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     // MARK: - Aggregation
@@ -341,48 +178,14 @@ enum ObsidianVaultParser {
         var records: [ObsidianVaultIndex.BatchRecord] = []
         for (batchId, group) in byBatch.sorted(by: { $0.key < $1.key }) {
             var growthClaims: [ObsidianGrowthField: [ObsidianFieldClaim]] = [:]
-            var notePaths: [String] = []
             for note in group {
-                notePaths.append(note.notePath)
                 for (field, claim) in note.growthClaims {
                     growthClaims[field, default: []].append(claim)
                 }
             }
             records.append(ObsidianVaultIndex.BatchRecord(
                 batchId: batchId,
-                growthClaims: growthClaims,
-                notePaths: notePaths.sorted()
-            ))
-        }
-        return records
-    }
-
-    private static func aggregateSamples(from notes: [ObsidianNoteRecord]) -> [ObsidianVaultIndex.SampleRecord] {
-        var bySampleKey: [String: [ObsidianNoteRecord]] = [:]
-        for note in notes {
-            guard case .resolvedSample(let sampleKey) = note.identity else { continue }
-            bySampleKey[sampleKey, default: []].append(note)
-        }
-
-        var records: [ObsidianVaultIndex.SampleRecord] = []
-        for (sampleKey, group) in bySampleKey.sorted(by: { $0.key < $1.key }) {
-            guard let batchId = group.first?.batchId else { continue }
-            var testStatus: [String: [ObsidianFieldClaim]] = [:]
-            var sampleObservations: [ObsidianFieldClaim] = []
-            var notePaths: [String] = []
-            for note in group {
-                notePaths.append(note.notePath)
-                for (token, claim) in note.testStatus {
-                    testStatus[token, default: []].append(claim)
-                }
-                sampleObservations.append(contentsOf: note.sampleObservations)
-            }
-            records.append(ObsidianVaultIndex.SampleRecord(
-                sampleKey: sampleKey,
-                batchId: batchId,
-                testStatus: testStatus,
-                sampleObservations: sampleObservations,
-                notePaths: notePaths.sorted()
+                growthClaims: growthClaims
             ))
         }
         return records

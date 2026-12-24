@@ -51,7 +51,7 @@ struct PR169RegistryGrowthCorrectnessRepairPass7Tests {
     /// like `V544RegistryGrowthSemanticNormalizationTests`.
     private func makeNote(batchId: String, path: String, substrate: String) -> ObsidianNoteRecord {
         ObsidianNoteRecord(
-            notePath: path, batchId: batchId, identity: .unresolvedSample,
+            notePath: path, batchId: batchId,
             growthClaims: [
                 .growthTemperature: claim("650", notePath: path, rawKey: "temperature"),
                 .targetSubstrateDistance: claim("45", notePath: path, rawKey: "sample height"),
@@ -59,8 +59,7 @@ struct PR169RegistryGrowthCorrectnessRepairPass7Tests {
                 .laserEnergy: claim("1.2", notePath: path, rawKey: "energy")
             ],
             rawFields: [claim("LNO", notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
-            substrateEntries: [ObsidianSubstrateEntry(raw: substrate, provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate), material: nil, orientation: nil)]
+            substrateEntries: [ObsidianSubstrateEntry(raw: substrate, provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate))]
         )
     }
 
@@ -68,12 +67,11 @@ struct PR169RegistryGrowthCorrectnessRepairPass7Tests {
         var batchesById: [String: ObsidianVaultIndex.BatchRecord] = [:]
         for note in notes {
             guard let batchId = note.batchId else { continue }
-            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:], notePaths: [])
+            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:])
             for (field, claim) in note.growthClaims { record.growthClaims[field, default: []].append(claim) }
-            record.notePaths.append(note.notePath)
             batchesById[batchId] = record
         }
-        return ObsidianVaultIndex(sourceRootPath: "/tmp/vault", noteCount: notes.count, batches: Array(batchesById.values), samples: [], diagnostics: [], notes: notes)
+        return ObsidianVaultIndex(batches: Array(batchesById.values), diagnostics: [], notes: notes)
     }
 
     private func buildPlan(fixtureURL: URL, notes: [ObsidianNoteRecord]) throws -> RegistryGrowthImportPlan {
@@ -168,14 +166,13 @@ struct PR169RegistryGrowthCorrectnessRepairPass7Tests {
 
     private func newBatchNote(batchId: String, path: String, energy: String, date: String = "2026-01-01") -> ObsidianNoteRecord {
         ObsidianNoteRecord(
-            notePath: path, batchId: batchId, identity: .unresolvedSample,
+            notePath: path, batchId: batchId,
             growthClaims: [
                 .growthDate: claim(date, notePath: path, rawKey: "date"),
                 .laserEnergy: claim(energy, notePath: path, rawKey: "energy")
             ],
             rawFields: [claim("LNO", notePath: path, rawKey: "material")],
-            testStatus: [:], sampleObservations: [],
-            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"), material: nil, orientation: nil)]
+            substrateEntries: [ObsidianSubstrateEntry(raw: "STO(001)", provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: "STO(001)"))]
         )
     }
 

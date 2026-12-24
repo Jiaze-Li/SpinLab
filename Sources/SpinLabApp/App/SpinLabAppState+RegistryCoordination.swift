@@ -28,7 +28,6 @@ extension SpinLabAppState {
         libraryFeatureStore.libraryPreviewWarnings = []
         libraryFeatureStore.libraryPreviewMessage = nil
         libraryFeatureStore.librarySyncStatusMessage = nil
-        registryFeatureStore.applyPresentation(context.presentation)
         refreshPendingDrawerMatches()
     }
 

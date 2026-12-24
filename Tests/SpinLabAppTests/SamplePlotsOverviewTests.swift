@@ -209,7 +209,6 @@ struct SamplePlotsOverviewTests {
         #expect(plot.chartIdentityKey == "chart_1")
         #expect(plot.canonicalWorkflowID == "3w")
         #expect(plot.imageStatus == .available)
-        #expect(plot.manifestStatus == .available)
         #expect(plot.hasMeasurementAssociation == true)
         #expect(plot.isMultiSample == false)
         #expect(plot.associatedSampleKeys == ["S1"])
@@ -339,7 +338,6 @@ struct SamplePlotsOverviewTests {
         #expect(plots.count == 1)
         let plot = plots[0]
         #expect(plot.imageStatus == .missingFile)
-        #expect(plot.manifestStatus == .available)
         #expect(plot.displayTitle.contains("missing"))
     }
 
@@ -370,7 +368,6 @@ struct SamplePlotsOverviewTests {
         #expect(plot.chartIdentityKey == "c_nested")
         #expect(plot.associatedSampleKeys == [nestedKey])
         #expect(plot.imageStatus == .available)
-        #expect(plot.manifestStatus == .available)
     }
 
     @Test("Multi-sample charts referenced by multiple samples are flagged isMultiSample")
@@ -663,9 +660,8 @@ struct SamplePlotsOverviewTests {
 
         // 2. Scan all samples in the real library and verify historical edge cases
         let galleryResult = WorkflowGalleryQueryService(libraryRootURL: libraryURL, workflowDefinitions: defs).execute()
-        #expect(galleryResult.totalReferenceCount == 212)
-        #expect(galleryResult.uniqueChartCount == 204)
-        #expect(galleryResult.missingImageCount == 16)
+        #expect(galleryResult.items.count == 204)
+        #expect(galleryResult.items.filter { $0.imageStatus == .missingFile }.count == 16)
 
         // 3. Verify that the 7 historical unlinked charts are all discovered via SamplePlotsOverviewService
         var totalSurfacedPlotsAcrossSamples = 0
@@ -1215,7 +1211,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1", "S2"],
             isMultiSample: true,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Plot 1"
         )
@@ -1367,7 +1362,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Plot 1"
         )
@@ -1382,7 +1376,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Plot 2"
         )
@@ -1423,7 +1416,6 @@ struct SamplePlotsOverviewTests {
         let service = SamplePlotsOverviewService(libraryRootURL: fix.rootURL, workflowDefinitions: defaultDefinitions())
         let plots = service.loadPlots(for: "S_ISO")
         #expect(plots.count == 1)
-        #expect(plots[0].manifestStatus == .available)
 
         let galleryState = WorkflowGalleryState()
         galleryState.configureForSample(items: plots, libraryRootURL: fix.rootURL, preselectedItem: plots.first)
@@ -1501,7 +1493,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .missingFile,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Plot 1"
         )
@@ -1516,7 +1507,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Plot 1"
         )
@@ -1558,7 +1548,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: false,
             displayTitle: "Legacy 1"
         )
@@ -1573,7 +1562,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: false,
             displayTitle: "Legacy 2"
         )
@@ -1588,7 +1576,6 @@ struct SamplePlotsOverviewTests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Valid 1"
         )

@@ -159,7 +159,6 @@ struct LibraryDetailView: View {
                                     Divider()
                                     MeasurementDataSectionView(
                                         measurementData: appState.library.measurementData,
-                                        conditionAliasBook: appState.library.conditionAliasBook,
                                         availableWidth: sectionWidth,
                                         onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
                                             appState.library.deleteMetricRecord(identityKey: identityKey)
@@ -170,7 +169,6 @@ struct LibraryDetailView: View {
                                 Divider()
                                 MeasurementDataSectionView(
                                     measurementData: appState.library.measurementData,
-                                    conditionAliasBook: appState.library.conditionAliasBook,
                                     availableWidth: sectionWidth,
                                     onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
                                         appState.library.deleteMetricRecord(identityKey: identityKey)

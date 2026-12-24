@@ -391,7 +391,7 @@ private actor V537StubSearchDataActor: SpinLabDataActing {
         self.failingQuery = failingQuery
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
+    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
         throw NSError(domain: "V537Stub", code: 1)
     }
 

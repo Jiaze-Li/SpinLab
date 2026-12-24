@@ -107,7 +107,6 @@ struct V220LibraryDiffEngineTests {
         #expect(diff.changedSamples[0].fieldChanges[0].key == "生长温度")
         #expect(diff.changedSamples[0].fieldChanges[0].oldValue == "700")
         #expect(diff.changedSamples[0].fieldChanges[0].newValue == "750")
-        #expect(diff.changedSamples[0].fieldChanges[0].isNumeric)
     }
 
     @Test("legacy sample-level numeric display is not Registry-owned and yields no change")

@@ -20,11 +20,8 @@ private final class FakeLibrarySidecarCapability: LibrarySidecarCapability {
     func clearWorkflowOverride(sidecarPath: String) throws {}
     func recomputeAllMeasurementSidecars(rootURL: URL) -> LibraryStore.BackfillSidecarsResult {
         LibraryStore.BackfillSidecarsResult(
-            scannedSampleCount: 0,
-            scannedMeasurementFileCount: 0,
             createdSidecarCount: 0,
             updatedSidecarCount: 0,
-            skippedExistingSidecarCount: 0,
             failedSidecarCount: 0
         )
     }

@@ -48,10 +48,4 @@ extension LibraryFeatureStore {
         var syncedIndex: LibraryIndex
         var summaryMessage: String
     }
-
-    struct BackfillSidecarsOutcome {
-        var rootPath: String
-        var result: LibraryStore.BackfillSidecarsResult
-        var summaryMessage: String
-    }
 }

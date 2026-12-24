@@ -62,19 +62,15 @@ struct V545RegistryGrowthContentAwareRoutingTests {
         if let substrate {
             substrateEntries.append(ObsidianSubstrateEntry(
                 raw: substrate,
-                provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate),
-                material: nil, orientation: nil
+                provenance: ObsidianProvenance(notePath: path, rawKey: "substrate", rawValue: substrate)
             ))
         }
 
         return ObsidianNoteRecord(
             notePath: path,
             batchId: batchId,
-            identity: batchId == nil ? .unresolvedBatch : .unresolvedSample,
             growthClaims: growthClaims,
             rawFields: rawFields,
-            testStatus: [:],
-            sampleObservations: [],
             substrateEntries: substrateEntries
         )
     }
@@ -83,18 +79,14 @@ struct V545RegistryGrowthContentAwareRoutingTests {
         var batchesById: [String: ObsidianVaultIndex.BatchRecord] = [:]
         for note in notes {
             guard let batchId = note.batchId else { continue }
-            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:], notePaths: [])
+            var record = batchesById[batchId] ?? ObsidianVaultIndex.BatchRecord(batchId: batchId, growthClaims: [:])
             for (field, claim) in note.growthClaims {
                 record.growthClaims[field, default: []].append(claim)
             }
-            record.notePaths.append(note.notePath)
             batchesById[batchId] = record
         }
         return ObsidianVaultIndex(
-            sourceRootPath: "/tmp/vault",
-            noteCount: notes.count,
             batches: Array(batchesById.values),
-            samples: [],
             diagnostics: [],
             notes: notes
         )

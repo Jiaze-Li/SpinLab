@@ -258,9 +258,7 @@ final class LibraryXLSXSyncService {
                     fieldKey: map["tag_key"] ?? "",
                     oldValue: XLSXWorkbookKit.nonEmpty(map["old_value"]),
                     newValue: XLSXWorkbookKit.nonEmpty(map["new_value"]),
-                    status: status,
-                    statusChangedAt: map["status_changed_at"].flatMap { formatter.date(from: $0) },
-                    statusChangedBy: XLSXWorkbookKit.nonEmpty(map["status_changed_by"])
+                    status: status
                 )
             )
         }

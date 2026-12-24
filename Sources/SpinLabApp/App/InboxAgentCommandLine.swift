@@ -461,9 +461,9 @@ enum InboxAgentCommandLine {
     /// The same parts the app builds at launch: the default workflow bundle's import pipeline, the
     /// Registry the Inbox reads and the workflow definitions of the Rules Book configured above.
     static func serviceLikeTheApp() -> InboxAgentPreviewService {
-        var registry = XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10)
+        var registry = XLSXPrefixSampleRegistryIndex.fromEnvironment()
         if !registry.isLoaded, let url = LibraryArchiveScanService().currentSampleRegistryFileURL() {
-            registry = XLSXPrefixSampleRegistryIndex.fromFileURL(url, previewRowCount: 10)
+            registry = XLSXPrefixSampleRegistryIndex.fromFileURL(url)
         }
         let pipeline = WorkflowRegistry.shared.defaultBundle().importPipeline
         return InboxAgentPreviewService(

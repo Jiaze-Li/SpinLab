@@ -27,7 +27,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -79,7 +79,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -112,7 +112,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -143,7 +143,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -193,7 +193,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -274,7 +274,7 @@ struct V223AppEnvironmentIntegrationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: makeBundleRuleRuntime(),
@@ -342,11 +342,11 @@ private actor MockDataActor: SpinLabDataActing {
         self.previewError = previewError
     }
 
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
+    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
         if let loadError {
             throw loadError
         }
-        return SampleRegistrySnapshot.empty(sourceFilePath: xlsxURL.path)
+        return SampleRegistrySnapshot.empty
     }
 
     func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {

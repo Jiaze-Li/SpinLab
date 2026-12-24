@@ -198,10 +198,6 @@ final class LibraryFeatureStore {
     /// Nil when no sample is selected, root is not set, or no measurement data file exists.
     var measurementData: WorkbenchMeasurementDataStore? = nil
 
-    /// Condition alias book loaded from `_spinlab/condition_aliases.json` at the library root.
-    /// Nil when the file is absent or fails to load (best-effort, non-fatal per Adj-5).
-    var conditionAliasBook: ConditionAliasBook? = nil
-
     // MARK: - Recompute stale banner (§3.1)
 
     var recomputeStaleCount: Int = 0

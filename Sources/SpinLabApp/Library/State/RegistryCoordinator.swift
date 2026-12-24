@@ -2,11 +2,9 @@ import Foundation
 import SpinLabCore
 
 struct RegistryLoadContext {
-    var snapshot: SampleRegistrySnapshot
     var installedURL: URL
     var sourceURL: URL?
     var registryState: SampleRegistryIndexing
-    var presentation: RegistryPresentationState
 }
 
 typealias RegistryLoadOutcome = WorkflowOutcome<RegistryLoadContext>
@@ -14,13 +12,6 @@ typealias RegistryReloadOutcome = ReloadWorkflowOutcome<RegistryLoadContext>
 
 @MainActor
 struct RegistryCoordinator {
-    func makePresentation(
-        sampleRegistry: SampleRegistryIndexing,
-        registryLifecycleService: RegistryLifecycleService
-    ) -> RegistryPresentationState {
-        registryLifecycleService.makePresentationState(from: sampleRegistry)
-    }
-
     func refreshRoutingRuleMetadata(
         inboxStore: any RoutingRuleMetadataRefreshing,
         forceReload: Bool
@@ -44,18 +35,14 @@ struct RegistryCoordinator {
         do {
             let snapshot = try await registryLifecycleService.loadSnapshot(
                 from: installedURL,
-                previewRowCount: 10,
                 dataActor: dataActor
             )
             let registryState = SnapshotSampleRegistryIndex(snapshot: snapshot)
-            let presentation = registryLifecycleService.makePresentationState(from: registryState)
             return .success(
                 RegistryLoadContext(
-                    snapshot: snapshot,
                     installedURL: installedURL,
                     sourceURL: sourceURL,
-                    registryState: registryState,
-                    presentation: presentation
+                    registryState: registryState
                 )
             )
         } catch {
@@ -83,18 +70,14 @@ struct RegistryCoordinator {
         do {
             let snapshot = try await registryLifecycleService.loadSnapshot(
                 from: fallbackURL,
-                previewRowCount: 10,
                 dataActor: dataActor
             )
             let registryState = SnapshotSampleRegistryIndex(snapshot: snapshot)
-            let presentation = registryLifecycleService.makePresentationState(from: registryState)
             return .success(
                 RegistryLoadContext(
-                    snapshot: snapshot,
                     installedURL: fallbackURL,
                     sourceURL: nil,
-                    registryState: registryState,
-                    presentation: presentation
+                    registryState: registryState
                 )
             )
         } catch {

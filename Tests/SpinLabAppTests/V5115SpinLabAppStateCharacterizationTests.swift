@@ -31,7 +31,7 @@ struct V5115SpinLabAppStateCharacterizationTests {
             ),
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: DefaultRuleRuntimeCapability(),
@@ -173,7 +173,7 @@ struct V5115SpinLabAppStateCharacterizationTests {
             persistence: persistence,
             inboxImportFilter: InboxImportFilterService(),
             libraryArchiveScan: LibraryArchiveScanService(rootURL: root),
-            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+            sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
             registrySubstrateRules: RegistrySubstrateRuleBook(),
             routingCapabilities: .live,
             ruleRuntime: DefaultRuleRuntimeCapability(),
@@ -270,8 +270,8 @@ struct V5115SpinLabAppStateCharacterizationTests {
 // MARK: - Stub data actor
 
 private actor AppStateCharStubActor: SpinLabDataActing {
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
-        SampleRegistrySnapshot.empty(sourceFilePath: xlsxURL.path)
+    func loadRegistrySnapshot(from xlsxURL: URL) async throws -> SampleRegistrySnapshot {
+        SampleRegistrySnapshot.empty
     }
 
     func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
