@@ -245,7 +245,8 @@ struct LibraryRegistryFileDraft: Codable {
         /// Files saved before these two lists existed read as empty; the seed fills defaults.
         var labOptions: [String]
         var growthMaterialOptions: [String]
-        /// Every other field of the section (the removed spreadsheet import used some): saved back as it was read.
+        /// Every other field of the section (the removed spreadsheet import used some). `init(from:)` reads the whole
+        /// section into it and `encode(to:)` writes it back, so a save never drops a field of the user's file.
         private var otherFields: [String: AnyCodableValue]
 
         private enum CodingKeys: String, CodingKey, CaseIterable {

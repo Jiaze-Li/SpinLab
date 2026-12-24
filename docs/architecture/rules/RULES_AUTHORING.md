@@ -11,7 +11,7 @@ The Rules Book is one folder the user chooses; its JSON files are the only sourc
 | Sample | `sample_identification.json` | yes |
 | Workflow | `workflow.json` | yes |
 | Units | none: read-only view of the app's `UnitBook` | — |
-| New Sample | `library_import_rules.json` (lab options, growth material options and Growth types; any other field in the file is kept as it is) | no |
+| New Sample | `library_import_rules.json` (lab options, growth material options and Growth types; any other field of its `registry` section is saved back as it was read) | no |
 | none (not edited in the panel) | `measurement_mappings.json` — the Mapping Book | no |
 
 `RulesConfigPaths` names the files. `RulesPanelSection.allCases` is the canonical order (sidebar and Save All); never iterate a `Set`.
