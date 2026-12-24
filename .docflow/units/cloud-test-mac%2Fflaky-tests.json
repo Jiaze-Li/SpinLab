@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:23:46.092Z",
+  "updatedAt": "2026-12-24T15:42:14.443Z",
   "task": {
     "id": "cloud-test-mac/flaky-tests",
     "branch": "cloud-test-mac/flaky-tests",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/flaky-tests",
     "started": "2026-12-24T14:25:46Z",
     "status": "In progress",
-    "current": "Scratch: what the first layout shows before the fields have their text (never merge)",
+    "current": "Scratch: when is a range field too tall (never merge)",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-24T15:23:27Z",
         "text": "Scratch: screen scale (never merge)"
+      },
+      {
+        "at": "2026-12-24T15:41:47Z",
+        "text": "Scratch: what the first layout shows before the fields have their text (never merge)"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "cloud-test-mac/flaky-tests",
         "timestamp": "2026-12-24T15:23:27Z",
         "message": "Scratch: what the first layout shows before the fields have their text (never merge)"
+      },
+      {
+        "sha": "56b3feb506a00773ec3c7477992e516e21e84e2b",
+        "branch": "cloud-test-mac/flaky-tests",
+        "timestamp": "2026-12-24T15:41:47Z",
+        "message": "Scratch: when is a range field too tall (never merge)"
       }
     ],
     "pr": null,
