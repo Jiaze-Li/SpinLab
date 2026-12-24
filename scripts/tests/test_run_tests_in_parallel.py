@@ -61,7 +61,7 @@ class CountCheckTests(unittest.TestCase):
              mock.patch.object(mod, "LOG_DIR", Path(self.dir) / "logs"), \
              mock.patch.object(mod, "STATE_FILE", Path(self.dir) / "state.json"), \
              mock.patch.object(mod, "TIMES_FILE", Path(self.dir) / "times.json"), \
-             mock.patch.object(mod, "MAC_TESTS_FILE", Path(self.dir) / "waiting.json"), \
+             mock.patch.object(mod, "SKIPPED_FILE", Path(self.dir) / "waiting.json"), \
              mock.patch.object(sys, "argv", ["x", "--workers", "1"]), \
              mock.patch("builtins.print"):
             return mod.main()
@@ -85,16 +85,16 @@ class SkippedTests(unittest.TestCase):
     def report(self, skipped, on_github):
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(out), \
-             mock.patch.object(mod, "MAC_TESTS_FILE", Path(folder) / "waiting.json"):
-            return mod.report_skipped(skipped, on_github), mod.load_json(mod.MAC_TESTS_FILE), out.getvalue()
+             mock.patch.object(mod, "SKIPPED_FILE", Path(folder) / "waiting.json"):
+            return mod.report_skipped(skipped, on_github), mod.load_json(mod.SKIPPED_FILE), out.getvalue()
 
     def test_named_with_their_reason(self):
         skipped = mod.skipped_tests(self.LOG)
         self.assertEqual(skipped, [["real IBW", "needs Jack's Mac: his files"], ["noFixture()", "no reason given"],
                                    ["optIn(value:)", "SPINLAB_REAL_VAULT not set"]])
         status, saved, out = self.report(skipped, on_github=False)
-        self.assertEqual((status, saved), (0, {"waiting": ["real IBW", "noFixture()"]}))
-        self.assertIn(f"[tests] {mod.WAITING_LINE}real IBW (needs Jack's Mac: his files)\n", out)
+        self.assertEqual((status, saved), (0, {"skipped": ["real IBW (needs Jack's Mac: his files)", "noFixture() (no reason given)"]}))
+        self.assertIn(f"[tests] {mod.NOT_RUN}real IBW (needs Jack's Mac: his files)\n", out)
         self.assertIn("1 opt-in tests skipped", out)
 
     def test_only_marked_tests_may_wait_on_github(self):

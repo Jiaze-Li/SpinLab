@@ -18,7 +18,7 @@ NOW = datetime.datetime.now(datetime.timezone.utc)
 HEAD = "a" * 40
 LOG = """\
 2026-12-24T01:00:00.0000000Z Test noise
-2026-12-24T01:00:01.0000000Z [tests] waits for Jack's Mac: real IBW (needs Jack's Mac: his files)
+2026-12-24T01:00:01.0000000Z [tests] did not run: real IBW (needs Jack's Mac: his files)
 2026-12-24T01:00:02.0000000Z [tests] 4680 tests ran
 """
 
@@ -146,11 +146,14 @@ class RunTests(unittest.TestCase):
     def test_run_on_jacks_mac_settles_the_merged_changes_it_contains(self):
         merged = {"head": {"sha": "c" * 40}, "merged_at": "2026-12-24", "merge_commit_sha": "d" * 40}
         for log, compared, settled in (("", "ahead", 1), ("", "identical", 1), ("", "diverged", 0), ("", "behind", 0),
-                                       (LOG, "ahead", 0)):
+                                       (LOG, "ahead", 1)):
             github = FakeGitHub([job(label="spinlab-mac")], labelled=[{"number": 3}], pulls={3: merged}, compared=compared)
             self.run_it(github, log, paths="Sources/AFM.swift")
             self.assertEqual(len(github.did("DELETE", f"issues/3/labels/{mod.LABEL}")), settled, (log, compared))
             self.assertEqual(len(github.comments), settled)
+        # A test that his Mac skipped too does not keep the label for good, but it is named.
+        self.assertIn("did not run on his Mac either", github.comments[0]["body"])
+        self.assertIn("- real IBW (", github.comments[0]["body"])
 
 
 class WorkflowTests(unittest.TestCase):

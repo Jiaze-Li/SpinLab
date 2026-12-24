@@ -113,8 +113,8 @@ start it again: it goes on with the run of that commit, or reports its result.
   other skipped test fails the run there, unless its reason names the `SPINLAB_` setting that turns it on.
 - **They stay owed.** After such a pass the script labels the pull request `waits-for-jacks-mac` and names
   the tests in a comment. The next passed full run on Jack's Mac whose commit contains the merged change,
-  local or through Cloud Test, removes the label and says so. If one of the tests did not run there either,
-  the label stays.
+  local or through Cloud Test, removes the label and says so. A test that his Mac skipped too, for
+  example because its file is gone, is named there: no full run covers it.
 - **Straight to Jack's Mac** when the change touches what those tests check (AFM, heatmaps, menus,
   Obsidian, Registry), or when ten merged pull requests carry the label.
 

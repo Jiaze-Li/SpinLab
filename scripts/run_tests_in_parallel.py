@@ -25,10 +25,10 @@ After a failed run (state in .build/spinlab-full-run.json, so per worktree):
   further chunk starts, because the fix did not work.
 SPINLAB_TEST_ALL_CHUNKS=1 ignores the earlier run.
 
-Skipped tests are never silent. A test that skips says which SPINLAB_ setting turns it on, or it did not
-run where it should have: the end of the run names it as waiting for Jack's Mac (WAITING_LINE), and
-MAC_TESTS_FILE holds the same for scripts/cloud_full_run.py. On a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1,
-Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked `.onJacksMac` may wait; any other fails the run.
+Skipped tests are never silent. The end of the run names each one and why (NOT_RUN), unless the reason is
+a SPINLAB_ setting that turns the test on, and SKIPPED_FILE holds the same for scripts/cloud_full_run.py. On
+a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1, Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked
+`.onJacksMac` may be skipped; any other fails the run.
 
 Usage (after `swift build --build-tests`):
     run_tests_in_parallel.py [--workers N] [--skip TYPE ...] [--code FINGERPRINT]
@@ -59,7 +59,7 @@ DIAGNOSTIC = os.environ.get("SPINLAB_TEST_DIAGNOSTIC") == "1"
 LOG_DIR = REPO / ".build" / ("spinlab-diagnostic-logs" if DIAGNOSTIC else "spinlab-test-logs")
 STATE_FILE = REPO / ".build" / "spinlab-full-run.json"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "swift-test-times.json"
-MAC_TESTS_FILE = REPO / ".build" / "spinlab-tests-waiting-for-mac.json"
+SKIPPED_FILE = REPO / ".build" / "spinlab-skipped-tests.json"
 RESUME_MAX_SEC = 2 * 3600
 # Settings of this script that change neither the code under test nor how a test runs.
 # Each guard invocation allocates a new scratch directory. Its name is never a test input.
@@ -123,7 +123,7 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
 
 
 SKIP_RE = re.compile(r'Test (?:"(.+)"|(\w+\(.*?\))) skipped(?:: "(.*)")?')
-WAITING_LINE = "waits for Jack's Mac: "
+NOT_RUN = "did not run: "
 
 
 def skipped_tests(log: str) -> list[list[str]]:
@@ -133,13 +133,13 @@ def skipped_tests(log: str) -> list[list[str]]:
 
 def report_skipped(skipped: list[list[str]], on_github: bool) -> int:
     """Name the tests that did not run. Non-zero when a GitHub Mac skipped one that is not marked for Jack's Mac."""
-    waiting = [s for s in skipped if "SPINLAB_" not in s[1]]
-    if len(waiting) < len(skipped):
-        print(f"[tests] {len(skipped) - len(waiting)} opt-in tests skipped: their SPINLAB_ setting is not set", flush=True)
-    for name, why in waiting:
-        print(f"[tests] {WAITING_LINE}{name} ({why})", flush=True)
-    save_json(MAC_TESTS_FILE, {"waiting": [name for name, _ in waiting]})
-    unmarked = [name for name, why in waiting if not why.startswith("needs Jack's Mac: ")]
+    named = [s for s in skipped if "SPINLAB_" not in s[1]]
+    if len(named) < len(skipped):
+        print(f"[tests] {len(skipped) - len(named)} opt-in tests skipped: their SPINLAB_ setting is not set", flush=True)
+    for name, why in named:
+        print(f"[tests] {NOT_RUN}{name} ({why})", flush=True)
+    save_json(SKIPPED_FILE, {"skipped": [f"{name} ({why})" for name, why in named]})
+    unmarked = [name for name, why in named if not why.startswith("needs Jack's Mac: ")]
     if on_github and unmarked:
         print(f"[tests] ERROR: skipped on a GitHub Mac without `.onJacksMac`: {'; '.join(unmarked)}", flush=True)
         return 1

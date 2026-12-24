@@ -35,7 +35,7 @@ if [[ $# -eq 0 ]]; then
   if [[ "${SPINLAB_TEST_DIAGNOSTIC:-}" == 1 ]]; then
     rm -rf "$repo_root/.build/spinlab-diagnostic-logs"
   else
-    rm -rf "$repo_root/.build/spinlab-test-logs" "$repo_root/.build/spinlab-tests-waiting-for-mac.json"
+    rm -rf "$repo_root/.build/spinlab-test-logs" "$repo_root/.build/spinlab-skipped-tests.json"
   fi
 fi
 
