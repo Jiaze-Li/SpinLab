@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:21:35.456Z",
+  "updatedAt": "2026-12-24T11:23:26.113Z",
   "task": {
     "id": "cloud-test-github/faster-test-waits",
     "branch": "cloud-test-github/faster-test-waits",
@@ -13,6 +13,14 @@
     "history": [
       {
         "at": "2026-12-24T11:21:21Z",
+        "text": "Stop two kinds of tests from waiting longer than they need"
+      },
+      {
+        "at": "2026-12-24T11:22:46Z",
+        "text": "Cloud Test filter (temporary)"
+      },
+      {
+        "at": "2026-12-24T11:22:48Z",
         "text": "Stop two kinds of tests from waiting longer than they need"
       }
     ],
@@ -27,6 +35,18 @@
         "sha": "2439562bbc24264eca5af89bdc2fff68c5e7d89c",
         "branch": "cloud-test-github/faster-test-waits",
         "timestamp": "2026-12-24T11:21:21Z",
+        "message": "Cloud Test filter (temporary)"
+      },
+      {
+        "sha": "79357a038bcaab65fc8a19aec67999b43949ab65",
+        "branch": "cloud-test-github/faster-test-waits",
+        "timestamp": "2026-12-24T11:22:46Z",
+        "message": "Stop two kinds of tests from waiting longer than they need"
+      },
+      {
+        "sha": "ed05a17f9d355032e6517359eb6dc06d19d54068",
+        "branch": "cloud-test-github/faster-test-waits",
+        "timestamp": "2026-12-24T11:22:48Z",
         "message": "Cloud Test filter (temporary)"
       }
     ],
