@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:32:33.452Z",
+  "updatedAt": "2026-12-24T04:43:28.683Z",
   "task": {
     "id": "publish-four-layers",
     "branch": "publish-four-layers",
     "title": "publish-four-layers",
     "task": "Development branch: publish-four-layers",
     "started": "2026-12-24T11:31:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Hold Publish to the four-layer rules and give it its own architecture docs",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 845,
-      "state": "open",
+      "state": "closed",
       "title": "Hold Publish to the four-layer rules and give it its own architecture docs",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/845",
-      "merged": false,
-      "updatedAt": "2026-12-24T03:32:14Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T04:43:13Z",
+      "closedAt": "2026-12-24T04:43:13Z",
+      "updatedAt": "2026-12-24T04:43:13Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T04:43:13Z",
+    "outcome": "Merged"
   }
 }
