@@ -71,6 +71,8 @@ struct LibraryEditableKeyValue: Identifiable, Hashable {
     var id: String { key }
     var key: String
     var value: String
+    /// Whether a Sample edit may change the value; `LibrarySampleEditService.makeDraft` asks the ownership rule.
+    var isEditable = false
 }
 
 struct LibraryEditableNumericValue: Identifiable, Hashable {

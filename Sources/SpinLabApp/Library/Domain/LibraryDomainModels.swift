@@ -316,6 +316,14 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         return metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
+    /// Every Metadata value: the ordered ones first, then by key those that `orderedMetadata` does not list.
+    var completeOrderedMetadata: [LibraryMetadataItem] {
+        let listed = Set(orderedMetadata.map(\.key))
+        return orderedMetadata + metadata.filter { !listed.contains($0.key) }
+            .sorted { $0.key < $1.key }
+            .map { LibraryMetadataItem(key: $0.key, value: $0.value) }
+    }
+
     /// Returns a copy with all Batch-owned growth parameters removed while preserving
     /// non-growth / unknown numeric tags and metadata (used at the V2 persistence boundary).
     func strippingBatchGrowthParameters() -> LibrarySample {

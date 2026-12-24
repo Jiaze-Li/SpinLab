@@ -76,7 +76,7 @@ struct LibraryViewComputationService {
                 }
             }
         }
-        for item in sample.orderedMetadata where !seenKeys.contains(item.key) {
+        for item in sample.completeOrderedMetadata where !seenKeys.contains(item.key) {
             mergedMetadata.append(item)
             seenKeys.insert(item.key)
         }

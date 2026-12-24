@@ -40,16 +40,11 @@ final class LibrarySampleEditService {
                 )
             }
 
-        var metadataValues = sample.orderedMetadata.map {
-            LibraryEditableKeyValue(key: $0.key, value: $0.value)
+        let metadata = sample.completeOrderedMetadata
+        let refusedKeys = Set(fieldOwnership.nonSampleOwnedKeys(among: metadata.map(\.key)))
+        let metadataValues = metadata.map {
+            LibraryEditableKeyValue(key: $0.key, value: $0.value, isEditable: !refusedKeys.contains($0.key))
         }
-        let existingMetadataKeys = Set(metadataValues.map(\.key))
-        let additionalMetadataKeys = sample.metadata.keys
-            .filter { !existingMetadataKeys.contains($0) }
-            .sorted()
-        metadataValues.append(contentsOf: additionalMetadataKeys.map {
-            LibraryEditableKeyValue(key: $0, value: sample.metadata[$0] ?? "")
-        })
 
         return LibrarySampleEditDraft(
             sampleId: sample.id,
