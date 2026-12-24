@@ -99,11 +99,13 @@ struct GrowthFirstCreationTests {
             Issue.record("retry failed"); return
         }
         #expect(!first.replayed)
+        let afterFirst = try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id)
+        #expect(afterFirst.count == 1)
         guard case let .success(again) = service.createSamplesWithFirstGrowth(drafts: drafts("PN153", ids), growth: request, rootURL: root, libraryStore: store, settings: .default) else {
             Issue.record("replay failed"); return
         }
-        #expect(again.replayed && again.growth.id == first.growth.id)
-        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.count == 1)
+        #expect(again.replayed)
+        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id) == afterFirst)
         #expect(sampleDirs(root).count == 2)
     }
 

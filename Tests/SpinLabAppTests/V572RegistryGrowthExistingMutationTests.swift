@@ -191,7 +191,7 @@ struct V572RegistryGrowthExistingMutationTests {
         )
         let fingerprint = try XLSXWorkbookKit.contentFingerprint(of: url)
         let plan = RegistryGrowthImportPlan(
-            registryFingerprint: fingerprint, registrySourcePath: url.path, builtAt: .now,
+            registryFingerprint: fingerprint,
             items: [item], diagnostics: [], existingCount: 0
         )
 

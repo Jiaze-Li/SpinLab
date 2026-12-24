@@ -163,7 +163,7 @@ struct V574RegistryGrowthEnrichReviewPresentationTests {
     func existingConflictObsidianValueUnchanged() {
         let diff = RegistryGrowthExistingDifference(field: .laserEnergy, header: "能量", registryValue: "100mJ", obsidianValue: "110 mJ")
         let plan = RegistryGrowthImportPlan(
-            registryFingerprint: "fp", registrySourcePath: "/tmp/r.xlsx", builtAt: Date(),
+            registryFingerprint: "fp",
             items: [RegistryGrowthImportItem(
                 batchId: "LNO1", sourceNotePaths: [], targetSheetHint: "LNO",
                 action: .skipExisting(targetSheet: "LNO", rowNumber: 2), columnValues: [:], provenance: [],

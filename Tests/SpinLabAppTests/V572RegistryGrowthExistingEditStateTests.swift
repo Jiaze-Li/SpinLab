@@ -23,7 +23,7 @@ struct V572RegistryGrowthExistingEditStateTests {
 
     private func makePlan(items: [RegistryGrowthImportItem]) -> RegistryGrowthImportPlan {
         RegistryGrowthImportPlan(
-            registryFingerprint: "fp-1", registrySourcePath: "/tmp/registry.xlsx", builtAt: .now,
+            registryFingerprint: "fp-1",
             items: items, diagnostics: [], existingCount: 0
         )
     }

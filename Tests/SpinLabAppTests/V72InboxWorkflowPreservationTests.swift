@@ -147,7 +147,6 @@ private final class MockPersistenceForV72: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { archivedRecordsValue }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) { archivedRecordsValue = records }
     func loadProjects() -> [SpinLabDomain.Project] { projectsValue }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) { projectsValue = projects }
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { interactionSnapshotValue }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) { interactionSnapshotValue = snapshot }
 }

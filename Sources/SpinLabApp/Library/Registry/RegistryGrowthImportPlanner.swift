@@ -72,8 +72,6 @@ struct RegistryGrowthImportPlanner {
 
         return RegistryGrowthImportPlan(
             registryFingerprint: fingerprint,
-            registrySourcePath: registryURL.path,
-            builtAt: .now,
             items: items,
             diagnostics: diagnostics,
             existingCount: existingCount
@@ -756,7 +754,6 @@ struct RegistryGrowthImportPlanner {
     // MARK: - Registry sheet scanning
 
     struct RegistrySheetSnapshot {
-        var sheetName: String
         var availableHeaders: Set<String>
         var rows: [RegistryRowSnapshot]
     }
@@ -821,17 +818,17 @@ struct RegistryGrowthImportPlanner {
             guard let entry = worksheetPathsAndNames.first(where: { $0.0 == sheetName }) else { continue }
             guard let worksheet = try? file.parseWorksheet(at: entry.1),
                   let rows = worksheet.data?.rows, !rows.isEmpty else { continue }
-            snapshots[sheetName] = Self.scan(sheetName: sheetName, rows: rows, sharedStrings: sharedStrings)
+            snapshots[sheetName] = Self.scan(rows: rows, sharedStrings: sharedStrings)
         }
         return snapshots
     }
 
-    private static func scan(sheetName: String, rows: [Row], sharedStrings: SharedStrings?) -> RegistrySheetSnapshot {
+    private static func scan(rows: [Row], sharedStrings: SharedStrings?) -> RegistrySheetSnapshot {
         let headerByColumn = XLSXSheetValueReader.headerValueByColumnIndex(row: rows[0], sharedStrings: sharedStrings)
         let availableHeaders = Set(headerByColumn.values)
 
         guard let batchColumn = headerByColumn.first(where: { $0.value == "编号" })?.key else {
-            return RegistrySheetSnapshot(sheetName: sheetName, availableHeaders: availableHeaders, rows: [])
+            return RegistrySheetSnapshot(availableHeaders: availableHeaders, rows: [])
         }
 
         let reservedCheckFields: [RegistryGrowthFieldMapping.Field] = [
@@ -873,7 +870,7 @@ struct RegistryGrowthImportPlanner {
             ))
         }
 
-        return RegistrySheetSnapshot(sheetName: sheetName, availableHeaders: availableHeaders, rows: snapshotRows)
+        return RegistrySheetSnapshot(availableHeaders: availableHeaders, rows: snapshotRows)
     }
 
     // MARK: - Helpers

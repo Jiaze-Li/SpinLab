@@ -149,7 +149,6 @@ struct V545RegistrySheetProfileTests {
     @Test("A sheet with one observed series produces seriesObserved + rowsBySeries + maxNumber(forSeries:)")
     func singleSeriesProfile() {
         let snapshot = Snapshot(
-            sheetName: "LNO",
             availableHeaders: ["编号"],
             rows: [row(2, "LNO1"), row(3, "LNO2"), row(4, "LNO14")]
         )
@@ -162,7 +161,6 @@ struct V545RegistrySheetProfileTests {
     @Test("Reserved ID-only rows appear in rowsBySeries and count toward maxNumber")
     func reservedRowsCountTowardMaxNumber() throws {
         let snapshot = Snapshot(
-            sheetName: "NNO",
             availableHeaders: ["编号"],
             rows: [
                 row(2, "NNO1"), row(3, "NNO2"), row(4, "NNO3"),
@@ -180,7 +178,7 @@ struct V545RegistrySheetProfileTests {
 
     @Test("A header-only sheet has empty rowsBySeries and nil maxNumber, using only the confirmed fallback series")
     func headerOnlySheetProfile() {
-        let snapshot = Snapshot(sheetName: "LSMO", availableHeaders: ["编号"], rows: [])
+        let snapshot = Snapshot(availableHeaders: ["编号"], rows: [])
         let profile = RegistrySheetProfile.build(
             from: snapshot,
             confirmedFallbackSeries: RegistryGrowthRouting.confirmedFallbackSeries(forSheet: "LSMO")
@@ -192,7 +190,7 @@ struct V545RegistrySheetProfileTests {
 
     @Test("An empty sheet with no confirmed routing rule has empty seriesObserved")
     func emptySheetWithoutFallbackRuleHasNoSeries() {
-        let snapshot = Snapshot(sheetName: "PLD-N样品", availableHeaders: ["编号"], rows: [])
+        let snapshot = Snapshot(availableHeaders: ["编号"], rows: [])
         let profile = RegistrySheetProfile.build(
             from: snapshot,
             confirmedFallbackSeries: RegistryGrowthRouting.confirmedFallbackSeries(forSheet: "NOT-A-CONFIRMED-SHEET")
@@ -203,7 +201,6 @@ struct V545RegistrySheetProfileTests {
     @Test("PLD-N样品's existing PN rows establish PN as observed series")
     func observedPNSeriesFromExistingRows() {
         let snapshot = Snapshot(
-            sheetName: "PLD-N样品",
             availableHeaders: ["编号"],
             rows: [row(2, "PN100"), row(3, "PN101"), row(4, "PN109")]
         )
@@ -215,7 +212,6 @@ struct V545RegistrySheetProfileTests {
     @Test("Two rows landing on the same series+number slot are both retained, not collapsed")
     func duplicateRowsAreNotCollapsed() throws {
         let snapshot = Snapshot(
-            sheetName: "LNO",
             availableHeaders: ["编号"],
             rows: [row(2, "LNO1"), row(3, "LNO1")]
         )
@@ -230,7 +226,6 @@ struct V545RegistrySheetProfileTests {
     @Test("F. A sheet with PN110/SRO1 and PN111/SRO2 is a valid multi-series profile {PN, SRO}, not invalid/mixed")
     func multiSeriesSheetIsValid() {
         let snapshot = Snapshot(
-            sheetName: "PLD-N样品",
             availableHeaders: ["编号"],
             rows: [row(2, "PN110/SRO1"), row(3, "PN111/SRO2")]
         )
@@ -249,7 +244,6 @@ struct V545RegistrySheetProfileTests {
     @Test("A row with a malformed token still contributes its valid identifier, plus an explicit diagnostic")
     func malformedTokenRowStillIndexesValidIdentifier() {
         let snapshot = Snapshot(
-            sheetName: "PLD-N样品",
             availableHeaders: ["编号"],
             rows: [row(2, "PN110/???")]
         )
@@ -262,7 +256,6 @@ struct V545RegistrySheetProfileTests {
     @Test("resolveTargetSheet candidacy considers every series a multi-series sheet observes")
     func routingCandidacyIncludesEveryObservedSeries() {
         let snapshot = Snapshot(
-            sheetName: "PLD-N样品",
             availableHeaders: ["编号"],
             rows: [row(2, "PN110/SRO1"), row(3, "PN111/SRO2")]
         )
@@ -281,8 +274,8 @@ struct V545RegistrySheetProfileTests {
     @Test("buildProfiles derives one profile per snapshot without a second workbook scan")
     func buildProfilesDerivesOnePerSheet() {
         let snapshots: [String: Snapshot] = [
-            "LNO": Snapshot(sheetName: "LNO", availableHeaders: ["编号"], rows: [row(2, "LNO1"), row(3, "LNO14")]),
-            "LSMO": Snapshot(sheetName: "LSMO", availableHeaders: ["编号"], rows: [])
+            "LNO": Snapshot(availableHeaders: ["编号"], rows: [row(2, "LNO1"), row(3, "LNO14")]),
+            "LSMO": Snapshot(availableHeaders: ["编号"], rows: [])
         ]
         let profiles = RegistrySheetProfile.buildProfiles(from: snapshots)
         #expect(profiles["LNO"]?.seriesObserved == ["LNO"])
@@ -301,7 +294,6 @@ struct V545RegistrySheetProfileTests {
         // (identifier-based, not a numeric-range check) is what decides
         // Existing vs New, and PN110 has no row at all.
         let snapshot = Snapshot(
-            sheetName: "PLD-N样品",
             availableHeaders: ["编号"],
             rows: [row(2, "PN108"), row(3, "PN109"), row(4, "PN111")]
         )
@@ -309,4 +301,9 @@ struct V545RegistrySheetProfileTests {
         #expect(profile.maxNumber(forSeries: "PN") == 111)
         #expect(profile.rowsBySeries["PN"]?[110] == nil)
     }
+}
+
+private extension RegistrySheetProfile {
+    /// Highest numeric suffix observed for `series` on this sheet (reserved rows count too).
+    func maxNumber(forSeries series: String) -> Int? { rowsBySeries[series]?.keys.max() }
 }

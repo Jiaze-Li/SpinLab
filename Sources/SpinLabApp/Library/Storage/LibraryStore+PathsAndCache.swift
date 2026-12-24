@@ -332,8 +332,5 @@ extension LibraryStore {
         decodedSampleCache = decodedSampleCache.filter { key, _ in
             key != nodePath && !key.hasPrefix(nodePath + "/")
         }
-        fileListCache = fileListCache.filter { key, _ in
-            key != nodePath && !key.hasPrefix(nodePath + "/")
-        }
     }
 }

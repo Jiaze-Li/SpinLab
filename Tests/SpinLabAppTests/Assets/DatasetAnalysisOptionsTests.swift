@@ -34,7 +34,7 @@ struct DatasetAnalysisOptionsTests {
         )
         return ResolvedMeasurement(
             table: .standardized(dataset), identity: m.identity, workflowID: m.workflowID, conditions: m.conditions,
-            effectiveChannels: channels ?? m.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: m.sourceAvailability
+            effectiveChannels: channels ?? m.effectiveChannels, isSampleTrashed: false, sourceAvailability: m.sourceAvailability
         )
     }
 

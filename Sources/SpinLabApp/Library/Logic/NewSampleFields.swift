@@ -123,21 +123,8 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         SampleIdentityRule.uid(baseUID: base, index: index)
     }
 
-    /// Validates and converts to the draft the creation service consumes (first substrate only).
-    /// Batch, growth material and the substrate's material and orientation are required.
-    func makeDraft(
-        sampleUID: String,
-        choices: NativeSampleSubstrateChoices,
-        displayName: String? = nil
-    ) -> Result<CreateNativeSampleDraft, CreateNativeSampleError> {
-        makeDraft(
-            substrate: Substrate(
-                treatment: substrateTreatment, material: substrateMaterial, orientation: substrateOrientation
-            ),
-            sampleUID: sampleUID, choices: choices, displayName: displayName
-        )
-    }
-
+    /// Validates and converts to the drafts the creation service consumes. Batch, growth material and each
+    /// substrate's material and orientation are required.
     /// One draft per substrate, in order: the first substrate, then every non-empty extra one.
     /// A half-filled extra substrate is an error, not silently dropped. A custom display name only
     /// applies when there is exactly one substrate (it would otherwise name several samples alike).

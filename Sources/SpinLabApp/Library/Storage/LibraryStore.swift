@@ -2,13 +2,6 @@ import Foundation
 import SpinLabCore
 
 final class LibraryStore {
-    struct SidecarSnapshot: Equatable {
-        var fileCount: Int
-        var fingerprint: String
-
-        static let empty = SidecarSnapshot(fileCount: 0, fingerprint: "")
-    }
-
     struct BackfillSidecarsResult: Equatable {
         var createdSidecarCount: Int
         var updatedSidecarCount: Int
@@ -30,11 +23,6 @@ final class LibraryStore {
         let sample: LibrarySample?
     }
 
-    struct FileListCacheEntry {
-        let modificationDate: Date?
-        let files: [URL]
-    }
-
     let fileManager: FileManager
 
     init(fileManager: FileManager = .default) {
@@ -45,5 +33,4 @@ final class LibraryStore {
     var directoryEntriesCache: [String: DirectoryEntriesCacheEntry] = [:]
     var decodedBatchCache: [String: DecodedBatchCacheEntry] = [:]
     var decodedSampleCache: [String: DecodedSampleCacheEntry] = [:]
-    var fileListCache: [String: FileListCacheEntry] = [:]
 }

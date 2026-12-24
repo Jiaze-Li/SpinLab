@@ -40,10 +40,6 @@ final class LocalPersistenceStub: SpinLabPersistence {
         projects
     }
 
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {
-        self.projects = projects
-    }
-
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot {
         interactionSnapshot
     }

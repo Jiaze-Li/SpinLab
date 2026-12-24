@@ -27,14 +27,14 @@ import SpinLabDomain
         }
 
         let rootURL = URL(fileURLWithPath: rootPath)
-        let snapshot = libraryStore.sidecarSnapshot(for: sample, rootURL: rootURL)
+        let fingerprint = libraryStore.sidecarFingerprint(for: sample, rootURL: rootURL)
         let measurements: [AppliedMeasurement]
-        if let cached = appliedMeasurementsCacheBySampleID[sample.id], cached.snapshot == snapshot {
+        if let cached = appliedMeasurementsCacheBySampleID[sample.id], cached.sidecarFingerprint == fingerprint {
             measurements = cached.measurements
         } else {
             measurements = libraryStore.loadAppliedMeasurements(for: sample, rootURL: rootURL)
             appliedMeasurementsCacheBySampleID[sample.id] = AppliedMeasurementsCacheEntry(
-                snapshot: snapshot,
+                sidecarFingerprint: fingerprint,
                 measurements: measurements
             )
         }

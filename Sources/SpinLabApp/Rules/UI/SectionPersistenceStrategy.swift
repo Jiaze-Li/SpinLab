@@ -1,35 +1,11 @@
 import Foundation
 
-// MARK: - Post-load effect
-
-enum PostLoadEffect {
-    case none
-}
-
-// MARK: - Cross-section context passed into validate / postLoad / postPersist
-
-struct StoreContext {
-    let dirtyWorkflow: WorkflowFileDraft?
-    let loadWorkflowFromDisk: () -> WorkflowFileDraft?
-
-    func resolvedWorkflow() -> WorkflowFileDraft? {
-        dirtyWorkflow ?? loadWorkflowFromDisk()
-    }
-}
-
 // MARK: - Protocol
 
 protocol SectionPersistenceStrategy<Draft> {
     associatedtype Draft: Codable
     var runtimeURL: URL { get }
-    func validate(_ draft: Draft, context: StoreContext) -> [RulesPanelFieldError]
-    func postLoad(_ draft: Draft, context: StoreContext) -> PostLoadEffect
-    func postPersist(_ draft: Draft, context: StoreContext)
-}
-
-extension SectionPersistenceStrategy {
-    func postLoad(_ draft: Draft, context: StoreContext) -> PostLoadEffect { .none }
-    func postPersist(_ draft: Draft, context: StoreContext) {}
+    func validate(_ draft: Draft) -> [RulesPanelFieldError]
 }
 
 // MARK: - Shared regex helper
@@ -48,7 +24,7 @@ func validateRegexField(_ pattern: String, field: String, errors: inout [RulesPa
 struct ImportFiltersStrategy: SectionPersistenceStrategy {
     let runtimeURL: URL
 
-    func validate(_ draft: ImportFiltersFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
+    func validate(_ draft: ImportFiltersFileDraft) -> [RulesPanelFieldError] {
         var errors: [RulesPanelFieldError] = []
         let allExts = draft.config.supportedFileExtensions + draft.config.ignoredFileExtensions
         for ext in allExts where ext.contains(" ") {
@@ -71,7 +47,7 @@ struct ImportFiltersStrategy: SectionPersistenceStrategy {
 struct FilenameTokenizationStrategy: SectionPersistenceStrategy {
     let runtimeURL: URL
 
-    func validate(_ draft: FilenameTokenizationFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
+    func validate(_ draft: FilenameTokenizationFileDraft) -> [RulesPanelFieldError] {
         var errors: [RulesPanelFieldError] = []
         if draft.tokenization.separators.isEmpty {
             errors.append(.init(field: "tokenization.separators", message: "Separators must not be empty"))
@@ -96,7 +72,7 @@ struct FilenameTokenizationStrategy: SectionPersistenceStrategy {
 struct SampleIdentificationStrategy: SectionPersistenceStrategy {
     let runtimeURL: URL
 
-    func validate(_ draft: SampleIdentificationFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
+    func validate(_ draft: SampleIdentificationFileDraft) -> [RulesPanelFieldError] {
         var errors: [RulesPanelFieldError] = []
         var seenMaterials: Set<String> = []
         for m in draft.substrate.materials {
@@ -134,7 +110,7 @@ struct SampleIdentificationStrategy: SectionPersistenceStrategy {
 struct WorkflowStrategy: SectionPersistenceStrategy {
     let runtimeURL: URL
 
-    func validate(_ draft: WorkflowFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
+    func validate(_ draft: WorkflowFileDraft) -> [RulesPanelFieldError] {
         var errors: [RulesPanelFieldError] = []
         var seenIDs: Set<String> = []
         for w in draft.workflows {
@@ -170,7 +146,7 @@ struct WorkflowStrategy: SectionPersistenceStrategy {
 struct LibraryRegistryStrategy: SectionPersistenceStrategy {
     let runtimeURL: URL
 
-    func validate(_ draft: LibraryRegistryFileDraft, context: StoreContext) -> [RulesPanelFieldError] {
+    func validate(_ draft: LibraryRegistryFileDraft) -> [RulesPanelFieldError] {
         var errors: [RulesPanelFieldError] = []
         for alias in draft.registry.sampleHeaderAliases where alias.isEmpty {
             errors.append(.init(field: "registry.sampleHeaderAliases", message: "Sample header alias must not be empty"))

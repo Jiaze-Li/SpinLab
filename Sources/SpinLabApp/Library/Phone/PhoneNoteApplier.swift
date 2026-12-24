@@ -79,7 +79,6 @@ struct PhoneNoteApplier {
             sampleDisplayName: disk.displayName,
             currentNotes: currentNotes,
             currentNotesHash: currentHash,
-            baselineNotesHash: expectedNotesHash,
             requestedNotes: requestedNotes
         )
 
@@ -128,7 +127,6 @@ struct PhoneNoteApplier {
                 sampleDisplayName: disk.displayName,
                 currentNotes: latestText,
                 currentNotesHash: latestHash,
-                baselineNotesHash: expectedNotesHash,
                 requestedNotes: requestedNotes
             )
             return .held(

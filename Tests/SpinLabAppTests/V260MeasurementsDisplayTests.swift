@@ -138,8 +138,8 @@ struct V260MeasurementsDisplayTests {
             return
         }
 
-        let before = fixture.libraryStore.sidecarSnapshot(for: sample, rootURL: fixture.libraryRootURL)
-        #expect(before == .empty)
+        let before = fixture.libraryStore.sidecarFingerprint(for: sample, rootURL: fixture.libraryRootURL)
+        #expect(before.isEmpty)
 
         try fixture.writeSidecar(
             sampleID: "PN95",
@@ -155,8 +155,8 @@ struct V260MeasurementsDisplayTests {
             )
         )
 
-        let after = fixture.libraryStore.sidecarSnapshot(for: sample, rootURL: fixture.libraryRootURL)
-        #expect(after.fileCount == 1)
+        let after = fixture.libraryStore.sidecarFingerprint(for: sample, rootURL: fixture.libraryRootURL)
+        #expect(!after.isEmpty && !after.contains("\n"), "one sidecar, one line")
         #expect(after != before)
     }
 

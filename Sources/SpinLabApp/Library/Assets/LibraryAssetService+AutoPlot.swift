@@ -46,16 +46,9 @@ enum AutoPlotPublishOutcome: Equatable, Sendable {
     case alreadyPublished
 }
 
-/// A committed `plot_publish` row for an operation ID. Rows stay after the plot is deleted.
-struct PlotPublishReceipt: Equatable, Sendable {
-    let operationID: String
-    let result: PlotCommitResult
-}
-
 struct PendingAutoPlotIntent: Equatable, Sendable {
     let datasetID: String
     let revision: Int
-    let sampleUID: String
     let presetVersionID: String
 }
 
@@ -76,15 +69,16 @@ struct AutoPlotTaskContext: Equatable, Sendable {
 extension LibraryAssetService {
     // MARK: Receipt + publish
 
-    /// Read-only: the committed publish for `operationID`, if any. Pending/aborted/other kinds are "none".
-    func plotPublishReceipt(operationID: String, rootURL: URL) throws -> PlotPublishReceipt? {
+    /// Read-only: the result of the committed `plot_publish` row for `operationID`, if any. Pending/aborted/other
+    /// kinds are "none"; the row stays after the plot is deleted.
+    func plotPublishReceipt(operationID: String, rootURL: URL) throws -> PlotCommitResult? {
         try requireV2(rootURL)
         Self.commitLock.lock()
         defer { Self.commitLock.unlock() }
         guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager),
               let row = try operation(db, id: operationID), row.type == "plot_publish", row.state == "committed",
               let result = try decodeJSON(PlotOpPayload.self, row.payload).result else { return nil }
-        return PlotPublishReceipt(operationID: operationID, result: result)
+        return result
     }
 
     /// New-plot publish for an automatic intent. A committed receipt wins before anything is compared
@@ -172,7 +166,7 @@ extension LibraryAssetService {
             }
             guard isActive else { continue }
             pending.append(PendingAutoPlotIntent(
-                datasetID: datasetID, revision: Int(row.int("revision") ?? 1), sampleUID: uid, presetVersionID: presetVersionID
+                datasetID: datasetID, revision: Int(row.int("revision") ?? 1), presetVersionID: presetVersionID
             ))
         }
         return pending

@@ -103,7 +103,6 @@ struct PhoneResultApplier {
         let detail = PhoneHeldResultDetail(
             sampleUID: sampleUID,
             sampleDisplayName: disk.displayName,
-            definitionID: definitionID,
             definitionLabel: definition.displayLabel,
             definitionName: definition.name,
             currentValue: currentDiskValue,
@@ -111,8 +110,7 @@ struct PhoneResultApplier {
             requestedValue: requestedValue,
             unit: definition.unit,
             qualifier: definition.qualifier,
-            phoneUnit: expectedUnit,
-            phoneQualifier: expectedQualifier
+            phoneUnit: expectedUnit
         )
 
         if decision == .normal {
@@ -170,7 +168,6 @@ struct PhoneResultApplier {
             let refreshedDetail = PhoneHeldResultDetail(
                 sampleUID: sampleUID,
                 sampleDisplayName: refreshedDisk.displayName,
-                definitionID: definitionID,
                 definitionLabel: definition.displayLabel,
                 definitionName: definition.name,
                 currentValue: refreshedDisk.results?[definitionID]?.value,
@@ -178,8 +175,7 @@ struct PhoneResultApplier {
                 requestedValue: requestedValue,
                 unit: definition.unit,
                 qualifier: definition.qualifier,
-                phoneUnit: expectedUnit,
-                phoneQualifier: expectedQualifier
+                phoneUnit: expectedUnit
             )
             return .held(
                 .staleResultValue(currentValue: refreshedDetail.currentValue, baselineValue: expectedValue),

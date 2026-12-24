@@ -252,23 +252,19 @@ enum StandardizationState: Equatable, Sendable {
 
 /// The Library-held bytes of a Source after hash verification (the read-only data contract).
 struct SourceContent: Sendable {
-    let sourceID: String
     let originalFileName: String
     let bytes: Data
-    let sha256: String
 }
 
 /// Everything a Library list needs to show one Source honestly (design P3).
 struct SourceStatusSummary: Equatable, Sendable {
     let sourceID: String
     let originalFileName: String
-    let sampleUID: String
     let datasetCount: Int
     let standardization: StandardizationState
     let workflowID: String?
     let workflowOrigin: ContextOrigin
     let effectiveChannels: [EffectiveChannel]?
-    let hasContextRow: Bool
     /// Why the Library copy cannot be used (missing, wrong size, or a failed hash check seen earlier);
     /// `nil` = no problem is *known*. This is a separate question from the standardization state.
     var copyIssue: String? = nil

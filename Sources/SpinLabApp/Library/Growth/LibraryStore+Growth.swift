@@ -58,7 +58,7 @@ extension LibraryStore {
         // Replay: same operation already applied. Nothing is written again.
         if let index = record.growths.firstIndex(where: { $0.id == growthID }) {
             guard record.growths[index].creation == creation else { throw GrowthCommitError.operationConflict(submission.operationID) }
-            return GrowthCommitReceipt(growth: record.growths[index], fingerprint: record.growths[index].fingerprint, index: index, replayed: true)
+            return GrowthCommitReceipt(growth: record.growths[index], index: index, replayed: true)
         }
         try validateParticipants(submission.sampleUIDs, batchID: submission.batchID, rootURL: rootURL, requireOperable: submission.sampleUIDs)
         try submission.orderCheck.verify(growths: record.growths, targets: submission.sampleUIDs)
@@ -74,7 +74,7 @@ extension LibraryStore {
             pending: normalized.pending, rulesVersion: rules.version, creation: creation, recordedAt: now, updatedAt: now
         )
         record.growths.append(growth)
-        return GrowthCommitReceipt(growth: growth, fingerprint: growth.fingerprint, index: record.growths.count - 1, replayed: false)
+        return GrowthCommitReceipt(growth: growth, index: record.growths.count - 1, replayed: false)
     }
 
     @discardableResult
@@ -91,7 +91,7 @@ extension LibraryStore {
 
             if let applied = current.appliedEdits.first(where: { $0.id == edit.operationID }) {
                 guard applied.digest == digest else { throw GrowthCommitError.operationConflict(edit.operationID) }
-                return GrowthCommitReceipt(growth: current, fingerprint: current.fingerprint, index: index, replayed: true)
+                return GrowthCommitReceipt(growth: current, index: index, replayed: true)
             }
             guard edit.basedOnFingerprint == current.fingerprint else {
                 throw GrowthCommitError.staleEdit(currentFingerprint: current.fingerprint)
@@ -131,7 +131,7 @@ extension LibraryStore {
             updated.updatedAt = now
 
             record.growths[index] = updated
-            return GrowthCommitReceipt(growth: updated, fingerprint: updated.fingerprint, index: index, replayed: false)
+            return GrowthCommitReceipt(growth: updated, index: index, replayed: false)
         }.result
     }
 

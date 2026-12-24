@@ -72,7 +72,6 @@ struct PhoneOpsUnifiedWritebackTests {
             operationHash: hash,
             status: "accepted",
             envelope: nil,
-            payloadData: nil,
             growthEnvelope: nil,
             newSampleFields: fields,
             receipt: nil

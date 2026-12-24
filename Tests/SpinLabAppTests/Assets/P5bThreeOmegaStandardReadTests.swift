@@ -306,7 +306,7 @@ struct P5bThreeOmegaStandardReadTests {
         // Every file's Sample is in the Trash: the run says first that nothing was analysed, and why (#391).
         let trashedSample = ResolvedMeasurement(
             table: resolved.table, identity: resolved.identity, workflowID: resolved.workflowID, conditions: resolved.conditions,
-            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: true, sourceAvailability: resolved.sourceAvailability
+            effectiveChannels: resolved.effectiveChannels, isSampleTrashed: true, sourceAvailability: resolved.sourceAvailability
         )
         let trashed = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 3, resolveStandard: { _ in trashedSample })
         #expect(trashed.fieldSweeps.isEmpty)
@@ -333,7 +333,7 @@ struct P5bThreeOmegaStandardReadTests {
         for name in ["ahe", nil] {
             let other = ResolvedMeasurement(
                 table: resolved.table, identity: resolved.identity, workflowID: name, conditions: resolved.conditions,
-                effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
+                effectiveChannels: resolved.effectiveChannels, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
             )
             for n in [2, 3] {
                 let expected = try ThreeOmegaStandardReader().read(resolved, harmonic: n)

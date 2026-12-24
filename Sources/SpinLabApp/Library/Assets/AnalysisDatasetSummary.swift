@@ -3,7 +3,6 @@ import Foundation
 /// One selectable standard Dataset, listed without decoding any matrix.
 struct AnalysisDatasetSummary: Equatable, Sendable {
     let datasetID: String
-    let revision: Int
     let sourceID: String
     let sampleUID: String
     let originalFileName: String

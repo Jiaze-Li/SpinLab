@@ -66,7 +66,6 @@ struct GrowthEditSubmission: Sendable {
 
 struct GrowthCommitReceipt: Equatable, Sendable {
     var growth: LibraryGrowth
-    var fingerprint: String
     var index: Int
     /// True when this exact request had already been applied and nothing was written again.
     var replayed: Bool

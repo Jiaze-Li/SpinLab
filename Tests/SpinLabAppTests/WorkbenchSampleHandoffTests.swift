@@ -12,7 +12,7 @@ struct WorkbenchSampleHandoffTests {
             datasetID: id, datasetFormat: format, revision: 1, sourceID: "src-\(id)", sampleUID: uid,
             originalFileName: "\(id).dat", workflowID: workflow, workflowOrigin: workflow == nil ? .unknown : .manual,
             conditions: [:], effectiveChannels: [EffectiveChannel(id: "Vxx")], datasetChannelIDs: [],
-            measuredAt: nil, measuredAtOrigin: .unknown, sampleDisplayName: sample, batchID: "B1",
+            measuredAt: nil, sampleDisplayName: sample, batchID: "B1",
             substrate: "", sampleNumericTags: [:], sampleKey: sample
         )
     }

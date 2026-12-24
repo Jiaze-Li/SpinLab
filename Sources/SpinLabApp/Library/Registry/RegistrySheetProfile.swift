@@ -147,14 +147,6 @@ struct RegistrySheetProfile {
     /// silently swallowed for the sake of a routing/fill decision.
     var malformedRows: [MalformedIdentifierRow] = []
 
-    /// Highest numeric suffix observed for `series` on this sheet
-    /// (reserved rows count same as populated ones). Nil if `series` was
-    /// never observed on this sheet. A structural fact only — carries no
-    /// mutation or numbering-allocation semantics (never a sync watermark).
-    func maxNumber(forSeries series: String) -> Int? {
-        rowsBySeries[series]?.keys.max()
-    }
-
     /// Builds a profile from one already-scanned sheet snapshot.
     /// `confirmedFallbackSeries` is only consulted when the sheet has zero
     /// identifiers at all (e.g. a header-only sheet like LSMO before its

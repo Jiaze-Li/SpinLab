@@ -32,8 +32,6 @@ enum RegistryGrowthEnergyMapper {
         var primary: Double?
         var voltage: Double?
         var output: Double?
-
-        var isEmpty: Bool { primary == nil && voltage == nil && output == nil }
     }
 
     /// Parses the Obsidian `energy:` claim — always the strict positional

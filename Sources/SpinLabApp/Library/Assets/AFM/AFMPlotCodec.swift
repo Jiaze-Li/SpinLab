@@ -64,7 +64,6 @@ struct AFMPlotCodec {
     struct StoredPlot {
         let manifest: Manifest
         let values: [[Double]]
-        let png: Data
     }
 
     enum CodecError: Error, Equatable {
@@ -86,7 +85,7 @@ struct AFMPlotCodec {
     static func decode(files: [String: Data]) throws -> StoredPlot {
         guard let manifestData = files[manifestName] else { throw CodecError.missingFile(manifestName) }
         guard let blob = files[matrixName] else { throw CodecError.missingFile(matrixName) }
-        guard let png = files[pngName] else { throw CodecError.missingFile(pngName) }
+        guard files[pngName] != nil else { throw CodecError.missingFile(pngName) }
         let manifest = try decodeManifest(manifestData)
         guard blob.count == manifest.matrixByteLength, blob.count == manifest.nX * manifest.nY * 8,
               AssetHashing.sha256Hex(blob) == manifest.matrixSHA256 else { throw CodecError.matrixMismatch }
@@ -103,6 +102,6 @@ struct AFMPlotCodec {
                 values.append(row)
             }
         }
-        return StoredPlot(manifest: manifest, values: values, png: png)
+        return StoredPlot(manifest: manifest, values: values)
     }
 }

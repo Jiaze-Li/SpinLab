@@ -36,8 +36,6 @@ struct V5RegistryGrowthImportOrchestrationTests {
     private func makePlan(items: [RegistryGrowthImportItem]) -> RegistryGrowthImportPlan {
         RegistryGrowthImportPlan(
             registryFingerprint: "fingerprint-1",
-            registrySourcePath: "/tmp/registry.xlsx",
-            builtAt: .now,
             items: items,
             diagnostics: [],
             existingCount: 0

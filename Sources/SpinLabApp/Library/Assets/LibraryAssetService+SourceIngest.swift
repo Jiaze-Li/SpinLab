@@ -482,33 +482,12 @@ extension LibraryAssetService {
         let request: SourceContextAmendment
     }
 
-    /// Number of audit rows for a Source (test and UI support).
-    func contextAmendmentCount(sourceID: String, rootURL: URL) throws -> Int {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
-            return 0
-        }
-        return Int(try db.query("SELECT COUNT(*) AS n FROM context_amendment WHERE source_id = ?;", [.text(sourceID)]).first?.int("n") ?? 0)
-    }
-
     // MARK: Read-only data contract
 
     /// The read-only contract other steps use to get a stored Source: verified bytes or an error.
-    func readSource(sourceID: String, rootURL: URL) throws -> SourceContent {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
-            throw LibraryAssetError.assetNotFound(sourceID)
-        }
-        return try readSource(db, sourceID: sourceID, rootURL: rootURL)
-    }
-
     func readSource(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
         do {
-            let content = try verifiedSourceContent(db, sourceID: sourceID, rootURL: rootURL)
+            let content = try verifiedSourceContent(db, rootURL: rootURL)
             SourceIntegrityMemory.note(rootURL: rootURL, sourceID: sourceID, failure: nil)
             return content
         } catch let LibraryAssetError.sourceUnavailable(reason) {
@@ -517,7 +496,7 @@ extension LibraryAssetService {
         }
     }
 
-    private func verifiedSourceContent(_ db: LibraryAssetDatabase, sourceID: String, rootURL: URL) throws -> SourceContent {
+    private func verifiedSourceContent(_ db: LibraryAssetDatabase, rootURL: URL) throws -> SourceContent {
         guard let source = try assetRecord(db, id: sourceID), source.kind == "source" else {
             throw LibraryAssetError.assetNotFound(sourceID)
         }
@@ -531,7 +510,7 @@ extension LibraryAssetService {
         guard data.count == entry.size, AssetHashing.sha256Hex(data) == entry.sha256 else {
             throw LibraryAssetError.sourceUnavailable("the stored copy failed size/hash verification")
         }
-        return SourceContent(sourceID: sourceID, originalFileName: source.originalFilename ?? "", bytes: data, sha256: entry.sha256)
+        return SourceContent(originalFileName: source.originalFilename ?? "", bytes: data)
     }
 
     // MARK: Recovery

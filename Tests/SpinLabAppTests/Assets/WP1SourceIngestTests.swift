@@ -79,7 +79,7 @@ struct WP1SourceIngestTests {
         try db.execute("DELETE FROM source_context WHERE source_id = ?;", [.text(receipt.sourceID)])
         #expect(try s.service.sourceContext(sourceID: receipt.sourceID, rootURL: s.root) == nil)
         let status = try #require(try s.service.sourceStatusSummaries(forSampleUID: s.uidA, rootURL: s.root).first)
-        #expect(!status.hasContextRow && status.workflowID == nil && status.standardization == .pending)
+        #expect(status.workflowID == nil && status.standardization == .pending)
     }
 
     // MARK: AC2 — multi-target
@@ -198,7 +198,7 @@ struct WP1SourceIngestTests {
         #expect(try s.service.effectiveChannels(sourceID: receipt.sourceID, rootURL: s.root)?.map(\.id) == ["ch2"])
         #expect(try s.service.contextAmendmentCount(sourceID: receipt.sourceID, rootURL: s.root) == 1)
         // Identity of the Source is untouched; the original ingest replays to its original receipt.
-        #expect(try s.service.readSource(sourceID: receipt.sourceID, rootURL: s.root).sha256 == receipt.sha256)
+        #expect(try AssetHashing.sha256Hex(s.service.readSource(sourceID: receipt.sourceID, rootURL: s.root).bytes) == receipt.sha256)
         #expect(try s.service.ingestSource(Self.request(s, file: file, op: "ing"), rootURL: s.root) == receipt)
         // Replay: same result, no second audit row. Same ID with other content: mismatch.
         #expect(try s.service.amendSourceContext(sourceID: receipt.sourceID, operationID: "am-1", changes: changes, rootURL: s.root) == done)

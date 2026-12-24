@@ -32,7 +32,7 @@ struct PR169RegistryGrowthCorrectnessRepairPass2Tests {
 
     private func makePlan(items: [RegistryGrowthImportItem]) -> RegistryGrowthImportPlan {
         RegistryGrowthImportPlan(
-            registryFingerprint: "fp", registrySourcePath: "/tmp/registry.xlsx", builtAt: .now,
+            registryFingerprint: "fp",
             items: items, diagnostics: [], existingCount: 0
         )
     }

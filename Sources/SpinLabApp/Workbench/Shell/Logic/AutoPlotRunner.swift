@@ -9,7 +9,6 @@ struct AutoPlotWorkItem: Sendable, Hashable {
     let subjectID: String
     /// AFM: the Dataset revision the intent was created for; nil = "as it is now".
     let revision: Int?
-    let sampleUID: String?
     /// The preset version persisted with the import; nil for an explicit user run.
     let intentVersion: String?
     var label: String? = nil
@@ -93,7 +92,7 @@ final class AutoPlotRunner {
     /// Explicit user action for one existing AFM Dataset, using the applied preset as it is now.
     func rerun(datasetID: String, rootURL: URL, libraryStore: LibraryStore) {
         let item = AutoPlotWorkItem(
-            workflowID: AFMAutoPlotPreset.workflowID, subjectID: datasetID, revision: nil, sampleUID: nil, intentVersion: nil
+            workflowID: AFMAutoPlotPreset.workflowID, subjectID: datasetID, revision: nil, intentVersion: nil
         )
         submit(rootURL: rootURL, service: makeService(libraryStore), silentSuccess: false, count: 1) { [item] in [item] }
     }
@@ -132,8 +131,8 @@ final class AutoPlotRunner {
             done[item.workflowID, default: []].append((item, result))
             if silentSuccess, result == .alreadyPublished { continue }
             record(AutoPlotReport(
-                workflowID: item.workflowID, subjectID: item.subjectID, revision: item.revision, sampleUID: item.sampleUID,
-                label: item.label, result: result, finishedAt: Date()
+                workflowID: item.workflowID, subjectID: item.subjectID, revision: item.revision,
+                label: item.label, result: result
             ))
             if case .published = result { onPublished?() }
         }

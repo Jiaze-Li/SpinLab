@@ -228,8 +228,6 @@ struct RegistryGrowthImportPlan: Sendable {
     /// means the workbook changed since this plan was generated, and the
     /// whole apply call must abort (spec §3, TOCTOU guard).
     var registryFingerprint: String
-    var registrySourcePath: String
-    var builtAt: Date
     var items: [RegistryGrowthImportItem]
     var diagnostics: [RegistryGrowthPlanDiagnostic]
     /// Count of Obsidian batches the planner concluded are clean, populated,
