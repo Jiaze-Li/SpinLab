@@ -9,18 +9,17 @@ struct V271DuplicateGuardTests {
     @Test("a path is accepted once, however it is spelled, and never when excluded")
     func pathRules() {
         var guarder = DuplicateGuard(excludedOriginalPaths: ["/tmp/c/PN30_RT.dat"])
-        #expect(guarder.accepts(originalPath: "/tmp/a/PN20_RT.dat"))
-        #expect(!guarder.accepts(originalPath: "/tmp/a/../a/PN20_RT.dat"))
-        #expect(!guarder.accepts(originalPath: "/tmp/c/PN30_RT.dat"))
+        let accepted = ["/tmp/a/PN20_RT.dat", "/tmp/a/../a/PN20_RT.dat", "/tmp/c/PN30_RT.dat"]
+            .map { guarder.accepts(originalPath: $0) }
+        #expect(accepted == [true, false, false])
     }
 
     @Test("a file name is accepted once, ignoring case, and never when excluded")
     func fileNameRules() {
         var guarder = DuplicateGuard(excludedFileNames: ["Done.dat"])
-        #expect(guarder.accepts(originalPath: "/tmp/a/PN20_RT.dat"))
-        #expect(!guarder.accepts(originalPath: "/tmp/b/pn20_rt.dat"))
-        #expect(!guarder.accepts(originalPath: "/tmp/b/DONE.dat"))
-        #expect(guarder.accepts(originalPath: "/tmp/b/PN21_RT.dat"))
+        let accepted = ["/tmp/a/PN20_RT.dat", "/tmp/b/pn20_rt.dat", "/tmp/b/DONE.dat", "/tmp/b/PN21_RT.dat"]
+            .map { guarder.accepts(originalPath: $0) }
+        #expect(accepted == [true, false, false, true])
     }
 
     /// The import itself compares content: a renamed copy, and a file already in the Library, stay out.
