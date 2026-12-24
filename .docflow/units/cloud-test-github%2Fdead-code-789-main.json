@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T11:29:23.838Z",
+  "task": {
+    "id": "cloud-test-github/dead-code-789-main",
+    "branch": "cloud-test-github/dead-code-789-main",
+    "title": "cloud-test-github/dead-code-789-main",
+    "task": "Development branch: cloud-test-github/dead-code-789-main",
+    "started": "2026-12-24T11:28:15Z",
+    "status": "In progress",
+    "current": "cloud test: newest main",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3c34aa4096383de622d6453d33d0a8b0907778b3",
+        "branch": "cloud-test-github/dead-code-789-main",
+        "timestamp": "2026-12-24T11:28:15Z",
+        "message": "cloud test: newest main"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
