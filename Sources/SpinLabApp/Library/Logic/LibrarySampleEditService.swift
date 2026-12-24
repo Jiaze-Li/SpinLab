@@ -50,6 +50,10 @@ final class LibrarySampleEditService {
         metadataValues.append(contentsOf: additionalMetadataKeys.map {
             LibraryEditableKeyValue(key: $0, value: sample.metadata[$0] ?? "")
         })
+        let refusedKeys = Set(fieldOwnership.nonSampleOwnedKeys(among: metadataValues.map(\.key)))
+        for index in metadataValues.indices {
+            metadataValues[index].isEditable = !refusedKeys.contains(metadataValues[index].key)
+        }
 
         return LibrarySampleEditDraft(
             sampleId: sample.id,

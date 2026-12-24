@@ -70,7 +70,7 @@ FLOW_SPECS = {
     "sample_history_warning": {
         "phases": ["launch1"],
         "screenshots": {
-            "launch1": ["01_history_unreadable.png", "02_saved_with_warning.png", "03_after_save.png"],
+            "launch1": ["01_history_unreadable.png", "02_editor.png", "03_saved_with_warning.png", "04_after_save.png"],
         },
         "max_duration_ms": 180000,
     },

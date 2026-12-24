@@ -15,6 +15,7 @@ LibraryDetailView
 - Sample metadata is written only through `LibrarySampleEditService`; views never write to the store or domain models. The creation entry (`NativeSampleCreationService`) and the Registry read path are the named exceptions. Enforced by rule 1c (`scripts/check_sample_edit_entry.py`, see [../INDEX.md](../INDEX.md)).
 - `SaveLibrarySampleEditsUseCase` refuses the save when the sample's `updatedAt` differs from the draft's base, checked before and after applying the draft.
 - `LibrarySampleEditService.apply` rejects fields the Sample does not own (`LibraryFieldOwnershipRuleBook`).
+- `makeDraft` marks each Metadata value with the same rule; the editor gives a field only to a value marked editable and shows the others as text, saying where they are changed.
 - `LibraryMutationService` is not in this chain; it handles drawers, trash and the Registry refresh review.
 - `LibraryStore.updateSample` adds the change to the Sample's and the Batch's history after the Sample is stored. A history that cannot be written does not undo the save: it is logged and shown as a warning. A history that cannot be read is left as it is and shown as unreadable, never as empty.
 

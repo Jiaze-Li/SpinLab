@@ -84,7 +84,12 @@ struct LibraryDetailView: View {
                             Divider()
                             editNumericSection(draft: draft)
                             Divider()
-                            editMetadataSection(draft: draft, availableWidth: sectionWidth)
+                            editMetadataSection(
+                                draft: draft,
+                                shownFields: sections.metadataFields,
+                                availableWidth: sectionWidth,
+                                sharedFirstColumnWidth: globalFirstColumnWidth
+                            )
                         } else {
                             let sections = makeDetailSections(for: sample)
                             let globalFirstColumnWidth = alignedFirstColumnWidth(
@@ -387,9 +392,18 @@ struct LibraryDetailView: View {
         }
     }
 
+    /// Values a Sample edit may change get a field; the others are shown as they are outside editing.
     @ViewBuilder
-    func editMetadataSection(draft: LibrarySampleEditDraft, availableWidth: CGFloat) -> some View {
-        let fields: [DetailField] = draft.metadataValues.map { entry in
+    func editMetadataSection(
+        draft: LibrarySampleEditDraft,
+        shownFields: [DetailField],
+        availableWidth: CGFloat,
+        sharedFirstColumnWidth: CGFloat?
+    ) -> some View {
+        let editable = draft.metadataValues.filter(\.isEditable)
+        let editableKeys = Set(editable.map(\.key))
+        let readOnlyFields = shownFields.filter { !editableKeys.contains($0.label) }
+        let fields: [DetailField] = editable.map { entry in
             DetailField(label: entry.key, value: entry.value, fullWidth: computationService.isLongField(entry.value))
         }
         let rows = computationService.groupedFields(fields)
@@ -397,7 +411,7 @@ struct LibraryDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Metadata")
                 .font(.headline)
-            if draft.metadataValues.isEmpty {
+            if editable.isEmpty && readOnlyFields.isEmpty {
                 Text("No metadata")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -418,8 +432,27 @@ struct LibraryDetailView: View {
                         }
                     }
                 }
+                if !readOnlyFields.isEmpty {
+                    Text(Self.readOnlyMetadataHint(isV2Library: appState.isV2LibraryLayout))
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("LibraryDetail.ReadOnlyMetadataHint")
+                    detailSection(
+                        fields: readOnlyFields,
+                        availableWidth: availableWidth,
+                        sharedFirstColumnWidth: sharedFirstColumnWidth
+                    )
+                }
             }
         }
+    }
+
+    /// Says where the values are changed. A V2 Library does not take changes from the Registry.
+    static func readOnlyMetadataHint(isV2Library: Bool) -> String {
+        "These values cannot be changed from a Sample. " + (isV2Library
+            ? "Growth values are changed with Growth on the Batch page."
+            : "Growth values are changed with Edit Batch on the Batch page, other values in the Registry.")
     }
 
     @ViewBuilder
