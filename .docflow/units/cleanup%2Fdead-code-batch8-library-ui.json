@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:22:36.571Z",
+  "updatedAt": "2026-12-24T11:28:30.613Z",
   "task": {
     "id": "cleanup/dead-code-batch8-library-ui",
     "branch": "cleanup/dead-code-batch8-library-ui",
@@ -10,12 +10,33 @@
     "status": "In progress",
     "current": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T11:27:13Z",
+        "text": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui"
+      },
+      {
+        "at": "2026-12-24T11:27:19Z",
+        "text": "Merge remote-tracking branch 'origin/cleanup/dead-code-batch6-app-domain' into cleanup/dead-code-batch7-workbench-render"
+      }
+    ],
     "commits": [
       {
         "sha": "4500fd18ba0d7385d61fe2eb8f21f3e7a0f8726f",
         "branch": "cleanup/dead-code-batch8-library-ui",
         "timestamp": "2026-12-24T11:21:39Z",
+        "message": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui"
+      },
+      {
+        "sha": "7d5cad63dc54582f4bd9fbdcdf6aea528d95f9bf",
+        "branch": "cleanup/dead-code-batch8-library-ui",
+        "timestamp": "2026-12-24T11:27:13Z",
+        "message": "Merge remote-tracking branch 'origin/cleanup/dead-code-batch6-app-domain' into cleanup/dead-code-batch7-workbench-render"
+      },
+      {
+        "sha": "5cb4709455c623c859049f4843d0f86ccf42111b",
+        "branch": "cleanup/dead-code-batch8-library-ui",
+        "timestamp": "2026-12-24T11:27:19Z",
         "message": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui"
       }
     ],
