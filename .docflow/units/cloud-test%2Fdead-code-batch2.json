@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:02:15.857Z",
+  "task": {
+    "id": "cloud-test/dead-code-batch2",
+    "branch": "cloud-test/dead-code-batch2",
+    "title": "cloud-test/dead-code-batch2",
+    "task": "Development branch: cloud-test/dead-code-batch2",
+    "started": "2026-12-24T05:01:58Z",
+    "status": "In progress",
+    "current": "cloud test: ALL",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f8f679c7dd9f9d5e75835d366c03c588e1a648c4",
+        "branch": "cloud-test/dead-code-batch2",
+        "timestamp": "2026-12-24T05:01:58Z",
+        "message": "cloud test: ALL"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
