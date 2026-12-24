@@ -61,9 +61,10 @@ def pushed_branch(head: str) -> str | None:
 
 
 def full_runs(head: str) -> list[dict]:
-    """The full runs of this commit, newest first."""
+    """The full runs of this commit that count, newest first: for AFM code only those on Jack's Mac."""
     runs = ci_mac.api(f"{WORKFLOW}/runs?event=workflow_dispatch&head_sha={head}&per_page=100")["workflow_runs"]
-    return sorted((r for r in runs if r["display_title"].startswith(TITLE)), key=lambda r: -r["id"])
+    title = f"{TITLE} (mac)" if needs_jacks_mac(head) else TITLE
+    return sorted((r for r in runs if r["display_title"].startswith(title)), key=lambda r: -r["id"])
 
 
 def dispatch(branch: str, runner: str) -> None:

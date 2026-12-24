@@ -75,7 +75,8 @@ class FakeGitHub:
         if path.startswith(mod.WORKFLOW):
             assert f"head_sha={HEAD}" in path
             return {"workflow_runs": [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}] + [
-                {"id": i, "display_title": mod.TITLE + " (github)", "html_url": f"run/{i}",
+                {"id": i, "html_url": f"run/{i}",
+                 "display_title": f"{mod.TITLE} ({'github' if 'macos-latest' in self.jobs[i - 1]['labels'] else 'mac'})",
                  "status": self.jobs[i - 1]["status"], "conclusion": self.jobs[i - 1]["conclusion"]}
                 for i in range(1, self.runs + 1)]}
         if path.endswith("/jobs"):
@@ -136,6 +137,13 @@ class RunTests(GitHubTestCase):
         github = FakeGitHub([job(label="spinlab-mac")])
         self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
         self.assertEqual([f["inputs[runner]"] for f in github.did("/dispatches")], ["mac"])
+
+    def test_a_pass_at_github_does_not_count_for_afm_code(self):
+        github = FakeGitHub([job(), job(label="spinlab-mac")], existing=1)
+        self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
+        self.assertEqual([f["inputs[runner]"] for f in github.did("/dispatches")], ["mac"])
+        with self.github(FakeGitHub([job()], existing=1), paths="Sources/AFM/Reader.swift"):
+            self.assertFalse(mod.SecondQueue(HEAD).look(start=False))
 
     def test_failure_fails_and_does_not_start_another(self):
         github = FakeGitHub([job(conclusion="failure")])
