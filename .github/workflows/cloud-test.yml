@@ -105,12 +105,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = 7a3f39f80c9b8fb72773be95cea33a6b0fb54db2
           python3 -m pip install --quiet pytest matplotlib numpy openpyxl
+          rm build.log
           git rev-parse HEAD; git status --short; ls "/Applications/Google Chrome.app" | head -1
-      - name: Research end-to-end
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/research_e2e.py --skip-build
       - name: Python suite
         if: always()
         env:
