@@ -94,13 +94,14 @@ struct PlotSystemLegendDisplayStateRegressionTests {
             policy: .preserveDisplayOverrides
         )
 
-        guard let layout = result.layout else {
+        let output = store.tabs.output(for: .fieldSweep1omega)
+        guard let layout = output.layout else {
             Issue.record("fieldSweep1omega layout should not be nil")
             return
         }
 
         #expect(result.imageData != nil)
-        #expect(result.displayPayload != nil)
+        #expect(output.displayPayload != nil)
         #expect(store.tabs.state(for: .fieldSweep1omega).titleOverride == "Custom 1ω Title")
         #expect(layout.axisXMin == -1)
         #expect(layout.axisXMax == 1)
@@ -137,13 +138,14 @@ struct PlotSystemLegendDisplayStateRegressionTests {
             policy: .preserveDisplayOverrides
         )
 
-        guard let layout = result.layout else {
+        let output = store.tabs.output(for: .fieldSweep3omega)
+        guard let layout = output.layout else {
             Issue.record("fieldSweep3omega layout should not be nil")
             return
         }
 
         #expect(result.imageData != nil)
-        #expect(result.displayPayload != nil)
+        #expect(output.displayPayload != nil)
         #expect(store.tabs.state(for: .fieldSweep3omega).titleOverride == "Custom 3ω Title")
         #expect(layout.axisXMin == -2)
         #expect(layout.axisXMax == 2)

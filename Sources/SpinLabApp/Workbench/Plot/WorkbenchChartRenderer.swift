@@ -618,21 +618,6 @@ struct WorkbenchChartRenderer {
         CTLineDraw(line, ctx)
     }
 
-    private func drawRotated90(_ ctx: CGContext, text: String, at center: CGPoint,
-                                size: CGFloat, color: CGColor, style: WorkbenchChartStyle) {
-        let line = makeLine(text: text, size: size, bold: false, color: color, style: style)
-        let bounds = CTLineGetBoundsWithOptions(line, [])
-        ctx.saveGState()
-        ctx.translateBy(x: center.x, y: center.y)
-        ctx.rotate(by: .pi / 2)
-        ctx.textPosition = CGPoint(
-            x: -bounds.width / 2 - bounds.minX,
-            y: -bounds.height / 2 - bounds.minY
-        )
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
-    }
-
     private func makeMarkupLine(text: String, size: CGFloat, color: CGColor, style: WorkbenchChartStyle) -> CTLine {
         MathMarkupRenderer.makeLine(text: text, size: size, color: color, style: style)
     }

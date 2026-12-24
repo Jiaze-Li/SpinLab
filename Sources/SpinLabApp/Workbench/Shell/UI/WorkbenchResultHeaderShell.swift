@@ -5,8 +5,6 @@ import SwiftUI
 /// Shared Workbench result header block.
 ///
 /// Owns the result title row, clear/save actions, and the load-pack affordance.
-/// Render state stays compatible with `WorkbenchReadAdapter` because callers
-/// can project the same active-image / active-result state into the block.
 struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
     let store: Store
     let analysisMessage: String?

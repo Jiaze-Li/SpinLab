@@ -250,7 +250,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         // Metadata only: AFM figures draw no axis or Z titles.
         let xLabel = "X (\(CanonicalAFMDataset.xUnit))"
         let yLabel = "Y (\(CanonicalAFMDataset.yUnit))"
-        let zLabel = channel.map { "\($0.displayLabel) (\($0.canonicalUnit))" } ?? ""
         let projection = AFMSaveProjection(
             workflowID: workflowID,
             title: title,
@@ -258,7 +257,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
             channelSemanticType: channel?.semanticTypeRaw,
             xLabel: xLabel,
             yLabel: yLabel,
-            zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
             semanticParams: warningLog.recorded(in: [
                 "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
