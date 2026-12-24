@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:52:24.084Z",
+  "task": {
+    "id": "cloud-test-github/dead-code-batch6",
+    "branch": "cloud-test-github/dead-code-batch6",
+    "title": "cloud-test-github/dead-code-batch6",
+    "task": "Development branch: cloud-test-github/dead-code-batch6",
+    "started": "2026-12-24T05:11:50Z",
+    "status": "In progress",
+    "current": "cloud test filter",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T05:19:11Z",
+        "text": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
+      },
+      {
+        "at": "2026-12-24T05:34:01Z",
+        "text": "Remove unused Library code (dead-code batch 4)"
+      },
+      {
+        "at": "2026-12-24T05:41:59Z",
+        "text": "Remove unused archived-record and view-extension code (dead-code batch 5)"
+      },
+      {
+        "at": "2026-12-24T05:52:08Z",
+        "text": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "cda2db5800f2de904478c5846272635439e5b3b4",
+        "branch": "cloud-test-github/dead-code-batch6",
+        "timestamp": "2026-12-24T05:11:50Z",
+        "message": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
+      },
+      {
+        "sha": "6a9e51de6607ad116af95467662aa3b3a6e203ea",
+        "branch": "cloud-test-github/dead-code-batch6",
+        "timestamp": "2026-12-24T05:19:11Z",
+        "message": "Remove unused Library code (dead-code batch 4)"
+      },
+      {
+        "sha": "b7e1eb6eba9785632e3893e77b1e5d669a0157fc",
+        "branch": "cloud-test-github/dead-code-batch6",
+        "timestamp": "2026-12-24T05:34:01Z",
+        "message": "Remove unused archived-record and view-extension code (dead-code batch 5)"
+      },
+      {
+        "sha": "9cc1560e6f063c4ce9a94280dbf4c31bc36652cd",
+        "branch": "cloud-test-github/dead-code-batch6",
+        "timestamp": "2026-12-24T05:41:59Z",
+        "message": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      },
+      {
+        "sha": "d77b98d4f36b702c2f81d64d2b70282048fd4ee4",
+        "branch": "cloud-test-github/dead-code-batch6",
+        "timestamp": "2026-12-24T05:52:08Z",
+        "message": "cloud test filter"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
