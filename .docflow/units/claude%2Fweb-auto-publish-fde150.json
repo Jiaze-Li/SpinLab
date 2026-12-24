@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:45:26.293Z",
+  "updatedAt": "2026-12-24T07:07:59.314Z",
   "task": {
     "id": "claude/web-auto-publish-fde150",
     "branch": "claude/web-auto-publish-fde150",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/web-auto-publish-fde150",
     "started": "2026-12-24T12:14:47+08:00",
     "status": "In progress",
-    "current": "Show by test that a changed held update is checked again and a failed push is recorded",
+    "current": "Keep a whole-site publish from adding Python cache files to the signed app",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-24T14:44:48+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into claude/web-auto-publish-fde150"
+      },
+      {
+        "at": "2026-12-24T15:07:40+08:00",
+        "text": "Show by test that a changed held update is checked again and a failed push is recorded"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "claude/web-auto-publish-fde150",
         "timestamp": "2026-12-24T14:44:48+08:00",
         "message": "Show by test that a changed held update is checked again and a failed push is recorded"
+      },
+      {
+        "sha": "50824331f210ee691d7b6fff6ace3bc66ae5e2ba",
+        "branch": "claude/web-auto-publish-fde150",
+        "timestamp": "2026-12-24T15:07:40+08:00",
+        "message": "Keep a whole-site publish from adding Python cache files to the signed app"
       }
     ],
     "pr": {
