@@ -53,6 +53,8 @@ struct ThreeOmegaStandardReader {
         let signals: ThreeOmegaFitUseCase.Signals
         let input: ThreeOmegaStandardInput
         let warnings: [String]
+        /// Whether the 1ω Hall resistance is the one the instrument calculated, not V1ω X / I_rms.
+        var hallFromInstrument = false
     }
 
     static let fieldQuery = SemanticColumnQuery(quantity: .externalMagneticField, role: .sweepAxis)
@@ -132,7 +134,7 @@ struct ThreeOmegaStandardReader {
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
                 harmonic: n, device: key?.canonical, concerns: concerns
             ),
-            warnings: warnings
+            warnings: warnings, hallFromInstrument: hall != nil
         )
     }
 

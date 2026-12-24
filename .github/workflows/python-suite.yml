@@ -1,7 +1,7 @@
 name: Python Suite
 
 # GitHub's part of the Python suite (scripts/tests): every test that does not need a Mac.
-# scripts/run_python_tests.py holds the split and names what is left to the Mac;
+# scripts/run_python_tests.py holds the split and names what is left to others;
 # "Python and standalone checks" in docs/architecture/TESTING_STRATEGY.md says when it is required.
 #
 # It runs for each push to a Ready pull request that needs the suite (scripts/delivery_checks), and by

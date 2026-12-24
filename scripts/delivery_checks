@@ -17,6 +17,9 @@ import sys
 SWIFT_RUNNERS = {"run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py", "test_machine_guard.py",
                  "test_files.py", "test_files_reaper.sh", "delivery_evidence.py", "cloud_full_run.py", "ci_mac.py"}
 SCRIPT_CODE = (".py", ".sh", ".js", ".mjs")
+# Files with a test that the Python suite leaves to a daily job (ELSEWHERE in run_python_tests.py).
+NOT_IN_PYTHON_SUITE = {f"scripts/tests/test_{name}.py" for name in (
+    "check_unused_code", "migrate_d1_sample_notes", "swift_test_watchdog")}
 NOTE = "Full Swift run: not needed, no Swift test uses"
 
 
@@ -182,7 +185,8 @@ def minimum(base, head, skipped=None):
     if web:
         if not full:
             checks.append(guard + ["swift", "build", "--build-tests"])
-    elif python:
+        python &= NOT_IN_PYTHON_SUITE
+    if python:
         checks.append(["python3", "-m", "pytest", *sorted(python)])
     checks.extend([
         {"id": "python-suite", "argv": ["python3", "scripts/run_python_tests.py", "--final"], "required": web},

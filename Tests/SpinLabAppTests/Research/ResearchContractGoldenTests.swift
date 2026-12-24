@@ -85,7 +85,7 @@ struct ResearchContractGoldenTests {
         let lease = LibraryWriteLease(lockDirectory: leaseFolder)
         #expect(lease.acquire(rootURL: e.root) == .writable)
         defer { lease.release() }
-        let saved = try ResearchTopicService(rootURL: e.root, assets: e.service, lease: lease).save(draft: draft, figuresFolder: figuresFolder)
+        let saved = try ResearchTopicService(rootURL: e.root, assets: e.service, lease: lease).save(draft: draft, figuresFolder: figuresFolder, filling: ThreeOmegaResearchEvidence.Filling())
         #expect(saved.state == "saved", "\(saved.problems)")
         let topicID = try #require(saved.topicID), updateID = try #require(saved.updateID)
 

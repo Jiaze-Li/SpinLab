@@ -135,12 +135,72 @@ struct ResearchTopicSubmitTests {
     @Test("Evidence that matched no drawn figure is listed with why, instead of going out with zero figures unnoticed")
     func unmatchedEvidenceIsListed() throws {
         let w = try World.make(); defer { w.cleanup() }
-        var draft = w.draft()
-        draft.evidence[0].temperatureK = 99
-        let result = try Self.decode(try w.run(["--draft", try w.write(draft).path, "--sample", w.e.s.uidA]))
+        // Only the 30° device is selected: with nothing to compare it with, no loop figure is drawn.
+        let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--dataset", w.device]))
         #expect(result.save?.state == "saved")
         #expect(result.evidenceWithoutFigure.map(\.evidenceID) == ["e1"])
         #expect(result.evidenceWithoutFigure.first?.reason.contains("matched") == true)
+    }
+
+    @Test("A draft that only selects gets SpinLab's numbers and the figures of its Dataset; a wrong condition saves nothing")
+    func selectionOnly() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        var draft = w.draft()
+        draft.evidence[0] = .init(id: "e1", sampleUID: w.e.s.uidA, harmonic: 3, datasets: [.init(id: w.device, revision: nil)], quantity: "R_AHE", method: "HFE")
+        func run(_ draft: ResearchDraft) throws -> ResearchSubmitResult { try Self.decode(try w.run(["--draft", try w.write(draft).path, "--sample", w.e.s.uidA])) }
+        var wrong = draft
+        wrong.evidence[0].temperatureK = 99
+        let refused = try run(wrong)
+        #expect(refused.state == "notSaved" && refused.save?.problems.contains { $0.contains("99 K") } == true, "\(refused)")
+        let result = try run(draft)
+        #expect(result.save?.state == "saved" && result.evidenceWithoutFigure.isEmpty, "\(result)")
+        let url = w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")
+        let item = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)).evidence[0]
+        #expect(T().close(item.value, 0.002) && item.device == "30deg" && item.computed?.signal == "3ω X" && item.figures.count == 1, "\(item)")
+        #expect(try run(draft).save?.state == "alreadyStored")
+    }
+
+    @Test("An update with a temperature where only one device was measured: recomputed right after saving it is unchanged")
+    func loneDeviceIsRecomputed() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let added = try T().add(w.e, device: "0deg", csv: T.csv(temperature: "70"), temperature: "70")
+        let lone = added.dataset
+        let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--sample", w.e.s.uidA]))
+        let topicID = try #require(result.topicID)
+        let url = w.e.root.appending(path: "records/research/\(topicID)/updates/\(try #require(result.updateID))/update.json")
+        func stored() throws -> ResearchUpdate { try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)) }
+        func recompute() throws -> ThreeOmegaResearchRecompute.Report {
+            try ThreeOmegaResearchRecompute.run(topicID: topicID, updateID: nil, rootURL: w.e.root, service: w.e.service)
+        }
+        var update = try stored()
+        #expect(update.coverage.count == 6 && !update.figures.flatMap(\.datasets).contains { $0.id == lone }, "the 70 K loop is in no figure")
+        let report = try recompute()
+        #expect(report.state == "unchanged" && report.checked.coverageRows == 6 && report.checked.evidence == 1, "\(report.changes) \(report.notCompared)")
+        // Revised after the save: its rows look the same, but nobody can say they rest on the same data. Revised before it: no alarm.
+        let correction = try w.e.service.datasetCorrectionState(sourceID: added.source, rootURL: w.e.root)
+        let receipt = correction.profiles.lazy.compactMap { profile in
+            try? w.e.service.correctSourceAndReviseDataset(
+                .init(
+                    sourceID: added.source, datasetID: lone, sampleUID: w.e.s.uidA, expectedRevision: 1, expectedContextDigest: correction.contextDigest,
+                    conditions: ["frequency": "317.3"], profileID: profile.id, profileHash: profile.contentHash
+                ),
+                adapter: DelimitedTextStandardizationAdapter(), operationID: "revise-\(profile.id)", rootURL: w.e.root
+            )
+        }.first
+        #expect(receipt?.revision == 2)
+        update.createdAt = "2020-01-01T00:00:00Z"
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        let revised = try recompute()
+        #expect(revised.state == "partial" && revised.changes.isEmpty && revised.notCompared.count == 1 && revised.notCompared[0].contains(lone), "\(revised.notCompared)")
+        update.createdAt = "2099-01-01T00:00:00Z"
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        #expect(try recompute().state == "unchanged")
+        // Its revision is not recorded, so a row that differs is not blamed on the computation.
+        let row = try #require(update.coverage.firstIndex { $0.figures.isEmpty && $0.harmonic == 3 })
+        update.coverage[row].state = .readFailure
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        let differs = try recompute()
+        #expect(differs.state == "partial" && differs.changes.isEmpty && differs.notCompared.contains { $0.contains("was readFailure") }, "\(differs)")
     }
 
     @Test("Without a selection the update is judgement only: no figures, no analysis")
@@ -183,6 +243,12 @@ struct ResearchTopicSubmitTests {
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(figures: ["c"])], from: figures)[0].figures == ["c"])
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(device: nil)], from: figures)[0].figures.isEmpty, "nothing is guessed without a device")
         #expect(ResearchSubmitCommand.attachingFigures(to: [evidence(temperature: nil)], from: figures)[0].figures.isEmpty)
+        // Left to SpinLab, they are found by Dataset and harmonic.
+        var drawn = figures
+        for index in drawn.indices where ["a", "b", "c", "f"].contains(drawn[index].id) { drawn[index].datasets = [.init(id: "ds", revision: 1)] }
+        var selected = evidence(temperature: nil)
+        selected.datasets = [.init(id: "ds", revision: nil)]
+        #expect(ResearchSubmitCommand.attachingFigures(to: [selected], from: drawn)[0].figures == ["a", "c"])
     }
 
     @Test("A hand-written draft may leave out a list it has nothing for")

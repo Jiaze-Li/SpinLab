@@ -2,7 +2,7 @@ import Foundation
 import SpinLabCore
 
 /// #681: recomputes the numbers of a saved research update (#666) from the Datasets it recorded, with today's code, and
-/// lists every number that no longer matches. Reached as `--inbox-agent analyze recompute`.
+/// lists every number that no longer matches, and every unit and condition of the evidence that is not the Dataset's (#692). Reached as `--inbox-agent analyze recompute`.
 ///
 /// Read-only: it takes no lease and writes nothing in the Library. The Datasets are read and fitted exactly as
 /// `analyze figures` reads them (`ThreeOmegaStandardFigureRun.load` and `ThreeOmegaStandardFigureSet.build`, nothing is
@@ -37,8 +37,22 @@ enum ThreeOmegaResearchRecompute {
         var recomputedText: String?
         /// The largest relative difference (for a curve, over all its points).
         var relativeDifference: Double?
-        /// "sameRevision" (the same data gave another number: the computation changed) or "revisedDataset".
+        /// "sameRevision" (the same data gives another number) or "revisedDataset". The same revision means that the computation
+        /// changed only for a number SpinLab wrote; `note` says so when an agent entered it.
         var basis: String
+        var note: String? = nil
+    }
+
+    /// A unit or condition an update states that its Dataset does not have (#692): written wrong, not a change of the computation.
+    struct Mismatch: Codable, Equatable, Sendable {
+        /// "evidence e1"
+        var location: String
+        /// "unit", "device", "temperature", "current" or "frequency".
+        var item: String
+        var datasetID: String
+        var recorded: String
+        /// What the Dataset has; nil when it does not record it.
+        var actual: String?
     }
 
     struct Checked: Codable, Equatable, Sendable {
@@ -51,8 +65,9 @@ enum ThreeOmegaResearchRecompute {
 
     struct Report: Codable, Sendable {
         var schema = ThreeOmegaResearchRecompute.schemaName
-        /// "unchanged" (every number compared is the same), "changed" (at least one is not) or "partial" (nothing changed,
-        /// but something could not be compared).
+        /// "unchanged" (every number, unit and condition compared is the same), "changed" (at least one number is not),
+        /// "mismatched" (the numbers are the same, but a stated unit or condition is not the Dataset's) or "partial" (nothing
+        /// differs, but something could not be compared).
         var state: String
         var topicID: String
         var updateID: String
@@ -61,6 +76,7 @@ enum ThreeOmegaResearchRecompute {
         var datasets: [DatasetState]
         var checked = Checked()
         var changes: [Change] = []
+        var mismatches: [Mismatch] = []
         var notCompared: [String] = []
     }
 
@@ -92,6 +108,19 @@ enum ThreeOmegaResearchRecompute {
         for state in report.datasets where state.state == "missing" {
             report.notCompared.append("Dataset \(state.id) is gone from this Library (or its Sample is in the Trash); its numbers are not compared.")
         }
+        // A Dataset that drew nothing (one device alone at its temperature) is in no figure and maybe in no evidence, only among the
+        // inputs, without its revision. It is read again for the coverage it gave, and named when it was revised after the save.
+        let clock = ISO8601DateFormatter()
+        let savedAt = clock.date(from: update.createdAt)
+        var unrecorded: [String: String] = [:]
+        for item in update.inputs.items where item.status == .analyzed {
+            guard let id = item.datasetID, states[id] == nil, let uid = item.sampleUID,
+                  let entry = try service.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first else { continue }
+            unrecorded[id] = uid
+            guard let text = entry.revisedAt else { continue }
+            if let savedAt, let revisedAt = clock.date(from: text), revisedAt <= savedAt { continue }
+            report.notCompared.append("Dataset \(id) is in no figure or evidence and was revised after this update was saved (revision \(entry.revision) now); the revision the update rested on is not recorded, so its data may have changed.")
+        }
         func basis(_ ids: [String]) -> String { ids.contains { states[$0]?.state == "revised" } ? "revisedDataset" : "sameRevision" }
         func gone(_ ids: [String]) -> String? {
             let missing = ids.filter { states[$0]?.state == "missing" }
@@ -101,8 +130,9 @@ enum ThreeOmegaResearchRecompute {
         var rebuilt = Figures.Output()
         var coverage: [C.CoverageRow] = []
         var reads: [Figures.DatasetRead] = []
-        if !readable.isEmpty {
-            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service, extractions: true)
+        let selected = readable + unrecorded.keys.sorted()
+        if !selected.isEmpty {
+            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: selected), rootURL: rootURL, service: service, extractions: true)
             rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: Figures.View.allCases, versusTemperature: true))
             coverage = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: storedViews(update))).coverage
             reads = loaded.reads
@@ -143,7 +173,9 @@ enum ThreeOmegaResearchRecompute {
                 continue
             }
             report.checked.coverageRows += 1
-            if now.state != row.state.rawValue {
+            if now.state != row.state.rawValue, rowDatasets.isEmpty, unrecorded.values.contains(row.sampleUID) {
+                report.notCompared.append("Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"): was \(row.state.rawValue), is \(now.state) now; the revision of a Dataset it rests on is not recorded, so whether the data or the computation changed is unknown.")
+            } else if now.state != row.state.rawValue {
                 report.changes.append(Change(
                     location: "coverage \(row.sampleUID) \(row.temperatureK.map { String(format: "%.3g K", $0) } ?? "no temperature") \(row.harmonic.map { "\($0)ω" } ?? "") \(row.device ?? "")",
                     quantity: "state", datasetID: nil, recorded: nil, recomputed: nil, recordedText: row.state.rawValue, recomputedText: now.state,
@@ -154,40 +186,17 @@ enum ThreeOmegaResearchRecompute {
 
         // Evidence: an R_AHE or Hc of one Dataset at one harmonic is the fit's number for that sweep. It is taken from the sweep,
         // not from a fit figure: that figure is not drawn when any of its loops has no HFE, and the other numbers still exist.
-        for evidence in update.evidence {
-            guard let value = evidence.value else { continue }
-            let ids = evidence.datasets.map(\.id)
+        for evidence in update.evidence where evidence.quantity != nil || evidence.value != nil {
+            let ids = Array(Set(evidence.datasets.map(\.id))).sorted()
             if let missing = gone(ids) {
                 report.notCompared.append("Evidence \(evidence.id): not compared, its Dataset \(missing) is gone.")
                 continue
             }
-            guard let quantity = evidence.quantity, ["R_AHE", "Hc"].contains(quantity), let harmonic = evidence.harmonic else {
-                report.notCompared.append("Evidence \(evidence.id): \(evidence.quantity ?? "no quantity") is not a number SpinLab recomputes (R_AHE or Hc of one harmonic).")
-                continue
-            }
-            guard ids.count == 1, let datasetID = ids.first else {
-                report.notCompared.append("Evidence \(evidence.id) combines \(ids.count) Datasets; how they were combined is not recorded, so it is not recomputed.")
-                continue
-            }
-            let byWindowAverage = isWindowAverage(evidence.method)
-            guard evidence.method == nil || evidence.method == "HFE" || (byWindowAverage && quantity == "R_AHE") else {
-                report.notCompared.append("Evidence \(evidence.id) gives \(quantity) by method \(evidence.method ?? ""); only HFE numbers and the window average of R_AHE are recomputed.")
-                continue
-            }
-            let extraction = reads.first { $0.datasetID == datasetID }?.outcome(harmonic).sweep?.extraction
-            let now = quantity == "Hc" ? extraction?.hcT : byWindowAverage ? extraction?.raheWAOhm : extraction?.raheHFEOhm
-            report.checked.evidence += 1
-            if let change = difference(recorded: value, recomputed: now) {
-                report.changes.append(Change(
-                    location: "evidence \(evidence.id)", quantity: "\(quantity)(\(harmonic)ω)" + (byWindowAverage ? " (window average)" : ""), datasetID: datasetID,
-                    recorded: value, recomputed: now, recordedText: nil, recomputedText: now == nil ? "does not exist now" : nil,
-                    relativeDifference: change.isFinite ? change : nil, basis: basis(ids)
-                ))
-            }
+            compare(evidence, datasetIDs: ids, reads: reads, basis: basis(ids), into: &report)
         }
 
         report.datasets = report.datasets.sorted { $0.id < $1.id }
-        report.state = !report.changes.isEmpty ? "changed" : report.notCompared.isEmpty ? "unchanged" : "partial"
+        report.state = !report.changes.isEmpty ? "changed" : !report.mismatches.isEmpty ? "mismatched" : report.notCompared.isEmpty ? "unchanged" : "partial"
         return report
     }
 
@@ -202,9 +211,6 @@ enum ThreeOmegaResearchRecompute {
         if update.coverage.contains(where: { $0.state == .fitFailure }) { stored.insert(Figures.View.fit.rawValue) }
         return Figures.View.allCases.filter { stored.contains($0.rawValue) }
     }
-
-    /// The names of the window average in evidence: `WA` (the `method` column of `analyze extract`) or its full name.
-    static func isWindowAverage(_ method: String?) -> Bool { ["wa", "window average"].contains(method?.lowercased()) }
 
     // MARK: Matching
 

@@ -27,7 +27,7 @@ struct ResearchRecomputeTests {
     }
 
     /// A topic with one update: the standard figure set of one Sample (0° and 30°), evidence e1 (30°, 3ω R_AHE as given)
-    /// and e2 (0°, 3ω R_AHE 2 mΩ, correct).
+    /// and e2 (0°, 3ω R_AHE 2 mΩ, correct). The numbers are stored as entered, as in every update from before SpinLab filled them.
     /// `views` and `deviceCSV` make other updates of the same form: which loop views were stored, and the 30° loop.
     static func saved(
         recordedValue: Double = 0.002, method: String = "HFE", views: [ThreeOmegaStandardFigureSet.View] = ThreeOmegaStandardFigureSet.View.allCases,
@@ -56,7 +56,7 @@ struct ResearchRecomputeTests {
         let lease = LibraryWriteLease(lockDirectory: scratch.appending(path: "lease", directoryHint: .isDirectory))
         #expect(lease.acquire(rootURL: e.root) == .writable)
         defer { lease.release() }
-        let result = try ResearchTopicService(rootURL: e.root, assets: e.service, lease: lease).save(draft: draft, figuresFolder: figures)
+        let result = try ResearchTopicService(rootURL: e.root, assets: e.service, lease: lease).save(draft: draft, figuresFolder: figures, filling: ResearchEvidenceStandIn())
         #expect(result.state == "saved", "\(result.problems)")
         return Saved(e: e, scratch: scratch, topicID: try #require(result.topicID), updateID: try #require(result.updateID), reference: a.dataset, device: b.dataset)
     }

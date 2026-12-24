@@ -35,7 +35,7 @@ struct ResearchTopicPublishTests {
             value.webLibraryRepoPath = web.path
             try settings.save(value)
 
-            let saved = try f.service().save(draft: f.week1(), figuresFolder: try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0]))
+            let saved = try f.service().save(draft: f.week1(), figuresFolder: try f.figureFolder(sampleUID: f.uids[0], datasetID: f.datasetIDs[0]), filling: ResearchEvidenceStandIn())
             let identity = f.root.appending(path: LibraryIdentityService.relativePath)
             try FileManager.default.createDirectory(at: identity.deletingLastPathComponent(), withIntermediateDirectories: true)
             let id = "lib-\(UUID().uuidString.lowercased())"

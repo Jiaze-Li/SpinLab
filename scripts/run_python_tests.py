@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Run the Python suite (scripts/tests), split between GitHub's Linux machines and a Mac.
 
-Almost every test runs on GitHub (`.github/workflows/python-suite.yml`), so the Mac is free for what
-needs it. MAC_ONLY names the tests that cannot run there and ALSO_ON_MAC the few that run in both
-places; a test in neither list runs on GitHub. No test can drop out: a skipped test, and a name in the
-lists that no longer exists, fails the place that is responsible for it.
+Almost every test runs on GitHub (`.github/workflows/python-suite.yml`). MAC_ONLY names the few that
+need Jack's Mac, and says which changed files call for each. Most changes call for none, so `--final` then
+needs no Mac at all. ELSEWHERE names the tests that other jobs already run. No test can drop out: a skipped test,
+and a name in the lists that no longer exists, fails the place that is responsible for it.
 
-Usage: python3 scripts/run_python_tests.py --final   (on the Mac, after the review passed)
-           asks for GitHub's result for this commit, then runs the Mac's tests
+Usage: python3 scripts/run_python_tests.py --final   (after the review passed)
+           asks for GitHub's result for this commit, then runs what this change needs from the Mac
        python3 scripts/run_python_tests.py --linux   (the GitHub part)
        ... --final --without-review "<why>", --diagnostic --reason "<why>"   (the whole suite here)
 See TESTING_STRATEGY.md. Each test file runs in a pytest process of its own, several at once.
@@ -31,24 +31,34 @@ from run_tests_in_parallel import load_json, save_json, slowest_first  # noqa: E
 TESTS = Path(__file__).resolve().parent / "tests"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "python-test-times.json"
 
-PRIVATE = "needs the private SpinLab-Web-Library checkout, which stays out of public jobs"
+# What the phone page tests load: the page, the desktop's side of a phone entry, the export and the harnesses.
+PHONE = re.compile(r"phone|mobile|photo|new.?sample|op-crypto|growth-form|WebLibraryTemplate/(app|index|sw|site-nav)"
+                   r"|export_static_library|web_library_export/|start_chrome|web_library_repo", re.I)
+# The private SpinLab-Web-Library checkout stays out of public jobs. Three of the tests also run Swift.
+PRIVATE = "needs the private SpinLab-Web-Library checkout"
+OLD_BASH = "the app runs the publish script in macOS's own, older bash"
+# Test -> (why it needs Jack's Mac, the changed files that call for it).
 MAC_ONLY = {
-    "test_check_unused_code.py::FixtureScanTests::test_only_unused_and_test_only_code_is_reported":
-        "needs macOS, swift and Periphery",
-    "test_migrate_d1_sample_notes.py::test_freeze_first_lossless_d1_migration": "builds and runs SpinLabApp",
-    "test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection": PRIVATE + "; runs swift test",
-    "test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e": PRIVATE + "; runs swift test",
-    "test_mobile_photo_cloud.py::test_mobile_photo_send_against_cloud_functions": PRIVATE,
-    "test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e": PRIVATE + "; runs swift test",
-    "test_swift_test_watchdog.py::SwiftTestWatchdogTests::"
-    "test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up": "needs the macOS `sample` tool",
-    "test_web_library_publish_guards.py::test_packaged_spinlab_app_bundle_publishes_without_source_tree":
-        "needs the installed /Applications/SpinLab.app",
+    "test_mobile_browser_e2e.py::test_mobile_phase1_chrome_e2e_and_fault_injection": (PRIVATE, PHONE),
+    "test_mobile_note_e2e.py::test_mobile_phase3_note_chrome_e2e": (PRIVATE, PHONE),
+    "test_mobile_photo_cloud.py::test_mobile_photo_send_against_cloud_functions": (PRIVATE, PHONE),
+    "test_mobile_result_e2e.py::test_mobile_phase2_result_chrome_e2e": (PRIVATE, PHONE),
 }
+# These run on GitHub too, and again on the Mac when a changed file calls for it.
 ALSO_ON_MAC = {
-    "test_test_files.py": "deleting test files has a macOS branch",
+    "test_test_files.py": ("deleting test files has a macOS branch", re.compile(r"scripts/(tests/test_)?test_files")),
     "test_web_library_publish_guards.py::test_publish_script_pushes_to_local_remote_then_reports_no_changes":
-        "the app runs the publish script in macOS's own, older bash",
+        (OLD_BASH, re.compile(r"scripts/publish_web_library\.sh")),
+}
+# These need a Mac, and a job on GitHub's Mac runs them (.github/workflows/controls-contract-guard.yml).
+ELSEWHERE = {
+    "test_check_unused_code.py::FixtureScanTests::test_only_unused_and_test_only_code_is_reported":
+        "Controls Contract, on every pull request that changes code",
+    "test_migrate_d1_sample_notes.py::test_freeze_first_lossless_d1_migration":
+        "daily, and scripts/delivery_checks asks for it when its script changes",
+    "test_swift_test_watchdog.py::SwiftTestWatchdogTests::"
+    "test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up":
+        "daily, and scripts/delivery_checks asks for it when its script changes",
 }
 # These run `swift build` or `swift test` in this checkout. SwiftPM lets one of them at a time use .build,
 # until its tests end, and the others would use up their own time limits waiting. So they run in turn.
@@ -56,17 +66,29 @@ SWIFTPM = {"test_migrate_d1_sample_notes.py", "test_mobile_browser_e2e.py", "tes
            "test_mobile_result_e2e.py"}
 
 
-def pytest_targets(part: str, files: dict[str, Path]) -> dict[str, list[str]]:
+def changed_files() -> list[str]:
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], text=True)
+    return git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", "HEAD").strip(), "HEAD").splitlines()
+
+
+def needed_on_mac(changed: list[str]) -> list[str]:
+    """The Mac's tests that one of the changed files calls for."""
+    code = [path for path in changed if not path.endswith(".md")]
+    return [test for test, (_, calls) in {**MAC_ONLY, **ALSO_ON_MAC}.items() if any(map(calls.search, code))]
+
+
+def pytest_targets(part: str, files: dict[str, Path], needed: list[str]) -> dict[str, list[str]]:
     """What pytest gets for each file: the whole file, or only what this place is responsible for."""
     if part == "all":
         return {name: [str(path)] for name, path in files.items()}
     targets: dict[str, list[str]] = {}
     if part == "mac":
-        for test in [*MAC_ONLY, *ALSO_ON_MAC]:
+        for test in needed:
             targets.setdefault(test.split("::")[0], []).append(str(TESTS / test))
         return targets
     for name, path in files.items():
-        away = [f"--deselect=scripts/tests/{test}" for test in MAC_ONLY if test.startswith(name + "::")]
+        away = [f"--deselect=scripts/tests/{test}" for test in [*MAC_ONLY, *ELSEWHERE] if test.startswith(name + "::")]
         targets[name] = [str(path), *away]
     return targets
 
@@ -76,7 +98,7 @@ def shortfall(targets: list[str], code: int, counts: dict[str, int]) -> str | No
     away = sum(t.startswith("--deselect=") for t in targets)
     # pytest counts the tests it really left out, not the arguments: a renamed test is not among them.
     if counts.get("deselected", 0) != away:
-        return f"MAC_ONLY names {away} of its tests, pytest found {counts.get('deselected', 0)}"
+        return f"MAC_ONLY and ELSEWHERE name {away} of its tests, pytest found {counts.get('deselected', 0)}"
     if counts.get("skipped") or counts.get("xfailed") or counts.get("xpassed"):
         return "a test was skipped here, and nothing else runs it"
     if code == 0 and not counts.get("passed"):
@@ -115,22 +137,22 @@ def failure_context(code: int, secs: float, output: str) -> dict:
             "chrome_exit": "Chrome exited" in output}
 
 
-def main(part: str = "all", head: str = "") -> int:
-    """Run ``part`` of the suite: "linux", "mac" or "all". ``head`` marks a final run."""
+def main(part: str = "all", head: str = "", needed: list[str] | None = None) -> int:
+    """Run ``part`` of the suite: "linux", "mac" (the ``needed`` tests) or "all". ``head`` marks a final run."""
     files = {p.name: p for p in sorted(TESTS.glob("test_*.py"))}
     if not files:
         print(f"[python-tests] ERROR: no test files in {TESTS}")
         return 1
     started = time.time()
-    targets = pytest_targets(part, files)
+    targets = pytest_targets(part, files, needed or [])
     workers = default_workers()
     times = load_json(TIMES_FILE)
     order = [name for [name] in slowest_first([[name] for name in targets], times)]
     what = {"all": "whole suite", "linux": "GitHub part", "mac": "Mac part"}[part]
     print(f"[python-tests] {what}: {len(order)} of {len(files)} files running, {workers} at a time", flush=True)
     if part == "linux":
-        print(f"[python-tests] left to the Mac ({len(MAC_ONLY)} tests):", flush=True)
-        for test, why in MAC_ONLY.items():
+        print(f"[python-tests] left to others ({len(MAC_ONLY) + len(ELSEWHERE)} tests):", flush=True)
+        for test, why in {**{test: why for test, (why, _) in MAC_ONLY.items()}, **ELSEWHERE}.items():
             print(f"  {test}: {why}", flush=True)
     start = time.monotonic()
     failed = {}
@@ -159,7 +181,7 @@ def main(part: str = "all", head: str = "") -> int:
             missing = None if part == "all" else shortfall(targets[name], code, counts)
             if missing:
                 print(f"[python-tests] {name}: INCOMPLETE, {missing}", flush=True)
-            # pytest exits 5 when every test of the file is left to the Mac.
+            # pytest exits 5 when every test of the file is left to others.
             only_away = code == 5 and set(counts) == {"deselected"}
             if (code == 0 or only_away) and not missing:
                 times[name] = secs
@@ -186,7 +208,8 @@ if __name__ == "__main__":
         # Only this process may read them, never pytest or a runner that a test starts.
         part = os.environ.pop("SPINLAB_PYTHON_PART", "all")
         final = os.environ.pop("SPINLAB_PYTHON_FINAL", "") == "1"
-        sys.exit(main(part, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() if final else ""))
+        sys.exit(main(part, subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() if final else "",
+                      needed_on_mac(changed_files()) if part == "mac" else None))
     import test_machine_guard
     # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
     os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux"}.get(tuple(sys.argv[1:]), "all")

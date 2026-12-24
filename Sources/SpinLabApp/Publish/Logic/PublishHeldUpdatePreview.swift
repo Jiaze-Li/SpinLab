@@ -57,7 +57,7 @@ enum PublishHeldUpdatePreview {
     }
 
     private static func datasets(_ refs: [ResearchDatasetRef]) -> String? {
-        labelled("Datasets", refs.map { "\($0.id) revision \($0.revision)" })
+        labelled("Datasets", refs.map { "\($0.id) revision \($0.revision.map(String.init) ?? "not recorded")" })
     }
 
     private static func parameters(_ values: [String: String]) -> String? {
@@ -100,6 +100,7 @@ enum PublishHeldUpdatePreview {
             evidence.currentRmsA.map { "\($0) A RMS" },
             evidence.frequencyHz.map { "\($0) Hz" },
             "\(evidence.quantity ?? "Value"): \(evidence.value.map { "\($0)" } ?? "none") \(evidence.unit ?? "")".trimmingCharacters(in: .whitespaces),
+            evidence.numberSource,
             evidence.method.map { "Method: \($0)" },
             parameters(evidence.parameters),
             datasets(evidence.datasets),

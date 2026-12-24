@@ -33,11 +33,23 @@ struct ControlsRepeatedRowAndCompactMenuTests {
     private struct Plain: ViewModifier { func body(content: Content) -> some View { content } }
 
     private func intrinsicWidth<E: ViewModifier>(_ titles: [String], env: E = Plain()) -> CGFloat {
-        NSHostingView(rootView: IntrinsicPicker(titles: titles, env: env)).fittingSize.width
+        widthInWindow(IntrinsicPicker(titles: titles, env: env))
     }
 
-    @Test("Heatmap menus: exactly the Picker's own width (never narrower), stable across selections, no overflow",
-          .onJacksMac("the menu widths of his macOS version"))
+    /// Measured in a window, as the app shows it. Outside one, a menu Picker can report the width of its
+    /// selected option instead of its widest, depending on the Mac.
+    private func widthInWindow(_ view: some View) -> CGFloat {
+        let hosting = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = hosting
+        for _ in 0..<3 {
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        return hosting.fittingSize.width
+    }
+
+    @Test("Heatmap menus: exactly the Picker's own width (never narrower), stable across selections, no overflow")
     func heatmapContentFitMenus() async {
         let interpTitles = HeatmapInterpolationMode.menuOptions.map(\.controlTitle)
         let presetTitles = HeatmapPercentilePreset.visiblePresets.map(\.menuTitle)
@@ -106,7 +118,7 @@ struct ControlsRepeatedRowAndCompactMenuTests {
         func check<E: ViewModifier>(_ name: String, _ env: E) {
             for titles in [HeatmapInterpolationMode.menuOptions.map(\.controlTitle), HeatmapPercentilePreset.visiblePresets.map(\.menuTitle)] {
                 let need = intrinsicWidth(titles, env: env)
-                let got = NSHostingView(rootView: Production(titles: titles, env: env)).fittingSize.width
+                let got = widthInWindow(Production(titles: titles, env: env))
                 #expect(got + 0.5 >= need, "\(name) \(titles): production \(got) < intrinsic \(need)")
                 print("SIZES regression \(name) \(titles.first ?? ""): intrinsic=\(need) production=\(got)")
             }

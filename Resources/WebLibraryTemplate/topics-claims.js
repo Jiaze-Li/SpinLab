@@ -22,6 +22,14 @@
   R.evidenceMarks = (ctx, evidence) =>
     (evidence.datasets || []).map((d) => R.datasetMark(ctx.status, d)).filter(Boolean);
 
+  // Who a number is from (`numberSource` in ResearchTopicModels.swift): only SpinLab writes `computed`; any other number,
+  // also of an update saved before that field existed, is what the agent entered.
+  R.evidenceSource = (ev) => {
+    if (ev.computed) return `Computed by SpinLab · algorithm ${ev.computed.algorithm} · signal ${ev.computed.signal}`;
+    const has = (v) => v !== null && v !== undefined;
+    return has(ev.quantity) || has(ev.value) ? "Entered by the agent, not verified" : "";
+  };
+
   function renderEvidence(ctx, update, id) {
     const ev = (update.data.evidence || []).find((e) => e.id === id);
     if (!ev) return `<li class="rs-evidence rs-evidence-bad">Evidence ${esc(id)} is listed but missing from this update.</li>`;
@@ -39,10 +47,13 @@
     const figs = (ev.figures || []).map((fid) => (update.data.figures || []).find((f) => f.id === fid)).filter(Boolean)
       .map((f) => `<a href="${esc(R.figureHref(ctx.topicId, update.id, f))}">${esc(R.VIEW[f.view] || f.view)} figure</a>`).join(" · ");
     const value = ev.value === null || ev.value === undefined ? "" : `${esc(ev.quantity)} = <strong>${esc(R.num(ev.value, ev.unit))}</strong>`;
+    const source = R.evidenceSource(ev);
+    const method = ev.method ?? (ev.computed && ev.quantity === "Hc" ? "midpoint crossing" : "unknown");
     return `<li class="rs-evidence${marks.length ? " rs-evidence-flag" : ""}" id="evidence-${esc(update.id)}-${esc(ev.id)}">
       <div class="rs-evidence-head"><strong>${who}</strong> · ${esc(ev.device ?? "device ?")} · ${esc(R.num(ev.temperatureK, "K"))} · ${esc(ev.harmonic ?? "?")}ω
         ${value ? ` · ${value}` : ` · ${esc(ev.quantity ?? "")}`}</div>
-      <div class="rs-evidence-line">Method ${esc(ev.method ?? "unknown")} · ${esc(R.mA(ev.currentRmsA))} at ${esc(R.num(ev.frequencyHz, "Hz"))}</div>
+      ${source ? `<div class="rs-evidence-line rs-number-source">${esc(source)}</div>` : ""}
+      <div class="rs-evidence-line">Method ${esc(method)} · ${esc(R.mA(ev.currentRmsA))} at ${esc(R.num(ev.frequencyHz, "Hz"))}</div>
       <div class="rs-evidence-line">Datasets ${datasets || "none recorded"}</div>
       ${params ? `<div class="rs-evidence-line">${params}</div>` : ""}
       ${figs ? `<div class="rs-evidence-line">${figs}</div>` : `<div class="rs-evidence-line rs-muted">No figure for this evidence.</div>`}

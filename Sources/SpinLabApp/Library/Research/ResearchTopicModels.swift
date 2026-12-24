@@ -23,9 +23,10 @@ struct ResearchTopic: Codable, Equatable, Sendable {
     var updateIDs: [String]
 }
 
+/// A draft may leave the revision out when SpinLab computes the number (the save writes it); a stored update always has it.
 struct ResearchDatasetRef: Codable, Equatable, Hashable, Sendable {
     var id: String
-    var revision: Int
+    var revision: Int?
 }
 
 /// A claim of this update or of an earlier one of the same topic. `updateID == nil` in a draft means "this update";
@@ -68,6 +69,12 @@ struct ResearchSynthesis: Codable, Equatable, Sendable {
     var next: [String] = []
 }
 
+/// How SpinLab computed an evidence number itself (#692): the signal it was read from and the version of the calculation.
+struct ResearchEvidenceComputation: Codable, Equatable, Sendable {
+    var signal: String
+    var algorithm: Int
+}
+
 struct ResearchEvidence: Codable, Equatable, Sendable {
     var id: String
     var sampleUID: String
@@ -84,6 +91,17 @@ struct ResearchEvidence: Codable, Equatable, Sendable {
     var unit: String?
     var parameters: [String: String] = [:]
     var figures: [String] = []
+    /// Written by SpinLab only, when it filled the value, unit and conditions from the Dataset. Without it the numbers are
+    /// what the agent entered and nobody checked them (also every number of an update saved before the field existed).
+    var computed: ResearchEvidenceComputation? = nil
+}
+
+extension ResearchEvidence {
+    /// Who the number is from, in the words the web page uses (`evidenceSource` in topics-claims.js); nil for an item without one.
+    var numberSource: String? {
+        if let computed { return "Computed by SpinLab · algorithm \(computed.algorithm) · signal \(computed.signal)" }
+        return quantity == nil && value == nil ? nil : "Entered by the agent, not verified"
+    }
 }
 
 struct ResearchSample: Codable, Equatable, Sendable {
@@ -288,7 +306,7 @@ struct ResearchDatasetStatus: Codable, Equatable, Sendable {
     var updateID: String
     var evidenceID: String
     var datasetID: String
-    var usedRevision: Int
+    var usedRevision: Int?
     var currentRevision: Int?
 }
 
@@ -358,7 +376,8 @@ extension ResearchEvidence {
             method: try c.decodeIfPresent(String.self, forKey: .method), value: try c.decodeIfPresent(Double.self, forKey: .value),
             unit: try c.decodeIfPresent(String.self, forKey: .unit),
             parameters: try c.decodeIfPresent([String: String].self, forKey: .parameters) ?? [:],
-            figures: try c.decodeIfPresent([String].self, forKey: .figures) ?? []
+            figures: try c.decodeIfPresent([String].self, forKey: .figures) ?? [],
+            computed: try c.decodeIfPresent(ResearchEvidenceComputation.self, forKey: .computed)
         )
     }
 }

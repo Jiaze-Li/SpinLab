@@ -2628,6 +2628,10 @@
     "createdAt": "<varies>",
     "evidence": [
       {
+        "computed": {
+          "algorithm": 1,
+          "signal": "3ω X"
+        },
         "currentRmsA": 0.002,
         "datasets": [
           {
@@ -2637,6 +2641,7 @@
         ],
         "device": "30deg",
         "figures": ["fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K"],
+        "frequencyHz": 317.2999999999998,
         "harmonic": 3,
         "id": "e1",
         "method": "HFE",
@@ -2645,7 +2650,7 @@
         "sampleUID": "smp_A",
         "temperatureK": 30,
         "unit": "Ω",
-        "value": 0.002
+        "value": 0.0020000000000000256
       }
     ],
     "figures": [
