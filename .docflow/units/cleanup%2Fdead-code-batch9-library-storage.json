@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:23:25.776Z",
+  "updatedAt": "2026-12-24T11:28:41.950Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
     "status": "In progress",
-    "current": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage",
+    "current": "Delete Growth plan count helpers whose only test is gone",
     "next": "",
     "history": [
       {
@@ -62,6 +62,14 @@
       {
         "at": "2026-12-24T11:21:39Z",
         "text": "Delete the Registry sheet row index that nothing reads any more"
+      },
+      {
+        "at": "2026-12-24T11:27:20Z",
+        "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "at": "2026-12-24T11:28:12Z",
+        "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
       }
     ],
     "commits": [
@@ -148,6 +156,18 @@
         "branch": "cleanup/dead-code-batch9-library-storage",
         "timestamp": "2026-12-24T11:21:39Z",
         "message": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "sha": "f3f90d20428f9bb025cd436dff640c68660d8d1b",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T11:27:20Z",
+        "message": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "sha": "92523e6bc92d67e7f15c5ee394e7b61217674c8c",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T11:28:12Z",
+        "message": "Delete Growth plan count helpers whose only test is gone"
       }
     ],
     "pr": {
