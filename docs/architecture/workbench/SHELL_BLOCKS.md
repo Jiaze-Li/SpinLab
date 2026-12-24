@@ -51,7 +51,7 @@ Layout is spatial placement only and is not an architecture layer.
 | `rightExtra` | right column, between the result area and the trace/warning block |
 
 - Controls render in the right column's result area: `WorkflowWorkspaceResultArea` gets the descriptor from `WorkbenchWorkflowKind.controlsDescriptor` (`WorkbenchControlsRegistry.swift`) and mounts `WorkbenchControlsSurface`; Controls rules are in [specs/06](../../../specs/06_WORKBENCH_CONTROLS_UI.md).
-- The right column stacks the result area (header, save bars, specific controls, figure pager, plot canvas), `rightExtra`, then `WorkflowWorkspaceStatusBlock` (run trace + warnings).
+- The right column stacks the result area (header, save bars, specific controls, figure pager, plot canvas), `rightExtra`, then `WorkflowWorkspaceStatusBlock` (run trace + warnings). A workflow adds rows of its own to the trace through `runTraceDetails` (none by default).
 
 ## Where to Start
 

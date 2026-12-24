@@ -43,8 +43,11 @@ Heatmap Plot controls (same as RSM); Specific groups in `AFMPlotControls`: Data 
 Processing (Surface Level, Line Flatten, Zero), Plot Decoration (scale bar:
 `AFMScaleBarSetting` off/auto/manual µm with colour, display-only).
 
-Run trace: source file, channel ID, source label, semantic type, source Planefit provenance,
-and the current processing settings. Warnings go through `WorkbenchWarningLog`, so a repeated
+Run trace: source file, channel, processing settings, and the channel's `Planefit` note as the
+instrument software wrote it (or that the file has none). The panel shows them as
+`runTraceDetails`; the note is read from the dataset and is never saved with a figure. A channel
+or processing change computes a new figure, so it commits a new trace; a display-only change
+does not. Warnings go through `WorkbenchWarningLog`, so a repeated
 Line Flatten warning across rows is one entry.
 
 ## Save, Pack, Automation

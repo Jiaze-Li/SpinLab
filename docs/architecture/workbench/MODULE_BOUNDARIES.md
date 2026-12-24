@@ -44,7 +44,7 @@ Each workflow store owns `ingestionResult` and workflow outputs, task handles,
   message or trace state.
 - Analysis never mutates search, selection or `TabRenderState`, never reads `TabRenderState`
   to choose inputs, and never writes Library or the pack vault.
-- Rerender never commits a trace. Render output never replaces ingestion state; canvas
+- A display-only rerender never commits a trace. Render output never replaces ingestion state; canvas
   interaction never mutates ingestion contracts; save never re-runs analysis.
 - `clearPlot` / `clearResults` are workflow lifecycle cleanup. Search reset is
   `clearWorkflowMeasurementSearch(workflowID:)`; selection reset is `deselectAll`.
