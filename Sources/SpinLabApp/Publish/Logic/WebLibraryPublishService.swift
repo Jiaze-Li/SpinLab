@@ -1,17 +1,14 @@
 import Foundation
 import SpinLabCore
 
-enum WebLibraryPublishOutputKind: Sendable {
-    case stdout
-    case stderr
-}
-
 protocol WebLibraryPublishingCapability: Sendable {
     /// `libraryRootURL` and `webRepoURL` come from SpinLab's settings; `publishRootURL` holds the bundled scripts/templates/schema.
+    /// `approvedRemovals` is the fingerprint of the held removals a person agreed to publish, nil in every normal publish.
     func publishWebLibrary(
         publishRootURL: URL,
         libraryRootURL: URL,
         webRepoURL: URL,
+        approvedRemovals: String?,
         onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
     ) async throws -> Int32
 }
@@ -68,6 +65,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
         publishRootURL: URL,
         libraryRootURL: URL,
         webRepoURL: URL,
+        approvedRemovals: String?,
         onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
     ) async throws -> Int32 {
         let scriptURL = publishRootURL.appending(path: "scripts/publish_web_library.sh")
@@ -106,7 +104,7 @@ struct WebLibraryPublishService: WebLibraryPublishingCapability {
             "--template-dir", templateDirURL.path,
             "--schema-path", schemaURL.path,
             "--harness-path", harnessURL.path,
-        ]
+        ] + (approvedRemovals.map { ["--allow-removals", $0] } ?? [])
         process.currentDirectoryURL = publishRootURL
         var environment = ProcessInfo.processInfo.environment
         environment["SPINLAB_PUBLISH_ROOT"] = publishRootURL.path

@@ -166,7 +166,7 @@
       "subdirs": ["Domain", "Logic", "State", "Storage", "UI"],
       "sublayers": {"Logic": "Logic", "State": "State", "Storage": "Storage", "UI": "UI"},
       "shared_dirs": {
-        "Domain": "Research publishing value types (authorization, sync record, publish result) that every layer of the area reads and passes on; no layer's behaviour."
+        "Domain": "Publishing value types (research authorization, sync record, publish results, held update) that every layer of the area reads and passes on; no layer's behaviour."
       }
     },
     {"name": "App", "rank": 7, "roots": ["Sources/SpinLabApp/App"], "subdirs": [""],
