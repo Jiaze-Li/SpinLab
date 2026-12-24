@@ -44,6 +44,7 @@ LOCK_WAIT_RE = re.compile(
     r"Another instance of SwiftPM (?:\(PID: \d+\) )?is already running using '([^']+)', "
     r"waiting until that process has finished execution\.\.\.\s*\Z")
 LOCK_REPORT_SEC = 60.0
+BUSY_PCPU = 5.0  # a process tree at or above this %CPU is working
 TEST_PROCESS_HINTS = ("SpinLabPackageTests", "xctest", "swiftpm-testing-helper")
 
 
@@ -184,13 +185,16 @@ class LockWait:
         if holder is None or any(p.pid == holder for p in owned):
             self._last_poll = None
             return None
-        cpu = sum(p.cpu_seconds for p in find_owned_processes(holder, -1)) if holder else 0.0
+        holding = find_owned_processes(holder, -1) if holder else []
+        cpu = sum(p.cpu_seconds for p in holding)
         if self._last_poll is None:
             self._active_at = self._reported_at = now
         else:
             self.total_sec += now - self._last_poll
-        # The CPU time falls when a child of the holder ends, which is progress as well.
-        if self._last_poll is None or holder != self.holder or abs(cpu - self._holder_cpu) >= self.cpu_active_delta:
+        # The CPU time falls when a child of the holder ends, which is progress as well. High %CPU counts too, because
+        # `ps` on Linux gives the CPU time in whole seconds.
+        if (self._last_poll is None or holder != self.holder or sum(p.pcpu for p in holding) >= BUSY_PCPU
+                or abs(cpu - self._holder_cpu) >= self.cpu_active_delta):
             self._active_at, self._holder_cpu = now, cpu
         self._last_poll, self.holder = now, holder
         if now - self._reported_at >= LOCK_REPORT_SEC:
@@ -577,7 +581,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
 
                 # Also treat high instantaneous %CPU as active in case ps TIME resolution is 1s.
                 total_pcpu = sum(p.pcpu for p in owned)
-                if cpu_delta >= args.cpu_active_delta or total_pcpu >= 5.0:
+                if cpu_delta >= args.cpu_active_delta or total_pcpu >= BUSY_PCPU:
                     last_cpu_mono = now
 
                 phase = detect_phase(owned, saw_test_output)
