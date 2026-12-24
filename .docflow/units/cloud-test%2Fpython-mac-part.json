@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:58:09.208Z",
+  "task": {
+    "id": "cloud-test/python-mac-part",
+    "branch": "cloud-test/python-mac-part",
+    "title": "cloud-test/python-mac-part",
+    "task": "Development branch: cloud-test/python-mac-part",
+    "started": "2026-12-24T05:57:52Z",
+    "status": "In progress",
+    "current": "Trial of the Mac part on Jack's Mac (not for merging)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T05:57:54Z",
+        "text": "Remove the temporary trial trigger"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "6120f4029071a9104f239cea020563c8fa0fecdf",
+        "branch": "cloud-test/python-mac-part",
+        "timestamp": "2026-12-24T05:57:52Z",
+        "message": "Remove the temporary trial trigger"
+      },
+      {
+        "sha": "4980fb1b22b750240ddfd6f9ba1c8ea093a9aa45",
+        "branch": "cloud-test/python-mac-part",
+        "timestamp": "2026-12-24T05:57:54Z",
+        "message": "Trial of the Mac part on Jack's Mac (not for merging)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
