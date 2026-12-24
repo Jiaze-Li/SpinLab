@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:44:44.019Z",
+  "updatedAt": "2026-12-24T09:42:10.940Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
     "title": "claude/swift-runs-on-github",
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Test that workflows and check scripts named by Swift code need the full run",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 868,
-      "state": "open",
+      "state": "closed",
       "title": "Run cloud sessions' full Swift run on GitHub's Macs and skip it for scripts no Swift test uses",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/868",
-      "merged": false,
-      "updatedAt": "2026-12-24T08:43:02Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T09:41:55Z",
+      "closedAt": "2026-12-24T09:41:55Z",
+      "updatedAt": "2026-12-24T09:41:55Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T09:41:55Z",
+    "outcome": "Merged"
   }
 }
