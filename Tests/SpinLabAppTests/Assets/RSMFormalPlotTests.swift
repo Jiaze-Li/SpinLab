@@ -131,10 +131,7 @@ struct RSMFormalPlotTests {
         #expect(store.usesFormalPlotSave(isV2Library: true))
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) != nil)
 
-        store.runAnalysis(selectedHitsSnapshot: .init(
-            workflowID: WorkflowKey.rsm.rawValue, queryText: "rsm", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
-        ))
+        store.runAnalysis(selectedHitsSnapshot: .init(selectedHits: [hit]))
         try await waitUntil { !store.isAnalyzing && store.latestCandidate != nil }
 
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)
