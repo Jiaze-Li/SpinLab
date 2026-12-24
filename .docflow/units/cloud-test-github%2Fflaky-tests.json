@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T13:56:22.244Z",
+  "task": {
+    "id": "cloud-test-github/flaky-tests",
+    "branch": "cloud-test-github/flaky-tests",
+    "title": "cloud-test-github/flaky-tests",
+    "task": "Development branch: cloud-test-github/flaky-tests",
+    "started": "2026-12-24T13:56:07Z",
+    "status": "In progress",
+    "current": "Scratch: measure two flaky tests under load (never merge)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "db81daa7edb8b9a02e7ceaa87c2194893c3ee2e0",
+        "branch": "cloud-test-github/flaky-tests",
+        "timestamp": "2026-12-24T13:56:07Z",
+        "message": "Scratch: measure two flaky tests under load (never merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
