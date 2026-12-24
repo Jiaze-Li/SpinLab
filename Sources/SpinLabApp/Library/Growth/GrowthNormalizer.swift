@@ -315,7 +315,7 @@ enum GrowthNormalizer {
         case .pending:
             break
         }
-        guard let components = RegistryGrowthEnergyMapper.parseRegistry(raw) else {
+        guard let components = GrowthEnergyText.parseRegistry(raw) else {
             reportAmbiguous(raw: raw, key: key, origin: origin, builder: &builder)
             return
         }
@@ -338,7 +338,7 @@ enum GrowthNormalizer {
     }
 
     private static func applyPulses(raw: String, key: String, growthTypeID: String, origin: GrowthInputOrigin, builder: inout Builder) {
-        guard let detail = RegistryGrowthPulseMapper.parseDetailed(raw) else {
+        guard let detail = GrowthPulseText.parseDetailed(raw) else {
             reportAmbiguous(raw: raw, key: key, origin: origin, builder: &builder)
             return
         }

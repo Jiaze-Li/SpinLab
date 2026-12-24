@@ -44,9 +44,9 @@ struct BatchGrowthAuthorityTests {
         #expect(LibraryRegistryParser.normalizeNumericKey("频率", aliases: aliases) == "生长脉冲频率")
         #expect(LibraryRegistryParser.normalizeNumericKey("厚度", aliases: aliases) == nil)
         #expect(LibraryRegistryParser.normalizeNumericKey("温度", aliases: aliases) == nil)
-        #expect(LibraryRegistryParser.numericUnits["厚度"] == nil)
-        #expect(LibraryRegistryParser.numericUnits["生长温度"] == "°C")
-        #expect(LibraryRegistryParser.numericUnits["生长脉冲频率"] == "Hz")
+        #expect(NumericFieldText.units["厚度"] == nil)
+        #expect(NumericFieldText.units["生长温度"] == "°C")
+        #expect(NumericFieldText.units["生长脉冲频率"] == "Hz")
     }
 
     @Test("V2 stores growth parameters exclusively on Batch; multi-sample and same-substrate samples share Batch and update together")

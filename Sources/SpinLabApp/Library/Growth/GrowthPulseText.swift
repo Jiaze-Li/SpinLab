@@ -3,7 +3,7 @@ import Foundation
 /// Interpretation of the "预打/生长次数" (pre-ablation / growth pulse count) text — Phase 5.4.4.
 /// Confirmed domain rule: an omitted pulse frequency means the confirmed default of 2 Hz. This is the
 /// ONE place that owns that rule.
-enum RegistryGrowthPulseMapper {
+enum GrowthPulseText {
     static let defaultHz = 2
 
     struct Pulse: Equatable {
