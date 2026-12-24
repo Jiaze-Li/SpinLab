@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:24:04.600Z",
+  "task": {
+    "id": "claude/figure-seal-key-race-afce2a",
+    "branch": "claude/figure-seal-key-race-afce2a",
+    "title": "claude/figure-seal-key-race-afce2a",
+    "task": "Development branch: claude/figure-seal-key-race-afce2a",
+    "started": "2026-12-24T13:23:43+08:00",
+    "status": "In progress",
+    "current": "Create the research figure seal key once, however many threads or processes ask first (#846)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "df7df3abef5ac932fd1c03e319456e0606239130",
+        "branch": "claude/figure-seal-key-race-afce2a",
+        "timestamp": "2026-12-24T13:23:43+08:00",
+        "message": "Create the research figure seal key once, however many threads or processes ask first (#846)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
