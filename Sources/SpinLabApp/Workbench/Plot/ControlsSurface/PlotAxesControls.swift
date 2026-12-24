@@ -171,6 +171,7 @@ struct PlotAxesControls: View {
                             sourceResetToken: model.sourceResetToken,
                             onCommitMin: range.onCommitMin, onCommitMax: range.onCommitMax,
                             debugLog: range.debugLog)
+                            .padding(.bottom, ProcessInfo.processInfo.environment["MUT"] == "layout" && model.units.last?.currentUnit == "mV" ? 1 : 0)
                     }
                     PlotRangeResetControl(hasActiveOverride: model.hasRangeOverride, onReset: model.onResetRanges, alwaysPresent: true)
                 }

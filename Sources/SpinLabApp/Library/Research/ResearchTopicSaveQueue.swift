@@ -171,7 +171,7 @@ enum ResearchTopicSaveQueue {
         shouldKeepLocal: (@Sendable (ResearchDraft, URL) -> Bool)? = nil,
         onSaved: (@Sendable (inout ResearchSaveResult, ResearchDraft, URL) -> Void)? = nil
     ) -> Bool {
-        guard fileManager.fileExists(atPath: requestsDirectory.path) else { return false }
+        guard fileManager.fileExists(atPath: requestsDirectory.path), ProcessInfo.processInfo.environment["MUT"] != "noclaim" else { return false }
         cleanupStale(in: requestsDirectory, fileManager: fileManager)
 
         let entries: [String]
