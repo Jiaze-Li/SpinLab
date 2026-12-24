@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T11:07:09.187Z",
+  "updatedAt": "2026-12-24T11:07:09.995Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -146,7 +146,7 @@
       "title": "Need Jack's Mac for fewer tests, and give a full run the first free Mac",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/877",
       "merged": false,
-      "updatedAt": "2026-12-24T11:03:10Z"
+      "updatedAt": "2026-12-24T11:06:53Z"
     },
     "completed": null,
     "outcome": null
