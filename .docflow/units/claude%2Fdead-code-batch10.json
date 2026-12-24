@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:55:11.617Z",
+  "updatedAt": "2026-12-24T13:58:03.927Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/dead-code-batch10",
     "started": "2026-12-24T13:47:03Z",
     "status": "In progress",
-    "current": "Build test packs through the encoding initialiser",
+    "current": "Check that typing an older correction back stays a later edit",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T13:54:36Z",
         "text": "Check the duplicate guard outside the macro"
+      },
+      {
+        "at": "2026-12-24T13:57:46Z",
+        "text": "Build test packs through the encoding initialiser"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "claude/dead-code-batch10",
         "timestamp": "2026-12-24T13:54:36Z",
         "message": "Build test packs through the encoding initialiser"
+      },
+      {
+        "sha": "217afbdf22821a35984c50cfb0eccc7adbe8311a",
+        "branch": "claude/dead-code-batch10",
+        "timestamp": "2026-12-24T13:57:46Z",
+        "message": "Check that typing an older correction back stays a later edit"
       }
     ],
     "pr": {
