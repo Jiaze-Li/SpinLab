@@ -1,6 +1,7 @@
-"""scripts/ci_mac.py: GitHub's Macs first, Jack's Mac as backup."""
-import datetime
+"""scripts/ci_mac.py: the first free Mac does the checks of a pull request."""
 import pathlib
+import re
+import subprocess
 import sys
 import types
 import unittest
@@ -9,49 +10,93 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import ci_mac  # noqa: E402
 
-NOW = datetime.datetime(2026, 12, 23, 1, 0, tzinfo=datetime.timezone.utc)
-OURS = "Jiaze-Li/SpinLab"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
-def job(waited=0, runner=0, status="queued", label="macos-latest"):
-    created = NOW - datetime.timedelta(seconds=waited)
-    return {"labels": [label], "runner_id": runner, "status": status, "created_at": created.strftime("%Y-%m-%dT%H:%M:%SZ")}
+def github(runner=0, status="queued", conclusion=None):
+    return {"labels": ["macos-latest"], "runner_id": runner, "status": status, "conclusion": conclusion, "steps": []}
 
 
-class ChooseTests(unittest.TestCase):
-    def test_first_attempt_runs_on_github(self):
-        self.assertEqual(ci_mac.choose("pull_request", OURS, []), ci_mac.GITHUB)
-
-    def test_own_mac_only_after_github_had_none(self):
-        self.assertEqual(ci_mac.choose("pull_request", OURS, [job(runner=7), job(status="completed")]), ci_mac.OWN)
-        self.assertEqual(ci_mac.choose("pull_request", OURS, [job(runner=7, status="completed")]), ci_mac.GITHUB)
-
-    def test_rerun_after_own_mac_goes_back_to_github(self):
-        self.assertEqual(ci_mac.choose("pull_request", OURS, [job(label="spinlab-mac")]), ci_mac.GITHUB)
-
-    def test_forks_and_other_events_never_reach_own_mac(self):
-        for event, repo in (("pull_request", "someone/SpinLab"), ("pull_request", ""), ("push", OURS),
-                            ("schedule", OURS), ("workflow_dispatch", OURS), ("pull_request_target", OURS)):
-            with self.subTest(event=event, repo=repo):
-                self.assertEqual(ci_mac.choose(event, repo, [job()]), ci_mac.GITHUB)
+def own(free=None, runner=0, status="queued", conclusion=None):
+    """Jack's Mac: ``free`` is the conclusion of the step that waits until no other heavy task holds it."""
+    steps = [{"name": "Checkout", "conclusion": "success"}, {"name": ci_mac.FREE, "conclusion": free}] if runner else []
+    return {"labels": ["self-hosted", "spinlab-mac"], "runner_id": runner, "status": status, "conclusion": conclusion, "steps": steps}
 
 
-class NextStepTests(unittest.TestCase):
-    def step(self, *jobs, status="in_progress"):
-        return ci_mac.next_step({"status": status}, jobs, NOW)
+class FirstTests(unittest.TestCase):
+    def test_nothing_is_decided_while_both_wait(self):
+        self.assertIsNone(ci_mac.first([]))
+        self.assertIsNone(ci_mac.first([github()]))
+        self.assertIsNone(ci_mac.first([github(), own()]))
 
-    def test_moves_only_when_a_job_waited_long_enough(self):
-        self.assertEqual(ci_mac.WAIT, 8 * 60)
-        self.assertEqual(self.step(job(ci_mac.WAIT - 1)), "wait")
-        self.assertEqual(self.step(job(ci_mac.WAIT)), "move")
-        self.assertEqual(self.step(job(ci_mac.WAIT, runner=7, status="in_progress"), job(ci_mac.WAIT)), "move")
+    def test_a_github_mac_wins_with_a_machine(self):
+        self.assertEqual(ci_mac.first([github(7, "in_progress"), own()]), "github")
 
-    def test_waits_until_the_mac_jobs_exist(self):
-        self.assertEqual(self.step(job(500, runner=3, status="in_progress", label="ubuntu-latest")), "wait")
+    def test_jacks_mac_wins_only_when_no_other_task_holds_it(self):
+        self.assertIsNone(ci_mac.first([github(), own(None, 3, "in_progress")]))
+        self.assertEqual(ci_mac.first([github(), own("success", 3, "in_progress")]), "own")
+        self.assertEqual(ci_mac.first([github(7, "in_progress"), own(None, 3, "in_progress")]), "github")
 
-    def test_done_when_every_mac_job_has_a_machine_or_the_run_is_over(self):
-        self.assertEqual(self.step(job(500, runner=7, status="in_progress")), "done")
-        self.assertEqual(self.step(job(500), status="completed"), "done")
+    def test_both_at_once_leaves_jacks_mac_free(self):
+        self.assertEqual(ci_mac.first([own("success", 3, "in_progress"), github(7, "in_progress")]), "github")
+
+    def test_a_job_that_ended_without_a_start_leaves_the_other(self):
+        self.assertEqual(ci_mac.first([github(0, "completed", "cancelled"), own()]), "own")
+        self.assertEqual(ci_mac.first([github(), own("failure", 3, "completed", "failure")]), "github")
+        self.assertEqual(ci_mac.first([github(0, "completed", "cancelled"), own(None, 0, "completed", "cancelled")]), "github")
+
+    def test_a_skipped_job_for_another_event_is_no_place(self):
+        daily = github(0, "completed", "skipped")
+        self.assertIsNone(ci_mac.first([github(), own(), daily]))
+        self.assertEqual(ci_mac.first([github(7, "in_progress"), own(), daily]), "github")
+
+    def test_the_wait_survives_a_github_problem(self):
+        answers = [subprocess.CalledProcessError(1, "gh"), {"jobs": [github(), own()]}, {"jobs": [github(7, "in_progress"), own()]}]
+        with mock.patch.object(ci_mac, "api", side_effect=answers) as api, mock.patch.object(ci_mac.time, "sleep"):
+            self.assertEqual(ci_mac.wait_for_first("12", "2"), "github")
+        self.assertEqual(api.call_args.args[0].split("?")[0], "actions/runs/12/attempts/2/jobs")
+
+
+class WorkflowTests(unittest.TestCase):
+    """What controls-contract-guard.yml has to keep so that one Mac does the work and a fork never reaches his."""
+
+    def setUp(self):
+        jobs = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text().split("\njobs:\n", 1)[1]
+        parts = re.split(r"(?m)^  ([\w-]+):\n", jobs)
+        self.jobs = dict(zip(parts[1::2], parts[2::2]))
+
+    def test_both_macs_get_the_same_steps(self):
+        self.assertIn("\n    steps: &checks\n", self.jobs["checks"])
+        self.assertTrue(self.jobs["checks-own"].rstrip().split("\n\n")[0].endswith("\n    steps: *checks"))
+        self.assertIn(f"\n    runs-on: {ci_mac.GITHUB}\n", self.jobs["checks"])
+        self.assertIn("\n    runs-on: [self-hosted, spinlab-mac]\n", self.jobs["checks-own"])
+
+    def test_the_wait_comes_before_every_heavy_step(self):
+        steps = self.jobs["checks"].split("      - name: ")[1:]
+        heavy = [step.splitlines()[0] for step in steps if re.search(r"run: .*(swift |test_|check_)", step)]
+        self.assertEqual(heavy[0], ci_mac.FREE)
+        self.assertEqual(sum(step.startswith(ci_mac.FREE + "\n") for step in steps), 1)
+        self.assertGreater(len(heavy), 3)
+
+    def test_only_pull_requests_of_this_repository_ask_for_jacks_mac(self):
+        for name, job in self.jobs.items():
+            code = re.sub("(?m)#.*$", "", job)
+            if name in ("first", "checks-own"):
+                self.assertIn("&& github.event_name == 'pull_request' && "
+                              "github.event.pull_request.head.repo.full_name == github.repository\n", code)
+            else:
+                self.assertNotIn("spinlab-mac", code, name)
+
+    def test_the_other_job_is_cancelled_through_its_group(self):
+        for name, place in (("checks", "github"), ("checks-own", "own"),
+                            ("drop", "${{ needs.first.outputs.mac == 'own' && 'github' || 'own' }}")):
+            self.assertIn("    concurrency:\n      group: controls-contract-%s-${{ github.run_id }}\n" % place, self.jobs[name])
+        self.assertIn("\n      cancel-in-progress: true\n", self.jobs["drop"])
+
+    def test_the_required_check_reads_the_job_of_the_first_mac(self):
+        last = self.jobs["controls-contract"]
+        self.assertIn("needs: [changes, first, checks, checks-own, research-contract]", last)
+        self.assertIn("CHECKS: ${{ needs.first.outputs.mac == 'own' && needs.checks-own.result || needs.checks.result }}\n", last)
 
 
 class ApiTests(unittest.TestCase):
