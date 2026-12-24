@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:51:45.977Z",
+  "updatedAt": "2026-12-24T05:52:00.268Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/python-suite-linux",
     "started": "2026-12-24T05:50:21Z",
     "status": "In progress",
-    "current": "Require both parts when the split changes, and find the private checkout from a worktree",
+    "current": "TEMPORARY: trial run on push",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T05:51:24Z",
         "text": "Run the Python suite on GitHub's Linux machines and keep only what needs a Mac there"
+      },
+      {
+        "at": "2026-12-24T05:51:35Z",
+        "text": "Require both parts when the split changes, and find the private checkout from a worktree"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/python-suite-linux",
         "timestamp": "2026-12-24T05:51:24Z",
         "message": "Require both parts when the split changes, and find the private checkout from a worktree"
+      },
+      {
+        "sha": "ff48dbdb9da07f3352b64986d1d805344ce69675",
+        "branch": "claude/python-suite-linux",
+        "timestamp": "2026-12-24T05:51:35Z",
+        "message": "TEMPORARY: trial run on push"
       }
     ],
     "pr": null,
