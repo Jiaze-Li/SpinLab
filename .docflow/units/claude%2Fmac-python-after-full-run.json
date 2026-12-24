@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:33:19.523Z",
+  "updatedAt": "2026-12-24T13:52:21.220Z",
   "task": {
     "id": "claude/mac-python-after-full-run",
     "branch": "claude/mac-python-after-full-run",
     "title": "claude/mac-python-after-full-run",
     "task": "Development branch: claude/mac-python-after-full-run",
     "started": "2026-12-24T13:16:08Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Name the command that repeats failed Python tests on Jack's Mac",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 886,
-      "state": "open",
+      "state": "closed",
       "title": "Start the Python tests that need Jack's Mac from GitHub",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/886",
-      "merged": false,
-      "updatedAt": "2026-12-24T13:33:03Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T13:51:52Z",
+      "closedAt": "2026-12-24T13:51:52Z",
+      "updatedAt": "2026-12-24T13:51:53Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T13:51:52Z",
+    "outcome": "Merged"
   }
 }
