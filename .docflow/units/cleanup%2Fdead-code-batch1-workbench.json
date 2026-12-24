@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:08:42.374Z",
+  "updatedAt": "2026-12-24T04:46:11.201Z",
   "task": {
     "id": "cleanup/dead-code-batch1-workbench",
     "branch": "cleanup/dead-code-batch1-workbench",
     "title": "cleanup/dead-code-batch1-workbench",
     "task": "Development branch: cleanup/dead-code-batch1-workbench",
     "started": "2026-12-24T03:38:24Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Read the rendered 3ω layout from the tab output in two tests",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 847,
-      "state": "open",
+      "state": "closed",
       "title": "Remove 51 unused Workbench declarations (dead-code batch 1)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/847",
-      "merged": false,
-      "updatedAt": "2026-12-24T04:08:06Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T04:45:54Z",
+      "closedAt": "2026-12-24T04:45:54Z",
+      "updatedAt": "2026-12-24T04:45:54Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T04:45:54Z",
+    "outcome": "Merged"
   }
 }
