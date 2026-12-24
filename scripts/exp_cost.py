@@ -78,5 +78,12 @@ mode = (REPO / ".exp-mode").read_text().split()
 say("cores", os.cpu_count(), "load", os.getloadavg(), "types", len(per_type), "tests", sum(per_type.values()), "xctest types", len(xct), sum(per_type[t] for t in xct))
 for m in mode:
     if m == "serial": serial()
+    elif m.startswith("patch:"):
+        t = time.time()
+        a = subprocess.run(["git", "apply", m[6:]], capture_output=True, text=True); say("apply", m, a.returncode, a.stderr[:300])
+        b = subprocess.run(["swift", "build", "--build-tests"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        say("rebuild", b.returncode, f"{time.time()-t:.0f}s", "" if b.returncode == 0 else "\n".join(l for l in b.stdout.splitlines() if "error:" in l)[:3000])
+        if b.returncode: sys.exit(1)
+        P = runner.test_programs(); per_type, xct = runner.listed_tests({"ControlsContractGuardTests"})
     elif m.startswith("par:"):
         _, w, c = m.split(":"); parallel(m, int(w), int(c))
