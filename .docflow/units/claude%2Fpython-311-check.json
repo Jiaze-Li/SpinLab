@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:11:56.426Z",
+  "updatedAt": "2026-12-24T13:23:21.240Z",
   "task": {
     "id": "claude/python-311-check",
     "branch": "claude/python-311-check",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/python-311-check",
     "started": "2026-12-24T13:09:34Z",
     "status": "In progress",
-    "current": "Run the Python checks with the Python version of Jack's Mac too",
+    "current": "Look for the start of the held-up command, which a long Python path cannot cut off",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T13:23:06Z",
+        "text": "Run the Python checks with the Python version of Jack's Mac too"
+      }
+    ],
     "commits": [
       {
         "sha": "c4af11aff1a372b4d95d4be4be747d900c5a6127",
         "branch": "claude/python-311-check",
         "timestamp": "2026-12-24T13:09:34Z",
         "message": "Run the Python checks with the Python version of Jack's Mac too"
+      },
+      {
+        "sha": "18105c9f8a36aab53511249ab75a9205607c4882",
+        "branch": "claude/python-311-check",
+        "timestamp": "2026-12-24T13:23:06Z",
+        "message": "Look for the start of the held-up command, which a long Python path cannot cut off"
       }
     ],
     "pr": {
