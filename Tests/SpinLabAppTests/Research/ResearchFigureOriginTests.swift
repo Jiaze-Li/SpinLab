@@ -100,20 +100,20 @@ struct ResearchFigureOriginTests {
         let requests = w.scratch.appending(path: "queue", directoryHint: .isDirectory)
         let done = DispatchSemaphore(value: 0)
         let box = ResultBox()
-        DispatchQueue.global().async {
+        // Its own thread: on the shared queue the call can start only after other tests let go of the threads there.
+        Thread {
             box.value = try? ResearchTopicSaveQueue.submitAndWait(
-                draft: w.draft(), figuresFolder: folder, libraryRoot: w.e.root, requestsDirectory: requests, timeout: 5, processingLimit: 30
+                draft: w.draft(), figuresFolder: folder, libraryRoot: w.e.root, requestsDirectory: requests, timeout: 60, processingLimit: 60
             )
             done.signal()
-        }
+        }.start()
+        // The app looks until the call has ended, which its own limits guarantee.
         var handled = false
-        for _ in 0..<100 where !handled {
+        while done.wait(timeout: .now() + 0.02) == .timedOut {
             handled = ResearchTopicSaveQueue.processNext(
                 requestsDirectory: requests, lease: w.lease, assets: LibraryAssetService(libraryStore: LibraryStore()), filling: ResearchEvidenceStandIn()
-            )
-            if !handled { Thread.sleep(forTimeInterval: 0.05) }
+            ) || handled
         }
-        #expect(done.wait(timeout: .now() + 20) == .success)
         #expect(handled && box.value?.state == "refused", "\(String(describing: box.value))")
     }
 
