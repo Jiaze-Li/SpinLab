@@ -72,6 +72,12 @@ struct AFMRunTraceDetailsTests {
             #expect(rows(store).first == "Channel: DeflectionRetrace")
             #expect(rows(store).last == "Instrument: \(Self.notRecorded)")
 
+            // A figure whose first render failed has no trace yet; the next figure gets one.
+            store.currentRunTrace = nil
+            store.updateZeroReference(.mean)
+            await wait { store.latestCandidate != nil }
+            #expect(rows(store).contains("Zero: Mean"))
+
             store.clearPlot()
             #expect(store.runTraceDetails.isEmpty)
         }

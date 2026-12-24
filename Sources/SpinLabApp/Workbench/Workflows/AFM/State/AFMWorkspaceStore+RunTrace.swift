@@ -29,9 +29,10 @@ extension AFMWorkspaceStore {
     }
 
     /// Another channel or processing setting computes a new figure, so the trace follows it.
-    /// A display-only change keeps the trace.
+    /// A display-only change keeps the trace. A figure without one (the first render of a reopened analysis
+    /// failed) gets its trace here.
     func commitRunTraceIfReprocessed() {
-        guard let recorded = currentRunTrace?.semanticParams else { return }
+        let recorded = currentRunTrace?.semanticParams ?? [:]
         if processingConfiguration.runTraceParams.contains(where: { recorded[$0.key] != $0.value }) {
             commitRunTrace()
         }
