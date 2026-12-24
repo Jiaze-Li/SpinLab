@@ -11,6 +11,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  push:  # TEMPORARY trial, removed before Ready
+    branches: [claude/python-suite-linux]
 
 concurrency:
   group: python-suite-${{ github.event_name }}-${{ github.head_ref || github.ref }}
