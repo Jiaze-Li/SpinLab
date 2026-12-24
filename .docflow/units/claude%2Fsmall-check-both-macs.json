@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:12:21.269Z",
+  "updatedAt": "2026-12-24T13:34:20.790Z",
   "task": {
     "id": "claude/small-check-both-macs",
     "branch": "claude/small-check-both-macs",
     "title": "claude/small-check-both-macs",
     "task": "Development branch: claude/small-check-both-macs",
     "started": "2026-12-24T13:08:32Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Ask a GitHub Mac and Jack's Mac at once for the checks of a pull request",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 885,
-      "state": "open",
+      "state": "closed",
       "title": "Ask both Macs at once for the checks of a pull request",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/885",
-      "merged": false,
-      "updatedAt": "2026-12-24T13:12:06Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T13:34:06Z",
+      "closedAt": "2026-12-24T13:34:06Z",
+      "updatedAt": "2026-12-24T13:34:06Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T13:34:06Z",
+    "outcome": "Merged"
   }
 }
