@@ -1,5 +1,35 @@
+// Test-only chart persistence helpers: saving for one Sample and reading the saved artifact back from
+// disk. The app saves through `SaveActiveChartToLibraryUseCase` and lists charts through the Library
+// (unused-code rule 6a: code only tests call is not product code).
 import Foundation
-import SpinLabCore
+@testable import SpinLabApp
+@testable import SpinLabCore
+
+extension PersistChartArtifactUseCase {
+    /// Convenience wrapper for single-sample callers.
+    func execute(
+        sampleKey: String,
+        payload: WorkbenchPlotPayload,
+        imageData: Data,
+        runID: String = UUID().uuidString,
+        generatedAt: Date = Date(),
+        appVersion: String = AppVersion.current
+    ) throws -> ChartArtifactPersistenceResult {
+        try execute(
+            sampleKeys: [sampleKey],
+            payload: payload,
+            imageData: imageData,
+            runID: runID,
+            generatedAt: generatedAt,
+            appVersion: appVersion
+        )
+    }
+}
+
+extension ChartArtifactPersistenceResult {
+    /// Library-relative path of the saved image.
+    var imagePath: String { manifest.outputImagePath }
+}
 
 struct LoadedChartArtifact: Sendable {
     var imageData: Data
@@ -7,7 +37,7 @@ struct LoadedChartArtifact: Sendable {
     var manifestPath: String
 }
 
-/// Loads the newest chart saved for a Sample.
+/// Loads the newest chart saved for a Sample straight from its saved index and files.
 struct LoadLatestChartArtifactUseCase {
     let pathResolver: LibraryPathResolver
 

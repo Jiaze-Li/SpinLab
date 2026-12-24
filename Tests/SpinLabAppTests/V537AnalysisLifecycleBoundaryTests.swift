@@ -81,12 +81,7 @@ struct V537AnalysisLifecycleBoundaryTests {
         selectedHits: [WorkflowMeasurementSearchHit]
     ) -> WorkbenchSelectedHitsSnapshot {
         WorkbenchSelectedHitsSnapshot(
-            workflowID: workflow,
-            queryText: queryText,
-            selectedIDs: Set(selectedHits.map(\.id)),
-            selectedHits: selectedHits,
-            sourceHitCount: selectedHits.count,
-            selectionSource: .canonicalSnapshot
+            selectedHits: selectedHits
         )
     }
 
@@ -505,12 +500,7 @@ struct V537AnalysisLifecycleBoundaryTests {
         store.currentRunTrace = sentinel
 
         let emptySnapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "3w pn31",
-            selectedIDs: [],
-            selectedHits: [],
-            sourceHitCount: 0,
-            selectionSource: .canonicalSnapshot
+            selectedHits: []
         )
 
         store.runAnalysis(selectedHitsSnapshot: emptySnapshot)

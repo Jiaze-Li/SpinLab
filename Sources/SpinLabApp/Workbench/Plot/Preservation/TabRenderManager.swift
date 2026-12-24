@@ -41,13 +41,11 @@ enum WorkbenchTabRenderKind: Codable, Hashable, Sendable {
 /// have been applied.
 ///
 /// This is the single source of truth every UI that displays a series label must read from —
-/// nothing outside `WorkbenchRenderPipeline` may call `LegendResolver` again. `sourceRef` /
-/// `sampleID` let callers outside the plot payload world (e.g. the Selected-hits panel) join
-/// a `WorkflowMeasurementSearchHit` back to its rendered legend label without re-deriving it.
+/// nothing outside `WorkbenchRenderPipeline` may call `LegendResolver` again. `hitID` lets callers
+/// outside the plot payload world (e.g. the Selected-hits panel) join a
+/// `WorkflowMeasurementSearchHit` back to its rendered legend label without re-deriving it.
 struct ResolvedSeriesPresentation: Sendable, Hashable {
     let identityKey: String
-    let sourceRef: String?
-    let sampleID: String?
     /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), read from
     /// `series.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey]`. This is the
     /// ONLY field Selected-hits UI may join against — a direct dictionary lookup, never
@@ -57,7 +55,6 @@ struct ResolvedSeriesPresentation: Sendable, Hashable {
     /// The label as it actually appears on the chart legend: auto-resolved dimension label
     /// with any user rename override already applied.
     let finalLabel: String
-    let legendDimension: String?
 }
 
 // MARK: - TabRenderOutput
@@ -271,15 +268,11 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         let series = pipelineOutput.displayPayload.series
         guard !series.isEmpty else { return [] }
         let identities = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: series)
-        let legendDimension = pipelineOutput.displayPayload.legendDimension
         return zip(series, identities).map { s, identity in
             ResolvedSeriesPresentation(
                 identityKey: identity.identityKey,
-                sourceRef: s.sourceRef,
-                sampleID: s.sampleID,
                 hitID: s.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey],
-                finalLabel: s.label,
-                legendDimension: legendDimension
+                finalLabel: s.label
             )
         }
     }

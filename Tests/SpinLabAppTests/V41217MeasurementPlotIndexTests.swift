@@ -62,14 +62,14 @@ struct PersistChartPlotIndexWriteTests {
         defer { fixture.cleanup() }
 
         let payload = makePlotPayload(sourceRef: "runA.dat")
-        let result = try fixture.makePersistUseCase().execute(
+        _ = try fixture.makePersistUseCase().execute(
             sampleKey: "S1", payload: payload, imageData: Data([0xAB])
         )
 
         let loaded = fixture.loadPlotIndex(sampleKey: "S1")
         #expect(loaded != nil)
         let keys = loaded?.entries["runA.dat"]
-        #expect(keys?.contains(result.chartIdentityKey) == true)
+        #expect(keys?.contains(WorkbenchChartIdentity.makeIdentityKey(from: payload)) == true)
     }
 
     @Test("persisting same chart twice is idempotent in plot index")
@@ -79,14 +79,13 @@ struct PersistChartPlotIndexWriteTests {
 
         let payload = makePlotPayload(sourceRef: "runA.dat")
         let persist = fixture.makePersistUseCase()
-        let r1 = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
-        let r2 = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
-        #expect(r1.chartIdentityKey == r2.chartIdentityKey)
+        _ = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
+        _ = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
 
         let loaded = fixture.loadPlotIndex(sampleKey: "S1")
         let keys = loaded?.entries["runA.dat"] ?? []
         // Must appear exactly once
-        #expect(keys.filter { $0 == r1.chartIdentityKey }.count == 1)
+        #expect(keys.filter { $0 == WorkbenchChartIdentity.makeIdentityKey(from: payload) }.count == 1)
     }
 
     @Test("multi-source chart appears under each source file in plot index")
@@ -95,13 +94,14 @@ struct PersistChartPlotIndexWriteTests {
         defer { fixture.cleanup() }
 
         let payload = makePlotPayloadMultiSource(sourceRefs: ["fileA.dat", "fileB.dat"])
-        let result = try fixture.makePersistUseCase().execute(
+        _ = try fixture.makePersistUseCase().execute(
             sampleKeys: ["S1"], payload: payload, imageData: Data([0xCD])
         )
 
         let loaded = fixture.loadPlotIndex(sampleKey: "S1")
-        #expect(loaded?.entries["fileA.dat"]?.contains(result.chartIdentityKey) == true)
-        #expect(loaded?.entries["fileB.dat"]?.contains(result.chartIdentityKey) == true)
+        let identityKey = WorkbenchChartIdentity.makeIdentityKey(from: payload)
+        #expect(loaded?.entries["fileA.dat"]?.contains(identityKey) == true)
+        #expect(loaded?.entries["fileB.dat"]?.contains(identityKey) == true)
     }
 }
 

@@ -77,7 +77,6 @@ struct V327V32PersistenceClosureTests {
             sampleKey: "S1", payload: payload, imageData: Data([0x02]),
             generatedAt: firstDate.addingTimeInterval(secondsBetweenSaves))
 
-        #expect(second.isOverwrite)
         #expect((first.imagePath == second.imagePath) == (secondsBetweenSaves == 0))
 
         let imageURL = try fixture.resolver.absoluteURL(for: second.imagePath)

@@ -145,12 +145,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let hitA = makeHit(sampleKey: "SK-3W-A", temperature: "5 K", fileURL: fileA)
         let hitB = makeHit(sampleKey: "SK-3W-B", temperature: "50 K", fileURL: fileB)
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "",
-            selectedIDs: [hitA.id, hitB.id],
-            selectedHits: [hitA, hitB],
-            sourceHitCount: 2,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hitA, hitB]
         )
 
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -273,12 +268,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let hit0 = makeHit(sampleKey: "SK-3W-0", device: "0deg", temperature: "5 K", fileURL: file0)
         let hit90 = makeHit(sampleKey: "SK-3W-90", device: "90deg", temperature: "50 K", fileURL: file90)
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "",
-            selectedIDs: [hit0.id, hit90.id],
-            selectedHits: [hit0, hit90],
-            sourceHitCount: 2,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit0, hit90]
         )
 
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
@@ -401,8 +391,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let rtReady = await waitUntil { store.cachedRTResult != nil }
         #expect(rtReady)
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega, queryText: "", selectedIDs: Set(sweeps.map(\.id)),
-            selectedHits: sweeps, sourceHitCount: sweeps.count, selectionSource: .canonicalSnapshot))
+            selectedHits: sweeps))
         let ready = await waitUntil { !store.isAnalyzing && store.transportDerivedStatus == .ready }
         #expect(ready, "scaling should be ready: \(String(describing: store.transportDerivedStatus))")
     }
@@ -651,8 +640,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.lastLibraryRootPath = library.path
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega, queryText: "", selectedIDs: Set(hits.map(\.id)),
-            selectedHits: hits, sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
+            selectedHits: hits))
         let analyzed = await waitUntil { !store.isAnalyzing && store.ingestionResult != nil }
         #expect(analyzed)
 

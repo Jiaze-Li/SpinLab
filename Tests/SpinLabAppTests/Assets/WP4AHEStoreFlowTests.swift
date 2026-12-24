@@ -12,9 +12,7 @@ struct WP4AHEStoreFlowTests {
 
     @MainActor
     private func analyze(_ store: AHEWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async {
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: "ahe", queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits
         ))
         await settle(store)
     }

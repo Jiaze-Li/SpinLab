@@ -19,7 +19,6 @@ struct IVAngleDependenceModuleTests {
         let result = IVAngleDependenceUseCase().execute(sweeps: sweeps, fitMode: .none)
 
         #expect(result.points.isEmpty)
-        #expect(result.isSufficient == false)
         #expect(result.warnings.contains(where: { $0.contains("Fit mode") }))
     }
 
@@ -37,8 +36,8 @@ struct IVAngleDependenceModuleTests {
         for (point, expectedSlope) in zip(result.points, [2.0, 3.5, 5.0]) {
             #expect(abs(point.slope - expectedSlope) < 1e-9)
         }
-        #expect(result.isSufficient)
-        #expect(result.distinctAngleCount == 3)
+        #expect(!result.warnings.contains { $0.contains("distinct angles") })
+        #expect(Set(result.points.map(\.angleDeg)).count == 3)
     }
 
     @Test("Sweeps with no resolvable angle are excluded, not crashed on")
@@ -67,7 +66,7 @@ struct IVAngleDependenceModuleTests {
         #expect(result.points.count == 3)
         #expect(result.points.filter { $0.angleDeg == 45 }.count == 2)
         #expect(Set(result.points.filter { $0.angleDeg == 45 }.map(\.slope)) == [2.0, 8.0])
-        #expect(result.distinctAngleCount == 2)
+        #expect(Set(result.points.map(\.angleDeg)).count == 2)
         #expect(result.warnings.contains(where: { $0.contains("Multiple sweeps share the same angle") }))
     }
 
@@ -79,8 +78,7 @@ struct IVAngleDependenceModuleTests {
         ]
         let result = IVAngleDependenceUseCase().execute(sweeps: sweeps, fitMode: .one)
 
-        #expect(result.distinctAngleCount == 1)
-        #expect(result.isSufficient == false)
+        #expect(Set(result.points.map(\.angleDeg)).count == 1)
         #expect(result.warnings.contains(where: { $0.contains("needs at least") }))
         // Points are still plotted — sufficiency only gates the *toggle*, not the payload.
         #expect(result.points.count == 2)

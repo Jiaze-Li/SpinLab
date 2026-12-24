@@ -380,12 +380,7 @@ struct V81IVParserChannelMappingTests {
             temperature: "293K"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "iv",
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         let store = IVWorkspaceStore(workflowID: "iv")

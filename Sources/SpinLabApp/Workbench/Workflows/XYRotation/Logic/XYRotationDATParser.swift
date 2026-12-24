@@ -51,14 +51,8 @@ struct XYRotationDATParser {
         }
     }
 
-    func parse(fileURL: URL, temperatureOverride: Double? = nil) throws -> XYRotationAngleSweep {
-        try parseWithDiagnostics(fileURL: fileURL, temperatureOverride: temperatureOverride).sweep
-    }
-
-    /// Same as `parse`, but also returns the loader's row-level `MeasurementDiagnostic`s (Phase 4a
-    /// diagnostics wiring) so the caller can surface them as workflow warnings without re-parsing
-    /// the file. `parse` above stays the primary/back-compat entry point for callers that don't
-    /// need diagnostics.
+    /// Parses one sweep and returns the loader's row-level `MeasurementDiagnostic`s with it, so the
+    /// caller can surface them as workflow warnings without re-parsing the file.
     func parseWithDiagnostics(
         fileURL: URL,
         temperatureOverride: Double? = nil

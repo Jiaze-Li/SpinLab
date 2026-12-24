@@ -37,12 +37,7 @@ struct V537AHESearchSnapshotConsumptionTests {
 
     private func makeSelectedHitsSnapshot(selectedHits: [WorkflowMeasurementSearchHit]) -> WorkbenchSelectedHitsSnapshot {
         WorkbenchSelectedHitsSnapshot(
-            workflowID: .ahe,
-            queryText: "PN31",
-            selectedIDs: Set(selectedHits.map(\.id)),
-            selectedHits: selectedHits,
-            sourceHitCount: selectedHits.count,
-            selectionSource: .canonicalSnapshot
+            selectedHits: selectedHits
         )
     }
 

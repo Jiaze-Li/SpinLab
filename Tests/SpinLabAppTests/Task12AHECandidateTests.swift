@@ -75,7 +75,7 @@ struct Task12AHECandidateTests {
     }
 
     private func metrics(_ key: String = "S1", hc: Double = 0.05, rAHE: Double = 2) -> [String: AHEExtractedMetric] {
-        [key: AHEExtractedMetric(sampleKey: key, hc: hc, rAHE: rAHE)]
+        [key: AHEExtractedMetric(hc: hc, rAHE: rAHE)]
     }
 
     @Test("one surviving curve yields a candidate whose conditions come from that curve's own selection")

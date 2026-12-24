@@ -14,7 +14,6 @@ struct CanonicalRSMPoint: Sendable, Equatable {
 struct CanonicalRSMDataset: Sendable {
     let points: [CanonicalRSMPoint]
     let title: String
-    let sourceRef: String
     /// Column name used for the intensity value (e.g. "Detector", "Intensity").
     let detectorColumnName: String
 

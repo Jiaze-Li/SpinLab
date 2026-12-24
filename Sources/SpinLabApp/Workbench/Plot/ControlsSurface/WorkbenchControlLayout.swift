@@ -36,8 +36,7 @@ enum WorkbenchInputWidth {
     /// DualAxis Left / Right rows: choice menus (Line, Marker, Fill) and numeric preset menus (W, Size).
     static let seriesChoiceMenu: CGFloat = 76
     static let seriesPresetMenu: CGFloat = 60
-    /// VC-4 minimums, measured on the interactive control itself.
-    static let sliderMinimum: CGFloat = 80
+    /// VC-4 minimum, measured on the interactive control itself.
     static let menuMinimum: CGFloat = 50
     static let stepper: CGFloat = 64
     static let hitTarget: CGFloat = 16
@@ -58,22 +57,12 @@ enum WorkbenchTextRole: String {
 /// Interactive control kinds that have a VC-4 minimum.
 enum WorkbenchControlKind: String {
     case slider, textField, menu, stepper, iconButton
-    var minimum: CGSize {
-        switch self {
-        case .slider: return CGSize(width: WorkbenchInputWidth.sliderMinimum, height: 0)
-        case .textField: return CGSize(width: WorkbenchInputWidth.compact, height: 0)
-        case .menu: return CGSize(width: WorkbenchInputWidth.menuMinimum, height: 0)
-        case .stepper: return CGSize(width: WorkbenchInputWidth.stepper, height: 0)
-        case .iconButton: return CGSize(width: WorkbenchInputWidth.hitTarget, height: WorkbenchInputWidth.hitTarget)
-        }
-    }
 }
 
 // MARK: - Planner (pure, unit-testable)
 
 struct WorkbenchFlowItem: Equatable {
     var ideal: CGFloat
-    var minimum: CGFloat
     var fills: Bool = false
     /// Most width a `fills` item may gain beyond `ideal`; nil = absorbs all leftover.
     var maxGrowth: CGFloat? = nil
@@ -93,8 +82,6 @@ struct WorkbenchFlowPlacement: Equatable {
     var line: Int
     var x: CGFloat
     var width: CGFloat
-    /// True when `width` is below the item's required minimum (content would be clipped).
-    var clipped: Bool
 }
 
 /// Greedy wrapping of whole groups by actual available width. Pure so geometry can be
@@ -116,7 +103,7 @@ enum WorkbenchFlowPlanner {
                 line += 1
                 x = 0
             }
-            placements.append(WorkbenchFlowPlacement(line: line, x: x, width: width, clipped: width + 0.001 < item.minimum))
+            placements.append(WorkbenchFlowPlacement(line: line, x: x, width: width))
             x += width + spacing
         }
         for lineIndex in 0...line {
@@ -164,96 +151,29 @@ enum WorkbenchFlowPlanner {
     }
 }
 
-// MARK: - Layout probe (tests only; inert when no probe is installed)
+// MARK: - Layout probe (inert when none is installed)
 
-/// Collects real layout facts from the shared containers so tests can verify geometry
-/// from an actual SwiftUI layout pass.
-final class WorkbenchLayoutProbe: @unchecked Sendable {
-    struct Clip: Equatable { var id: String; var required: CGFloat; var given: CGFloat }
-    private let lock = NSLock()
-    private var _frames: [String: CGRect] = [:]
-    private var _minimums: [String: CGFloat] = [:]
-    private var _controls: [String: (kind: WorkbenchControlKind, frame: CGRect?)] = [:]
-    private var _baselines: [String: CGFloat] = [:]
-    private var _roles: [String: WorkbenchTextRole] = [:]
-    private var _accessibilityNames: [String: String] = [:]
-    private var _pairs: [String: [String: CGRect]] = [:]
-
-    var frames: [String: CGRect] { lock.lock(); defer { lock.unlock() }; return _frames }
-
-    func record(frame: CGRect, for id: String) {
-        lock.lock(); _frames[id] = frame; lock.unlock()
-    }
+/// Receives real layout facts from the shared containers. The app installs no recorder; the
+/// Controls tests install one to verify geometry from an actual SwiftUI layout pass.
+protocol WorkbenchLayoutRecording: AnyObject, Sendable {
+    func record(frame: CGRect, for id: String)
     /// Required minimum width of a row's input, measured by the shared layout itself.
-    func record(minimum: CGFloat, for id: String) {
-        lock.lock(); _minimums[id] = minimum; lock.unlock()
-    }
-    func register(control token: String, kind: WorkbenchControlKind) {
-        lock.lock(); if _controls[token] == nil { _controls[token] = (kind, nil) }; lock.unlock()
-    }
-    func record(controlFrame frame: CGRect, for token: String) {
-        lock.lock(); if let kind = _controls[token]?.kind { _controls[token] = (kind, frame) }; lock.unlock()
-    }
+    func record(minimum: CGFloat, for id: String)
+    func register(control token: String, kind: WorkbenchControlKind)
+    func record(controlFrame frame: CGRect, for token: String)
     /// First-text-baseline offset from the top of a group, as placed by the shared flow.
-    func record(baselineOffset: CGFloat, for id: String) {
-        lock.lock(); _baselines[id] = baselineOffset; lock.unlock()
-    }
-    func record(pairMemberFrame frame: CGRect, token: String, pair: String) {
-        lock.lock(); _pairs[pair, default: [:]][token] = frame; lock.unlock()
-    }
-    /// Members of a logical pair (CS-23) whose final frames do not share a line.
-    var splitPairs: [String] {
-        lock.lock(); defer { lock.unlock() }
-        return _pairs.compactMap { pair, members in
-            let frames = Array(members.values)
-            for (i, a) in frames.enumerated() {
-                for b in frames[(i + 1)...] where !(a.minY < b.maxY - 1 && b.minY < a.maxY - 1) {
-                    return "pair \(pair) is split across lines"
-                }
-            }
-            return nil
-        }.sorted()
-    }
-    func record(role: WorkbenchTextRole, for id: String) {
-        lock.lock(); _roles[id] = role; lock.unlock()
-    }
-    func record(accessibilityName: String, for id: String) {
-        lock.lock(); _accessibilityNames[id] = accessibilityName; lock.unlock()
-    }
-    var accessibilityNames: [String: String] { lock.lock(); defer { lock.unlock() }; return _accessibilityNames }
-    var baselineOffsets: [String: CGFloat] { lock.lock(); defer { lock.unlock() }; return _baselines }
-    var roles: [String: WorkbenchTextRole] { lock.lock(); defer { lock.unlock() }; return _roles }
-    func controlFrames(_ kind: WorkbenchControlKind) -> [CGRect] {
-        lock.lock(); defer { lock.unlock() }
-        return _controls.values.filter { $0.kind == kind }.compactMap(\.frame)
-    }
-    /// Interactive controls whose final size is below their VC-4 minimum (measured on the control).
-    var undersizedControls: [String] {
-        lock.lock(); defer { lock.unlock() }
-        return _controls.compactMap { token, entry in
-            guard let frame = entry.frame else { return nil }
-            let min = entry.kind.minimum
-            guard frame.width + 0.5 < min.width || frame.height + 0.5 < min.height else { return nil }
-            return "\(entry.kind.rawValue) \(token) is \(Int(frame.width))x\(Int(frame.height)), minimum \(Int(min.width))x\(Int(min.height))"
-        }.sorted()
-    }
-    /// Inputs whose final rendered width is below the width they require (= clipped).
-    /// Evaluated against final frames, so speculative layout passes cannot pollute it.
-    var clips: [Clip] {
-        lock.lock(); defer { lock.unlock() }
-        return _minimums.compactMap { id, required in
-            guard let given = _frames[id + "#content"]?.width, given + 0.5 < required else { return nil }
-            return Clip(id: id, required: required, given: given)
-        }.sorted { $0.id < $1.id }
-    }
+    func record(baselineOffset: CGFloat, for id: String)
+    func record(pairMemberFrame frame: CGRect, token: String, pair: String)
+    func record(role: WorkbenchTextRole, for id: String)
+    func record(accessibilityName: String, for id: String)
 }
 
 private struct WorkbenchLayoutProbeKey: EnvironmentKey {
-    static let defaultValue: WorkbenchLayoutProbe? = nil
+    static let defaultValue: (any WorkbenchLayoutRecording)? = nil
 }
 
 extension EnvironmentValues {
-    var workbenchLayoutProbe: WorkbenchLayoutProbe? {
+    var workbenchLayoutProbe: (any WorkbenchLayoutRecording)? {
         get { self[WorkbenchLayoutProbeKey.self] }
         set { self[WorkbenchLayoutProbeKey.self] = newValue }
     }
@@ -261,7 +181,7 @@ extension EnvironmentValues {
 
 private struct WorkbenchProbeReporter: View {
     let id: String
-    let probe: WorkbenchLayoutProbe
+    let probe: any WorkbenchLayoutRecording
     var body: some View {
         GeometryReader { proxy in
             Color.clear
@@ -447,7 +367,7 @@ struct WorkbenchFlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
     var distribution: WorkbenchFlowDistribution = .leading
-    var probe: WorkbenchLayoutProbe? = nil
+    var probe: (any WorkbenchLayoutRecording)? = nil
 
     private struct Arrangement {
         var placements: [WorkbenchFlowPlacement]
@@ -463,7 +383,7 @@ struct WorkbenchFlowLayout: Layout {
     private func items(_ subviews: Subviews) -> [WorkbenchFlowItem] {
         subviews.map { subview in
             let ideal = subview.sizeThatFits(.unspecified).width
-            return WorkbenchFlowItem(ideal: ideal, minimum: ideal, fills: subview[WorkbenchFillKey.self],
+            return WorkbenchFlowItem(ideal: ideal, fills: subview[WorkbenchFillKey.self],
                                     maxGrowth: subview[WorkbenchMaxGrowthKey.self])
         }
     }
@@ -564,7 +484,7 @@ struct WorkbenchControlGroup<Content: View>: View {
 private struct WorkbenchLabeledLayout: Layout {
     var id: String
     var atomic: Bool
-    var probe: WorkbenchLayoutProbe?
+    var probe: (any WorkbenchLayoutRecording)?
 
     private struct Plan { var beside: Bool; var labelSize: CGSize; var contentSize: CGSize; var size: CGSize }
 

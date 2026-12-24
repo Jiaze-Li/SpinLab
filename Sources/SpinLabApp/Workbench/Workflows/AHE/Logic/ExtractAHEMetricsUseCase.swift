@@ -20,7 +20,7 @@ struct ExtractAHEMetricsUseCase {
                 insufficient.append(key)
                 continue
             }
-            result[key] = AHEExtractedMetric(sampleKey: key, hc: hc, rAHE: rAHE)
+            result[key] = AHEExtractedMetric(hc: hc, rAHE: rAHE)
         }
         return (result, failedLabels, insufficient)
     }

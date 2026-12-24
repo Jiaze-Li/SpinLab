@@ -36,9 +36,7 @@ struct AFMFinalAcceptanceTests {
             batchID: "B", sampleKey: "B|b|S|001", sampleSubstrate: "S",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        return WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [h.id], selectedHits: [h],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        return WorkbenchSelectedHitsSnapshot( selectedHits: [h]
         )
     }
 

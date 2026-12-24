@@ -62,14 +62,6 @@ struct ThreeOmegaLVMParser {
     /// configuration, not a second detection implementation).
     var marker: String = "Tableau:"
 
-    func parse(fileURL: URL, temperatureOverride: Double? = nil, kindOverride: ThreeOmegaFileKind? = nil) throws -> ThreeOmegaLVMFile {
-        try parseWithDiagnostics(
-            fileURL: fileURL,
-            temperatureOverride: temperatureOverride,
-            kindOverride: kindOverride
-        ).file
-    }
-
     func parseWithDiagnostics(
         fileURL: URL,
         temperatureOverride: Double? = nil,

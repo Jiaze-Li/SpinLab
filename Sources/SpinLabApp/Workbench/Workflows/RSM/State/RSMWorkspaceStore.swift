@@ -371,7 +371,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                     let input = try page.content.get()
                     // A view that the scan's fixed axis does not allow is replaced by the recommended one.
                     let candidate = try RSMPlotComputation.run(
-                        measurement: input.measurement, title: title, sourceRef: inputIdentity,
+                        measurement: input.measurement, title: title,
                         requestedView: view, adaptView: true, display: display
                     )
                     return (candidate, input.warnings, input.capture)
@@ -568,7 +568,7 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
                         inputRef: inputRef, filePath: sourceIdentity, libraryRootPath: rootPath
                     )
                     let candidate = try RSMPlotComputation.run(
-                        measurement: input.measurement, title: title, sourceRef: sourceIdentity,
+                        measurement: input.measurement, title: title,
                         requestedView: packState.activeView, adaptView: false, display: display
                     )
                     return .success((candidate, input.warnings, input.capture))

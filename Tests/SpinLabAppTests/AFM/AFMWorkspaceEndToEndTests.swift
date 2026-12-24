@@ -42,9 +42,7 @@ struct AFMWorkspaceEndToEndTests {
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -92,9 +90,7 @@ struct AFMWorkspaceEndToEndTests {
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
         await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
@@ -151,9 +147,7 @@ struct AFMWorkspaceEndToEndTests {
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
         store.runAnalysis(selectedHitsSnapshot: snapshot)
         await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }

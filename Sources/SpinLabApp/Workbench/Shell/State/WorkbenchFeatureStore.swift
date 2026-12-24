@@ -456,10 +456,6 @@ final class WorkbenchFeatureStore {
         mainSearchRuntime.isSearchRunning(for: wf)
     }
 
-    func searchSnapshot(for wf: String) -> WorkbenchSearchSnapshot {
-        mainSearchRuntime.searchSnapshot(for: wf)
-    }
-
     // MARK: - Selection facade
 
     func selectedSearchResultIDs(for wf: String) -> Set<String> {

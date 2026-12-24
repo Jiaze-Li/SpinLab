@@ -300,12 +300,7 @@ struct V824RSMSaveToLibraryTests {
 
         let hit = makeHit(filePath: rsmFile.path)
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .rsm,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)

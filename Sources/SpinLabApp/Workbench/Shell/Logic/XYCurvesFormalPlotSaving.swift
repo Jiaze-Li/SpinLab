@@ -69,10 +69,6 @@ extension XYCurvesFormalPlotHost {
         )
     }
 
-    func setOpenedFormalPlot(_ target: FormalPlotReplaceTarget?) {
-        openedFormalPlotTarget = target
-    }
-
     func formalPlotUnavailableReason(currentRootURL: URL?, isV2Library: Bool) -> String? {
         guard isV2Library, currentRootURL != nil else {
             return "Saving a plot needs a standard (V2) Library. Migrate this Library first."

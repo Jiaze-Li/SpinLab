@@ -592,10 +592,6 @@ struct ThreeOmegaPlotRenderer {
         device == "angle_sweep" ? "angleSweep" : "single"
     }
 
-    func resolvedTitle(for tabName: String, device: String, method: String = "", deviceMode: String = "single") -> String {
-        _defaultTitle(tabName, device: device, method: method, deviceMode: deviceMode)
-    }
-
     private func _tempLabel(_ t: Double) -> String {
         "\(Int(t.rounded())) K"
     }

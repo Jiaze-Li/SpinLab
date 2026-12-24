@@ -5,7 +5,6 @@ import SpinLabDomain
 struct AHEResolvedInput: Equatable, Sendable {
     let datasetID: String
     let revision: Int
-    let sourceID: String
     let sampleUID: String
     /// Channels confirmed for the owning Sample; `nil` = unconfirmed. A bridge outside this list is never read.
     let effectiveChannelIDs: [String]?
@@ -80,7 +79,6 @@ struct IngestAHESelectionsUseCase {
                     resolvedInputs[path] = AHEResolvedInput(
                         datasetID: resolved.identity.datasetID,
                         revision: resolved.identity.revision,
-                        sourceID: resolved.identity.sourceID,
                         sampleUID: resolved.identity.sampleUID,
                         effectiveChannelIDs: resolved.effectiveChannels?.map(\.id),
                         conditions: resolved.conditions

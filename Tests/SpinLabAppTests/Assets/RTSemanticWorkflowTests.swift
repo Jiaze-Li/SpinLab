@@ -80,9 +80,7 @@ struct RTSemanticWorkflowTests {
     }
 
     private func run(_ store: RTWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: "rt", queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits
         ))
         for _ in 0..<500 where store.isAnalyzing || store.isDisplayRendering { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!store.isAnalyzing)

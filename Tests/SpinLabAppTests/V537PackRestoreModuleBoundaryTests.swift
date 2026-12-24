@@ -655,7 +655,6 @@ struct V537PackRestoreModuleBoundaryTests {
         let snapshot = wfs.selectedHitsSnapshot(for: .threeOmega)
         #expect(snapshot.selectedHits.count == 2,
                 "selectedHitsSnapshot must include both restored hits immediately after restore")
-        #expect(!snapshot.isEmpty, "snapshot must not be empty after restoring 2 selected hits")
     }
 
     @MainActor

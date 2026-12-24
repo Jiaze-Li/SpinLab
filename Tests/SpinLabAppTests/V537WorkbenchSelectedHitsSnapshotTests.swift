@@ -45,10 +45,7 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.selectedIDs == [hit2.id])
-        #expect(snapshot.sourceHitCount == 2)
         #expect(snapshot.selectedHits.map(\.id) == [hit2.id])
-        #expect(snapshot.isEmpty == false)
     }
 
     @MainActor
@@ -62,7 +59,6 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
 
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
-        #expect(snapshot.sourceHitCount == 1)
         #expect(snapshot.selectedHits.map(\.id) == [canonical.id])
     }
 
@@ -82,8 +78,8 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
     }
 
     @MainActor
-    @Test("empty selectedIDs gives isEmpty true")
-    func emptySelectedIDsGivesIsEmptyTrue() {
+    @Test("no selected IDs give an empty snapshot")
+    func noSelectedIDsGiveEmptySnapshot() {
         let wfs = makeWFS()
         let hit = makeHit(id: "only")
         wfs.restoreSearchState(results: [hit], queryText: "ahe q", for: .ahe)
@@ -92,7 +88,6 @@ struct V537WorkbenchSelectedHitsSnapshotTests {
         let snapshot = wfs.selectedHitsSnapshot(for: .ahe)
 
         #expect(snapshot.selectedHits.isEmpty)
-        #expect(snapshot.isEmpty)
     }
 
     @MainActor
@@ -266,7 +261,6 @@ struct V711CPackRestoreProofTests {
 
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
-        #expect(snapshot.isEmpty == false)
     }
 
     @MainActor
@@ -301,7 +295,6 @@ struct V711CPackRestoreProofTests {
 
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
-        #expect(snapshot.isEmpty == false)
     }
 
     @MainActor
@@ -336,7 +329,6 @@ struct V711CPackRestoreProofTests {
 
         #expect(snapshot.selectedHits.count == 2)
         #expect(Set(snapshot.selectedHits.map(\.id)) == selectedIDs)
-        #expect(snapshot.isEmpty == false)
     }
 
     @MainActor
@@ -375,7 +367,7 @@ struct V711CPackRestoreProofTests {
         #expect(aheSnapshot.selectedHits.map(\.id) == [aheHit.id])
         #expect(xySnapshot.selectedHits.map(\.id) == [xyHit.id])
         // 3ω was never restored — empty is fine, source must still be canonicalSnapshot
-        #expect(wSnapshot.isEmpty)
+        #expect(wSnapshot.selectedHits.isEmpty)
     }
 
     // MARK: Inverted-order control (proves no fallback exists after legacyMirror removal)
@@ -400,7 +392,7 @@ struct V711CPackRestoreProofTests {
         // Without restoreSearchState, canonical results are empty → selectedHits resolves
         // through hitCache (seeded by seedSelection) rather than source list.
         // The hit was seeded into selectionRuntime, so it appears via hitCache path.
-        #expect(snapshot.sourceHitCount == 0, "canonical results stay empty; cachedSearchResults is not read")
+        #expect(wfs.searchResultsList(for: .ahe).isEmpty, "canonical results stay empty; cachedSearchResults is not read")
         #expect(snapshot.selectedHits.map(\.id) == [hit.id],
                 "hit still found via hitCache even without canonical results")
     }

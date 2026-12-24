@@ -661,12 +661,7 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
             let ids = selectionReading?.selectedIDs(for: workflowID) ?? []
             let hits = cachedSearchResults.filter { ids.contains($0.id) }
             runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-                workflowID: workflowID,
-                queryText: config.searchQueryText,
-                selectedIDs: ids,
-                selectedHits: hits,
-                sourceHitCount: cachedSearchResults.count,
-                selectionSource: .canonicalSnapshot
+                selectedHits: hits
             ))
         }
     }

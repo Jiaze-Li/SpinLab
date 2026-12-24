@@ -60,10 +60,6 @@ struct XYRotationLVMParser {
     /// not a second detection implementation).
     var marker: String = "Tableau:"
 
-    func parse(fileURL: URL, temperatureOverride: Double? = nil) throws -> XYRotationAngleSweep {
-        try parseWithDiagnostics(fileURL: fileURL, temperatureOverride: temperatureOverride).sweep
-    }
-
     func parseWithDiagnostics(
         fileURL: URL,
         temperatureOverride: Double? = nil
