@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:55:55.068Z",
+  "updatedAt": "2026-12-24T15:23:46.092Z",
   "task": {
     "id": "cloud-test-mac/flaky-tests",
     "branch": "cloud-test-mac/flaky-tests",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/flaky-tests",
     "started": "2026-12-24T14:25:46Z",
     "status": "In progress",
-    "current": "Scratch: screen scale (never merge)",
+    "current": "Scratch: what the first layout shows before the fields have their text (never merge)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T14:55:31Z",
         "text": "Scratch: scroll bar style (never merge)"
+      },
+      {
+        "at": "2026-12-24T15:23:27Z",
+        "text": "Scratch: screen scale (never merge)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "cloud-test-mac/flaky-tests",
         "timestamp": "2026-12-24T14:55:31Z",
         "message": "Scratch: screen scale (never merge)"
+      },
+      {
+        "sha": "44daadbb4898aeff87c3a11fe8f98b0f89d6c09a",
+        "branch": "cloud-test-mac/flaky-tests",
+        "timestamp": "2026-12-24T15:23:27Z",
+        "message": "Scratch: what the first layout shows before the fields have their text (never merge)"
       }
     ],
     "pr": null,
