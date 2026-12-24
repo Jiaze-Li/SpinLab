@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:56:20.842Z",
+  "updatedAt": "2026-12-24T04:56:23.346Z",
   "task": {
     "id": "claude/web-page-check-timeout-ab9338",
     "branch": "claude/web-page-check-timeout-ab9338",
@@ -19,7 +19,14 @@
         "message": "Say in plain words when a busy Mac kept the web page check from finishing"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 852,
+      "state": "open",
+      "title": "Say in plain words when a busy Mac kept the web page check from finishing",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/852",
+      "merged": false,
+      "updatedAt": "2026-12-24T04:56:06Z"
+    },
     "completed": null,
     "outcome": null
   }
