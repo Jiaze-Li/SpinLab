@@ -30,7 +30,7 @@ if "/cloud-test.yml/runs" in sys.argv[2]:
         "status": "completed" if free else "queued", "conclusion": "success" if free else None}}]}}))
     sys.exit()
 if sys.argv[2].endswith("/runs/1/jobs"):
-    print(json.dumps({{"jobs": [{{"id": 1, "labels": ["macos-latest"], "runner_id": 5 if free else 0,
+    print(json.dumps({{"jobs": [{{"id": 1, "name": "Cloud Test", "labels": ["macos-latest"], "runner_id": 5 if free else 0,
                                  "status": "completed" if free else "queued",
                                  "conclusion": "success" if free else None,
                                  "created_at": "2099-01-01T00:00:00+00:00"}}]}}))
