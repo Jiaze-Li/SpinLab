@@ -7,6 +7,8 @@ name: Python Suite
 # It runs for each push to a Ready pull request that needs the suite (scripts/delivery_checks), and by
 # hand on a branch. `python3 scripts/run_python_tests.py --final` on the Mac reads the result of the
 # job `python-suite`, so keep that name (LINUX_CHECK in scripts/delivery_evidence.py).
+# A pull request's run checks out the merge with main, but GitHub records its jobs under the pull request's
+# head commit (`commits/<head>/check-runs`), which is the commit `--final` asks for.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
