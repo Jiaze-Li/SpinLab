@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:14:51.419Z",
+  "updatedAt": "2026-12-24T04:41:00.651Z",
   "task": {
     "id": "claude/evidence-values-692-d6d25c",
     "branch": "claude/evidence-values-692-d6d25c",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/evidence-values-692-d6d25c",
     "started": "2026-12-24T12:11:28+08:00",
     "status": "In progress",
-    "current": "Say in the Web Library and 3ω docs where evidence numbers come from (#692)",
+    "current": "Check on the topic page that every evidence number names its source (#692)",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-24T12:14:31+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c"
+      },
+      {
+        "at": "2026-12-24T12:40:44+08:00",
+        "text": "Say in the Web Library and 3ω docs where evidence numbers come from (#692)"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "claude/evidence-values-692-d6d25c",
         "timestamp": "2026-12-24T12:14:31+08:00",
         "message": "Say in the Web Library and 3ω docs where evidence numbers come from (#692)"
+      },
+      {
+        "sha": "e9156bdf300bff526183b510e609e19ece2d8aa4",
+        "branch": "claude/evidence-values-692-d6d25c",
+        "timestamp": "2026-12-24T12:40:44+08:00",
+        "message": "Check on the topic page that every evidence number names its source (#692)"
       }
     ],
     "pr": {
