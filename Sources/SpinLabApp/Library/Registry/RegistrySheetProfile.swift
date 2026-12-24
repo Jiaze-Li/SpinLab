@@ -130,30 +130,11 @@ struct RegistrySheetProfile {
     /// routing-candidacy evidence, not merely diagnostic.
     var seriesObserved: Set<String> = []
 
-    /// Rows indexed by series, then by numeric suffix — the identifier-
-    /// aware replacement for a single `rowsByNumber[number]` table, which
-    /// is unsafe once two different series can both land on the same
-    /// number (e.g. `PN1` and `SRO1`). The value is an array, never a bare
-    /// row, so two rows landing on the same `(series, number)` slot are
-    /// preserved rather than one silently overwriting the other —
-    /// duplicate detection reads the array's count. A row with identifiers
-    /// `[PN110, SRO1]` is reachable both via `rowsBySeries["PN"][110]` and
-    /// `rowsBySeries["SRO"][1]` — the same row object, never two rows.
-    var rowsBySeries: [String: [Int: [RegistryGrowthImportPlanner.RegistryRowSnapshot]]] = [:]
-
     /// Rows whose identifier cell contained at least one token that does
     /// not parse under `RegistryBatchIdentity` (e.g. `"PN110/???"`) —
     /// kept as an explicit diagnostic so malformed Registry state is never
     /// silently swallowed for the sake of a routing/fill decision.
     var malformedRows: [MalformedIdentifierRow] = []
-
-    /// Highest numeric suffix observed for `series` on this sheet
-    /// (reserved rows count same as populated ones). Nil if `series` was
-    /// never observed on this sheet. A structural fact only — carries no
-    /// mutation or numbering-allocation semantics (never a sync watermark).
-    func maxNumber(forSeries series: String) -> Int? {
-        rowsBySeries[series]?.keys.max()
-    }
 
     /// Builds a profile from one already-scanned sheet snapshot.
     /// `confirmedFallbackSeries` is only consulted when the sheet has zero
@@ -165,14 +146,12 @@ struct RegistrySheetProfile {
         from snapshot: RegistryGrowthImportPlanner.RegistrySheetSnapshot,
         confirmedFallbackSeries: String?
     ) -> RegistrySheetProfile {
-        var rowsBySeries: [String: [Int: [RegistryGrowthImportPlanner.RegistryRowSnapshot]]] = [:]
         var observedSeries: Set<String> = []
         var malformedRows: [MalformedIdentifierRow] = []
 
         for row in snapshot.rows {
             for identifier in row.identifiers {
                 observedSeries.insert(identifier.series)
-                rowsBySeries[identifier.series, default: [:]][identifier.number, default: []].append(row)
             }
             if !row.malformedTokens.isEmpty {
                 malformedRows.append(MalformedIdentifierRow(rowNumber: row.rowNumber, malformedTokens: row.malformedTokens))
@@ -183,7 +162,7 @@ struct RegistrySheetProfile {
             observedSeries.insert(confirmedFallbackSeries)
         }
 
-        return RegistrySheetProfile(seriesObserved: observedSeries, rowsBySeries: rowsBySeries, malformedRows: malformedRows)
+        return RegistrySheetProfile(seriesObserved: observedSeries, malformedRows: malformedRows)
     }
 
     /// Builds one profile per already-scanned sheet. Pure and read-only —

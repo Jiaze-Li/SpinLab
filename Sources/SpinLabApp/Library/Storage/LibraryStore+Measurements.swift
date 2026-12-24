@@ -2,13 +2,10 @@ import Foundation
 import SpinLabCore
 
 extension LibraryStore {
-    func sidecarSnapshot(for sample: LibrarySample, rootURL: URL) -> SidecarSnapshot {
+    /// Changes whenever a sidecar of the sample is added, removed or rewritten; empty when it has none.
+    func sidecarFingerprint(for sample: LibrarySample, rootURL: URL) -> String {
         let sampleDirectory = sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
-        let signatures = sidecarSignatures(in: sampleDirectory)
-        guard !signatures.isEmpty else {
-            return .empty
-        }
-        return SidecarSnapshot(fileCount: signatures.count, fingerprint: signatures.joined(separator: "\n"))
+        return sidecarSignatures(in: sampleDirectory).joined(separator: "\n")
     }
 
     func loadAppliedMeasurements(for sample: LibrarySample, rootURL: URL) -> [AppliedMeasurement] {

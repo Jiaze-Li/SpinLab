@@ -84,16 +84,11 @@ final class InboxRepository {
 final class LibraryRepository {
     private let persistence: DomainRecordPersistence
     private(set) var archivedRecords: [SpinLabDomain.ArchivedRecord]
-    private(set) var projects: [SpinLabDomain.Project]
+    let projects: [SpinLabDomain.Project]
     let archivedRecordsStream: AsyncStream<[SpinLabDomain.ArchivedRecord]>
     let projectsStream: AsyncStream<[SpinLabDomain.Project]>
     private let archivedRecordsContinuation: AsyncStream<[SpinLabDomain.ArchivedRecord]>.Continuation
     private let projectsContinuation: AsyncStream<[SpinLabDomain.Project]>.Continuation
-    private var transactionDepth = 0
-    private var pendingPersistArchivedRecords = false
-    private var pendingPersistProjects = false
-    private var pendingEmitArchivedRecords = false
-    private var pendingEmitProjects = false
 
     init(persistence: DomainRecordPersistence) {
         let archivedStream = AsyncStream<[SpinLabDomain.ArchivedRecord]>.makeStream()
@@ -121,68 +116,9 @@ final class LibraryRepository {
     ) -> [SpinLabDomain.ArchivedRecord] {
         archivedRecords = records
         if persist {
-            if transactionDepth > 0 {
-                pendingPersistArchivedRecords = true
-            } else {
-                persistence.saveArchivedRecords(records)
-            }
+            persistence.saveArchivedRecords(records)
         }
-        scheduleArchivedRecordsEmission()
+        archivedRecordsContinuation.yield(records)
         return archivedRecords
-    }
-
-    @discardableResult
-    func performTransaction(
-        persist: Bool = true,
-        _ operation: (_ archivedRecords: inout [SpinLabDomain.ArchivedRecord], _ projects: inout [SpinLabDomain.Project]) -> Void
-    ) -> (archivedRecords: [SpinLabDomain.ArchivedRecord], projects: [SpinLabDomain.Project]) {
-        transactionDepth += 1
-        defer {
-            transactionDepth -= 1
-            flushTransactionIfNeeded()
-        }
-
-        var nextArchivedRecords = archivedRecords
-        var nextProjects = projects
-        operation(&nextArchivedRecords, &nextProjects)
-        archivedRecords = nextArchivedRecords
-        projects = nextProjects
-        if persist {
-            pendingPersistArchivedRecords = true
-            pendingPersistProjects = true
-        }
-        pendingEmitArchivedRecords = true
-        pendingEmitProjects = true
-        return (archivedRecords, projects)
-    }
-
-    private func scheduleArchivedRecordsEmission() {
-        if transactionDepth > 0 {
-            pendingEmitArchivedRecords = true
-            return
-        }
-        archivedRecordsContinuation.yield(archivedRecords)
-    }
-
-    private func flushTransactionIfNeeded() {
-        guard transactionDepth == 0 else {
-            return
-        }
-        if pendingPersistArchivedRecords {
-            persistence.saveArchivedRecords(archivedRecords)
-            pendingPersistArchivedRecords = false
-        }
-        if pendingPersistProjects {
-            persistence.saveProjects(projects)
-            pendingPersistProjects = false
-        }
-        if pendingEmitArchivedRecords {
-            archivedRecordsContinuation.yield(archivedRecords)
-            pendingEmitArchivedRecords = false
-        }
-        if pendingEmitProjects {
-            projectsContinuation.yield(projects)
-            pendingEmitProjects = false
-        }
     }
 }

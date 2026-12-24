@@ -180,7 +180,7 @@ struct P2aPersistenceTests {
         #expect(try P.resolve(e, dataset).identity.revision == 1)
         // The measurement time never changes how values are read.
         _ = try e.service.amendSourceContext(sourceID: source, operationID: "time", changes: SourceContextAmendment(measuredAt: "2026-11-01T10:00:00Z"), rootURL: e.root)
-        #expect(try P.resolve(e, dataset).measuredAt == "2026-11-01T10:00:00Z")
+        #expect(try e.service.sourceContext(sourceID: source, rootURL: e.root)?.measuredAt == "2026-11-01T10:00:00Z")
     }
 
     @Test("An interrupted operation is refused when the context changed, or after a newer attempt was answered")

@@ -122,13 +122,12 @@ struct NewSampleFieldsTests {
         #expect(back == f)
     }
 
-    @Test("One substrate: makeDrafts equals makeDraft and keeps the base id")
+    @Test("One substrate: one draft that keeps the base id")
     func singleSubstrateUnchanged() throws {
         let f = fields()
         let drafts = try f.makeDrafts(sampleUID: "smp_abc", choices: choices()).get()
         #expect(drafts.count == 1)
         #expect(drafts[0].sampleUID == "smp_abc")
-        #expect(drafts[0] == (try f.makeDraft(sampleUID: "smp_abc", choices: choices()).get()))
     }
 
     @Test("Several substrates make one draft each: same batch and growth record, stable ids")

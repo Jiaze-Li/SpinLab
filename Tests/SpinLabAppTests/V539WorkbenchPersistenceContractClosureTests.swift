@@ -326,7 +326,6 @@ private final class MockClosureTestPersistence: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
 
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot {
         interactionSnapshot

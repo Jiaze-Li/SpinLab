@@ -73,9 +73,11 @@ struct ThreeOmegaAutoPlotTests {
         )
     }
 
-    func plots(_ f: Fixture) throws -> [(row: PlotAssetRow, stored: XYCurvesPlotCodec.StoredPlot)] {
+    /// Every saved plot, with the picture file next to its decoded curves.
+    func plots(_ f: Fixture) throws -> [(row: PlotAssetRow, stored: XYCurvesPlotCodec.StoredPlot, picture: Data?)] {
         try f.service.listPlots(rootURL: f.root).map { row in
-            (row, try XYCurvesPlotCodec.decode(files: try f.service.loadPlot(plotID: row.record.id, rootURL: f.root).files))
+            let files = try f.service.loadPlot(plotID: row.record.id, rootURL: f.root).files
+            return (row, try XYCurvesPlotCodec.decode(files: files), files[XYCurvesPlotCodec.pngName])
         }
     }
 
@@ -262,14 +264,14 @@ struct ThreeOmegaAutoPlotTests {
         #expect(!store.isAnalyzing)
     }
 
-    func saveFromWorkbench(_ f: Fixture, _ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab) async throws -> XYCurvesPlotCodec.StoredPlot {
+    func saveFromWorkbench(_ f: Fixture, _ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab) async throws -> (stored: XYCurvesPlotCodec.StoredPlot, picture: Data?) {
         store.tabs.activeTab = tab
         for _ in 0..<400 where store.tabs.activeImageData == nil { try await Task.sleep(for: .milliseconds(10)) }
         let before = Set(try f.service.listPlots(rootURL: f.root).map(\.record.id))
         store.saveFormalPlot(mode: .new, currentRootURL: f.root, service: f.service)
         for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
-        let row = try #require(try f.service.listPlots(rootURL: f.root).first { !before.contains($0.record.id) }, "\(store.saveMessage ?? "")")
-        return try XYCurvesPlotCodec.decode(files: try f.service.loadPlot(plotID: row.record.id, rootURL: f.root).files)
+        let saved = try #require(try plots(f).first { !before.contains($0.row.record.id) }, "\(store.saveMessage ?? "")")
+        return (saved.stored, saved.picture)
     }
 
     func expectSamePlot(_ auto: XYCurvesPlotCodec.StoredPlot, _ workbench: XYCurvesPlotCodec.StoredPlot) {
@@ -284,7 +286,6 @@ struct ThreeOmegaAutoPlotTests {
         #expect(a.science.declaredInputs == declared)
         #expect(a.display == w.display)
         #expect(a.showPlotGrid == w.showPlotGrid && a.legendAnchor == w.legendAnchor && a.chartStyleOverrides == w.chartStyleOverrides)
-        #expect(auto.png == workbench.png)
     }
 
     @Test("A comparison curve over Datasets of several Samples names no Sample; one Sample is kept")
@@ -322,8 +323,10 @@ struct ThreeOmegaAutoPlotTests {
         #expect(auto.count == 3, "\(runner.reports.map(\.displayText))")
         let autoDevice = try #require(auto.first { $0.stored.manifest.science.methodID.contains("field_sweep") && $0.row.inputs.count == 2 })
         let autoComparison = try #require(auto.first { $0.stored.manifest.science.methodID.contains("vs_device") })
-        expectSamePlot(autoDevice.stored, deviceFromWorkbench)
-        expectSamePlot(autoComparison.stored, comparisonFromWorkbench)
+        expectSamePlot(autoDevice.stored, deviceFromWorkbench.stored)
+        expectSamePlot(autoComparison.stored, comparisonFromWorkbench.stored)
+        #expect(autoDevice.picture != nil && autoDevice.picture == deviceFromWorkbench.picture)
+        #expect(autoComparison.picture != nil && autoComparison.picture == comparisonFromWorkbench.picture)
     }
 
     // MARK: Evidence (opt-in)
@@ -346,7 +349,7 @@ struct ThreeOmegaAutoPlotTests {
         runner.enqueue(triggers: [trigger(f, version: preset.presetVersionID)], libraryStore: f.e.s.store)
         await runner.waitUntilIdle()
         for (index, plot) in try plots(f).enumerated() {
-            try plot.stored.png.write(to: out.appending(path: "auto_plot_\(index)_\(plot.stored.manifest.science.methodID).png"))
+            try #require(plot.picture).write(to: out.appending(path: "auto_plot_\(index)_\(plot.stored.manifest.science.methodID).png"))
         }
 
         let appState = SpinLabAppState()

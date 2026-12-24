@@ -12,7 +12,6 @@ struct ChartAssetAuditReport: Sendable {
     }
 
     struct MissingActiveFile: Sendable, Hashable {
-        var chartIdentityKey: String
         var relativePath: String
         var sampleKey: String
     }
@@ -66,8 +65,6 @@ enum ChartAssetAuditService {
         // orphan classification below — never silently treated as "no active refs".
         var activeImagePaths = Set<String>()
         var activeManifestPaths = Set<String>()
-        var identityByImagePath: [String: String] = [:]
-        var identityByManifestPath: [String: String] = [:]
         var sampleKeyByImagePath: [String: String] = [:]
         var sampleKeyByManifestPath: [String: String] = [:]
         var unreadableSampleKeys: [String] = []
@@ -84,8 +81,6 @@ enum ChartAssetAuditService {
                 for ref in index.references {
                     activeImagePaths.insert(ref.chartImagePath)
                     activeManifestPaths.insert(ref.manifestPath)
-                    identityByImagePath[ref.chartImagePath] = ref.chartIdentityKey
-                    identityByManifestPath[ref.manifestPath] = ref.chartIdentityKey
                     if sampleKeyByImagePath[ref.chartImagePath] == nil {
                         sampleKeyByImagePath[ref.chartImagePath] = sk
                     }
@@ -134,14 +129,12 @@ enum ChartAssetAuditService {
         let missingActiveImages: [ChartAssetAuditReport.MissingActiveFile] = activeImagePaths.sorted().compactMap { rp in
             guard let absURL = try? resolver.absoluteURL(for: rp), !fm.fileExists(atPath: absURL.path) else { return nil }
             return ChartAssetAuditReport.MissingActiveFile(
-                chartIdentityKey: identityByImagePath[rp] ?? "",
                 relativePath: rp,
                 sampleKey: sampleKeyByImagePath[rp] ?? "")
         }
         let missingActiveManifests: [ChartAssetAuditReport.MissingActiveFile] = activeManifestPaths.sorted().compactMap { rp in
             guard let absURL = try? resolver.absoluteURL(for: rp), !fm.fileExists(atPath: absURL.path) else { return nil }
             return ChartAssetAuditReport.MissingActiveFile(
-                chartIdentityKey: identityByManifestPath[rp] ?? "",
                 relativePath: rp,
                 sampleKey: sampleKeyByManifestPath[rp] ?? "")
         }

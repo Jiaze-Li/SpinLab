@@ -59,7 +59,6 @@ struct AssetRecord: Equatable, Sendable, Identifiable {
     let byteSize: Int64?
     let originalFilename: String?
     let liveState: String?
-    let errorMessage: String?
     let files: [AssetFileEntry]
 
     init(row: SQLRow) throws {
@@ -73,7 +72,6 @@ struct AssetRecord: Equatable, Sendable, Identifiable {
         byteSize = row.int("byte_size")
         originalFilename = row.string("original_filename")
         liveState = row.string("live_state")
-        errorMessage = row.string("error_message")
         files = try AssetFileEntry.decodeList(row.string("files_json"))
     }
 }
@@ -151,7 +149,6 @@ enum SourceAvailability: Equatable, Sendable {
 }
 
 struct LoadedDataset<Dataset> {
-    let datasetID: String
     let revision: Int
     let dataset: Dataset
     let sourceAvailability: SourceAvailability

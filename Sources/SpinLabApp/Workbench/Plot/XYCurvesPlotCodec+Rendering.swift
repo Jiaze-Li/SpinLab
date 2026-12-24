@@ -10,7 +10,6 @@ extension XYCurvesPlotCodec {
     struct StoredPlot {
         let manifest: Manifest
         let series: [WorkbenchPlotSeries]
-        let png: Data
     }
 
     static func encode(
@@ -67,7 +66,7 @@ extension XYCurvesPlotCodec {
     static func decode(files: [String: Data]) throws -> StoredPlot {
         guard let manifestData = files[manifestName] else { throw CodecError.missingFile(manifestName) }
         guard let blob = files[curvesName] else { throw CodecError.missingFile(curvesName) }
-        guard let png = files[pngName] else { throw CodecError.missingFile(pngName) }
+        guard files[pngName] != nil else { throw CodecError.missingFile(pngName) }
         let manifest = try decodeManifest(manifestData)
         let expected = manifest.curves.reduce(0) { $0 + $1.pointCount * 16 }
         guard blob.count == manifest.curvesByteLength, blob.count == expected,
@@ -94,7 +93,7 @@ extension XYCurvesPlotCodec {
                 ))
             }
         }
-        return StoredPlot(manifest: manifest, series: series, png: png)
+        return StoredPlot(manifest: manifest, series: series)
     }
 
     /// Redraws the figure from the stored curves alone (no Dataset needed): used for PDF export.

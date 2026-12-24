@@ -61,3 +61,12 @@ struct GrowthProjectionTests {
         #expect(throws: Broken.self) { try GrowthProjection.write(rootURL: v2, store: store, rules: broken()) }
     }
 }
+
+private extension GrowthProjection {
+    /// Growth rows that a Sample took part in, in real growth order, with that Sample's own layer number.
+    func layers(forSampleUID uid: String) -> [(layer: Int, growth: Growth)] {
+        growths.filter { $0.participants.contains { $0.uid == uid } }
+            .sorted { ($0.batchId, $0.order) < ($1.batchId, $1.order) }
+            .enumerated().map { ($0 + 1, $1) }
+    }
+}

@@ -14,18 +14,21 @@ struct GrowthSearchFactsTests {
         ])
     }
 
-    @Test("Layers are matched one by one, never merged; missing is nil, not a mismatch")
+    @Test("Layers are matched one by one, never merged; a missing value never matches, not even zero")
     func perLayer() {
         let r = record()
         let a = GrowthSearchFacts.layerNumbers(forSampleUID: "A", in: r)
         let c = GrowthSearchFacts.layerNumbers(forSampleUID: "C", in: r)
         #expect(a.count == 2 && c.count == 1)
         let temp = GrowthSearchFacts.tagIDs(forField: "生长温度")
-        #expect(GrowthSearchFacts.matches(tagIDs: temp, expected: 700, tolerance: 1, layers: a) == true)
-        #expect(GrowthSearchFacts.matches(tagIDs: temp, expected: 800, tolerance: 1, layers: a) == false)
-        #expect(GrowthSearchFacts.matches(tagIDs: ["sputterPower"], expected: 40, tolerance: 1, layers: c) == nil)
-        #expect(GrowthSearchFacts.matches(tagIDs: ["sputterPower"], expected: 40, tolerance: 1, layers: a) == true)
-        #expect(GrowthSearchFacts.matches(tagIDs: ["laserVoltage"], expected: 0, tolerance: 1, layers: a) == nil)
+        func layer(_ tagIDs: [String], _ expected: Double, in layers: [[String: Double]]) -> Int? {
+            GrowthSearchFacts.firstLayerSatisfying([.init(tagIDs: tagIDs, expected: expected, tolerance: 1)], layers: layers)
+        }
+        #expect(layer(temp, 700, in: a) == 0)
+        #expect(layer(temp, 800, in: a) == nil)
+        #expect(layer(["sputterPower"], 40, in: a) == 1)
+        #expect(layer(["sputterPower"], 40, in: c) == nil)
+        #expect(layer(["laserVoltage"], 0, in: a) == nil)
     }
 
     @Test("Library filter and Workbench numeric terms use the layers")

@@ -96,7 +96,7 @@ struct BackgroundPhoneIntakeTests {
         fields.substrateOrientation = "001"
         return PhonePendingOperation(
             operationId: id, kind: "newSample", schemaVersion: 1, targetLibraryId: libraryId, operationHash: "sha256:\(id)",
-            status: "accepted", envelope: nil, payloadData: nil, growthEnvelope: nil, newSampleFields: fields, receipt: nil
+            status: "accepted", envelope: nil, growthEnvelope: nil, newSampleFields: fields, receipt: nil
         )
     }
 

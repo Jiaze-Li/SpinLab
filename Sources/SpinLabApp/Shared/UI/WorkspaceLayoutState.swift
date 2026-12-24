@@ -70,19 +70,6 @@ final class WorkspaceLayoutState {
         }
     }
 
-    /// Persisted mirror of `leftPreferredWidth`, read directly from the store.
-    /// Exposed for diagnostics/tests; not used as a live render input.
-    var persistedLeftWidth: CGFloat? {
-        guard store.object(forKey: Self.leftStorageKey) != nil else { return nil }
-        return CGFloat(store.double(forKey: Self.leftStorageKey))
-    }
-
-    /// Persisted mirror of `rightPreferredWidth`.
-    var persistedRightWidth: CGFloat? {
-        guard store.object(forKey: Self.rightStorageKey) != nil else { return nil }
-        return CGFloat(store.double(forKey: Self.rightStorageKey))
-    }
-
     /// Pure derived three-pane layout for a given available width. Never
     /// mutates `leftPreferredWidth`/`rightPreferredWidth` — constraint
     /// clamping here does not "burn in" a reduced preference: once

@@ -177,8 +177,8 @@ struct V545RegistryGrowthContentAwareRoutingTests {
     @Test("5. QX series declared by two independently-valid sheets → ambiguousTargetSheet, no silent choice")
     func sameSeriesOnTwoSheetsBlocksAmbiguous() {
         let profiles: [String: RegistrySheetProfile] = [
-            "NNO": RegistrySheetProfile(seriesObserved: ["QX"], rowsBySeries: ["QX": [1: []]]),
-            "PLD-N样品": RegistrySheetProfile(seriesObserved: ["QX"], rowsBySeries: ["QX": [50: []]])
+            "NNO": RegistrySheetProfile(seriesObserved: ["QX"]),
+            "PLD-N样品": RegistrySheetProfile(seriesObserved: ["QX"])
         ]
         let resolution = RegistryGrowthRouting.resolveTargetSheet(batchId: "QX99", profiles: profiles, materialEvidence: [])
         #expect(resolution == .ambiguous(batchSeries: "QX", candidateSheets: ["NNO", "PLD-N样品"]))
@@ -197,7 +197,7 @@ struct V545RegistryGrowthContentAwareRoutingTests {
         // otherwise pick up), while the hard-coded prefix rule still sends
         // "NCO..." ids to the "NCO" sheet name.
         let profiles: [String: RegistrySheetProfile] = [
-            "NNO": RegistrySheetProfile(seriesObserved: ["NCO"], rowsBySeries: ["NCO": [4: []]])
+            "NNO": RegistrySheetProfile(seriesObserved: ["NCO"])
         ]
         let resolution = RegistryGrowthRouting.resolveTargetSheet(batchId: "NCO4", profiles: profiles, materialEvidence: ["NCO"])
         #expect(resolution == .conflict(batchSeries: "NCO", observedSheet: "NNO", explicitSheet: "NCO"))

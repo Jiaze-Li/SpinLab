@@ -25,7 +25,6 @@ struct ResolvedMeasurement: Sendable {
     let conditions: [String: String]
     /// Channels confirmed for the owning Sample; `nil` = unconfirmed (an analysis that needs them must refuse).
     let effectiveChannels: [EffectiveChannel]?
-    let measuredAt: String?
     let isSampleTrashed: Bool
     /// Independent of Dataset readability: a missing Source payload does not block analysis.
     let sourceAvailability: SourceAvailability
@@ -78,7 +77,6 @@ extension LibraryAssetService {
             workflowID: workflowID,
             conditions: conditions,
             effectiveChannels: entry.effectiveChannels,
-            measuredAt: entry.measuredAt,
             isSampleTrashed: context.isSampleTrashed,
             sourceAvailability: context.sourceAvailability
         )

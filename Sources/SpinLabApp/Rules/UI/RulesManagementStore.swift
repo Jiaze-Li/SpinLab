@@ -483,18 +483,7 @@ final class RulesManagementStore {
     private func loadWithStrategy<S: SectionPersistenceStrategy>(
         _ strategy: S, section: RulesPanelSection
     ) -> S.Draft? {
-        guard let draft: S.Draft = loadAndCacheHash(url: strategy.runtimeURL, section: section) else {
-            return nil
-        }
-        let effect = strategy.postLoad(draft, context: makeStoreContext())
-        applyPostLoadEffect(effect)
-        return draft
-    }
-
-    private func applyPostLoadEffect(_ effect: PostLoadEffect) {
-        switch effect {
-        case .none: break
-        }
+        loadAndCacheHash(url: strategy.runtimeURL, section: section)
     }
 
     private func loadAndCacheHash<T: Decodable>(url: URL, section: RulesPanelSection) -> T? {
@@ -554,14 +543,9 @@ final class RulesManagementStore {
         guard let d = draft else {
             return .ioError(AppError.state("No \(section.rawValue) draft loaded"))
         }
-        let context = makeStoreContext()
-        let errors = strategy.validate(d, context: context)
+        let errors = strategy.validate(d)
         if !errors.isEmpty { return .validationFailed(errors) }
-        let outcome = persist(section: section, url: strategy.runtimeURL, value: d)
-        if case .saved = outcome {
-            strategy.postPersist(d, context: context)
-        }
-        return outcome
+        return persist(section: section, url: strategy.runtimeURL, value: d)
     }
 
     // MARK: - Persist
@@ -610,36 +594,7 @@ final class RulesManagementStore {
         return .saved
     }
 
-    // MARK: - Context factory
-
-    private func makeStoreContext() -> StoreContext {
-        StoreContext(
-            dirtyWorkflow: dirtySections.contains(.workflow) ? workflowDraft : nil,
-            loadWorkflowFromDisk: { [weak self] in
-                guard let self, let p = self.paths else { return nil }
-                return self.loadFromDiskOnly(url: p.workflowURL)
-            }
-        )
-    }
-
     // MARK: - Helpers
-
-    private func loadFromDiskOnly<T: Decodable>(url: URL) -> T? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            AppLogger.shared.error(.system, "rules read failed: \(url.lastPathComponent)", metadata: ["error": error.localizedDescription])
-            return nil
-        }
-        do {
-            return try Self.jsonDecoder.decode(T.self, from: data)
-        } catch {
-            AppLogger.shared.error(.system, "rules decode failed: \(url.lastPathComponent)", metadata: ["error": error.localizedDescription])
-            return nil
-        }
-    }
 
     private func sha256Hex(of data: Data) -> String {
         let digest = SHA256.hash(data: data)

@@ -40,7 +40,6 @@ struct PlotAssetRow: Equatable, Sendable {
     let inputs: [PlotInputKey]
     let sampleUIDs: [String]
     var id: String { record.id }
-    var isCorrupt: Bool { inputs.isEmpty || inputs.contains { $0.channelID == nil } }
 }
 
 extension LibraryAssetService {

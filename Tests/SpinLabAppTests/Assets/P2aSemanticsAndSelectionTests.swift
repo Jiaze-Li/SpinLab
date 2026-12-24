@@ -43,7 +43,7 @@ struct P2aSemanticsAndSelectionTests {
         let resolved = try reopened.resolveMeasurementInput(datasetID: id, rootURL: e.root)
         #expect(resolved.isSemanticallyMapped)
         let field = try resolved.requireUniqueColumn(.init(quantity: .externalMagneticField))
-        #expect(field.canonicalUnit == .magneticField(.tesla) && field.sourceUnit == .magneticField(.oersted))
+        #expect(field.canonicalUnit == .magneticField(.tesla))
         #expect(field.values == [0, 1, -1])
         let temperature = try resolved.requireUniqueColumn(.init(quantity: .temperature))
         #expect(temperature.values == [300, 0, 100])   // a real zero is a value

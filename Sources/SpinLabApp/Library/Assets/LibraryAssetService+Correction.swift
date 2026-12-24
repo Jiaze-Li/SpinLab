@@ -107,8 +107,7 @@ extension LibraryAssetService {
             }
         }
         return DatasetCorrectionState(
-            sourceID: sourceID, datasetID: datasetID, sampleUID: owner.sampleUID,
-            originalFileName: source.originalFilename ?? "", revision: record.currentRevision,
+            sourceID: sourceID, datasetID: datasetID, sampleUID: owner.sampleUID, revision: record.currentRevision,
             contextDigest: try context.digest(), current: facts, profiles: profiles, unavailableReason: unavailable,
             channelID: channelID
         )

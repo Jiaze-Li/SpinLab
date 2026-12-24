@@ -44,26 +44,6 @@ struct LibraryIndexRecovery {
 }
 
 extension LibraryStore {
-    /// Explicitly initializes a Storage v2 library root (for isolated test libraries).
-    /// Refuses if the root is already V1 or in an invalid/mixed state.
-    func initializeV2Library(at rootURL: URL) throws {
-        try LibraryWriteLease.shared.ensureWritable(rootURL)
-        switch resolveLayout(at: rootURL) {
-        case .uninitialized, .v2:
-            break
-        case .v1:
-            throw LibraryLayoutError.mixedLayouts("Cannot initialize Storage v2 in an existing V1 library.")
-        case let .invalid(layoutError):
-            throw layoutError
-        }
-        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try LibraryLayoutRouter.writeV2Marker(at: rootURL, fileManager: fileManager)
-        invalidateNodeCache(at: rootURL)
-    }
-
     func ensureRootDirectories(at rootURL: URL) throws {
         try LibraryWriteLease.shared.ensureWritable(rootURL)
         switch resolveLayout(at: rootURL) {

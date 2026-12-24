@@ -25,7 +25,6 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     /// Channel IDs recorded on the Dataset's own `dataset_source` dependency (empty for table Datasets).
     let datasetChannelIDs: [String]
     let measuredAt: String?
-    let measuredAtOrigin: ContextOrigin
     let sampleDisplayName: String
     let batchID: String
     let substrate: String
@@ -56,7 +55,6 @@ struct MeasurementCatalogSourceOnlyEntry: Equatable, Sendable {
     let originalFileName: String
     let workflowID: String?
     let standardization: StandardizationState
-    let effectiveChannels: [EffectiveChannel]?
     let sampleDisplayName: String
     let batchID: String
 }
@@ -183,7 +181,7 @@ extension LibraryAssetService {
                    l.effective_channels_json AS channels, dep.signal_locator AS locator,
                    c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin,
                    c.conditions_json AS conditions_json, c.measured_at AS measured_at,
-                   c.measured_at_origin AS measured_origin, o.device_scope AS device_scope, o.mapping_hash AS mapping_hash,
+                   o.device_scope AS device_scope, o.mapping_hash AS mapping_hash,
                    \(Self.sharedAcrossSamplesSQL(source: "s", link: "l")) AS shared
             FROM assets d
             JOIN asset_dependencies dep ON dep.consumer_asset_id = d.asset_id AND dep.dependency_kind = 'dataset_source'
@@ -224,7 +222,6 @@ extension LibraryAssetService {
                 effectiveChannels: effectiveChannels,
                 datasetChannelIDs: datasetChannelIDs,
                 measuredAt: row.string("measured_at"),
-                measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 sampleDisplayName: owner.displayName, batchID: owner.batchId, substrate: owner.substrateDisplay,
                 sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
                 growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id,
@@ -238,7 +235,7 @@ extension LibraryAssetService {
         let sourceOnlyRows = try db.query(
             """
             SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.sample_uid AS sample_uid,
-                   l.effective_channels_json AS channels, c.workflow_id AS workflow_id,
+                   c.workflow_id AS workflow_id,
                    o.state AS o_state, o.adapter_id AS o_adapter, o.code AS o_code, o.detail AS o_detail
             FROM assets a
             JOIN sample_asset_links l ON l.asset_id = a.asset_id AND l.ownership_status = 'active'
@@ -266,7 +263,6 @@ extension LibraryAssetService {
             sourceOnly.append(MeasurementCatalogSourceOnlyEntry(
                 sourceID: sourceID, sampleUID: uid, originalFileName: row.string("file_name") ?? "",
                 workflowID: row.string("workflow_id"), standardization: state,
-                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
                 sampleDisplayName: owner.displayName, batchID: owner.batchId
             ))
         }

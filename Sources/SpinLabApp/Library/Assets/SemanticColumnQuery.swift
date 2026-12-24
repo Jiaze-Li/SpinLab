@@ -45,7 +45,6 @@ struct ResolvedSemanticColumn: Sendable {
     let semantics: MeasurementColumnSemantics
     let rawLabel: String?
     let sourceColumnIndex: Int
-    let sourceUnit: PhysicalQuantityUnitTag?
 }
 
 extension ResolvedMeasurement {
@@ -74,7 +73,7 @@ extension ResolvedMeasurement {
             }
             return ResolvedSemanticColumn(
                 values: column.values, canonicalUnit: column.valueUnit, semantics: semantics, rawLabel: column.rawLabel,
-                sourceColumnIndex: column.sourceColumnIndex, sourceUnit: column.sourceUnit
+                sourceColumnIndex: column.sourceColumnIndex
             )
         }
     }

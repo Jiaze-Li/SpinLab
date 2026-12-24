@@ -277,7 +277,6 @@ struct ThreeOmegaBatchOverviewTests {
                     workflowID: resolved.workflowID,
                     conditions: resolved.conditions,
                     effectiveChannels: resolved.effectiveChannels,
-                    measuredAt: resolved.measuredAt,
                     isSampleTrashed: resolved.isSampleTrashed,
                     sourceAvailability: resolved.sourceAvailability
                 )
@@ -433,7 +432,6 @@ struct ThreeOmegaBatchOverviewTests {
             effectiveChannels: nil,
             datasetChannelIDs: [],
             measuredAt: nil,
-            measuredAtOrigin: .unknown,
             sampleDisplayName: sampleKey,
             batchID: sampleKey,
             substrate: "SRO110",
@@ -555,7 +553,6 @@ struct ThreeOmegaBatchOverviewTests {
             workflowID: "3w",
             conditions: entry.conditionValues,
             effectiveChannels: confirmedChannels,
-            measuredAt: nil,
             isSampleTrashed: false,
             sourceAvailability: .available
         )
@@ -859,8 +856,7 @@ struct ThreeOmegaBatchOverviewTests {
             )
             return ResolvedMeasurement(
                 table: .standardized(badStd), identity: resolved130Bad.identity, workflowID: resolved130Bad.workflowID,
-                conditions: resolved130Bad.conditions, effectiveChannels: resolved130Bad.effectiveChannels,
-                measuredAt: resolved130Bad.measuredAt, isSampleTrashed: resolved130Bad.isSampleTrashed,
+                conditions: resolved130Bad.conditions, effectiveChannels: resolved130Bad.effectiveChannels, isSampleTrashed: resolved130Bad.isSampleTrashed,
                 sourceAvailability: resolved130Bad.sourceAvailability
             )
         }()
@@ -916,8 +912,7 @@ struct ThreeOmegaBatchOverviewTests {
         )
         return ResolvedMeasurement(
             table: .standardized(badStd), identity: resolved.identity, workflowID: resolved.workflowID,
-            conditions: resolved.conditions, effectiveChannels: resolved.effectiveChannels,
-            measuredAt: resolved.measuredAt, isSampleTrashed: resolved.isSampleTrashed,
+            conditions: resolved.conditions, effectiveChannels: resolved.effectiveChannels, isSampleTrashed: resolved.isSampleTrashed,
             sourceAvailability: resolved.sourceAvailability
         )
     }
@@ -1245,8 +1240,7 @@ struct ThreeOmegaBatchOverviewTests {
             )
             return ResolvedMeasurement(
                 table: .standardized(badStd), identity: baseMissing.identity, workflowID: baseMissing.workflowID,
-                conditions: baseMissing.conditions, effectiveChannels: baseMissing.effectiveChannels,
-                measuredAt: baseMissing.measuredAt, isSampleTrashed: baseMissing.isSampleTrashed,
+                conditions: baseMissing.conditions, effectiveChannels: baseMissing.effectiveChannels, isSampleTrashed: baseMissing.isSampleTrashed,
                 sourceAvailability: baseMissing.sourceAvailability
             )
         }()

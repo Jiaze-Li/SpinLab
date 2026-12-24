@@ -109,7 +109,6 @@ enum PhoneGrowthOutcome: Sendable {
 struct PhoneHeldResultDetail: Equatable, Sendable {
     var sampleUID: String
     var sampleDisplayName: String
-    var definitionID: String
     var definitionLabel: String
     var definitionName: String = ""
     var currentValue: Double?
@@ -118,7 +117,6 @@ struct PhoneHeldResultDetail: Equatable, Sendable {
     var unit: String
     var qualifier: String
     var phoneUnit: String = ""
-    var phoneQualifier: String = ""
 }
 
 struct PhoneHeldNoteDetail: Equatable, Sendable {
@@ -126,7 +124,6 @@ struct PhoneHeldNoteDetail: Equatable, Sendable {
     var sampleDisplayName: String
     var currentNotes: String
     var currentNotesHash: String
-    var baselineNotesHash: String
     var requestedNotes: String
 }
 

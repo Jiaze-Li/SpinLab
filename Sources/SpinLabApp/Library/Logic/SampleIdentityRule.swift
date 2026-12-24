@@ -57,13 +57,6 @@ enum SampleIDIssuer {
 /// L3: the single place that records and looks up the `smp_` <-> legacy Sample Key correspondence.
 /// The record lives on each sample (`sampleUID` + `legacySampleKey` inside its own `sample.json`).
 enum SampleLegacyKeyMapping {
-    /// What a Registry row's old key is recorded as: always the legacy cue, never a primary key.
-    static func record(cue: String, on sample: LibrarySample) -> LibrarySample {
-        var result = sample
-        result.legacySampleKey = cue
-        return result
-    }
-
     /// The legacy key a stored sample answers to (its recorded key, or its old id for un-backfilled samples).
     static func legacyKey(of sample: LibrarySample) -> String {
         if let key = sample.legacySampleKey, !key.isEmpty { return key }

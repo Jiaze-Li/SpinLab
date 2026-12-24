@@ -68,7 +68,7 @@ final class LibraryFeatureStore {
     }
 
     struct AppliedMeasurementsCacheEntry {
-        var snapshot: LibraryStore.SidecarSnapshot
+        var sidecarFingerprint: String
         var measurements: [AppliedMeasurement]
     }
 

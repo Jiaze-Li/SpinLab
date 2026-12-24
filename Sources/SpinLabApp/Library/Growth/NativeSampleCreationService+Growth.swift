@@ -14,7 +14,6 @@ struct FirstGrowthRequest: Sendable, Equatable {
 struct CreatedSamplesWithGrowth: Sendable {
     var samples: [LibrarySample]
     var batch: LibraryBatch
-    var growth: LibraryGrowth
     var index: LibraryIndex
     /// True when nothing new was written (the whole submission had already been applied).
     var replayed: Bool
@@ -161,7 +160,7 @@ extension NativeSampleCreationService {
 
         let batch = latestBatch ?? LibraryBatch(id: canonicalBatchID, displayName: canonicalBatchID, sheetName: "", metadata: [:], numericTags: [:],
                                                 numericDisplay: [:], sampleKeys: [], updatedAt: Date(), origin: "native")
-        return .success(CreatedSamplesWithGrowth(samples: samples, batch: batch, growth: receipt.growth, index: finalIndex,
+        return .success(CreatedSamplesWithGrowth(samples: samples, batch: batch, index: finalIndex,
                                                  replayed: receipt.replayed && created.isEmpty))
     }
 }

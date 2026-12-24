@@ -188,7 +188,7 @@ struct PR169RegistryGrowthCorrectnessRepairTests {
             expectedSampleKeys: ["PN111||UNKNOWN|UNKNOWN"], warnings: [], blockingReasons: []
         )
         let plan = RegistryGrowthImportPlan(
-            registryFingerprint: fingerprint, registrySourcePath: url.path, builtAt: .now,
+            registryFingerprint: fingerprint,
             items: [item], diagnostics: [], existingCount: 0
         )
 

@@ -231,7 +231,7 @@ struct UnifiedSampleCreationTests {
         service.hooks.onIndexRebuild = { rebuilds += 1 }
         let report = try service.run(libraryStore: store, rootURL: root, dryRun: false)
         #expect(report.succeeded && report.issued == 2 && rebuilds == 1 && report.indexRebuilds == 1)
-        #expect(report.backupDirectory.map { FileManager.default.fileExists(atPath: $0.path) } == true)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "_smp_backfill_backups").path).count == 1, "one backup folder")
         let index = try store.readOnlyCompleteIndex(rootURL: root)
         #expect(Set(index.samples.map(\.id)) == ["LEG_01", "LEG_02"], "ids and folders do not change")
         for s in index.samples {

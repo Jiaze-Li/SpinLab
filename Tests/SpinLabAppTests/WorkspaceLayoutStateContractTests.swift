@@ -20,6 +20,8 @@ struct WorkspaceLayoutStateContractTests {
         UserDefaults(suiteName: "WorkspaceLayoutStateContractTests.\(UUID().uuidString)")!
     }
 
+    private func persistedWidth(_ store: UserDefaults, _ key: String) -> Double? { store.object(forKey: key) as? Double }
+
     // TEST 1 — restore from persisted values.
     @Test("initial persisted values seed left/right preferred widths")
     func restoresFromPersistedValues() {
@@ -40,13 +42,13 @@ struct WorkspaceLayoutStateContractTests {
 
         state.commitLeftWidth(240)
         #expect(state.leftPreferredWidth == 240)
-        #expect(state.persistedLeftWidth == 240)
+        #expect(persistedWidth(store, WorkspaceLayoutState.leftStorageKey) == 240)
         #expect(state.rightPreferredWidth == Self.testDefaults.rightIdeal)
-        #expect(state.persistedRightWidth == nil)
+        #expect(persistedWidth(store, WorkspaceLayoutState.rightStorageKey) == nil)
 
         state.commitRightWidth(500)
         #expect(state.rightPreferredWidth == 500)
-        #expect(state.persistedRightWidth == 500)
+        #expect(persistedWidth(store, WorkspaceLayoutState.rightStorageKey) == 500)
         #expect(state.leftPreferredWidth == 240) // untouched by the right commit
     }
 
@@ -63,8 +65,8 @@ struct WorkspaceLayoutStateContractTests {
 
         #expect(state.leftPreferredWidth == 230)
         #expect(state.rightPreferredWidth == 420)
-        #expect(state.persistedLeftWidth == 230)
-        #expect(state.persistedRightWidth == 420)
+        #expect(persistedWidth(store, WorkspaceLayoutState.leftStorageKey) == 230)
+        #expect(persistedWidth(store, WorkspaceLayoutState.rightStorageKey) == 420)
     }
 
     // TEST 5 — window shrink constrains the effective layout without mutating
@@ -153,8 +155,8 @@ struct WorkspaceLayoutStateContractTests {
 
         #expect(state.leftPreferredWidth == 220)
         #expect(state.rightPreferredWidth == 400)
-        #expect(state.persistedLeftWidth == 220)
-        #expect(state.persistedRightWidth == 400)
+        #expect(persistedWidth(store, WorkspaceLayoutState.leftStorageKey) == 220)
+        #expect(persistedWidth(store, WorkspaceLayoutState.rightStorageKey) == 400)
         // Sanity: the preview actually reflects the intents, not the stored preferences.
         #expect(abs(previewed.left - 245) < 0.01)
         #expect(abs(previewed.right - 380) < 0.01)

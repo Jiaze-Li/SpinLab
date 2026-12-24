@@ -194,7 +194,7 @@ struct ThreeOmegaCoverageLoaderTests {
         MeasurementCatalogEntry(
             datasetID: id, datasetFormat: MeasurementTableCodec.format, revision: 1, sourceID: "src-\(id)", sampleUID: "uid-\(sample)",
             originalFileName: "\(id).lvm", workflowID: workflow, workflowOrigin: origin, conditions: conditions,
-            effectiveChannels: channels, datasetChannelIDs: [], measuredAt: "2026-01-02T03:04:05Z", measuredAtOrigin: .rule,
+            effectiveChannels: channels, datasetChannelIDs: [], measuredAt: "2026-01-02T03:04:05Z",
             sampleDisplayName: sample, batchID: "B1", substrate: "", sampleNumericTags: [:], sampleKey: sample
         )
     }

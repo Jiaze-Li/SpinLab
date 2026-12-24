@@ -10,8 +10,6 @@ struct AnalysisDatasetContext<Dataset> {
     let sampleUID: String
     let isSampleTrashed: Bool
     let originalFileName: String
-    /// Stable channel IDs recorded on the `dataset_source` dependency (`signal_locator`).
-    let channelIDs: [String]
     let dataset: Dataset
     /// Independent of dataset readability (Task 5): a missing Source payload does not block analysis.
     let sourceAvailability: SourceAvailability
@@ -35,7 +33,7 @@ extension LibraryAssetService {
             throw LibraryAssetError.assetNotFound(datasetID)
         }
         guard let link = try db.query(
-            "SELECT upstream_asset_id, signal_locator FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",
+            "SELECT upstream_asset_id FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';",
             [.text(datasetID)]
         ).first, let sourceID = link.string("upstream_asset_id") else {
             throw LibraryAssetError.ownershipViolation("dataset '\(datasetID)' has no source relation")
@@ -50,7 +48,6 @@ extension LibraryAssetService {
             datasetID: datasetID, revision: loaded.revision, sourceID: sourceID, sampleUID: owner.sampleUID,
             isSampleTrashed: activeSample(owner.sampleUID, rootURL: rootURL) == nil,
             originalFileName: source.originalFilename ?? "",
-            channelIDs: decodeChannelIDs(link.string("signal_locator")),
             dataset: loaded.dataset, sourceAvailability: loaded.sourceAvailability
         )
     }
@@ -90,7 +87,7 @@ extension LibraryAssetService {
             }
             guard let sample else { continue }
             result.append(AnalysisDatasetSummary(
-                datasetID: datasetID, revision: Int(row.int("revision") ?? 1), sourceID: sourceID, sampleUID: uid,
+                datasetID: datasetID, sourceID: sourceID, sampleUID: uid,
                 originalFileName: row.string("file_name") ?? "", channelIDs: decodeChannelIDs(row.string("locator")),
                 sampleDisplayName: sample.displayName, batchID: sample.batchId, substrate: sample.substrateDisplay, sampleKey: sample.id
             ))

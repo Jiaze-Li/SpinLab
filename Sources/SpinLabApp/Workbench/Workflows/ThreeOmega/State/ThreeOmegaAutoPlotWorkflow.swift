@@ -78,7 +78,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         let subjects = devices.map { Subject.device(sampleUID: sampleUID, device: $0) } + [.sample(sampleUID: sampleUID)]
         return subjects.map { subject in
             AutoPlotWorkItem(
-                workflowID: workflowID, subjectID: subject.id, revision: nil, sampleUID: sampleUID,
+                workflowID: workflowID, subjectID: subject.id, revision: nil,
                 intentVersion: intentVersion, label: Self.label(subject), followupIDs: followupIDs
             )
         }

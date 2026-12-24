@@ -54,7 +54,6 @@ struct PhonePendingOperation: Equatable, Sendable {
     var operationHash: String
     var status: String
     var envelope: PhoneOperationEnvelope?
-    var payloadData: Data?
     var growthEnvelope: PhoneGrowthEnvelope?
     var newSampleFields: NewSampleFields?
     var receipt: PhoneOperationReceipt?
@@ -163,14 +162,12 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
             throw PhonePickupTransportError.unexpectedResponse("the pending operations list could not be read")
         }
         return decoded.operations.map { item in
-            var payloadData: Data?
             var growthEnvelope: PhoneGrowthEnvelope?
             var newSampleFields: NewSampleFields?
             if let env = item.envelope {
                 let rawPayload = env.payload.mapValues(\.jsonObject)
                 if JSONSerialization.isValidJSONObject(rawPayload),
                    let data = try? JSONSerialization.data(withJSONObject: rawPayload) {
-                    payloadData = data
                     growthEnvelope = PhoneGrowthEnvelope.decode(fromFields: data)
                     newSampleFields = try? JSONDecoder().decode(NewSampleFields.self, from: data)
                 }
@@ -183,7 +180,6 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
                 operationHash: item.operationHash,
                 status: item.status,
                 envelope: item.envelope,
-                payloadData: payloadData,
                 growthEnvelope: growthEnvelope,
                 newSampleFields: newSampleFields,
                 receipt: item.receipt

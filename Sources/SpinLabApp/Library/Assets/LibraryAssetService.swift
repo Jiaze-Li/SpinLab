@@ -174,7 +174,6 @@ final class LibraryAssetService: @unchecked Sendable {
     // MARK: - Operation records
 
     struct OperationRow {
-        let id: String
         let type: String
         let state: String
         let payload: String
@@ -182,10 +181,9 @@ final class LibraryAssetService: @unchecked Sendable {
 
     func operation(_ db: LibraryAssetDatabase, id: String) throws -> OperationRow? {
         guard let row = try db.query(
-            "SELECT operation_id, op_type, state, payload_json FROM asset_operations WHERE operation_id = ?;", [.text(id)]
+            "SELECT op_type, state, payload_json FROM asset_operations WHERE operation_id = ?;", [.text(id)]
         ).first else { return nil }
-        return OperationRow(
-            id: id, type: row.string("op_type") ?? "", state: row.string("state") ?? "", payload: row.string("payload_json") ?? "{}"
+        return OperationRow( type: row.string("op_type") ?? "", state: row.string("state") ?? "", payload: row.string("payload_json") ?? "{}"
         )
     }
 
@@ -299,8 +297,7 @@ final class LibraryAssetService: @unchecked Sendable {
         } catch {
             throw LibraryAssetError.datasetCorrupt("\(error)")
         }
-        return LoadedDataset(
-            datasetID: datasetID, revision: record.currentRevision, dataset: dataset,
+        return LoadedDataset( revision: record.currentRevision, dataset: dataset,
             sourceAvailability: try sourceAvailability(db, datasetID: datasetID, rootURL: rootURL)
         )
     }
@@ -331,16 +328,6 @@ final class LibraryAssetService: @unchecked Sendable {
         ).first, let uid = row.string("sample_uid") else { return nil }
         let status = row.string("ownership_status") ?? "active"
         return SourceOwnershipRecord(sampleUID: uid, isHistorical: status == "historical")
-    }
-
-    func sourceOwnership(sourceID: String, rootURL: URL) throws -> SourceOwnershipRecord? {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
-            return nil
-        }
-        return try sourceOwnership(db, sourceID: sourceID)
     }
 
     func listSampleSourceGroups(forSampleUID sampleUID: String, rootURL: URL) throws -> [SampleSourceGroup] {
@@ -456,106 +443,6 @@ final class LibraryAssetService: @unchecked Sendable {
             """,
             [.text(sha256), .text(ownedBySampleUID)]
         ).map(AssetRecord.init(row:))
-    }
-
-    /// Derives the active sample UID(s) associated with an asset through the ownership/dependency chain:
-    /// Source → active owner, Dataset → Source → active owner, Plot/Snapshot → input Datasets → active owners.
-    func derivedSampleUIDs(forAssetID assetID: String, rootURL: URL) throws -> [String] {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager),
-              let record = try assetRecord(db, id: assetID) else {
-            return []
-        }
-        switch record.kind {
-        case "source":
-            if let owner = try sourceOwnership(db, sourceID: assetID), !owner.isHistorical {
-                return [owner.sampleUID]
-            }
-            return []
-        case "dataset":
-            let rows = try db.query(
-                """
-                SELECT l.sample_uid FROM asset_dependencies d
-                JOIN sample_asset_links l ON l.asset_id = d.upstream_asset_id
-                WHERE d.consumer_asset_id = ? AND d.dependency_kind = 'dataset_source' AND l.ownership_status = 'active';
-                """,
-                [.text(assetID)]
-            )
-            return rows.compactMap { $0.string("sample_uid") }.sorted()
-        default:
-            let rows = try db.query(
-                """
-                SELECT DISTINCT l.sample_uid FROM asset_dependencies d_plot
-                JOIN asset_dependencies d_src ON d_src.consumer_asset_id = d_plot.upstream_asset_id AND d_src.dependency_kind = 'dataset_source'
-                JOIN sample_asset_links l ON l.asset_id = d_src.upstream_asset_id
-                WHERE d_plot.consumer_asset_id = ? AND d_plot.dependency_kind IN ('live_input', 'snapshot_input')
-                  AND l.ownership_status = 'active'
-                ORDER BY l.sample_uid;
-                """,
-                [.text(assetID)]
-            )
-            return rows.compactMap { $0.string("sample_uid") }
-        }
-    }
-
-    // MARK: - Minimal Live Plot / Snapshot relation fixture (consumers arrive with task 6)
-
-    /// Registers a file-less derived asset (`plot` / `snapshot`) with its dataset inputs.
-    /// Sample associations are derived from `Dataset -> Source -> Sample` (K5), never persisted directly.
-    @discardableResult
-    func registerDerivedAsset(
-        kind: String, inputAssetIDs: [String], rootURL: URL
-    ) throws -> String {
-        guard kind == "plot" || kind == "snapshot" else { throw LibraryAssetError.invalidPayload("unsupported derived kind '\(kind)'") }
-        guard !inputAssetIDs.isEmpty else { throw LibraryAssetError.invalidPayload("derived asset requires at least one input") }
-        try requireV2(rootURL)
-        try requireWritable(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, upgrade: true, fileManager: fileManager) else {
-            throw LibraryAssetError.assetNotFound(inputAssetIDs.first ?? "")
-        }
-        _ = try recoverPending(db: db, rootURL: rootURL)
-        let prefix = kind == "plot" ? "plt_" : "snp_"
-        let id = prefix + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
-        let dependencyKind = kind == "plot" ? "live_input" : "snapshot_input"
-        try db.transaction {
-            let now = Self.timestamp()
-            try insertAsset(
-                db, id: id, kind: kind, format: "relation_only_v1", status: "ready", relPath: "storage/\(id)",
-                revision: 1, sha256: nil, byteSize: nil, originalFilename: nil,
-                liveState: kind == "plot" ? "current" : nil, files: [], now: now
-            )
-            var hasActiveSample = false
-            for input in Set(inputAssetIDs).sorted() {
-                guard let record = try assetRecord(db, id: input), record.status == "ready" else {
-                    throw LibraryAssetError.assetNotFound(input)
-                }
-                guard record.kind == "dataset" else {
-                    throw LibraryAssetError.ownershipViolation("derived asset '\(kind)' input '\(input)' must be a dataset, not '\(record.kind)'")
-                }
-                let activeOwners = try db.query(
-                    """
-                    SELECT 1 FROM asset_dependencies d
-                    JOIN sample_asset_links l ON l.asset_id = d.upstream_asset_id
-                    WHERE d.consumer_asset_id = ? AND d.dependency_kind = 'dataset_source' AND l.ownership_status = 'active'
-                    LIMIT 1;
-                    """,
-                    [.text(input)]
-                )
-                if !activeOwners.isEmpty { hasActiveSample = true }
-                try db.execute(
-                    "INSERT INTO asset_dependencies(consumer_asset_id, upstream_asset_id, dependency_kind, signal_locator) VALUES (?, ?, ?, NULL);",
-                    [.text(id), .text(input), .text(dependencyKind)]
-                )
-            }
-            guard hasActiveSample else {
-                throw LibraryAssetError.ownershipViolation("derived asset '\(kind)' requires at least one dataset with an active sample owner")
-            }
-        }
-        return id
     }
 
     // MARK: - Reference gate for legacy entry points

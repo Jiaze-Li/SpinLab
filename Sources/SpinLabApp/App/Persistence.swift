@@ -138,7 +138,7 @@ final class LocalJSONPersistence: SpinLabPersistence {
         return seeded
     }
 
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {
+    private func saveProjects(_ projects: [SpinLabDomain.Project]) {
         writeJSON(projects, to: projectsFileURL)
     }
 

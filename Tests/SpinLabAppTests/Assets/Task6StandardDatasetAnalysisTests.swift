@@ -51,7 +51,6 @@ struct Task6StandardDatasetAnalysisTests {
         #expect(ctx.datasetID == r.a2.datasetIDs[0] && ctx.revision == 1)
         #expect(ctx.sourceID == r.a2.sourceID && ctx.sampleUID == s.uidA && !ctx.isSampleTrashed)
         #expect(ctx.originalFileName == "scan.ibw")
-        #expect(ctx.channelIDs == ctx.dataset.channels.map(\.id))
         // Only the seed-5 fixture matches, i.e. the right one of two same-named files was read.
         let other = try s.service.loadDatasetForAnalysis(datasetID: r.a1.datasetIDs[0], codec: AFMDatasetCodec(), rootURL: s.root)
         #expect(ctx.dataset.channels[0].values != other.dataset.channels[0].values)
