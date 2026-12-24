@@ -30,6 +30,11 @@ After a failed run (state in .build/spinlab-full-run.json, so per worktree):
   further chunk starts, because the fix did not work.
 SPINLAB_TEST_ALL_CHUNKS=1 ignores the earlier run.
 
+Skipped tests are never silent. The end of the run names each one and why (NOT_RUN), unless the reason is
+a SPINLAB_ setting that turns the test on, and SKIPPED_FILE holds the same for scripts/cloud_full_run.py. On
+a GitHub Mac (SPINLAB_ON_GITHUB_MAC=1, Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked
+`.onJacksMac` may be skipped; any other fails the run.
+
 Usage (after `swift build --build-tests`):
     run_tests_in_parallel.py [--workers N] [--skip TYPE ...] [--code FINGERPRINT]
     run_tests_in_parallel.py --print-code
@@ -60,6 +65,7 @@ DIAGNOSTIC = os.environ.get("SPINLAB_TEST_DIAGNOSTIC") == "1"
 LOG_DIR = REPO / ".build" / ("spinlab-diagnostic-logs" if DIAGNOSTIC else "spinlab-test-logs")
 STATE_FILE = REPO / ".build" / "spinlab-full-run.json"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "swift-test-times.json"
+SKIPPED_FILE = REPO / ".build" / "spinlab-skipped-tests.json"
 RESUME_MAX_SEC = 2 * 3600
 # Settings of this script that change neither the code under test nor how a test runs.
 # Each guard invocation allocates a new scratch directory. Its name is never a test input.
@@ -168,6 +174,30 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
         chunks[i].append(t)
         load[i] += per_type[t]
     return [c for c in chunks if c]
+
+
+SKIP_RE = re.compile(r'Test (?:"(.+)"|(\w+\(.*?\))) skipped(?:: "(.*)")?')
+NOT_RUN = "did not run: "
+
+
+def skipped_tests(log: str) -> list[list[str]]:
+    """[test, reason] for each test that a chunk skipped."""
+    return [[m.group(1) or m.group(2), m.group(3) or "no reason given"] for m in SKIP_RE.finditer(log)]
+
+
+def report_skipped(skipped: list[list[str]], on_github: bool) -> int:
+    """Name the tests that did not run. Non-zero when a GitHub Mac skipped one that is not marked for Jack's Mac."""
+    named = [s for s in skipped if "SPINLAB_" not in s[1]]
+    if len(named) < len(skipped):
+        print(f"[tests] {len(skipped) - len(named)} opt-in tests skipped: their SPINLAB_ setting is not set", flush=True)
+    for name, why in named:
+        print(f"[tests] {NOT_RUN}{name} ({why})", flush=True)
+    save_json(SKIPPED_FILE, {"skipped": [f"{name} ({why})" for name, why in named]})
+    unmarked = [name for name, why in named if not why.startswith("needs Jack's Mac: ")]
+    if on_github and unmarked:
+        print(f"[tests] ERROR: skipped on a GitHub Mac without `.onJacksMac`: {'; '.join(unmarked)}", flush=True)
+        return 1
+    return 0
 
 
 def load_json(path: Path) -> dict:
@@ -313,7 +343,8 @@ def main() -> int:
     for k in sorted(results):
         code, st, xc, secs, log = results[k]
         if code == 0:
-            passed = passed + [{"types": chunks[k], "ran": st + xc}]
+            passed = passed + [{"types": chunks[k], "ran": st + xc,
+                                "skipped": skipped_tests(log.read_text(errors="replace"))}]
             tests = sum(per_type[t] for t in chunks[k])
             times.update({t: secs * per_type[t] / tests for t in chunks[k]})
         else:
@@ -333,6 +364,10 @@ def main() -> int:
     if ran != expected:
         print(f"[tests] ERROR: ran {ran} tests but `swift test list` lists {expected}; this run counts as failed.", flush=True)
         status = status or 1
+
+    if status == 0:
+        status = report_skipped([s for c in passed for s in c.get("skipped", [])],
+                                os.environ.get("SPINLAB_ON_GITHUB_MAC") == "1")
 
     if failed and not DIAGNOSTIC:
         # A suspect that never started has not been cleared, so it stays first in the next run.
