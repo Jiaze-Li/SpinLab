@@ -36,7 +36,7 @@ struct InboxAgentOtherFilesTests {
             importPipeline: pipeline,
             draftBuilder: InboxConfirmationDraftBuilder(
                 metadataExtension: pipeline.metadataExtension,
-                sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
+                sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty),
                 workflowDefinitions: WorkflowDefinitionStore().loadResult().definitions
             )
         )
