@@ -97,7 +97,7 @@ enum ResearchPublishScopeCommand {
         store: ResearchPublishScopeStore,
         environment: InboxAgentCommandLine.Environment
     ) throws -> ResearchPublishScopeRequest {
-        let (libraryRoot, _) = try InboxAgentCommandLine.topicsLibraryAndOutput(words: words, environment: environment)
+        let (libraryRoot, _) = try InboxAgentCommandLine.libraryAndOutput(words: words, environment: environment)
         let remote = (words["--remote"] ?? "").trimmingCharacters(in: .whitespaces)
         let branch = (words["--branch"] ?? "").trimmingCharacters(in: .whitespaces)
         let site = (words["--site"] ?? "").trimmingCharacters(in: .whitespaces)

@@ -102,7 +102,7 @@ enum ResearchSubmitCommand {
         let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
         let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
         var draft = try InboxAgentCommandLine.readDraft(draftPath)
-        let (libraryRoot, output) = try InboxAgentCommandLine.topicsLibraryAndOutput(words: words, environment: environment)
+        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(words: words, environment: environment)
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
 

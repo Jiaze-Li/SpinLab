@@ -93,7 +93,7 @@ struct LibrarySearchPreviewDetailView: View {
 
     private func preview(sample: LibrarySample, target: SearchPreviewTarget) -> some View {
         let batch = appState.library.libraryExistingBatchesByID[sample.batchId]
-        let sections = computation.makeDetailSections(for: sample, batch: batch)
+        let sections = computation.makeDetailSections(for: sample, batch: batch, growths: appState.loadGrowthRecord(batchID: sample.batchId))
         return ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack(alignment: .firstTextBaseline) {

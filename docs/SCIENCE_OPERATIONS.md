@@ -21,9 +21,9 @@ This page says how to work. The science and the data rules live in their own doc
 
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
-| Read data | `preview`, `samples`, `trial status`, `archive-folders list`, `topics list`, `topics show`, `topics publish-scope show` | nothing | no |
+| Read data | `preview`, `samples`, `trial status`, `archive-folders list`, `topics list`, `topics show`, `topics publish-scope show`, `growths check` | nothing | no |
 | Temporary analysis | `analyze list`, `analyze options`, `analyze run`, `analyze figures`, `analyze extract`, `analyze recompute` | only a new `--out` file or folder, never the Library; nothing is kept | no |
-| Library write (the researcher confirms each one) | `apply` (can also move input files to the Trash; `--clean-input` deletes them), `run` (the same, after its own confirmation step), `plot`, `archive-folders set`, `archive-folders remove`, `trial reset` | Library, settings or trial state | no |
+| Library write (the researcher confirms each one) | `apply` (can also move input files to the Trash; `--clean-input` deletes them), `run` (the same, after its own confirmation step), `plot`, `archive-folders set`, `archive-folders remove`, `trial reset`, `growths convert` | Library, settings or trial state | no |
 | Research draft | `topics save`, `topics submit` | one immutable update under `records/research/` of the Library (Notes, Sample Results and raw data are never touched); `submit` also draws the standard figures first | when a matching authorization exists and the draft is not marked `localOnly`, SpinLab syncs the update after the save completes |
 | Check the latest pushed update | `topics publish --verify-only <update-id> --topic <id>` | local sync status only | requests the published data and pages from the authorized site, without publishing |
 | Sync to the private site | `topics publish` (and post-save sync of `topics save` / `topics submit`) | `public/research/` of the authorized site, through the authorized remote only | yes, only inside the authorized remote, branch, site, audience and topics; without a matching authorization or with `localOnly: true` nothing leaves (`localOnly` / `savedHere`) |

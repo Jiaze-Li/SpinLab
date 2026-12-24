@@ -1,5 +1,6 @@
 """Web Library search must answer numeric terms from ONE Growth layer (same rule as the desktop Library)."""
 import json
+import re
 import shutil
 import subprocess
 import textwrap
@@ -63,6 +64,38 @@ def test_batch_without_growth_keeps_legacy_search():
     legacy = sample(numericDisplay={"温度": "800 °C"})
     library = {"samples": [legacy], "growth": {"growths": []}}
     assert run({"library": library, "queries": ["800c"]}) == [True]
+
+
+def test_sample_page_numbers_come_from_growth_layers():
+    """The page of a Sample with Growth layers lists them, never the old numbers for the same conditions."""
+    harness = textwrap.dedent(
+        """
+        const fs = require("fs"), vm = require("vm");
+        const [, dir, payload] = process.argv;
+        const {growths, samples} = JSON.parse(payload);
+        const ctx = {state: {library: {samples, growth: {growths}}, report: null, filters: {}}, Intl, console, isEmptyMetadataValue: (v) => !v};
+        vm.createContext(ctx);
+        vm.runInContext(fs.readFileSync(dir + "/app-search.js", "utf8") + "\\nthis.entries = sampleNumericEntries; this.old = [...OLD_GROWTH_FIELDS];", ctx);
+        console.log(JSON.stringify({entries: ctx.entries(samples[0]), old: ctx.old}));
+        """
+    )
+
+    def show(growths):
+        old = sample(numericDisplay={"温度": "100 °C", "电阻": "5 kΩ"})
+        out = subprocess.run(["node", "-e", harness, str(SEARCH_JS.parent), json.dumps({"samples": [old], "growths": growths})],
+                             capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    assert show([])["entries"] == [["温度", "100 °C"], ["电阻", "5 kΩ"]]
+    one = show([layer(0, 700, 60)])
+    assert one["entries"] == [["Growth Date", "2026-11-01"], ["Growth Temperature", "700 °C"], ["Oxygen Pressure", "60 mTorr"], ["电阻", "5 kΩ"]]
+    assert ["Layer 2 · Growth Temperature", "650 °C"] in show([layer(0, 700, 60), layer(1, 650, 60)])["entries"]
+
+    swift = (ROOT / "Sources/SpinLabApp/Library/Growth/GrowthNumericFields.swift").read_text(encoding="utf-8")
+    table = swift.split("names:", 1)[1].split("\n    ]", 1)[0]
+    assert set(re.findall(r'"([^"\x00-\x7f]+)"', table)) == set(one["old"])
+    for page in ("app-notes-report.js", "compare.js"):
+        assert "sampleNumericEntries(sample)" in (SEARCH_JS.parent / page).read_text(encoding="utf-8")
 
 
 def test_compare_shows_tag_units_not_shorthand():

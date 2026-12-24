@@ -55,7 +55,7 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 - Fail-closed (K13): a missing database with a non-empty `storage/`, a corrupt database or an unknown schema version stop with an error; they are never read as empty.
 - The pre-asset `permanentlyDeleteTrashedSample` refuses V2 samples that have assets or while an operation is pending; deletion goes through `planPermanentSampleDeletion` / `commitPermanentSampleDeletion`.
 - V2 backup is a verified snapshot folder (`Library/Backup/`: `spinlab-backup-<UTC>/` with `backup_manifest.json`, SQLite online backup, 3 kept, restore only into an empty folder), taken by `syncBackup` / `LibraryBackupEntry`, never the V1 file mirror.
-- Growth records live in V2 `batch.json` `growths` (`LibraryStore+Growth`); `GrowthProjection` is rebuilt from them and is not an authority.
+- Growth records live in V2 `batch.json` `growths` (`LibraryStore+Growth`); `GrowthProjection` is rebuilt from them and is not an authority. Once a Batch has Growths, the old numbers of its growth conditions stay stored but are not shown: `GrowthNumericFields` gives readers the Growth values instead. `GrowthConversion` makes the first Growth of an old Batch from a reviewed plan ([`growths`](../inbox/AGENT_CLI.md#old-growth-conditions-growths-spinlabgrowth-conversionv1)).
 
 ## Research topics
 

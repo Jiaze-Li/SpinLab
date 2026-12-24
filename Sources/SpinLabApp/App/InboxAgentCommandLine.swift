@@ -115,6 +115,7 @@ enum InboxAgentCommandLine {
         if command == "trial" { return try trial(arguments: arguments, environment: environment) }
         if command == "analyze" { return try analyze(arguments: arguments, environment: environment) }
         if command == "topics" { return try topics(arguments: arguments, environment: environment) }
+        if command == "growths" { return try growths(arguments: arguments, environment: environment) }
         if command == "run" {
             // Strict before anything is read: every later lookup below then sees the one value given (#608).
             _ = try InboxAgentArguments.parse(
@@ -225,7 +226,7 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, analyze, topics, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, analyze, topics, growths, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
