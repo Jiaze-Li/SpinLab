@@ -26,12 +26,15 @@ struct PublishPrimaryView: View {
         }
         .onAppear {
             publish.refreshResearchStatus()
+            publish.refreshHold()
         }
         .onChange(of: selectedLibraryPath) { _, _ in
             publish.refreshResearchStatus()
+            publish.refreshHold()
         }
         .onChange(of: selectedWebRepoPath) { _, _ in
             publish.refreshResearchStatus()
+            publish.refreshHold()
         }
         .sheet(item: $requestPendingConfirmation) { request in
             ConfirmScopeRequestSheet(
@@ -129,14 +132,55 @@ struct PublishPrimaryView: View {
 
                 Button("Refresh status") {
                     publish.refreshResearchStatus()
+                    publish.refreshHold()
                 }
                 .font(.callout)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("Publish.RefreshButton")
             }
 
+            if let hold = publish.hold { holdView(hold) }
             statusView
         }
+    }
+
+    /// The update that waits for a person: what is held, why, and what can be done about it.
+    private func holdView(_ hold: WebPublishHold) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                Image(systemName: "hand.raised")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.orange)
+                Text(hold.title)
+                    .font(.callout.weight(.semibold))
+                Spacer()
+            }
+            Text(hold.summary)
+                .font(.callout)
+                .textSelection(.enabled)
+            if let removals = hold.removals {
+                ForEach(removals.groups, id: \.label) { group in
+                    infoRow(label: group.label, value: PublishPresentation.shortList(group.names), id: nil)
+                }
+            }
+            Text(PublishPresentation.holdAdvice(hold.kind))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Text("Held since \(hold.heldAt, format: .dateTime.month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            if hold.kind == .removals {
+                Button("Publish anyway") {
+                    publish.publishAnyway()
+                }
+                .font(.callout)
+                .buttonStyle(.borderedProminent)
+                .disabled(publish.isRunning)
+                .accessibilityIdentifier("Publish.PublishAnywayButton")
+            }
+        }
+        .cardStyle()
+        .accessibilityIdentifier("Publish.HoldCard")
     }
 
     @ViewBuilder
@@ -483,6 +527,7 @@ enum PublishPresentation {
         case .running: return "Publishing..."
         case .noChanges: return "No changes to publish."
         case .pushedToRemote: return "Pushed to GitHub."
+        case .held: return "Held. Nothing was published."
         case let .failed(stage, _): return "Publish failed (\(stageLabel(stage)))."
         }
     }
@@ -492,14 +537,34 @@ enum PublishPresentation {
         case .pushedToRemote: return PublishFeatureStore.deploymentUnverifiedMessage
         case .noChanges: return "Site is already up to date."
         case let .failed(_, summary): return summary
-        case .idle, .running: return nil
+        case .idle, .running, .held: return nil
         }
+    }
+
+    /// What the person can do about a held update.
+    static func holdAdvice(_ kind: WebPublishHold.Kind) -> String {
+        switch kind {
+        case .removals:
+            return "The page stays as it is until you decide. Publish anyway if this is what you want; otherwise restore the content in the Library and the update goes out by itself."
+        case .conflict:
+            return "Nothing was forced. Resolve it in the Web Repository, then press Publish to web."
+        case .publish:
+            return "SpinLab tries again by itself. If it keeps failing, check the network and the GitHub sign-in of the Web Repository."
+        case .export, .validate, .check:
+            return "The page stays as it is. SpinLab tries again by itself; Publish to web tries now."
+        }
+    }
+
+    static func shortList(_ names: [String], limit: Int = 20) -> String {
+        let shown = names.prefix(limit).joined(separator: ", ")
+        return names.count > limit ? "\(shown) and \(names.count - limit) more" : shown
     }
 
     static func iconName(for outcome: PublishOutcome) -> String {
         switch outcome {
         case .running: return "arrow.triangle.2.circlepath"
         case .noChanges, .pushedToRemote: return "checkmark.circle"
+        case .held: return "hand.raised"
         case .failed: return "exclamationmark.triangle"
         case .idle: return "square.and.arrow.up"
         }
@@ -514,7 +579,8 @@ enum PublishPresentation {
         switch stage {
         case .export: return "export"
         case .validate: return "validation"
-        case .check: return "change check"
+        case .check: return "page check"
+        case .conflict: return "Web Repository conflict"
         case .publish: return "git publish"
         case .process: return "script"
         case .launch: return "could not start"

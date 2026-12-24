@@ -6,7 +6,7 @@ external disk, so enqueueing and checking work with the disk unplugged. A task b
 the flows to replay, input fingerprints (source, fixture+harness, environment) and the evidence produced by
 the verifier. No daemon, no timer: every command runs once and exits.
 
-  enqueue  --pr N --sha <sha|HEAD> [--flows all|a,b]   queue (supersedes older tasks of that PR)
+  enqueue  --pr N --sha <sha|HEAD> [--flows all|every|a,b]   queue (supersedes older tasks of that PR)
   run      [--wait-busy SEC]                           one batch: one VM for every pending task
   check    --pr N --sha <sha|HEAD> [--flows ...]       exit 0 only with valid evidence (the deliver check)
   status   [--pr N]                                    JSON of all tasks
@@ -34,7 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", ".."))
 VERIFY_REPLAY = os.path.join(HERE, "verify_replay.py")
 ALL_FLOWS = ["area_smoke", "sample_gallery", "three_omega_batch_screening"]
-# Flows a task may name with --flows; "all" stays the default three. A change that needs only one of these names it.
+# Flows a task may name with --flows; "all" stays the default three and "every" is this whole list (the checkup).
+# A change that needs only one of these names it.
 KNOWN_FLOWS = ALL_FLOWS + ["archive_folders_settings", "archive_folders_failure", "inbox_discard", "publish_page", "sample_history_warning",
                            "three_omega_sample_result"]
 MAX_ATTEMPTS = 3
@@ -390,6 +391,8 @@ def stop_message(pr, stops, tasks=None):
 def parse_flows(arg):
     if arg == "all":
         return list(ALL_FLOWS)
+    if arg == "every":
+        return list(KNOWN_FLOWS)
     flows = [f for f in arg.split(",") if f]
     if not flows or any(f not in KNOWN_FLOWS for f in flows):
         raise SystemExit(f"refuse: invalid --flows {arg!r}")

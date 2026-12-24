@@ -9,67 +9,8 @@ enum PublishTrigger: String, Sendable, Equatable {
     case automatic
 }
 
-/// The step of the publish script that failed.
-enum PublishFailureStage: String, Sendable, Equatable {
-    case export
-    case validate
-    case check
-    case publish
-    case process
-    case launch
-}
-
-enum PublishOutcome: Equatable {
-    case idle
-    case running
-    case noChanges
-    /// Changes were committed and pushed to the web repository. Whether Cloudflare finished deploying is not known.
-    case pushedToRemote
-    case failed(stage: PublishFailureStage, summary: String)
-}
-
-struct PublishOutputLine: Sendable, Hashable {
-    var kind: WebLibraryPublishOutputKind
-    var line: String
-}
-
-/// Pure interpretation of a finished publish script run.
-enum PublishOutcomeResolver {
-    static let noChangesMarker = "No web snapshot changes"
-
-    static func resolve(exitCode: Int32, outputLines: [PublishOutputLine]) -> PublishOutcome {
-        if exitCode == 0 {
-            let hasNoChanges = outputLines.contains { $0.line.contains(noChangesMarker) }
-            return hasNoChanges ? .noChanges : .pushedToRemote
-        }
-        return .failed(stage: failureStage(outputLines: outputLines), summary: failureSummary(exitCode: exitCode, outputLines: outputLines))
-    }
-
-    static func failureStage(outputLines: [PublishOutputLine]) -> PublishFailureStage {
-        for entry in outputLines.reversed() {
-            let line = entry.line
-            guard line.hasPrefix("[publish-web] ") else { continue }
-            if line.contains("Exporting") { return .export }
-            if line.contains("Validating") { return .validate }
-            if line.contains("Checking") { return .check }
-            if line.contains("Publishing") { return .publish }
-        }
-        return .process
-    }
-
-    static func failureSummary(exitCode: Int32, outputLines: [PublishOutputLine]) -> String {
-        if let stderrLine = outputLines.reversed().first(where: { $0.kind == .stderr })?.line.trimmingCharacters(in: .whitespacesAndNewlines),
-           !stderrLine.isEmpty {
-            return stderrLine
-        }
-        if let lastLine = outputLines.last?.line.trimmingCharacters(in: .whitespacesAndNewlines), !lastLine.isEmpty {
-            return lastLine
-        }
-        return "Publish script exited with code \(exitCode)."
-    }
-}
-
-/// The single owner of web library publishing: its status (memory only) and the one orchestration entry.
+/// The single owner of web library publishing: its status (memory only, except a held update, which
+/// `WebPublishStateStore` keeps) and the one orchestration entry.
 /// Manual and automatic publishes both go through `publishWebLibrary(trigger:)`. Both the Library to publish
 /// (`selectedLibraryRootPath`) and the target Web Repository (`selectedWebRepoPath`) come solely from SpinLab
 /// settings; scripts and templates come from the app's bundled `Publish/` directory.
@@ -155,6 +96,8 @@ final class PublishFeatureStore {
     private(set) var webRepoPath: String?
     private(set) var outputLines: [PublishOutputLine] = []
     private(set) var completedAt: Date?
+    /// The update that waits for a person, from the record shared with the background run; nil when none does.
+    private(set) var hold: WebPublishHold?
 
     // Research topic authorization & sync state (read from the existing stores; no second status store).
     private(set) var researchSnapshot = PublishResearchSnapshot()
@@ -170,6 +113,7 @@ final class PublishFeatureStore {
     /// SpinLab's currently configured Web Repository path (`LibrarySettings.webLibraryRepoPath`).
     @ObservationIgnored var selectedWebRepoPath: () -> String? = { nil }
     @ObservationIgnored var researchPublishDirectory: URL? = nil
+    @ObservationIgnored var publishStateURL: URL? = nil
 
     @ObservationIgnored private let publisher: any WebLibraryPublishingCapability
     @ObservationIgnored let publishRootURL: URL
@@ -510,14 +454,37 @@ final class PublishFeatureStore {
         }
     }
 
+    // MARK: Held updates
+
+    /// Reads what waits for a person: the background run may have held an update while the app was closed.
+    func refreshHold() {
+        guard let library = Self.trimmed(selectedLibraryRootPath()), let webRepo = Self.trimmed(selectedWebRepoPath()) else {
+            hold = nil
+            return
+        }
+        hold = WebLibraryPublishRun.waitingHold(
+            libraryRoot: URL(fileURLWithPath: library), webRepo: URL(fileURLWithPath: webRepo), stateURL: publishStateURL
+        )
+    }
+
+    /// The person agreed to the removals on the page, and only to those. If something else would disappear by now it
+    /// is held again and asks again, on purpose: they have not seen that list yet.
+    func publishAnyway() {
+        guard let removals = hold?.removals else { return }
+        publishWebLibrary(trigger: .manual, approvedRemovals: removals.fingerprint)
+    }
+
+    private static func trimmed(_ path: String?) -> String? {
+        guard let path = path?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
+        return path
+    }
+
     // MARK: Orchestration (the one entry)
 
-    func publishWebLibrary(trigger: PublishTrigger = .manual) {
+    func publishWebLibrary(trigger: PublishTrigger = .manual, approvedRemovals: String? = nil) {
         guard !isRunning else { return }
-        let rawLibraryPath = selectedLibraryRootPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rawWebRepoPath = selectedWebRepoPath()?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let effectiveLibraryPath = (rawLibraryPath?.isEmpty == false) ? rawLibraryPath : nil
-        let effectiveWebRepoPath = (rawWebRepoPath?.isEmpty == false) ? rawWebRepoPath : nil
+        let effectiveLibraryPath = Self.trimmed(selectedLibraryRootPath())
+        let effectiveWebRepoPath = Self.trimmed(selectedWebRepoPath())
 
         // When no Web Repository has been configured yet, automatic background triggers (Library load,
         // sample edits, Rules saves) are a quiet no-op so they do not record a spurious launch failure or
@@ -540,6 +507,7 @@ final class PublishFeatureStore {
         let webRepoURL = URL(fileURLWithPath: webPath)
         let publishRootURL = self.publishRootURL
         let publisher = self.publisher
+        let stateURL = publishStateURL
 
         begin(trigger: trigger, libraryRootPath: rootPath, webRepoPath: webPath)
 
@@ -558,18 +526,21 @@ final class PublishFeatureStore {
                 return
             }
             do {
-                let exitCode = try await WebLibraryPublishRun.run(
+                let outcome = try await WebLibraryPublishRun.run(
                     publisher: publisher,
                     publishRootURL: publishRootURL,
                     libraryRootURL: libraryRootURL,
-                    webRepoURL: webRepoURL
+                    webRepoURL: webRepoURL,
+                    approvedRemovals: approvedRemovals,
+                    stateURL: stateURL
                 ) { kind, line in
                     continuation.yield(PublishOutputLine(kind: kind, line: line))
                 }
                 continuation.finish()
                 await consumer.value
                 await MainActor.run {
-                    self.finish(exitCode: exitCode)
+                    self.finish(outcome)
+                    self.refreshHold()
                     self.autoPublisher.publishFinished()
                 }
             } catch {
@@ -599,8 +570,8 @@ final class PublishFeatureStore {
         outputLines.append(.init(kind: kind, line: line))
     }
 
-    func finish(exitCode: Int32, now: Date = Date()) {
-        outcome = PublishOutcomeResolver.resolve(exitCode: exitCode, outputLines: outputLines)
+    func finish(_ outcome: PublishOutcome, now: Date = Date()) {
+        self.outcome = outcome
         completedAt = now
     }
 
