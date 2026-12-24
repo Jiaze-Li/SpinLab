@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:33:29.774Z",
+  "task": {
+    "id": "cloud-test-github/bundled-script",
+    "branch": "cloud-test-github/bundled-script",
+    "title": "cloud-test-github/bundled-script",
+    "task": "Development branch: cloud-test-github/bundled-script",
+    "started": "2026-12-24T07:32:08Z",
+    "status": "In progress",
+    "current": "Trial: bundled script guard",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T07:33:15Z",
+        "text": "Start every bundled script through one place and check the app signature before review"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "95d98190c16676db0974accb87a9b40c55ae8d25",
+        "branch": "cloud-test-github/bundled-script",
+        "timestamp": "2026-12-24T07:32:08Z",
+        "message": "Start every bundled script through one place and check the app signature before review"
+      },
+      {
+        "sha": "eb72f304b67128e1a50ed66a87ca624d22b9fc63",
+        "branch": "cloud-test-github/bundled-script",
+        "timestamp": "2026-12-24T07:33:15Z",
+        "message": "Trial: bundled script guard"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
