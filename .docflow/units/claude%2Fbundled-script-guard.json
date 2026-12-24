@@ -19,7 +19,14 @@
         "message": "Start every bundled script through one place and check the app signature before review"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 869,
+      "state": "open",
+      "title": "Start every bundled script through one place and check the app signature before review",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/869",
+      "merged": false,
+      "updatedAt": "2026-12-24T09:01:47Z"
+    },
     "completed": null,
     "outcome": null
   }
