@@ -113,9 +113,9 @@ def settle(head: str, waiting: list[str]) -> None:
         return
     for issue in labelled("all"):
         pull = ci_mac.api(f"pulls/{issue['number']}")
-        tested = pull["head"]["sha"] == head or pull["merged_at"] and subprocess.run(
-            ["git", "merge-base", "--is-ancestor", pull["merge_commit_sha"], head], capture_output=True).returncode == 0
-        if tested:
+        # GitHub compares, because this checkout may hold only part of the history.
+        if pull["head"]["sha"] == head or pull["merged_at"] and ci_mac.api(
+                f"compare/{pull['merge_commit_sha']}...{head}?per_page=1")["status"] in ("ahead", "identical"):
             ci_mac.api(f"issues/{issue['number']}/comments", "-X", "POST", "-f", f"""body=The tests that waited for Jack's Mac passed there, in the full run of {head}.
 
 ---

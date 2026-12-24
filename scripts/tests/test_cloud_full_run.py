@@ -63,7 +63,8 @@ class NextStepTests(unittest.TestCase):
 class FakeGitHub:
     """Answers the API calls; ``jobs`` holds the job of each run in the order the runs start."""
 
-    def __init__(self, jobs, existing=0, labelled=(), pulls=None):
+    def __init__(self, jobs, existing=0, labelled=(), pulls=None, compared="diverged"):
+        self.compared = compared
         self.jobs, self.runs, self.labelled, self.pulls = jobs, existing, list(labelled), pulls or {}
         self.sent, self.comments = [], []
 
@@ -87,6 +88,9 @@ class FakeGitHub:
             return self.labelled
         elif path.endswith("/pulls"):
             return [{"number": 5, "state": "open", "head": {"ref": "claude/x"}}]
+        elif path.startswith("compare/"):
+            assert path.startswith(f"compare/{'d' * 40}...{HEAD}")
+            return {"status": self.compared}
         elif path.startswith("pulls/"):
             return self.pulls[int(path.split("/")[1])]
         elif path.endswith("comments?per_page=100"):
@@ -98,14 +102,12 @@ class FakeGitHub:
 
 
 class RunTests(unittest.TestCase):
-    def run_it(self, github, log=LOG, paths="Sources/App.swift", ancestor=True):
+    def run_it(self, github, log=LOG, paths="Sources/App.swift"):
         def git(*args):
             return {"branch": "claude/x", "merge-base": "b" * 40}.get(args[0], paths)
 
         def run(command, **_):
-            if "logs" in command[-1]:
-                return subprocess.CompletedProcess(command, 0, log)
-            return subprocess.CompletedProcess(command, 0 if ancestor else 1)
+            return subprocess.CompletedProcess(command, 0, log)
 
         out = io.StringIO()
         with mock.patch.object(ci_mac, "api", github), mock.patch.object(mod, "git", git), \
@@ -143,10 +145,11 @@ class RunTests(unittest.TestCase):
 
     def test_run_on_jacks_mac_settles_the_merged_changes_it_contains(self):
         merged = {"head": {"sha": "c" * 40}, "merged_at": "2026-12-24", "merge_commit_sha": "d" * 40}
-        for log, ancestor, settled in (("", True, 1), ("", False, 0), (LOG, True, 0)):
-            github = FakeGitHub([job(label="spinlab-mac")], labelled=[{"number": 3}], pulls={3: merged})
-            self.run_it(github, log, paths="Sources/AFM.swift", ancestor=ancestor)
-            self.assertEqual(len(github.did("DELETE", f"issues/3/labels/{mod.LABEL}")), settled, (log, ancestor))
+        for log, compared, settled in (("", "ahead", 1), ("", "identical", 1), ("", "diverged", 0), ("", "behind", 0),
+                                       (LOG, "ahead", 0)):
+            github = FakeGitHub([job(label="spinlab-mac")], labelled=[{"number": 3}], pulls={3: merged}, compared=compared)
+            self.run_it(github, log, paths="Sources/AFM.swift")
+            self.assertEqual(len(github.did("DELETE", f"issues/3/labels/{mod.LABEL}")), settled, (log, compared))
             self.assertEqual(len(github.comments), settled)
 
 

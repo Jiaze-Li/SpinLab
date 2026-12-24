@@ -21,6 +21,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
+          # Every branch of this repository as origin/<name>, also for a fork's pull request: the step on the
+          # skipped full Swift run compares with origin/main.
           fetch-depth: 0
 
       # Also checks through the GitHub API that every "Planned" rule and every non-empty

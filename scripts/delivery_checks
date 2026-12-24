@@ -51,8 +51,10 @@ def scripts_swift_uses(ref):
         words |= {w + ".py" for line in re.findall(r"(?m)^\s*(?:from|import) .*$", code) for w in re.findall(r"\w+", line)}
         return set().union(*(named.get(w, set()) | folders.get(w, set()) for w in words))
 
+    # Swift may add the ending itself, as in "\(name).py". A one-word name such as "launch" says too little.
+    stems = {Path(name).stem: name for name in named if re.search("[_-]", Path(name).stem)}
     swift = subprocess.run(["git", "grep", "-hF", "-f", "-", ref, "--", "Sources", "Tests"],
-                           input="\n".join([*named, *folders]) + "\n", text=True, stdout=subprocess.PIPE)
+                           input="\n".join([*named, *folders, *stems]) + "\n", text=True, stdout=subprocess.PIPE)
     if swift.returncode not in (0, 1):
         swift.check_returncode()
     batch = subprocess.run(["git", "cat-file", "--batch"], input="".join(f"{ref}:{f}\n" for f in files).encode(),
@@ -62,7 +64,9 @@ def scripts_swift_uses(ref):
         header, batch = batch.split(b"\n", 1)
         size = int(header.split()[2])
         texts[f], batch = batch[:size].decode(errors="replace"), batch[size + 1:]
-    reached, todo = set(), uses(swift.stdout, r"(?:^|\s)//")  # not the one in "https://"
+    slashes = r"(?:^|\s)//"  # not the one in "https://"
+    words = re.findall(r"[\w-]+", re.sub(rf"(?m){slashes}.*$", "", swift.stdout))
+    reached, todo = set(), uses(swift.stdout, slashes).union(*(named[stems[w]] for w in words if w in stems))
     while todo:
         f = todo.pop()
         reached.add(f)

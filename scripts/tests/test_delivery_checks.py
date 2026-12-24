@@ -70,6 +70,7 @@ APP = "Sources/App.swift"
     ({}, False),
     ({"Tests/AppTests.swift": 'let url = "https://x/tool.py"'}, True),  # named after a "//"
     ({"Tests/AppTests.swift": "// see tool.py"}, False),
+    ({"scripts/my_tool.sh": "python3 tool.py", "Tests/AppTests.swift": 'run("\\(name("my_tool")).sh")'}, True),
     ({"scripts/caller.sh": "python3 tool.py"}, False),  # its caller is not used either
     ({"scripts/caller.sh": "python3 scripts/tool.py", "Tests/AppTests.swift": 'run("caller.sh")'}, True),
     ({"scripts/caller.sh": "# like tool.py", "Tests/AppTests.swift": 'run("caller.sh")'}, False),
