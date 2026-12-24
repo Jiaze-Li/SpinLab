@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:14:58.895Z",
+  "updatedAt": "2026-12-24T09:15:04.819Z",
   "task": {
     "id": "claude/parallel-groups-new-layout",
     "branch": "claude/parallel-groups-new-layout",
@@ -19,7 +19,14 @@
         "message": "Run the Swift test groups side by side with SwiftPM's newer build system too"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 870,
+      "state": "open",
+      "title": "Run the Swift test groups side by side with SwiftPM's newer build system too",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/870",
+      "merged": false,
+      "updatedAt": "2026-12-24T09:14:51Z"
+    },
     "completed": null,
     "outcome": null
   }
