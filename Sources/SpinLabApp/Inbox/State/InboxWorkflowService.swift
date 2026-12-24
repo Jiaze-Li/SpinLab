@@ -7,23 +7,6 @@ struct InboxRecomputeHintsOutcome {
 
 @MainActor
 struct InboxWorkflowService {
-    func importFiles(
-        urls: [URL],
-        inboxStore: InboxFeatureStore,
-        inboxImportFilter: InboxImportFilterService,
-        importPipeline: SpinLabImportPipeline,
-        excludedOriginalPaths: Set<String>,
-        excludedContentFingerprints: Set<String>
-    ) -> [SpinLabDomain.PendingImport] {
-        inboxStore.importFiles(
-            from: urls,
-            inboxImportFilter: inboxImportFilter,
-            importPipeline: importPipeline,
-            excludedOriginalFilePaths: excludedOriginalPaths,
-            excludedContentFingerprints: excludedContentFingerprints
-        )
-    }
-
     func recomputeAllPendingParsedHints(
         inboxStore: InboxFeatureStore,
         existingWorkspaceByPendingID: [String: InboxPendingWorkspaceState],

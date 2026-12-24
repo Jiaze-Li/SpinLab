@@ -4,7 +4,6 @@ import SpinLabDomain
 struct AHEPlotPayloads: Sendable {
     let manifestPayload: WorkbenchPlotPayload
     let displayPayload: WorkbenchPlotPayload
-    let warnings: [String]
 }
 
 /// Builds the AHE plot payloads, for display and for the saved manifest.
@@ -117,8 +116,7 @@ struct BuildAHEPlotPayloadUseCase {
 
         return AHEPlotPayloads(
             manifestPayload: manifestPayload,
-            displayPayload: displayPayload,
-            warnings: plan.warnings
+            displayPayload: displayPayload
         )
     }
 }

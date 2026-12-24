@@ -25,13 +25,11 @@ struct V515OriginTreatmentSemanticTests {
         ruleSet.loadWarnings = ruleSet.compile()
         let loadResult = RuleLoader.LoadResult(
             ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
             metadata: RuleLoader.RuleMetadata(
                 schemaVersion: ruleSet.version,
                 sourceLabel: "test",
                 sourcePath: "",
-                contentHash: "test",
-                loadedAt: .now
+                contentHash: "test"
             )
         )
         return InlineRuleProvider(loadResult: loadResult)
@@ -65,10 +63,8 @@ struct V515OriginTreatmentSemanticTests {
         let provider = try makeProvider(config: Self.configWithOrigin)
         let ruleBook = RegistrySubstrateRuleBook(ruleLoadResult: RuleLoader.LoadResult(
             ruleSet: provider.ruleSet(),
-            warnings: [],
             metadata: RuleLoader.RuleMetadata(
-                schemaVersion: 4, sourceLabel: "test", sourcePath: "", contentHash: "test",
-                loadedAt: .now
+                schemaVersion: 4, sourceLabel: "test", sourcePath: "", contentHash: "test"
             )
         ))
         #expect(ruleBook.hasStandaloneOriginToken(fileName: "PN001_origin_STO001", originalFilePath: .some("")))

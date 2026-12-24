@@ -135,8 +135,8 @@ struct ControlsRestoreTests {
         func restore(processing: AFMProcessingConfiguration, bar: AFMScaleBarSetting,
                      display: HeatmapTabRenderState) async throws -> (AFMWorkspaceStore, Data) {
             let config = AFMPackConfig(packState: AFMPackState(processingConfiguration: processing, scaleBar: bar), displayState: display)
-            let pack = AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
-                                    config: try JSONEncoder().encode(config), result: try JSONEncoder().encode(result))
+            let pack = try AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
+                                    config: config, result: result)
             let store = AFMWorkspaceStore(workflowID: "afm")
             store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
             for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
@@ -229,8 +229,8 @@ struct ControlsRestoreTests {
         let config = AFMPackConfig(
             packState: AFMPackState(processingConfiguration: AFMProcessingConfiguration(activeChannelID: "c"), scaleBar: AFMScaleBarSetting(mode: .off)),
             displayState: display, cachedSearchResults: search, analyzedHit: analyzed, analyzedNumericDisplay: numeric)
-        let pack = AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: [analyzed?.sampleKey ?? "k"], sourceFingerprint: "f",
-                                config: try JSONEncoder().encode(config), result: try JSONEncoder().encode(result))
+        let pack = try AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: [analyzed?.sampleKey ?? "k"], sourceFingerprint: "f",
+                                config: config, result: result)
         let store = AFMWorkspaceStore(workflowID: "afm")
         store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
         for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
@@ -292,8 +292,8 @@ struct ControlsRestoreTests {
             let config = RSMPackConfig(
                 packState: RSMPackState(sourceFileIdentity: file.path, detectorColumnName: "Detector", activeView: .hl),
                 displayState: display, cachedSearchResults: search, analyzedHit: analyzed)
-            let pack = AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: [b.sampleKey], sourceFingerprint: "f",
-                                    config: try JSONEncoder().encode(config), result: Data("{}".utf8))
+            let pack = try AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: [b.sampleKey], sourceFingerprint: "f",
+                                    config: config, result: RSMPackResult())
             let store = RSMWorkspaceStore(workflowID: "rsm")
             store.restoreFromPack(config: config, result: RSMPackResult(), pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
             for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
@@ -379,8 +379,8 @@ struct ControlsRestoreTests {
             let config = RSMPackConfig(
                 packState: RSMPackState(sourceFileIdentity: file.path, detectorColumnName: "Detector", activeView: .hl),
                 displayState: display, cachedSearchResults: search, analyzedHit: b, analyzedNumericDisplay: bNumeric)
-            let pack = AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: [b.sampleKey], sourceFingerprint: "f",
-                                    config: try JSONEncoder().encode(config), result: Data("{}".utf8))
+            let pack = try AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: [b.sampleKey], sourceFingerprint: "f",
+                                    config: config, result: RSMPackResult())
             let store = RSMWorkspaceStore(workflowID: "rsm")
             store.restoreFromPack(config: config, result: RSMPackResult(), pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
             for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
@@ -450,8 +450,8 @@ struct ControlsRestoreTests {
             let config = RSMPackConfig(
                 packState: RSMPackState(sourceFileIdentity: file.path, detectorColumnName: "Detector", activeView: .hl),
                 displayState: display)
-            let pack = AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: ["k"], sourceFingerprint: "f",
-                                    config: try JSONEncoder().encode(config), result: Data("{}".utf8))
+            let pack = try AnalysisPack(label: "scan", workflowID: "rsm", filePaths: [file.path], sampleKeys: ["k"], sourceFingerprint: "f",
+                                    config: config, result: RSMPackResult())
             let store = RSMWorkspaceStore(workflowID: "rsm")
             store.restoreFromPack(config: config, result: RSMPackResult(), pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
             for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }

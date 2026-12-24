@@ -512,7 +512,6 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: WorkbenchAxisMapping(xField: "X (\(CanonicalAFMDataset.xUnit))", yField: "Y (\(CanonicalAFMDataset.yUnit))"),
             semanticParams: warningLog.recorded(in: semanticParams),
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

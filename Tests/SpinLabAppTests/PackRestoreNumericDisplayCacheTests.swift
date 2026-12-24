@@ -51,13 +51,6 @@ struct PackRestoreNumericDisplayCacheTests {
         )
     }
 
-    /// Waits for the restore's real refresh task to finish (written or dropped as superseded).
-    /// Completion-based, so heavy CPU contention can delay it but never makes it time out.
-    @MainActor
-    private func waitForRefresh(_ wfs: WorkbenchFeatureStore, _ wf: String) async {
-        await wfs.awaitNumericDisplayRefresh(for: wf)
-    }
-
     // MARK: - 1. Multi-sample restore fills numeric display for every restored sampleKey
 
     @MainActor
@@ -75,9 +68,9 @@ struct PackRestoreNumericDisplayCacheTests {
             makeHit(id: "ahe-b", workflowID: "ahe", workflowCanonicalID: "ahe", sampleKey: "PN32|o|STO|111"),
         ]
 
-        wfs.restoreSearchState(results: hits, queryText: "ahe pn3", for: .ahe)
+        let refresh = wfs.restoreSearchState(results: hits, queryText: "ahe pn3", for: .ahe)
 
-        await waitForRefresh(wfs, .ahe)
+        await refresh?.value
 
         #expect(wfs.aheWorkspace.cachedSampleNumericDisplay["PN31|b|STO|111"]?["磁场"] == "60mT")
         #expect(wfs.aheWorkspace.cachedSampleNumericDisplay["PN32|o|STO|111"]?["温度"] == "300K")
@@ -98,9 +91,9 @@ struct PackRestoreNumericDisplayCacheTests {
             makeHit(id: "slow-1", workflowID: "ahe", workflowCanonicalID: "ahe", sampleKey: "SLOW|1"),
             makeHit(id: "slow-2", workflowID: "ahe", workflowCanonicalID: "ahe", sampleKey: "SLOW|2"),
         ]
-        wfs.restoreSearchState(results: hits, queryText: "slow", for: .ahe)
+        let refresh = wfs.restoreSearchState(results: hits, queryText: "slow", for: .ahe)
         #expect(wfs.aheWorkspace.cachedSampleNumericDisplay.isEmpty, "the lookups are still in flight")
-        await waitForRefresh(wfs, .ahe)
+        await refresh?.value
         #expect(wfs.aheWorkspace.cachedSampleNumericDisplay["SLOW|1"]?["温度"] == "5K")
         #expect(wfs.aheWorkspace.cachedSampleNumericDisplay["SLOW|2"]?["温度"] == "6K")
     }
@@ -117,10 +110,10 @@ struct PackRestoreNumericDisplayCacheTests {
         // Pre-seed with stale data to prove restore actively clears it, not merely skips.
         wfs.threeOmegaWorkspace.cachedSampleNumericDisplay = ["stale|key": ["温度": "1K"]]
 
-        wfs.restoreSearchState(results: [], queryText: "", for: .threeOmega)
+        let refresh = wfs.restoreSearchState(results: [], queryText: "", for: .threeOmega)
 
         // The pre-seeded stale entry must be cleared by the refresh's own write of [:].
-        await waitForRefresh(wfs, .threeOmega)
+        await refresh?.value
 
         #expect(wfs.threeOmegaWorkspace.cachedSampleNumericDisplay.isEmpty)
         #expect(wfs.searchResultsList(for: .threeOmega).isEmpty)
@@ -145,12 +138,13 @@ struct PackRestoreNumericDisplayCacheTests {
         let hitA = makeHit(id: "rt-a", workflowID: "RT", workflowCanonicalID: "rt", sampleKey: "PACK-A|sample")
         let hitB = makeHit(id: "rt-b", workflowID: "RT", workflowCanonicalID: "rt", sampleKey: "PACK-B|sample")
 
-        wfs.restoreSearchState(results: [hitA], queryText: "rt pack-a", for: .rt)
+        let refreshA = wfs.restoreSearchState(results: [hitA], queryText: "rt pack-a", for: .rt)
         // Immediately supersede with Pack B before Pack A's slow lookup resolves.
-        wfs.restoreSearchState(results: [hitB], queryText: "rt pack-b", for: .rt)
+        let refreshB = wfs.restoreSearchState(results: [hitB], queryText: "rt pack-b", for: .rt)
 
         // Waits for both refreshes, including Pack A's slow one, so its dropped write is observed.
-        await waitForRefresh(wfs, .rt)
+        await refreshA?.value
+        await refreshB?.value
 
         #expect(wfs.rtWorkspace.cachedSampleNumericDisplay["PACK-B|sample"]?["温度"] == "20K",
                 "Pack B's cache entry must be present")
@@ -179,9 +173,9 @@ struct PackRestoreNumericDisplayCacheTests {
 
         let hit = makeHit(id: "\(fixture.wf)-hit", workflowID: fixture.workflowID,
                            workflowCanonicalID: fixture.canonical, sampleKey: "SAMPLE|1")
-        wfs.restoreSearchState(results: [hit], queryText: "restored", for: fixture.wf)
+        let refresh = wfs.restoreSearchState(results: [hit], queryText: "restored", for: fixture.wf)
 
-        await waitForRefresh(wfs, fixture.wf)
+        await refresh?.value
 
         #expect(cachedNumericDisplay(for: fixture.wf, on: wfs)["SAMPLE|1"]?["温度"] == "77K")
     }

@@ -48,7 +48,6 @@ extension AHEWorkspaceStore {
                 conditions: base.conditions,
                 origin: .computed,
                 runToken: resultRunToken,
-                overrideRevision: nil,
                 sources: base.sources
             )]
             let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
@@ -63,9 +62,8 @@ extension AHEWorkspaceStore {
                     sourceBatchID: base.sourceBatchID,
                     inputSummary: base.inputSummary,
                     conditions: base.conditions,
-                    origin: .manualOverride(reason: override.reason),
+                    origin: .manualOverride(reason: override.reason, revision: resultOverrideRevision),
                     runToken: resultRunToken,
-                    overrideRevision: resultOverrideRevision,
                     sources: base.sources
                 ))
             }

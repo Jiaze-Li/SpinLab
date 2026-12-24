@@ -80,7 +80,6 @@ struct AHEPlotComputationTests {
             )
             #expect(actual.manifestPayload == expected.manifestPayload)
             #expect(actual.displayPayload == expected.displayPayload)
-            #expect(actual.warnings == expected.warnings)
         }
     }
 

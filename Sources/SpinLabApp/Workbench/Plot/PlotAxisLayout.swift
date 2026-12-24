@@ -108,7 +108,6 @@ struct PlotXAxisLaneLayout: Sendable {
 }
 
 struct PlotAxisTick: Sendable {
-    let value: Double
     let label: String
     let tickPoint: CGPoint
     let labelPoint: CGPoint
@@ -669,7 +668,6 @@ struct PlotAxisLayoutPlan: Sendable {
             xTicks = zip(xTickResult.ticks, xTickLabels).map { tick, label in
                 let cx = plotRect.minX + CGFloat((tick - xMin) / xSpan) * plotRect.width
                 return PlotAxisTick(
-                    value: tick,
                     label: label,
                     tickPoint: CGPoint(x: cx, y: plotRect.minY),
                     labelPoint: CGPoint(x: cx, y: xLane.tickLabelCenterY)
@@ -687,7 +685,6 @@ struct PlotAxisLayoutPlan: Sendable {
             yTicks = zip(ticks, labels).map { tick, label in
                 let cy = plotRect.minY + CGFloat((tick - yMin) / ySpan) * plotRect.height
                 return PlotAxisTick(
-                    value: tick,
                     label: label,
                     tickPoint: CGPoint(x: plotRect.minX, y: cy),
                     labelPoint: CGPoint(x: yLane.tickLabelLaneTrailingX, y: cy)

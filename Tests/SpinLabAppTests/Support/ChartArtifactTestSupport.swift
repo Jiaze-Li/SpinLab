@@ -14,7 +14,7 @@ extension PersistChartArtifactUseCase {
         runID: String = UUID().uuidString,
         generatedAt: Date = Date(),
         appVersion: String = AppVersion.current
-    ) throws -> ChartArtifactPersistenceResult {
+    ) throws -> WorkbenchRunManifest {
         try execute(
             sampleKeys: [sampleKey],
             payload: payload,
@@ -26,9 +26,21 @@ extension PersistChartArtifactUseCase {
     }
 }
 
-extension ChartArtifactPersistenceResult {
+/// Every chart is saved as `<name>.png` with `<name>.manifest.json` beside it.
+private func savedManifestPath(besideImage imagePath: String) -> String {
+    (imagePath as NSString).deletingPathExtension + ".manifest.json"
+}
+
+extension WorkbenchRunManifest {
     /// Library-relative path of the saved image.
-    var imagePath: String { manifest.outputImagePath }
+    var imagePath: String { outputImagePath }
+    /// Library-relative path of this manifest on disk.
+    var manifestPath: String { savedManifestPath(besideImage: outputImagePath) }
+}
+
+extension WorkbenchRunTraceProjection {
+    /// Library-relative path of the manifest saved beside the traced image.
+    var manifestPath: String { savedManifestPath(besideImage: outputImagePath) }
 }
 
 struct LoadedChartArtifact: Sendable {

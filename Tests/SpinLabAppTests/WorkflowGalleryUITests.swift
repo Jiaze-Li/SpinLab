@@ -471,7 +471,7 @@ struct WorkflowGalleryUITests {
         let chosenSample = "PN60|o|STO|111"
 
         // Setup: user already had a sample selected in PN104 with DIRTY unsaved edits
-        _ = appState.library.selectExistingDrawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111")
+        _ = appState.library.applySelectionChange(.drawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111"))
         let draftDate = Date()
         let originalDraft = LibrarySampleEditDraft(
             sampleId: "PN104|o|STO|111",
@@ -528,17 +528,11 @@ struct WorkflowGalleryUITests {
         #expect(appState.library.librarySampleEditIsDirty == true)
         #expect(appState.library.librarySampleEditError != nil)
 
-        // User decides to apply the pending selection change (e.g. saves or discards)
-        let outcome = appState.library.applyPendingSelectionChangeIfNeeded()
-        appState.library.selectManagement()
-        #expect(appState.library.currentRoute == .management, "Must switch route from workflow gallery back to samples")
-        if case let .appliedDrawer(prefix, batchId, sampleId) = outcome {
-            #expect(prefix == "PN")
-            #expect(batchId == "PN60")
-            #expect(sampleId == chosenSample)
-        } else {
-            Issue.record("Expected appliedDrawer outcome, got \(String(describing: outcome))")
-        }
+        // User discards the edits, which continues to the chosen sample.
+        appState.discardAndContinuePendingLibrarySelectionChange()
+        #expect(!appState.library.hasPendingSelectionChange())
+        #expect(appState.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN60"),
+                "Must switch route from workflow gallery to the chosen sample")
         #expect(appState.library.librarySelectedBatchId == "PN60")
         #expect(appState.library.librarySelectedSampleId == chosenSample)
         #expect(appState.library.librarySelectedBatchId != "PN59", "Must open selected PN60, NOT default to first sample PN59")
@@ -1130,17 +1124,10 @@ struct WorkflowGalleryUITests {
         #expect(confirmationTriggered == true, "Dirty edit draft must trigger confirmation dialog")
         #expect(appState.library.hasPendingSelectionChange() == true)
 
-        // Apply pending change
-        let outcome = appState.library.applyPendingSelectionChangeIfNeeded()
-        appState.library.selectManagement()
-        #expect(appState.library.currentRoute == .management)
-        if case let .appliedDrawer(prefix, batchId, sampleId) = outcome {
-            #expect(prefix == "PN")
-            #expect(batchId == "PN60")
-            #expect(sampleId == "PN60")
-        } else {
-            Issue.record("Expected appliedDrawer outcome after confirming the sample switch; got \(String(describing: outcome))")
-        }
+        // Discarding the edits continues to the chosen sample.
+        appState.discardAndContinuePendingLibrarySelectionChange()
+        #expect(appState.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN60"))
+        #expect(appState.library.librarySelectedSampleId == "PN60")
         appState.library.librarySampleEditDraft = nil
 
         // =========================================================================

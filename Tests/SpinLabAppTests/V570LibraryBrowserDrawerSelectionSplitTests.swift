@@ -34,8 +34,8 @@ struct V570LibraryBrowserDrawerSelectionSplitTests {
 
     // MARK: - 2. Selecting a drawer sample does not mutate the browser selection triple
 
-    @Test("selectExistingDrawer leaves browser selection triple untouched")
-    func selectExistingDrawer_doesNotMutateBrowser() {
+    @Test("Applying a Drawer selection leaves browser selection triple untouched")
+    func applyDrawerSelection_doesNotMutateBrowser() {
         let store = TestFixtures.makeStore()
         store.libraryBrowserSelectedPrefix = "PN20"
         store.libraryBrowserSelectedBatchId = "PN20-A"
@@ -45,7 +45,7 @@ struct V570LibraryBrowserDrawerSelectionSplitTests {
             "STO": [LibraryPreviewBatchGroup(batchId: "B1", samples: [TestFixtures.makeSample(id: "s1", batchId: "B1")])]
         ]
 
-        _ = store.selectExistingDrawer(prefix: "STO", batchId: "B1", sampleId: "s1")
+        _ = store.applySelectionChange(.drawer(prefix: "STO", batchId: "B1", sampleId: "s1"))
 
         #expect(store.libraryBrowserSelectedPrefix == "PN20")
         #expect(store.libraryBrowserSelectedBatchId == "PN20-A")

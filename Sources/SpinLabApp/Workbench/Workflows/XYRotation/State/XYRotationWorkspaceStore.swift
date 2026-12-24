@@ -488,7 +488,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: axisMapping,
             semanticParams: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

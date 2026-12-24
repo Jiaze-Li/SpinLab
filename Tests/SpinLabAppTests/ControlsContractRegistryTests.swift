@@ -1,34 +1,39 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import SpinLabApp
 
 /// Registry-driven contract: members come from `WorkbenchWorkflowKind.allCases`, so a newly
 /// added workflow is checked without editing a test list (spec CS-31, AC7).
 @MainActor
-@Suite("Controls Contract — registry")
+@Suite("Controls Contract — registry", .rulesGlobalState)
 struct ControlsContractRegistryTests {
     private func repoRoot() -> URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    @Test("Every workflow kind declares at least one valid Plot Mode")
-    func everyKindDeclaresPlotMode() {
-        #expect(!WorkbenchWorkflowKind.allCases.isEmpty)
-        for kind in WorkbenchWorkflowKind.allCases {
-            #expect(!kind.controlsPlotModes.isEmpty, "\(kind) must declare a Plot Mode")
-            #expect(kind.controlsPlotModes.isSubset(of: Set(WorkbenchPlotMode.allCases)))
+    /// Every Plot Mode the workflow's real descriptor renders. 3ω picks its mode from the active tab.
+    private func plotModes(_ kind: WorkbenchWorkflowKind) -> Set<WorkbenchPlotMode> {
+        let appState = SpinLabAppState()
+        func mode() -> WorkbenchPlotMode {
+            kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:])).plot.mode
         }
+        guard kind == .threeOmega else { return [mode()] }
+        return Set(ThreeOmegaWorkbenchTab.allCases.map { tab in
+            appState.workbench.threeOmegaWorkspace.tabs.activeTab = tab
+            return mode()
+        })
     }
 
-    @Test("Declared Plot Modes match the spec's workflow table")
-    func plotModesMatchSpec() {
-        #expect(WorkbenchWorkflowKind.ahe.controlsPlotModes == [.cartesianXY])
-        #expect(WorkbenchWorkflowKind.iv.controlsPlotModes == [.cartesianXY])
-        #expect(WorkbenchWorkflowKind.rt.controlsPlotModes == [.cartesianXY])
-        #expect(WorkbenchWorkflowKind.xyRotation.controlsPlotModes == [.cartesianXY])
-        #expect(WorkbenchWorkflowKind.threeOmega.controlsPlotModes == [.cartesianXY, .dualAxis])
-        #expect(WorkbenchWorkflowKind.rsm.controlsPlotModes == [.heatmap])
-        #expect(WorkbenchWorkflowKind.afm.controlsPlotModes == [.heatmap])
+    @Test("Every workflow's Plot Modes match the spec's workflow table", arguments: WorkbenchWorkflowKind.allCases)
+    func plotModesMatchSpec(kind: WorkbenchWorkflowKind) {
+        // Exhaustive: a new workflow must state its spec row here.
+        let spec: Set<WorkbenchPlotMode> = switch kind {
+        case .ahe, .iv, .rt, .xyRotation: [.cartesianXY]
+        case .threeOmega: [.cartesianXY, .dualAxis]
+        case .rsm, .afm: [.heatmap]
+        }
+        #expect(plotModes(kind) == spec)
     }
 
     @Test("No migration allow-list remains: every workflow mounts through the Surface")

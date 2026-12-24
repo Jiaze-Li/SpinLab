@@ -94,7 +94,6 @@ struct V537SaveModuleBoundaryTests {
             axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
             semanticParams: [:],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: .distantPast
         )
     }

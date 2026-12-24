@@ -147,33 +147,6 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         return updated
     }
 
-    func importFiles(
-        from urls: [URL],
-        inboxImportFilter: InboxImportFilterService,
-        importPipeline: SpinLabImportPipeline,
-        excludedOriginalFilePaths: Set<String>,
-        excludedContentFingerprints: Set<String>
-    ) -> [SpinLabDomain.PendingImport] {
-        let managedFiles = inboxImportFilter.importMeasurementFiles(
-            from: urls,
-            allowedFileExtensions: importPipeline.supportedFileExtensions,
-            ignoredFileExtensions: importPipeline.ignoredFileExtensions,
-            excludedOriginalFilePaths: excludedOriginalFilePaths,
-            excludedContentFingerprints: excludedContentFingerprints
-        )
-        let imported = importPipeline.importFiles(managedFiles)
-        guard !imported.isEmpty else {
-            return []
-        }
-
-        var nextPendingImports = pendingImports
-        nextPendingImports.insert(contentsOf: imported, at: 0)
-        refreshPendingDrawerMatches(for: imported.map(\.id))
-        _ = replacePendingImports(nextPendingImports)
-        selectedPendingImportID = imported.first?.id
-        return imported
-    }
-
     func startImportFiles(
         from urls: [URL],
         inboxImportFilter: InboxImportFilterService,

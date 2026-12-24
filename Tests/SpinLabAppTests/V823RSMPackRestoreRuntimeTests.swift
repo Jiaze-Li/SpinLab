@@ -399,7 +399,7 @@ struct V823RSMPackRestoreRuntimeTests {
 
     @Test("restoreFromPack sets lastLibraryRootPath from vault when previously empty")
     @MainActor
-    func restoreFromPackSetsLibraryRootFromVault() async {
+    func restoreFromPackSetsLibraryRootFromVault() async throws {
         let libPath = FileManager.default.temporaryDirectory
             .appendingPathComponent("v823-vault-\(UUID().uuidString)").path
 
@@ -416,13 +416,13 @@ struct V823RSMPackRestoreRuntimeTests {
             detectorColumnName: "Detector",
             activeView: .hl
         )
-        let fakePack = AnalysisPack(
+        let fakePack = try AnalysisPack(
             label: "Vault Pack",
             workflowID: "rsm",
             createdAt: .distantPast,
             filePaths: ["/tmp/rsm-vault-restore.dat"],
             sampleKeys: ["test-key"],
-            config: (try? JSONEncoder().encode(config)) ?? Data(),
+            config: config,
             result: Data()
         )
 
@@ -439,7 +439,7 @@ struct V823RSMPackRestoreRuntimeTests {
 
     @Test("restoreFromPack does not overwrite non-empty lastLibraryRootPath")
     @MainActor
-    func restoreFromPackPreservesExistingLibraryRoot() async {
+    func restoreFromPackPreservesExistingLibraryRoot() async throws {
         let vaultPath = FileManager.default.temporaryDirectory
             .appendingPathComponent("v823-vault-a-\(UUID().uuidString)").path
         let existingPath = FileManager.default.temporaryDirectory
@@ -457,7 +457,7 @@ struct V823RSMPackRestoreRuntimeTests {
             detectorColumnName: "Detector",
             activeView: .hl
         )
-        let fakePack = AnalysisPack(
+        let fakePack = try AnalysisPack(
             label: "Vault Pack",
             workflowID: "rsm",
             createdAt: .distantPast,

@@ -47,10 +47,7 @@ struct V327ArtifactRediscoveryTests {
         let loaded = LoadLatestChartArtifactUseCase(pathResolver: fixture.resolver)
             .execute(sampleKey: "S1")!
 
-        let trace = BuildRunTraceProjectionUseCase().execute(
-            manifest: loaded.manifest,
-            manifestPath: loaded.manifestPath
-        )
+        let trace = BuildRunTraceProjectionUseCase().execute(manifest: loaded.manifest)
 
         #expect(trace.runID == "trace-run")
         #expect(!trace.outputImagePath.hasPrefix("/"))

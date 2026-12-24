@@ -70,9 +70,9 @@ struct SaveActiveChartToLibraryUseCase {
         let resolver = LibraryPathResolver(libraryRootURL: URL(filePath: input.libraryRootPath))
         let writer = AtomicFileWriter()
 
-        let chartResult: ChartArtifactPersistenceResult
+        let manifest: WorkbenchRunManifest
         do {
-            chartResult = try PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
+            manifest = try PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
                 .execute(
                     sampleKeys: input.sampleKeys,
                     payload: input.payload,
@@ -84,10 +84,7 @@ struct SaveActiveChartToLibraryUseCase {
             return .failure(AppError.from(error, fallback: "Chart persist failed").localizedDescription)
         }
 
-        let trace = BuildRunTraceProjectionUseCase().execute(
-            manifest: chartResult.manifest,
-            manifestPath: chartResult.manifestPath
-        )
+        let trace = BuildRunTraceProjectionUseCase().execute(manifest: manifest)
 
         // --- Persist metrics (if any) ---
         guard !input.metrics.isEmpty else {

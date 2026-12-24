@@ -25,20 +25,20 @@ struct V210ImportAndParseTests {
             try Data("content-\(name)".utf8).write(to: url)
         }
 
-        let imported = InboxImportFilterService().importMeasurementFiles(
+        let imported = InboxImportFilterService().scanMeasurementSourceFiles(
             from: [input],
             allowedFileExtensions: ["dat", "lvm", "txt", "csv"],
             ignoredFileExtensions: ["gph"]
         )
-        let importedNames = Set(imported.map(\.fileName))
+        let importedNames = Set(imported.map(\.lastPathComponent))
 
         #expect(imported.count == 4)
         #expect(importedNames == Set(["a.dat", "b.lvm", "c.txt", "d.csv"]))
         #expect(!importedNames.contains("e.gph"))
     }
 
-    @Test("managed storage deduplicates same-content files across different paths")
-    func managedStorageDeduplicatesByContentFingerprint() throws {
+    @Test("the same file name in two folders is scanned once")
+    func scanDeduplicatesSameFileName() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-tests-\(UUID().uuidString)", isDirectory: true)
         let left = root.appendingPathComponent("left", isDirectory: true)
@@ -52,13 +52,13 @@ struct V210ImportAndParseTests {
         try contents.write(to: left.appendingPathComponent(fileName))
         try contents.write(to: right.appendingPathComponent(fileName))
 
-        let imported = InboxImportFilterService().importMeasurementFiles(
+        let imported = InboxImportFilterService().scanMeasurementSourceFiles(
             from: [left, right],
             allowedFileExtensions: ["dat"]
         )
 
         #expect(imported.count == 1)
-        #expect(imported.first?.fileName == fileName)
+        #expect(imported.first?.lastPathComponent == fileName)
     }
 
     @Test("import pipeline rejects gph files even if they are passed in")
@@ -349,7 +349,7 @@ struct V210ImportAndParseTests {
         let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V210Tests", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"
+                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.ruleSet.loadWarnings.joined(separator: "; "))"
             ])
         }
         return result.ruleSet

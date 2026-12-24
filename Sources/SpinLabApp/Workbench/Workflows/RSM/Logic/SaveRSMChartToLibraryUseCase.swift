@@ -164,10 +164,7 @@ struct SaveRSMChartToLibraryUseCase {
                 }
             }
 
-            let trace = BuildRunTraceProjectionUseCase().execute(
-                manifest: manifest,
-                manifestPath: manifestRelPath
-            )
+            let trace = BuildRunTraceProjectionUseCase().execute(manifest: manifest)
             return .success(trace: trace)
 
         } catch {

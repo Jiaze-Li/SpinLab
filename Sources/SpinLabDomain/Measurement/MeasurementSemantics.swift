@@ -85,7 +85,7 @@ package struct MeasurementColumnSemantics: Codable, Hashable, Sendable {
 
     /// A lock-in phase is an angle, whatever signal it is the phase of.
     package var unitFamily: PhysicalQuantityUnitFamily {
-        component == .theta ? .angle : PhysicalQuantityRegistry.entry(for: quantity).unitFamily
+        component == .theta ? .angle : PhysicalQuantityRegistry.unitFamily(for: quantity)
     }
 
     /// Current and voltage amplitudes are meaningless without knowing peak / RMS / DC.

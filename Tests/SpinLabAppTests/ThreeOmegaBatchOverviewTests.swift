@@ -395,12 +395,12 @@ struct ThreeOmegaBatchOverviewTests {
                 metadataExtension: AMRPHEMetadataExtension(ruleProvider: provider),
                 ruleProvider: provider
             )
-            let files = filter.importMeasurementFiles(
+            let files = filter.scanMeasurementSourceFiles(
                 from: [incomingOut],
                 allowedFileExtensions: pipeline.supportedFileExtensions,
                 ignoredFileExtensions: pipeline.ignoredFileExtensions
             )
-            return pipeline.importFiles(files)
+            return pipeline.importFiles(files.map { ImportedMeasurementFile(fileName: $0.lastPathComponent, sourceFileURL: $0, originalFileURL: $0) })
         }
         #expect(pending.count == 5)
         let encoder = JSONEncoder()

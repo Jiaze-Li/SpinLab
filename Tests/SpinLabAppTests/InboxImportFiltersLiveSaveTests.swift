@@ -29,12 +29,12 @@ struct InboxImportFiltersLiveSaveTests {
         _ pipeline: SpinLabImportPipeline, urls: [URL]
     ) -> [SpinLabDomain.PendingImport] {
         let filter = InboxImportFilterService()
-        let files = filter.importMeasurementFiles(
+        let files = filter.scanMeasurementSourceFiles(
             from: urls,
             allowedFileExtensions: pipeline.supportedFileExtensions,
             ignoredFileExtensions: pipeline.ignoredFileExtensions
         )
-        return pipeline.importFiles(files)
+        return pipeline.importFiles(files.map { ImportedMeasurementFile(fileName: $0.lastPathComponent, sourceFileURL: $0, originalFileURL: $0) })
     }
 
     private func save(_ store: RulesManagementStore, supported: [String], ignored: [String]) throws {
