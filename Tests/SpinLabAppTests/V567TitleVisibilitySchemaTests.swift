@@ -129,7 +129,6 @@ struct V567TitleVisibilitySchemaTests {
         #expect(!snapshot.showTitle)
         // `with(...)` copies must preserve showTitle unchanged.
         #expect(!snapshot.with(seriesOrder: ["a"]).showTitle)
-        #expect(!snapshot.with(hiddenSeriesKeys: ["a"]).showTitle)
     }
 
     @Test("XY: TabRenderManager.displayStateSnapshot threads showTitle from tabStates")

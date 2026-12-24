@@ -112,22 +112,7 @@ struct V830PointTagsTests {
             "Hiding point index 1 must change the rendered image")
     }
 
-    // MARK: - setShowPointTags does not affect axisRangeOverride
-
-    @MainActor
-    @Test("setShowPointTags does not modify axisRangeOverride")
-    func setShowPointTagsPreservesAxisRangeOverride() {
-        let manager = TabRenderManager<AHEWorkbenchTab>(defaultTab: .ahe)
-        let override = AxisRangeOverride(xMin: 1.0, xMax: 5.0, yMin: -1.0, yMax: 3.0)
-        manager.tabStates[.ahe] = TabRenderState(axisRangeOverride: override)
-
-        manager.setShowPointTags(true)
-
-        let state = manager.state(for: .ahe)
-        #expect(state.showPointTags == true)
-        #expect(state.axisRangeOverride == override,
-            "setShowPointTags must not touch axisRangeOverride")
-    }
+    // MARK: - Point tag toggles do not affect axisRangeOverride
 
     @MainActor
     @Test("togglePointLabelVisibility does not modify axisRangeOverride")

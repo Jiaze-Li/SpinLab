@@ -16,7 +16,6 @@ enum PlotTextPolicy {
     static let boldFontName = "Arial-BoldMT"
     static let italicFontName = "Arial-ItalicMT"
     static let boldItalicFontName = "Arial-BoldItalicMT"
-    static let familyName = "Arial"
 
     /// PostScript names that already belong to the Arial family.
     static let allowedFontNames: Set<String> = [
@@ -46,12 +45,6 @@ enum PlotTextPolicy {
         let created = CTFontCreateWithName(name as CFString, size, nil)
         fontCache[key] = created
         return created
-    }
-
-    /// True when the installed Arial resolves to the Arial family (false on a host without Arial).
-    static var isArialInstalled: Bool {
-        let f = font(name: regularFontName, size: 12)
-        return (CTFontCopyFamilyName(f) as String) == familyName
     }
 
     // MARK: - Color

@@ -91,22 +91,4 @@ struct WorkbenchTabDisplayStateSnapshot: Sendable {
             showTitle: showTitle
         )
     }
-
-    /// Returns a copy with a different hidden-series set.
-    func with(hiddenSeriesKeys: [String]) -> WorkbenchTabDisplayStateSnapshot {
-        WorkbenchTabDisplayStateSnapshot(
-            titleOverride: titleOverride,
-            xLabelOverride: xLabelOverride,
-            yLabelOverride: yLabelOverride,
-            seriesLabelOverrides: seriesLabelOverrides,
-            legendPoint: legendPoint,
-            hiddenSeriesKeys: hiddenSeriesKeys,
-            hiddenPointLabelsBySeries: hiddenPointLabelsBySeries,
-            seriesOrder: seriesOrder,
-            axisRangeOverride: axisRangeOverride,
-            tickOverride: tickOverride,
-            showPointTags: showPointTags,
-            showTitle: showTitle
-        )
-    }
 }
