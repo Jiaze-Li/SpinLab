@@ -4,6 +4,8 @@
 review status, ``draft``, ``old`` (reviewed at an earlier commit), ``none`` (no PR) or ``offline``.
 A full run dispatched to GitHub waits for a machine, or passes at once when ``$HOME/github-mac`` exists.
 The writes it got are listed in ``$HOME/github-writes``.
+``$HOME/linux`` may hold the result of GitHub's part of the Python suite: ``success`` (also when the
+file is missing), any other conclusion, ``in_progress`` or ``none`` (never started).
 """
 import sys
 from pathlib import Path
@@ -37,9 +39,16 @@ if sys.argv[2].endswith("/logs"):
     print("2026-12-24T01:00:00.0Z [tests] 12 of 12 tests ran, passed")
     sys.exit()
 if sys.argv[-1].endswith("/pulls"):
-    pull = {{"number": 7, "state": "open", "draft": state == "draft", 
+    pull = {{"number": 7, "state": "open", "draft": state == "draft",
             "head": {{"sha": head, "ref": "claude/x", "repo": {{"full_name": "Jiaze-Li/SpinLab"}}}}}}
     print(json.dumps([] if state == "none" else [pull]))
+elif "/check-runs?" in sys.argv[-1]:
+    note = pathlib.Path(os.environ["HOME"], "linux")
+    state = note.read_text().strip() if note.exists() else "success"
+    done = state != "in_progress"
+    run = {{"id": 1, "app": {{"slug": "github-actions"}}, "status": "completed" if done else state,
+           "conclusion": state if done else None}}
+    print(json.dumps({{"check_runs": [] if state == "none" else [run]}}))
 else:
     result = {{"head_sha": "0" * 40 if state == "old" else head, "status": "READY" if state == "old" else state}}
     body = "<!-- agent-delivery:v1 -->\\n```json\\n" + json.dumps(result) + "\\n```"
