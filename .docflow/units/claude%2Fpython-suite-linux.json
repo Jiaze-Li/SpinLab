@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:47:24.451Z",
+  "updatedAt": "2026-12-24T09:53:58.191Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/python-suite-linux",
     "started": "2026-12-24T05:50:21Z",
     "status": "In progress",
-    "current": "Say where GitHub lists the Python suite's result of a pull request",
+    "current": "Count a busy SwiftPM lock holder as working on Linux too",
     "next": "",
     "history": [
       {
@@ -46,6 +46,10 @@
       {
         "at": "2026-12-24T09:47:03Z",
         "text": "Merge remote-tracking branch 'origin/main' into claude/python-suite-linux"
+      },
+      {
+        "at": "2026-12-24T09:53:38Z",
+        "text": "Say where GitHub lists the Python suite's result of a pull request"
       }
     ],
     "commits": [
@@ -108,6 +112,12 @@
         "branch": "claude/python-suite-linux",
         "timestamp": "2026-12-24T09:47:03Z",
         "message": "Say where GitHub lists the Python suite's result of a pull request"
+      },
+      {
+        "sha": "4b342c74907dca05023ce9825c40907493a0a519",
+        "branch": "claude/python-suite-linux",
+        "timestamp": "2026-12-24T09:53:38Z",
+        "message": "Count a busy SwiftPM lock holder as working on Linux too"
       }
     ],
     "pr": {
