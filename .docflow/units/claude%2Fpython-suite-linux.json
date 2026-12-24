@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T05:54:10.102Z",
+  "updatedAt": "2026-12-24T05:58:38.797Z",
   "task": {
     "id": "claude/python-suite-linux",
     "branch": "claude/python-suite-linux",
@@ -50,7 +50,14 @@
         "message": "Tell the page scripts where Chrome is on Linux"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 859,
+      "state": "open",
+      "title": "Run the Python suite on GitHub's Linux machines and only what needs a Mac on the Mac",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/859",
+      "merged": false,
+      "updatedAt": "2026-12-24T05:58:23Z"
+    },
     "completed": null,
     "outcome": null
   }
