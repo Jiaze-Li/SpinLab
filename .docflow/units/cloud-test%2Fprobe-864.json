@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T08:51:41.967Z",
+  "task": {
+    "id": "cloud-test/probe-864",
+    "branch": "cloud-test/probe-864",
+    "title": "cloud-test/probe-864",
+    "task": "Development branch: cloud-test/probe-864",
+    "started": "2026-12-24T08:51:11Z",
+    "status": "In progress",
+    "current": "Trial: look at the test bundle layout (#864)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ab25c65cbd010778316fc95573a7e8a52de7fcb5",
+        "branch": "cloud-test/probe-864",
+        "timestamp": "2026-12-24T08:51:11Z",
+        "message": "Trial: look at the test bundle layout (#864)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
