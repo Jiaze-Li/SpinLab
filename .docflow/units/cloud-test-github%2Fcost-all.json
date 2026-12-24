@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:45:37.601Z",
+  "updatedAt": "2026-12-24T09:21:59.884Z",
   "task": {
     "id": "cloud-test-github/cost-all",
     "branch": "cloud-test-github/cost-all",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test-github/cost-all",
     "started": "2026-12-24T08:45:20Z",
     "status": "In progress",
-    "current": "TEMPORARY experiment: all trial changes together, second try",
+    "current": "TEMPORARY experiment: without the change to the publish tests",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T09:21:41Z",
+        "text": "TEMPORARY experiment: all trial changes together, second try"
+      }
+    ],
     "commits": [
       {
         "sha": "324e1d6ad16a4e24d62af50e91debcabbf2db315",
         "branch": "cloud-test-github/cost-all",
         "timestamp": "2026-12-24T08:45:20Z",
         "message": "TEMPORARY experiment: all trial changes together, second try"
+      },
+      {
+        "sha": "238d66c65df8d61c52228c747c3b1d6792b6af68",
+        "branch": "cloud-test-github/cost-all",
+        "timestamp": "2026-12-24T09:21:41Z",
+        "message": "TEMPORARY experiment: without the change to the publish tests"
       }
     ],
     "pr": null,
