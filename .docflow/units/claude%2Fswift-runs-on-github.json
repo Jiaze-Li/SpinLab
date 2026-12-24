@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:17:17.468Z",
+  "updatedAt": "2026-12-24T08:35:38.440Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
     "status": "In progress",
-    "current": "Keep the skip reporting together in run_tests_in_parallel.py",
+    "current": "Name what Jack's Mac skipped too instead of keeping the label for good",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-24T08:16:56Z",
         "text": "Settle through GitHub's compare and count a script named without its ending as used"
+      },
+      {
+        "at": "2026-12-24T08:35:22Z",
+        "text": "Keep the skip reporting together in run_tests_in_parallel.py"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "claude/swift-runs-on-github",
         "timestamp": "2026-12-24T08:16:56Z",
         "message": "Keep the skip reporting together in run_tests_in_parallel.py"
+      },
+      {
+        "sha": "2936023d683496444d5c43d215d7ea396adfdab9",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T08:35:22Z",
+        "message": "Name what Jack's Mac skipped too instead of keeping the label for good"
       }
     ],
     "pr": {
