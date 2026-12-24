@@ -78,6 +78,11 @@ def test_publish(history):
     assert ["pytest", "scripts/tests"] not in checks
 
 
+@pytest.mark.parametrize("path", ["scripts/run_python_tests.py", ".github/workflows/python-suite.yml"])
+def test_a_change_of_the_python_split_runs_both_parts(history, path):
+    assert set(required(history({path: "change"}))) == {"python-suite"}
+
+
 def test_targeted_python_does_not_require_research(history):
     path = "scripts/tests/test_guard.py"
     checks = history({path: "change"})

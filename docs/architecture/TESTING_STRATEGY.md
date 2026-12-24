@@ -345,7 +345,8 @@ change takes the strictest row. Stricter task or project acceptance still applie
   part passed for the same commit.
 - Keep private function code out of public PR jobs. In the Mac's part,
   `scripts/tests/test_mobile_photo_cloud.py` needs Node with `node:sqlite`
-  and the sibling `SpinLab-Web-Library` checkout with photo staging. Verify its
+  and the `SpinLab-Web-Library` checkout with photo staging next to the main checkout (a Git worktree
+  uses the one of its main checkout). Verify its
   result explicitly for photo changes. The packaged publishing case in
   `scripts/tests/test_web_library_publish_guards.py` requires the installed Mac app.
 - For mobile writeback changes, these three browser-based end-to-end tests

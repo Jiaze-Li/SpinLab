@@ -36,6 +36,8 @@ def minimum(base, head):
             or path.startswith(("Sources/", "Tests/")) and name.startswith("Research")
             and name.endswith(".swift")
         )
+        # A change to the split of the Python suite is checked by running both of its parts.
+        web |= name in {"run_python_tests.py", "python-suite.yml"}
         web |= path.startswith("Sources/SpinLabApp/Publish/") or bool(re.search("web.?library|research.?topic|mobile|writeback|phone|export_static_library|new_sample|new-sample", path, re.I))
         if path == "Sources/SpinLabCore/AppVersion.swift" and version_only(base, head, path):
             continue

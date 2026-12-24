@@ -90,6 +90,18 @@ def test_every_test_runs_in_at_least_one_place():
     assert left_out == set(mod.MAC_ONLY) and left_out <= on_mac
 
 
+def test_the_private_checkout_is_found_from_a_worktree(tmp_path):
+    from web_library_repo import web_library_repo
+    main, tree, private = tmp_path / "code/SpinLab", tmp_path / "elsewhere/tree", tmp_path / "code/SpinLab-Web-Library"
+    main.mkdir(parents=True)
+    for args in (["init", "-q"], ["-c", "user.name=F", "-c", "user.email=f@example.org", "commit", "-qm", "x", "--allow-empty"],
+                 ["worktree", "add", "-q", str(tree)]):
+        subprocess.run(["git", *args], cwd=main, check=True)
+    assert not web_library_repo(tree).exists()
+    private.mkdir()
+    assert web_library_repo(tree).samefile(private) and web_library_repo(main) == private
+
+
 def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     stand_ins(mod.TESTS)
