@@ -108,6 +108,14 @@ enum ThreeOmegaResearchRecompute {
         for state in report.datasets where state.state == "missing" {
             report.notCompared.append("Dataset \(state.id) is gone from this Library (or its Sample is in the Trash); its numbers are not compared.")
         }
+        // A Dataset that drew nothing (one device alone at its temperature) is in no figure and maybe in no evidence, only among the
+        // inputs, without its revision. It is read again for the coverage it gave.
+        var unrecorded: [String: String] = [:]
+        for item in update.inputs.items where item.status == .analyzed {
+            guard let id = item.datasetID, states[id] == nil, let uid = item.sampleUID,
+                  try service.listMeasurementCatalog(query: .init(datasetID: id), includeSourceOnly: false, rootURL: rootURL).datasets.first != nil else { continue }
+            unrecorded[id] = uid
+        }
         func basis(_ ids: [String]) -> String { ids.contains { states[$0]?.state == "revised" } ? "revisedDataset" : "sameRevision" }
         func gone(_ ids: [String]) -> String? {
             let missing = ids.filter { states[$0]?.state == "missing" }
@@ -117,8 +125,9 @@ enum ThreeOmegaResearchRecompute {
         var rebuilt = Figures.Output()
         var coverage: [C.CoverageRow] = []
         var reads: [Figures.DatasetRead] = []
-        if !readable.isEmpty {
-            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: readable), rootURL: rootURL, service: service, extractions: true)
+        let selected = readable + unrecorded.keys.sorted()
+        if !selected.isEmpty {
+            let loaded = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: selected), rootURL: rootURL, service: service, extractions: true)
             rebuilt = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: Figures.View.allCases, versusTemperature: true))
             coverage = Figures.build(samples: loaded.samples, reads: loaded.reads, request: Figures.Request(views: storedViews(update))).coverage
             reads = loaded.reads
@@ -159,7 +168,9 @@ enum ThreeOmegaResearchRecompute {
                 continue
             }
             report.checked.coverageRows += 1
-            if now.state != row.state.rawValue {
+            if now.state != row.state.rawValue, rowDatasets.isEmpty, unrecorded.values.contains(row.sampleUID) {
+                report.notCompared.append("Coverage of \(row.sampleUID), \(row.harmonic.map { "\($0)ω" } ?? "?"): was \(row.state.rawValue), is \(now.state) now; the revision of a Dataset it rests on is not recorded, so whether the data or the computation changed is unknown.")
+            } else if now.state != row.state.rawValue {
                 report.changes.append(Change(
                     location: "coverage \(row.sampleUID) \(row.temperatureK.map { String(format: "%.3g K", $0) } ?? "no temperature") \(row.harmonic.map { "\($0)ω" } ?? "") \(row.device ?? "")",
                     quantity: "state", datasetID: nil, recorded: nil, recomputed: nil, recordedText: row.state.rawValue, recomputedText: now.state,

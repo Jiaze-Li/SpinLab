@@ -160,6 +160,29 @@ struct ResearchTopicSubmitTests {
         #expect(try run(draft).save?.state == "alreadyStored")
     }
 
+    @Test("An update with a temperature where only one device was measured: recomputed right after saving it is unchanged")
+    func loneDeviceIsRecomputed() throws {
+        let w = try World.make(); defer { w.cleanup() }
+        let lone = try T().add(w.e, device: "0deg", csv: T.csv(temperature: "70"), temperature: "70").dataset
+        let result = try Self.decode(try w.run(["--draft", try w.write(w.draft()).path, "--sample", w.e.s.uidA]))
+        let topicID = try #require(result.topicID)
+        let url = w.e.root.appending(path: "records/research/\(topicID)/updates/\(try #require(result.updateID))/update.json")
+        func stored() throws -> ResearchUpdate { try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: url)) }
+        func recompute() throws -> ThreeOmegaResearchRecompute.Report {
+            try ThreeOmegaResearchRecompute.run(topicID: topicID, updateID: nil, rootURL: w.e.root, service: w.e.service)
+        }
+        var update = try stored()
+        #expect(update.coverage.count == 6 && !update.figures.flatMap(\.datasets).contains { $0.id == lone }, "the 70 K loop is in no figure")
+        let report = try recompute()
+        #expect(report.state == "unchanged" && report.checked.coverageRows == 6 && report.checked.evidence == 1, "\(report.changes) \(report.notCompared)")
+        // Its revision is not recorded, so a row that differs is not blamed on the computation.
+        let row = try #require(update.coverage.firstIndex { $0.figures.isEmpty && $0.harmonic == 3 })
+        update.coverage[row].state = .readFailure
+        try ResearchTopicStore.makeEncoder().encode(update).write(to: url)
+        let differs = try recompute()
+        #expect(differs.state == "partial" && differs.changes.isEmpty && differs.notCompared.contains { $0.contains("was readFailure") }, "\(differs)")
+    }
+
     @Test("Without a selection the update is judgement only: no figures, no analysis")
     func judgementOnly() throws {
         let w = try World.make(); defer { w.cleanup() }
