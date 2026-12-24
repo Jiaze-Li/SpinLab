@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T04:12:17.170Z",
+  "task": {
+    "id": "claude/evidence-values-692-d6d25c",
+    "branch": "claude/evidence-values-692-d6d25c",
+    "title": "claude/evidence-values-692-d6d25c",
+    "task": "Development branch: claude/evidence-values-692-d6d25c",
+    "started": "2026-12-24T12:11:28+08:00",
+    "status": "In progress",
+    "current": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T12:11:36+08:00",
+        "text": "Fill 3ω evidence numbers from the named Dataset when a research update is saved"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "2fcacb5a8fc63aed1511da60c0189f4f39b76861",
+        "branch": "claude/evidence-values-692-d6d25c",
+        "timestamp": "2026-12-24T12:11:28+08:00",
+        "message": "Fill 3ω evidence numbers from the named Dataset when a research update is saved"
+      },
+      {
+        "sha": "00a47ebe676ae3c8db153fb89f761d6a379c61c1",
+        "branch": "claude/evidence-values-692-d6d25c",
+        "timestamp": "2026-12-24T12:11:36+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into claude/evidence-values-692-d6d25c"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
