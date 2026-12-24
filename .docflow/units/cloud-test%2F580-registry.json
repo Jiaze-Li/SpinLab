@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:37:24.724Z",
+  "updatedAt": "2026-12-24T15:42:12.555Z",
   "task": {
     "id": "cloud-test/580-registry",
     "branch": "cloud-test/580-registry",
@@ -54,6 +54,26 @@
       {
         "at": "2026-12-24T15:36:47Z",
         "text": "wip tests+resolved"
+      },
+      {
+        "at": "2026-12-24T15:40:18Z",
+        "text": "cloud build"
+      },
+      {
+        "at": "2026-12-24T15:41:39Z",
+        "text": "wip scripts"
+      },
+      {
+        "at": "2026-12-24T15:41:40Z",
+        "text": "wip docs"
+      },
+      {
+        "at": "2026-12-24T15:41:46Z",
+        "text": "Merge branch 'feat/580-remove-obsidian-import' into feat/580-remove-registry"
+      },
+      {
+        "at": "2026-12-24T15:41:57Z",
+        "text": "wip baseline"
       }
     ],
     "commits": [
@@ -127,6 +147,36 @@
         "sha": "bb7f49d9fa499056a68b1467a1731a810d7a27c5",
         "branch": "cloud-test/580-registry",
         "timestamp": "2026-12-24T15:36:47Z",
+        "message": "cloud build"
+      },
+      {
+        "sha": "8de618db51ce647c70304427c42da07efbe0ac7b",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:40:18Z",
+        "message": "wip scripts"
+      },
+      {
+        "sha": "8f6cba92b877af4810789ef07fd67a0b51c977a9",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:41:39Z",
+        "message": "wip docs"
+      },
+      {
+        "sha": "8836568dbe0c8dd0872f843e746eef8e8ca991f7",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:41:40Z",
+        "message": "Merge branch 'feat/580-remove-obsidian-import' into feat/580-remove-registry"
+      },
+      {
+        "sha": "672e4904a28b2e44901402dfd1224eec2474beea",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:41:46Z",
+        "message": "wip baseline"
+      },
+      {
+        "sha": "59053af95b155736e3267132343800a0ce466935",
+        "branch": "cloud-test/580-registry",
+        "timestamp": "2026-12-24T15:41:57Z",
         "message": "cloud build"
       }
     ],
