@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T06:22:33.806Z",
+  "task": {
+    "id": "cloud-test-github/exp-skip-mutate",
+    "branch": "cloud-test-github/exp-skip-mutate",
+    "title": "cloud-test-github/exp-skip-mutate",
+    "task": "Development branch: cloud-test-github/exp-skip-mutate",
+    "started": "2026-12-24T06:22:06Z",
+    "status": "In progress",
+    "current": "TEMPORARY experiment, never merged: which script errors does the Swift suite notice? (one mistake at a time)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T06:22:06Z",
+        "text": "TEMPORARY experiment, never merged: which script errors does the Swift suite notice? (all unreachable scripts broken at once)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "a35c16ad9b73a660c96f7e4a15012611ae5812f1",
+        "branch": "cloud-test-github/exp-skip-mutate",
+        "timestamp": "2026-12-24T06:22:06Z",
+        "message": "TEMPORARY experiment, never merged: which script errors does the Swift suite notice? (all unreachable scripts broken at once)"
+      },
+      {
+        "sha": "db877adaf88dc2f79771ebc9c2068c980bc48355",
+        "branch": "cloud-test-github/exp-skip-mutate",
+        "timestamp": "2026-12-24T06:22:06Z",
+        "message": "TEMPORARY experiment, never merged: which script errors does the Swift suite notice? (one mistake at a time)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
