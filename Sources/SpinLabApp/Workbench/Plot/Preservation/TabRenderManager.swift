@@ -648,20 +648,6 @@ func indexedDisplayHiddenPointLabels(
     toIndexedOverrides(stringKeyed, series: displayIdentitySeries(for: payload)).mapValues { Set($0) }
 }
 
-func applySeriesLabelOverrides(
-    _ overrides: [String: String],
-    to series: [WorkbenchPlotSeries]
-) -> [WorkbenchPlotSeries] {
-    let indexed = toIndexedOverrides(overrides, series: series)
-    guard !indexed.isEmpty else { return series }
-    return series.enumerated().map { index, item in
-        guard let label = indexed[index] else { return item }
-        var copy = item
-        copy.label = label
-        return copy
-    }
-}
-
 private struct IndexedSeriesIdentity {
     let identityKey: String
     let sampleID: String?

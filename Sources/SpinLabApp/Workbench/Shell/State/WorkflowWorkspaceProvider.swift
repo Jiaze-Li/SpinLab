@@ -85,8 +85,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
 
     /// Bottom-to-top per-series order keys for the active tab; nil = workflow default order.
     var activeSeriesOrder: [String]? { get }
-    /// Whether the active tab's chart supports drag-to-reorder curves.
-    var canReorderSeries: Bool { get }
     /// Commits a new bottom-to-top series order from the canvas.
     func updateSeriesOrder(_ order: [String])
     /// Resets to workflow default order.
@@ -126,7 +124,6 @@ extension WorkbenchWorkspaceProviding {
     }
 
     var activeSeriesOrder: [String]? { nil }
-    var canReorderSeries: Bool { false }
     func updateSeriesOrder(_ order: [String]) {}
     func resetSeriesOrder() {}
 

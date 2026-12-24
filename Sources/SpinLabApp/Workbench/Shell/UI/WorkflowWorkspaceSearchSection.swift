@@ -56,13 +56,3 @@ struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, Search
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-
-extension WorkflowWorkspaceSearchSection where ActionBarTrailing == EmptyView {
-    init(workflowID: String, store: Store, workbench: WorkbenchFeatureStore, searchExtra: SearchExtra) {
-        self.workflowID = workflowID
-        self.store = store
-        self.workbench = workbench
-        self.searchExtra = searchExtra
-        self.actionBarTrailing = EmptyView()
-    }
-}

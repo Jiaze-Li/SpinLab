@@ -219,8 +219,8 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         tabs.clearOutputs()
 
         // Re-render all tabs respecting restored per-tab state and refreshing library tokens.
-        // _rerenderAllTabs() does not apply per-tab overrides (titleOverride, legendPoint, etc.),
-        // so we use _rerenderAllTabsFromRestoredState() in the Pack load path instead.
+        // _rerenderAllTabsFromRestoredState() applies the per-tab overrides (titleOverride,
+        // legendPoint, etc.) that the Pack load path needs.
         _rerenderAllTabsFromRestoredState()
         refreshRelatedCharts()
     }

@@ -31,11 +31,8 @@ enum ThreeOmegaFormalFigure {
     nonisolated static func renderer(_ settings: ThreeOmegaRendererGlobalSettings) -> ThreeOmegaPlotRenderer {
         var renderer = ThreeOmegaPlotRenderer()
         renderer.workflowID = settings.workflowID
-        renderer.showGrid = settings.showGrid
-        renderer.seriesRenderMode = settings.seriesRenderMode
         renderer.chartStyleOverrides = settings.chartStyleOverrides
         renderer.globalPlotDefaults = settings.globalPlotDefaults
-        renderer.legendAnchor = settings.legendAnchor
         renderer.minGapFraction = settings.minGapFraction
         renderer.titleTemplate = settings.titleTemplate
         renderer.titleTokens = settings.titleTokens
