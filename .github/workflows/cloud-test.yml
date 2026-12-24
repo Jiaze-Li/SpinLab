@@ -62,7 +62,11 @@ jobs:
     if: github.repository == 'Jiaze-Li/SpinLab'
     # A dispatched run goes where its `runner` input says, a push where the branch name says.
     runs-on: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJSON(startsWith(github.ref_name, 'cloud-test-mac/') && '["M"]' || '["A","B"]') }}
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
       # download is needed; GitHub's runners start empty and use the Actions cache instead.
@@ -161,11 +165,7 @@ jobs:
           else
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
-          "${guard[@]}" python3 -u scripts/exp_flaky.py "$(cat .cloud-test-filter)" 2>&1
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: explogs, path: explogs}
+          "${guard[@]}" python3 -u scripts/exp_flaky.py ".exp/plan${{ matrix.plan }}.py" 2>&1
 
   # In the same folder on Jack's Mac, so the build of the job above is there.
   python-suite-mac:

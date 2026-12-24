@@ -1,6 +1,0 @@
-run_many("saturated-fig", F, {"SATURATE": "1"}, 2, 3)
-run_many("quiet-879-watch", W, {"SETTLE_WATCH": "1"}, 1, 2)
-ps = load(4)
-run_many("load4-879-watch", W, {"SETTLE_WATCH": "1"}, 3, 3, nice=0)
-run_many("load4-879", W, {}, 3, 6, nice=0)
-for p in ps: p.kill()

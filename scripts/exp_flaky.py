@@ -18,9 +18,9 @@ def run_many(tag, types, env, parallel, rounds, nice=10):
             f = f"explogs/{tag}-{k}.log"; k += 1
             ps.append((f, subprocess.Popen(["nice", "-n", str(nice), *cmds[0]], env=e, stdout=open(f, "w"), stderr=subprocess.STDOUT)))
         for f, p in ps:
-            try: p.wait(900)
+            try: p.wait(420)
             except subprocess.TimeoutExpired: p.kill()
-            out.append((f, p.returncode))
+            out.append((f, p.returncode)); print(f"   {f} exit {p.returncode} at {time.time()-t0:.0f}s", flush=True)
     bad = collections.Counter(); late = settles = stale = 0; msgs = []
     for f, code in out:
         text = open(f, errors="replace").read()

@@ -1,0 +1,5 @@
+run_many("quiet-fig", F, {}, 1, 2)
+run_many("saturated-fig", F, {"SATURATE": "1"}, 1, 5)
+ps = load(4)
+run_many("load4-chunkF", chunk_with(F[0], 9), {}, 3, 2, nice=0)
+for p in ps: p.kill()

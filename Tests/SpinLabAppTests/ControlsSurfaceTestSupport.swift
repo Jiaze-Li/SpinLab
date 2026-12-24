@@ -130,7 +130,7 @@ final class ControlsSurfaceHost<Content: View> {
         guard Exp.watch else { return }
         let stop = probe.frames, stopMS = ms(), root = rootBox.width, want = hosting.bounds.width
         var changes: [String] = [], last = stop
-        for k in 1...30 {
+        for k in 1...12 {
             hosting.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.01))
             let now = probe.frames
