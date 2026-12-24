@@ -153,6 +153,9 @@ jobs:
             # GitHub's runner has 3 cores, so 3 processes there; on the Mac the script's default.
             "${guard[@]}" python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
+            grep -vE "^\[tests\]" test.log | tail -20 || true
+            head -c 1500 .build/spinlab-test-logs/chunks-*/chunk01.log || true
+            uptime
           else
             "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
             grep -E "Test run with|Executed [0-9]+ test" test.log | tail -3 || true
