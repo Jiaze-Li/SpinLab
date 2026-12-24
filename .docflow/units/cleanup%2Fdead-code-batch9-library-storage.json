@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:48:18.214Z",
+  "updatedAt": "2026-12-24T09:50:12.853Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
     "status": "In progress",
-    "current": "Drop the test read of the removed source unit",
+    "current": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage",
     "next": "",
     "history": [
       {
@@ -30,6 +30,14 @@
       {
         "at": "2026-12-24T09:47:58Z",
         "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "at": "2026-12-24T09:48:11Z",
+        "text": "Drop the test read of the removed source unit"
+      },
+      {
+        "at": "2026-12-24T09:48:11Z",
+        "text": "Use the empty Registry snapshot constant in the other tests"
       }
     ],
     "commits": [
@@ -68,6 +76,18 @@
         "branch": "cleanup/dead-code-batch9-library-storage",
         "timestamp": "2026-12-24T09:47:58Z",
         "message": "Drop the test read of the removed source unit"
+      },
+      {
+        "sha": "e4180264fce019b83be00b39cc381798c31972cb",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T09:48:11Z",
+        "message": "Use the empty Registry snapshot constant in the other tests"
+      },
+      {
+        "sha": "9126906a6ff41d6204797fe0bb74f3d4b3faabdb",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T09:48:11Z",
+        "message": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
       }
     ],
     "pr": {
