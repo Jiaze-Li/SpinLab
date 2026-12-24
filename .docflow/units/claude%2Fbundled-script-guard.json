@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:57:04.020Z",
+  "updatedAt": "2026-12-24T09:57:09.886Z",
   "task": {
     "id": "claude/bundled-script-guard",
     "branch": "claude/bundled-script-guard",
@@ -36,7 +36,7 @@
       "title": "Start every bundled script through one place and check the app signature before review",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/869",
       "merged": false,
-      "updatedAt": "2026-12-24T09:01:47Z"
+      "updatedAt": "2026-12-24T09:56:52Z"
     },
     "completed": null,
     "outcome": null
