@@ -41,6 +41,7 @@ struct AFMEndToEndRealFileTests {
     @MainActor
     @Test(
         "Analyze -> default Height channel -> Plane Level / Line Flatten / Zero toggles rerender without re-reading the file",
+        .onJacksMac("a real IBW file"),
         .enabled(if: Self.locateRepresentativeFile() != nil,
                  "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
@@ -88,6 +89,7 @@ struct AFMEndToEndRealFileTests {
     @MainActor
     @Test(
         "AFM pack round-trip restores channel/config/display state and rerenders without re-ingesting",
+        .onJacksMac("a real IBW file"),
         .enabled(if: Self.locateRepresentativeFile() != nil,
                  "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )
@@ -147,6 +149,7 @@ struct AFMEndToEndRealFileTests {
     @MainActor
     @Test(
         "AFM Save to Library succeeds after analysis and writes a real chart artifact",
+        .onJacksMac("a real IBW file"),
         .enabled(if: Self.locateRepresentativeFile() != nil,
                  "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )

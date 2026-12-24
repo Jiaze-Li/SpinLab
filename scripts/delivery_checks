@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
-"""Minimum local closeout from TESTING_STRATEGY, evaluated on committed inputs."""
+"""Minimum local closeout from TESTING_STRATEGY, evaluated on committed inputs.
+
+  delivery_checks               the required commands, as JSON
+  delivery_checks --note        the line a PR description needs when no full Swift run is required only because
+                                no Swift test uses the changed scripts (prints nothing otherwise)
+  delivery_checks --check-note  fails when the description in PR_BODY lacks that line (Docs Guard)
+"""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+# The programs that run the Swift tests: a mistake in one changes what a full run means.
+SWIFT_RUNNERS = {"run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py", "test_machine_guard.py",
+                 "test_files.py", "test_files_reaper.sh", "delivery_evidence.py", "cloud_full_run.py", "ci_mac.py"}
+SCRIPT_CODE = (".py", ".sh", ".js", ".mjs")
+NOTE = "Full Swift run: not needed, no Swift test uses"
 
 
 def git(*args):
@@ -17,7 +31,51 @@ def version_only(base, head, path):
     return normalized(base) == normalized(head)
 
 
-def minimum(base, head):
+def scripts_swift_uses(ref):
+    """The scripts that a Swift test can reach: named in Swift code, or named or imported by a reached script."""
+    files = [f for f in git("ls-tree", "-rz", "--name-only", ref, "scripts/").split("\0")
+             if f.endswith(SCRIPT_CODE)]
+    named, folders = {}, {}
+    for f in files:
+        path = Path(f)
+        if path.name != "__init__.py":
+            named.setdefault(path.name, set()).add(f)
+        if path.parent.as_posix() not in {"scripts", "scripts/tests"}:
+            folders.setdefault(path.parent.name, set()).add(f)
+    if not files:
+        return set()
+
+    def uses(text, comment):
+        code = re.sub(rf"(?m){comment}.*$", "", text)  # a comment runs nothing
+        words = {w.strip(".-") for w in re.findall(r"[\w.-]+", code)}
+        words |= {w + ".py" for line in re.findall(r"(?m)^\s*(?:from|import) .*$", code) for w in re.findall(r"\w+", line)}
+        return set().union(*(named.get(w, set()) | folders.get(w, set()) for w in words))
+
+    # Swift may add the ending itself, as in "\(name).py". A one-word name such as "launch" says too little.
+    stems = {Path(name).stem: name for name in named if re.search("[_-]", Path(name).stem)}
+    swift = subprocess.run(["git", "grep", "-hF", "-f", "-", ref, "--", "Sources", "Tests"],
+                           input="\n".join([*named, *folders, *stems]) + "\n", text=True, stdout=subprocess.PIPE)
+    if swift.returncode not in (0, 1):
+        swift.check_returncode()
+    batch = subprocess.run(["git", "cat-file", "--batch"], input="".join(f"{ref}:{f}\n" for f in files).encode(),
+                           stdout=subprocess.PIPE, check=True).stdout
+    texts = {}
+    for f in files:
+        header, batch = batch.split(b"\n", 1)
+        size = int(header.split()[2])
+        texts[f], batch = batch[:size].decode(errors="replace"), batch[size + 1:]
+    slashes = r"(?:^|\s)//"  # not the one in "https://"
+    words = re.findall(r"[\w-]+", re.sub(rf"(?m){slashes}.*$", "", swift.stdout))
+    reached, todo = set(), uses(swift.stdout, slashes).union(*(named[stems[w]] for w in words if w in stems))
+    while todo:
+        f = todo.pop()
+        reached.add(f)
+        todo |= uses(texts[f], r"^\s*//" if f.endswith(("js", "mjs")) else r"^\s*#") - reached
+    return reached
+
+
+def minimum(base, head, skipped=None):
+    """The required checks. ``skipped`` collects the scripts that alone do not need a full Swift run."""
     paths = set(git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")) - {""}
     files = set(git("ls-tree", "-rz", "--name-only", head).split("\0"))
     checks = []
@@ -27,6 +85,8 @@ def minimum(base, head):
     web = False
     research = False
     non_swift = set()
+    unused = []
+    used = None
     for path in sorted(paths):
         name = Path(path).name
         research |= (
@@ -69,6 +129,13 @@ def minimum(base, head):
                 "ci_needs_build.sh", "run_python_tests.py", "research_e2e.py", "research_e2e_pages.mjs",
             } or name.startswith("check_") or name.endswith("_baseline.json")):
                 continue
+            # A script that no Swift test reaches cannot fail one. Anything else, data files included, runs.
+            if path.endswith(SCRIPT_CODE) and name not in SWIFT_RUNNERS:
+                if used is None:
+                    used = scripts_swift_uses(base) | scripts_swift_uses(head)
+                if path not in used:
+                    unused.append(path)
+                    continue
         full = True
 
     if non_swift and not full:
@@ -83,6 +150,9 @@ def minimum(base, head):
                 if len(fields) != 3 or not fields[2].lstrip().startswith("//"):
                     full = True
                     break
+
+    if skipped is not None and not full:
+        skipped.extend(unused)
 
     # Run checks that need no test binary first. Harness regressions should
     # surface before a full build. Other Python tests may need that build.
@@ -121,5 +191,27 @@ def minimum(base, head):
     return checks
 
 
+def main(args):
+    base = git("merge-base", "origin/main", "HEAD").strip()
+    if not args:
+        print(json.dumps(minimum(base, "HEAD")))
+        return 0
+    skipped = []
+    minimum(base, "HEAD", skipped)
+    note = f"{NOTE} {', '.join(f'`{path}`' for path in skipped)}" if skipped else ""
+    if args == ["--note"]:
+        print(note)
+        return 0
+    if args == ["--check-note"]:
+        body = re.sub(r"<!--.*?-->", "", os.environ.get("PR_BODY") or "", flags=re.DOTALL)
+        if note and note not in body:
+            print(f"The PR description must say that the full Swift run is skipped. Add this line to it:\n{note}")
+            return 1
+        print(note or "Full Swift run: nothing to note")
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
 if __name__ == "__main__":
-    print(json.dumps(minimum(git("merge-base", "origin/main", "HEAD").strip(), "HEAD")))
+    sys.exit(main(sys.argv[1:]))

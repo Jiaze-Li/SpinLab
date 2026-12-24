@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""The full Swift run of a session without a Mac: on a GitHub Mac, with Jack's Mac as backup.
+
+`./scripts/run_full_tests.sh --final` calls run() where there is no Swift. It starts Cloud Test
+(.github/workflows/cloud-test.yml) on the pull request's branch and waits for the result. Started again
+on the same commit it goes on with the run that exists, so a session that was cut off loses nothing.
+
+- No GitHub Mac within ci_mac.WAIT seconds: the run moves to Jack's Mac.
+- A few tests pass only on Jack's Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift). After a run on a
+  GitHub Mac the pull request gets the label LABEL and a comment that names them. The next full run on
+  his Mac that contains the merged change takes the label off (settle), and names what his Mac skipped too.
+- A change to what those tests check, or MAX_WAITING merged pull requests with the label, goes to
+  Jack's Mac directly, so the wait stays short.
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import re
+import subprocess
+import time
+
+import ci_mac
+from run_tests_in_parallel import NOT_RUN, SKIPPED_FILE
+
+WORKFLOW = "actions/workflows/cloud-test.yml"
+TITLE = "Full Swift run"  # run-name in cloud-test.yml
+LABEL = "waits-for-jacks-mac"
+MAX_WAITING = 10
+# What the `.onJacksMac` tests check: AFM files and figures, heatmap menus, the real vault and Registry.
+MAC_AREAS = re.compile(r"^(Sources|Tests)/.*(AFM|IBW|Heatmap|Menu|Obsidian|Registry)")
+POLL = 20
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def choose(paths: list[str], waiting: int) -> tuple[str, str]:
+    """The runner for a new full run (an input of cloud-test.yml) and why."""
+    if any(map(MAC_AREAS.search, paths)):
+        return "mac", "the change touches what only Jack's Mac can test"
+    if waiting >= MAX_WAITING:
+        return "mac", f"{waiting} merged pull requests already wait for a full run on Jack's Mac"
+    return "github", "no test of this change needs Jack's Mac first"
+
+
+def next_step(job: dict | None, now: datetime.datetime) -> str:
+    """`passed`, `failed`, `wait`, or `move` (no GitHub Mac came, or GitHub gave up waiting for one)."""
+    if job is None:
+        return "wait"
+    if ci_mac.got_no_github_mac(job):
+        waited = (now - datetime.datetime.fromisoformat(job["created_at"])).total_seconds()
+        return "move" if job["status"] == "completed" or waited >= ci_mac.WAIT else "wait"
+    if job["status"] != "completed":
+        return "wait"
+    return "passed" if job["conclusion"] == "success" else "failed"
+
+
+def labelled(state: str) -> list[dict]:
+    return ci_mac.api(f"issues?labels={LABEL}&state={state}&per_page=100")
+
+
+def full_runs(head: str) -> list[dict]:
+    """The full runs of this commit, newest first."""
+    runs = ci_mac.api(f"{WORKFLOW}/runs?event=workflow_dispatch&head_sha={head}&per_page=100")["workflow_runs"]
+    return sorted((r for r in runs if r["display_title"].startswith(TITLE)), key=lambda r: -r["id"])
+
+
+def start(branch: str, head: str, runner: str) -> dict:
+    known = {r["id"] for r in full_runs(head)}
+    ci_mac.api(f"{WORKFLOW}/dispatches", "-X", "POST", "-f", f"ref={branch}",
+               "-f", "inputs[filter]=ALL", "-f", f"inputs[runner]={runner}")
+    for _ in range(30):
+        time.sleep(5)
+        if new := [r for r in full_runs(head) if r["id"] not in known]:
+            print(f"[tests] full run on {'a GitHub Mac' if runner == 'github' else "Jack's Mac"}: {new[0]['html_url']}", flush=True)
+            return new[0]
+    raise ValueError(f"GitHub started no full run of {head[:8]}. Is it pushed to {branch}?")
+
+
+def test_lines(job: dict) -> list[str]:
+    """What run_tests_in_parallel.py reported in a job."""
+    log = subprocess.run(["gh", "api", f"repos/{ci_mac.REPO}/actions/jobs/{job['id']}/logs"],
+                         capture_output=True, text=True, errors="replace", check=True).stdout
+    return [line.split(" ", 1)[-1] for line in log.splitlines() if re.match(r"\S+Z \[tests\] ", line)]
+
+
+def pull_request(head: str, branch: str) -> int | None:
+    pulls = ci_mac.api(f"commits/{head}/pulls")
+    return next((p["number"] for p in pulls if p["state"] == "open" and p["head"]["ref"] == branch), None)
+
+
+def record_waiting(number: int, head: str, names: list[str], url: str) -> None:
+    marker = f"<!-- {LABEL} head={head} -->"
+    if not any(marker in (c["body"] or "") for c in ci_mac.api(f"issues/{number}/comments?per_page=100")):
+        tests = "\n".join(f"- {name}" for name in names)
+        ci_mac.api(f"issues/{number}/comments", "-X", "POST", "-f", f"""body={marker}
+The [full Swift run]({url}) of {head} passed on a GitHub Mac. These {len(names)} tests did not run there and wait for the next full run on Jack's Mac, which takes the label `{LABEL}` off:
+
+{tests}
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_""")
+    ci_mac.api(f"issues/{number}/labels", "-X", "POST", "-f", f"labels[]={LABEL}")
+    print(f"[tests] {len(names)} tests wait for Jack's Mac: named on #{number} (label {LABEL})", flush=True)
+
+
+def settle(head: str, skipped: list[str]) -> None:
+    """After a full run on Jack's Mac passed for ``head``: the merged changes it contains wait no longer.
+    ``skipped`` did not run there either, for example because a file is gone. Waiting would not change that, so
+    they are named instead."""
+    also = "".join(f"\n- {name}" for name in skipped)
+    also = f"\n\nThese tests did not run on his Mac either, so no full run covers them now:\n{also}" if also else ""
+    for issue in labelled("all"):
+        pull = ci_mac.api(f"pulls/{issue['number']}")
+        # GitHub compares, because this checkout may hold only part of the history.
+        if pull["head"]["sha"] == head or pull["merged_at"] and ci_mac.api(
+                f"compare/{pull['merge_commit_sha']}...{head}?per_page=1")["status"] in ("ahead", "identical"):
+            ci_mac.api(f"issues/{issue['number']}/comments", "-X", "POST", "-f", f"""body=The tests that waited for Jack's Mac passed there, in the full run of {head}.{also}
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_""")
+            ci_mac.api(f"issues/{issue['number']}/labels/{LABEL}", "-X", "DELETE")
+            print(f"[tests] #{issue['number']} no longer waits for Jack's Mac", flush=True)
+
+
+def settle_here(head: str) -> None:
+    """settle() after a local full run on Jack's Mac. The run has passed, so a GitHub problem only delays this."""
+    try:
+        settle(head, json.loads(SKIPPED_FILE.read_text(encoding="utf-8"))["skipped"])
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+        print(f"[tests] {LABEL} labels not updated ({error}); the next full run on Jack's Mac does it", flush=True)
+
+
+def run(head: str) -> int:
+    branch = git("branch", "--show-current")
+    if not branch:
+        raise ValueError("Check out the branch of the pull request first: GitHub runs a branch, not a detached commit.")
+    known = full_runs(head)
+    if known:
+        current = known[0]
+        print(f"[tests] going on with {current['html_url']}", flush=True)
+    else:
+        merged = [i for i in labelled("closed") if (i.get("pull_request") or {}).get("merged_at")]
+        paths = git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", head), head).splitlines()
+        runner, why = choose(paths, len(merged))
+        print(f"[tests] {why}", flush=True)
+        current = start(branch, head, runner)
+    said = None
+    while True:
+        jobs = ci_mac.api(f"actions/runs/{current['id']}/jobs")["jobs"]
+        job = jobs[0] if jobs else None
+        step = next_step(job, datetime.datetime.now(datetime.timezone.utc))
+        if step == "move":
+            print("[tests] no GitHub Mac came free: moving to Jack's Mac", flush=True)
+            if job["status"] != "completed":
+                ci_mac.api(f"actions/runs/{current['id']}/cancel", "-X", "POST")
+            current = start(branch, head, "mac")
+        elif step != "wait":
+            break
+        elif job and job["status"] != said:
+            said = job["status"]
+            print(f"[tests] {said}. If this command is cut off, start it again: it goes on with this run", flush=True)
+        time.sleep(POLL)
+    lines = test_lines(job)
+    if step == "failed":
+        print("\n".join(lines))
+        print(f"[tests] the full run failed: {current['html_url']}\n[tests] after classifying the failure, repeat it on this "
+              f"commit with: gh api -X POST repos/{ci_mac.REPO}/actions/runs/{current['id']}/rerun-failed-jobs", flush=True)
+        return 1
+    skipped = [line.split(NOT_RUN, 1)[1] for line in lines if NOT_RUN in line]
+    print("\n".join(line for line in lines if " tests ran" in line or "opt-in" in line))
+    if ci_mac.GITHUB not in job["labels"]:
+        settle(head, skipped)
+    elif skipped:
+        number = pull_request(head, branch)
+        if number is None:
+            print(f"[tests] no open pull request to record these on, name them there yourself: {'; '.join(skipped)}", flush=True)
+        else:
+            record_waiting(number, head, skipped, current["html_url"])
+    print(f"[tests] full run of {head} passed: {current['html_url']}", flush=True)
+    return 0

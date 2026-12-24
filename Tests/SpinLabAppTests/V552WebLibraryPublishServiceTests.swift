@@ -24,7 +24,8 @@ struct V552WebLibraryPublishServiceTests {
         let exitCode = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in
             lines.append(kind: kind, line: line)
         }
@@ -51,7 +52,8 @@ struct V552WebLibraryPublishServiceTests {
         _ = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/chosen/library"),
-            webRepoURL: URL(fileURLWithPath: "/chosen/web-repo")
+            webRepoURL: URL(fileURLWithPath: "/chosen/web-repo"),
+            approvedRemovals: nil
         ) { kind, line in lines.append(kind: kind, line: line) }
         let snapshot = lines.snapshot().map(\.1)
         #expect(snapshot.contains("root=/chosen/library"))
@@ -81,7 +83,8 @@ struct V552WebLibraryPublishServiceTests {
         _ = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in lines.append(kind: kind, line: line) }
         let used = try #require(lines.snapshot().map(\.1).first { $0.hasPrefix("rules=") }?.dropFirst("rules=".count))
         #expect(IsolatedLaunch.canonical(URL(fileURLWithPath: String(used))).path.hasPrefix(config.path + "/"))
@@ -108,7 +111,8 @@ struct V552WebLibraryPublishServiceTests {
             _ = try await service.publishWebLibrary(
                 publishRootURL: repoRoot,
                 libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-                webRepoURL: URL(fileURLWithPath: "/tmp/web")
+                webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
             ) { _, _ in }
             Issue.record("Expected publishWebLibrary to throw when system tools are missing")
         } catch let error as AppError {
@@ -132,7 +136,8 @@ struct V552WebLibraryPublishServiceTests {
                     _ = try await service.publishWebLibrary(
                         publishRootURL: repoRoot,
                         libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-                        webRepoURL: URL(fileURLWithPath: "/tmp/web")
+                        webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
                     ) { _, _ in }
                     return "returned"
                 } catch {
@@ -168,7 +173,8 @@ struct V552WebLibraryPublishServiceTests {
         let exitCode = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
             libraryRootURL: URL(fileURLWithPath: "/tmp/lib"),
-            webRepoURL: URL(fileURLWithPath: "/tmp/web")
+            webRepoURL: URL(fileURLWithPath: "/tmp/web"),
+            approvedRemovals: nil
         ) { kind, line in
             lines.append(kind: kind, line: line)
         }
