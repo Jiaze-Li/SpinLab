@@ -486,7 +486,7 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         if expected and status == 0 and candidate() != expected:
             raise ValueError("HEAD changed during verification. Discard this result.")
         return status
-    if not (swift and expected):
+    if not (swift and expected):  # only the full Swift run has a second queue
         return main(["--", *command], expected=expected)
     import cloud_full_run
 

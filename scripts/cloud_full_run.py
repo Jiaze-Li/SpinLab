@@ -164,7 +164,8 @@ class SecondQueue:
             print(f"[tests] {text}", flush=True)
 
     def running(self) -> bool:
-        """Whether a GitHub Mac works on this commit or has passed it."""
+        """Whether a GitHub Mac works on this commit or has passed it. A run that still waits in GitHub's queue
+        is listed too, but its job has no runner_id, so it does not count."""
         for run in full_runs(self.head):
             if run["status"] == "completed" and run["conclusion"] != "success":
                 continue
