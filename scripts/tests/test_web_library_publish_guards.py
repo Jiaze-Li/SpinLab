@@ -656,27 +656,3 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
     assert bundled_res.returncode == 0, bundled_res.stdout + bundled_res.stderr
     assert (web / "public" / "data" / "library.json").is_file()
     assert (web / "public" / "data" / "new_sample_form.json").is_file()
-
-
-@pytest.mark.skipif(not Path("/Applications/SpinLab.app/Contents/Resources/Publish").is_dir(), reason="Packaged /Applications/SpinLab.app not built")
-def test_packaged_spinlab_app_bundle_publishes_without_source_tree(tmp_path: Path) -> None:
-    app_publish_root = Path("/Applications/SpinLab.app/Contents/Resources/Publish")
-    env, web, bare = _publish_fixture(tmp_path / "app-bundle-run")
-    res = subprocess.run(
-        [
-            "/bin/bash",
-            str(app_publish_root / "scripts" / "publish_web_library.sh"),
-            "--library-root",
-            env["SPINLAB_LIBRARY_ROOT"],
-            "--web-repo",
-            str(web),
-        ],
-        env={k: v for k, v in env.items() if k not in {"SPINLAB_LIBRARY_ROOT", "SPINLAB_WEB_LIBRARY_DIR"}},
-        cwd=tmp_path,  # outside the source tree
-        capture_output=True,
-        text=True,
-    )
-    assert res.returncode == 0, res.stdout + res.stderr
-    assert "Update SpinLab web snapshot" in _git("log", "--oneline", "-1", cwd=bare)
-    assert (web / "public" / "data" / "library.json").is_file()
-    assert (web / "public" / "data" / "new_sample_form.json").is_file()

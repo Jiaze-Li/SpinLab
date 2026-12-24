@@ -137,8 +137,15 @@ def test_publish(history):
 
 
 @pytest.mark.parametrize("path", ["scripts/run_python_tests.py", ".github/workflows/python-suite.yml"])
-def test_a_change_of_the_python_split_runs_both_parts(history, path):
+def test_a_change_of_the_python_split_runs_the_suite(history, path):
     assert set(required(history({path: "change"}))) == {"python-suite"}
+
+
+def test_what_the_python_suite_leaves_to_a_daily_job_runs_beside_it(history):
+    checks = history({"scripts/export_static_library.py": "new", "scripts/swift_test_watchdog.py": "new",
+                      "scripts/tests/test_swift_test_watchdog.py": "test", "scripts/tests/test_other.py": "test"})
+    assert "python-suite" in required(checks)
+    assert ["python3", "-m", "pytest", "scripts/tests/test_swift_test_watchdog.py"] in checks
 
 
 def test_targeted_python_does_not_require_research(history):

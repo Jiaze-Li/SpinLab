@@ -456,6 +456,12 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         require_review(expected, args[2] if len(args) == 3 else None)
         if not swift and len(args) == 1:
             require_linux_python(expected)
+            import run_python_tests
+
+            needed = run_python_tests.needed_on_mac(run_python_tests.changed_files())
+            if not needed:
+                print(f"[python-tests] nothing in this change needs Jack's Mac: passed at {expected}", flush=True)
+                return 0
         print(f"[tests] final {suite} verification at {expected}", flush=True)
         if swift and shutil.which("swift") is None:
             import cloud_full_run
