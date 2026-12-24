@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:28:51.904Z",
+  "updatedAt": "2026-12-24T14:49:11.551Z",
   "task": {
     "id": "claude/afm-run-trace",
     "branch": "claude/afm-run-trace",
@@ -25,7 +25,7 @@
       "title": "Show the channel, processing settings and instrument leveling in the AFM run trace",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/892",
       "merged": false,
-      "updatedAt": "2026-12-24T14:28:35Z"
+      "updatedAt": "2026-12-24T14:48:57Z"
     },
     "completed": null,
     "outcome": null
