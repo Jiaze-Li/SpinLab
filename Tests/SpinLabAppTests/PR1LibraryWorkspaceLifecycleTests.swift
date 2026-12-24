@@ -200,7 +200,6 @@ struct PR1LibraryWorkspaceLifecycleTests {
         #expect(occurrences(of: "confirmationDialog(\"Unsaved Edits\"", in: sheets) == 1)
         #expect(occurrences(of: ".sheet(item: $state.conditionDetailMeasurement)", in: host) == 1)
         #expect(occurrences(of: "isShowingChartAudit", in: host) >= 1)
-        #expect(occurrences(of: "isShowingRegistryGrowthImportSheet", in: host) >= 1)
 
         // No other file in the app presents the Unsaved Edits dialog.
         let sourcesRoot = repoRoot().appendingPathComponent("Sources/SpinLabApp")

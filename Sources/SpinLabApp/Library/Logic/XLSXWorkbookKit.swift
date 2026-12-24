@@ -2,11 +2,10 @@ import CryptoKit
 import Foundation
 import SpinLabCore
 
-/// Shared low-level OOXML (.xlsx) working-copy primitives, used by both
-/// `LibraryXLSXSyncService` (Sample-edit → existing Registry row) and
-/// `RegistryGrowthMutationService` (Obsidian growth → new/reserved Registry
-/// row). Neither caller's mutation *semantics* (ownership guard, dedup,
-/// routing) live here — this file only knows how to unzip/parse/edit/
+/// Shared low-level OOXML (.xlsx) working-copy primitives, used by
+/// `LibraryXLSXSyncService` (Sample-edit → existing Registry row). The
+/// caller's mutation *semantics* (ownership guard, dedup) do not live
+/// here — this file only knows how to unzip/parse/edit/
 /// rezip/validate/replace a workbook safely.
 enum XLSXWorkbookKitError: LocalizedError {
     case missingFile(path: String)
@@ -131,14 +130,6 @@ enum XLSXWorkbookKit {
         throw XLSXWorkbookKitError.invalidWorkbook("Sheet not found in xlsx: \(sheetName)")
     }
 
-    /// Ordered sheet names as declared in workbook.xml (used to detect an
-    /// unexpected sheet-order change or an unexpected new sheet after
-    /// mutation — see candidate validation requirements).
-    static func sheetNames(workbook: XLSXWorkbookContext) throws -> [String] {
-        let sheetNodes = try workbook.workbookDoc.nodes(forXPath: "/*[local-name()='workbook']/*[local-name()='sheets']/*[local-name()='sheet']")
-        return sheetNodes.compactMap { ($0 as? XMLElement)?.attribute(forName: "name")?.stringValue }
-    }
-
     static func ensureSheet(named sheetName: String, in workbook: inout XLSXWorkbookContext, under root: URL) throws -> String {
         if let path = try? worksheetPath(named: sheetName, workbook: workbook) {
             return path
@@ -256,20 +247,6 @@ enum XLSXWorkbookKit {
         row.attribute(forName: "r")?.stringValue.flatMap(Int.init)
     }
 
-    /// The style id (`s="..."`) of a cell, if present. Used by the growth
-    /// mutation path to clone a template row's per-cell styling.
-    static func cellStyleAttribute(row: XMLElement, column: String) -> String? {
-        for case let cell as XMLElement in (row.children ?? []) where cell.name == "c" {
-            guard let ref = cell.attribute(forName: "r")?.stringValue, columnPart(of: ref) == column else { continue }
-            return cell.attribute(forName: "s")?.stringValue
-        }
-        return nil
-    }
-
-    static func rowStyleAttribute(row: XMLElement) -> String? {
-        row.attribute(forName: "s")?.stringValue
-    }
-
     // MARK: - Cell mutation (style-preserving)
 
     /// Writes `value` into the cell at (row, column), preserving that cell's
@@ -307,32 +284,6 @@ enum XLSXWorkbookKit {
         let tNode = XMLElement(name: "t", stringValue: value)
         isNode.addChild(tNode)
         cellElement.addChild(isNode)
-    }
-
-    /// Sets a cell's style id without touching its value — used to seed a
-    /// freshly-appended row's cells with a template row's styling before
-    /// `setCellValue` fills in the actual growth values.
-    static func setCellStyle(doc: inout XMLDocument, row: Int, column: String, style: String?) {
-        let sheetData = ensureSheetData(in: &doc)
-        let rowElement = ensureRow(in: sheetData, row: row)
-        let ref = "\(column)\(row)"
-        let cellElement = ensureCell(in: rowElement, ref: ref)
-        guard let style else { return }
-        for attribute in (cellElement.attributes ?? []) where attribute.name == "s" {
-            attribute.detach()
-        }
-        cellElement.addAttribute(XMLNode.attribute(withName: "s", stringValue: style) as! XMLNode)
-    }
-
-    static func setRowStyle(doc: inout XMLDocument, row: Int, style: String?) {
-        let sheetData = ensureSheetData(in: &doc)
-        let rowElement = ensureRow(in: sheetData, row: row)
-        guard let style else { return }
-        for attribute in (rowElement.attributes ?? []) where attribute.name == "s" || attribute.name == "customFormat" {
-            attribute.detach()
-        }
-        rowElement.addAttribute(XMLNode.attribute(withName: "s", stringValue: style) as! XMLNode)
-        rowElement.addAttribute(XMLNode.attribute(withName: "customFormat", stringValue: "1") as! XMLNode)
     }
 
     static func appendLogRow(values: [String], in doc: inout XMLDocument) {

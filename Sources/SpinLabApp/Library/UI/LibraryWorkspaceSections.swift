@@ -122,7 +122,6 @@ struct LibrarySettingsSectionView: View {
 
 struct RegistryWorkspaceSectionView: View {
     @Binding var isExpanded: Bool
-    @State private var isObsidianImportExpanded: Bool = true
 
     let library: LibraryFeatureStore
     let canReloadSampleRegistry: Bool
@@ -146,15 +145,11 @@ struct RegistryWorkspaceSectionView: View {
     var registryIsPrefillOnly: Bool = false
     var onPrefillNewSample: () -> Void = {}
 
-    let obsidianVaultPath: String?
-    let onChooseObsidianVault: () -> Void
-    let onOpenObsidianRegistryImport: () -> Void
-
     let syncStatusSymbol: (LibrarySyncBatchStatus) -> String
     let syncStatusColor: (LibrarySyncBatchStatus) -> Color
 
     /// A V2 Library no longer offers Registry entries (load / sync / pending queue /
-    /// pre-fill / Obsidian import); a V1 Library keeps them (#580).
+    /// pre-fill); a V1 Library keeps them (#580).
     static func isOffered(inV2Library: Bool) -> Bool { !inV2Library }
 
     var body: some View {
@@ -220,38 +215,6 @@ struct RegistryWorkspaceSectionView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                }
-
-                GroupBox {
-                    VStack(alignment: .leading, spacing: AppSpacing.md) {
-                        CollapsibleSectionHeader(
-                            title: "Obsidian Import",
-                            isExpanded: $isObsidianImportExpanded,
-                            titleFont: AppFontScale.groupHeader
-                        )
-
-                        if isObsidianImportExpanded {
-                            MetadataValueRow(
-                                label: "Obsidian Vault",
-                                value: obsidianVaultPath ?? "Not set",
-                                monospaced: true
-                            )
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                            HStack {
-                                Button("Choose Vault") {
-                                    onChooseObsidianVault()
-                                }
-                                Button("Obsidian → Registry…") {
-                                    onOpenObsidianRegistryImport()
-                                }
-                                .disabled(obsidianVaultPath == nil || library.librarySettings.registrySourcePath == nil)
-                                Spacer()
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 GroupBox {

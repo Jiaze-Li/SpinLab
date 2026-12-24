@@ -1,12 +1,10 @@
 import Foundation
 
-/// Canonical Registry-facing interpretation and formatting for the "能量"
-/// (laser energy) column — Phase 5.4.4 reconciliation. Audited against the
-/// real production Registry (`实验记录.xlsx`, LNO/NNO/NCO/PLD-N样品 sheets)
-/// and the real Obsidian vault (`03 Experiments`) rather than invented: the
-/// domain has THREE distinct named components, never a single magnitude.
+/// Interpretation of the "能量" (laser energy) text — Phase 5.4.4. Audited against the real production
+/// Registry (`实验记录.xlsx`, LNO/NNO/NCO/PLD-N样品 sheets) rather than invented: the domain has THREE
+/// distinct named components, never a single magnitude.
 ///
-/// Real Registry forms observed (canonical write-facing convention):
+/// Real Registry forms observed:
 ///   "镜前100mJ，激光238 mJ (24kV)"   — full triple
 ///   "镜前45mJ，激光90 (20.1kV)"       — laser number without its own "mJ"
 ///   "160mJ"                           — bare primary only (legacy, no
@@ -18,10 +16,6 @@ import Foundation
 ///                                        number of its own) between primary
 ///                                        and laser: attenuator was in the
 ///                                        beam path, not a fourth component
-/// Real Obsidian form (`energy:` frontmatter, always the full positional
-/// triple or empty — never partial):
-///   "110 mJ 26.3 kV 280 mJ"           — primary, voltage, laser, in order
-///   "衰减镜 53 mJ 23.7 kV 247 mJ"     — same triple, attenuator-labeled
 enum RegistryGrowthEnergyMapper {
     /// The three named semantic components. `primary` is the mirror-front
     /// (镜前) or attenuator (衰减镜) pre-optics energy; `voltage` is the
@@ -32,23 +26,6 @@ enum RegistryGrowthEnergyMapper {
         var primary: Double?
         var voltage: Double?
         var output: Double?
-    }
-
-    /// Parses the Obsidian `energy:` claim — always the strict positional
-    /// triple "<primary> mJ <voltage> kV <output> mJ", optionally prefixed
-    /// with a "衰减镜" label (never affects position/meaning). Returns nil
-    /// for anything else — Obsidian energy claims are never partial in the
-    /// audited vault, so a non-matching shape is unparseable, not a
-    /// different valid shape to guess at.
-    static func parseObsidian(_ raw: String) -> EnergyComponents? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let pattern = #"^(?:衰减镜\s*)?([\d.]+)\s*mJ\s+([\d.]+)\s*kV\s+([\d.]+)\s*mJ$"#
-        guard let match = firstMatch(pattern: pattern, in: trimmed),
-              let primary = Double(match.group(1)),
-              let voltage = Double(match.group(2)),
-              let output = Double(match.group(3)) else { return nil }
-        return EnergyComponents(primary: primary, voltage: voltage, output: output)
     }
 
     /// Parses a Registry "能量" cell into its named components. Consumes
@@ -88,33 +65,6 @@ enum RegistryGrowthEnergyMapper {
         guard remaining.range(of: #"\d"#, options: .regularExpression) == nil else { return nil }
 
         return EnergyComponents(primary: primary, voltage: voltage, output: output)
-    }
-
-    /// The canonical Registry write-facing string for a (possibly merged)
-    /// `EnergyComponents` — the ONE representation used for Ready/enrichment
-    /// preview and the actual candidate workbook write, mirroring the real
-    /// "镜前100mJ，激光238 mJ (24kV)" convention.
-    static func registryDisplayString(_ components: EnergyComponents) -> String {
-        var parts: [String] = []
-        if let primary = components.primary {
-            parts.append(components.output != nil ? "镜前\(formatNumber(primary))mJ" : "\(formatNumber(primary))mJ")
-        }
-        if let output = components.output {
-            parts.append("激光\(formatNumber(output))mJ")
-        }
-        var result = parts.joined(separator: "，")
-        if let voltage = components.voltage {
-            let voltageText = "\(formatNumber(voltage))kV"
-            result = result.isEmpty ? voltageText : "\(result) (\(voltageText))"
-        }
-        return result
-    }
-
-    private static func formatNumber(_ value: Double) -> String {
-        if value.rounded() == value {
-            return String(Int(value))
-        }
-        return String(value)
     }
 
     private struct RegexMatch {

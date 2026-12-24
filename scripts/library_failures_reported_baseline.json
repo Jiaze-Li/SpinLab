@@ -21,7 +21,6 @@
   "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift": 4,
   "Sources/SpinLabApp/Library/Logic/NewSampleFormSchema.swift": 2,
   "Sources/SpinLabApp/Library/Logic/XLSXWorkbookKit.swift": 2,
-  "Sources/SpinLabApp/Library/Obsidian/ObsidianVaultParser.swift": 1,
   "Sources/SpinLabApp/Library/Phone/PhoneOpsTransport.swift": 2,
   "Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift": 2,
   "Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift": 20,
