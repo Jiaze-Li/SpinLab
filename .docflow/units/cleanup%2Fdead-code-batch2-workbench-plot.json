@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T05:02:13.960Z",
+  "task": {
+    "id": "cleanup/dead-code-batch2-workbench-plot",
+    "branch": "cleanup/dead-code-batch2-workbench-plot",
+    "title": "cleanup/dead-code-batch2-workbench-plot",
+    "task": "Development branch: cleanup/dead-code-batch2-workbench-plot",
+    "started": "2026-12-24T05:01:56Z",
+    "status": "In progress",
+    "current": "Remove unused Workbench Plot code (dead-code batch 2)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "bfa2e3779ac75ba61709a4956598c256dc0029a7",
+        "branch": "cleanup/dead-code-batch2-workbench-plot",
+        "timestamp": "2026-12-24T05:01:56Z",
+        "message": "Remove unused Workbench Plot code (dead-code batch 2)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
