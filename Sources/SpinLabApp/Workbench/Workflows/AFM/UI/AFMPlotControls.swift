@@ -41,17 +41,6 @@ struct AFMScaleBarLengthInput: WorkbenchLeafInput {
     }
 }
 
-extension AFMSurfaceLevel {
-    /// Complete name behind the short menu title (tooltip and accessibility value, VC-8).
-    var fullName: String {
-        switch self {
-        case .off: return "Off"
-        case .plane: return "Plane Leveling"
-        case .robustPlane: return "Robust Plane Leveling"
-        }
-    }
-}
-
 extension AFMWorkspaceStore {
     @MainActor
     func controlsDescriptor(
@@ -78,7 +67,7 @@ extension AFMWorkspaceStore {
                     WorkbenchSpecificInput.menu(
                         "picker",
                         selection: Binding(get: { configuration.surfaceLevel }, set: { self.updateSurfaceLevel($0) }),
-                        options: [("Off", AFMSurfaceLevel.off), ("Plane", .plane), ("Robust", .robustPlane)],
+                        options: AFMSurfaceLevel.allCases.map { (title: $0.menuTitle, value: $0) },
                         contentFit: true,
                         fullName: { $0.fullName })
                 }
@@ -86,14 +75,14 @@ extension AFMWorkspaceStore {
                     WorkbenchSpecificInput.menu(
                         "picker",
                         selection: Binding(get: { configuration.lineFlattenOrder }, set: { self.updateLineFlattenOrder($0) }),
-                        options: [("Off", AFMLineFlattenOrder.off), ("0", .order0), ("1", .order1), ("2", .order2)],
+                        options: AFMLineFlattenOrder.allCases.map { (title: $0.menuTitle, value: $0) },
                         contentFit: true)
                 }
                 WorkbenchSpecificRow("zero", label: "Zero", line: "selection", cluster: "flatten", atomic: true) {
                     WorkbenchSpecificInput.menu(
                         "picker",
                         selection: Binding(get: { configuration.zeroReference }, set: { self.updateZeroReference($0) }),
-                        options: [("None", AFMZeroReference.none), ("Mean", .mean), ("Minimum", .minimum)],
+                        options: AFMZeroReference.allCases.map { (title: $0.menuTitle, value: $0) },
                         contentFit: true)
                 }
             }

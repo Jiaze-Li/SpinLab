@@ -8,7 +8,6 @@
   "property (set but never read) rawValue @ s:10SpinLabApp29RegistryGrowthValueProvenanceV03rawF0SSvp": 1,
   "property (set but never read) resolvedSubstrate @ s:10SpinLabApp27RegistrySubstrateResolutionV08resolvedE0SSSgvp": 1,
   "property (set but never read) rowNumber @ s:10SpinLabApp22MalformedIdentifierRowV9rowNumberSivp": 1,
-  "property (set but never read) semanticParams @ s:10SpinLabApp27WorkbenchRunTraceProjectionV14semanticParamsSDyS2SGvp": 1,
   "property (set but never read) style @ s:10SpinLabApp29RegistryGrowthMutationServiceV12CellSnapshotV5styleSSSgvp": 1,
   "property (set but never read) warnings @ s:10SpinLabApp11LibraryDiffV8warningsSayAA0D7WarningVGvp": 1,
   "property (set but never read) warnings @ s:10SpinLabApp14LibraryPreviewV8warningsSayAA0D7WarningVGvp": 1,

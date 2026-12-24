@@ -58,6 +58,9 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
     /// Called by `commitRunTrace()` after analysis completes.
     func buildRunTrace() -> WorkbenchRunTraceProjection?
 
+    /// Rows of the workflow's own in the trace panel; none by default.
+    var runTraceDetails: [WorkbenchRunTraceDetail] { get }
+
     // MARK: Display cache
 
     var cachedSampleNumericDisplay: [String: [String: String]] { get }
@@ -110,6 +113,8 @@ extension WorkbenchWorkspaceProviding {
     func commitRunTrace() {
         currentRunTrace = buildRunTrace()
     }
+
+    var runTraceDetails: [WorkbenchRunTraceDetail] { [] }
 
     func updateSeriesOrder(_ order: [String]) {}
 

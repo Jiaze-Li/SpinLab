@@ -12,6 +12,12 @@ struct WorkbenchRunTraceProjection: Sendable {
     var generatedAt: Date
 }
 
+/// One row that a workflow adds to the run trace panel.
+struct WorkbenchRunTraceDetail: Equatable, Sendable {
+    let label: String
+    let value: String
+}
+
 struct BuildRunTraceProjectionUseCase {
     func execute(manifest: WorkbenchRunManifest) -> WorkbenchRunTraceProjection {
         WorkbenchRunTraceProjection(
