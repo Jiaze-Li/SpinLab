@@ -12,13 +12,6 @@ extension SpinLabAppState {
         workbenchFeatureStore.selectedArchivedRecord()
     }
 
-    var pendingDrawerMatchByID: [UUID: Bool] {
-        Dictionary(uniqueKeysWithValues: inboxFeatureStore.pendingImports.map { pending in
-            let presentation = pendingRoutePresentation(for: pending)
-            return (pending.id, presentation.isLibraryMatched)
-        })
-    }
-
     var selectedPendingImportID: UUID? {
         get { inboxFeatureStore.selectedPendingImportID }
         set {
@@ -77,27 +70,6 @@ extension SpinLabAppState {
 
     func pendingDisplayWarningItems(for pending: SpinLabDomain.PendingImport) -> [PendingDisplayWarning] {
         pendingRoutePresentation(for: pending).warningItems
-    }
-
-    func pendingDisplayAutoValues(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
-        let resolvedSampleID = pending.parsedHints.sampleIDs.first ?? sampleRegistry.sampleID(from: pending.fileName)
-
-        return PendingImportConfirmationDraft(
-            batchName: pending.parsedHints.batchName ?? resolvedSampleID ?? "",
-            sampleName: pending.parsedHints.sampleName ?? "",
-            measurementName: pending.parsedHints.measurementName ?? pending.fileName,
-            workflowID: {
-                let raw = pending.parsedHints.workflowID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                return canonicalWorkflowID(from: raw) ?? raw
-            }(),
-            conditionValues: parsedHintsConditionValues(from: pending.parsedHints),
-            selectedExistingProjectName: suggestedProject(for: pending)?.name ?? PendingImportConfirmationDraft.noProjectOption,
-            newProjectName: ""
-        )
-    }
-
-    func pendingRoutePlan(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RoutePlan {
-        inboxFeatureStore.pendingRoutePlan(for: pending)
     }
 
     func pendingRoutingPreviewSnapshot(
@@ -295,10 +267,6 @@ extension SpinLabAppState {
             for: pending,
             registryLookup: registryLookup
         )
-    }
-
-    private func parsedHintsConditionValues(from hints: SpinLabDomain.ParsedFilenameHints) -> [String: String] {
-        ConditionFieldCatalog.conditionValues(from: hints)
     }
 
     private func suggestedProject(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.Project? {

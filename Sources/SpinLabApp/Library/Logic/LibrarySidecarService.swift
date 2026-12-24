@@ -300,20 +300,14 @@ struct LibrarySidecarService {
         for key in allConditionKeys.sorted() {
             let fieldKey = "conditions.\(key)"
             if let override = existing.userOverrides.conditions[key] {
-                let fmt = ISO8601DateFormatter()
-                fmt.formatOptions = [.withFullDate, .withDashSeparatorInDate]
-                let dateStr = fmt.string(from: override.at)
                 items.append(RecomputeDiffItem(
                     id: "\(sidecarPath)|\(fieldKey)",
-                    sidecarPath: sidecarPath,
                     sampleID: sampleID,
                     workflow: workflow,
                     sourceFileName: sourceFileName,
                     fieldKey: fieldKey,
                     oldValue: override.value,
                     newValue: override.value,
-                    oldSource: "manual @ \(dateStr)",
-                    newSource: "manual @ \(dateStr)",
                     status: .manualOverride
                 ))
                 continue
@@ -370,15 +364,12 @@ struct LibrarySidecarService {
 
         return RecomputeDiffItem(
             id: "\(sidecarPath)|\(fieldKey)",
-            sidecarPath: sidecarPath,
             sampleID: sampleID,
             workflow: workflow,
             sourceFileName: sourceFileName,
             fieldKey: fieldKey,
             oldValue: old?.value,
             newValue: new?.value,
-            oldSource: old?.source,
-            newSource: new?.source,
             status: status
         )
     }

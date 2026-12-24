@@ -59,11 +59,6 @@ struct V2TargetApplyResult: Equatable {
         if case let .conflict(message) = standardize { return message }
         return nil
     }
-
-    var isSourceUnavailable: Bool {
-        if case .sourceUnavailable = standardize { return true }
-        return false
-    }
 }
 
 struct InboxArchiveApplyResult: Equatable {

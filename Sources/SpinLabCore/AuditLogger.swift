@@ -44,14 +44,6 @@ package final class AuditLogger {
         write(event: event, to: [appSupportLogURL, libraryLogURL])
     }
 
-    package func readLines(at url: URL) -> [String] {
-        guard let data = try? Data(contentsOf: url),
-              let text = String(data: data, encoding: .utf8) else {
-            return []
-        }
-        return text.split(whereSeparator: \.isNewline).map(String.init)
-    }
-
     package func logRuleWriteEvent(
         action: String,
         result: String,

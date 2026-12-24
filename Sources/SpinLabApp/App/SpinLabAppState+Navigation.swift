@@ -15,15 +15,6 @@ extension SpinLabAppState {
         }
     }
 
-    func openDeepLink(_ path: String) -> Bool {
-        let router = AppRouter()
-        guard let stack = router.deepLinkToRouteStack(path) else {
-            return false
-        }
-        navigate(to: stack)
-        return true
-    }
-
     @discardableResult
     func navigate(to requested: AppRoutePath) -> NavigationOutcome {
         let route = resolvedRoute(requested)
@@ -74,10 +65,7 @@ extension SpinLabAppState {
     }
 
     private func archivedRecordExists(_ id: UUID) -> Bool {
-        coordinator.routeToWorkbenchForArchivedRecord(
-            recordID: id,
-            archivedRecords: workbenchFeatureStore.archivedRecords
-        ) != nil
+        workbenchFeatureStore.archivedRecords.contains { $0.id == id }
     }
 
     private func presentMissingArchivedRecord() {

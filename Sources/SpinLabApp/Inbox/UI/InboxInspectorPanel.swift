@@ -7,7 +7,6 @@ struct InboxInspectorPanel: View {
     private var routingSnapshot: SpinLabDomain.PendingRoutingSnapshot {
         appState.pendingRoutingSnapshot(for: pending)
     }
-    private var routePlan: SpinLabDomain.RoutePlan { routingSnapshot.routePlan }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

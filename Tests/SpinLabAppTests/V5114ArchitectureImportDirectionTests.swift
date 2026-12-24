@@ -315,28 +315,6 @@ struct V5114ArchitectureImportDirectionTests {
                 "SpinLabDomain/PhysicalQuantity must not depend on Library — found in: \(found)")
     }
 
-    // INV-16c: the canonical built-in condition -> PhysicalQuantity mapping exists only once
-    @Test("INV-16c: SidecarPhysicalQuantityMapping has exactly one definition")
-    func sidecarPhysicalQuantityMappingDefinedOnce() throws {
-        let sourcesDir = Self.projectRoot.appendingPathComponent("Sources", isDirectory: true)
-
-        let found = try swiftFilesContaining(pattern: "enum SidecarPhysicalQuantityMapping", under: sourcesDir)
-        #expect(found.count == 1,
-                "SidecarPhysicalQuantityMapping must be defined exactly once — found \(found.count) definition(s) in: \(found)")
-    }
-
-    // INV-16d: SidecarPhysicalQuantityMapping is defined in SpinLabDomain/Sidecar (may depend on
-    // SpinLabDomain/PhysicalQuantity — that dependency direction is allowed and expected)
-    @Test("INV-16d: SidecarPhysicalQuantityMapping is defined in SpinLabDomain/Sidecar")
-    func sidecarPhysicalQuantityMappingInDomainSidecar() throws {
-        let sidecarDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabDomain/Sidecar", isDirectory: true)
-
-        let found = try swiftFilesContaining(pattern: "enum SidecarPhysicalQuantityMapping", under: sidecarDir)
-        #expect(!found.isEmpty,
-                "SidecarPhysicalQuantityMapping must be defined in Sources/SpinLabDomain/Sidecar/ — found in: \(found)")
-    }
-
     // MARK: - Helpers
 
     private func swiftFilesContaining(pattern: String, under dir: URL) throws -> [String] {

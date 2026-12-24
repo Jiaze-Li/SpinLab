@@ -129,8 +129,6 @@ struct SampleIdentificationFileDraft: Codable {
 
         private enum CodingKeys: String, CodingKey { case batchPrefixes, matches }
 
-        init(batchPrefixes: [String]) { self.batchPrefixes = batchPrefixes }
-
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             struct Entry: Decodable { let type: String?; let value: String? }
