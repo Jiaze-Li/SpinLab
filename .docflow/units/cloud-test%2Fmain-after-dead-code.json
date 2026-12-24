@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T12:40:46.414Z",
+  "updatedAt": "2026-12-24T12:55:11.052Z",
   "task": {
     "id": "cloud-test/main-after-dead-code",
     "branch": "cloud-test/main-after-dead-code",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test/main-after-dead-code",
     "started": "2026-12-24T12:40:30Z",
     "status": "In progress",
-    "current": "cloud test: main after the dead-code batches",
+    "current": "cloud test: main after the dead-code batches (Intel)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T12:54:56Z",
+        "text": "cloud test: main after the dead-code batches"
+      }
+    ],
     "commits": [
       {
         "sha": "6598feb0c592bba79181fb995b3cac0da2f831a2",
         "branch": "cloud-test/main-after-dead-code",
         "timestamp": "2026-12-24T12:40:30Z",
         "message": "cloud test: main after the dead-code batches"
+      },
+      {
+        "sha": "cef9a31ff5c392eac6123cd736c56e74b494ed20",
+        "branch": "cloud-test/main-after-dead-code",
+        "timestamp": "2026-12-24T12:54:56Z",
+        "message": "cloud test: main after the dead-code batches (Intel)"
       }
     ],
     "pr": null,
