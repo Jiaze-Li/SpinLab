@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T03:15:25.005Z",
+  "updatedAt": "2026-12-24T03:21:52.787Z",
   "task": {
     "id": "growth/convert-old-parameters",
     "branch": "growth/convert-old-parameters",
@@ -8,12 +8,16 @@
     "task": "Development branch: growth/convert-old-parameters",
     "started": "2026-12-24T11:12:56+08:00",
     "status": "In progress",
-    "current": "Tighten the unused-code baseline for two fields that Growth conversion now reads",
+    "current": "Refuse a converted value whose original text could not be kept",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T11:15:07+08:00",
         "text": "Turn old growth conditions into Growth records and show only those afterwards"
+      },
+      {
+        "at": "2026-12-24T11:21:32+08:00",
+        "text": "Tighten the unused-code baseline for two fields that Growth conversion now reads"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "growth/convert-old-parameters",
         "timestamp": "2026-12-24T11:15:07+08:00",
         "message": "Tighten the unused-code baseline for two fields that Growth conversion now reads"
+      },
+      {
+        "sha": "2bb13f58a0c204feac35d7178bcc54fee0ddda7f",
+        "branch": "growth/convert-old-parameters",
+        "timestamp": "2026-12-24T11:21:32+08:00",
+        "message": "Refuse a converted value whose original text could not be kept"
       }
     ],
     "pr": {
