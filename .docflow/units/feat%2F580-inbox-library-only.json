@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:25:14.300Z",
+  "updatedAt": "2026-12-24T14:27:16.710Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-inbox-library-only",
     "started": "2026-12-24T13:47:25Z",
     "status": "In progress",
-    "current": "Merge main into feat/580-inbox-library-only",
+    "current": "Leave Library samples without a substrate out of the substrate check",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T14:24:52Z",
         "text": "Warn again when the rules know none of the substrate words and several samples fit"
+      },
+      {
+        "at": "2026-12-24T14:27:00Z",
+        "text": "Merge main into feat/580-inbox-library-only"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/580-inbox-library-only",
         "timestamp": "2026-12-24T14:24:52Z",
         "message": "Merge main into feat/580-inbox-library-only"
+      },
+      {
+        "sha": "e0f46707398c61f02161cbab7c353362d649ae71",
+        "branch": "feat/580-inbox-library-only",
+        "timestamp": "2026-12-24T14:27:00Z",
+        "message": "Leave Library samples without a substrate out of the substrate check"
       }
     ],
     "pr": {
