@@ -23,12 +23,6 @@ struct RTPlotRenderer {
 
     // MARK: - Payload construction
 
-    /// Builds the manifest-facing WorkbenchPlotPayload (plain-text axis labels) from
-    /// non-empty RT results. Returns nil when all results are empty (nothing to plot).
-    func makePayload(results: [RTAnalysisResult]) -> WorkbenchPlotPayload? {
-        makePayloads(results: results)?.manifestPayload
-    }
-
     /// Builds both the manifest payload (plain-text axis labels, for persistence/run-trace)
     /// and the display payload (math-markup axis labels, for the rendered chart) from
     /// non-empty RT results. Returns nil when all results are empty (nothing to plot).

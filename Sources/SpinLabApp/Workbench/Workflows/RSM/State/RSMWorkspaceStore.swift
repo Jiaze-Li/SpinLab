@@ -238,17 +238,11 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
             : displayState.titleOverride
         let xLabel = displayState.xLabelOverride.isEmpty ? view.xLabel : displayState.xLabelOverride
         let yLabel = displayState.yLabelOverride.isEmpty ? view.yLabel : displayState.yLabelOverride
-        let zLabel = displayState.zLabelOverride.isEmpty
-            ? RSMPlotComputation.publicationZLabel(for: parsedDataset?.detectorColumnName ?? "")
-            : displayState.zLabelOverride
         let projection = RSMSaveProjection(
             workflowID: workflowID,
             title: title,
-            activeView: view,
-            detectorColumnName: parsedDataset?.detectorColumnName ?? "",
             xLabel: xLabel,
             yLabel: yLabel,
-            zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
             semanticParams: warningLog.recorded(in: ["view": view.rawValue])
         )
@@ -474,8 +468,6 @@ extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 
 extension RSMWorkspaceStore: ActiveChartProviding {
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
 }
 
 // MARK: - AnalysisPackProviding

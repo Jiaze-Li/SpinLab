@@ -25,12 +25,6 @@ struct ExtractAHEMetricsUseCase {
         return (result, failedLabels, insufficient)
     }
 
-    static func parseSampleKey(from label: String) -> String? {
-        let segment = label.components(separatedBy: " | ").first?.trimmingCharacters(in: .whitespaces)
-        guard let key = segment, !key.isEmpty else { return nil }
-        return key
-    }
-
     static func extractSingleSeriesMetrics(
         _ series: WorkbenchPlotSeries
     ) -> (hc: Double, rAHE: Double)? {

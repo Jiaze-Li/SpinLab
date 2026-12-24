@@ -21,22 +21,6 @@ struct BuildAHEPlotPayloadUseCase {
     /// `AHEWorkspaceStore` with the same corrected series built here) reads the corrected,
     /// non-stacked series, so the persisted "Hc"/"R_AHE" metrics are derived from the
     /// background-corrected signal and are unaffected by unit choice or stack/gap offsets.
-    func execute(
-        ingestion: AHEIngestionResult,
-        workflowID: String = "AHE",
-        workflowDisplayName: String = "AHE",
-        title: String,
-        styleParams: [String: String] = [:]
-    ) -> WorkbenchPlotPayload {
-        executePayloads(
-            ingestion: ingestion,
-            workflowID: workflowID,
-            workflowDisplayName: workflowDisplayName,
-            title: title,
-            styleParams: styleParams
-        ).manifestPayload
-    }
-
     func executePayloads(
         ingestion: AHEIngestionResult,
         workflowID: String = "AHE",

@@ -57,6 +57,6 @@ invents XY metrics. `XYRotationPackConfig`: `phiOffsetOverrides`, `centerBaselin
 
 ## Tests
 
-`V420XYRotationTests`, `V5111AlignXYSeriesOrderUseCaseTests`,
+`V420XYRotationTests`, `XYRotationPlotComputationTests`,
 `V537XYSearchSnapshotConsumptionTests`, `V537WorkflowShellPhase4Tests`,
 `V537PackRestoreModuleBoundaryTests`, `GapOnlyStackingTests`.

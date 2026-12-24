@@ -58,24 +58,6 @@ extension ThreeOmegaWorkspaceStore {
         }
     }
 
-    /// Aligns old seriesOrder against current sweep keys.
-    /// Returns nil when alignment matches the default order (no user customization needed).
-    nonisolated static func alignSeriesOrder(old: [String]?, defaultIDs: [String]) -> [String]? {
-        guard let old, !old.isEmpty else { return nil }
-        let currentSet = Set(defaultIDs)
-        var seen: Set<String> = []
-        var kept: [String] = []
-        for id in old where currentSet.contains(id) && seen.insert(id).inserted {
-            kept.append(id)
-        }
-        let keptSet = Set(kept)
-        var result = kept
-        for id in defaultIDs where !keptSet.contains(id) {
-            result.append(id)
-        }
-        return result == defaultIDs ? nil : result
-    }
-
     /// Aligns old seriesOrder against the current sweep identities.
     /// sourceRef keys are preferred; legacy sampleID tokens expand to the matching curves.
     nonisolated static func alignSeriesOrder(old: [String]?, fieldSweeps: [ThreeOmegaFieldSweepResult]) -> [String]? {

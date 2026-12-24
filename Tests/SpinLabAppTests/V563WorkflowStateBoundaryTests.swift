@@ -416,7 +416,9 @@ struct V563WorkflowStateBoundaryTests {
         store.refreshTransportDerivedPlots(reason: "missing geometry")
 
         #expect(store.analysisMessage == "Analysis success")
-        #expect(store.transportDerivedStatusMessage?.contains("missing") == true)
+        if case .missing = store.transportDerivedStatus {} else {
+            Issue.record("Expected transportDerivedStatus .missing, got \(store.transportDerivedStatus)")
+        }
         let output = store.tabs.output(for: .temperatureDependence)
         #expect(output.renderKind == .dualAxis)
         #expect(output.imageData == nil)

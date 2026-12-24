@@ -174,50 +174,6 @@ struct V536CurveDragOrderTests {
         #expect(manifestIDs == ["/tmp/bottom.csv", "/tmp/middle.csv", "/tmp/top.csv"])
     }
 
-    // MARK: - Test case 5: align algorithm
-
-    @Test("alignSeriesOrder: old order fully present — preserved")
-    func alignKeepsExistingOrder() {
-        let result = alignSeriesOrder(old: ["C", "A", "B"], defaultIDs: ["A", "B", "C"])
-        #expect(result == ["C", "A", "B"])
-    }
-
-    @Test("alignSeriesOrder: new ID added — appended while preserving non-default existing order")
-    func alignAppendsNewIDs() {
-        // old is ["B","A"] (non-default order), C is new
-        let result = alignSeriesOrder(old: ["B", "A"], defaultIDs: ["A", "B", "C"])
-        // kept = ["B","A"], append "C" → ["B","A","C"] ≠ default → returned as-is
-        #expect(result == ["B", "A", "C"])
-    }
-
-    @Test("alignSeriesOrder: disappeared ID removed while preserving old order")
-    func alignRemovesGoneIDs() {
-        // old is ["C","A","B"]; default is ["A","C"] (B gone)
-        let result = alignSeriesOrder(old: ["C", "A", "B"], defaultIDs: ["A", "C"])
-        // kept = ["C","A"], no new IDs → ["C","A"] ≠ default ["A","C"] → returned
-        #expect(result == ["C", "A"])
-    }
-
-    @Test("alignSeriesOrder: old is nil — returns nil")
-    func alignNilInputReturnsNil() {
-        let result = alignSeriesOrder(old: nil, defaultIDs: ["A", "B"])
-        #expect(result == nil)
-    }
-
-    @Test("alignSeriesOrder: old matches default exactly — returns nil")
-    func alignSameAsDefaultReturnsNil() {
-        let result = alignSeriesOrder(old: ["A", "B", "C"], defaultIDs: ["A", "B", "C"])
-        #expect(result == nil)
-    }
-
-    @Test("alignSeriesOrder: duplicates in old are deduplicated, non-default order preserved")
-    func alignDeduplicatesDuplicates() {
-        // old has duplicate A, non-default order [B,A]
-        let result = alignSeriesOrder(old: ["B", "A", "B"], defaultIDs: ["A", "B", "C"])
-        // kept = ["B","A"] (deduplicated), append "C" → ["B","A","C"] ≠ default → returned
-        #expect(result == ["B", "A", "C"])
-    }
-
     // MARK: - Test case 9: Pack save / load (TabRenderState serialization)
 
     @Test("TabRenderState seriesOrder survives encode/decode round-trip with legendPoint")
@@ -565,8 +521,6 @@ struct V536CurveDragOrderTests {
         #expect(manager.tabStates["tab1"] == nil)
     }
 
-    // MARK: - Test case 7: Canvas hit-test
-
     // MARK: - Test case 8: Series identity storage
 
     @Test("updateSeriesLabel stores override by stable identity key")
@@ -659,10 +613,6 @@ struct V536CurveDragOrderTests {
     }
 
     // MARK: - Helpers
-
-    private func alignSeriesOrder(old: [String]?, defaultIDs: [String]) -> [String]? {
-        ThreeOmegaWorkspaceStore.alignSeriesOrder(old: old, defaultIDs: defaultIDs)
-    }
 
     private func makeSweep(
         sampleID: String,

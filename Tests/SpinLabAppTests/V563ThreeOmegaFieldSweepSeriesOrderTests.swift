@@ -560,8 +560,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         // natural temperature order.
         let visualOrder = ["/tmp/B.csv", "/tmp/A.csv", "/tmp/C.csv"]
 
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.canonicalVisualSeriesOrder = visualOrder
+        let renderer = ThreeOmegaPlotRenderer()
         let (_, _, renderedLayout, renderedPayload, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(
             renderer: renderer,
             sweeps: sweeps,

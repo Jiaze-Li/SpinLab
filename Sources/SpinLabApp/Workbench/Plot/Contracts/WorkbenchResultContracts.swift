@@ -135,8 +135,8 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
     /// WARNING: despite the name, this must not define user-facing legend/chip order.
     /// It is only allowed to affect renderer-internal stacking/draw order (e.g. which
     /// curve is drawn bottom-to-top). Canonical visual (legend/chip top-to-bottom) order
-    /// comes from WorkbenchRenderPipeline.Input.seriesOrder / TabRenderState.seriesOrder /
-    /// ThreeOmegaPlotRenderer.canonicalVisualSeriesOrder — never from this flag.
+    /// comes from WorkbenchRenderPipeline.Input.seriesOrder / TabRenderState.seriesOrder —
+    /// never from this flag.
     var reverseSeriesForLegend: Bool
 
     /// When true, WorkbenchPlotCanvas allows the user to drag-reorder curves. (v5.3.6)

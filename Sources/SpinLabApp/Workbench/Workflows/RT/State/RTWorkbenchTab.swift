@@ -7,6 +7,4 @@ enum RTWorkbenchTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var stableKey: String { "rtCurve" }
-
-    var displayName: String { rawValue }
 }

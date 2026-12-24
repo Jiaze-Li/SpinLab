@@ -24,18 +24,7 @@ struct IngestAHESelectionsUseCase {
     /// Reads one standard Dataset for AHE (the Library-side seam). Throws when the Dataset cannot be used.
     typealias StandardInputResolver = @Sendable (_ ref: WorkbenchInputRef) throws -> ResolvedMeasurement
 
-    func execute(
-        selections: [AHEPlotSelectionItem],
-        numericDisplayBySample: [String: [String: String]] = [:],
-        parseFile: (URL) throws -> LoadedMeasurement = { url in try PPMSDATLoader().load(fileURL: url) }
-    ) throws -> AHEIngestionResult {
-        try executeResolvingInputs(
-            selections: selections, numericDisplayBySample: numericDisplayBySample,
-            parseFile: parseFile, resolveStandardInput: nil
-        ).result
-    }
-
-    /// Same science as `execute`. Selections with a V2 `inputRef` consume `ResolvedMeasurement`
+    /// Reads the selections into an AHE ingestion result. Selections with a V2 `inputRef` consume `ResolvedMeasurement`
     /// semantic columns (canonical T / ohm) via `resolveStandardInput`; V1 selections keep the path loader.
     /// Series identity is the input key (Dataset ID for V2), never a path.
     func executeResolvingInputs(

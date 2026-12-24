@@ -45,17 +45,13 @@ private func writeTempRSMFile(_ content: String, in dir: URL, name: String = "rs
 private func makeProjection(
     view: RSMView = .hl,
     title: String = "Test RSM",
-    detectorColumnName: String = "Detector",
     sourceFileIdentity: String? = "/tmp/test.dat"
 ) -> RSMSaveProjection {
     RSMSaveProjection(
         workflowID: "rsm",
         title: title,
-        activeView: view,
-        detectorColumnName: detectorColumnName,
         xLabel: view.xLabel,
         yLabel: view.yLabel,
-        zLabel: detectorColumnName,
         sourceFileIdentity: sourceFileIdentity,
         semanticParams: ["view": view.rawValue]
     )
@@ -144,7 +140,7 @@ struct V824RSMSaveToLibraryTests {
 
         let input = SaveRSMChartInput(
             png: sentinelPNG(),
-            projection: makeProjection(view: .hl, detectorColumnName: "Detector"),
+            projection: makeProjection(view: .hl),
             sampleKeys: ["PN31|b|STO|111"],
             libraryRootPath: libDir.path,
             runID: "run-rsm-metadata"
@@ -187,9 +183,6 @@ struct V824RSMSaveToLibraryTests {
                     "Expected semanticParams[view] == \(view.rawValue)")
         }
     }
-
-    // MARK: - 4. Save includes detectorColumnName in projection (axisMapping zField not in manifest,
-    //           but projection carries it via RSMSaveProjection.detectorColumnName)
 
     // MARK: - 5. Save includes source identity if available
 

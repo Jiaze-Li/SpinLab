@@ -6,12 +6,6 @@ import Testing
 @Suite("V5.1.11 Extract AHE Metrics UseCase")
 struct V5111ExtractAHEMetricsUseCaseTests {
 
-    @Test("parseSampleKey trims the first label segment")
-    func parseSampleKeyTrimsFirstSegment() {
-        #expect(ExtractAHEMetricsUseCase.parseSampleKey(from: "  SK-A  | ch1") == "SK-A")
-        #expect(ExtractAHEMetricsUseCase.parseSampleKey(from: "   ") == nil)
-    }
-
     @MainActor
     @Test("updateHcCandidate normalizes raw input in the store")
     func updateHcCandidateNormalizesRawInput() {

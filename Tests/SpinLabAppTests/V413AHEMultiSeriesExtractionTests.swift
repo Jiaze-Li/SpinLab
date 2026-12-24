@@ -46,31 +46,6 @@ struct V413AHEMultiSeriesExtractionTests {
         return WorkbenchPlotSeries(label: label, x: xs, y: ys, sampleID: sampleKey)
     }
 
-    // MARK: - parseSampleKey
-
-    @Test("parseSampleKey extracts first segment from standard label")
-    func parseSampleKeyStandard() {
-        let key = ExtractAHEMetricsUseCase.parseSampleKey(from: "PN31 | ch1 | 80K")
-        #expect(key == "PN31")
-    }
-
-    @Test("parseSampleKey handles label without temperature")
-    func parseSampleKeyNoTemp() {
-        let key = ExtractAHEMetricsUseCase.parseSampleKey(from: "SK-A | ch2")
-        #expect(key == "SK-A")
-    }
-
-    @Test("parseSampleKey returns nil for empty label")
-    func parseSampleKeyEmpty() {
-        #expect(ExtractAHEMetricsUseCase.parseSampleKey(from: "") == nil)
-    }
-
-    @Test("parseSampleKey returns key for label without separator")
-    func parseSampleKeyNoSeparator() {
-        let key = ExtractAHEMetricsUseCase.parseSampleKey(from: "PN31")
-        #expect(key == "PN31")
-    }
-
     // MARK: - Single-series extraction (baseline parity)
 
     @Test("extractSingleSeriesMetrics returns correct Hc and R_AHE for ideal step")
