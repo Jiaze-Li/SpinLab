@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T07:44:19.030Z",
+  "task": {
+    "id": "cloud-test-github/cost-parallel",
+    "branch": "cloud-test-github/cost-parallel",
+    "title": "cloud-test-github/cost-parallel",
+    "task": "Development branch: cloud-test-github/cost-parallel",
+    "started": "2026-12-24T07:44:01Z",
+    "status": "In progress",
+    "current": "TEMPORARY experiment: parallel variants",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T07:44:04Z",
+        "text": "TEMPORARY experiment: measure the Swift suite (never merged)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "eab7f85749aa350801b98fc30f232f08d21f075b",
+        "branch": "cloud-test-github/cost-parallel",
+        "timestamp": "2026-12-24T07:44:01Z",
+        "message": "TEMPORARY experiment: measure the Swift suite (never merged)"
+      },
+      {
+        "sha": "a6be55b570e343e167bef3a0f9d4c43db3b71f0a",
+        "branch": "cloud-test-github/cost-parallel",
+        "timestamp": "2026-12-24T07:44:04Z",
+        "message": "TEMPORARY experiment: parallel variants"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
