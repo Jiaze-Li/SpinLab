@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:35:39.658Z",
+  "updatedAt": "2026-12-24T08:40:34.102Z",
   "task": {
     "id": "claude/swift-runs-on-github",
     "branch": "claude/swift-runs-on-github",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/swift-runs-on-github",
     "started": "2026-12-24T07:51:29Z",
     "status": "In progress",
-    "current": "Name what Jack's Mac skipped too instead of keeping the label for good",
+    "current": "Let a dispatched Cloud Test run go where its input says on every branch",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T08:35:22Z",
         "text": "Keep the skip reporting together in run_tests_in_parallel.py"
+      },
+      {
+        "at": "2026-12-24T08:40:17Z",
+        "text": "Name what Jack's Mac skipped too instead of keeping the label for good"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "claude/swift-runs-on-github",
         "timestamp": "2026-12-24T08:35:22Z",
         "message": "Name what Jack's Mac skipped too instead of keeping the label for good"
+      },
+      {
+        "sha": "c37453173e6bf6a145099c4f618f8d84eff5c9de",
+        "branch": "claude/swift-runs-on-github",
+        "timestamp": "2026-12-24T08:40:17Z",
+        "message": "Let a dispatched Cloud Test run go where its input says on every branch"
       }
     ],
     "pr": {
