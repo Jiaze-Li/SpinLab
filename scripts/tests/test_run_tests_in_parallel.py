@@ -289,13 +289,13 @@ esac
 """)
         (root / "swift").chmod(0o755)
         # The programs `swift test` starts, and the built test bundle.
-        tools, bundle = root / "toolchain" / "usr", self.repo / ".build/arm64/debug/SpinLabPackageTests.xctest"
+        tools, self.bundle = root / "toolchain" / "usr", self.repo / ".build/arm64/debug/SpinLabPackageTests.xctest"
         self.helper = tools / "libexec/swift/pm/swiftpm-testing-helper"
         for path, text in (
             (root / "xcrun", f'case "$*" in *platform-path) echo {root} ;; *) echo {tools}/bin/$2 ;; esac'),
             (tools / "bin/xctest", "exit 3"),
             (self.helper, 'echo "$DYLD_FRAMEWORK_PATH" >> "$HOME/helper-calls"; exec swift test "$@"'),
-            (bundle / "Contents/MacOS/SpinLabPackageTests", ""),
+            (self.bundle / "Contents/MacOS/SpinLabPackageTests", ""),
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"#!/bin/bash\n{text}\n")
@@ -374,6 +374,13 @@ esac
         calls = (Path(self.env["HOME"]) / "helper-calls").read_text().splitlines()
         self.assertEqual(len(calls), 12)
         self.assertIn("/Developer/Library/Frameworks:", calls[0])
+        # SwiftPM's newer build system names the bundle after the test target.
+        old = self.bundle / "Contents/MacOS/SpinLabPackageTests"
+        old.rename(old.with_name("SpinLabAppTests"))
+        self.bundle.rename(self.bundle.with_name("SpinLabAppTests.xctest"))
+        newer = self.launch("--final")
+        self.assertEqual(newer.returncode, 0, newer)
+        self.assertIn("12 chunks on 4 workers", newer.stdout)
         self.helper.unlink()
         second = self.launch("--final")
         self.assertEqual(second.returncode, 0, second)
