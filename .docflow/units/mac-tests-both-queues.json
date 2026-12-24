@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T10:54:02.059Z",
+  "updatedAt": "2026-12-24T11:02:19.667Z",
   "task": {
     "id": "mac-tests-both-queues",
     "branch": "mac-tests-both-queues",
@@ -8,7 +8,7 @@
     "task": "Development branch: mac-tests-both-queues",
     "started": "2026-12-24T09:14:25Z",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into mac-tests-both-queues",
+    "current": "Merge main (#859) into mac-tests-both-queues",
     "next": "",
     "history": [
       {
@@ -46,6 +46,14 @@
       {
         "at": "2026-12-24T10:53:45Z",
         "text": "Merge commit 'refs/pull/859/head' of https://github.com/Jiaze-Li/spinlab into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T11:02:04Z",
+        "text": "Merge remote-tracking branch 'origin/main' into mac-tests-both-queues"
+      },
+      {
+        "at": "2026-12-24T11:02:04Z",
+        "text": "Merge commit 'origin/main^1' into mac-tests-both-queues"
       }
     ],
     "commits": [
@@ -108,6 +116,18 @@
         "branch": "mac-tests-both-queues",
         "timestamp": "2026-12-24T10:53:45Z",
         "message": "Merge remote-tracking branch 'origin/main' into mac-tests-both-queues"
+      },
+      {
+        "sha": "b7cbdb087de2358d61244096f40ce0f1525b5d1b",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T11:02:04Z",
+        "message": "Merge commit 'origin/main^1' into mac-tests-both-queues"
+      },
+      {
+        "sha": "9de0865dfc650576ef6e77060318be2314e818da",
+        "branch": "mac-tests-both-queues",
+        "timestamp": "2026-12-24T11:02:04Z",
+        "message": "Merge main (#859) into mac-tests-both-queues"
       }
     ],
     "pr": null,
