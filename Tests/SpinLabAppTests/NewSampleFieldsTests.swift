@@ -37,7 +37,7 @@ struct NewSampleFieldsTests {
         let d = try draft(fields())
         #expect(d.substrateDescription == "o STO(001)")
         #expect(d.sampleUID == "uid-1")
-        #expect(d.numericTags["生长脉冲频率"] == Double(RegistryGrowthPulseMapper.defaultHz))
+        #expect(d.numericTags["生长脉冲频率"] == Double(GrowthPulseText.defaultHz))
         #expect(d.numericDisplay["生长脉冲频率"] == "2 Hz")
     }
 
@@ -102,14 +102,14 @@ struct NewSampleFieldsTests {
         ]
         for row in excel {
             let imported = try #require(LibraryRegistryParser.numericEntry(canonicalKey: row.key, value: row.cell))
-            #expect(imported.display == LibraryRegistryParser.numericDisplay(canonicalKey: row.formKey, number: row.formValue))
+            #expect(imported.display == NumericFieldText.text(row.formValue, field: row.formKey))
         }
     }
 
     @Test("Every unit used by a form tag comes from the one unit table")
     func unitsLiveInOneTable() {
         for tag in ["镜前能量", "激光器电压", "激光器输出能量", "样品高度", "生长脉冲频率", "生长温度", "氧压"] {
-            #expect(LibraryRegistryParser.numericUnits[tag] != nil)
+            #expect(NumericFieldText.units[tag] != nil)
         }
     }
 
@@ -183,7 +183,7 @@ struct NewSampleFormSchemaTests {
     @Test("Every number field's unit label matches the single unit table")
     func unitsMatchUnitTable() {
         for field in schema.numberFields {
-            #expect(field.unit == (LibraryRegistryParser.numericUnits[field.tag] ?? ""), "unit mismatch for \(field.key)")
+            #expect(field.unit == (NumericFieldText.units[field.tag] ?? ""), "unit mismatch for \(field.key)")
         }
     }
 

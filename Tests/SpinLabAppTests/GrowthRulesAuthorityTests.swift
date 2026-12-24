@@ -100,11 +100,11 @@ struct GrowthRulesAuthorityTests {
 
     @Test("Registry energy and pulse semantics are the ones the normaliser uses (no second parser)")
     func existingMappersAreReused() {
-        let pulse = RegistryGrowthPulseMapper.parseDetailed("1000/3000")
-        #expect(pulse?.pulse == RegistryGrowthPulseMapper.parse("1000/3000"))
+        let pulse = GrowthPulseText.parseDetailed("1000/3000")
+        #expect(pulse?.pulse == .init(preCount: 1000, preHz: 2, growthCount: 3000, growthHz: 2))
         #expect(pulse?.preHzOmitted == true && pulse?.growthHzOmitted == true)
-        #expect(RegistryGrowthPulseMapper.parseDetailed("1000 (2Hz)/3000 (5Hz)")?.preHzOmitted == false)
-        #expect(RegistryGrowthPulseMapper.defaultHz == 2)
+        #expect(GrowthPulseText.parseDetailed("1000 (2Hz)/3000 (5Hz)")?.preHzOmitted == false)
+        #expect(GrowthPulseText.defaultHz == 2)
     }
 
     @Test("A user alias cannot repoint a Tag's own ID or label; the dictionary stays the authority")

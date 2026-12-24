@@ -204,13 +204,6 @@ struct LibraryPrimaryView: View {
                 registryPrefill = prefill
                 isShowingCreateSampleSheet = true
             },
-            obsidianVaultPath: lib.librarySettings.obsidianExperimentVaultPath,
-            onChooseObsidianVault: {
-                presentObsidianVaultPanel()
-            },
-            onOpenObsidianRegistryImport: {
-                appState.library.openRegistryGrowthImportSheet()
-            },
             syncStatusSymbol: { status in
                 syncStatusSymbol(for: status)
             },
@@ -311,18 +304,6 @@ extension LibraryPrimaryView {
 
         if panel.runModal() == .OK, let url = panel.url {
             state.viewModel.loadSampleRegistry(from: url)
-        }
-    }
-
-    func presentObsidianVaultPanel() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.title = "Choose Obsidian Vault"
-        panel.message = "Select the Obsidian experiment vault folder to preview for Registry import."
-        if panel.runModal() == .OK, let url = panel.url {
-            appState.library.updateObsidianExperimentVaultPath(to: url)
         }
     }
 

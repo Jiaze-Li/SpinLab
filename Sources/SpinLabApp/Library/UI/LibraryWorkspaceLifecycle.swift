@@ -310,29 +310,6 @@ struct LibraryWorkspaceHost: ViewModifier {
                     onDismiss: { appState.library.isShowingChartAudit = false }
                 )
             }
-            .sheet(isPresented: Binding(
-                get: { appState.library.isShowingRegistryGrowthImportSheet },
-                set: { isPresented in
-                    if !isPresented {
-                        appState.library.closeRegistryGrowthImportSheet()
-                    }
-                }
-            )) {
-                RegistryGrowthImportSheet(
-                    library: appState.library,
-                    vaultPath: appState.library.librarySettings.obsidianExperimentVaultPath,
-                    registryPath: appState.library.librarySettings.registrySourcePath,
-                    onRefresh: { appState.library.refreshRegistryGrowthImportPreview() },
-                    onToggleSelection: { batchId in appState.library.toggleRegistryGrowthImportSelection(batchId: batchId) },
-                    onSelectAll: { appState.library.selectAllRegistryGrowthImportReadyItems() },
-                    onSelectNone: { appState.library.selectNoRegistryGrowthImportReadyItems() },
-                    onSelectFilter: { filter in appState.library.registryGrowthImportSelectedFilter = filter },
-                    onSelectItem: { itemId in appState.library.registryGrowthImportSelectedItemId = itemId },
-                    onApply: { appState.library.applyRegistryGrowthImport() },
-                    onDismiss: { appState.library.closeRegistryGrowthImportSheet() }
-                )
-                .interactiveDismissDisabled(appState.library.isRegistryGrowthImportApplying)
-            }
     }
 }
 

@@ -1,15 +1,4 @@
 {
-  "property (set but never read) diagnostics @ s:10SpinLabApp24RegistryGrowthImportPlanV11diagnosticsSayAA0deG10DiagnosticVGvp": 1,
-  "property (set but never read) malformedRows @ s:10SpinLabApp20RegistrySheetProfileV13malformedRowsSayAA22MalformedIdentifierRowVGvp": 1,
-  "property (set but never read) malformedTokens @ s:10SpinLabApp22MalformedIdentifierRowV15malformedTokensSaySSGvp": 1,
-  "property (set but never read) message @ s:10SpinLabApp28RegistryGrowthPlanDiagnosticV7messageSSvp": 1,
-  "property (set but never read) notePath @ s:10SpinLabApp28RegistryGrowthPlanDiagnosticV8notePathSSSgvp": 1,
-  "property (set but never read) rawKey @ s:10SpinLabApp29RegistryGrowthValueProvenanceV6rawKeySSvp": 1,
-  "property (set but never read) rawValue @ s:10SpinLabApp29RegistryGrowthValueProvenanceV03rawF0SSvp": 1,
-  "property (set but never read) rowNumber @ s:10SpinLabApp22MalformedIdentifierRowV9rowNumberSivp": 1,
-  "property (set but never read) style @ s:10SpinLabApp29RegistryGrowthMutationServiceV12CellSnapshotV5styleSSSgvp": 1,
   "property (set but never read) warnings @ s:10SpinLabApp11LibraryDiffV8warningsSayAA0D7WarningVGvp": 1,
-  "property (set but never read) warnings @ s:10SpinLabApp14LibraryPreviewV8warningsSayAA0D7WarningVGvp": 1,
-  "static method associatedSourceNotePaths(for:) @ s:10SpinLabApp32RegistryGrowthImportPresentationO25associatedSourceNotePaths3forSaySSGAA0deF4ItemV_tFZ": 1,
-  "static method sourceFieldHeaders(for:) @ s:10SpinLabApp32RegistryGrowthImportPresentationO18sourceFieldHeaders3forSaySS8notePath_SaySSG05fieldJ0tGAA0deF4ItemV_tFZ": 1
+  "property (set but never read) warnings @ s:10SpinLabApp14LibraryPreviewV8warningsSayAA0D7WarningVGvp": 1
 }

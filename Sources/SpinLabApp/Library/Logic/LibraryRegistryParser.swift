@@ -357,48 +357,23 @@ final class LibraryRegistryParser {
         return Double(value[numberRange])
     }
 
-    private static func formatNumber(_ value: Double) -> String {
-        if value.rounded() == value {
-            return String(Int(value))
-        }
-        return String(value)
-    }
-
-    /// The ONE unit table for numeric tags, derived from the canonical `NewSampleFormSchema`
-    /// plus legacy Registry/measurement display units.
-    static let numericUnits: [String: String] = {
-        var units: [String: String] = [
-            "能量": "mJ",
-            "电压": "kV"
-        ]
-        for field in NewSampleFormSchema.shared.numberFields where !field.unit.isEmpty {
-            units[field.tag] = field.unit
-        }
-        return units
-    }()
-
-    /// Display text (number + unit) for a tag whose number is already known, e.g. from a form field.
-    static func numericDisplay(canonicalKey: String, number: Double) -> String {
-        formatDisplayValue(for: canonicalKey, value: "", number: number)
-    }
-
     private static func formatDisplayValue(for key: String, value: String, number: Double) -> String {
         // Key-specific checks first — column header semantics always win over cell text
-        if let unit = numericUnits[key] {
-            return "\(formatNumber(number)) \(unit)"
+        if NumericFieldText.units[key] != nil {
+            return NumericFieldText.text(number, field: key)
         }
         // Content-based fallbacks for keys without explicit unit mapping
         let lower = value.lowercased()
         if lower.contains("kv") {
-            return "\(formatNumber(number)) kV"
+            return "\(NumericFieldText.plain(number)) kV"
         }
         if lower.contains("mt") {
-            return "\(formatNumber(number)) mT"
+            return "\(NumericFieldText.plain(number)) mT"
         }
         if lower.contains("mj") {
-            return "\(formatNumber(number)) mJ"
+            return "\(NumericFieldText.plain(number)) mJ"
         }
-        return formatNumber(number)
+        return NumericFieldText.plain(number)
     }
 }
 

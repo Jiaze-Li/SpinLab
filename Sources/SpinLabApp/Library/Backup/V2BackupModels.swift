@@ -95,7 +95,6 @@ extension V2BackupExternalItem {
         let candidates: [(String, String?)] = [
             ("Registry (internal copy)", settings.registryInternalPath),
             ("Registry (source)", settings.registrySourcePath),
-            ("Obsidian vault", settings.obsidianExperimentVaultPath),
             ("Web Library repository", settings.webLibraryRepoPath)
         ]
         return candidates.compactMap { name, path in

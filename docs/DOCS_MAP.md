@@ -81,6 +81,5 @@ Source folders that no document describes yet, and why that is acceptable. A fol
 
 | Folder | Why |
 |---|---|
-| `Sources/SpinLabApp/Library/Obsidian/` | Reads the Obsidian growth notes for the registry growth import; small and self-contained, explained by its own types. |
 | `Sources/SpinLabApp/Workbench/Workflows/RT/` | RT has no assembly document yet; it follows the shared pattern in [SHELL_BLOCKS.md](architecture/workbench/SHELL_BLOCKS.md) and [specs/02](../specs/02_STRUCTURE.md) §3. |
 | `Sources/SpinLabDomain/Measurement/` | File-reading types of layer L1; the layer contract is [specs/02](../specs/02_STRUCTURE.md) and the stored format is [specs/07](../specs/07_MEASUREMENT_TABLE_FORMAT.md). |

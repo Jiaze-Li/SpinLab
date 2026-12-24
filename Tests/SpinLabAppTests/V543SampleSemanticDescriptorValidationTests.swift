@@ -5,7 +5,7 @@ import Testing
 
 /// Phase 3B / F4 hardening: `SampleSemanticDescriptor.init` now validates `material` and
 /// `orientation` against the compiled substrate rules the same way it already validated
-/// `processingTokens` — so a future 5th identity entry point (e.g. Obsidian) can't reintroduce
+/// `processingTokens` — so a future 5th identity entry point can't reintroduce
 /// F4-style drift by skipping validation for these two fields. Trusted reconstruction paths
 /// (`fromSampleKey`, `withPrevalidatedTokens`) must still bypass this validation so already
 /// canonical/pre-classified values are preserved even if rules changed since.
