@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:34:56.479Z",
+  "updatedAt": "2026-12-24T09:35:01.798Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -19,7 +19,14 @@
         "message": "Keep the source ID argument of verifiedSourceContent"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 875,
+      "state": "open",
+      "title": "Remove unused Library data and storage code (dead-code batch 9)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/875",
+      "merged": false,
+      "updatedAt": "2026-12-24T09:34:43Z"
+    },
     "completed": null,
     "outcome": null
   }
