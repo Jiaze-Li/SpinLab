@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:07:46.038Z",
+  "updatedAt": "2026-12-24T11:26:22.631Z",
   "task": {
     "id": "cleanup/dead-code-batch6-app-domain",
     "branch": "cleanup/dead-code-batch6-app-domain",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch6-app-domain",
     "started": "2026-12-24T07:18:27Z",
     "status": "In progress",
-    "current": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)",
+    "current": "Merge branch 'cleanup/dead-code-batch5-records' into cleanup/dead-code-batch6-app-domain",
     "next": "",
     "history": [
       {
@@ -18,6 +18,14 @@
       {
         "at": "2026-12-24T09:07:26Z",
         "text": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      },
+      {
+        "at": "2026-12-24T11:25:14Z",
+        "text": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      },
+      {
+        "at": "2026-12-24T11:25:14Z",
+        "text": "Merge branch 'cleanup/dead-code-batch4-library2' into cleanup/dead-code-batch5-records"
       }
     ],
     "commits": [
@@ -38,6 +46,18 @@
         "branch": "cleanup/dead-code-batch6-app-domain",
         "timestamp": "2026-12-24T09:07:26Z",
         "message": "Remove unused App, Inbox, Rules and Domain code (dead-code batch 6)"
+      },
+      {
+        "sha": "71f43eb016aa0b40a3b928548a0cdd295c775d90",
+        "branch": "cleanup/dead-code-batch6-app-domain",
+        "timestamp": "2026-12-24T11:25:14Z",
+        "message": "Merge branch 'cleanup/dead-code-batch4-library2' into cleanup/dead-code-batch5-records"
+      },
+      {
+        "sha": "d90cb2cb75b8c1947bb61d43f99c631ec343bb67",
+        "branch": "cleanup/dead-code-batch6-app-domain",
+        "timestamp": "2026-12-24T11:25:14Z",
+        "message": "Merge branch 'cleanup/dead-code-batch5-records' into cleanup/dead-code-batch6-app-domain"
       }
     ],
     "pr": {
