@@ -217,17 +217,6 @@ struct LibraryWriteLeaseTests {
         }
     }
 
-    @Test("Registry workbook outside the Library is refused too")
-    func registryOutsideLibraryRefused() throws {
-        try withReadOnlyLibrary { _ in
-            let outside = try makeTemp("registry").appending(path: "Registry.xlsx")
-            #expect(throws: AppError.self) {
-                _ = try XLSXWorkbookKit.commitTransaction(workDir: FileManager.default.temporaryDirectory, sourceURL: outside) { _ in }
-            }
-            #expect(throws: AppError.self) { try LibraryWriteLease.shared.ensureLibraryWritable() }
-        }
-    }
-
     @Test("sample edit, trash, restore, permanent delete and measurement-set save are rejected")
     func sampleMutationsRejected() throws {
         try withReadOnlyLibrary(seed: { try seedLibrary($0, trashed: true) }) { lib in

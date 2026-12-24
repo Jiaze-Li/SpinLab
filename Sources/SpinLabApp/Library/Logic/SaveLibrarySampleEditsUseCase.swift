@@ -2,25 +2,15 @@ import Foundation
 import SpinLabCore
 
 struct SaveLibrarySampleEditsUseCase {
-    enum RegistrySyncIssue {
-        case sourceMissing
-        case syncFailed
-    }
-
     struct Input {
         var rootPath: String?
         var draft: LibrarySampleEditDraft?
         var baseSample: LibrarySample?
-        /// V2 Library: the Registry spreadsheet is no longer written by SpinLab (#580).
-        /// Derived from the real Library root, so no caller can pass a wrong default.
-        var isV2Library: Bool { LibraryLayoutRouter.isV2(rootPath: rootPath) }
     }
 
     struct Output {
         var clearDraft: Bool
         var rootURLForCommit: URL?
-        var syncSummary: LibraryRegistrySourceSyncResult?
-        var syncIssue: RegistrySyncIssue?
         var nonFatalError: AppError?
     }
 
@@ -28,9 +18,7 @@ struct SaveLibrarySampleEditsUseCase {
         input: Input,
         snapshotIndexFromFilesystem: (URL) -> LibraryIndex,
         applyDraft: (LibrarySampleEditDraft, LibrarySample) throws -> LibrarySample,
-        updateSample: (LibrarySample, URL) throws -> String?,
-        resolveRegistrySourceURL: () -> URL?,
-        syncRegistrySource: (LibrarySample, LibrarySample, URL) throws -> LibraryRegistrySourceSyncResult
+        updateSample: (LibrarySample, URL) throws -> String?
     ) -> Result<Output, AppError> {
         guard let rootPath = input.rootPath else {
             return .failure(.validation("Select a Library Root first."))
@@ -61,38 +49,10 @@ struct SaveLibrarySampleEditsUseCase {
                 return .failure(.state("Sample changed on disk. Reload and edit again."))
             }
             let historyWarning = try updateSample(updated, rootURL)
-
-            var syncSummary: LibraryRegistrySourceSyncResult?
-            var syncIssue: RegistrySyncIssue?
-            var syncError: AppError?
-
-            let isNative = current.origin == "native"
-            if !isNative && !input.isV2Library {
-                if let registrySourceURL = resolveRegistrySourceURL() {
-                    do {
-                        let syncResult = try syncRegistrySource(current, updated, registrySourceURL)
-                        syncSummary = syncResult
-                        if syncResult.metadataFailedCount > 0 {
-                            syncError = .sync("Metadata sync partial failure: \(syncResult.metadataFailedCount) field(s) failed. Check Metadata Log.")
-                        }
-                    } catch {
-                        syncIssue = .syncFailed
-                        syncError = .sync("Metadata sync failed: \(error.localizedDescription)")
-                    }
-                } else {
-                    syncIssue = .sourceMissing
-                    syncError = .sync("Metadata sync failed: registry source not found.")
-                }
-            }
-
             return .success(Output(
                 clearDraft: true,
                 rootURLForCommit: rootURL,
-                syncSummary: syncSummary,
-                syncIssue: syncIssue,
-                nonFatalError: historyWarning.map { warning in
-                    .io([syncError?.localizedDescription, warning].compactMap { $0 }.joined(separator: "\n"))
-                } ?? syncError
+                nonFatalError: historyWarning.map { .io($0) }
             ))
         } catch {
             return .failure(AppError.from(error, fallback: "Failed to save sample edits."))

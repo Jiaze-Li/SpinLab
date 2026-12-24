@@ -5,14 +5,10 @@ extension LibraryFeatureStore {
     // MARK: - Sample Edit Operations
 
     func saveLibrarySampleEdits(
-        useCase: SaveLibrarySampleEditsUseCase,
-        resolveRegistrySourceURL: () -> URL?
+        useCase: SaveLibrarySampleEditsUseCase
     ) -> SaveLibrarySampleEditsOutcome {
-        // A dirty edit session belongs to the Drawer sample that opened it,
-        // not to whichever selection Detail currently displays. Browser
-        // navigation must never block (or silently drop) a Drawer save, so
-        // this gate checks edit-session ownership (draft + base sample)
-        // instead of `canMutateLibraryDetailSelection` (Detail focus).
+        // A dirty edit session belongs to the Drawer sample that opened it, so this checks
+        // the session itself (draft + base sample), not the current selection.
         guard librarySampleEditDraft != nil, libraryState.sampleEditBaseSample != nil else {
             let error = AppError.state("Cannot save: no active sample edit session.")
             librarySampleEditError = error.localizedDescription
@@ -37,14 +33,6 @@ extension LibraryFeatureStore {
             },
             updateSample: { [libraryStore] updated, rootURL in
                 try libraryStore.updateSample(updated, rootURL: rootURL, changeSource: "manual_edit")
-            },
-            resolveRegistrySourceURL: resolveRegistrySourceURL,
-            syncRegistrySource: { [libraryRegistrySyncService] current, updated, registrySourceURL in
-                try libraryRegistrySyncService.syncEditedSample(
-                    oldSample: current,
-                    updatedSample: updated,
-                    registrySourceURL: registrySourceURL
-                )
             }
         )
 
@@ -59,11 +47,7 @@ extension LibraryFeatureStore {
                 librarySampleEditError = nonFatalError.localizedDescription
             }
 
-            let message = makeLibrarySampleEditMessage(
-                syncSummary: output.syncSummary,
-                syncIssue: output.syncIssue,
-                nonFatalError: output.nonFatalError
-            )
+            let message = "已保存样品编辑。"
             librarySampleEditMessage = message
             return .success(
                 rootURLForCommit: output.rootURLForCommit,
@@ -73,36 +57,6 @@ extension LibraryFeatureStore {
         case let .failure(error):
             librarySampleEditError = error.localizedDescription
             return .failure(error)
-        }
-    }
-
-    func makeLibrarySampleEditMessage(
-        syncSummary: LibraryRegistrySourceSyncResult?,
-        syncIssue: SaveLibrarySampleEditsUseCase.RegistrySyncIssue?,
-        nonFatalError: AppError?
-    ) -> String {
-        if let syncSummary {
-            return """
-            已保存样品编辑。
-            Metadata 写回 XLSX：成功 \(syncSummary.metadataWrittenCount) 项，失败 \(syncSummary.metadataFailedCount) 项。
-            Numeric 日志新增：\(syncSummary.manualLoggedCount) 项（\(syncSummary.manualLogSheetName)）。
-            Metadata 日志表：\(syncSummary.metadataLogSheetName)。
-            """
-        }
-
-        switch syncIssue {
-        case .sourceMissing:
-            return """
-            已保存样品编辑。
-            XLSX 同步警告：未找到 registry source。
-            """
-        case .syncFailed:
-            return """
-            已保存样品编辑。
-            XLSX 同步警告：\(nonFatalError?.localizedDescription ?? "未知错误")
-            """
-        case .none:
-            return "已保存样品编辑。"
         }
     }
 
@@ -122,8 +76,7 @@ extension LibraryFeatureStore {
     }
 
     func beginEditingSelectedDrawerSampleIfNeeded() {
-        let selectedSample = libraryActiveSelectionSource == .drawer ? selectedExistingDrawerSample() : nil
-        beginEditingSelectedLibrarySample(selectedSample: selectedSample)
+        beginEditingSelectedLibrarySample(selectedSample: selectedExistingDrawerSample())
     }
 
     func cancelEditingSelectedLibrarySample(message: String = "Edit canceled.") {
@@ -165,12 +118,7 @@ extension LibraryFeatureStore {
             return
         }
 
-        // Keyed on Drawer selection identity only — a dirty edit session
-        // must survive Browser-pane mutations (Apply Selected, Refresh
-        // Incremental, etc.) that reach this via `applyExistingIndex` while
-        // Detail focus happens to be `.browser`. Detail focus is irrelevant
-        // here; only the Drawer sample actually disappearing or changing
-        // identity should cancel the draft.
+        // Only the Drawer sample actually disappearing or changing identity cancels the draft.
         guard let selectedSample = selectedExistingDrawerSample() else {
             librarySampleEditDraft = nil
             libraryState.sampleEditBaseSample = nil

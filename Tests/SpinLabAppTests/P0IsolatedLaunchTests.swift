@@ -401,7 +401,7 @@ struct P0IsolatedLaunchTests {
         hostile.rootPath = "/Users/someone/RealLibrary"
         hostile.rootBookmarkData = Data([1, 2, 3])
         hostile.backupPath = "/Volumes/Real/backup"
-        hostile.registrySourcePath = iso.configDirectory.appending(path: "registry/r.xlsx").path
+        hostile.webLibraryRepoPath = iso.configDirectory.appending(path: "web").path
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(hostile).write(to: settingsURL)
@@ -410,7 +410,7 @@ struct P0IsolatedLaunchTests {
         #expect(loaded.rootPath == iso.libraryRoot.path)
         #expect(loaded.rootBookmarkData == nil)
         #expect(loaded.backupPath == nil)
-        #expect(loaded.registrySourcePath == hostile.registrySourcePath, "authorized paths are kept")
+        #expect(loaded.webLibraryRepoPath == hostile.webLibraryRepoPath, "authorized paths are kept")
 
         // Without isolation the store is unchanged (AC10).
         let plain = LibrarySettingsStore(settingsURL: settingsURL).load()

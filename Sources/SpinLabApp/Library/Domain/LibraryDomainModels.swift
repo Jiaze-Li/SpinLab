@@ -13,8 +13,6 @@ struct LibraryMetadataItem: Identifiable, Codable, Hashable, Sendable {
 struct LibrarySettings: Codable, Hashable, Sendable {
     var rootPath: String?
     var rootBookmarkData: Data?
-    var registryInternalPath: String?
-    var registrySourcePath: String?
     var backupPath: String?
     var backupLastSyncedAt: Date?
     var allowedBatchPrefixes: [String]
@@ -38,8 +36,6 @@ struct LibrarySettings: Codable, Hashable, Sendable {
     static let `default` = LibrarySettings(
         rootPath: nil,
         rootBookmarkData: nil,
-        registryInternalPath: nil,
-        registrySourcePath: nil,
         backupPath: nil,
         backupLastSyncedAt: nil,
         allowedBatchPrefixes: ["PN", "PT", "SL"],
@@ -56,9 +52,6 @@ struct LibraryIndex: Codable, Hashable, Sendable {
     var metadataColumnOrder: [String]
     var batches: [LibraryBatch]
     var samples: [LibrarySample]
-    /// Registry sample keys (-> batch id) that the registry defines more than once. They are left out of
-    /// `samples`, never persisted, and the diff leaves any stored Sample with such a key untouched.
-    var registryConflicts: [String: String] = [:]
 
     init(
         version: Int = 1,
@@ -264,7 +257,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var deletedAt: Date? = nil
     /// Current confirmed Result values, keyed by `ResultDefinition.definitionID`. nil/absent when nothing is
     /// filled. The only authority for these values is this Sample's `sample.json`; written solely by
-    /// `LibraryResultService` and never changed by Registry sync or Sample metadata edits.
+    /// `LibraryResultService` and never changed by Sample metadata edits.
     var results: [String: SampleResultValue]? = nil
     /// Free-text notes written by the user on the Sample page. nil until explicitly saved;
     /// legacy `metadata["purpose"]` / `metadata["note"]` are preserved untouched.
@@ -272,7 +265,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     /// Permanent compact identity receipts for phone operations applied to this Sample (never evicted).
     var appliedPhoneOps: [AppliedPhoneOperation]? = nil
     /// Default dimensions and the device table of this Sample (Task 11 P5a). Written only by
-    /// `LibraryDeviceGeometryService`; Registry sync and Sample metadata edits keep it as it is on disk.
+    /// `LibraryDeviceGeometryService`; Sample metadata edits keep it as it is on disk.
     var deviceGeometry: SampleDeviceGeometry? = nil
 
     var isTrashed: Bool {
@@ -296,8 +289,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         return "Not issued yet"
     }
 
-    /// True only for samples created natively in SpinLab (origin == "native").
-    /// Legacy samples without an origin or sheet name stay Registry-syncable.
+    /// True for samples created in SpinLab (origin == "native"), false for those that came from the old spreadsheet.
     var isNativeOrManual: Bool {
         origin == "native"
     }
@@ -328,11 +320,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         copy.numericTags = numericTags.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
         copy.numericDisplay = numericDisplay.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
         return copy
-    }
-
-    /// Evaluates whether an incoming Registry sample must not overwrite this sample.
-    func conflictsWithIncomingRegistrySample(_ incoming: LibrarySample) -> Bool {
-        origin == "native"
     }
 
     init(
@@ -503,24 +490,6 @@ extension LibraryBatch {
     }
 }
 
-struct LibraryWarning: Identifiable, Codable, Hashable, Sendable {
-    var id: UUID = UUID()
-    var message: String
-    var affectedSampleKey: String?
-    var severity: WarningSeverity = .warning
-
-    enum WarningSeverity: String, Codable, Hashable, Sendable {
-        case warning
-        case error
-    }
-}
-
-enum LibraryManualLogStatus: String, Codable, CaseIterable, Hashable, Sendable {
-    case pending
-    case done
-    case ignored
-}
-
 struct LibrarySampleChangeLogItem: Codable, Hashable, Sendable {
     var key: String
     var oldValue: String?
@@ -537,7 +506,7 @@ struct LibrarySampleChangeLogEntry: Identifiable, Codable, Hashable, Sendable {
 }
 
 extension LibrarySample {
-    /// What a metadata edit or a Registry refresh owns. Everything else (Results, Note, device table, phone
+    /// What a metadata edit owns. Everything else (Results, Note, device table, phone
     /// receipts, Trash, and any field added later) stays as it is on disk because it is not listed here.
     mutating func takeMetadata(from edited: LibrarySample) {
         displayName = edited.displayName

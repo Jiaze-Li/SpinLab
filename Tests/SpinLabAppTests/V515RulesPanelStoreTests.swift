@@ -44,7 +44,7 @@ struct V515RulesPanelStoreTests {
 
     private func seedLibraryRegistry(at url: URL) throws {
         try """
-        {"version":1,"registry":{"sampleHeaderAliases":["s"],"batchHeaderAliases":["b"],"substrateHeaderAliases":["sub"],"excludedSheetNames":[],"sampleCellSeparators":"/","numericKeyAliases":{},"metadataLookupAliases":{}}}
+        {"version":1,"registry":{"labOptions":["lab"],"growthMaterialOptions":["mat"]}}
         """.data(using: .utf8)!.write(to: url)
     }
 

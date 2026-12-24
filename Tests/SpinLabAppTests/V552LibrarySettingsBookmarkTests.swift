@@ -9,8 +9,6 @@ struct V552LibrarySettingsBookmarkTests {
         let settings = LibrarySettings(
             rootPath: "/tmp/library-root",
             rootBookmarkData: Data([1, 2, 3, 4]),
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: ["PN"],
@@ -30,8 +28,6 @@ struct V552LibrarySettingsBookmarkTests {
         let settings = LibrarySettings(
             rootPath: "/tmp/library-root",
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -52,8 +48,6 @@ struct V552LibrarySettingsBookmarkTests {
         let settings = LibrarySettings(
             rootPath: "/tmp/library-root",
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -85,8 +79,6 @@ struct V552LibrarySettingsBookmarkTests {
         let settings = LibrarySettings(
             rootPath: moved.path,
             rootBookmarkData: bookmark,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],

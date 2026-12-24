@@ -12,13 +12,9 @@ import SpinLabDomain
 
 @MainActor extension LibraryFeatureStore {
     func captureInteraction(into snapshot: inout SpinLabInteractionSnapshot) {
-        snapshot.libraryActiveSelectionSource = libraryActiveSelectionSource
         snapshot.librarySelectedPrefix = librarySelectedPrefix
         snapshot.librarySelectedBatchId = librarySelectedBatchId
         snapshot.librarySelectedSampleId = librarySelectedSampleId
-        snapshot.libraryBrowserSelectedPrefix = libraryBrowserSelectedPrefix
-        snapshot.libraryBrowserSelectedBatchId = libraryBrowserSelectedBatchId
-        snapshot.libraryBrowserSelectedSampleId = libraryBrowserSelectedSampleId
     }
 }
 

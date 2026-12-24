@@ -24,28 +24,22 @@ struct V541LibraryRegistryBootstrapperTests {
         """.data(using: .utf8)!.write(to: url)
     }
 
-    @Test("partial library_import_rules.json fills missing registry fields without replacing user aliases")
-    func partialRegistryFileIsMergedBeforeStrictDecode() throws {
+    @Test("an older library_import_rules.json gets the New Sample lists and keeps its other fields")
+    func olderFileGetsListsAndKeepsOtherFields() throws {
         try withTempRulesBook(prefix: "SL-library-registry-partial") { paths, _ in
             try seedPartialRegistry(at: paths.libraryImportRulesURL)
 
-            let bundleMetadataLookupAliases = try withBundledRules { provider in
-                try #require(provider.registryRules()).metadataLookupAliases
-            }
-
             RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
 
-            let onDisk = try JSONDecoder().decode(
-                LibraryRegistryFileDraft.self,
-                from: Data(contentsOf: paths.libraryImportRulesURL)
-            )
-            #expect(onDisk.registry.sampleHeaderAliases == ["user-sample"])
-            #expect(onDisk.registry.batchHeaderAliases == ["user-batch"])
-            #expect(onDisk.registry.substrateHeaderAliases == ["user-substrate"])
-            #expect(onDisk.registry.excludedSheetNames == ["user-sheet"])
-            #expect(onDisk.registry.sampleCellSeparators == "|")
-            #expect(onDisk.registry.numericKeyAliases["user-key"] == ["custom"])
-            #expect(onDisk.registry.metadataLookupAliases == bundleMetadataLookupAliases)
+            let data = try Data(contentsOf: paths.libraryImportRulesURL)
+            let onDisk = try JSONDecoder().decode(LibraryRegistryFileDraft.self, from: data)
+            // Fields of the removed spreadsheet import stay exactly as the user's file has them.
+            let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let registry = try #require(json["registry"] as? [String: Any])
+            #expect(registry["sampleHeaderAliases"] as? [String] == ["user-sample"])
+            #expect(registry["excludedSheetNames"] as? [String] == ["user-sheet"])
+            #expect(registry["sampleCellSeparators"] as? String == "|")
+            #expect(registry["numericKeyAliases"] as? [String: [String]] == ["user-key": ["custom"]])
             // An older file without the new-sample option lists gets the bundled defaults.
             #expect(onDisk.registry.labOptions == ["E3-L4", "Tlab"])
             #expect(onDisk.registry.growthMaterialOptions == ["SRO", "LSMO", "LNO", "NCO", "STO", "NNO"])

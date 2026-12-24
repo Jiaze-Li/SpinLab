@@ -52,22 +52,4 @@ struct V5114LibraryFeatureStoreSideEffectInjectionTests {
 
         #expect(fake.loadCallCount == 1, "injected capability must receive the loadSidecar call")
     }
-
-    @Test("INV-8b: libraryRegistrySyncService is the injected instance, not a default-constructed one")
-    func registrySyncServiceUsesInjectedInstance() {
-        let defaultStore = LibraryStore()
-        let injectedStore = LibraryStore()
-        let customRegistry = LibraryRegistrySyncService(libraryStore: injectedStore)
-        let store = LibraryFeatureStore(
-            libraryStore: defaultStore,
-            libraryRegistrySyncService: customRegistry
-        )
-
-        // The default would be built from `defaultStore`; the injected service keeps its own.
-        #expect(store.libraryRegistrySyncService.libraryStore === injectedStore)
-        #expect(store.libraryRegistrySyncService.libraryStore !== defaultStore)
-
-        let fallback = LibraryFeatureStore(libraryStore: defaultStore)
-        #expect(fallback.libraryRegistrySyncService.libraryStore === defaultStore)
-    }
 }

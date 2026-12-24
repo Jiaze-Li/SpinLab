@@ -17,7 +17,7 @@ struct AppPrimaryContent: View {
             // Management, Sample Workspace and Search each have their own page.
             switch appState.library.currentRoute {
             case .management:
-                LibraryPrimaryView(state: libraryState, mode: .management)
+                LibraryPrimaryView(state: libraryState)
                     .safeAreaPadding(.top, 20)
             case .sampleWorkspace:
                 LibrarySampleWorkspacePrimaryView(state: libraryState)

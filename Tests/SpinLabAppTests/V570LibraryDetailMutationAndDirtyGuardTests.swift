@@ -3,46 +3,17 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-/// Regression coverage for two Codex findings on the Library browser/drawer
-/// selection-ownership split:
-///
-/// 1. Browser-focused Detail must be read-only. All Detail mutations target
-///    Drawer-owned state, so they must be guarded by one coherent permission
-///    concept (`canMutateLibraryDetailSelection`) rather than scattered
-///    ad-hoc checks — an accidentally-exposed UI callback must not be able
-///    to mutate the Drawer sample while Browser owns Detail focus.
-/// 2. Drawer dirty-edit deferral must answer only one question: will this
-///    operation change the Drawer sample being edited? Browser navigation
-///    never changes Drawer identity, so it must bypass the dirty guard
-///    entirely and must never clear the Drawer's edit draft.
+/// Library Detail changes only the selected Library sample: with no sample selected every Detail
+/// change is a no-op (`canMutateLibraryDetailSelection`), and a dirty edit draft survives a rebuild
+/// of the Library lists.
 @MainActor
 @Suite("V5.7.0 Library Detail Mutation Scope + Dirty-Edit Guard", .rulesGlobalState)
 struct V570LibraryDetailMutationAndDirtyGuardTests {
 
-    // MARK: - 1. Browser-focused Detail: read-only projection, no mutation permission
+    // MARK: - A selected sample is the target of Detail changes
 
-    @Test("Browser A + Drawer B: Detail resolves to A, mutation permission is false")
-    func browserFocused_readOnlyProjection_noMutationPermission() {
-        let store = TestFixtures.makeStore()
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
-
-        store.libraryBrowserSelectedPrefix = "PN20"
-        store.libraryBrowserSelectedBatchId = "PN20-A"
-        store.libraryBrowserSelectedSampleId = "A"
-
-        store.libraryActiveSelectionSource = .browser
-
-        #expect(store.currentSelectionSampleId == "A")
-        #expect(!store.canMutateLibraryDetailSelection)
-        #expect(!store.canEditSelectedLibrarySample)
-    }
-
-    // MARK: - 2. Drawer-focused Detail: mutation permission true, Drawer is the target
-
-    @Test("Drawer B focused: mutation permission is true, Drawer remains the mutation target")
-    func drawerFocused_mutationPermissionTrue_drawerIsTarget() {
+    @Test("With sample B selected, Detail may change it and B is the target")
+    func selectedSampleIsMutationTarget() {
         let store = TestFixtures.makeStore()
         let sample = TestFixtures.makeSample(id: "B", batchId: "B1")
         store.libraryExistingGroups = [
@@ -51,66 +22,18 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         store.librarySelectedPrefix = "STO"
         store.librarySelectedBatchId = "B1"
         store.librarySelectedSampleId = "B"
-        store.libraryActiveSelectionSource = .drawer
-
-        store.libraryBrowserSelectedPrefix = "PN20"
-        store.libraryBrowserSelectedBatchId = "PN20-A"
-        store.libraryBrowserSelectedSampleId = "A"
 
         #expect(store.canMutateLibraryDetailSelection)
-        // The mutation target is resolved from the Drawer triple, never Browser.
         #expect(store.selectedExistingDrawerSample()?.id == "B")
-        #expect(store.currentSelectionSampleId == "B")
     }
 
-    // MARK: - 3. Drawer B dirty → Browser A: no prompt, Drawer B draft survives unchanged
-
-    @Test("Drawer B dirty → Browser A: no dirty prompt, Browser becomes A, Drawer B draft survives")
-    func drawerDirty_browserNavigation_noPromptDraftSurvives() {
-        let store = TestFixtures.makeStore()
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
-        store.libraryActiveSelectionSource = .drawer
-
-        let draft = TestFixtures.makeDraft(sampleId: "B", substrateTagsText: "dirty")
-        let original = TestFixtures.makeDraft(sampleId: "B", substrateTagsText: "clean")
-        store.librarySampleEditDraft = draft
-        store.libraryState.sampleEditOriginalDraft = original
-        #expect(store.librarySampleEditIsDirty)
-
-        store.libraryBrowserSelectedPrefix = "PN20"
-        store.libraryBrowserSelectedBatchId = "PN20-A"
-        store.libraryBrowserSelectedSampleId = "A"
-
-        let outcome = store.selectBrowserSample()
-
-        guard case .appliedBrowser = outcome else {
-            Issue.record("Expected .appliedBrowser (Browser navigation must bypass the dirty guard), got \(outcome)")
-            return
-        }
-        #expect(!store.hasPendingSelectionChange())
-        #expect(store.libraryPendingSelectionChangePrompt == nil)
-        #expect(store.libraryActiveSelectionSource == .browser)
-
-        // Drawer selection untouched.
-        #expect(store.librarySelectedPrefix == "STO")
-        #expect(store.librarySelectedBatchId == "B1")
-        #expect(store.librarySelectedSampleId == "B")
-
-        // Draft survives, unchanged and still dirty.
-        #expect(store.librarySampleEditDraft?.sampleId == "B")
-        #expect(store.librarySampleEditDraft?.substrateTagsText == "dirty")
-        #expect(store.librarySampleEditIsDirty)
-    }
-
-    // 4, 5 and 9 (dirty Drawer → other Drawer, back to the same Drawer, Save and Switch) run on the
+    // Dirty draft → another sample, back to the same sample, and Save and Switch run on the
     // real navigation path: PR1LibraryNavigationTransactionTests, PR191SaveAndSwitchOutcomeTests.
 
-    // MARK: - 6. Browser-focused Detail cannot invoke a Drawer-targeted destructive mutation (disk-real)
+    // MARK: - Deleting a measurement needs a selected sample (disk-real)
 
-    @Test("Browser-focused deleteAppliedMeasurement is a no-op; Drawer-focused deletes for real")
-    func browserFocused_deleteAppliedMeasurement_isNoOp_diskReal() throws {
+    @Test("deleteAppliedMeasurement is a no-op with no sample selected and deletes for real with one")
+    func noSelection_deleteAppliedMeasurement_isNoOp_diskReal() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(
             path: "v570-detail-mutation-scope-\(UUID().uuidString)", directoryHint: .isDirectory
@@ -151,29 +74,25 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
 
         let store = TestFixtures.makeStore()
         store.librarySettings.rootPath = root.path
+
+        // No sample selected: the callback must not fire at all.
+        store.deleteAppliedMeasurement(measurement)
+        #expect(fm.fileExists(atPath: sidecarURL.path), "no sample is selected, so nothing may be deleted")
+        #expect(fm.fileExists(atPath: dataFileURL.path))
+
+        // With the sample selected, the same call deletes its measurement.
         store.librarySelectedPrefix = "STO"
         store.librarySelectedBatchId = "B1"
         store.librarySelectedSampleId = "B"
-
-        // Browser-focused: Detail may be displaying a different (Browser) sample,
-        // but the mutation callback still targets Drawer B's measurement. It must
-        // not fire at all.
-        store.libraryActiveSelectionSource = .browser
         store.deleteAppliedMeasurement(measurement)
-        #expect(fm.fileExists(atPath: sidecarURL.path), "Browser-focused Detail must not delete the Drawer-owned measurement")
-        #expect(fm.fileExists(atPath: dataFileURL.path))
-
-        // Drawer-focused: the same call now legitimately targets Drawer B.
-        store.libraryActiveSelectionSource = .drawer
-        store.deleteAppliedMeasurement(measurement)
-        #expect(!fm.fileExists(atPath: sidecarURL.path), "Drawer-focused Detail must be able to delete its own measurement")
+        #expect(!fm.fileExists(atPath: sidecarURL.path), "the selected sample's measurement must be deleted")
         #expect(!fm.fileExists(atPath: dataFileURL.path))
     }
 
-    // MARK: - 7. Browser-focused createMeasurementSet is a no-op (in-memory)
+    // MARK: - Creating a set needs a selected sample (in-memory)
 
-    @Test("Browser-focused createMeasurementSet does not mutate Drawer's measurement sets")
-    func browserFocused_createMeasurementSet_isNoOp() {
+    @Test("createMeasurementSet is a no-op with no sample selected")
+    func noSelection_createMeasurementSet_isNoOp() {
         let store = TestFixtures.makeStore()
         let sample = TestFixtures.makeSample(id: "B", batchId: "B1")
         store.libraryExistingGroups = [
@@ -182,8 +101,6 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         store.librarySettings.rootPath = FileManager.default.temporaryDirectory.path
         store.librarySelectedPrefix = "STO"
         store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
-        store.libraryActiveSelectionSource = .browser
 
         store.createMeasurementSet(name: "New Set", workflow: "AHE", initialMember: nil)
 
@@ -194,10 +111,10 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         #expect(unchanged?.measurementSets.isEmpty == true)
     }
 
-    // MARK: - 8. Browser-focused deleteMetricRecord is a no-op (disk-real)
+    // MARK: - Deleting a metric record needs a selected sample (disk-real)
 
-    @Test("Browser-focused deleteMetricRecord does not touch Drawer's measurement_data.json")
-    func browserFocused_deleteMetricRecord_isNoOp_diskReal() throws {
+    @Test("deleteMetricRecord is a no-op with no sample selected and deletes for real with one")
+    func noSelection_deleteMetricRecord_isNoOp_diskReal() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(
             path: "v570-detail-mutation-scope-metric-\(UUID().uuidString)", directoryHint: .isDirectory
@@ -233,11 +150,7 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
 
         let store = TestFixtures.makeStore()
         store.librarySettings.rootPath = root.path
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
 
-        store.libraryActiveSelectionSource = .browser
         store.deleteMetricRecord(identityKey: identityKey)
 
         let decoder = JSONDecoder()
@@ -246,21 +159,23 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
             WorkbenchMeasurementDataStore.self,
             from: Data(contentsOf: dir.appending(path: "measurement_data.json"))
         )
-        #expect(stillThere.records.count == 1, "Browser-focused Detail must not delete the Drawer-owned metric record")
+        #expect(stillThere.records.count == 1, "no sample is selected, so nothing may be deleted")
 
-        store.libraryActiveSelectionSource = .drawer
+        store.librarySelectedPrefix = "STO"
+        store.librarySelectedBatchId = "B1"
+        store.librarySelectedSampleId = "B"
         store.deleteMetricRecord(identityKey: identityKey)
 
         let afterDrawerDelete = try decoder.decode(
             WorkbenchMeasurementDataStore.self,
             from: Data(contentsOf: dir.appending(path: "measurement_data.json"))
         )
-        #expect(afterDrawerDelete.records.isEmpty, "Drawer-focused Detail must be able to delete its own metric record")
+        #expect(afterDrawerDelete.records.isEmpty, "the selected sample's metric record must be deleted")
     }
 
-    // MARK: - 10. Save while no edit session exists fails and propagates the error
+    // MARK: - Save while no edit session exists fails and propagates the error
 
-    /// The gate must be edit-session ownership, not Detail focus: a call to
+    /// The gate must be edit-session ownership: a call to
     /// save with no active Drawer draft must fail — and, critically, must set
     /// `librarySampleEditError` so `saveAndContinuePendingLibrarySelectionChange`
     /// can detect the failure and refuse to apply a pending selection change.
@@ -268,13 +183,11 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
     func saveWithNoActiveEditSession_failsAndSetsError() {
         let store = TestFixtures.makeStore()
         store.librarySettings.rootPath = FileManager.default.temporaryDirectory.path
-        store.libraryActiveSelectionSource = .drawer
         store.librarySampleEditDraft = nil
         store.libraryState.sampleEditBaseSample = nil
 
         let outcome = store.saveLibrarySampleEdits(
-            useCase: SaveLibrarySampleEditsUseCase(),
-            resolveRegistrySourceURL: { nil }
+            useCase: SaveLibrarySampleEditsUseCase()
         )
 
         guard case .failure = outcome else {
@@ -284,16 +197,13 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         #expect(store.librarySampleEditError != nil, "Failure must propagate via librarySampleEditError so callers don't proceed as if it succeeded")
     }
 
-    // MARK: - 11. Drawer B dirty → Browser A focus → Browser-pane mutation (applyExistingIndex): draft survives
+    // MARK: - A dirty draft survives a rebuild of the Library lists
 
-    /// A dirty Drawer edit session must survive Browser-pane mutations (Apply
-    /// Selected, Apply Prepared Sync Review, Create Drawers, Refresh
-    /// Incremental, ...), all of which route through `commitLibraryMutation`
-    /// → `applyExistingIndex` → `reconcileLibrarySampleEditingSelection()`.
-    /// That reconciliation must key off Drawer selection identity only —
-    /// Detail focus being `.browser` must not cancel the draft.
-    @Test("Drawer B dirty + Browser focus, then applyExistingIndex (Browser-pane mutation path): Drawer B draft survives")
-    func drawerDirty_browserFocus_applyExistingIndex_draftSurvives() throws {
+    /// Every Library write ends in `commitLibraryMutation` → `applyExistingIndex` →
+    /// `reconcileLibrarySampleEditingSelection()`, which must not cancel the draft of a sample that
+    /// is still selected.
+    @Test("applyExistingIndex keeps the selected sample's dirty draft")
+    func applyExistingIndexKeepsDirtyDraft() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(
             path: "v570-apply-existing-index-\(UUID().uuidString)", directoryHint: .isDirectory
@@ -332,7 +242,6 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "B"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         guard let persistedB = appState.library.selectedExistingDrawerSample() else {
             Issue.record("Seeded Drawer sample B not found after loadExistingDrawers")
@@ -346,25 +255,14 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         appState.library.libraryState.sampleEditBaseSample = persistedB
         #expect(appState.library.librarySampleEditIsDirty)
 
-        // Browser focus on an unrelated sample. Drawer selection identity
-        // (STO/B1/B) is untouched — only Detail focus moved.
-        appState.library.libraryBrowserSelectedPrefix = "PN20"
-        appState.library.libraryBrowserSelectedBatchId = "PN20-A"
-        appState.library.libraryBrowserSelectedSampleId = "A"
-        appState.library.libraryActiveSelectionSource = .browser
-
-        // Simulate the production path a Browser-pane mutation (Apply
-        // Selected / Create Drawers / Refresh Incremental) takes:
-        // commitLibraryMutation -> applyExistingIndex -> reconcile.
         guard let index = appState.library.loadExistingDrawersIndexForCurrentRoot() else {
             Issue.record("Expected a rebuildable index for the seeded root")
             return
         }
         appState.applyExistingIndex(index)
 
-        #expect(appState.library.libraryActiveSelectionSource == .browser)
-        #expect(appState.library.librarySelectedSampleId == "B", "Drawer selection identity must be unaffected by a Browser-pane mutation")
-        #expect(appState.library.librarySampleEditDraft?.sampleId == "B", "Dirty Drawer draft must survive a Browser-pane mutation reaching applyExistingIndex while Browser owns Detail focus")
+        #expect(appState.library.librarySelectedSampleId == "B")
+        #expect(appState.library.librarySampleEditDraft?.sampleId == "B")
         #expect(appState.library.librarySampleEditDraft?.substrateTagsText == "dirty")
         #expect(appState.library.librarySampleEditIsDirty)
     }

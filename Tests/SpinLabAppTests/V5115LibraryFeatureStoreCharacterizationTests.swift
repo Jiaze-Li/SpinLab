@@ -37,8 +37,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
         let store = LibraryFeatureStore(
             librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL),
             libraryStore: LibraryStore(),
-            libraryLogger: LibraryLogger(),
-            libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled),
             librarySampleEditService: LibrarySampleEditService()
         )
         return try body(store, settingsURL)
@@ -103,8 +101,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
     // 4–6 (dirty selection guard, cancel, continue) run on the real navigation path:
     // PR1LibraryNavigationTransactionTests.
 
-    // MARK: - 7. applyPreparedSyncReviewDecision returns .missingReview when no review
-
     // MARK: - 8. dismissRecomputeBanner stores fingerprint and zeroes count
 
     @Test("dismissRecomputeBanner stores fingerprint and zeroes stale count")
@@ -140,8 +136,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
             #expect(store.libraryRootVerificationMessage == nil)
         }
     }
-
-    // MARK: - 10. normalizeLibrarySelection clears selection when no groups
 
     // MARK: - 11. Batch prefixes follow the Rules Book
 

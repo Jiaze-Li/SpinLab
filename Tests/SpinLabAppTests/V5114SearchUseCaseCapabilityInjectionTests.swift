@@ -32,8 +32,6 @@ struct V5114SearchUseCaseCapabilityInjectionTests {
         let settings = LibrarySettings(
             rootPath: tmp.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -66,8 +64,6 @@ struct V5114SearchUseCaseCapabilityInjectionTests {
         let settings = LibrarySettings(
             rootPath: tmp.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],

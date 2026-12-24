@@ -281,7 +281,7 @@ struct LibraryResultService {
 
     /// Sets (`newValue`) or clears (`nil`) one Sample's value for one Definition.
     /// `expectedCurrent` is the value the user saw; if the disk differs the write is refused as stale.
-    /// Touches nothing but that Sample's `results`; no Registry/XLSX write.
+    /// Touches nothing but that Sample's `results`.
     /// With `writeGuard` (Workbench assignment) the confirmation context is re-verified first; without one the value was typed.
     @discardableResult
     func setValue(

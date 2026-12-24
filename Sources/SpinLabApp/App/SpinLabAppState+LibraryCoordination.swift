@@ -9,67 +9,6 @@ extension SpinLabAppState {
         return formatter
     }()
 
-    func syncLibraryFromRegistry(onComplete: (() -> Void)? = nil) {
-        appLogger.info(.function, "Library sync requested", metadata: ["area": "registry"])
-        let resolvedPath = resolvedLibraryRegistryPath()
-        libraryFeatureStore.syncLibraryFromRegistry(
-            resolvedRegistryPath: resolvedPath,
-            dataActor: dataActor,
-            prepareLibrarySyncReview: { [weak self] in
-                self?.libraryFeatureStore.prepareLibrarySyncReview()
-            },
-            refreshActionablePreviewGroups: { [weak self] in
-                self?.refreshActionablePreviewGroups()
-            },
-            formatSyncDate: { Self.syncStatusTimeFormatter.string(from: $0) },
-            onFailure: { [weak self] appError in
-                guard let self else { return }
-                present(error: appError, title: "Sync Preview Failed")
-                appLogger.warning(.library, "Library sync preview failed", metadata: ["error": appError.localizedDescription])
-            },
-            onComplete: onComplete
-        )
-        if resolvedPath == nil {
-            appLogger.warning(.library, "Library preview unavailable during sync request")
-        }
-    }
-
-    func applyPreparedLibrarySyncReview() {
-        switch libraryFeatureStore.applyPreparedSyncReviewDecision() {
-        case let .missingReview(message):
-            libraryFeatureStore.libraryDrawerError = message
-            appLogger.warning(.library, "Apply all skipped: no sync review")
-        case let .noChanges(message):
-            libraryFeatureStore.libraryDrawerMessage = message
-            appLogger.info(.library, "Apply all skipped: no pending changes")
-        case let .apply(totalChanges):
-            appLogger.info(.function, "Apply all requested", metadata: [
-                "changes": "\(totalChanges)"
-            ])
-            libraryFeatureStore.refreshLibraryIncremental()
-        }
-    }
-
-    func applySelectedRegistryDiff(batchId: String?) {
-        switch libraryFeatureStore.applySelectedRegistryDiff(batchId: batchId) {
-        case let .failure(message):
-            appLogger.warning(.library, "Apply selected failed", metadata: [
-                "batchId": batchId ?? "-",
-                "reason": message
-            ])
-        case let .noPendingChanges(id, _):
-            appLogger.info(.library, "Apply selected skipped: no pending changes", metadata: ["batchId": id])
-        case let .success(rootURL, previewIndex, id, action, touched, _):
-            commitLibraryMutation(rootURL: rootURL, previewIndex: previewIndex)
-            libraryFeatureStore.libraryDrawerMessage = "Applied selected sync for \(id): \(action), \(touched) sample changes."
-            appLogger.info(.function, "Apply selected completed", metadata: [
-                "batchId": id,
-                "action": action,
-                "sampleChanges": "\(touched)"
-            ])
-        }
-    }
-
     func loadExistingDrawers() {
         libraryFeatureStore.syncBatchPrefixesFromRulesBook()
         guard let index = libraryFeatureStore.loadExistingDrawersIndexForCurrentRoot() else {
@@ -110,20 +49,19 @@ extension SpinLabAppState {
         // Source files are newer than the persisted index: show their current
         // state without rewriting the index. Persisting is an explicit user action.
         loadExistingDrawers()
-        refreshActionablePreviewGroups()
-    }
-
-    func selectBrowserSample() {
-        let outcome = libraryFeatureStore.selectBrowserSample()
-        handleLibrarySelectionChangeOutcome(outcome)
     }
 
     /// Applies the Drawer selection with no dirty-draft guard. Only the
     /// navigation transaction calls this, after the guard cleared or the user
     /// resolved the prompt.
     func selectExistingDrawerUnguarded(prefix: String, batchId: String, sampleId: String?) {
-        let outcome = libraryFeatureStore.applySelectionChange(.drawer(prefix: prefix, batchId: batchId, sampleId: sampleId))
-        handleLibrarySelectionChangeOutcome(outcome)
+        libraryFeatureStore.selectDrawer(prefix: prefix, batchId: batchId, sampleId: sampleId)
+        libraryFeatureStore.refreshSelectedDrawerAppliedMeasurementsIfNeeded()
+        appLogger.info(.ui, "Existing drawer selected", metadata: [
+            "prefix": prefix,
+            "batchId": batchId,
+            "sampleId": libraryFeatureStore.librarySelectedSampleId ?? "-"
+        ])
     }
 
     /// Save → then run the waiting request. A failed save runs nothing and keeps
@@ -137,7 +75,7 @@ extension SpinLabAppState {
             return
         }
         // Decide on the real save outcome, never on librarySampleEditError: a sample that was saved with
-        // a warning (Registry/XLSX sync, history) also sets that string, but the file IS saved and the draft cleared.
+        // a warning (history) also sets that string, but the file IS saved and the draft cleared.
         switch libraryFeatureStore.saveLibrarySampleEdits() {
         case .success:
             // Saved (possibly with a warning). It stays visible: the "Saved with a Warning" alert was
@@ -218,7 +156,7 @@ extension SpinLabAppState {
             return
         }
 
-        libraryFeatureStore.libraryExistingGroups = buildPreviewGroups(from: index)
+        libraryFeatureStore.libraryExistingGroups = libraryPreviewComputationService.buildPreviewGroups(from: index)
         inboxFeatureStore.rebuildDrawerMatchCandidates(from: activeSamples)
         libraryFeatureStore.libraryExistingMessage = "Loaded existing drawers: \(activeSamples.count) samples"
         libraryFeatureStore.normalizeLibrarySelection()
@@ -472,76 +410,18 @@ extension SpinLabAppState {
         }
     }
 
-    func commitLibraryMutation(
-        rootURL: URL,
-        previewIndex: LibraryIndex?,
-        precomputedDiff: LibraryDiff? = nil,
-        precomputedReview: LibraryRefreshReview? = nil
-    ) {
-        let outcome: LibraryCommitMutationOutcome
+    /// Brings the saved index in line with the files after a Library change, and shows it.
+    func commitLibraryMutation(rootURL: URL) {
+        let syncedIndex: LibraryIndex
         do {
-            outcome = try libraryMutationService.commitMutation(
-                rootURL: rootURL,
-                previewIndex: previewIndex,
-                precomputedDiff: precomputedDiff,
-                precomputedReview: precomputedReview,
-                librarySyncService: libraryFeatureStore.librarySyncService
-            )
+            syncedIndex = try libraryFeatureStore.libraryStore.syncIndexFromFilesystem(rootURL: rootURL)
         } catch {
             libraryFeatureStore.libraryDrawerMessage = nil
             libraryFeatureStore.libraryDrawerError = "Index refresh stopped: \(error.localizedDescription)"
             return
         }
-        applyExistingIndex(outcome.syncedIndex)
-
-        libraryFeatureStore.libraryRefreshReview = outcome.plan.review
-        libraryFeatureStore.refreshSyncChangeIndicators(using: libraryMutationService)
-        if let diff = outcome.plan.diff, let baseline = outcome.plan.baselineIndexForPreview {
-            refreshActionablePreviewGroups(precomputedDiff: diff, baselineIndex: baseline)
-        } else {
-            refreshActionablePreviewGroups()
-        }
-
-        libraryFeatureStore.librarySettings.lastRefreshAt = outcome.plan.lastRefreshAt
+        applyExistingIndex(syncedIndex)
+        libraryFeatureStore.librarySettings.lastRefreshAt = Date()
         libraryFeatureStore.librarySettingsStore.saveLoggingFailure(libraryFeatureStore.librarySettings)
-    }
-
-    func handleLibrarySelectionChangeOutcome(_ outcome: LibraryFeatureStore.SelectionChangeOutcome) {
-        switch outcome {
-        case let .appliedDrawer(prefix, batchId, sampleId):
-            libraryFeatureStore.refreshSelectedDrawerAppliedMeasurementsIfNeeded()
-            appLogger.info(.ui, "Existing drawer selected", metadata: [
-                "prefix": prefix,
-                "batchId": batchId,
-                "sampleId": sampleId ?? "-"
-            ])
-        case let .appliedBrowser(prefix, batchId, sampleId):
-            appLogger.info(.usage, "Pending browser selection updated", metadata: [
-                "prefix": prefix ?? "-",
-                "batchId": batchId ?? "-",
-                "sampleId": sampleId ?? "-"
-            ])
-        }
-    }
-
-    private func buildPreviewGroups(from index: LibraryIndex) -> [String: [LibraryPreviewBatchGroup]] {
-        libraryPreviewComputationService.buildPreviewGroups(from: index)
-    }
-
-    func refreshActionablePreviewGroups(precomputedDiff: LibraryDiff? = nil, baselineIndex: LibraryIndex? = nil) {
-        guard let preview = libraryFeatureStore.libraryPreview else {
-            libraryFeatureStore.libraryPreviewGroups = [:]
-            libraryFeatureStore.libraryPreviewMessage = "No preview loaded."
-            return
-        }
-        let state = libraryFeatureStore.librarySyncService.buildActionablePreviewState(
-            preview: preview,
-            precomputedDiff: precomputedDiff,
-            baselineIndex: baselineIndex,
-            rootPath: libraryFeatureStore.librarySettings.rootPath,
-            previewComputationService: libraryPreviewComputationService
-        )
-        libraryFeatureStore.libraryPreviewGroups = state.groups
-        libraryFeatureStore.libraryPreviewMessage = state.message
     }
 }

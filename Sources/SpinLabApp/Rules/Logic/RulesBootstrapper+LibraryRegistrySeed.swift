@@ -6,7 +6,7 @@ extension RulesBootstrapper {
     /// Called after `migrateRulesBookIfNeeded` at every startup and rules-book configure.
     ///
     /// - Missing file: seeds from bundled `library_import_rules.json`.
-    /// - Incomplete file (any field empty): backs up existing file then merges defaults.
+    /// - Incomplete file (no lab or growth material list): backs up existing file then merges defaults.
     /// - File at Growth rules version (>= 2): never touched.
     /// - Corrupt/empty file: logs and skips — UI surfaces a "Repair" action instead.
     static func seedLibraryImportRulesIfNeeded(paths: RulesConfigPaths) {
@@ -34,10 +34,10 @@ extension RulesBootstrapper {
 
         let existingData: Data
         let bundleDraft: LibraryRegistryFileDraft
-        let existingPartial: PartialLibraryRegistryFileDraft
+        let existing: ExistingLibraryRegistryFile
         do {
             existingData = try Data(contentsOf: url)
-            existingPartial = try decoder.decode(PartialLibraryRegistryFileDraft.self, from: existingData)
+            existing = try decoder.decode(ExistingLibraryRegistryFile.self, from: existingData)
             guard let loadedBundleDraft = loadDraftFromBundle() else {
                 AppLogger.shared.error(.import,
                     "RulesBootstrapper: bundled library_import_rules.json not found — cannot fill missing fields")
@@ -53,13 +53,19 @@ extension RulesBootstrapper {
 
         // Growth rules (design-growth-data-contract §5.1): a file at the Growth rules version owns its own
         // content. The launcher no longer backfills defaults or "empty" fields into it, so built-in
-        // aliases are never copied into a user file and a deliberately emptied field stays empty.
+        // choices are never copied into a user file and a deliberately emptied field stays empty.
         // Files still at version 1 keep the V1 behaviour below, unchanged.
-        if let fileVersion = existingPartial.version, fileVersion >= GrowthRules.minimumRulesFileVersion { return }
+        if let fileVersion = existing.version, fileVersion >= GrowthRules.minimumRulesFileVersion { return }
 
-        let mergedExisting = existingPartial.materialized(using: bundleDraft)
-        let needsFieldFill = existingPartial.hasMissingFields || LegacyRegistryImportRulesDefaults.hasEmptyFields(mergedExisting)
-        guard needsFieldFill else { return }
+        var merged = LibraryRegistryFileDraft(
+            version: existing.version ?? bundleDraft.version,
+            registry: existing.registry ?? bundleDraft.registry
+        )
+        let labsMissing = merged.registry.labOptions.isEmpty
+        let materialsMissing = merged.registry.growthMaterialOptions.isEmpty
+        guard existing.version == nil || existing.registry == nil || labsMissing || materialsMissing else { return }
+        if labsMissing { merged.registry.labOptions = bundleDraft.registry.labOptions }
+        if materialsMissing { merged.registry.growthMaterialOptions = bundleDraft.registry.growthMaterialOptions }
 
         let backupURL = url.deletingLastPathComponent()
             .appendingPathComponent("library_import_rules_backup_\(migrationTimestamp()).json")
@@ -73,7 +79,6 @@ extension RulesBootstrapper {
         }
 
         do {
-            let merged = LegacyRegistryImportRulesDefaults.fillMissing(from: bundleDraft, into: mergedExisting)
             let newData = try encoder.encode(merged)
             try newData.write(to: url)
             AppLogger.shared.info(.import,
@@ -93,53 +98,9 @@ extension RulesBootstrapper {
         return RulesFileSteps.decodeJSON(LibraryRegistryFileDraft.self, at: url)
     }
 
-    private struct PartialLibraryRegistryFileDraft: Decodable {
+    private struct ExistingLibraryRegistryFile: Decodable {
         var version: Int?
-        var registry: RegistryDraft?
-
-        struct RegistryDraft: Decodable {
-            var sampleHeaderAliases: [String]?
-            var batchHeaderAliases: [String]?
-            var substrateHeaderAliases: [String]?
-            var excludedSheetNames: [String]?
-            var sampleCellSeparators: String?
-            var numericKeyAliases: [String: [String]]?
-            var metadataLookupAliases: [String: [String]]?
-            var labOptions: [String]?
-            var growthMaterialOptions: [String]?
-        }
-
-        var hasMissingFields: Bool {
-            guard let registry else { return true }
-            return version == nil
-                || registry.sampleHeaderAliases == nil
-                || registry.batchHeaderAliases == nil
-                || registry.substrateHeaderAliases == nil
-                || registry.excludedSheetNames == nil
-                || registry.sampleCellSeparators == nil
-                || registry.numericKeyAliases == nil
-                || registry.metadataLookupAliases == nil
-                || registry.labOptions == nil
-                || registry.growthMaterialOptions == nil
-        }
-
-        func materialized(using defaults: LibraryRegistryFileDraft) -> LibraryRegistryFileDraft {
-            let registry = registry ?? RegistryDraft()
-            return LibraryRegistryFileDraft(
-                version: version ?? defaults.version,
-                registry: LibraryRegistryFileDraft.RegistryDraft(
-                    sampleHeaderAliases: registry.sampleHeaderAliases ?? defaults.registry.sampleHeaderAliases,
-                    batchHeaderAliases: registry.batchHeaderAliases ?? defaults.registry.batchHeaderAliases,
-                    substrateHeaderAliases: registry.substrateHeaderAliases ?? defaults.registry.substrateHeaderAliases,
-                    excludedSheetNames: registry.excludedSheetNames ?? defaults.registry.excludedSheetNames,
-                    sampleCellSeparators: registry.sampleCellSeparators ?? defaults.registry.sampleCellSeparators,
-                    numericKeyAliases: registry.numericKeyAliases ?? defaults.registry.numericKeyAliases,
-                    metadataLookupAliases: registry.metadataLookupAliases ?? defaults.registry.metadataLookupAliases,
-                    labOptions: registry.labOptions ?? defaults.registry.labOptions,
-                    growthMaterialOptions: registry.growthMaterialOptions ?? defaults.registry.growthMaterialOptions
-                )
-            )
-        }
+        var registry: LibraryRegistryFileDraft.RegistryDraft?
     }
 
     private static func jsonEncoder() -> JSONEncoder {

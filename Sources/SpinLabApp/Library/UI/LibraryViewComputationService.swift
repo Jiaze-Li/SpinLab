@@ -122,22 +122,6 @@ struct LibraryViewComputationService {
         return min(base + extraHeight / 28, 26)
     }
 
-    func selectedChangeHighlights(
-        for sample: LibrarySample,
-        sampleSyncChangesByID: [String: [LibraryFieldChange]],
-        batchSyncChangesByID: [String: [LibraryFieldChange]]
-    ) -> [ChangeHighlight] {
-        let sampleChanges = sampleSyncChangesByID[sample.id] ?? []
-        let batchChanges = batchSyncChangesByID[sample.batchId] ?? []
-        let sampleHighlights = sampleChanges.map {
-            ChangeHighlight(key: $0.key, description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        let batchHighlights = batchChanges.map {
-            ChangeHighlight(key: "Batch.\($0.key)", description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        return sampleHighlights + batchHighlights
-    }
-
     /// The growth filters as Tag conditions (empty when none is set).
     func growthConditions(_ filters: LibrarySearchFilters) -> [GrowthSearchFacts.Condition] {
         var result: [GrowthSearchFacts.Condition] = []

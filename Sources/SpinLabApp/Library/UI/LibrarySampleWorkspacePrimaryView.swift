@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Primary pane of the Sample Workspace: Batch header, adaptive Sample
 /// selector and the selected Sample's plots grid. Contains no
-/// Library Management / Registry / Search / Publish controls.
+/// Library Management / Search / Publish controls.
 ///
 /// Sample switching only ever goes through `LibraryViewModel.selectExistingDrawer`
 /// (the guarded navigation transaction); this view never writes selection.
@@ -295,7 +295,7 @@ struct LibrarySampleWorkspacePrimaryView: View {
     }
 }
 
-/// One owner of the sample's plots, including the read-only Registry preview.
+/// One owner of the sample's plots.
 struct SamplePlotPane: View {
     @AppContext private var appState: any LibraryAppContext
     let sample: LibrarySample

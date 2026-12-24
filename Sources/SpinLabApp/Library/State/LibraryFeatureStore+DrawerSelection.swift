@@ -7,41 +7,17 @@ import Foundation
     }
 
     func restoreInteraction(
-        libraryActiveSelectionSource: LibrarySelectionSource,
         librarySelectedPrefix: String?,
         librarySelectedBatchId: String?,
-        librarySelectedSampleId: String?,
-        libraryBrowserSelectedPrefix: String? = nil,
-        libraryBrowserSelectedBatchId: String? = nil,
-        libraryBrowserSelectedSampleId: String? = nil
+        librarySelectedSampleId: String?
     ) {
-        self.libraryActiveSelectionSource = libraryActiveSelectionSource
         self.librarySelectedPrefix = librarySelectedPrefix
         self.librarySelectedBatchId = librarySelectedBatchId
         self.librarySelectedSampleId = librarySelectedSampleId
-        self.libraryBrowserSelectedPrefix = libraryBrowserSelectedPrefix
-        self.libraryBrowserSelectedBatchId = libraryBrowserSelectedBatchId
-        self.libraryBrowserSelectedSampleId = libraryBrowserSelectedSampleId
     }
 
     func commitSelection() {
         onPersistInteractionSnapshot?()
-    }
-
-    func applyPreparedSyncReviewDecision() -> ApplyPreparedSyncReviewDecision {
-        guard let review = libraryRefreshReview else {
-            return .missingReview(message: "No sync review available. Run Sync Registry first.")
-        }
-        guard review.totalChangesCount > 0 else {
-            return .noChanges(message: "No changes to apply.")
-        }
-        return .apply(totalChanges: review.totalChangesCount)
-    }
-
-    /// Moves Detail focus to the Browser. It never changes the Drawer sample being
-    /// edited, so it needs no dirty-draft guard; Drawer changes go through `navigate(to:)`.
-    func selectBrowserSample() -> SelectionChangeOutcome {
-        applySelectionChange(.browser)
     }
 
     func takePendingNavigation() -> LibraryPendingNavigation? {
@@ -127,43 +103,19 @@ import Foundation
         commitSelection()
     }
 
-    func applySelectionChange(_ requested: LibraryPendingSelectionChange) -> SelectionChangeOutcome {
-        switch requested {
-        case let .drawer(prefix, batchId, sampleId):
-            librarySelectedPrefix = prefix
-            librarySelectedBatchId = batchId
-            if let sampleId {
-                librarySelectedSampleId = sampleId
-            } else {
-                librarySelectedSampleId = libraryExistingGroups[prefix]?
-                    .first(where: { $0.batchId == batchId })?
-                    .samples
-                    .first?
-                    .id
-            }
-            libraryActiveSelectionSource = .drawer
-            commitSelection()
-            incrementLibrarySelectionVersion()
-            reconcileLibrarySampleEditingSelection()
-            loadWorkbenchResultsForCurrentSelection()
-            loadMeasurementDataForCurrentSelection()
-            return .appliedDrawer(prefix: prefix, batchId: batchId, sampleId: librarySelectedSampleId)
-
-        case .browser:
-            // Focus moving to Browser must never touch the Drawer edit
-            // session — no reconcile call here. Reconciliation only fires
-            // when the Drawer's own selection identity actually changes
-            // (the `.drawer` branch above).
-            libraryActiveSelectionSource = .browser
-            commitSelection()
-            incrementLibrarySelectionVersion()
-            loadWorkbenchResultsForCurrentSelection()
-            loadMeasurementDataForCurrentSelection()
-            return .appliedBrowser(
-                prefix: libraryBrowserSelectedPrefix,
-                batchId: libraryBrowserSelectedBatchId,
-                sampleId: libraryBrowserSelectedSampleId
-            )
-        }
+    /// Selects a Drawer sample (the first one of the batch when none is named) and loads what its page shows.
+    func selectDrawer(prefix: String, batchId: String, sampleId: String?) {
+        librarySelectedPrefix = prefix
+        librarySelectedBatchId = batchId
+        librarySelectedSampleId = sampleId ?? libraryExistingGroups[prefix]?
+            .first(where: { $0.batchId == batchId })?
+            .samples
+            .first?
+            .id
+        commitSelection()
+        incrementLibrarySelectionVersion()
+        reconcileLibrarySampleEditingSelection()
+        loadWorkbenchResultsForCurrentSelection()
+        loadMeasurementDataForCurrentSelection()
     }
 }

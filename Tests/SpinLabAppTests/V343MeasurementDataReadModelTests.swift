@@ -168,10 +168,6 @@ struct V343MeasurementDataReadModelTests {
         #expect(plainPointer != nil)
     }
 
-    // MARK: - Alias book: present → display label with alias badge
-
-    // MARK: - Alias book: absent → plain key, no crash
-
     // MARK: - Store projection trigger timing
 
     @Test("loadMeasurementDataForCurrentSelection populates measurementData when selection and root are set")
@@ -186,7 +182,6 @@ struct V343MeasurementDataReadModelTests {
 
         let featureStore = LibraryFeatureStore()
         featureStore.librarySelectedSampleId = "SK-F"
-        featureStore.libraryActiveSelectionSource = .drawer
         featureStore.librarySettings.rootPath = root.path
 
         featureStore.loadMeasurementDataForCurrentSelection()

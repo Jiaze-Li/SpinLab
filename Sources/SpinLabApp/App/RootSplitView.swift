@@ -254,7 +254,7 @@ struct RootSplitView: View {
                 role: .destructive
             ) {
                 // Deletion is closed for now: this reports "删除功能暂未开放" and touches no file.
-                appState.library.deleteExistingDrawer(batchId: batchID)
+                appState.library.deleteExistingDrawer()
             }
         ]
     }

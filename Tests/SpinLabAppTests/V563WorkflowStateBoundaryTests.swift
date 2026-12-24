@@ -459,8 +459,6 @@ struct V563WorkflowStateBoundaryTests {
         let settings = LibrarySettings(
             rootPath: root.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -489,8 +487,6 @@ struct V563WorkflowStateBoundaryTests {
         #expect(Set(identities.map(\.identityKey)).count == identities.count)
         #expect(identities.map(\.identityKey) == ["/tmp/a.csv", "/tmp/b.csv"])
     }
-
-    // MARK: - rerenderFieldSweepTabs override isolation (Phase 4 fix)
 
     // MARK: - runScaling override preservation (Phase 4B fix)
 
@@ -1357,5 +1353,4 @@ struct V563WorkflowStateBoundaryTests {
         #expect(store.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30))
         #expect(store.cachedSearchResults.count == 1)
     }
-
 }

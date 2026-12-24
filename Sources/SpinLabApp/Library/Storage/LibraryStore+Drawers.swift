@@ -2,13 +2,11 @@ import Foundation
 import SpinLabCore
 
 enum LibraryDrawerError: LocalizedError, Equatable {
-    case nativeSampleConflict(sampleId: String, path: String)
     case batchUpdateFailedAfterSampleDeletion(sampleId: String, batchId: String, underlyingError: String)
     case sampleNotFound(sampleId: String, path: String)
     case sampleUnreadable(sampleId: String, path: String)
     case permanentDeleteRequiresTrash(sampleId: String)
     case unsafePath(path: String)
-    case deletionDisabled
     case growthContractBatchRejectsLegacyWrite(batchId: String)
 
     /// Shown whenever a batch delete is refused. Batch deletion remains closed.
@@ -16,12 +14,8 @@ enum LibraryDrawerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .deletionDisabled:
-            return Self.deletionDisabledMessage
         case let .growthContractBatchRejectsLegacyWrite(batchId):
             return "Batch '\(batchId)' keeps its growth parameters in Growth records; the old Batch-level growth fields can no longer be written."
-        case let .nativeSampleConflict(sampleId, path):
-            return "Cannot overwrite existing native sample '\(sampleId)' at '\(path)'. Registry cannot silently overwrite native sample scientific data."
         case let .batchUpdateFailedAfterSampleDeletion(sampleId, batchId, underlyingError):
             return "Sample '\(sampleId)' directory was deleted, but updating batch.json for batch '\(batchId)' failed: \(underlyingError)"
         case let .sampleNotFound(sampleId, path):
@@ -66,9 +60,6 @@ extension LibraryStore {
             }
         }
 
-        if let existing = try? sampleRecords.read(in: sampleURL), existing.conflictsWithIncomingRegistrySample(sample) {
-            throw LibraryDrawerError.nativeSampleConflict(sampleId: sample.id, path: sampleURL.path)
-        }
         guard !sampleRecords.exists(in: sampleURL) else { throw SampleRecordError.alreadyExists(path: sampleURL.path) }
         var sampleToWrite = sample
 
@@ -175,11 +166,6 @@ extension LibraryStore {
             existingIndex.updatedAt = batchToWrite.updatedAt
             _ = saveIndex(existingIndex, to: rootURL)
         }
-    }
-
-    func deleteSampleDrawer(for sample: LibrarySample, rootURL: URL) throws {
-        // Legacy direct drawer deletion remains closed; callers must use moveSampleToTrash / permanentlyDeleteTrashedSample.
-        throw LibraryDrawerError.deletionDisabled
     }
 
     @discardableResult
@@ -313,13 +299,12 @@ extension LibraryStore {
 
     /// Reconciles batch.json sampleKeys against physical sample directories.
     /// Removes any sample keys from batch.json whose sample directory does not exist on disk.
-    @discardableResult
-    func reconcileBatchSampleKeys(rootURL: URL, batchID: String? = nil) throws -> [String: [String]] {
+    func reconcileBatchSampleKeys(rootURL: URL) throws {
         switch resolveLayout(at: rootURL) {
         case let .invalid(layoutError):
             throw layoutError
         case .v2:
-            return [:]
+            return
         case .v1, .uninitialized:
             break
         }
@@ -343,38 +328,27 @@ extension LibraryStore {
             batchDirectoriesByID[normalizedKey] = batchDir
         }
 
-        var reconciled: [String: [String]] = [:]
+        var reconciled = false
 
         for batchDir in batchDirs {
             guard batchRecords.exists(in: batchDir) else { continue }
             guard let batch = batchRecords.listed(in: batchDir) else {
                 throw LibraryIndexSyncError.incomplete(["Unreadable batch.json: \(batchDir.lastPathComponent)"])
             }
-            if let batchID, batch.id != batchID {
-                continue
-            }
             let samplesDir = batchDir.appending(path: "samples", directoryHint: .isDirectory)
             func isStale(_ key: String) -> Bool {
                 !fileManager.fileExists(atPath: samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory).path)
             }
             if batch.sampleKeys.contains(where: isStale) {
-                var staleKeys: [String] = []
                 try batchRecords.change(in: batchDir) { batch in
-                    staleKeys = batch.sampleKeys.filter(isStale)
                     batch.sampleKeys = batch.sampleKeys.filter { !isStale($0) }.sorted()
                 }
-                reconciled[batch.id] = staleKeys
+                reconciled = true
             }
         }
-        if !reconciled.isEmpty {
+        if reconciled {
             invalidateNodeCache(at: batchesDirectoryURL(rootURL))
         }
-        return reconciled
-    }
-
-    func deleteBatchDrawer(batchID: String, rootURL: URL) throws {
-        // Deletion is closed: refuse before reading or touching anything.
-        throw LibraryDrawerError.deletionDisabled
     }
 
     func drawerRootURL(for sample: LibrarySample, rootURL: URL) -> URL {

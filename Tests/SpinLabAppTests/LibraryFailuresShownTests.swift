@@ -32,11 +32,9 @@ struct LibraryFailuresShownTests {
             rootURL: root, libraryStore: world.store.libraryStore, settings: .default)
         guard case .success = outcome else { throw NSError(domain: "seed: \(outcome)", code: 1) }
         world.store.librarySettings.rootPath = root.path
-        world.store.libraryActiveSelectionSource = .drawer
         world.store.configureFacade(
-            mutationService: LibraryMutationService(), saveEditsUseCase: SaveLibrarySampleEditsUseCase(), appLogger: AppLogger.shared,
-            resolveRegistrySourceURL: { nil }, applyExistingIndex: { _ in }, refreshActionablePreviewGroups: { _, _ in },
-            commitLibraryMutation: { _, _ in }, loadExistingDrawers: {},
+            saveEditsUseCase: SaveLibrarySampleEditsUseCase(), appLogger: AppLogger.shared, applyExistingIndex: { _ in },
+            commitLibraryMutation: { _ in }, loadExistingDrawers: {},
             presentError: { error, title in alerts.shown.append((error.localizedDescription, title)) }, persistInteractionSnapshot: {})
         return (world, alerts)
     }
@@ -104,6 +102,7 @@ struct LibraryFailuresShownTests {
         let before = try? Data(contentsOf: file)
         let measurement = AppliedMeasurement(id: file.path, workflow: "ahe", workflowDisplayName: "AHE", conditions: [:], appliedAt: Date(), sourceFileName: "a.dat")
 
+        world.store.librarySelectedSampleId = try world.sample.id // Detail changes need a selected Sample
         world.store.saveConditionOverride(measurement: measurement, conditionId: "temperature", value: "10K")
         world.store.removeConditionOverride(measurement: measurement, conditionId: "temperature")
         world.store.saveWorkflowOverride(measurement: measurement, workflowOverride: "iv")

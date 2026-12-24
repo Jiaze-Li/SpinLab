@@ -15,7 +15,6 @@ sys.modules[_spec.name] = guard
 _spec.loader.exec_module(guard)
 
 ENTRY = "Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift"
-REGISTRY_PATH = "Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift"
 OTHER = "Sources/SpinLabApp/Library/State/SomeStore.swift"
 
 
@@ -81,10 +80,6 @@ class ScanTests(unittest.TestCase):
                "let s = LibrarySample(id: \"a\")\nlet k = \\LibrarySample.metadata\n")
         self.assertEqual(sorted(kinds(src)), ["construct", "field", "keypath"])
 
-    def test_registry_cell_write_outside_the_registry_path_is_found(self):
-        src = "let w = LibraryXLSXSyncService.MetadataWrite(key: \"k\", oldValue: nil, newValue: \"v\")\n"
-        self.assertEqual(kinds(src), ["registry"])
-
 
 class GuardTests(unittest.TestCase):
     def setUp(self):
@@ -113,7 +108,6 @@ class GuardTests(unittest.TestCase):
 
     def test_write_through_the_entry_passes(self):
         self.write(ENTRY, "func apply(to base: LibrarySample) {\n var updated = base\n updated.metadata = [:]\n}\n")
-        self.write(REGISTRY_PATH, "let w = MetadataWrite(key: \"k\", oldValue: nil, newValue: nil)\n")
         self.assertEqual(self.run_guard()[0], 0)
 
     def test_new_detour_fails_with_location_and_how_to_fix(self):

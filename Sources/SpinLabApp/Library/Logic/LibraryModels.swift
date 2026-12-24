@@ -4,62 +4,10 @@ import Foundation
 // Presentation-layer types used by LibraryFeatureStore, Views, and ViewModels.
 // Must not be used by the UseCase layer.
 
-struct LibraryPreview: Hashable, Sendable {
-    var index: LibraryIndex
-    var warnings: [LibraryWarning]
-}
-
 struct LibraryPreviewBatchGroup: Identifiable, Hashable {
     var id: String { batchId }
     var batchId: String
     var samples: [LibrarySample]
-}
-
-enum LibrarySyncBatchStatus: String, Hashable {
-    case added
-    case changed
-    case removed
-    case unchanged
-}
-
-struct LibraryDiff: Hashable {
-    var newSamples: [LibrarySample]
-    var changedSamples: [LibrarySampleChange]
-    var removedSamples: [LibrarySample]
-    var changedBatches: [LibraryBatchChange]
-    var removedBatches: [LibraryBatch]
-    var warnings: [LibraryWarning]
-}
-
-struct LibraryRefreshReview: Identifiable, Hashable {
-    var id: UUID = UUID()
-    var newSamples: [LibrarySample]
-    var changedSamples: [LibrarySampleChange]
-    var removedSamples: [LibrarySample]
-    var changedBatches: [LibraryBatchChange]
-    var removedBatches: [LibraryBatch]
-
-    var totalChangesCount: Int {
-        newSamples.count + changedSamples.count + removedSamples.count + changedBatches.count + removedBatches.count
-    }
-}
-
-struct LibrarySampleChange: Identifiable, Hashable {
-    var id: String { sample.id }
-    var sample: LibrarySample
-    var fieldChanges: [LibraryFieldChange]
-}
-
-struct LibraryFieldChange: Hashable {
-    var key: String
-    var oldValue: String?
-    var newValue: String?
-}
-
-struct LibraryBatchChange: Identifiable, Hashable {
-    var id: String { batch.id }
-    var batch: LibraryBatch
-    var fieldChanges: [LibraryFieldChange]
 }
 
 struct LibraryEditableKeyValue: Identifiable, Hashable {
@@ -84,42 +32,4 @@ struct LibrarySampleEditDraft: Hashable {
     var substrateTagsText: String
     var numericValues: [LibraryEditableNumericValue]
     var metadataValues: [LibraryEditableKeyValue]
-}
-
-struct LibraryRegistrySourceSyncResult: Hashable {
-    var metadataWrittenCount: Int
-    var metadataFailedCount: Int
-    var manualLoggedCount: Int
-    var metadataLogSheetName: String
-    var manualLogSheetName: String
-}
-
-struct LibraryManualUpdateLogEntry: Identifiable, Hashable {
-    var id: String { "\(rowIndex)" }
-    var rowIndex: Int
-    var timestamp: Date?
-    var sampleId: String
-    var batchId: String
-    var sheetName: String
-    var rowNumber: Int
-    var fieldType: String
-    var fieldKey: String
-    var oldValue: String?
-    var newValue: String?
-    var status: LibraryManualLogStatus
-}
-
-struct LibraryMetadataSyncLogEntry: Identifiable, Hashable {
-    var id: String { "\(rowIndex)" }
-    var rowIndex: Int
-    var timestamp: Date?
-    var sampleId: String
-    var batchId: String
-    var sheetName: String
-    var rowNumber: Int
-    var columnName: String
-    var oldValue: String?
-    var newValue: String?
-    var writeResult: String
-    var errorMessage: String?
 }

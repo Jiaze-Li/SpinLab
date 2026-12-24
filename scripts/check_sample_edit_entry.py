@@ -3,10 +3,8 @@
 and the stored Sample and Batch records have one owner each.
 
 Rule 1 says one thing is done in one place. Editing a Sample's metadata is done by
-``LibrarySampleEditService`` (issue #338); writing it back to the Registry workbook follows the
-ownership contract in ``LibraryFieldOwnership.swift`` (only ``LibraryRegistrySyncService`` builds
-the list of Registry cells to write). This check scans every Swift file under Sources/ and reports
-code anywhere else that writes sample metadata directly:
+``LibrarySampleEditService`` (issue #338). This check scans every Swift file under Sources/ and
+reports code anywhere else that writes sample metadata directly:
 
   field     a write to one of the edited LibrarySample fields (FIELDS): assignment, subscript
             assignment, a mutating call or ``&`` (inout) on a receiver whose type is LibrarySample
@@ -14,8 +12,6 @@ code anywhere else that writes sample metadata directly:
             variable an explicit type, ``var x: T = ...``, so the check can see what it is)
   construct a new ``LibrarySample(...)`` built with metadata of its own
   keypath   a ``\\LibrarySample.<field>`` key path (a write through it is invisible to the check)
-  registry  a ``LibraryXLSXSyncService.MetadataWrite`` (a Registry cell write) built outside the
-            Registry write path
 
   record    a stored record (RECORDS) located, decoded or replaced whole outside its owner file:
             its file name as a string, ``decode(LibrarySample.self``, or a ``change`` closure that
@@ -67,12 +63,6 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
         ({"field", "construct"}, "the LibrarySample type itself (init, persistence boundary)"),
     "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift":
         ({"field", "construct"}, "the one creation entry: sets a new sample's first metadata"),
-    "Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift":
-        ({"construct"}, "the Registry read path: builds samples from Registry rows"),
-    "Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift":
-        ({"registry"}, "the Registry write path (LibraryFieldOwnership.swift)"),
-    "Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift":
-        ({"registry"}, "defines MetadataWrite and checks every write against field ownership"),
 }
 
 # Stored records: type -> (file name, the only file that may locate, decode or replace it).
@@ -102,7 +92,6 @@ _BARE_WRITE = re.compile(
     rf"(?P<op>\s*(?:\[[^\[\]\n]*\])?\s*(?:[-+*/]?=(?!=))|\??\.(?:{_MUTATING})\s*\()")
 _CONSTRUCT = re.compile(rf"(?<![\w$.]){SAMPLE_TYPE}\s*(?:\.init\s*)?\(")
 _KEYPATH = re.compile(rf"\\{SAMPLE_TYPE}\.(?:{_FIELD_ALT})\b")
-_REGISTRY = re.compile(r"(?<![\w$])MetadataWrite\s*(?:\.init\s*)?\(")
 _RECORD_CHANGE = re.compile(r"[rR]ecords\.change\([^{}]*\{(?:\s*\(?(?P<name>[a-z]\w*)\)?\s+in\b)?")
 _TYPE_DECL = re.compile(r"\b(?:struct|class|enum|actor|extension)\s+(?P<name>[A-Za-z_][\w.]*)[^{;]*\{")
 
@@ -289,10 +278,6 @@ def scan_file(path: str, text: str) -> list[Finding]:
     for match in _KEYPATH.finditer(code):
         findings.append(Finding(path, line_of(match.start()), "keypath",
                                 f"key path {match.group(0)} can write sample metadata unseen"))
-    for match in _REGISTRY.finditer(code):
-        findings.append(Finding(path, line_of(match.start()), "registry",
-                                "a Registry cell write (MetadataWrite) is built outside the Registry "
-                                "write path"))
     return sorted(findings, key=lambda f: (f.line, f.kind))
 
 

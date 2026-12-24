@@ -29,7 +29,6 @@ final class LibraryStore {
         self.fileManager = fileManager
     }
     let logger = AppLogger.shared
-    let xlsxSyncService = LibraryXLSXSyncService()
     var directoryEntriesCache: [String: DirectoryEntriesCacheEntry] = [:]
     var decodedBatchCache: [String: DecodedBatchCacheEntry] = [:]
     var decodedSampleCache: [String: DecodedSampleCacheEntry] = [:]

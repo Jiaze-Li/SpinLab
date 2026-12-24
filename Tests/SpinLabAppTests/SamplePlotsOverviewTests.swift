@@ -758,7 +758,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "S_UI"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
@@ -872,7 +871,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "S_EDGE"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
@@ -981,7 +979,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "S_LIVE"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
@@ -1082,7 +1079,6 @@ struct SamplePlotsOverviewTests {
         appState.library.libraryExistingGroups["B"] = [group]
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         let state = LibraryWorkspaceState()
         appState.library.currentRoute = .sampleWorkspace(prefix: appState.library.librarySelectedPrefix ?? "", batchId: appState.library.librarySelectedBatchId ?? "")
@@ -1100,9 +1096,9 @@ struct SamplePlotsOverviewTests {
         window.makeKeyAndOrderFront(nil)
 
         // 1. Select SA -> 2 charts
-        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SA"))
+        appState.library.selectDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
         #expect(Self.waitUntil(polls: 150) {
-            state.selectedSample(appState)?.id == "SA" &&
+            state.selectedExistingSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2
         }, "Mounted UI must show 2 plots for SA")
         hostingView.layoutSubtreeIfNeeded()
@@ -1110,9 +1106,9 @@ struct SamplePlotsOverviewTests {
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "cA2" })
 
         // 2. Switch to SB -> 1 chart
-        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SB"))
+        appState.library.selectDrawer(prefix: "B", batchId: "B1", sampleId: "SB")
         #expect(Self.waitUntil(polls: 150) {
-            state.selectedSample(appState)?.id == "SB" &&
+            state.selectedExistingSample(appState)?.id == "SB" &&
             appState.library.plotsOverviewItems.count == 1
         }, "Mounted UI must show 1 plot for SB")
         hostingView.layoutSubtreeIfNeeded()
@@ -1120,17 +1116,17 @@ struct SamplePlotsOverviewTests {
         #expect(appState.library.plotsOverviewItems.contains { $0.chartIdentityKey == "cA1" } == false)
 
         // 3. Switch to SC -> 0 charts (empty state)
-        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SC"))
+        appState.library.selectDrawer(prefix: "B", batchId: "B1", sampleId: "SC")
         #expect(Self.waitUntil(polls: 150) {
-            state.selectedSample(appState)?.id == "SC" &&
+            state.selectedExistingSample(appState)?.id == "SC" &&
             appState.library.plotsOverviewItems.isEmpty
         }, "Mounted UI must show 0 plots for SC (empty state)")
         hostingView.layoutSubtreeIfNeeded()
 
         // 4. Switch back to SA -> 2 charts restored
-        _ = appState.library.applySelectionChange(.drawer(prefix: "B", batchId: "B1", sampleId: "SA"))
+        appState.library.selectDrawer(prefix: "B", batchId: "B1", sampleId: "SA")
         #expect(Self.waitUntil(polls: 150) {
-            state.selectedSample(appState)?.id == "SA" &&
+            state.selectedExistingSample(appState)?.id == "SA" &&
             appState.library.plotsOverviewItems.count == 2
         }, "Mounted UI must restore 2 plots for SA")
         hostingView.layoutSubtreeIfNeeded()
@@ -1192,11 +1188,10 @@ struct SamplePlotsOverviewTests {
         #expect(hostingView.fittingSize.height > 100)
     }
 
-    @Test("End-to-End: SamplePlotsGallerySheet automatically dismisses when user jumps to a different sample (drawer & browser)")
+    @Test("End-to-End: SamplePlotsGallerySheet automatically dismisses when user jumps to a different sample")
     @MainActor
     func testSamplePlotsGallerySheetDismissesOnSampleNavigation() throws {
         let appState = SpinLabAppState()
-        appState.library.libraryActiveSelectionSource = .drawer
         appState.library.librarySelectedSampleId = "S1"
 
         var dismissed = false
@@ -1238,45 +1233,11 @@ struct SamplePlotsOverviewTests {
         window.makeKeyAndOrderFront(nil)
         hostingView.layoutSubtreeIfNeeded()
 
-        // 1. Drawer navigation: Switch to S2
+        // Switch to S2
         appState.library.librarySelectedSampleId = "S2"
-        let dismissedOnDrawer = Self.waitUntil(polls: 100) { dismissed }
-        #expect(dismissedOnDrawer == true)
+        let dismissedOnJump = Self.waitUntil(polls: 100) { dismissed }
+        #expect(dismissedOnJump == true)
         window.orderOut(nil)
-
-        // 2. Browser navigation: Test browser selection source dismiss
-        dismissed = false
-        appState.library.libraryActiveSelectionSource = .browser
-        appState.library.libraryBrowserSelectedSampleId = "S1"
-
-        let sheetBrowser = SamplePlotsGallerySheet(
-            sampleKey: "S1",
-            sampleDisplayName: "Sample 1",
-            items: [item],
-            initialSelectedItem: item,
-            libraryRootURL: URL(fileURLWithPath: "/tmp"),
-            canDeleteChart: false,
-            onDeleteChart: nil,
-            onDismiss: { dismissed = true }
-        ).environment(\.appContext, appState)
-
-        let hostingView2 = NSHostingView(rootView: sheetBrowser)
-        hostingView2.frame = NSRect(x: 0, y: 0, width: 880, height: 620)
-        let window2 = NSWindow(
-            contentRect: NSRect(x: 100, y: 100, width: 880, height: 620),
-            styleMask: [.titled, .closable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window2.contentView = hostingView2
-        window2.makeKeyAndOrderFront(nil)
-        hostingView2.layoutSubtreeIfNeeded()
-
-        // Switch browser selection to S2
-        appState.library.libraryBrowserSelectedSampleId = "S2"
-        let dismissedOnBrowser = Self.waitUntil(polls: 100) { dismissed }
-        #expect(dismissedOnBrowser == true)
-        window2.orderOut(nil)
     }
 
     @Test("End-to-End: Dirty draft protection active in LibraryDetailView preserves editing without plot interference")
@@ -1322,7 +1283,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
         appState.library.librarySelectedSampleId = "S_DRAFT"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         // Create an uncommitted dirty draft with modifications
         var draft = appState.library.librarySampleEditService.makeDraft(from: sample)
@@ -1442,7 +1402,6 @@ struct SamplePlotsOverviewTests {
         appState.library.libraryExistingGroups["B"] = [group]
         appState.library.librarySelectedPrefix = "B"
         appState.library.librarySelectedBatchId = "B1"
-        appState.library.libraryActiveSelectionSource = .drawer
         appState.library.librarySelectedSampleId = "S_EDIT"
 
         let state = LibraryWorkspaceState()
@@ -1693,7 +1652,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "PN"
         appState.library.librarySelectedBatchId = "PN_EMPTY"
         appState.library.librarySelectedSampleId = "S_EMPTY"
-        appState.library.libraryActiveSelectionSource = .drawer
 
         // 1. Delete missing/nonexistent chart fails and surfaces librarySampleEditError without mutating state
         let missingRef = WorkbenchResultReference(
@@ -1765,7 +1723,6 @@ struct SamplePlotsOverviewTests {
         appState.library.librarySelectedPrefix = "PN"
         appState.library.librarySelectedBatchId = "PN_ERR"
         appState.library.librarySelectedSampleId = "S_ERR"
-        appState.library.libraryActiveSelectionSource = .drawer
         appState.library.currentRoute = .sampleWorkspace(prefix: "PN", batchId: "PN_ERR")
 
         // 1. Mount LibrarySampleWorkspacePrimaryView before failure and capture baseline bitmap

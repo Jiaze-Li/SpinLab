@@ -308,7 +308,7 @@ package enum IsolatedLaunch {
                !configuration.authorizesLibraryRoot(URL(fileURLWithPath: root)) {
                 throw Refusal.settingsOutsideIsolation(field: "rootPath", path: root)
             }
-            for field in ["registryInternalPath", "registrySourcePath", "backupPath", "webLibraryRepoPath"] {
+            for field in ["backupPath", "webLibraryRepoPath"] {
                 if let value = settings[field] as? String, !value.isEmpty,
                    !configuration.authorizes(URL(fileURLWithPath: value)) {
                     throw Refusal.settingsOutsideIsolation(field: field, path: value)

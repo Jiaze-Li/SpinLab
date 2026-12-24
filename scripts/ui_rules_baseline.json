@@ -25,11 +25,7 @@
     "small-text": 11
   },
   "Library/UI/LibraryDetailView.swift": {
-    "numeric-spacing": 22,
-    "small-text": 6
-  },
-  "Library/UI/LibraryManagementDetailView.swift": {
-    "numeric-spacing": 5,
+    "numeric-spacing": 17,
     "small-text": 4
   },
   "Library/UI/LibraryMeasurementsDoneSection.swift": {
@@ -49,12 +45,12 @@
     "small-text": 1
   },
   "Library/UI/LibrarySheets.swift": {
-    "numeric-spacing": 8,
-    "small-text": 11
+    "numeric-spacing": 1,
+    "small-text": 2
   },
   "Library/UI/LibraryWorkspaceSections.swift": {
-    "numeric-spacing": 26,
-    "small-text": 33
+    "numeric-spacing": 11,
+    "small-text": 15
   },
   "Library/UI/MeasurementConditionDetailView.swift": {
     "cjk-ui-literal": 22,
@@ -110,7 +106,7 @@
     "small-text": 1
   },
   "Rules/UI/Sections/LibraryRegistrySection.swift": {
-    "small-text": 4
+    "small-text": 1
   },
   "Rules/UI/Sections/SampleIdentificationSection.swift": {
     "small-text": 1

@@ -92,7 +92,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 ## Human-Readable Information
 
 - `[HARD][must]` Normal workflow UI must not directly display parser raw keys, enum raw values, serialization syntax, canonical machine identifiers, internal storage keys, or debug-only field names. Internal canonical/raw values may continue to exist in the data model, audit records, and debug logs, but must not be rendered in normal workflow UI.
-- Allowed: user-defined identifiers (e.g. Batch ID), human-readable sample identity, human-readable source note paths, Registry field names (column headers), human-readable values.
+- Allowed: user-defined identifiers (e.g. Batch ID), human-readable sample identity, human-readable source note paths, field names the user gave, human-readable values.
 
 ## Information Non-Redundancy
 

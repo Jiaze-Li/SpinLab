@@ -108,15 +108,15 @@ struct V5114ArchitectureImportDirectionTests {
                 "LibrarySample must be in Sources/SpinLabApp/Library/Domain/ — found in: \(found)")
     }
 
-    // INV-12b: UI projection types (LibraryPreview, LibraryRefreshReview) are NOT in Library/Domain/
-    @Test("INV-12b: LibraryPreview UI projection is absent from Library/Domain")
+    // INV-12b: UI projection types (LibraryPreviewBatchGroup) are NOT in Library/Domain/
+    @Test("INV-12b: LibraryPreviewBatchGroup UI projection is absent from Library/Domain")
     func libraryPreviewAbsentFromDomain() throws {
         let domainDir = Self.projectRoot
             .appendingPathComponent("Sources/SpinLabApp/Library/Domain", isDirectory: true)
 
-        let found = try swiftFilesContaining(pattern: "struct LibraryPreview", under: domainDir)
+        let found = try swiftFilesContaining(pattern: "struct LibraryPreviewBatchGroup", under: domainDir)
         #expect(found.isEmpty,
-                "LibraryPreview UI projection must not be in Library/Domain/ — found in: \(found)")
+                "LibraryPreviewBatchGroup UI projection must not be in Library/Domain/ — found in: \(found)")
     }
 
     // INV-12c: UI projection types are not used by the Workbench logic layer
@@ -124,8 +124,7 @@ struct V5114ArchitectureImportDirectionTests {
     func logicDoesNotUseLibraryProjections() throws {
         let logicDirs = try workbenchLogicDirectories(projectRoot: Self.projectRoot)
 
-        let uiOnlyTypes = ["LibraryPreview", "LibraryPreviewBatchGroup", "LibraryRefreshReview",
-                           "LibrarySyncBatchStatus", "LibraryDiff"]
+        let uiOnlyTypes = ["LibraryPreviewBatchGroup", "LibrarySampleEditDraft"]
         var violations: [String] = []
 
         for typeName in uiOnlyTypes {

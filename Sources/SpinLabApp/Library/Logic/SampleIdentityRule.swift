@@ -36,15 +36,6 @@ enum SampleIDIssuer {
         case issued(String)
     }
 
-    /// Reuses a valid UID the caller already holds (form opened, phone submission); otherwise issues a new one.
-    static func issueForNewSample(preferredUID: String? = nil) -> String {
-        if let preferred = preferredUID?.trimmingCharacters(in: .whitespacesAndNewlines),
-           SampleIdentityRule.isValidUID(preferred) {
-            return preferred
-        }
-        return SampleIdentityRule.makeRandomUID()
-    }
-
     /// Skips samples that already carry a valid permanent UID; otherwise issues a new one.
     static func issueForLegacyBackfill(sample: LibrarySample) -> LegacyIssue {
         if let existing = sample.sampleUID, SampleIdentityRule.isValidUID(existing) {
@@ -54,60 +45,12 @@ enum SampleIDIssuer {
     }
 }
 
-/// L3: the single place that records and looks up the `smp_` <-> legacy Sample Key correspondence.
+/// L3: the single place that reads the `smp_` <-> legacy Sample Key correspondence.
 /// The record lives on each sample (`sampleUID` + `legacySampleKey` inside its own `sample.json`).
 enum SampleLegacyKeyMapping {
     /// The legacy key a stored sample answers to (its recorded key, or its old id for un-backfilled samples).
     static func legacyKey(of sample: LibrarySample) -> String {
         if let key = sample.legacySampleKey, !key.isEmpty { return key }
         return sample.id
-    }
-
-    /// Finds the existing Registry-managed (non-native) sample an incoming Registry row refers to.
-    /// Native / manual samples are never matched.
-    static func findRegistryMatch(forIncomingCue cue: String, batchId: String? = nil, in samples: [LibrarySample]) -> LibrarySample? {
-        samples.first { sample in
-            guard !sample.isNativeOrManual else { return false }
-            if let batchId, sample.batchId != batchId { return false }
-            return sample.legacySampleKey == cue || sample.id == cue
-        }
-    }
-
-    static func findRegistryMatch(forIncomingCue cue: String, batchId: String? = nil, in index: LibraryIndex) -> LibrarySample? {
-        findRegistryMatch(forIncomingCue: cue, batchId: batchId, in: index.samples)
-    }
-
-    /// What a sample physically is, for telling whether a Registry row and a stored sample are the same substrate:
-    /// treatment set, material and orientation (case-insensitive). No treatment written means the original
-    /// substrate, so an empty treatment set and any of `originTreatmentNames` (taken from the Rules Book, never
-    /// hard-coded) are the same treatment. nil when the substrate is unspecified (no material and no orientation).
-    static func substrateIdentity(of sample: LibrarySample, originTreatmentNames: Set<String>) -> String? {
-        let tokens = sample.substrateTokens
-        guard tokens.count >= 2 else { return nil }
-        func normalized(_ value: String) -> String {
-            value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        }
-        let material = normalized(tokens[tokens.count - 2])
-        let orientation = normalized(tokens[tokens.count - 1])
-        guard material != "UNKNOWN" || orientation != "UNKNOWN" else { return nil }
-        let origin = Set(originTreatmentNames.map(normalized))
-        var treatments = Set(tokens.dropLast(2).map(normalized).map { origin.contains($0) ? "" : $0 })
-        if treatments.isEmpty { treatments = [""] }
-        return ([treatments.sorted().joined(separator: "+"), material, orientation]).joined(separator: "|")
-    }
-
-    /// The stored, non-trashed samples of the incoming row's batch that are the same substrate, whatever their
-    /// origin (registry, native, manual). `excluding` holds ids already taken by another row.
-    static func findSubstrateMatches(
-        forIncoming incoming: LibrarySample,
-        in samples: [LibrarySample],
-        excluding: Set<String> = [],
-        originTreatmentNames: Set<String>
-    ) -> [LibrarySample] {
-        guard let key = substrateIdentity(of: incoming, originTreatmentNames: originTreatmentNames) else { return [] }
-        return samples.filter { sample in
-            sample.batchId == incoming.batchId && !sample.isTrashed && !excluding.contains(sample.id)
-                && substrateIdentity(of: sample, originTreatmentNames: originTreatmentNames) == key
-        }
     }
 }

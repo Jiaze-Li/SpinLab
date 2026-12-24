@@ -143,8 +143,6 @@ struct V342WorkbenchResultsReadModelTests {
         #expect(result == nil)
     }
 
-    // MARK: - Round B: WorkbenchResultsSectionView data conditions
-
     // MARK: - Store projection trigger timing (Fix-1 / Issue-2 coverage)
 
     @Test("loadWorkbenchResultsForCurrentSelection populates workbenchResults when sample and root are set")
@@ -164,7 +162,6 @@ struct V342WorkbenchResultsReadModelTests {
 
         let store = LibraryFeatureStore()
         store.librarySelectedSampleId = "SK-G"
-        store.libraryActiveSelectionSource = .drawer
         store.librarySettings.rootPath = root.path
 
         store.loadWorkbenchResultsForCurrentSelection()

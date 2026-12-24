@@ -242,51 +242,30 @@ struct LibraryRegistryFileDraft: Codable {
     var growthRules: GrowthRulesIncrement?
 
     struct RegistryDraft: Codable {
-        var sampleHeaderAliases: [String]
-        var batchHeaderAliases: [String]
-        var substrateHeaderAliases: [String]
-        var excludedSheetNames: [String]
-        var sampleCellSeparators: String
-        var numericKeyAliases: [String: [String]]
-        var metadataLookupAliases: [String: [String]]
+        /// Files saved before these two lists existed read as empty; the seed fills defaults.
         var labOptions: [String]
         var growthMaterialOptions: [String]
+        /// Every other field of the section (the removed spreadsheet import used some): saved back as it was read.
+        private var otherFields: [String: AnyCodableValue]
 
-        init(
-            sampleHeaderAliases: [String], batchHeaderAliases: [String], substrateHeaderAliases: [String],
-            excludedSheetNames: [String], sampleCellSeparators: String,
-            numericKeyAliases: [String: [String]], metadataLookupAliases: [String: [String]],
-            labOptions: [String] = [], growthMaterialOptions: [String] = []
-        ) {
-            self.sampleHeaderAliases = sampleHeaderAliases
-            self.batchHeaderAliases = batchHeaderAliases
-            self.substrateHeaderAliases = substrateHeaderAliases
-            self.excludedSheetNames = excludedSheetNames
-            self.sampleCellSeparators = sampleCellSeparators
-            self.numericKeyAliases = numericKeyAliases
-            self.metadataLookupAliases = metadataLookupAliases
-            self.labOptions = labOptions
-            self.growthMaterialOptions = growthMaterialOptions
+        private enum CodingKeys: String, CodingKey, CaseIterable {
+            case labOptions, growthMaterialOptions
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            sampleHeaderAliases = try c.decode([String].self, forKey: .sampleHeaderAliases)
-            batchHeaderAliases = try c.decode([String].self, forKey: .batchHeaderAliases)
-            substrateHeaderAliases = try c.decode([String].self, forKey: .substrateHeaderAliases)
-            excludedSheetNames = try c.decode([String].self, forKey: .excludedSheetNames)
-            sampleCellSeparators = try c.decode(String.self, forKey: .sampleCellSeparators)
-            numericKeyAliases = try c.decode([String: [String]].self, forKey: .numericKeyAliases)
-            metadataLookupAliases = try c.decode([String: [String]].self, forKey: .metadataLookupAliases)
-            // Files saved before the new-sample option lists existed read as empty; the seed fills defaults.
             labOptions = try c.decodeIfPresent([String].self, forKey: .labOptions) ?? []
             growthMaterialOptions = try c.decodeIfPresent([String].self, forKey: .growthMaterialOptions) ?? []
+            otherFields = try decoder.singleValueContainer().decode([String: AnyCodableValue].self)
+            for key in CodingKeys.allCases { otherFields[key.rawValue] = nil }
         }
 
-        private enum CodingKeys: String, CodingKey {
-            case sampleHeaderAliases, batchHeaderAliases, substrateHeaderAliases, excludedSheetNames
-            case sampleCellSeparators, numericKeyAliases, metadataLookupAliases
-            case labOptions, growthMaterialOptions
+        func encode(to encoder: Encoder) throws {
+            var fields = otherFields
+            fields[CodingKeys.labOptions.rawValue] = .array(labOptions.map(AnyCodableValue.string))
+            fields[CodingKeys.growthMaterialOptions.rawValue] = .array(growthMaterialOptions.map(AnyCodableValue.string))
+            var c = encoder.singleValueContainer()
+            try c.encode(fields)
         }
     }
 }

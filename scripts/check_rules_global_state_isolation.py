@@ -57,8 +57,6 @@ READERS: tuple[tuple[str, re.Pattern[str], str], ...] = tuple(
     (name, re.compile(rf"\b{re.escape(name)}\s*(?:\.init\s*)?\("), label)
     for name, label in (
         ("NativeSampleCreationService", "ruleProvider"),
-        ("LibraryDiffEngine", "ruleProvider"),
-        ("RegistrySampleCreator", "service"),
         ("DefaultRuleRuntimeCapability", "ruleProvider"),
         ("ImportPipeline", "ruleProvider"),
         ("NativeSampleSubstrateChoices.current", "provider"),
@@ -84,7 +82,7 @@ HOW_TO_FIX = (
     "For XCTestCase methods or helpers outside a tagged suite, wrap the mutating code in "
     "`await withRulesGlobalState { ... }` (from Tests/SpinLabAppTests/Support/RulesGlobalStateTrait.swift). "
     "Code that only reads the rules ('reads global rules') should get fixed ones instead, for example "
-    "`LibraryDiffEngine(ruleProvider: FixedRules.bundled)`; the gate makes suites wait for each other."
+    "`NativeSampleCreationService(ruleProvider: FixedRules.bundled)`; the gate makes suites wait for each other."
 )
 
 

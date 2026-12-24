@@ -40,7 +40,7 @@ struct GrowthFormDefinitionTests {
     @Test("Save validation of the Rules file keeps growthRules and rejects a bad increment")
     func ruleFileRoundTrip() throws {
         let json = """
-        {"version":2,"registry":{"sampleHeaderAliases":["a"],"batchHeaderAliases":["b"],"substrateHeaderAliases":["c"],"excludedSheetNames":[],"sampleCellSeparators":",","numericKeyAliases":{},"metadataLookupAliases":{}},
+        {"version":2,"registry":{"labOptions":["a"],"growthMaterialOptions":["b"]},
          "growthRules":{"aliases":[{"header":"Temp","target":"growthTemperature"}],"types":[]}}
         """
         let draft = try JSONDecoder().decode(LibraryRegistryFileDraft.self, from: Data(json.utf8))

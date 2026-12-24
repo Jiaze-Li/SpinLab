@@ -32,7 +32,7 @@ One unit book for the whole app (`Sources/SpinLabDomain/PhysicalQuantity/UnitBoo
 
 ## Rules Book & Measurement Conditions
 
-The Rules Book has four required sections (`Import Filters`, `Filename Tokenization`, `Sample`, `Workflow`), the read-only `Units` section and the optional `Registry Import` section. There is no separate Condition rule engine.
+The Rules Book has four required sections (`Import Filters`, `Filename Tokenization`, `Sample`, `Workflow`), the read-only `Units` section and the optional `New Sample` section. There is no separate Condition rule engine.
 
 - Each workflow in `Workflow` declares the inputs it consumes and their ordered source declarations (`fileContent`, `instrumentLabel`, `filenameToken` or `filenameWord`), plus shared `device` (`N deg` or `wafer`). A quantity has one resolved source: declarations for the same input are tried in priority order and stop at the first match (e.g. `3w` `temperature` tries instrument label `T_… K` first and reads filename short tokens such as `100K` via `UnitBook` only when no `T_` label is present).
 - Quantities recorded in the file content are read from the file; filenames fill only declared gaps, storing exact unrounded values.
@@ -50,7 +50,7 @@ The Rules Book has four required sections (`Import Filters`, `Filename Tokenizat
 Execution details: `docs/architecture/library/SAMPLE_METADATA_EDITING.md`
 
 - User-defined display names must never be renamed by AI or automated processes.
-- Sample metadata edits go through `LibrarySampleEditService`; views never write the repository directly. The only other writers are the sample creation entry and the Registry path ([architecture rule 1c](../docs/architecture/INDEX.md)).
+- Sample metadata edits go through `LibrarySampleEditService`; views never write the repository directly. The only other writer is the sample creation entry ([architecture rule 1c](../docs/architecture/INDEX.md)).
 
 ## Audit and traceability
 - Keep a full audit log under Library Root and a structured mirror under App Support.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared match.type-honoring substrate classifier, reused by every sample-identity entry
-/// point (Registry substrate-cell parsing, filename/free-text parsing, canonical descriptor
+/// point (filename/free-text parsing and canonical descriptor
 /// validation) so a given rule config resolves to the same material/treatment/orientation
 /// regardless of which import path invokes it. Wraps `FilenameRuleSet.compiled`'s three
 /// entry arrays and applies one equals-then-contains precedence consistently.
@@ -28,11 +28,11 @@ struct SubstrateSemanticClassifier {
 
     // MARK: - Compound-segment matching
     //
-    // This is the ONLY matching entry point — used identically for a full Registry substrate
-    // cell ("HF STO(111)"), a single filename/free-text tag ("STO"), and an already-canonical
+    // This is the ONLY matching entry point — used identically for a full substrate
+    // text ("HF STO(111)"), a single filename/free-text tag ("STO"), and an already-canonical
     // stored field value being re-validated ("STO"). A lone token is just a compound segment
     // with one token, so there is no separate single-token code path to drift out of sync with
-    // this one: every caller (Registry substrate-cell parsing, filename/free-text parsing,
+    // this one: every caller (filename/free-text parsing and
     // SampleSemanticDescriptor's own field validation) shares this exact implementation.
 
     /// First material entry that matches within `segment`, honoring equals-across-all-entries
@@ -61,15 +61,6 @@ struct SubstrateSemanticClassifier {
         return treatments
             .filter { $0.matches(normalizedSegmentTokens: tokens, segment: segment) }
             .map(\.displayName)
-    }
-
-    /// Whether `segment` looks like it carries any substrate signal at all (material, treatment,
-    /// or orientation) — used to decide whether a free-text segment should be parsed as substrate
-    /// content in the first place.
-    func hasAnySubstrateSignal(inSegment segment: String) -> Bool {
-        material(inSegment: segment) != nil
-            || orientation(inSegment: segment) != nil
-            || !treatments(inSegment: segment).isEmpty
     }
 
     // MARK: - Private

@@ -154,8 +154,6 @@ extension NativeSampleCreationService {
         }
         var finalIndex = scan.index
         finalIndex.updatedAt = Date()
-        finalIndex.registryInternalPath = settings.registryInternalPath
-        finalIndex.registrySourcePath = settings.registrySourcePath
         guard libraryStore.saveIndex(finalIndex, to: rootURL) else { return fail(.indexSyncFailed("The index could not be written.")) }
 
         let batch = latestBatch ?? LibraryBatch(id: canonicalBatchID, displayName: canonicalBatchID, sheetName: "", metadata: [:], numericTags: [:],
