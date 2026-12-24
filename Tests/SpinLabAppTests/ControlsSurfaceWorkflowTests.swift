@@ -344,7 +344,7 @@ struct ControlsSurfaceWorkflowTests {
 /// stores and hosts are built once (host creation dominates the cost) and resized across the
 /// representative widths. Uses its own app state, so other tests cannot disturb it.
 @MainActor
-private enum SurfaceSnapshots {
+enum SurfaceSnapshots {
     struct Facts {
         var problems: [String]
         var ids: [String]
@@ -365,7 +365,7 @@ private enum SurfaceSnapshots {
 
     static func facts(_ kind: WorkbenchWorkflowKind, _ width: CGFloat) -> Facts { table[kind]![width]! }
 
-    private static func section(_ probe: WorkbenchLayoutProbe, _ name: String) -> [(id: String, frame: CGRect)] {
+    static func section(_ probe: WorkbenchLayoutProbe, _ name: String) -> [(id: String, frame: CGRect)] {
         sectionFrames(probe, name)
     }
 
@@ -400,7 +400,7 @@ private enum SurfaceSnapshots {
         }
     }
 
-    private static func measure(_ kind: WorkbenchWorkflowKind, _ appState: SpinLabAppState) async -> ([CGFloat: Facts], misread: Bool) {
+    static func measure(_ kind: WorkbenchWorkflowKind, _ appState: SpinLabAppState) async -> ([CGFloat: Facts], misread: Bool) {
         let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
         let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
         await Task.yield()
@@ -416,5 +416,36 @@ private enum SurfaceSnapshots {
                 hasSpecific: !d.specific.isEmpty)
         }
         return (perWidth, misread)
+    }
+}
+
+@MainActor
+@Suite("EXP strict", .rulesGlobalState)
+struct ExpStrictTests {
+    @Test("strict") func strict() async {
+        guard let secs = ProcessInfo.processInfo.environment["EXP_SECS"].flatMap(Double.init) else { return }
+        let appState = SpinLabAppState()
+        appState.workbench.threeOmegaWorkspace.tabs.activeTab = .fieldSweep1omega
+        let widths = ControlsSurfaceFixtures.representativeWidths
+        var ref: [CGFloat: SurfaceSnapshots.Facts] = [:]
+        for _ in 0..<10 { let (f, m) = await SurfaceSnapshots.measure(.ahe, appState); ref = f; if !m { break } }
+        func problem(_ f: [CGFloat: SurfaceSnapshots.Facts]) -> String? {
+            for w in widths { if let p = ControlsLayoutComparison.sameLayout(f[w]!.plot, ref[w]!.plot) { return "@\(Int(w)) \(p.prefix(110))" } }
+            return nil
+        }
+        let t0 = Date(); var n = 0, misreads = 0, beforeFail = 0, afterFail = 0, maxTries = 1
+        while -t0.timeIntervalSinceNow < secs {
+            for kind in [WorkbenchWorkflowKind.ahe, .iv, .rt, .xyRotation, .threeOmega] {
+                n += 1
+                var (f, m) = await SurfaceSnapshots.measure(kind, appState)
+                let raw = problem(f); var tries = 1
+                if m { misreads += 1 }
+                if let raw { beforeFail += 1; print("[RAW] \(kind) misread=\(m) \(raw)") }
+                while m && tries < 10 { (f, m) = await SurfaceSnapshots.measure(kind, appState); tries += 1 }
+                maxTries = max(maxTries, tries)
+                if let p = problem(f) { afterFail += 1; print("[AFTERFAIL] \(kind) misread=\(m) tries=\(tries) \(p)") }
+            }
+        }
+        print("[STRICT] surfaces=\(n) misread=\(misreads) differ-before=\(beforeFail) differ-after=\(afterFail) most-tries=\(maxTries)")
     }
 }
