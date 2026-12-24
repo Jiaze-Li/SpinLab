@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:08:52.445Z",
+  "updatedAt": "2026-12-24T14:25:11.239Z",
   "task": {
     "id": "feat/580-inbox-library-only",
     "branch": "feat/580-inbox-library-only",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-inbox-library-only",
     "started": "2026-12-24T13:47:25Z",
     "status": "In progress",
-    "current": "Warn again when the rules know none of the substrate words and several samples fit",
+    "current": "Merge main into feat/580-inbox-library-only",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-24T14:08:29Z",
         "text": "Inbox: take suggestions from the file name only and check the substrate against the Library"
+      },
+      {
+        "at": "2026-12-24T14:24:52Z",
+        "text": "Warn again when the rules know none of the substrate words and several samples fit"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/580-inbox-library-only",
         "timestamp": "2026-12-24T14:08:29Z",
         "message": "Warn again when the rules know none of the substrate words and several samples fit"
+      },
+      {
+        "sha": "ae6a838eaa2161be26732b4601fa353551591167",
+        "branch": "feat/580-inbox-library-only",
+        "timestamp": "2026-12-24T14:24:52Z",
+        "message": "Merge main into feat/580-inbox-library-only"
       }
     ],
     "pr": {
