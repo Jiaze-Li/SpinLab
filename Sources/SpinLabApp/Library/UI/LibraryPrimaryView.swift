@@ -12,16 +12,8 @@ struct LibraryPrimaryView: View {
     @AppContext var appState: any LibraryAppContext
     @Environment(\.openWindow) private var openWindow
     @Bindable var state: LibraryWorkspaceState
-    var mode: Mode = .management
-
-    /// Library Management only. The Sample Workspace has its own page
-    /// (`LibrarySampleWorkspacePrimaryView`).
-    enum Mode {
-        case management
-    }
 
     @State var isShowingCreateSampleSheet = false
-    @State var registryPrefill: RegistryPrefill?
 
     var body: some View {
         librarySettingsColumn
@@ -31,11 +23,10 @@ struct LibraryPrimaryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Lifecycle, selection sync, projection loading, persistence and global
         // dialogs live in LibraryWorkspaceHost, not here.
-        .sheet(isPresented: $isShowingCreateSampleSheet, onDismiss: { registryPrefill = nil }) {
+        .sheet(isPresented: $isShowingCreateSampleSheet) {
             CreateNativeSampleSheetView(
                 isPresented: $isShowingCreateSampleSheet,
-                initialBatchId: registryPrefill?.batchId ?? selectedBatchId,
-                prefill: registryPrefill
+                initialBatchId: selectedBatchId
             )
         }
     }
@@ -46,17 +37,12 @@ struct LibraryPrimaryView: View {
                 libraryColumnHeader
 
                 librarySettingsSection
-                if RegistryWorkspaceSectionView.isOffered(inV2Library: appState.isV2LibraryLayout) {
-                    registryWorkspaceSection
-                }
             }
             .frame(minWidth: 300, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
         }
         .animation(nil, value: selectedBatchId)
         .animation(nil, value: selectedSampleId)
-        .animation(nil, value: browserSelectedBatchId)
-        .animation(nil, value: browserSelectedSampleId)
     }
 
     var lib: LibraryFeatureStore {
@@ -77,23 +63,6 @@ struct LibraryPrimaryView: View {
     var selectedSampleId: String? {
         get { appState.library.librarySelectedSampleId }
         nonmutating set { appState.library.librarySelectedSampleId = newValue }
-    }
-
-    // Browser selection (Registry/Preview tree). Independent of the drawer
-    // triple above — writing here never mutates drawer selection.
-    var browserSelectedPrefix: String? {
-        get { appState.library.libraryBrowserSelectedPrefix }
-        nonmutating set { appState.library.libraryBrowserSelectedPrefix = newValue }
-    }
-
-    var browserSelectedBatchId: String? {
-        get { appState.library.libraryBrowserSelectedBatchId }
-        nonmutating set { appState.library.libraryBrowserSelectedBatchId = newValue }
-    }
-
-    var browserSelectedSampleId: String? {
-        get { appState.library.libraryBrowserSelectedSampleId }
-        nonmutating set { appState.library.libraryBrowserSelectedSampleId = newValue }
     }
 
     var libraryColumnHeader: some View {
@@ -152,116 +121,6 @@ struct LibraryPrimaryView: View {
         )
     }
 
-    var registryWorkspaceSection: some View {
-        RegistryWorkspaceSectionView(
-            isExpanded: $state.isRegistryWorkspaceExpanded,
-            library: lib,
-            canReloadSampleRegistry: appState.canReloadSampleRegistry,
-            selectedPrefix: browserSelectedPrefix,
-            selectedBatchId: browserSelectedBatchId,
-            selectedSampleId: browserSelectedSampleId,
-            previewPrefixes: previewPrefixes,
-            previewGroupsForSelectedPrefix: previewGroupsForSelectedPrefix,
-            selectedBatchSamples: selectedBatchSamples,
-            onLoadRegistry: {
-                presentSampleRegistryPanel()
-            },
-            onReloadRegistry: {
-                state.viewModel.reloadSampleRegistry()
-            },
-            onSelectPrefix: { newValue in
-                browserSelectedPrefix = newValue
-                let groupsForNew = state.computeCombinedPreviewGroupsByPrefix(appState: appState)[newValue] ?? []
-                browserSelectedBatchId = groupsForNew.first?.batchId
-                browserSelectedSampleId = groupsForNew.first?.samples.first?.id
-                markManagementPreview()
-                state.viewModel.selectBrowserSample()
-            },
-            onSelectBatch: { group in
-                browserSelectedBatchId = group.batchId
-                browserSelectedSampleId = group.samples.first?.id
-                markManagementPreview()
-                state.viewModel.selectBrowserSample()
-            },
-            onSelectSample: { sample in
-                browserSelectedSampleId = sample.id
-                markManagementPreview()
-                state.viewModel.selectBrowserSample()
-            },
-            onSyncRegistry: {
-                state.viewModel.syncLibraryFromRegistry()
-                appState.pickUpPhoneSamples(manual: true)
-            },
-            onApplyAll: {
-                state.viewModel.applyPreparedLibrarySyncReview()
-            },
-            onApplySelected: {
-                state.viewModel.applySelectedRegistryDiff(batchId: browserSelectedBatchId)
-            },
-            registryIsPrefillOnly: appState.isV2LibraryLayout,
-            onPrefillNewSample: {
-                guard let batchId = browserSelectedBatchId, let prefill = appState.registryPrefill(forBatch: batchId) else { return }
-                registryPrefill = prefill
-                isShowingCreateSampleSheet = true
-            },
-            syncStatusSymbol: { status in
-                syncStatusSymbol(for: status)
-            },
-            syncStatusColor: { status in
-                syncStatusColor(for: status)
-            }
-        )
-    }
-
-    /// An explicit Registry Preview pick in Management turns the right column
-    /// into the read-only sample preview.
-    func markManagementPreview() {
-        if mode == .management {
-            appState.library.isManagementPreviewActive = true
-        }
-    }
-
-    func syncStatusSymbol(for status: LibrarySyncBatchStatus) -> String {
-        switch status {
-        case .added:
-            return "plus.circle.fill"
-        case .changed:
-            return "circle.fill"
-        case .removed:
-            return "minus.circle.fill"
-        case .unchanged:
-            return "circle"
-        }
-    }
-
-    func syncStatusColor(for status: LibrarySyncBatchStatus) -> Color {
-        switch status {
-        case .added:
-            return .green
-        case .changed:
-            return .yellow
-        case .removed:
-            return .red
-        case .unchanged:
-            return .secondary
-        }
-    }
-}
-
-// MARK: - Selection / interaction-state persistence
-
-extension LibraryPrimaryView {
-    var previewPrefixes: [String] {
-        state.previewDerivedData.previewPrefixes
-    }
-
-    var previewGroupsForSelectedPrefix: [LibraryPreviewBatchGroup] {
-        state.previewDerivedData.previewGroupsForSelectedPrefix
-    }
-
-    var selectedBatchSamples: [LibrarySample] {
-        state.selectedBatchSamples(appState)
-    }
 }
 
 // MARK: - File panels
@@ -288,22 +147,6 @@ extension LibraryPrimaryView {
         panel.message = "Select a folder for Library backup sync."
         if panel.runModal() == .OK, let url = panel.url {
             appState.library.updateLibraryBackupPath(to: url)
-        }
-    }
-
-    func presentSampleRegistryPanel() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        if let xlsxType = UTType(filenameExtension: "xlsx") {
-            panel.allowedContentTypes = [xlsxType]
-        }
-        panel.title = "Load Sample Registry"
-        panel.message = "Choose an XLSX registry file."
-
-        if panel.runModal() == .OK, let url = panel.url {
-            state.viewModel.loadSampleRegistry(from: url)
         }
     }
 

@@ -36,8 +36,7 @@ struct PR191SaveAndSwitchOutcomeTests {
     }
 
     /// Real Library (B1: A, C) on disk, editing session opened on A, navigation to C deferred.
-    /// `viaBrowser`: Detail shows the Browser selection when the user asks for C.
-    private func makeDirtyEditOnA(viaBrowser: Bool = false) throws -> Fixture {
+    private func makeDirtyEditOnA() throws -> Fixture {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "pr191-save-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -55,17 +54,12 @@ struct PR191SaveAndSwitchOutcomeTests {
         lib.libraryExistingGroups = ["PN": [LibraryPreviewBatchGroup(batchId: "B1", samples: index.samples.sorted { $0.id < $1.id })]]
         appState.selectedArea = .library
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "B1", sampleId: "A"))
-        lib.libraryActiveSelectionSource = .drawer
         let onDisk = try #require(index.samples.first { $0.id == "A" })
         lib.beginEditingSelectedLibrarySample(selectedSample: onDisk)
         var draft = try #require(lib.librarySampleEditDraft)
         draft.substrateTagsText = "edited-tag"
         lib.librarySampleEditDraft = draft
         #expect(lib.librarySampleEditIsDirty)
-        if viaBrowser {
-            _ = lib.selectBrowserSample()
-            #expect(lib.libraryActiveSelectionSource == .browser)
-        }
         let result = appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "B1", sampleId: "C"))
         #expect(result != .committed, "dirty draft must defer the navigation")
         #expect(lib.hasPendingSelectionChange())
@@ -73,11 +67,13 @@ struct PR191SaveAndSwitchOutcomeTests {
         return Fixture(root: root, appState: appState, sampleAFile: file)
     }
 
-    @Test("Saved with a Registry sync warning: navigation proceeds, warning is kept, success is not claimed for the registry")
-    func savedWithRegistryWarningSwitches() throws {
+    @Test("Saved, but its history could not be written: navigation proceeds and the warning is kept")
+    func savedWithHistoryWarningSwitches() throws {
         let f = try makeDirtyEditOnA()
         defer { try? FileManager.default.removeItem(at: f.root) }
         let lib = f.appState.library
+        let history = lib.libraryStore.sampleChangeLogURL(sampleURL: f.sampleAFile.deletingLastPathComponent())
+        try Data("not json".utf8).write(to: history)
 
         f.appState.saveAndContinuePendingLibrarySelectionChange()
 
@@ -87,31 +83,8 @@ struct PR191SaveAndSwitchOutcomeTests {
         #expect(lib.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "B1"))
         #expect(lib.librarySampleEditDraft == nil)
         #expect(!lib.hasPendingSelectionChange())
-        // The warning is not lost and the registry is not reported as synced.
-        let warning = lib.librarySampleEditError ?? ""
-        #expect(warning.contains("registry source not found"))
-        let message = lib.librarySampleEditMessage ?? ""
-        #expect(message.contains("已保存样品编辑"))
-        #expect(message.contains("同步警告"))
-        #expect(!message.contains("Metadata 写回 XLSX：成功"), "must not claim a successful registry sync")
-    }
-
-    /// The edit session belongs to the Drawer sample that opened it, not to what Detail shows.
-    @Test("Save and Switch from a Browser preview saves the Drawer sample being edited and opens the new one")
-    func saveAndSwitchFromBrowserPreview() throws {
-        let f = try makeDirtyEditOnA(viaBrowser: true)
-        defer { try? FileManager.default.removeItem(at: f.root) }
-        let lib = f.appState.library
-
-        f.appState.saveAndContinuePendingLibrarySelectionChange()
-
-        let saved = lib.libraryStore.snapshotIndexFromFilesystem(rootURL: f.root).samples.first { $0.id == "A" }
-        #expect(saved?.substrateTags == ["edited-tag"])
-        #expect(lib.librarySampleEditDraft == nil, "Save must clear the draft")
-        #expect(lib.librarySelectedPrefix == "PN" && lib.librarySelectedBatchId == "B1")
-        #expect(lib.librarySelectedSampleId == "C")
-        #expect(lib.libraryActiveSelectionSource == .drawer)
-        #expect(!lib.hasPendingSelectionChange())
+        #expect(lib.librarySampleEditError?.contains("could not be added to its history") == true, "the warning is not lost")
+        #expect(lib.librarySampleEditMessage?.contains("已保存样品编辑") == true)
     }
 
     @Test("Real write failure: nothing switches, Draft, selection and pending navigation are kept, no false success")

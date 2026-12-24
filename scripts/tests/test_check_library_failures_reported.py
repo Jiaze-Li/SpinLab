@@ -38,7 +38,6 @@ class ScanTests(unittest.TestCase):
     def test_catch_that_reports_passes(self):
         for body in ("  throw error",
                      '  AppLogger.shared.error("write failed")',
-                     "  LibraryLogger.log(x)",
                      "  return .failure(.corrupted)",
                      '  return .failure(message: "Stopped: \\(error.localizedDescription)")',
                      "  lastError = error",
@@ -176,8 +175,8 @@ class GuardTests(unittest.TestCase):
         self.write(RULES_FILE, wrap('  AppLogger.shared.error("read failed")'))
         self.assertEqual(self.run_guard("--area", "rules")[0], 0)
 
-        # LibraryLogger is not a Rules logger and does not satisfy R1 on its own.
-        self.write(RULES_FILE, wrap("  LibraryLogger.log(x)"))
+        # Another logger does not satisfy R1 on its own.
+        self.write(RULES_FILE, wrap("  OtherLogger.log(x)"))
         self.assertEqual(self.run_guard("--area", "rules")[0], 1)
 
     def test_rules_area_ignores_files_outside_rules(self):

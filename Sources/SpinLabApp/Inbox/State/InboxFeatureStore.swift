@@ -13,7 +13,7 @@ struct ImportProgressState {
 
 @MainActor
 @Observable
-final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
+final class InboxFeatureStore {
     var pendingImports: [SpinLabDomain.PendingImport]
     var selectedPendingImportID: UUID?
     private(set) var routingRuleVersion: Int = 0

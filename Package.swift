@@ -12,9 +12,6 @@ let package = Package(
             targets: ["SpinLabApp"]
         )
     ],
-    dependencies: [
-        .package(url: "https://github.com/CoreOffice/CoreXLSX.git", from: "0.14.0")
-    ],
     targets: [
         .target(
             name: "SpinLabCore",
@@ -31,8 +28,7 @@ let package = Package(
             name: "SpinLabApp",
             dependencies: [
                 "SpinLabCore",
-                "SpinLabDomain",
-                "CoreXLSX"
+                "SpinLabDomain"
             ],
             path: "Sources/SpinLabApp",
             resources: [

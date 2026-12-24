@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum PhoneResultOutcome: Sendable {
     case applied(sample: LibrarySample, appliedAt: Date)

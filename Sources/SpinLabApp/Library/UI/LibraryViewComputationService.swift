@@ -15,11 +15,6 @@ struct LibrarySearchFilters {
 }
 
 struct LibraryViewComputationService {
-    func displayValue(_ value: String?) -> String {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmed?.isEmpty == false) ? trimmed! : "∅"
-    }
-
     func isLongField(_ value: String) -> Bool {
         if value.count > 68 {
             return true
@@ -120,22 +115,6 @@ struct LibraryViewComputationService {
         let base: CGFloat = 12
         let extraHeight = max(height - 720, 0)
         return min(base + extraHeight / 28, 26)
-    }
-
-    func selectedChangeHighlights(
-        for sample: LibrarySample,
-        sampleSyncChangesByID: [String: [LibraryFieldChange]],
-        batchSyncChangesByID: [String: [LibraryFieldChange]]
-    ) -> [ChangeHighlight] {
-        let sampleChanges = sampleSyncChangesByID[sample.id] ?? []
-        let batchChanges = batchSyncChangesByID[sample.batchId] ?? []
-        let sampleHighlights = sampleChanges.map {
-            ChangeHighlight(key: $0.key, description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        let batchHighlights = batchChanges.map {
-            ChangeHighlight(key: "Batch.\($0.key)", description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        return sampleHighlights + batchHighlights
     }
 
     /// The growth filters as Tag conditions (empty when none is set).

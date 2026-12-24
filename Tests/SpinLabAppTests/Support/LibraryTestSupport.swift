@@ -14,10 +14,3 @@ extension LibrarySampleEmptyCheckResult {
         }
     }
 }
-
-extension LibraryRegistryParser {
-    /// Parser over an in-memory rule load result instead of the shared rule provider.
-    convenience init(ruleLoadResult: RuleLoader.LoadResult) {
-        self.init(ruleProvider: InlineRuleProvider(loadResult: ruleLoadResult))
-    }
-}

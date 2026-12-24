@@ -77,7 +77,6 @@ struct SampleEditReadOnlyMetadataTests {
         library.librarySelectedPrefix = "PN"
         library.librarySelectedBatchId = "PN99"
         library.librarySelectedSampleId = Self.sample.id
-        library.libraryActiveSelectionSource = .drawer
         library.currentRoute = .sampleWorkspace(prefix: "PN", batchId: "PN99")
         library.librarySampleEditDraft = draft
 

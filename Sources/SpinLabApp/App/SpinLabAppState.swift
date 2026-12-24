@@ -46,38 +46,12 @@ final class SpinLabAppState {
     var phonePickupInFlight = false
     /// Phone Growth submissions waiting for the user's confirmation or discard (they stay in the cloud queue).
     var heldPhoneSubmissions: [HeldPhoneSubmission] = []
-    let dataActor: any SpinLabDataActing
-    let registryLifecycleService = RegistryLifecycleService()
     @ObservationIgnored
     var contentFingerprintCache: [String: String] = [:]
     @ObservationIgnored
     var isInteractionSnapshotFlushPending = false
     @ObservationIgnored
     var libraryImportedOriginalPathsCache: (rootPath: String, batchesFingerprint: String, paths: Set<String>)?
-    let registryCoordinator = RegistryCoordinator()
-    @ObservationIgnored
-    lazy var registryFacade = RegistryFacade(
-        libraryArchiveScan: libraryArchiveScan,
-        registryLifecycleService: registryLifecycleService,
-        registryCoordinator: registryCoordinator,
-        dataActor: dataActor,
-        appLogger: appLogger,
-        currentLibrarySettings: { [weak self] in
-            self?.libraryFeatureStore.librarySettings ?? .default
-        },
-        resolveRegistrySourceURL: { [weak self] in
-            self?.resolveRegistrySourceURL()
-        },
-        onApplyRegistryContext: { [weak self] context in
-            self?.applyLoadedRegistryContext(context)
-        },
-        onPresentError: { [weak self] error, title in
-            self?.present(error: error, title: title)
-        },
-        onForwardLoad: { [weak self] url in
-            self?.loadSampleRegistry(from: url)
-        }
-    )
     @ObservationIgnored
     lazy var inboxFacade = InboxFacade(
         inboxWorkflowService: inboxWorkflowService,
@@ -198,7 +172,6 @@ final class SpinLabAppState {
         self.publishFeatureStore = PublishFeatureStore(publisher: environment.webLibraryPublisher)
         let interactionMemory = InteractionMemoryStore(persistence: environment.persistence)
         self.interactionSnapshotCoordinator = InteractionSnapshotCoordinator(interactionMemory: interactionMemory)
-        self.dataActor = environment.dataActor
 
         // Idempotent: the production entry point (SpinLabApp.init) already runs this before
         // constructing AppEnvironment.live() so rule-dependent environment objects are never
@@ -220,20 +193,13 @@ final class SpinLabAppState {
         publishFeatureStore.selectedWebRepoPath = { [weak self] in self?.libraryFeatureStore.librarySettings.webLibraryRepoPath }
 
         libraryFeatureStore.configureFacade(
-            mutationService: libraryMutationService,
             saveEditsUseCase: saveLibrarySampleEditsUseCase,
             appLogger: appLogger,
-            resolveRegistrySourceURL: { [weak self] in
-                self?.resolveRegistrySourceURL()
-            },
             applyExistingIndex: { [weak self] index in
                 self?.applyExistingIndex(index)
             },
-            refreshActionablePreviewGroups: { [weak self] diff, baseline in
-                self?.refreshActionablePreviewGroups(precomputedDiff: diff, baselineIndex: baseline)
-            },
-            commitLibraryMutation: { [weak self] rootURL, previewIndex in
-                self?.commitLibraryMutation(rootURL: rootURL, previewIndex: previewIndex)
+            commitLibraryMutation: { [weak self] rootURL in
+                self?.commitLibraryMutation(rootURL: rootURL)
             },
             loadExistingDrawers: { [weak self] in
                 self?.loadExistingDrawers()
@@ -306,6 +272,20 @@ final class SpinLabAppState {
 
     func bumpAppStateRevision() {
         appStateRevision &+= 1
+    }
+
+    func refreshRoutingRuleMetadata(forceReload: Bool) {
+        let metadata = inboxFeatureStore.refreshRoutingRuleMetadata(forceReload: forceReload).metadata
+        appLogger.info(.import, "Routing rule metadata updated", metadata: [
+            "version": "\(metadata.schemaVersion)",
+            "source": metadata.sourceLabel,
+            "sourceFileName": URL(fileURLWithPath: metadata.sourcePath).lastPathComponent,
+            "fingerprint": metadata.fingerprint,
+            "hashPrefix": metadata.contentHashPrefix8
+        ])
+        if hasRestoredInteractionSnapshot {
+            notifyIfRoutingRulesChanged()
+        }
     }
 
     func refreshAfterRulesBookChange() {

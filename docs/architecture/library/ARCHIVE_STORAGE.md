@@ -14,7 +14,7 @@ The user-chosen Library Root is the archive. App Support is not archive authorit
 - `LibraryLayoutRouter` picks the layout from `_spinlab/layout_version.json`. A `records/` folder without the marker, an unknown version, a corrupt marker or a mixed V1/V2 layout refuses the write (fail-closed).
 - `LibraryWriteLease` gives one process the write lock for one Library (`flock` on a lock file outside the Library). Without the lease the Library is read-only. The holder writes whether it is the app or the background phone collector into the lock file; the app waits up to 15 seconds for the collector's short hold instead of opening read-only, and never waits for another app ([phone collection](../../PHONE_WRITEBACK_CONTRACT.md)).
 - Once archived, records must not be silently modified by any automated process.
-- App Support holds `library_settings.json` (`LibrarySettingsStore`), the Rules Book pointer, logs (`library_warnings.log` from `LibraryLogger`, the import audit mirror), the Registry copy and the legacy `measurements/` managed copies (`LibraryArchiveScanService`, cleared at startup).
+- App Support holds `library_settings.json` (`LibrarySettingsStore`), the Rules Book pointer, the import audit mirror and the legacy `measurements/` managed copies (`LibraryArchiveScanService`, cleared at startup).
 
 ## Writers
 
@@ -22,7 +22,6 @@ Inbox owns the apply workflow; Library owns storage. Views never write to disk d
 
 - **Inbox apply, V1:** `LibraryWriteTransaction` writes a measurement file and its sidecar together and rolls both back on failure. It is the only path for that paired write and is used only by V1 Inbox apply. Sequence: [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md).
 - **Inbox apply, V2:** `LibraryAssetService` (see Storage v2 assets).
-- **Registry apply (V1 only):** `LibrarySyncService.applyBatch` / `applyAll` create and update drawers from a reviewed Registry diff; both refuse a V2 Library. What the diff leaves out: [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md#registry). `LibrarySyncService` also scans the filesystem into app state.
 - **Sample edits, drawers, trash:** `LibraryStore` and the services in [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md).
 - **Sidecar overrides and recompute:** see Sidecar (V1).
 - `LibraryDiskCleanupService` removes `_spinlab` artifact folders when measurements are deleted. It must not interfere with active Workbench result writes.
@@ -89,26 +88,23 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Backup.swift` — mirrors a V1 library root into backup storage; a V2 root goes to `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift`
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+RegistryLogs.swift` — proxies registry manual and metadata log persistence
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+SidecarEnumeration.swift` — enumerates sidecar URLs, snapshots, and decodes applied sidecars
 - `Sources/SpinLabApp/Library/Logic/LibraryLayoutRouter.swift` — detects V1/V2 layout from the version marker and refuses mixed or corrupt layouts
 - `Sources/SpinLabCore/LibraryWriteLease.swift` — single-process write lease for the open Library
-- `Sources/SpinLabApp/Library/Logic/LibrarySyncService.swift` — filesystem scan into app state and Registry-diff apply to drawers
 - `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+PreviewSync.swift` — sync review preparation, incremental refresh, drawer mutation commits, and file sync orchestration
-- `Sources/SpinLabApp/Library/Logic/LibraryLogger.swift` — appends Library warnings to `library_warnings.log` in App Support
-- `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, LibraryWarning, change log types)
-- `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreview, LibraryDiff, LibraryRefreshReview, edit drafts, log entry display types)
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, index recovery and sidecar backfill
+- `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, change log types)
+- `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreviewBatchGroup, edit drafts)
 - `Sources/SpinLabApp/Library/Logic/LibrarySort.swift` — natural batch-ID sort
 - `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — paired file + sidecar write with rollback for V1 Inbox apply
 - `Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
 - `Sources/SpinLabApp/Library/Storage/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
 - `Sources/SpinLabApp/Library/Storage/DomainRepositories.swift` — AsyncStream repositories for pending imports and archived records
 - `Sources/SpinLabCore/AtomicFileWriter.swift` — atomic file writes with no partial file on disk, and creating a file only when its name is free (also between processes)
-- `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — registry install, managed `measurements/` directory, and managed-path detection
+- `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — managed `measurements/` directory and managed-path detection
 - `Sources/SpinLabCore/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
 - `Sources/SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` — sidecar schema and Codable contract shared by Inbox, Library, and Workbench <!-- legitimate_cross_cutting -->
 - `Sources/SpinLabApp/Library/Storage/LibrarySidecarReader.swift` — reads and decodes one sidecar from disk

@@ -471,7 +471,7 @@ struct WorkflowGalleryUITests {
         let chosenSample = "PN60|o|STO|111"
 
         // Setup: user already had a sample selected in PN104 with DIRTY unsaved edits
-        _ = appState.library.applySelectionChange(.drawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111"))
+        appState.library.selectDrawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111")
         let draftDate = Date()
         let originalDraft = LibrarySampleEditDraft(
             sampleId: "PN104|o|STO|111",
@@ -1149,5 +1149,4 @@ struct WorkflowGalleryUITests {
         #expect(galleryState.manifest != nil, "Manifest details are still displayed")
         #expect(galleryState.imageLoadingError == nil, "No corrupted image error for missingFile")
     }
-
 }

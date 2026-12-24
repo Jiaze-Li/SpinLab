@@ -151,7 +151,7 @@ struct LibraryResultServiceTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == "{ not json")
     }
 
-    @Test("results survive Registry-style updateSample, Sample edits, old UID-less samples and decode of old sample.json")
+    @Test("results survive a stale updateSample, Sample edits, old UID-less samples and decode of old sample.json")
     func resultsPreserved() throws {
         let root = try makeTemp(); defer { try? FileManager.default.removeItem(at: root) }
         let (store, samples) = try seed(root, uid: false)   // legacy-style Sample without sampleUID
@@ -164,13 +164,13 @@ struct LibraryResultServiceTests {
         stale.metadata = ["Note": "edited"]
         stale.results = [def.definitionID: SampleResultValue(value: 1, updatedAt: Date())]
         try store.updateSample(stale, rootURL: root, changeSource: "manual_edit")
-        var registryLike = samples[0]
-        registryLike.results = nil
-        try store.updateSample(registryLike, rootURL: root, changeSource: "registry_apply")
-        // Re-applying a Registry sample over the drawer is refused and keeps them.
+        var withoutResults = samples[0]
+        withoutResults.results = nil
+        try store.updateSample(withoutResults, rootURL: root, changeSource: "manual_edit")
+        // Creating the same Sample again is refused and keeps them.
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [samples[0].id], updatedAt: Date(), origin: "native")
         var recreated = samples[0]; recreated.origin = nil
-        #expect(throws: LibraryDrawerError.self, "re-creating over a native Sample is refused") {
+        #expect(throws: SampleRecordError.self, "re-creating over a stored Sample is refused") {
             _ = try store.createDrawer(for: recreated, batch: batch, rootURL: root)
         }
 

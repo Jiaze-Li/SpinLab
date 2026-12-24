@@ -140,8 +140,6 @@ final class WorkbenchSecondaryInputSearchRuntime {
                 let settings = librarySettings ?? LibrarySettings(
                     rootPath: rootPath,
                     rootBookmarkData: nil,
-                    registryInternalPath: nil,
-                    registrySourcePath: nil,
                     backupPath: nil,
                     backupLastSyncedAt: nil,
                     allowedBatchPrefixes: [],

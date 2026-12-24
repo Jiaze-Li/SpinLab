@@ -29,8 +29,8 @@ def test_running_a_bundled_script_adds_no_file_next_to_it(tmp_path: Path, name: 
 
 def test_the_app_starts_scripts_only_through_the_place_that_protects_the_bundle() -> None:
     starters = {p.name for p in (SCRIPTS.parent / "Sources").rglob("*.swift") if re.search(r"\bProcess\(\)", p.read_text(encoding="utf-8"))}
-    # The other two start a macOS tool (`security`, `zip`/`unzip`), no script. A script belongs in BundledScript.
-    assert starters == {"BundledScript.swift", "PhoneSamplePickup.swift", "XLSXWorkbookKit.swift"}
+    # The other one starts a macOS tool (`security`), no script. A script belongs in BundledScript.
+    assert starters == {"BundledScript.swift", "PhoneSamplePickup.swift"}
 
 
 def test_every_bundled_script_that_imports_the_package_is_covered() -> None:

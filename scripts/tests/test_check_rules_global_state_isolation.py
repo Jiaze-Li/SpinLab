@@ -113,8 +113,7 @@ class RulesGlobalStateIsolationTests(unittest.TestCase):
     def test_untagged_default_readers_fail(self):
         for body, name in (
             ("_ = NativeSampleCreationService()", "NativeSampleCreationService"),
-            ("_ = LibraryDiffEngine.init( )", "LibraryDiffEngine"),
-            ("_ = RegistrySampleCreator(libraryStore: s, settings: x)", "RegistrySampleCreator"),
+            ("_ = ImportPipeline.init( )", "ImportPipeline"),
             ("_ = NativeSampleSubstrateChoices.current()", "NativeSampleSubstrateChoices.current"),
             ("_ = SpinLabRuleProvider.shared.ruleSet()", "SpinLabRuleProvider.shared"),
             ("_ = RuleLoader.shared.loadCached()", "RuleLoader.shared"),
@@ -126,8 +125,7 @@ class RulesGlobalStateIsolationTests(unittest.TestCase):
     def test_readers_with_fixed_rules_pass(self):
         self.assertEqual(self.scan_body(
             "_ = NativeSampleCreationService(ruleProvider: FixedRules.bundled)\n"
-            "_ = LibraryDiffEngine(\n    ruleProvider: try provider(name: \"o\")\n)\n"
-            "_ = RegistrySampleCreator(libraryStore: s, settings: x, service: service)\n"
+            "_ = ImportPipeline(\n    ruleProvider: try provider(name: \"o\")\n)\n"
             "_ = NativeSampleSubstrateChoices.current(provider: rules)"
         ), [])
 

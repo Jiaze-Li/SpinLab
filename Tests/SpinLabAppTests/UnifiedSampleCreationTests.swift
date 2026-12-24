@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// Creating and syncing samples use fixed rules here, so the rules another suite loads cannot change the result.
+/// Creating samples uses fixed rules here, so the rules another suite loads cannot change the result.
 @Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)")
 struct UnifiedSampleCreationTests {
     // MARK: helpers
@@ -35,22 +35,6 @@ struct UnifiedSampleCreationTests {
         )
     }
 
-    private func registryPreview(samples: [LibrarySample], batchId: String = "B1") -> LibraryPreview {
-        let batch = LibraryBatch(
-            id: batchId, displayName: batchId, sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:],
-            sampleKeys: samples.map(\.id), updatedAt: Date()
-        )
-        let index = LibraryIndex(
-            version: 1, createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil,
-            metadataColumnOrder: [], batches: [batch], samples: samples
-        )
-        return LibraryPreview(index: index, warnings: [])
-    }
-
-    private func syncService(_ store: LibraryStore) -> LibrarySyncService {
-        LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
-    }
-
     private func legacyDrawer(_ store: LibraryStore, root: URL, id: String, batchId: String = "OLD") throws {
         let sample = LibrarySample(
             id: id, displayName: id, batchId: batchId, substrateRaw: "", substrateDisplay: "", substrateTokens: [],
@@ -66,10 +50,10 @@ struct UnifiedSampleCreationTests {
         try store.createDrawer(for: sample, batch: merged, rootURL: root)
     }
 
-    // MARK: AC-1 one rule, one issuer
+    // MARK: AC-1 one rule
 
-    @Test("Identity rule validates, derives phone UIDs deterministically and the issuer reuses valid UIDs")
-    func identityRuleAndIssuer() {
+    @Test("Identity rule validates, derives phone UIDs deterministically")
+    func identityRule() {
         let random = SampleIdentityRule.makeRandomUID()
         #expect(SampleIdentityRule.isValidUID(random))
         #expect(!SampleIdentityRule.isValidUID("smp_"))
@@ -85,13 +69,10 @@ struct UnifiedSampleCreationTests {
         #expect(PhoneSamplePickup.sampleUID(forSubmission: "ABC-123") == "smp_abc-123")
         #expect(NewSampleFields.sampleUID(base: "smp_abc-123", index: 1) == "smp_abc-123-2")
         #expect(NativeSampleCreationService.makeSampleUID().hasPrefix("smp_"))
-        #expect(SampleIDIssuer.issueForNewSample(preferredUID: "smp_abc-1") == "smp_abc-1")
-        #expect(SampleIDIssuer.issueForNewSample(preferredUID: "not-valid") != "not-valid")
-        #expect(SampleIdentityRule.isValidUID(SampleIDIssuer.issueForNewSample()))
     }
 
-    @Test("Hand-made, phone-style and XLSX creation all go through createSample and get a valid smp_ UID")
-    func threePathsOneEntry() throws {
+    @Test("Hand-made and phone-style creation both go through createSample and get a valid smp_ UID")
+    func bothPathsOneEntry() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore(); store.ensureRoot(at: root)
         let settings = LibrarySettings.default
@@ -109,103 +90,14 @@ struct UnifiedSampleCreationTests {
         else { Issue.record("phone"); return }
         #expect(phone.id == phoneAgain.id)
         #expect(again.samples.filter { $0.id == phone.id }.count == 1)
-        // XLSX: another substrate, because a row with the hand-made sample's substrate is that same sample
-        let preview = registryPreview(samples: [registrySample(cue: "B1||STO|110", orientation: "110")])
-        _ = try syncService(store).applyAll(preview: preview, rootURL: root, settings: settings)
         let index = try store.readOnlyCompleteIndex(rootURL: root)
-        let registry = try #require(index.samples.first { $0.origin == "registry" })
 
-        for s in [desktop, phone, registry] {
+        for s in [desktop, phone] {
             #expect(SampleIdentityRule.isValidUID(s.sampleUID ?? ""))
             #expect(s.id == s.sampleUID)
         }
         #expect(desktop.origin == "native" && phone.origin == "native")
-        #expect(registry.legacySampleKey == "B1||STO|110")
-        #expect(registry.sourceSheetName == "Sheet1" && registry.sourceRowNumber == 2)
-        #expect(Set(index.samples.map(\.id)).count == 3)
-    }
-
-    // MARK: AC-2 / AC-3 sync behaviour
-
-    @Test("Syncing the same XLSX twice updates the stored sample and never creates a second one")
-    func repeatedSyncUpdatesInPlace() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
-        let settings = LibrarySettings.default
-        let svc = syncService(store)
-        let cue = "B1||STO|001"
-
-        _ = try svc.applyAll(preview: registryPreview(samples: [registrySample(cue: cue)]), rootURL: root, settings: settings)
-        let first = try #require(try store.readOnlyCompleteIndex(rootURL: root).samples.first)
-
-        let second = registryPreview(samples: [registrySample(cue: cue, note: "edited")])
-        let diff = LibraryDiffEngine(ruleProvider: FixedRules.bundled).diff(current: try store.readOnlyCompleteIndex(rootURL: root), updated: second.index)
-        #expect(diff.newSamples.isEmpty, "the row must be recognised through its legacy key")
-        _ = try svc.applyAll(preview: second, rootURL: root, settings: settings)
-
-        let after = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(after.samples.count == 1)
-        let s = try #require(after.samples.first)
-        #expect(s.id == first.id && s.sampleUID == first.sampleUID && s.legacySampleKey == cue)
-        #expect(s.metadata["Note"] == "edited")
-        #expect(after.batches.first?.sampleKeys == [first.id], "batch lists the issued id, not the old key")
-
-        // applyBatch path
-        let third = registryPreview(samples: [registrySample(cue: cue, note: "again")])
-        _ = try svc.applyBatch(batchId: "B1", preview: third, rootURL: root, settings: settings)
-        let end = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(end.samples.count == 1 && end.samples[0].id == first.id && end.samples[0].metadata["Note"] == "again")
-    }
-
-    @Test("Creating the same Registry row twice from a stale baseline reuses the first sample (no duplicate)")
-    func registryCreatorIsIdempotentOnStaleBaseline() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
-        let creator = RegistrySampleCreator(libraryStore: store, settings: LibrarySettings.default, service: NativeSampleCreationService(ruleProvider: FixedRules.bundled))
-        let sample = registrySample(cue: "B1||STO|001")
-        let preview = registryPreview(samples: [sample])
-        let batch = try #require(preview.index.batches.first)
-
-        guard case let .success(first, _, _) = creator.create(sample, batch: batch, rootURL: root) else { Issue.record("first create must succeed"); return }
-        guard case let .success(second, _, _) = creator.create(sample, batch: batch, rootURL: root) else { Issue.record("repeat create must succeed"); return }
-        #expect(second.id == first.id && second.sampleUID == first.sampleUID)
-        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.count == 1)
-    }
-
-    @Test("A hand-made sample coexists with an XLSX row of another substrate in the same batch and is never touched")
-    func nativeAndRegistryCoexist() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
-        let settings = LibrarySettings.default
-        let cue = "B1||STO|110"
-        guard case let .success(native, _, _) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
-            draft: CreateNativeSampleDraft(batchId: "B1", substrateDescription: "STO(001)"),
-            rootURL: root, libraryStore: store, settings: settings) else { Issue.record("native"); return }
-        let nativeBytes = try Data(contentsOf: store.sampleDirectoryURL(root, batchID: "B1", sampleKey: native.id).appending(path: "sample.json"))
-
-        let svc = syncService(store)
-        for note in ["", "v2"] {
-            _ = try svc.applyAll(preview: registryPreview(samples: [registrySample(cue: cue, orientation: "110", note: note)]), rootURL: root, settings: settings)
-        }
-        let index = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(index.samples.count == 2)
-        #expect(index.samples.filter { $0.origin == "native" }.count == 1)
-        #expect(index.samples.filter { $0.origin == "registry" }.count == 1)
-        #expect(Set(index.samples.compactMap(\.sampleUID)).count == 2)
-        #expect(try Data(contentsOf: store.sampleDirectoryURL(root, batchID: "B1", sampleKey: native.id).appending(path: "sample.json")) == nativeBytes)
-        #expect(Set(try #require(index.batches.first).sampleKeys) == Set(index.samples.map(\.id)))
-    }
-
-    @Test("A legacy sample is matched by its old key, keeps its id and folder, and is updated not duplicated")
-    func legacySampleMatchedByOldKey() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
-        try legacyDrawer(store, root: root, id: "B1||STO|001", batchId: "B1")
-        let preview = registryPreview(samples: [registrySample(cue: "B1||STO|001", note: "n")])
-        _ = try syncService(store).applyAll(preview: preview, rootURL: root, settings: .default)
-        let index = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(index.samples.count == 1 && index.samples[0].id == "B1||STO|001")
-        #expect(index.samples[0].metadata["Note"] == "n")
+        #expect(Set(index.samples.map(\.id)).count == 2)
     }
 
     // MARK: AC-4 / AC-5 backfill

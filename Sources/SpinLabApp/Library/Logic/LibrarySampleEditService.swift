@@ -4,7 +4,7 @@ final class LibrarySampleEditService {
     enum EditError: LocalizedError {
         case missingSample
         case invalidNumericValue(key: String, value: String)
-        case registryFieldsRejected(keys: [String])
+        case fieldsNotSampleOwned(keys: [String])
 
         var errorDescription: String? {
             switch self {
@@ -12,8 +12,8 @@ final class LibrarySampleEditService {
                 return "No sample selected for editing."
             case let .invalidNumericValue(key, value):
                 return "Numeric tag \(key) has invalid value: \(value)."
-            case let .registryFieldsRejected(keys):
-                return "These Registry fields are not confirmed as Sample-owned (they are Batch-owned or not yet classified) and cannot be changed from a Sample edit: \(keys.joined(separator: ", ")). Edit the Batch record (Registry) instead."
+            case let .fieldsNotSampleOwned(keys):
+                return "These fields are not confirmed as Sample-owned (they are Batch-owned or not yet classified) and cannot be changed from a Sample edit: \(keys.joined(separator: ", ")). Edit the Batch instead."
             }
         }
     }
@@ -75,7 +75,7 @@ final class LibrarySampleEditService {
             .filter { base.metadata[$0] != metadata.values[$0] }
         let rejectedKeys = fieldOwnership.nonSampleOwnedKeys(among: changedKeys)
         guard rejectedKeys.isEmpty else {
-            throw EditError.registryFieldsRejected(keys: rejectedKeys)
+            throw EditError.fieldsNotSampleOwned(keys: rejectedKeys)
         }
 
         updated.orderedMetadata = metadata.ordered

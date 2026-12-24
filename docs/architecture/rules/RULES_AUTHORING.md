@@ -1,6 +1,6 @@
 # Rules Book Authoring
 
-The Rules Book is one folder the user chooses; its JSON files are the only source of the rules that read file names, identify samples, define workflows and parse the Registry. The Rules panel edits them. The product rules for the sections are in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Rules Book & Measurement Conditions).
+The Rules Book is one folder the user chooses; its JSON files are the only source of the rules that read file names, identify samples, define workflows and fill the New Sample lists. The Rules panel edits them. The product rules for the sections are in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Rules Book & Measurement Conditions).
 
 ## Files
 
@@ -11,7 +11,7 @@ The Rules Book is one folder the user chooses; its JSON files are the only sourc
 | Sample | `sample_identification.json` | yes |
 | Workflow | `workflow.json` | yes |
 | Units | none: read-only view of the app's `UnitBook` | — |
-| Registry Import | `library_import_rules.json` (also Growth types and material options) | no |
+| New Sample | `library_import_rules.json` (lab options, growth material options and Growth types; any other field of its `registry` section is saved back as it was read) | no |
 | none (not edited in the panel) | `measurement_mappings.json` — the Mapping Book | no |
 
 `RulesConfigPaths` names the files. `RulesPanelSection.allCases` is the canonical order (sidebar and Save All); never iterate a `Set`.
@@ -30,7 +30,7 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 1. `WorkflowRegistryRetirementService.runIfNeeded` — if a legacy `workflow_registry.json` sits one level above the book, merge display names of matching workflow IDs into `workflow.json` (registry-only IDs are skipped), then delete it; an undecodable registry is moved to a backup and `workflow.json` is left unchanged.
 2. `RulesBookSeeding.seedMissingRuleFilesIfNeeded` — copy any missing required file from the bundled template in `Sources/SpinLabApp/config/`; existing files are never overwritten. Bundled templates are never read as runtime rules.
 3. `RulesBootstrapper.migrateRulesBookIfNeeded` — migrate schema versions up to `RulesBookMigrationVersions.targetVersions` (`sample_identification.json` 5, `workflow.json` 4), atomically, with a backup in `<book>/.backup-<timestamp>/`; migration state and failure files live in Application Support (`.migration_state.json`, `.migration_failed.json`).
-4. `RulesBootstrapper.seedLibraryImportRulesIfNeeded` — a missing `library_import_rules.json` is seeded from the bundle; a version-1 file with empty fields is backed up and completed with defaults; a file at the Growth rules version (2 or later) is never touched; a corrupt file is logged and skipped (the panel offers Repair). `LegacyRegistryImportRulesDefaults` is used only here, never for runtime lookup: with no file, Registry alias lookups return nothing.
+4. `RulesBootstrapper.seedLibraryImportRulesIfNeeded` — a missing `library_import_rules.json` is seeded from the bundle; a version-1 file without lab or growth material options is backed up and gets the bundled lists; a file at the Growth rules version (2 or later) is never touched; a corrupt file is logged and skipped (the panel offers Repair).
 5. `RuleLoader.configure` and a cache reload.
 
 ## Saving
@@ -72,8 +72,8 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Rules/UI/Sections/ImportFiltersSection.swift` — Import Filters section
 - `Sources/SpinLabApp/Rules/UI/Sections/FilenameTokenizationSection.swift` — Filename Tokenization section
 - `Sources/SpinLabApp/Rules/UI/Sections/UnitsSection.swift` — read-only Units view
-- `Sources/SpinLabApp/Rules/UI/Sections/LibraryRegistrySection.swift` — Registry Import section: aliases, key maps, Growth material options
-- `Sources/SpinLabApp/Rules/UI/Sections/GrowthTypesEditor.swift` — Growth Type editor inside Registry Import
+- `Sources/SpinLabApp/Rules/UI/Sections/LibraryRegistrySection.swift` — New Sample section: lab options and growth material options
+- `Sources/SpinLabApp/Rules/UI/Sections/GrowthTypesEditor.swift` — Growth Type editor inside the New Sample section
 - `Sources/SpinLabApp/Rules/UI/Components/MatchRulesEditor.swift` — match rule editor
 - `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shared by the sections
 - `Sources/SpinLabApp/Rules/UI/Components/RulesPanelErrorMatching.swift` — maps save errors to rows
@@ -90,7 +90,6 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationHelpers.swift` — shared legacy match-spec expansion
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapperVerificationModels.swift` — post-migration decode check
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+LibraryRegistrySeed.swift` — seeds or completes `library_import_rules.json`
-- `Sources/SpinLabApp/Rules/Logic/LegacyRegistryImportRulesDefaults.swift` — seed/repair helper, never runtime lookup
 - `Sources/SpinLabApp/Rules/Logic/WorkflowRegistryRetirementService.swift` — one-time legacy registry retirement
 - `Sources/SpinLabApp/Rules/Logic/SpinLabRuleProvider.swift` — rule loading abstraction over `RuleLoader`
 - `Sources/SpinLabApp/Rules/Logic/RuleProviding.swift` — capability for cache reload and version bump, used across regions

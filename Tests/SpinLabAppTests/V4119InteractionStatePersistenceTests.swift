@@ -95,5 +95,18 @@ struct V4119InteractionStatePersistenceTests {
         #expect(decoded.expandedSetIDs == Set(["set1"]))
         #expect(decoded.expandedUncategorizedIDs == Set(["unc1"]))
     }
-
+    @Test("An old snapshot with the removed browser selection keeps its Library selection")
+    func oldSnapshotKeepsLibrarySelection() throws {
+        var snapshot = SpinLabInteractionSnapshot()
+        snapshot.librarySelectedPrefix = "PN"
+        snapshot.librarySelectedBatchId = "PN1"
+        snapshot.librarySelectedSampleId = "PN1-a"
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        json["libraryActiveSelectionSource"] = "drawer"
+        json["libraryBrowserSelectedBatchId"] = "PN9"
+        let old = try JSONDecoder().decode(SpinLabInteractionSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.librarySelectedPrefix == "PN")
+        #expect(old.librarySelectedBatchId == "PN1")
+        #expect(old.librarySelectedSampleId == "PN1-a")
+    }
 }

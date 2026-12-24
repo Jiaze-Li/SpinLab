@@ -11,16 +11,8 @@ private func seedRegistryRules(at url: URL) throws {
     {
       "version": 1,
       "registry": {
-        "sampleHeaderAliases": ["sampleid", "sample"],
-        "batchHeaderAliases": ["Batch", "BatchID"],
-        "substrateHeaderAliases": ["substrate"],
-        "excludedSheetNames": ["实验大纲"],
-        "sampleCellSeparators": "/,",
-        "numericKeyAliases": { "厚度": ["thickness"] },
-        "metadataLookupAliases": {
-          "batch": ["Batch", "BatchID"],
-          "sample": ["Sample"]
-        }
+        "labOptions": ["Lab A"],
+        "growthMaterialOptions": ["SRO", "实验材料"]
       }
     }
     """.data(using: .utf8)!.write(to: url)
@@ -56,8 +48,8 @@ struct V541LibraryRegistryFallbackRemovalTests {
             let result = RuleLoader.shared.reloadCached()
             let provider = InlineRuleProvider(loadResult: result)
             let rules = try #require(provider.registryRules())
-            #expect(rules.sampleHeaderAliases.contains("sampleid"))
-            #expect(rules.excludedSheetNames.contains("实验大纲"))
+            #expect(rules.labOptions == ["Lab A"])
+            #expect(rules.growthMaterialOptions == ["SRO", "实验材料"])
         }
     }
 
@@ -73,51 +65,12 @@ struct V541LibraryRegistryFallbackRemovalTests {
         #expect(FilenameRuleSet.fallback().substrateConfig == nil)
     }
 
-    // MARK: - LibraryRegistryParser: empty init when registry absent
-
-    @Test("LibraryRegistryParser initializes with empty aliases when registry is absent")
-    func parserEmptyWhenNoRegistry() throws {
-        let workbookURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("V541-registry-\(UUID().uuidString).xlsx")
-        defer { try? FileManager.default.removeItem(at: workbookURL) }
-        try RegistryGrowthXLSXFixture.build(to: workbookURL)
-        var settings = LibrarySettings.default
-        settings.allowedBatchPrefixes = []
-
-        try withTempRulesBook { _, provider in
-            #expect(provider.registryRules() == nil)
-            let index = try LibraryRegistryParser(ruleProvider: provider)
-                .parse(xlsxURL: workbookURL, settings: settings).index
-            #expect(index.batches.isEmpty, "no batch header alias may be assumed without a registry")
-            #expect(index.samples.isEmpty)
-        }
-        try withBundledRules { provider in
-            let index = try LibraryRegistryParser(ruleProvider: provider)
-                .parse(xlsxURL: workbookURL, settings: settings).index
-            let batch = try #require(index.batches.first { $0.id == "LNO1" })
-            #expect(batch.numericTags["生长温度"] == 650)
-        }
-    }
-
-    @Test("LibraryRegistryParser.normalizeNumericKey uses Optional-safe aliases access")
-    func normalizeNumericKeyHandlesNilRegistry() throws {
-        try withTempRulesBook { paths, _ in
-            #expect(LibraryRegistryParser.normalizeNumericKey("厚度") == nil)
-            #expect(LibraryRegistryParser.normalizeNumericKey("thickness_nm") == nil)
-
-            try seedRegistryRules(at: paths.libraryImportRulesURL)
-            _ = RuleLoader.shared.reloadCached()
-            #expect(LibraryRegistryParser.normalizeNumericKey("thickness_nm") == "厚度")
-            #expect(LibraryRegistryParser.normalizeNumericKey("unknown_key") == nil)
-        }
-    }
-
     // MARK: - Substrate single source: sample_identification.json only
 
     @Test("Bundled sample_identification.json decodes substrate materials")
     func bundledSubstrateIsDecodable() throws {
         withBundledRules { provider in
-            let config = provider.substrateConfig()
+            let config = provider.ruleSet().substrateConfig
             #expect(config != nil, "sample_identification.json must provide substrateConfig")
             if let config {
                 #expect(!config.materials.isEmpty)
@@ -129,38 +82,20 @@ struct V541LibraryRegistryFallbackRemovalTests {
     func substrateConfigNilWhenAbsent() throws {
         try withTempRulesBook { _, provider in
             // The minimal book has no substrate materials; none may appear from a fallback.
-            #expect(provider.substrateConfig()?.materials.isEmpty ?? true)
+            #expect(provider.ruleSet().substrateConfig?.materials.isEmpty ?? true)
         }
     }
 
-    @Test("InlineRuleProvider.substrateConfig() returns nil when ruleSet has no substrateConfig")
-    func inlineProviderSubstrateNilWhenAbsent() throws {
-        let metadata = RuleLoader.RuleMetadata(
-            schemaVersion: 1,
-            sourceLabel: "test",
-            sourcePath: "",
-            contentHash: "test"
-        )
-        let emptyResult = RuleLoader.LoadResult(
-            ruleSet: FilenameRuleSet.fallback(),
-            metadata: metadata
-        )
-        let provider = InlineRuleProvider(loadResult: emptyResult)
-        #expect(provider.substrateConfig() == nil)
-    }
+    // MARK: - The bundled file holds only what New Sample reads
 
-    // MARK: - library_import_rules.json dead fields absent from bundle
-
-    @Test("Bundle library_import_rules.json has no dead substrateMaterialTokens field")
-    func bundleRegistryHasNoDeadFields() throws {
+    @Test("Bundle library_import_rules.json lists only the New Sample options")
+    func bundleRegistryHasOnlyNewSampleLists() throws {
         let data = try withTempRulesDirectory(prefix: "SL-v541-reg") { _, paths in
             seedBundledRulesForTest(at: paths)
             return try Data(contentsOf: paths.libraryImportRulesURL)
         }
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let registry = try #require(json["registry"] as? [String: Any])
-        #expect(!registry.isEmpty)
-        #expect(registry["substrateMaterialTokens"] == nil)
-        #expect(registry["substrateProcessingKeywords"] == nil)
+        #expect(Set(registry.keys) == ["labOptions", "growthMaterialOptions"])
     }
 }

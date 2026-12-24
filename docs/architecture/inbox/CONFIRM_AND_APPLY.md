@@ -88,4 +88,3 @@ Inbox fills the app-wide three-column shell: the queue and the operation panel (
 - `Sources/SpinLabCore/AuditEvent.swift` — one audit event
 - `Sources/SpinLabCore/AuditLogger.swift` — audit log writer with size rotation
 - `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — injectable audit logging capability
-- `Sources/SpinLabCore/ServiceOutcome.swift` — success / skip / failure result type

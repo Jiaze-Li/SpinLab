@@ -141,8 +141,6 @@ final class WorkbenchMainSearchRuntime {
                     settings: librarySettings ?? LibrarySettings(
                         rootPath: libraryRootPath,
                         rootBookmarkData: nil,
-                        registryInternalPath: nil,
-                        registrySourcePath: nil,
                         backupPath: nil,
                         backupLastSyncedAt: nil,
                         allowedBatchPrefixes: [],

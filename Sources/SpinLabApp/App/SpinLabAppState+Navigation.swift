@@ -91,12 +91,7 @@ extension SpinLabAppState {
             guard selectedArea == .library else {
                 return false // entering Library: nothing is being unmounted
             }
-            if routeIsCurrentLibraryRoute(route) {
-                return false
-            }
-            // Registry Browser preview is read-only and keeps the background
-            // Drawer draft alive; only an editing view is being left otherwise.
-            return store.libraryActiveSelectionSource != .browser
+            return !routeIsCurrentLibraryRoute(route)
         case .inbox, .workbench, .workbenchArea, .workbenchArchivedRecord, .workbenchWorkflow, .publish:
             return selectedArea == .library
         }

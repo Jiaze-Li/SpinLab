@@ -1,39 +1,27 @@
 import Foundation
 
-/// Classifies a Registry metadata field as owned by the Batch, owned by the
-/// Sample, or Unknown (no classification evidence yet).
+/// Classifies a Sample metadata field as owned by the Batch, owned by the Sample, or Unknown (no classification
+/// evidence yet).
 ///
-/// Growth-condition fields (e.g. growth temperature, pressure) belong to the
-/// Batch per the historical experiment data contract (docs/HISTORY.md) §3.1. The raw Registry
-/// substrate cell (e.g. `STO(110), STO(111)`) describes the whole Batch's
-/// sample composition and is itself Batch-owned — it is not the same thing
-/// as the *parsed* per-Sample substrate identity (`LibrarySample
-/// .substrateDisplay`/`.substrateTags`/`.substrateTokens`), which is derived
-/// from that cell but lives outside the generic `metadata` dict and is not
-/// written back to the Registry through this path. A field with no
-/// classification evidence must never be silently treated as Sample-owned —
-/// see the Library architecture audit (docs/HISTORY.md) §13.6/F1, and §10 "Needs
-/// Decision" for the fields this deliberately leaves Unknown.
+/// Growth-condition fields (e.g. growth temperature, pressure) belong to the Batch per the historical experiment data
+/// contract (docs/HISTORY.md) §3.1. The raw substrate cell of an old spreadsheet row (e.g. `STO(110), STO(111)`)
+/// describes the whole Batch and is itself Batch-owned; the parsed per-Sample substrate (`LibrarySample
+/// .substrateDisplay`/`.substrateTags`/`.substrateTokens`) lives outside the `metadata` dict. A field with no
+/// evidence must never be silently treated as Sample-owned — see the Library architecture audit (docs/HISTORY.md)
+/// §13.6/F1, and §10 "Needs Decision" for the fields this deliberately leaves Unknown.
 enum LibraryFieldOwnershipScope: Equatable, Sendable {
     case batch
     case sample
     case unknown
 }
 
-/// Single source of truth for Batch-vs-Sample field ownership, shared by the
-/// Sample-edit path (`LibrarySampleEditService`) and the Registry write path
-/// (`LibraryXLSXSyncService`) so both layers classify a field the same way.
-///
-/// Policy for Sample→Registry mutation (enforced by both layers via
-/// `nonSampleOwnedKeys`): only a field confirmed `.sample` may be written
-/// from a Sample edit context. Both `.batch` and `.unknown` are rejected —
-/// an unclassified Registry column is never silently written into the
-/// shared Batch row, warned-and-allowed or otherwise. See
-/// the Library architecture audit (docs/HISTORY.md) §13.6/F1.
+/// Single source of truth for Batch-vs-Sample field ownership, used by the Sample-edit path
+/// (`LibrarySampleEditService`): only a field confirmed `.sample` may be written from a Sample edit.
+/// Both `.batch` and `.unknown` are rejected (`nonSampleOwnedKeys`).
 struct LibraryFieldOwnershipRuleBook: Sendable {
     /// Batch-owned aliases: canonical growth-parameter keys derived from
-    /// `NewSampleFormSchema` plus compatibility mappings for confirmed Registry
-    /// Excel columns (`编号`, `日期`, `生长温度`, `靶机距`, `氧压`, `能量`,
+    /// `NewSampleFormSchema` plus the confirmed columns of
+    /// the old spreadsheet (`编号`, `日期`, `生长温度`, `靶机距`, `氧压`, `能量`,
     /// `预打`, `生长次数`, `靶`, `生长`, and raw `substrate`/`衬底`).
     ///
     /// Bare `"温度"` / `"temperature"` and `"remark"`/`"备注"` have no
@@ -60,13 +48,8 @@ struct LibraryFieldOwnershipRuleBook: Sendable {
         return aliases
     }()
 
-    /// Sample-owned aliases: no Registry metadata column has confirmed
-    /// evidence of being Sample-specific (a single Registry row's substrate
-    /// cell can describe multiple Samples at once — see the type doc
-    /// comment). Left empty rather than guessed; parsed per-Sample identity
-    /// fields (`substrateDisplay`/`substrateTags`/`substrateTokens`) are
-    /// edited outside this metadata-write path entirely and are unaffected
-    /// by this being empty.
+    /// Sample-owned aliases: no metadata column has confirmed evidence of being Sample-specific, so this is left empty
+    /// rather than guessed. The parsed per-Sample substrate fields are edited outside this path.
     static let defaultSampleOwnedAliases: Set<String> = []
 
     /// Default rule book used by production call sites. Tests should inject
@@ -95,11 +78,8 @@ struct LibraryFieldOwnershipRuleBook: Sendable {
         return .unknown
     }
 
-    /// Keys among `changedKeys` that are NOT confirmed Sample-owned — i.e.
-    /// `.batch` or `.unknown`. This is the fail-closed check both
-    /// enforcement layers use for Sample→Registry mutation: only an
-    /// explicitly confirmed Sample-owned field may be written from a Sample
-    /// edit context.
+    /// Keys among `changedKeys` that are NOT confirmed Sample-owned (`.batch` or `.unknown`): a Sample edit may not
+    /// write them.
     func nonSampleOwnedKeys(among changedKeys: some Sequence<String>) -> [String] {
         changedKeys.filter { scope(for: $0) != .sample }.sorted()
     }

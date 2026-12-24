@@ -139,7 +139,7 @@ struct SamplePlotsGallerySheet: View {
                 preselectedItem: galleryState.selectedItem
             )
         }
-        .onChange(of: appState.library.currentSelectionSampleId) { _, newSampleId in
+        .onChange(of: appState.library.librarySelectedSampleId) { _, newSampleId in
             if newSampleId != sampleKey {
                 onDismiss()
             }

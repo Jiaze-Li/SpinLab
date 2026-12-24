@@ -59,10 +59,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(state.selectedArea == .inbox)
     }
 
-    // MARK: - 2. navigate(.workbench) sets selectedArea to workbench
-
-    // MARK: - 3. navigate(.library) sets selectedArea to library
-
     // MARK: - 4. navigate(.workbenchWorkflow) sets selectedArea to workbench
 
     @Test("navigate(.workbenchWorkflow) sets selectedArea to workbench")
@@ -97,8 +93,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(result == true)
         #expect(state.selectedArea == .inbox)
     }
-
-    // MARK: - 7. openDeepLink workbench → true, navigates to workbench
 
     // MARK: - 8. openDeepLink library/P/B001 → true, navigates to library
 
@@ -219,8 +213,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(matchByID.count == 2)
     }
 
-    // MARK: - 15. hasAnyAllGoodPendingImports: false with no pending
-
     // MARK: - 16. pendingTagReadiness: .notLibraryMatched for unrouted pending
 
     @Test("pendingTagReadiness returns .notLibraryMatched for unrouted pending import")
@@ -248,8 +240,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(result == false)
     }
 
-    // MARK: - 18. interactionValue / updateInteractionValue round-trip
-
     // MARK: - 19. init restores selectedArea from saved interaction snapshot
 
     @Test("init restores selectedArea from pre-populated interaction snapshot")
@@ -266,22 +256,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
 // MARK: - Stub data actor
 
 private actor AppStateCharStubActor: SpinLabDataActing {
-    func checkRegistryWorkbook(at xlsxURL: URL) async throws {}
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        LibraryPreviewParseSnapshot(
-            index: LibraryIndex(
-                createdAt: .now,
-                updatedAt: .now,
-                registryInternalPath: registryPath,
-                registrySourcePath: nil,
-                metadataColumnOrder: [],
-                batches: [],
-                samples: []
-            ),
-            warnings: []
-        )
-    }
 
     func searchWorkflowMeasurements(
         settings: LibrarySettings,

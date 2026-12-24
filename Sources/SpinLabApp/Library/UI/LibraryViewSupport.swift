@@ -1,10 +1,5 @@
 import SwiftUI
 
-struct SelectionEntry {
-    let source: LibrarySelectionSource
-    let browserSampleId: String?
-}
-
 struct SearchResultItem: Identifiable, Hashable {
     var id: String { "\(prefix)|\(sample.id)" }
     let prefix: String
@@ -22,12 +17,6 @@ struct SampleDetailSections {
     var allFields: [DetailField] {
         sampleFields + substrateFields + numericFields + metadataFields
     }
-}
-
-struct ChangeHighlight: Identifiable, Hashable {
-    var id: String { "\(key)|\(description)" }
-    let key: String
-    let description: String
 }
 
 struct DetailField: Hashable {

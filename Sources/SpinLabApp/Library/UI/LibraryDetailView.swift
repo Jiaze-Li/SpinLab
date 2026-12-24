@@ -104,13 +104,6 @@ struct LibraryDetailView: View {
                                 sharedFirstColumnWidth: globalFirstColumnWidth
                             )
 
-                            if !selectedChangeHighlights(for: sample).isEmpty {
-                                Divider()
-                                Text("Pending Changes")
-                                    .font(.headline)
-                                pendingChangesSection(for: sample)
-                            }
-
                             if !sections.numericFields.isEmpty {
                                 Divider()
                                 Text("Growth & Numeric Tags")
@@ -254,7 +247,7 @@ struct LibraryDetailView: View {
     }
 
     var selectedSample: LibrarySample? {
-        state.selectedSample(appState)
+        state.selectedExistingSample(appState)
     }
 
     var workflowDisplayNameByID: [String: String] {
@@ -320,14 +313,6 @@ struct LibraryDetailView: View {
             canEditSelectedLibrarySample: lib.canEditSelectedLibrarySample,
             sampleEditError: lib.librarySampleEditError,
             sampleEditMessage: lib.librarySampleEditMessage,
-            onLoadGlobalManualLogs: {
-                appState.library.loadLibraryGlobalManualLogs()
-                state.isShowingGlobalManualLog = true
-            },
-            onLoadMetadataSyncLogs: {
-                appState.library.loadLibraryMetadataSyncLogs()
-                state.isShowingMetadataSyncLog = true
-            },
             onCancelEdit: {
                 appState.library.cancelEditingSelectedLibrarySample()
             },
@@ -354,8 +339,7 @@ struct LibraryDetailView: View {
     }
 
     var isEditingSelectedSample: Bool {
-        guard lib.libraryActiveSelectionSource == .drawer,
-              let sample = selectedSample,
+        guard let sample = selectedSample,
               let draft = lib.librarySampleEditDraft else {
             return false
         }
@@ -448,14 +432,14 @@ struct LibraryDetailView: View {
         }
     }
 
-    /// Says where the values are changed. A V2 Library does not take changes from the Registry.
+    /// Says where the values are changed.
     static func readOnlyMetadataHint(isV2Library: Bool, hasGrowths: Bool) -> String {
         guard !isV2Library || hasGrowths else {
             return "These values are shown as they were first recorded. This Batch has no Growth record, so they cannot be changed here."
         }
         return "These values cannot be changed from a Sample. " + (isV2Library
             ? "Growth values are changed with Growth on the Batch page."
-            : "Growth values are changed with Edit Batch on the Batch page, other values in the Registry.")
+            : "Growth values are changed with Edit Batch on the Batch page.")
     }
 
     @ViewBuilder
@@ -559,45 +543,6 @@ struct LibraryDetailView: View {
 
     var sampleDetailSectionTitleFont: Font {
         AppFontScale.sectionHeader
-    }
-
-    @ViewBuilder
-    func pendingChangesSection(for sample: LibrarySample) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(selectedChangeHighlights(for: sample)) { change in
-                HStack(alignment: .top, spacing: 8) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.yellow.opacity(0.9))
-                        .frame(width: 3)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(change.key)
-                            .font(.caption.weight(.semibold))
-                        Text(change.description)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.yellow.opacity(0.16))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.yellow.opacity(0.45), lineWidth: 0.8)
-                )
-            }
-        }
-    }
-
-    func selectedChangeHighlights(for sample: LibrarySample) -> [ChangeHighlight] {
-        computationService.selectedChangeHighlights(
-            for: sample,
-            sampleSyncChangesByID: lib.librarySampleSyncChangesByID,
-            batchSyncChangesByID: lib.libraryBatchSyncChangesByID
-        )
     }
 
     func makeDetailSections(for sample: LibrarySample) -> SampleDetailSections {

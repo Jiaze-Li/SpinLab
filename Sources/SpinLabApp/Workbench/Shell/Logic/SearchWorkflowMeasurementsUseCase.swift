@@ -32,8 +32,6 @@ struct SearchWorkflowMeasurementsUseCase {
             ? LibrarySettings(
                 rootPath: libraryRootURL.path,
                 rootBookmarkData: nil,
-                registryInternalPath: settings.registryInternalPath,
-                registrySourcePath: settings.registrySourcePath,
                 backupPath: settings.backupPath,
                 backupLastSyncedAt: settings.backupLastSyncedAt,
                 allowedBatchPrefixes: settings.allowedBatchPrefixes,

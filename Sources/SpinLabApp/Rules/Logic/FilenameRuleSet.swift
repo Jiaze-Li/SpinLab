@@ -57,7 +57,7 @@ struct FilenameRuleSet: Decodable {
             }
         }
 
-        /// Compound-segment hit test (e.g. a Registry substrate cell like "HF STO(111)"
+        /// Compound-segment hit test (e.g. a substrate text like "HF STO(111)"
         /// combining treatment + material + orientation in one string): `.equals` rules
         /// require an exact hit among `normalizedSegmentTokens` (the segment's word-split
         /// tokens); `.contains` rules test the whole `segment` text via `contains(_:in:)`.
@@ -194,7 +194,7 @@ struct FilenameRuleSet: Decodable {
 
     /// `SRO001` / `SRO110` names a film on its substrate (STO with that face), never a sample key (#572, #590), even
     /// when a Rules Book lists `SRO` as a batch prefix. Every sample-key reader goes through `sampleIDMatch`, so the
-    /// file parser, the Registry lookup and the fallback `SampleIDParser` all set it aside. A short alias such as
+    /// file parser and the fallback `SampleIDParser` both set it aside. A short alias such as
     /// `SRO1` (one digit) is not a face and stays a sample key.
     static func isSROSubstrateToken(_ token: String) -> Bool {
         token.range(of: #"^SRO\d{3,4}$"#, options: [.regularExpression, .caseInsensitive]) != nil

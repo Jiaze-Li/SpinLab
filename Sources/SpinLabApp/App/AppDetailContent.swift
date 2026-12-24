@@ -31,7 +31,7 @@ struct AppDetailContent: View {
         case .library:
             switch appState.library.currentRoute {
             case .management:
-                LibraryManagementDetailView(state: libraryState)
+                LibraryOverviewView()
                     .safeAreaPadding(.top, 20)
             case .sampleWorkspace:
                 LibraryDetailView(state: libraryState)

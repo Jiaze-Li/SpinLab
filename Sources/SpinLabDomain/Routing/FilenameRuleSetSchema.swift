@@ -119,34 +119,20 @@ package enum FilenameRuleSetSchema {
 
     // MARK: - RegistryRules
 
+    /// The `registry` section of `library_import_rules.json`: what New Sample offers. Its other fields belonged to the
+    /// removed spreadsheet import and are not read.
     package struct RegistryRules: Codable, Hashable, Sendable {
-        package var sampleHeaderAliases: [String]
-        package var excludedSheetNames: [String]
-        package var sampleCellSeparators: String
-        package var batchHeaderAliases: [String]
-        package var substrateHeaderAliases: [String]
-        package var numericKeyAliases: [String: [String]]
-        package var metadataLookupAliases: [String: [String]]
         /// Choices offered for the lab of a new sample (desktop window and phone page).
         package var labOptions: [String]
         /// Choices offered for the growth material of a new sample.
         package var growthMaterialOptions: [String]
 
         private enum CodingKeys: String, CodingKey {
-            case sampleHeaderAliases, excludedSheetNames, sampleCellSeparators, batchHeaderAliases
-            case substrateHeaderAliases, numericKeyAliases, metadataLookupAliases
             case labOptions, growthMaterialOptions
         }
 
         package init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            sampleHeaderAliases = try c.decode([String].self, forKey: .sampleHeaderAliases)
-            excludedSheetNames = try c.decode([String].self, forKey: .excludedSheetNames)
-            sampleCellSeparators = try c.decode(String.self, forKey: .sampleCellSeparators)
-            batchHeaderAliases = try c.decode([String].self, forKey: .batchHeaderAliases)
-            substrateHeaderAliases = try c.decode([String].self, forKey: .substrateHeaderAliases)
-            numericKeyAliases = try c.decode([String: [String]].self, forKey: .numericKeyAliases)
-            metadataLookupAliases = try c.decode([String: [String]].self, forKey: .metadataLookupAliases)
             // Older rules files do not have these two lists; they read as empty and are filled from defaults on seed.
             labOptions = try c.decodeIfPresent([String].self, forKey: .labOptions) ?? []
             growthMaterialOptions = try c.decodeIfPresent([String].self, forKey: .growthMaterialOptions) ?? []

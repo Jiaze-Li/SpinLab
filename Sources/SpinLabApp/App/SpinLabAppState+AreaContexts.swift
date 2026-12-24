@@ -62,10 +62,6 @@ extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppConte
 
     // The Library calls these without the optional parameters (completion, note, test transports).
 
-    func syncLibraryFromRegistry() {
-        syncLibraryFromRegistry(onComplete: nil)
-    }
-
     func exportAuditTrail(to destinationURL: URL) throws -> AppLogger.AuditTrailExportSummary {
         try exportAuditTrail(to: destinationURL, note: nil)
     }

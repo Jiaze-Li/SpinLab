@@ -9,7 +9,6 @@ private struct BundledRuleProvider: SpinLabRuleProviding {
     func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
     func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
     func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? { ruleSet().substrateConfig }
 }
 
 @Suite("V5.1.7 Recompute UI — stale count + diff + override write")

@@ -15,7 +15,6 @@ protocol LibraryAppContext: AnyObject {
     var isV2LibraryLayout: Bool { get }
     var v2LibraryRootURL: URL? { get }
     var heldPhoneSubmissions: [HeldPhoneSubmission] { get }
-    var canReloadSampleRegistry: Bool { get }
     var autoPlotUnavailableReason: String? { get }
     /// The automatic-plot reports of this session, oldest first, and a counter that changes with them.
     var autoPlotReports: [AutoPlotReport] { get }
@@ -33,15 +32,9 @@ protocol LibraryAppContext: AnyObject {
     // Library coordination
     func validateLibraryCacheOnAppear()
     func updateLibraryRoot(to url: URL)
-    func syncLibraryFromRegistry()
     func syncLibraryBackup()
-    func applyPreparedLibrarySyncReview()
-    func applySelectedRegistryDiff(batchId: String?)
-    func selectBrowserSample()
     func saveAndContinuePendingLibrarySelectionChange()
     func discardAndContinuePendingLibrarySelectionChange()
-    func loadSampleRegistry(from url: URL)
-    func reloadSampleRegistry()
     @discardableResult func createNativeSample(draft: CreateNativeSampleDraft) -> CreateNativeSampleOutcome
     @discardableResult func saveSampleNotes(sample: LibrarySample, notes: String) -> Bool
     @discardableResult func saveBatchGrowthEdits(_ updatedBatch: LibraryBatch) -> Bool
@@ -64,7 +57,6 @@ protocol LibraryAppContext: AnyObject {
     ) -> CreateSamplesWithGrowthOutcome
     func appendGrowth(_ submission: GrowthAppendSubmission, rules: GrowthRules) -> Result<GrowthCommitReceipt, GrowthCommitError>
     func editGrowth(_ submission: GrowthEditSubmission, rules: GrowthRules) -> Result<GrowthCommitReceipt, GrowthCommitError>
-    func registryPrefill(forBatch batchID: String) -> RegistryPrefill?
 
     // Results and formal plots
     func libraryResultContext() -> (service: LibraryResultService, rootURL: URL)?

@@ -37,13 +37,6 @@ struct BatchGrowthAuthorityTests {
         #expect(ruleBook.scope(for: "生长脉冲频率") == .batch)
         #expect(ruleBook.scope(for: "温度") == .unknown)
         #expect(ruleBook.scope(for: "temperature") == .unknown)
-
-        let aliases = withBundledRules { $0.registryRules()?.numericKeyAliases ?? [:] }
-        #expect(LibraryRegistryParser.normalizeNumericKey("生长温度", aliases: aliases) == "生长温度")
-        #expect(LibraryRegistryParser.normalizeNumericKey("生长脉冲频率", aliases: aliases) == "生长脉冲频率")
-        #expect(LibraryRegistryParser.normalizeNumericKey("频率", aliases: aliases) == "生长脉冲频率")
-        #expect(LibraryRegistryParser.normalizeNumericKey("厚度", aliases: aliases) == nil)
-        #expect(LibraryRegistryParser.normalizeNumericKey("温度", aliases: aliases) == nil)
         #expect(NumericFieldText.units["厚度"] == nil)
         #expect(NumericFieldText.units["生长温度"] == "°C")
         #expect(NumericFieldText.units["生长脉冲频率"] == "Hz")
@@ -211,110 +204,6 @@ struct BatchGrowthAuthorityTests {
         #expect(conflicts[0].key == "生长温度")
         #expect(conflicts[0].batchValue == 650)
         #expect(conflicts[0].sampleValue == 700)
-    }
-
-    @Test("V2: a Registry row is never registered directly (C15); it can only pre-fill New Sample, and nothing is written")
-    func v2RegistryRowIsNotRegisteredDirectly() throws {
-        let (root, store) = try makeV2Root()
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let xlsxDir = try makeTempRoot()
-        defer { try? FileManager.default.removeItem(at: xlsxDir) }
-        let xlsxURL = xlsxDir.appending(path: "registry.xlsx")
-        try RegistryGrowthXLSXFixture.build(to: xlsxURL)
-
-        let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
-        let parsed = try withBundledRules { provider in
-            try LibraryRegistryParser(ruleProvider: provider).parse(xlsxURL: xlsxURL, settings: settings)
-        }
-        let sample = try #require(parsed.index.samples.first { $0.batchId == "LNO1" })
-        let batch = try #require(parsed.index.batches.first { $0.id == "LNO1" })
-        // The parser still reads the row (it is the pre-fill source) and keeps the growth values off the Sample.
-        #expect(sample.numericTags.isEmpty)
-        #expect(batch.numericTags["生长温度"] == 650)
-
-        let outcome = RegistrySampleCreator(libraryStore: store, settings: settings, service: NativeSampleCreationService(ruleProvider: FixedRules.bundled)).create(sample, batch: batch, rootURL: root)
-        guard case .failure(.invalidInput) = outcome else {
-            Issue.record("A V2 Registry row must be refused as a direct registration, got \(outcome)")
-            return
-        }
-        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "records/batches/LNO1").path))
-    }
-
-    @Test("V2 Registry re-sync via LibrarySyncService / updateSample never re-writes Batch growth parameters onto Sample")
-    func v2RegistryReapplyDoesNotReintroduceGrowthFields() throws {
-        let (root, store) = try makeV2Root()
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let xlsxDir = try makeTempRoot()
-        defer { try? FileManager.default.removeItem(at: xlsxDir) }
-        let xlsxURL = xlsxDir.appending(path: "registry.xlsx")
-        try RegistryGrowthXLSXFixture.build(to: xlsxURL)
-
-        let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
-        let parsed = try withBundledRules { provider in
-            try LibraryRegistryParser(ruleProvider: provider).parse(xlsxURL: xlsxURL, settings: settings)
-        }
-        let sample = try #require(parsed.index.samples.first { $0.batchId == "LNO1" })
-        let batch = try #require(parsed.index.batches.first { $0.id == "LNO1" })
-
-        // 1. The Sample exists natively (a V2 Registry row cannot register it); it answers to the old Registry key.
-        var seed = CreateNativeSampleDraft(batchId: "LNO1", substrateDescription: sample.substrateRaw)
-        seed.legacySampleKey = sample.id
-        guard case let .success(createdSample, _, _) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(draft: seed, rootURL: root, libraryStore: store, settings: settings) else {
-            Issue.record("Expected the native seed Sample to be created")
-            return
-        }
-
-        // 2. Simulate modified Registry re-apply (Batch growth temperature changed 650 -> 725, remark updated)
-        var modifiedBatch = batch
-        modifiedBatch.metadata["生长温度"] = "725"
-        modifiedBatch.numericTags["生长温度"] = 725
-        modifiedBatch.numericDisplay["生长温度"] = "725 °C"
-
-        var modifiedSample = createdSample
-        modifiedSample.metadata["生长温度"] = "725"
-        modifiedSample.metadata["氧压"] = "150"
-        modifiedSample.metadata["靶机距"] = "50"
-        modifiedSample.metadata["remark"] = "re-synced remark"
-        modifiedSample.orderedMetadata = modifiedSample.metadata.sorted(by: { $0.key < $1.key }).map {
-            LibraryMetadataItem(key: $0.key, value: $0.value)
-        }
-        modifiedSample.numericTags = ["生长温度": 725, "氧压": 150, "未知数值": 42]
-        modifiedSample.numericDisplay = ["生长温度": "725 °C", "氧压": "150 mT", "未知数值": "42"]
-
-        let preview = LibraryPreview(
-            index: LibraryIndex(
-                createdAt: Date(),
-                updatedAt: Date(),
-                registryInternalPath: nil,
-                registrySourcePath: nil,
-                metadataColumnOrder: parsed.index.metadataColumnOrder,
-                batches: [modifiedBatch],
-                samples: [modifiedSample]
-            ),
-            warnings: []
-        )
-        let syncService = LibrarySyncService(libraryStore: store, libraryDiffEngine: LibraryDiffEngine(ruleProvider: FixedRules.bundled))
-        // C15: a V2 Registry apply is refused outright; nothing is refreshed from the Registry.
-        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyBatch(batchId: "LNO1", preview: preview, rootURL: root, settings: settings) }
-        #expect(throws: LibrarySyncRefusal.self) { _ = try syncService.applyAll(preview: preview, rootURL: root, settings: settings) }
-
-        // Also test direct updateSample persistence boundary
-        try store.updateSample(modifiedSample, rootURL: root)
-
-        // 3. Reload from disk: Sample must still have ZERO growth fields, while non-growth remark is updated
-        let reloaded = try store.readOnlyCompleteIndex(rootURL: root)
-        let diskSample = try #require(reloaded.samples.first(where: { $0.id == createdSample.id }))
-        let growthColumns = ["日期", "生长温度", "靶机距", "氧压", "能量", "预打/生长次数", "靶", "生长"]
-        for col in growthColumns {
-            #expect(diskSample.metadata[col] == nil, "Re-synced Sample must not contain Batch growth column '\(col)'")
-            #expect(!diskSample.orderedMetadata.contains(where: { $0.key == col }))
-        }
-        #expect(diskSample.numericTags == ["未知数值": 42])
-        #expect(diskSample.numericDisplay == ["未知数值": "42"])
-        #expect(diskSample.metadata["remark"] == "re-synced remark")
     }
 
     @Test("V1 new Batch creation writes growth parameters to Batch as well as Sample")

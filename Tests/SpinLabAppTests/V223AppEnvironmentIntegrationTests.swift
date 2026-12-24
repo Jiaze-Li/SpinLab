@@ -57,38 +57,6 @@ struct V223AppEnvironmentIntegrationTests {
         #expect(appState.selectedPendingImportID == appState.inbox.pendingImports.first?.id)
     }
 
-    @Test("registry load surfaces data actor failure into app alert")
-    func registryLoadFailureSurfacesAlert() async throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("spinlab-env-registry-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let registryURL = root.appendingPathComponent("registry.xlsx")
-        try Data("not-a-real-xlsx".utf8).write(to: registryURL)
-
-        let persistence = LocalPersistenceStub(
-            pendingImports: [],
-            archivedRecords: [],
-            projects: [],
-            interactionSnapshot: SpinLabInteractionSnapshot()
-        )
-        let environment = AppEnvironment(
-            persistence: persistence,
-            inboxImportFilter: InboxImportFilterService(),
-            libraryArchiveScan: LibraryArchiveScanService(rootURL: root.appendingPathComponent("storage", isDirectory: true)),
-            routingCapabilities: .live,
-            ruleRuntime: makeBundleRuleRuntime(),
-            dataActor: MockDataActor(loadError: AppError.io("mock registry parse failure"))
-        )
-        let appState = SpinLabAppState(environment: environment)
-
-        appState.loadSampleRegistry(from: registryURL)
-        await waitUntil { appState.activeAlert != nil }
-
-        #expect(appState.activeAlert?.title == "Registry Load Failed")
-    }
-
     @Test("rule fingerprint change surfaces rebuild reminder on startup")
     func ruleFingerprintChangeSurfacesRebuildReminderOnStartup() async throws {
         let root = FileManager.default.temporaryDirectory
@@ -116,7 +84,7 @@ struct V223AppEnvironmentIntegrationTests {
         let appState = SpinLabAppState(environment: environment)
 
         #expect(appState.activeAlert?.title == "Rules Updated")
-        #expect(appState.activeAlert?.message.contains("Sync Registry") == true)
+        #expect(appState.activeAlert?.message.contains("samples already in the Library stay as they are") == true)
         #expect(appState.interactionValue(\.lastSeenRoutingRuleFingerprint) == appState.inbox.routingRuleFingerprint)
     }
 
@@ -328,30 +296,6 @@ private actor MockDataActor: SpinLabDataActing {
     init(loadError: AppError? = nil, previewError: AppError? = nil) {
         self.loadError = loadError
         self.previewError = previewError
-    }
-
-    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
-        if let loadError {
-            throw loadError
-        }
-    }
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        if let previewError {
-            throw previewError
-        }
-        return LibraryPreviewParseSnapshot(
-            index: LibraryIndex(
-                createdAt: .now,
-                updatedAt: .now,
-                registryInternalPath: registryPath,
-                registrySourcePath: settings.registrySourcePath,
-                metadataColumnOrder: [],
-                batches: [],
-                samples: []
-            ),
-            warnings: []
-        )
     }
 
     func searchWorkflowMeasurements(

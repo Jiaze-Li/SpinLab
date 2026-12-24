@@ -169,7 +169,7 @@ struct V2BackupTests {
         let lib = try S.makeRichLibrary(withPending: false)
         defer { lib.cleanup() }
         let settings = LibrarySettings(
-            rootPath: lib.root.path, rootBookmarkData: nil, registryInternalPath: nil, registrySourcePath: nil,
+            rootPath: lib.root.path, rootBookmarkData: nil,
             backupPath: lib.backupDirectory.path, backupLastSyncedAt: nil, allowedBatchPrefixes: ["PN"], lastRefreshAt: nil
         )
         let other = LibraryWriteLease(lockDirectory: lib.leaseDirectory)

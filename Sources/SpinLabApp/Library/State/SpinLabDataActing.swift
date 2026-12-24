@@ -2,15 +2,7 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
-struct LibraryPreviewParseSnapshot: Sendable {
-    let index: LibraryIndex
-    let warnings: [LibraryWarning]
-}
-
 protocol SpinLabDataActing: Sendable {
-    /// Throws when the file cannot be opened as a workbook.
-    func checkRegistryWorkbook(at xlsxURL: URL) async throws
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot
     func searchWorkflowMeasurements(settings: LibrarySettings, query: WorkflowSearchQuery, workflowDefinitions: [WorkflowDefinition]) async throws -> [WorkflowMeasurementSearchHit]
     func lookupSampleNumericDisplay(libraryRootPath: String, sampleKey: String) async throws -> [String: String]
     /// The numeric display of many Samples from one read of the Library index. A key with no display is absent.

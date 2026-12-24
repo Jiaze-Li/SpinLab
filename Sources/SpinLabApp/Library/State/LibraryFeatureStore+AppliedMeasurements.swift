@@ -18,8 +18,7 @@ import SpinLabDomain
     }
 
     func refreshSelectedDrawerAppliedMeasurementsIfNeeded() {
-        guard libraryActiveSelectionSource == .drawer,
-              let rootPath = librarySettings.rootPath,
+        guard let rootPath = librarySettings.rootPath,
               let prefix = librarySelectedPrefix,
               let batchId = librarySelectedBatchId,
               let sample = selectedExistingDrawerSample() else {

@@ -24,31 +24,28 @@ struct V541LibraryRegistryBootstrapperTests {
         """.data(using: .utf8)!.write(to: url)
     }
 
-    @Test("partial library_import_rules.json fills missing registry fields without replacing user aliases")
-    func partialRegistryFileIsMergedBeforeStrictDecode() throws {
+    @Test("an older library_import_rules.json gets the New Sample lists and keeps its other fields")
+    func olderFileGetsListsAndKeepsOtherFields() throws {
         try withTempRulesBook(prefix: "SL-library-registry-partial") { paths, _ in
             try seedPartialRegistry(at: paths.libraryImportRulesURL)
 
-            let bundleMetadataLookupAliases = try withBundledRules { provider in
-                try #require(provider.registryRules()).metadataLookupAliases
-            }
-
             RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
 
-            let onDisk = try JSONDecoder().decode(
-                LibraryRegistryFileDraft.self,
-                from: Data(contentsOf: paths.libraryImportRulesURL)
-            )
-            #expect(onDisk.registry.sampleHeaderAliases == ["user-sample"])
-            #expect(onDisk.registry.batchHeaderAliases == ["user-batch"])
-            #expect(onDisk.registry.substrateHeaderAliases == ["user-substrate"])
-            #expect(onDisk.registry.excludedSheetNames == ["user-sheet"])
-            #expect(onDisk.registry.sampleCellSeparators == "|")
-            #expect(onDisk.registry.numericKeyAliases["user-key"] == ["custom"])
-            #expect(onDisk.registry.metadataLookupAliases == bundleMetadataLookupAliases)
-            // An older file without the new-sample option lists gets the bundled defaults.
-            #expect(onDisk.registry.labOptions == ["E3-L4", "Tlab"])
-            #expect(onDisk.registry.growthMaterialOptions == ["SRO", "LSMO", "LNO", "NCO", "STO", "NNO"])
+            let data = try Data(contentsOf: paths.libraryImportRulesURL)
+            let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let registry = try #require(json["registry"] as? [String: Any])
+            // The two lists get the bundled defaults; every other field stays exactly as the user's file has it.
+            let expected: [String: Any] = [
+                "sampleHeaderAliases": ["user-sample"],
+                "batchHeaderAliases": ["user-batch"],
+                "substrateHeaderAliases": ["user-substrate"],
+                "excludedSheetNames": ["user-sheet"],
+                "sampleCellSeparators": "|",
+                "numericKeyAliases": ["user-key": ["custom"]],
+                "labOptions": ["E3-L4", "Tlab"],
+                "growthMaterialOptions": ["SRO", "LSMO", "LNO", "NCO", "STO", "NNO"]
+            ]
+            #expect(registry as NSDictionary == expected as NSDictionary)
 
             let backupFiles = try FileManager.default.contentsOfDirectory(
                 atPath: paths.configDirectoryURL.path

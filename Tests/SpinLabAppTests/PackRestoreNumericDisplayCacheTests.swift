@@ -244,14 +244,6 @@ private actor StubNumericDisplayDataActor: SpinLabDataActing {
         self.delayNanoseconds = delayNanoseconds
     }
 
-    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
-        throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 1)
-    }
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 2)
-    }
-
     func searchWorkflowMeasurements(settings: LibrarySettings, query: WorkflowSearchQuery, workflowDefinitions: [WorkflowDefinition]) async throws -> [WorkflowMeasurementSearchHit] {
         []
     }
@@ -271,14 +263,6 @@ private actor StubSearchAndNumericDisplayDataActor: SpinLabDataActing {
     init(searchResults: [WorkflowMeasurementSearchHit], bySampleKey: [String: [String: String]]) {
         self.searchResults = searchResults
         self.bySampleKey = bySampleKey
-    }
-
-    func checkRegistryWorkbook(at xlsxURL: URL) async throws {
-        throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 1)
-    }
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        throw NSError(domain: "PackRestoreNumericDisplayCacheTests", code: 2)
     }
 
     func searchWorkflowMeasurements(settings: LibrarySettings, query: WorkflowSearchQuery, workflowDefinitions: [WorkflowDefinition]) async throws -> [WorkflowMeasurementSearchHit] {
