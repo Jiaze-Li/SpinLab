@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:57:09.886Z",
+  "updatedAt": "2026-12-24T10:53:43.886Z",
   "task": {
     "id": "claude/bundled-script-guard",
     "branch": "claude/bundled-script-guard",
     "title": "claude/bundled-script-guard",
     "task": "Development branch: claude/bundled-script-guard",
     "started": "2026-12-24T09:00:34Z",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Merge remote-tracking branch 'origin/main' into claude/bundled-script-guard",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 869,
-      "state": "open",
+      "state": "closed",
       "title": "Start every bundled script through one place and check the app signature before review",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/869",
-      "merged": false,
-      "updatedAt": "2026-12-24T09:56:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-24T10:53:26Z",
+      "closedAt": "2026-12-24T10:53:26Z",
+      "updatedAt": "2026-12-24T10:53:26Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-24T10:53:26Z",
+    "outcome": "Merged"
   }
 }
