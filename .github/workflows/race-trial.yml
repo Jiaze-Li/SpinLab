@@ -1,0 +1,39 @@
+name: Race trial
+on:
+  push:
+    branches: [cloud-test-github/race-trial]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    concurrency: {group: "race-first-${{ github.run_id }}", cancel-in-progress: true}
+    steps: &s
+      - run: echo working; sleep 40
+  second:
+    runs-on: [self-hosted, no-such-machine]
+    concurrency: {group: "race-second-${{ github.run_id }}", cancel-in-progress: true}
+    steps: *s
+  referee:
+    runs-on: ubuntu-latest
+    outputs: {winner: first}
+    steps:
+      - run: sleep 15
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --jq '.jobs[]|[.name,.status,.runner_id,.labels,(.steps|map([.name,.status]))]'
+  drop-second:
+    needs: referee
+    if: needs.referee.outputs.winner == 'first'
+    runs-on: ubuntu-latest
+    concurrency: {group: "race-second-${{ github.run_id }}", cancel-in-progress: true}
+    steps:
+      - run: echo dropped
+  last:
+    name: Race result
+    needs: [referee, first, second]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$N"; echo; env | grep ^N
+        env: {N: "${{ toJSON(needs) }}"}
