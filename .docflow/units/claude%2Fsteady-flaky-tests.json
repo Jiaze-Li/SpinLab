@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:39:01.220Z",
+  "updatedAt": "2026-12-24T16:59:17.317Z",
   "task": {
     "id": "claude/steady-flaky-tests",
     "branch": "claude/steady-flaky-tests",
@@ -19,7 +19,14 @@
         "message": "Make two tests hold on a busy Mac"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 897,
+      "state": "open",
+      "title": "Make two tests hold on a busy Mac",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/897",
+      "merged": false,
+      "updatedAt": "2026-12-24T16:59:03Z"
+    },
     "completed": null,
     "outcome": null
   }
