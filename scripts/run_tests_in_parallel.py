@@ -71,8 +71,6 @@ GATED_RE = re.compile(
 )
 SWIFT_TESTING_RE = re.compile(r"Test run with (\d+) tests? in \d+ suites? (?:passed|failed)")
 XCTEST_RE = re.compile(r"Executed (\d+) tests?, with \d+ failures?")
-SKIP_RE = re.compile(r'Test (?:"(.+)"|(\w+\(.*?\))) skipped(?:: "(.*)")?')
-WAITING_LINE = "waits for Jack's Mac: "
 FAIL_RE = re.compile(r"✘|error:|' failed \(")
 
 
@@ -122,6 +120,10 @@ def make_chunks(per_type: collections.Counter, count: int) -> list[list[str]]:
         chunks[i].append(t)
         load[i] += per_type[t]
     return [c for c in chunks if c]
+
+
+SKIP_RE = re.compile(r'Test (?:"(.+)"|(\w+\(.*?\))) skipped(?:: "(.*)")?')
+WAITING_LINE = "waits for Jack's Mac: "
 
 
 def skipped_tests(log: str) -> list[list[str]]:
