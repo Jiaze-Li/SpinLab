@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:58:04.760Z",
+  "updatedAt": "2026-12-24T13:59:54.276Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -8,7 +8,7 @@
     "task": "Development branch: claude/dead-code-batch10",
     "started": "2026-12-24T13:47:03Z",
     "status": "In progress",
-    "current": "Check that typing an older correction back stays a later edit",
+    "current": "Merge main into claude/dead-code-batch10",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-24T13:57:46Z",
         "text": "Build test packs through the encoding initialiser"
+      },
+      {
+        "at": "2026-12-24T13:59:14Z",
+        "text": "Check that typing an older correction back stays a later edit"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "claude/dead-code-batch10",
         "timestamp": "2026-12-24T13:57:46Z",
         "message": "Check that typing an older correction back stays a later edit"
+      },
+      {
+        "sha": "73b20a01eda056399aad535f48d314d90cb01e9c",
+        "branch": "claude/dead-code-batch10",
+        "timestamp": "2026-12-24T13:59:14Z",
+        "message": "Merge main into claude/dead-code-batch10"
       }
     ],
     "pr": {
