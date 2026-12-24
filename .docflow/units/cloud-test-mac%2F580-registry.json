@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T16:03:39.770Z",
+  "task": {
+    "id": "cloud-test-mac/580-registry",
+    "branch": "cloud-test-mac/580-registry",
+    "title": "cloud-test-mac/580-registry",
+    "task": "Development branch: cloud-test-mac/580-registry",
+    "started": "2026-12-24T15:42:04Z",
+    "status": "In progress",
+    "current": "cloud build",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T16:03:23Z",
+        "text": "wip ui baseline"
+      },
+      {
+        "at": "2026-12-24T16:03:23Z",
+        "text": "wip t9"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "e92963a854c51299c36c622db20492178bd9a50b",
+        "branch": "cloud-test-mac/580-registry",
+        "timestamp": "2026-12-24T15:42:04Z",
+        "message": "wip ui baseline"
+      },
+      {
+        "sha": "5c394400021fab7faeca00889f468fb070d8cb59",
+        "branch": "cloud-test-mac/580-registry",
+        "timestamp": "2026-12-24T16:03:23Z",
+        "message": "wip t9"
+      },
+      {
+        "sha": "75ebee54871e49f24d4a99ff5455f967730e4726",
+        "branch": "cloud-test-mac/580-registry",
+        "timestamp": "2026-12-24T16:03:23Z",
+        "message": "cloud build"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
