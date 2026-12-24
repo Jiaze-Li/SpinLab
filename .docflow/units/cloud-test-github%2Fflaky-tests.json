@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:56:22.244Z",
+  "updatedAt": "2026-12-24T15:30:12.305Z",
   "task": {
     "id": "cloud-test-github/flaky-tests",
     "branch": "cloud-test-github/flaky-tests",
@@ -8,15 +8,26 @@
     "task": "Development branch: cloud-test-github/flaky-tests",
     "started": "2026-12-24T13:56:07Z",
     "status": "In progress",
-    "current": "Scratch: measure two flaky tests under load (never merge)",
+    "current": "Scratch: look at the controls when the row is too tall (never merge)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-24T15:29:55Z",
+        "text": "Scratch: measure two flaky tests under load (never merge)"
+      }
+    ],
     "commits": [
       {
         "sha": "db81daa7edb8b9a02e7ceaa87c2194893c3ee2e0",
         "branch": "cloud-test-github/flaky-tests",
         "timestamp": "2026-12-24T13:56:07Z",
         "message": "Scratch: measure two flaky tests under load (never merge)"
+      },
+      {
+        "sha": "80c18cdd649089396dd8553c7ad7fccd5311a9f9",
+        "branch": "cloud-test-github/flaky-tests",
+        "timestamp": "2026-12-24T15:29:55Z",
+        "message": "Scratch: look at the controls when the row is too tall (never merge)"
       }
     ],
     "pr": null,
