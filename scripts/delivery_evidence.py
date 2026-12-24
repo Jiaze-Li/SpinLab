@@ -162,7 +162,9 @@ def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
     """GitHub's part of the Python suite passed for ``head`` (.github/workflows/python-suite.yml).
 
     Raises RecordsError with what to do next. A skipped run says that the change did not need the
-    suite, not that it passed, so it never counts.
+    suite, not that it passed, so it never counts. Check runs belong to one commit, which also holds the
+    split and the tests, so a pass cannot come from another version of them. Of several runs of that
+    commit the newest decides, whether it was started by a push, by hand or as a rerun.
     """
     start = "Start it with `gh workflow run python-suite.yml --ref <branch>`"
     try:

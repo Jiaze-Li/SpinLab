@@ -37,6 +37,7 @@ jobs:
           set -euo pipefail
           required=true
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # The checkout is the pull request merged with main, so the diff against main is its own changes.
             python3 scripts/delivery_checks > "$RUNNER_TEMP/checks.json"
             required="$(jq -r '.[] | objects | select(.id == "python-suite") | .required' "$RUNNER_TEMP/checks.json")"
           fi

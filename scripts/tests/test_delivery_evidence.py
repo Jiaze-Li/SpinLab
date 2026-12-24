@@ -69,6 +69,7 @@ class LinuxPython(unittest.TestCase):
         self.assertIn("did not pass", self.result(("success", ours), ("failure", ours)))
         self.assertIn("did not pass", self.result(("cancelled", ours)))
         self.assertIn("not finished", self.result(("success", ours), (None, ours)))
+        self.assertIn("not finished", self.result(("failure", ours), (None, ours)))
         self.assertIn("has not run", self.result(("skipped", ours)))
         self.assertIn("has not run", self.result(("success", "another-app")))
         self.assertIn("has not run", self.result())

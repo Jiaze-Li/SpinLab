@@ -115,11 +115,14 @@ def test_the_two_parts_run_every_test_between_them(run, tmp_path, monkeypatch):
     assert "test_a.py" not in mac and "GitHub part" not in mac
 
 
+RENAMED = "def test_mobile_photo_send_renamed():\n    pass\n"
+
+
 @pytest.mark.parametrize("part,name,source,why", [
+    ("linux", "test_mobile_photo_cloud.py", RENAMED, "MAC_ONLY names 1 of its tests, pytest found 0"),
+    ("mac", "test_mobile_photo_cloud.py", RENAMED, "failed files: test_mobile_photo_cloud.py"),
     ("linux", "test_a.py", SKIPPED, "skipped here"),
     ("mac", "test_test_files.py", SKIPPED, "skipped here"),
-    ("linux", "test_mobile_photo_cloud.py", PASSING, "MAC_ONLY names 1 of its tests, pytest found 0"),
-    ("mac", "test_mobile_photo_cloud.py", PASSING, "failed files: test_mobile_photo_cloud.py"),
 ])
 def test_a_skip_or_an_outdated_name_fails_the_part(run, tmp_path, monkeypatch, part, name, source, why):
     monkeypatch.chdir(tmp_path)

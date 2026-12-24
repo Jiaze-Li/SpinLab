@@ -70,6 +70,7 @@ def pytest_targets(part: str, files: dict[str, Path]) -> dict[str, list[str]]:
 def shortfall(targets: list[str], code: int, counts: dict[str, int]) -> str | None:
     """Why a file did not run every test this place is responsible for, or None."""
     away = sum(t.startswith("--deselect=") for t in targets)
+    # pytest counts the tests it really left out, not the arguments: a renamed test is not among them.
     if counts.get("deselected", 0) != away:
         return f"MAC_ONLY names {away} of its tests, pytest found {counts.get('deselected', 0)}"
     if counts.get("skipped") or counts.get("xfailed") or counts.get("xpassed"):
