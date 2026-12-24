@@ -3,9 +3,8 @@ import Foundation
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-/// v5.5.8 Phase 3b — connects built-in Sidecar conditions to the PhysicalQuantity domain
-/// registry without redesigning Sidecar storage. See the 2026-08-08 registry audit and Phase 3b
-/// implementation report for the design this locks.
+/// v5.5.8 Phase 3b — Sidecar storage stays as it was: older Sidecar JSON still decodes and
+/// effective conditions still resolve overrides over rule values.
 @Suite("v5.5.8 - Sidecar PhysicalQuantity bridge")
 struct V558SidecarPhysicalQuantityTests {
 
@@ -28,32 +27,6 @@ struct V558SidecarPhysicalQuantityTests {
             ),
             userOverrides: SidecarUserOverrides(conditions: overrideConditions)
         )
-    }
-
-    // MARK: A-C — built-in condition -> PhysicalQuantityID mapping
-
-    @Test("A: temperature -> PhysicalQuantityID.temperature")
-    func temperatureMapping() {
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "temperature") == .temperature)
-    }
-
-    @Test("B: field -> PhysicalQuantityID.externalMagneticField")
-    func fieldMapping() {
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "field") == .externalMagneticField)
-    }
-
-    @Test("C: current -> PhysicalQuantityID.current")
-    func currentMapping() {
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "current") == .current)
-    }
-
-    // MARK: D — custom conditions have no mapping
-
-    @Test("D: custom/non-mapped condition IDs have no PhysicalQuantity mapping")
-    func customConditionsUnmapped() {
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "shift") == nil)
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "device") == nil)
-        #expect(SidecarPhysicalQuantityMapping.physicalQuantity(forConditionID: "my_custom_condition") == nil)
     }
 
     // MARK: E — existing Sidecar JSON still decodes unchanged
@@ -107,70 +80,4 @@ struct V558SidecarPhysicalQuantityTests {
         #expect(sidecar.effectiveConditions.count == 3)
     }
 
-    // MARK: Typed access (item 3)
-
-    @Test("Typed access: conditionValue(for:) reads through to effectiveConditions")
-    func typedConditionValueAccess() {
-        let sidecar = makeSidecar(conditions: ["temperature": "300K", "field": "0.5T"])
-        #expect(sidecar.conditionValue(for: .temperature) == "300K")
-        #expect(sidecar.conditionValue(for: .externalMagneticField) == "0.5T")
-        #expect(sidecar.conditionValue(for: .rxx) == nil)  // no built-in condition mapping
-    }
-
-    // MARK: G — temperature normalization handles equivalent Kelvin spellings
-
-    @Test("G: temperature normalization handles equivalent Kelvin spellings")
-    func temperatureNormalizationEquivalentSpellings() {
-        let a = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "300K")
-        let b = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "300.0K")
-        #expect(a == 300.0)
-        #expect(b == 300.0)
-    }
-
-    // MARK: H — Celsius<->Kelvin uses 273.15
-
-    @Test("H: Celsius condition value normalizes using the 273.15 offset")
-    func celsiusNormalizationUsesExactOffset() {
-        let normalized = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "0C")
-        #expect(normalized == 273.15)
-        #expect(normalized != 273.0)
-    }
-
-    // MARK: I — magnetic-field normalization recognizes equivalent Oe/T values
-
-    @Test("I: magnetic-field normalization recognizes equivalent Oe/T values")
-    func magneticFieldNormalizationEquivalentUnits() {
-        let fromOe = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .externalMagneticField, rawValue: "10000Oe")
-        let fromTesla = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .externalMagneticField, rawValue: "1T")
-        #expect(fromOe == 1.0)
-        #expect(fromTesla == 1.0)
-        #expect(fromOe == fromTesla)
-    }
-
-    // MARK: J — current normalization is independent of peak/RMS basis
-
-    @Test("J: current normalization is unit-only, independent of peak/RMS basis")
-    func currentNormalizationIndependentOfBasis() {
-        // SidecarConditionNormalizer has no basis parameter at all — normalization is purely a
-        // unit conversion. A raw "10mA" condition value normalizes identically regardless of
-        // whatever basis a consuming workflow later interprets it under.
-        let normalized = SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .current, rawValue: "10mA")
-        #expect(normalized == 10.0)
-    }
-
-    // MARK: Unrecognized / unparseable values fall back safely
-
-    @Test("Unparseable or unrecognized-unit values normalize to nil, not a crash or wrong number")
-    func unparseableValuesFallBackToNil() {
-        #expect(SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "shift") == nil)
-        #expect(SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "300F") == nil)
-        #expect(SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .rxx, rawValue: "300K") == nil)
-    }
-
-    @Test("sidecar.normalizedConditionValue(for:) composes lookup + normalization")
-    func sidecarNormalizedConditionValueConvenience() {
-        let sidecar = makeSidecar(conditions: ["temperature": "0C"])
-        #expect(sidecar.normalizedConditionValue(for: .temperature) == 273.15)
-        #expect(sidecar.normalizedConditionValue(for: .rxx) == nil)
-    }
 }

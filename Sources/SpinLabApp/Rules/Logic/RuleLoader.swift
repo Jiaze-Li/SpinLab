@@ -5,7 +5,6 @@ import SpinLabDomain
 
 struct RuleLoader {
     static let shared = RuleLoader()
-    static let currentSchemaVersion = 4
     private static var cached: LoadResult?
     private static var configuredBookPaths: RulesConfigPaths?
     private static var configuredInternalPaths: AppInternalPaths = AppInternalPaths()

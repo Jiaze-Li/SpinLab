@@ -11,7 +11,6 @@ struct AppEnvironment {
     var ruleRuntime: any RuleRuntimeCapability
     var dataActor: any SpinLabDataActing
     var workflowDefinitionStore: WorkflowDefinitionStore = WorkflowDefinitionStore()
-    var libraryAccess: any LibraryAccessCapability = LibraryStore()
     var webLibraryPublisher: any WebLibraryPublishingCapability = WebLibraryPublishService()
     var isIsolatedLaunch: @Sendable () -> Bool = { IsolatedLaunch.active != nil }
     var phoneAccessTokenProvider: @Sendable () -> any PhoneAccessTokenProviding = { KeychainPhoneAccessTokenStore() }

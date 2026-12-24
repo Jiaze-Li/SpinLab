@@ -44,35 +44,3 @@ struct SpinLabRuleProvider: SpinLabRuleProviding {
         ruleSet().substrateConfig
     }
 }
-
-struct InlineRuleProvider: SpinLabRuleProviding {
-    let cachedLoadResult: RuleLoader.LoadResult
-
-    init(loadResult: RuleLoader.LoadResult) {
-        cachedLoadResult = loadResult
-    }
-
-    func loadResult() -> RuleLoader.LoadResult {
-        cachedLoadResult
-    }
-
-    func reloadResult() -> RuleLoader.LoadResult {
-        cachedLoadResult
-    }
-
-    func ruleSet() -> FilenameRuleSet {
-        cachedLoadResult.ruleSet
-    }
-
-    func registryRules() -> FilenameRuleSet.RegistryRules? {
-        cachedLoadResult.ruleSet.registry
-    }
-
-    func importRules() -> FilenameRuleSet.ImportRules {
-        cachedLoadResult.ruleSet.importRules ?? FilenameRuleSet.fallback().importRules!
-    }
-
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? {
-        cachedLoadResult.ruleSet.substrateConfig
-    }
-}

@@ -65,12 +65,6 @@ enum AdaptiveSheetLayout {
     static func middleHeight(measured: CGFloat?, cap: CGFloat) -> CGFloat {
         min(measured ?? min(initialMiddleHeight, cap), cap)
     }
-
-    /// True when a sheet with this middle height keeps its bottom edge inside the visible area.
-    static func fitsScreen(area: AdaptiveSheetScreenArea, chromeHeight: CGFloat, middleHeight: CGFloat) -> Bool {
-        let top = min(area.windowTopY, area.visibleMaxY)
-        return top - (chromeHeight + middleHeight) >= area.visibleMinY
-    }
 }
 
 /// Shared layout for sheets and dialogs (specs/04_UI_RULES.md, "Sheets and Dialogs").

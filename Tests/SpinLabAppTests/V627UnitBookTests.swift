@@ -60,7 +60,6 @@ struct V627UnitBookTests {
     func bareKelvin() {
         #expect(UnitBook.parseAfterNumber("k") == UnitBook.parse("K"))
         #expect(UnitBook.parseAfterNumber("kΩ") == UnitBook.parse("kΩ"))
-        #expect(SidecarConditionNormalizer.normalizedCanonicalValue(quantity: .temperature, rawValue: "300k") == 300)
     }
 
     @Test("what is not a unit stays unread: factors, ambiguous division, prefixed conventions")

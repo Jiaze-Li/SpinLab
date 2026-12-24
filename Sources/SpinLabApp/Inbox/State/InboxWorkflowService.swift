@@ -2,7 +2,6 @@ import Foundation
 import SpinLabDomain
 
 struct InboxRecomputeHintsOutcome {
-    var recomputedPendingImports: [SpinLabDomain.PendingImport]
     var workspaceByPendingID: [String: InboxPendingWorkspaceState]
 }
 
@@ -46,7 +45,6 @@ struct InboxWorkflowService {
             )
         }
         return InboxRecomputeHintsOutcome(
-            recomputedPendingImports: recomputedPendingImports,
             workspaceByPendingID: updatedWorkspaceByPendingID
         )
     }

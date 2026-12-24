@@ -11,10 +11,6 @@ enum PostLoadEffect {
 struct StoreContext {
     let dirtyWorkflow: WorkflowFileDraft?
     let loadWorkflowFromDisk: () -> WorkflowFileDraft?
-
-    func resolvedWorkflow() -> WorkflowFileDraft? {
-        dirtyWorkflow ?? loadWorkflowFromDisk()
-    }
 }
 
 // MARK: - Protocol

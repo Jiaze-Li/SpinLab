@@ -627,13 +627,6 @@ extension SpinLabDomain {
         }
     }
 
-    package struct Comparison: Identifiable, Codable, Hashable {
-        package var id: UUID = UUID()
-        package var leftMeasurementID: UUID
-        package var rightMeasurementID: UUID
-        package var notes: String = ""
-    }
-
     package struct PendingImport: Identifiable, Codable, Hashable {
         package var id: UUID = UUID()
         package var workflow: WorkflowKind = .amrPhe

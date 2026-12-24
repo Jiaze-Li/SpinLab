@@ -29,21 +29,13 @@ package enum RuleRef {
         "rule:substrate.treatments#\(index)"
     }
 
-    // MARK: - measurementName / measurementTag namespaces
+    // MARK: - measurementName namespace
 
     package static func measurementNameRule(index: Int) -> String {
         "rule:measurementName.rules#\(index)"
     }
 
-    package static func measurementTagRule(index: Int) -> String {
-        "rule:measurementTag.rules#\(index)"
-    }
-
-    // MARK: - fallback / migration namespaces
-
-    package static func fallback(fieldPath: String) -> String {
-        "rule:fallback.\(fieldPath).default"
-    }
+    // MARK: - migration namespace
 
     package static func migrationV1(fieldPath: String) -> String {
         "rule:migration.v1.\(fieldPath).default"

@@ -256,32 +256,4 @@ struct RootSplitView: View {
             }
         ]
     }
-
-    private func presentAuditTrailExportPanel() {
-        let panel = NSSavePanel()
-        panel.title = "Export Audit Trail"
-        panel.prompt = "Export"
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = "spinlab_audit_trail.json"
-        panel.allowedContentTypes = [.json]
-        if panel.runModal() != .OK {
-            return
-        }
-        guard let destinationURL = panel.url else {
-            return
-        }
-
-        do {
-            let summary = try appState.exportAuditTrail(to: destinationURL)
-            appState.presentAlert(
-                title: "Audit Trail Exported",
-                message: "Saved \(summary.entryCount) log entries to \(destinationURL.path)."
-            )
-        } catch {
-            appState.presentAlert(
-                title: "Export Failed",
-                message: error.localizedDescription
-            )
-        }
-    }
 }
