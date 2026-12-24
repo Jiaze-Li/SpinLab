@@ -1,4 +1,4 @@
-"""scripts/cloud_full_run.py: a full Swift run on a GitHub Mac, Jack's Mac as backup, no test lost."""
+"""scripts/cloud_full_run.py: a full Swift run on a GitHub Mac, alone or as the second queue of a busy Mac."""
 import contextlib
 import datetime
 import io
@@ -28,15 +28,14 @@ def job(status="completed", conclusion="success", runner=7, label="macos-latest"
             "created_at": (NOW - datetime.timedelta(seconds=waited)).isoformat()}
 
 
-class ChooseTests(unittest.TestCase):
-    def test_github_unless_only_jacks_mac_can_test_it(self):
-        self.assertEqual(mod.choose(["Sources/SpinLabApp/Library/Rows.swift", "docs/AFM.md"], 0)[0], "github")
-        for path in ("Sources/SpinLabCore/AFM/IBWReader.swift", "Tests/SpinLabAppTests/Workbench/HeatmapTests.swift"):
-            self.assertEqual(mod.choose([path], 0)[0], "mac")
+class AreaTests(unittest.TestCase):
+    def needs(self, *paths):
+        with mock.patch.object(mod, "git", lambda *args: "\n".join(paths)):
+            return mod.needs_jacks_mac(HEAD)
 
-    def test_waiting_changes_do_not_pile_up(self):
-        self.assertEqual(mod.choose([], mod.MAX_WAITING - 1)[0], "github")
-        self.assertEqual(mod.choose([], mod.MAX_WAITING)[0], "mac")
+    def test_only_afm_code_needs_the_real_files(self):
+        self.assertFalse(self.needs("Sources/SpinLabApp/Library/Rows.swift", "docs/AFM.md", "Tests/SpinLabAppTests/HeatmapTests.swift"))
+        self.assertTrue(self.needs("docs/x.md", "Sources/SpinLabApp/Library/Assets/AFM/IBWReader.swift"))
 
     def test_every_file_with_a_marked_test_goes_to_jacks_mac(self):
         files = subprocess.run(["git", "grep", "-l", r"\.onJacksMac(", "--", "Tests"], cwd=ROOT,
@@ -44,7 +43,7 @@ class ChooseTests(unittest.TestCase):
         self.assertGreater(len(files), 1)
         for path in files:
             if not path.endswith("JacksMacTrait.swift"):
-                self.assertEqual(mod.choose([path], 0)[0], "mac", path)
+                self.assertTrue(self.needs(path), path)
 
 
 class NextStepTests(unittest.TestCase):
@@ -63,97 +62,165 @@ class NextStepTests(unittest.TestCase):
 class FakeGitHub:
     """Answers the API calls; ``jobs`` holds the job of each run in the order the runs start."""
 
-    def __init__(self, jobs, existing=0, labelled=(), pulls=None, compared="diverged"):
-        self.compared = compared
-        self.jobs, self.runs, self.labelled, self.pulls = jobs, existing, list(labelled), pulls or {}
-        self.sent, self.comments = [], []
+    def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False):
+        self.jobs, self.runs, self.sent = jobs, existing, []
+        self.pull = {"state": "open", "head": {"ref": "claude/x", "sha": branch_head,
+                                               "repo": {"full_name": "someone/fork" if fork else ci_mac.REPO}}}
 
     def __call__(self, path, *args):
-        method = args[args.index("-X") + 1] if "-X" in args else "GET"
-        fields = dict(a.split("=", 1) for a in args if "=" in a)
-        if method != "GET":
-            self.sent.append((method, path, fields))
-        if path.endswith("/dispatches"):
-            self.runs += 1
-        elif path.endswith("/comments") and method == "POST":
-            self.comments.append({"body": fields["body"]})
-        elif path.startswith(mod.WORKFLOW):
+        if "-X" in args and args[args.index("-X") + 1] != "GET":
+            self.sent.append((path, dict(a.split("=", 1) for a in args if "=" in a)))
+            self.runs += path.endswith("/dispatches")
+            return None
+        if path.startswith(mod.WORKFLOW):
             assert f"head_sha={HEAD}" in path
-            return {"workflow_runs": [{"id": i, "display_title": title, "html_url": f"run/{i}"}
-                                      for i in range(1, self.runs + 1) for title in (mod.TITLE + " (github)",)]
-                    + [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}]}
-        elif path.endswith("/jobs"):
+            return {"workflow_runs": [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}] + [
+                {"id": i, "display_title": mod.TITLE + " (github)", "html_url": f"run/{i}",
+                 "status": self.jobs[i - 1]["status"], "conclusion": self.jobs[i - 1]["conclusion"]}
+                for i in range(1, self.runs + 1)]}
+        if path.endswith("/jobs"):
             return {"jobs": [self.jobs[int(path.split("/")[2]) - 1]]}
-        elif path.startswith("issues?"):
-            return self.labelled
-        elif path.endswith("/pulls"):
-            return [{"number": 5, "state": "open", "head": {"ref": "claude/x"}}]
-        elif path.startswith("compare/"):
-            assert path.startswith(f"compare/{'d' * 40}...{HEAD}")
-            return {"status": self.compared}
-        elif path.startswith("pulls/"):
-            return self.pulls[int(path.split("/")[1])]
-        elif path.endswith("comments?per_page=100"):
-            return self.comments
-        return None
+        if path.endswith("/pulls"):
+            return [self.pull]
+        assert path.startswith("git/matching-refs/heads/"), path
+        return []
 
-    def did(self, method, end):
-        return [fields for m, path, fields in self.sent if m == method and path.endswith(end)]
+    def did(self, end):
+        return [fields for path, fields in self.sent if path.endswith(end)]
 
 
-class RunTests(unittest.TestCase):
-    def run_it(self, github, log=LOG, paths="Sources/App.swift"):
+class GitHubTestCase(unittest.TestCase):
+    @contextlib.contextmanager
+    def github(self, github, log=LOG, paths="Sources/App.swift"):
         def git(*args):
-            return {"branch": "claude/x", "merge-base": "b" * 40}.get(args[0], paths)
+            return {"branch": "", "merge-base": "b" * 40}.get(args[0], paths)
 
         def run(command, **_):
             return subprocess.CompletedProcess(command, 0, log)
 
-        out = io.StringIO()
+        self.now, self.out = 1000.0, io.StringIO()
+
+        def sleep(seconds):
+            self.now += seconds
+
         with mock.patch.object(ci_mac, "api", github), mock.patch.object(mod, "git", git), \
-             mock.patch.object(mod.time, "sleep"), mock.patch.object(mod.subprocess, "run", run), \
-             contextlib.redirect_stdout(out):
-            status = mod.run(HEAD)
-        return status, out.getvalue()
+             mock.patch.object(mod.time, "sleep", sleep), mock.patch.object(mod.time, "monotonic", lambda: self.now), \
+             mock.patch.object(mod.subprocess, "run", run), contextlib.redirect_stdout(self.out):
+            yield
 
-    def test_pass_on_github_names_the_tests_that_wait(self):
+
+class RunTests(GitHubTestCase):
+    def run_it(self, github, **kwargs):
+        with self.github(github, **kwargs):
+            return mod.run(HEAD)
+
+    def test_pass_on_github_names_the_tests_that_did_not_run(self):
         github = FakeGitHub([job()])
-        status, out = self.run_it(github)
-        self.assertEqual(status, 0)
-        self.assertEqual([f["inputs[runner]"] for f in github.did("POST", "/dispatches")], ["github"])
-        self.assertEqual(github.did("POST", "issues/5/labels"), [{"labels[]": mod.LABEL}])
-        self.assertIn("- real IBW (needs Jack's Mac: his files)", github.comments[0]["body"])
-        self.assertIn("4680 tests ran", out)
+        self.assertEqual(self.run_it(github), 0)
+        self.assertEqual(github.did("/dispatches"), [{"ref": "claude/x", "inputs[filter]": "ALL", "inputs[runner]": "github"}])
+        self.assertIn("did not run: real IBW (needs Jack's Mac: his files)", self.out.getvalue())
+        self.assertIn("4680 tests ran", self.out.getvalue())
 
-    def test_started_again_it_uses_the_same_run_and_comments_once(self):
+    def test_started_again_it_uses_the_same_run(self):
         github = FakeGitHub([job()], existing=1)
-        self.run_it(github)
-        self.assertEqual(self.run_it(github)[0], 0)
-        self.assertEqual((github.did("POST", "/dispatches"), len(github.comments)), ([], 1))
+        self.assertEqual(self.run_it(github), 0)
+        self.assertEqual(github.sent, [])
 
     def test_no_github_mac_moves_to_jacks_mac(self):
         github = FakeGitHub([job("queued", None, 0, waited=ci_mac.WAIT), job(label="spinlab-mac")])
-        self.assertEqual(self.run_it(github, log="")[0], 0)
-        self.assertEqual([f["inputs[runner]"] for f in github.did("POST", "/dispatches")], ["github", "mac"])
-        self.assertEqual(len(github.did("POST", "runs/1/cancel")), 1)
-        self.assertEqual(github.comments, [])
+        self.assertEqual(self.run_it(github, log=""), 0)
+        self.assertEqual([f["inputs[runner]"] for f in github.did("/dispatches")], ["github", "mac"])
+        self.assertEqual(len(github.did("runs/1/cancel")), 1)
+
+    def test_a_change_to_afm_code_goes_to_jacks_mac(self):
+        github = FakeGitHub([job(label="spinlab-mac")])
+        self.assertEqual(self.run_it(github, paths="Sources/AFM/Reader.swift"), 0)
+        self.assertEqual([f["inputs[runner]"] for f in github.did("/dispatches")], ["mac"])
 
     def test_failure_fails_and_does_not_start_another(self):
         github = FakeGitHub([job(conclusion="failure")])
-        self.assertEqual(self.run_it(github)[0], 1)
-        self.assertEqual((len(github.did("POST", "/dispatches")), github.comments), (1, []))
+        self.assertEqual(self.run_it(github), 1)
+        self.assertEqual(len(github.did("/dispatches")), 1)
 
-    def test_run_on_jacks_mac_settles_the_merged_changes_it_contains(self):
-        merged = {"head": {"sha": "c" * 40}, "merged_at": "2026-12-24", "merge_commit_sha": "d" * 40}
-        for log, compared, settled in (("", "ahead", 1), ("", "identical", 1), ("", "diverged", 0), ("", "behind", 0),
-                                       (LOG, "ahead", 1)):
-            github = FakeGitHub([job(label="spinlab-mac")], labelled=[{"number": 3}], pulls={3: merged}, compared=compared)
-            self.run_it(github, log, paths="Sources/AFM.swift")
-            self.assertEqual(len(github.did("DELETE", f"issues/3/labels/{mod.LABEL}")), settled, (log, compared))
-            self.assertEqual(len(github.comments), settled)
-        # A test that his Mac skipped too does not keep the label for good, but it is named.
-        self.assertIn("did not run on his Mac either", github.comments[0]["body"])
-        self.assertIn("- real IBW (", github.comments[0]["body"])
+    def test_a_commit_that_no_branch_ends_at_is_refused(self):
+        for github in (FakeGitHub([], branch_head="c" * 40), FakeGitHub([], fork=True)):
+            with self.assertRaisesRegex(ValueError, "Push aaaaaaaa"):
+                self.run_it(github)
+            self.assertEqual(github.sent, [])
+
+
+class SecondQueueTests(GitHubTestCase):
+    def polls(self, queue, minutes):
+        """What the machine guard does while the Mac is busy."""
+        end = self.now + 60 * minutes
+        while self.now < end:
+            if queue.poll():
+                return True
+            self.now += 5
+        return False
+
+    def test_a_github_mac_that_comes_first_does_the_run(self):
+        waiting = job("queued", None, 0)
+        github = FakeGitHub([waiting])
+        with self.github(github):
+            queue = mod.SecondQueue(HEAD)
+            self.assertFalse(self.polls(queue, 5))
+            waiting.update(job("in_progress", None))
+            self.assertTrue(self.polls(queue, 1))
+            waiting.update(job())
+            self.assertEqual(queue.result(), 0)
+        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/cancel")], [1, 0])
+
+    def test_this_mac_first_cancels_the_run_at_github(self):
+        github = FakeGitHub([job("queued", None, 0)])
+        with self.github(github):
+            queue = mod.SecondQueue(HEAD)
+            self.assertFalse(self.polls(queue, 2))
+            queue.give_up()
+            queue.give_up()
+        self.assertEqual([len(github.did(e)) for e in ("/dispatches", "/cancel")], [1, 1])
+
+    def test_a_mac_that_is_free_at_once_never_asks_for_another(self):
+        github = FakeGitHub([])
+        with self.github(github):
+            queue = mod.SecondQueue(HEAD)
+            self.assertFalse(queue.look(start=False))
+            queue.give_up()
+        self.assertEqual(github.sent, [])
+
+    def test_a_run_that_an_earlier_command_started_is_taken_over(self):
+        for earlier in (job("in_progress", None), job()):
+            github = FakeGitHub([earlier], existing=1)
+            with self.github(github):
+                self.assertTrue(mod.SecondQueue(HEAD).look(start=False))
+            self.assertEqual(github.sent, [])
+
+    def test_a_failed_run_or_one_on_jacks_mac_is_not_taken_over(self):
+        for earlier in (job(conclusion="failure"), job("in_progress", None, label="spinlab-mac")):
+            with self.github(FakeGitHub([earlier], existing=1)):
+                self.assertFalse(mod.SecondQueue(HEAD).look(start=False))
+
+    def test_a_run_that_github_gave_up_is_started_again_a_few_times(self):
+        github = FakeGitHub([job("completed", "cancelled", 0)] * 9)
+        with self.github(github):
+            self.assertFalse(self.polls(mod.SecondQueue(HEAD), 90))
+        self.assertEqual(len(github.did("/dispatches")), mod.SecondQueue.MAX_STARTS)
+
+    def test_afm_code_and_unpushed_commits_wait_for_this_mac_only(self):
+        for github, paths in ((FakeGitHub([]), "Sources/AFM/Reader.swift"), (FakeGitHub([], branch_head="c" * 40), "a.swift")):
+            with self.github(github, paths=paths):
+                self.assertFalse(self.polls(mod.SecondQueue(HEAD), 10))
+            self.assertEqual(github.sent, [])
+
+    def test_a_github_problem_never_ends_the_wait(self):
+        def broken(*_):
+            raise subprocess.CalledProcessError(1, "gh")
+
+        with self.github(broken):
+            queue = mod.SecondQueue(HEAD)
+            self.assertFalse(self.polls(queue, 10))
+            queue.give_up()
+        self.assertEqual(self.out.getvalue().count("no second queue"), 1)
 
 
 class WorkflowTests(unittest.TestCase):

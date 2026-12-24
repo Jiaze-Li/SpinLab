@@ -3,6 +3,7 @@ run that executes fewer tests than `swift test list` lists counts as failed. Aft
 unchanged code reruns only what has not passed, and changed code runs what failed first."""
 import collections
 import contextlib
+import fcntl
 import importlib.util
 import io
 import os
@@ -86,7 +87,6 @@ class CountCheckTests(unittest.TestCase):
              mock.patch.object(mod, "LOG_DIR", Path(self.dir) / "logs"), \
              mock.patch.object(mod, "STATE_FILE", Path(self.dir) / "state.json"), \
              mock.patch.object(mod, "TIMES_FILE", Path(self.dir) / "times.json"), \
-             mock.patch.object(mod, "SKIPPED_FILE", Path(self.dir) / "waiting.json"), \
              mock.patch.object(sys, "argv", ["x", "--workers", "1"]), \
              mock.patch("builtins.print"):
             return mod.main()
@@ -109,23 +109,23 @@ class SkippedTests(unittest.TestCase):
 
     def report(self, skipped, on_github):
         out = io.StringIO()
-        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(out), \
-             mock.patch.object(mod, "SKIPPED_FILE", Path(folder) / "waiting.json"):
-            return mod.report_skipped(skipped, on_github), mod.load_json(mod.SKIPPED_FILE), out.getvalue()
+        with contextlib.redirect_stdout(out):
+            return mod.report_skipped(skipped, on_github), out.getvalue()
 
     def test_named_with_their_reason(self):
         skipped = mod.skipped_tests(self.LOG)
         self.assertEqual(skipped, [["real IBW", "needs Jack's Mac: his files"], ["noFixture()", "no reason given"],
                                    ["optIn(value:)", "SPINLAB_REAL_VAULT not set"]])
-        status, saved, out = self.report(skipped, on_github=False)
-        self.assertEqual((status, saved), (0, {"skipped": ["real IBW (needs Jack's Mac: his files)", "noFixture() (no reason given)"]}))
+        status, out = self.report(skipped, on_github=False)
+        self.assertEqual(status, 0)
+        self.assertIn(f"[tests] {mod.NOT_RUN}noFixture() (no reason given)\n", out)
         self.assertIn(f"[tests] {mod.NOT_RUN}real IBW (needs Jack's Mac: his files)\n", out)
         self.assertIn("1 opt-in tests skipped", out)
 
     def test_only_marked_tests_may_wait_on_github(self):
         marked, unmarked, opt_in = mod.skipped_tests(self.LOG)
         self.assertEqual(self.report([marked, opt_in], on_github=True)[0], 0)
-        status, _, out = self.report([marked, unmarked], on_github=True)
+        status, out = self.report([marked, unmarked], on_github=True)
         self.assertEqual(status, 1)
         self.assertIn("without `.onJacksMac`: noFixture()", out)
 
@@ -399,6 +399,34 @@ esac
         passed = self.launch("--final")
         self.assertEqual(passed.returncode, 0, passed)
         self.assertIn("review of #7 is READY", passed.stdout)
+
+    def test_a_busy_mac_also_waits_at_github_and_the_first_free_mac_does_the_run(self):
+        home = Path(self.env["HOME"])
+        self.env["SPINLAB_LOCK_POLL_SEC"] = "0.1"
+        for github_first in (True, False):
+            with self.subTest(github_first=github_first), open(self.env["SPINLAB_TEST_LOCK_FILE"], "w") as busy:
+                (home / "github-writes").unlink(missing_ok=True)
+                fcntl.flock(busy, fcntl.LOCK_EX)
+                final = subprocess.Popen(["./scripts/run_full_tests.sh", "--final"], cwd=self.repo, env=self.env,
+                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                deadline = time.monotonic() + 30
+                while not (home / "github-writes").exists() and time.monotonic() < deadline:
+                    time.sleep(0.1)
+                if github_first:
+                    (home / "github-mac").touch()
+                    final.kill()  # a cut-off command, started again, finds its run at GitHub
+                    final.communicate()
+                    result = self.launch("--final")
+                    out, status = result.stdout, result.returncode
+                    (home / "github-mac").unlink()
+                else:
+                    fcntl.flock(busy, fcntl.LOCK_UN)
+                    out, status = final.communicate(timeout=60)[0], final.returncode
+                self.assertEqual(status, 0, out)
+                self.assertIn("12 of 12 tests ran, passed", out)
+                self.assertEqual("build in" in out, not github_first, out)
+                self.assertEqual((home / "github-writes").read_text().split(),
+                                 ["dispatches"] if github_first else ["dispatches", "cancel"])
 
     def test_groups_run_without_swiftpm_and_one_by_one_when_that_is_impossible(self):
         # `swift test` keeps SwiftPM's lock until its tests end, so groups that use it cannot run side by side.

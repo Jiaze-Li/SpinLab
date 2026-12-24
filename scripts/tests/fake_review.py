@@ -2,6 +2,8 @@
 
 ``$HOME/review`` may hold the state of that PR: ``READY`` (also when the file is missing), any other
 review status, ``draft``, ``old`` (reviewed at an earlier commit), ``none`` (no PR) or ``offline``.
+A full run dispatched to GitHub waits for a machine, or passes at once when ``$HOME/github-mac`` exists.
+The writes it got are listed in ``$HOME/github-writes``.
 """
 import sys
 from pathlib import Path
@@ -11,13 +13,32 @@ import json, os, pathlib, subprocess, sys
 note = pathlib.Path(os.environ["HOME"], "review")
 state = note.read_text().strip() if note.exists() else "READY"
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-if "issues?labels=" in sys.argv[-1]:  # merged pull requests that wait for Jack's Mac
-    print("[]")
-    sys.exit()
+home = pathlib.Path(os.environ["HOME"])
 if state == "offline":
     sys.exit("error connecting to api.github.com")
+if "-X" in sys.argv:
+    with open(home / "github-writes", "a") as writes:
+        writes.write(sys.argv[2].split("/")[-1] + "\\n")
+    sys.exit()
+free = (home / "github-mac").exists()
+if "/cloud-test.yml/runs" in sys.argv[2]:
+    started = (home / "github-writes").exists()
+    print(json.dumps({{"workflow_runs": started * [{{
+        "id": 1, "display_title": "Full Swift run (github)", "html_url": "run/1",
+        "status": "completed" if free else "queued", "conclusion": "success" if free else None}}]}}))
+    sys.exit()
+if sys.argv[2].endswith("/runs/1/jobs"):
+    print(json.dumps({{"jobs": [{{"id": 1, "labels": ["macos-latest"], "runner_id": 5 if free else 0,
+                                 "status": "completed" if free else "queued",
+                                 "conclusion": "success" if free else None,
+                                 "created_at": "2099-01-01T00:00:00+00:00"}}]}}))
+    sys.exit()
+if sys.argv[2].endswith("/logs"):
+    print("2026-12-24T01:00:00.0Z [tests] 12 of 12 tests ran, passed")
+    sys.exit()
 if sys.argv[-1].endswith("/pulls"):
-    pull = {{"number": 7, "state": "open", "draft": state == "draft", "head": {{"sha": head}}}}
+    pull = {{"number": 7, "state": "open", "draft": state == "draft", 
+            "head": {{"sha": head, "ref": "claude/x", "repo": {{"full_name": "Jiaze-Li/SpinLab"}}}}}}
     print(json.dumps([] if state == "none" else [pull]))
 else:
     result = {{"head_sha": "0" * 40 if state == "old" else head, "status": "READY" if state == "old" else state}}

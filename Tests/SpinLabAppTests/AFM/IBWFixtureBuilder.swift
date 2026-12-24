@@ -110,6 +110,28 @@ enum IBWFixtureBuilder {
         return Data(result)
     }
 
+    /// A scan laid out like the lab's Asylum files: three retrace channels, meters, 20 µm × 20 µm, with
+    /// tilted, uneven heights between `low` and `high` nm in the first (Height) channel.
+    static func asylumScan(pixels n: Int = 64, low: Double, high: Double) -> Data {
+        func plane(_ low: Double, _ high: Double) -> [[Float]] {
+            let raw = (0..<n).map { y in (0..<n).map { x in
+                Double(x + y) / Double(n) + 0.4 * sin(Double(x) * 0.9) * cos(Double(y) * 0.7) + 0.05 * Double((x * 7 + y * 13) % 11)
+            } }
+            let all = raw.joined()
+            let (least, span) = (all.min()!, all.max()! - all.min()!)
+            return raw.map { $0.map { Float((low + ($0 - least) / span * (high - low)) * 1e-9) } }
+        }
+        return build(
+            waveName: "Scan", nX: n, nY: n,
+            channels: [
+                Channel(label: "HeightRetrace", semanticType: "Height", values: plane(low, high), planefit: "Flatten 1", planefitOrder: -1, flattenOrder: 1),
+                Channel(label: "DeflectionRetrace", semanticType: "Deflection", values: plane(-1, 1)),
+                Channel(label: "ZSensorRetrace", semanticType: "ZSensor", values: plane(low - 5, high + 5)),
+            ],
+            xScale: 20e-6 / Double(n - 1), yScale: 20e-6 / Double(n - 1)
+        )
+    }
+
     // MARK: - Byte helpers
 
     private static func appendFixed32Label(_ s: String, to blob: inout [UInt8]) {
