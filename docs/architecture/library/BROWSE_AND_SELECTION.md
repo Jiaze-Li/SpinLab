@@ -27,6 +27,8 @@ Search UI is `LibrarySearchViews.swift` and `SearchWorkspaceSectionView`. Filter
 
 `LibraryDetailView` renders the sample detail sections in one fixed order (header, growth, notes, attachments, results, device geometry, V2 assets, measurement data, measurements done, metadata). Section order must not vary by selection state or be driven by individual view logic. `LibraryWorkspaceSections.swift` holds the Settings and Search section views.
 
+The Library page and the Trash page show what the last Library action reported (`LibraryActionMessage`): its error, otherwise its message.
+
 Visual rules (spacing, fonts): `specs/04_UI_RULES.md`.
 
 ## Invariants

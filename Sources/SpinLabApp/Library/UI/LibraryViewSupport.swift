@@ -25,3 +25,19 @@ struct DetailField: Hashable {
     var monospaced: Bool = false
     var fullWidth: Bool = false
 }
+
+/// What the last Library action reported: its error, otherwise its message.
+struct LibraryActionMessage: View {
+    @AppContext private var appState: any LibraryAppContext
+
+    var body: some View {
+        if let error = appState.library.libraryDrawerError {
+            Text(error)
+                .font(.callout)
+                .foregroundStyle(.red)
+        } else if let message = appState.library.libraryDrawerMessage {
+            Text(message)
+                .font(.callout)
+        }
+    }
+}
