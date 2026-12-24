@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:52:45.181Z",
+  "updatedAt": "2026-12-24T13:53:27.121Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/dead-code-batch10",
     "started": "2026-12-24T13:47:03Z",
     "status": "In progress",
-    "current": "Say where the Save and Switch tests are now",
+    "current": "Check the duplicate guard outside the macro",
     "next": "",
     "history": [
       {
         "at": "2026-12-24T13:51:28Z",
         "text": "Remove 25 unused declarations and move their tests to the real entry points"
+      },
+      {
+        "at": "2026-12-24T13:53:12Z",
+        "text": "Say where the Save and Switch tests are now"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/dead-code-batch10",
         "timestamp": "2026-12-24T13:51:28Z",
         "message": "Say where the Save and Switch tests are now"
+      },
+      {
+        "sha": "30e4ceb4f293929230f5f7b8fae57a64892c9165",
+        "branch": "claude/dead-code-batch10",
+        "timestamp": "2026-12-24T13:53:12Z",
+        "message": "Check the duplicate guard outside the macro"
       }
     ],
     "pr": {
