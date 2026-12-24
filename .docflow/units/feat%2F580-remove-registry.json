@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T16:54:37.842Z",
+  "updatedAt": "2026-12-24T16:57:07.316Z",
   "task": {
     "id": "feat/580-remove-registry",
     "branch": "feat/580-remove-registry",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/580-remove-registry",
     "started": "2026-12-24T16:42:46Z",
     "status": "In progress",
-    "current": "Delete the code that lost its last caller",
+    "current": "Test that the launch step keeps the rules file's registry section whole",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-24T16:54:22Z",
         "text": "Say where the rules file's other registry fields are kept"
+      },
+      {
+        "at": "2026-12-24T16:56:39Z",
+        "text": "Delete the code that lost its last caller"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "feat/580-remove-registry",
         "timestamp": "2026-12-24T16:54:22Z",
         "message": "Delete the code that lost its last caller"
+      },
+      {
+        "sha": "08b24f63adac0e82fea7f1c26e0b302e3fa37d19",
+        "branch": "feat/580-remove-registry",
+        "timestamp": "2026-12-24T16:56:39Z",
+        "message": "Test that the launch step keeps the rules file's registry section whole"
       }
     ],
     "pr": {
