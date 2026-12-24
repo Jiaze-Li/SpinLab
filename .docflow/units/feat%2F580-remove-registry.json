@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T16:43:14.901Z",
+  "task": {
+    "id": "feat/580-remove-registry",
+    "branch": "feat/580-remove-registry",
+    "title": "feat/580-remove-registry",
+    "task": "Development branch: feat/580-remove-registry",
+    "started": "2026-12-24T16:42:46Z",
+    "status": "In progress",
+    "current": "Remove the Registry Excel features and code",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f10139a640192e3e4c1f70f11a12b1b3840a81a6",
+        "branch": "feat/580-remove-registry",
+        "timestamp": "2026-12-24T16:42:46Z",
+        "message": "Remove the Registry Excel features and code"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
