@@ -363,7 +363,7 @@ struct ResearchEvidenceFillingTests {
         #expect(try w.save(draft, filling: older).updateID == first.updateID, "the same code again: the same update")
         let before = try T().snapshot(w.e.root)
         let now = try w.save(draft)
-        #expect(now.state == "refused" && now.problems.joined().contains("0.0025") && now.problems.joined().contains("0.002 "), "\(now)")
+        #expect(now.state == "refused" && now.problems.joined().contains("0.0025") && now.problems.joined().contains("and 0.002"), "\(now)")
         // With the numbers left out as well, whether or not the stored update is the latest one.
         #expect(try w.save(w.draft([w.pick(dataset)], topic: first.topicID)).state == "refused")
         #expect(try T().snapshot(w.e.root) == before)
