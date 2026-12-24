@@ -100,7 +100,8 @@ struct SubstrateMatchRuleBook {
         return false
     }
 
-    /// Nil when exactly one Library substrate fits, or when the file name carries no substrate words at all.
+    /// Nil when exactly one Library substrate fits, or when there is nothing to compare: the file name carries
+    /// no substrate words, or no Library sample states a substrate. A sample without one is left out.
     func warning(
         batchName: String,
         librarySubstrates: [String],
@@ -109,10 +110,11 @@ struct SubstrateMatchRuleBook {
     ) -> String? {
         let compiled = self.compiled
         let tags = fileSubstrateTags.compactMap(normalized(_:))
-        guard !tags.isEmpty else { return nil }
+        let stored = librarySubstrates.compactMap(normalized(_:))
+        guard !tags.isEmpty, !stored.isEmpty else { return nil }
 
         let constraints = substrateConstraints(from: tags, allowsOriginToken: allowsOriginToken, compiled: compiled)
-        let fitting = librarySubstrates.filter {
+        let fitting = stored.filter {
             substrateCandidate(parseSubstrateCandidate($0, compiled: compiled), satisfies: constraints, compiled: compiled)
         }
         guard fitting.count != 1 else { return nil }

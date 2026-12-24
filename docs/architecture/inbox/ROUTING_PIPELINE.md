@@ -56,7 +56,7 @@ No scopes means no reliable sample signal, so the item is review-required. Unres
 
 ### Substrate check
 
-`InboxRoutingState` compares the substrate the file name states with the substrates of the active Library samples of the batch it names (`SubstrateMatchRuleBook`) and keeps the result in the snapshot's `substrateWarning`. It warns when none or several of them fit; substrate words that the rules do not know fit every sample. A file name without substrate words, or a batch the Library does not hold, gives no substrate warning. The warning informs the user; it never changes the verdict.
+`InboxRoutingState` compares the substrate the file name states with the substrates of the active Library samples of the batch it names (`SubstrateMatchRuleBook`) and keeps the result in the snapshot's `substrateWarning`. It warns when none or several of them fit; substrate words that the rules do not know fit every sample. A sample without a stored substrate is left out. A file name without substrate words, or a batch the Library does not hold, gives no substrate warning. The warning informs the user; it never changes the verdict.
 
 In a V2 Library, Apply eligibility does not use this verdict: it needs the user's explicit V2 targets ([Confirm and apply](CONFIRM_AND_APPLY.md)).
 
