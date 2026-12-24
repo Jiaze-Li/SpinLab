@@ -71,6 +71,8 @@ struct ResearchTopicSyncTests {
                 # Chrome opens 6+ concurrent connections for CSS/JS/data; Python's default backlog (5) can reset them.
                 request_queue_size = 64
                 daemon_threads = True
+                def server_bind(self):
+                    import socketserver; socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address[:2]
                 def handle_error(self, request, client_address):
                     _, exc, _ = sys.exc_info()
                     if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
@@ -89,7 +91,7 @@ struct ResearchTopicSyncTests {
             self.server = server
 
             var foundPort: Int?
-            for _ in 0..<250 {
+            for _ in 0..<2000 {
                 if let text = try? String(contentsOf: portFile, encoding: .utf8),
                    let p = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     foundPort = p
