@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:51:52.205Z",
+  "updatedAt": "2026-12-24T13:52:45.181Z",
   "task": {
     "id": "claude/dead-code-batch10",
     "branch": "claude/dead-code-batch10",
@@ -30,7 +30,14 @@
         "message": "Say where the Save and Switch tests are now"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 890,
+      "state": "open",
+      "title": "Remove the last unused code that can go now (dead-code batch 10)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/890",
+      "merged": false,
+      "updatedAt": "2026-12-24T13:52:29Z"
+    },
     "completed": null,
     "outcome": null
   }
