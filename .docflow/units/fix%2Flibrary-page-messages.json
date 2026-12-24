@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T17:29:48.452Z",
+  "updatedAt": "2026-12-24T17:29:51.888Z",
   "task": {
     "id": "fix/library-page-messages",
     "branch": "fix/library-page-messages",
@@ -19,7 +19,14 @@
         "message": "Show what a Library action reported on the Library page"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 899,
+      "state": "open",
+      "title": "Show what a Library action reported on the Library page",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/899",
+      "merged": false,
+      "updatedAt": "2026-12-24T17:29:37Z"
+    },
     "completed": null,
     "outcome": null
   }
