@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T09:50:15.920Z",
+  "updatedAt": "2026-12-24T10:11:14.566Z",
   "task": {
     "id": "cleanup/dead-code-batch9-library-storage",
     "branch": "cleanup/dead-code-batch9-library-storage",
@@ -8,7 +8,7 @@
     "task": "Development branch: cleanup/dead-code-batch9-library-storage",
     "started": "2026-12-24T09:34:40Z",
     "status": "In progress",
-    "current": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage",
+    "current": "Check the stored picture files where tests read the decoded picture",
     "next": "",
     "history": [
       {
@@ -38,6 +38,10 @@
       {
         "at": "2026-12-24T09:48:11Z",
         "text": "Use the empty Registry snapshot constant in the other tests"
+      },
+      {
+        "at": "2026-12-24T10:11:00Z",
+        "text": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
       }
     ],
     "commits": [
@@ -88,6 +92,12 @@
         "branch": "cleanup/dead-code-batch9-library-storage",
         "timestamp": "2026-12-24T09:48:11Z",
         "message": "Merge branch 'cleanup/dead-code-batch8-library-ui' into cleanup/dead-code-batch9-library-storage"
+      },
+      {
+        "sha": "c6b2e4a9081992048358afe7da186bab2aa67382",
+        "branch": "cleanup/dead-code-batch9-library-storage",
+        "timestamp": "2026-12-24T10:11:00Z",
+        "message": "Check the stored picture files where tests read the decoded picture"
       }
     ],
     "pr": {
