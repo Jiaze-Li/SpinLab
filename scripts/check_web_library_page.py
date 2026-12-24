@@ -103,24 +103,28 @@ def load_page(chrome: str, url: str, label: str, work_dir: Path) -> str:
 
 
 def dump_dom(chrome: str, url: str, profile_dir: Path) -> str:
-    completed = subprocess.run(
-        [
-            chrome,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-first-run",
-            "--no-default-browser-check",
-            f"--user-data-dir={profile_dir}",
-            "--virtual-time-budget=15000",
-            "--dump-dom",
-            url,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=PAGE_LIMIT_SECONDS,
-        check=False,
-    )
-    return completed.stdout
+    # A file, not a pipe: about 20 s after its start Chrome launches its updater, which outlives it and keeps
+    # Chrome's output open. Reading a pipe would wait for the updater; this waits for Chrome alone.
+    with tempfile.TemporaryFile() as page:
+        subprocess.run(
+            [
+                chrome,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-first-run",
+                "--no-default-browser-check",
+                f"--user-data-dir={profile_dir}",
+                "--virtual-time-budget=15000",
+                "--dump-dom",
+                url,
+            ],
+            stdout=page,
+            stderr=subprocess.DEVNULL,
+            timeout=PAGE_LIMIT_SECONDS,
+            check=False,
+        )
+        page.seek(0)
+        return page.read().decode("utf-8")
 
 
 def extract_result(dom: str) -> dict | None:

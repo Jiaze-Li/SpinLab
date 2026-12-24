@@ -522,9 +522,7 @@ def test_the_returned_links_open_in_real_chrome(world: World, tmp_path: Path) ->
         text = ""
         for attempt in range(4):
             profile = tmp_path / f"profile-{attempt}-{hashlib.sha1(url.encode()).hexdigest()[:6]}"
-            out = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
-                                  "--virtual-time-budget=20000", "--dump-dom", url], capture_output=True, text=True, timeout=120)
-            text = out.stdout
+            text = page_check.dump_dom(chrome, url, profile)
             if 'data-state="ready"' in text:
                 break
         return text
