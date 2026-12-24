@@ -372,12 +372,6 @@ enum LibraryDiskCleanupService {
         return "\(keyPart)-\(timestamp)"
     }
 
-    private static func archiveDirectoryURL(for sourceURL: URL, folderName: String) -> URL {
-        let chartDirectoryURL = sourceURL.deletingLastPathComponent()
-        let archiveRootURL = chartDirectoryURL.deletingLastPathComponent().appending(path: "deleted-charts", directoryHint: .isDirectory)
-        return archiveRootURL.appending(path: folderName, directoryHint: .isDirectory)
-    }
-
     // MARK: - Applied Measurement deletion (V4.1.6)
 
     /// Pure filesystem operation: cascade-deletes an applied measurement's charts,

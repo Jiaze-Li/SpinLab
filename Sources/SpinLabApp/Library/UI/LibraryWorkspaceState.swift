@@ -121,10 +121,7 @@ extension LibraryWorkspaceState {
     func selectionEntry(_ appState: any LibraryAppContext) -> SelectionEntry {
         SelectionEntry(
             source: appState.library.libraryActiveSelectionSource,
-            browserSampleId: appState.library.libraryBrowserSelectedSampleId,
-            drawerPrefix: appState.library.librarySelectedPrefix,
-            drawerBatchId: appState.library.librarySelectedBatchId,
-            drawerSampleId: appState.library.librarySelectedSampleId
+            browserSampleId: appState.library.libraryBrowserSelectedSampleId
         )
     }
 

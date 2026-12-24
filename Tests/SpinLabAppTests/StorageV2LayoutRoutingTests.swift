@@ -311,11 +311,10 @@ struct StorageV2LayoutRoutingTests {
             try metricUseCase.execute(sampleKey: sample.id, record: record)
         }
 
-        // 3. LibraryStore+Measurements & MeasurementSets
+        // 3. MeasurementSets
         let dummyFile = root.appending(path: "tmp_source.dat")
         try Data("x,y\n0,1\n".utf8).write(to: dummyFile)
         defer { try? FileManager.default.removeItem(at: dummyFile) }
-        #expect(store.copyMeasurementFile(from: dummyFile.path, to: sample, rootURL: root) == nil)
         #expect(throws: LibraryLayoutError.self) {
             try store.saveMeasurementSets([MeasurementSet(id: "s1", name: "Set 1", workflow: "ahe", memberFileNames: [], createdAt: Date())], for: sample, rootURL: root)
         }

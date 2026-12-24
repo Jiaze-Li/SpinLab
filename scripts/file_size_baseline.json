@@ -6,8 +6,8 @@
   "types": {
     "AHEWorkspaceStore": 1033,
     "LibraryAssetService": 4506,
-    "LibraryFeatureStore": 2440,
-    "LibraryStore": 1940,
+    "LibraryFeatureStore": 2430,
+    "LibraryStore": 1917,
     "RegistryGrowthImportPlanner": 892,
     "RulesBootstrapper": 1015,
     "SpinLabAppState": 3232,

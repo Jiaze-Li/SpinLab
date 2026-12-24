@@ -3,9 +3,6 @@ import SwiftUI
 struct SelectionEntry {
     let source: LibrarySelectionSource
     let browserSampleId: String?
-    let drawerPrefix: String?
-    let drawerBatchId: String?
-    let drawerSampleId: String?
 }
 
 struct SearchResultItem: Identifiable, Hashable {

@@ -70,23 +70,6 @@ enum RegistryGrowthImportPresentation {
         item.targetSheetHint ?? "—"
     }
 
-    /// Order-preserving summary of the columns the planner already resolved
-    /// for this item — never re-normalizes or re-derives a value, only picks
-    /// which already-resolved `columnValues` to show inline.
-    static func summarySubtitle(for item: RegistryGrowthImportItem) -> String {
-        let order: [RegistryGrowthFieldMapping.Field] = [
-            .date, .substrate, .growthTemperature, .oxygenPressure, .laserEnergy
-        ]
-        let availableHeaders = Set(item.columnValues.keys)
-        var parts: [String] = []
-        for field in order {
-            guard let header = RegistryGrowthFieldMapping.header(for: field, availableHeaders: availableHeaders),
-                  let value = item.columnValues[header], !value.isEmpty else { continue }
-            parts.append(value)
-        }
-        return parts.joined(separator: " · ")
-    }
-
     static func existingSummary(for item: RegistryGrowthImportItem) -> String {
         guard case let .skipExisting(sheet, rowNumber) = item.action else { return "" }
         return "\(sheet) row \(rowNumber)"
@@ -131,8 +114,8 @@ enum RegistryGrowthImportPresentation {
         }
     }
 
-    /// First compact summary line: substrate · date. Same already-resolved
-    /// `columnValues` lookup as `summarySubtitle`, just a narrower field set.
+    /// First compact summary line: substrate · date, from the already-resolved
+    /// `columnValues` only.
     static func compactPrimaryLine(for item: RegistryGrowthImportItem) -> String {
         joinedFields([.substrate, .date], for: item)
     }

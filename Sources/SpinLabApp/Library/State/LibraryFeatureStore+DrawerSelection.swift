@@ -46,16 +46,6 @@ import Foundation
         performSelectionChange(.browser)
     }
 
-    /// Selection-level continuation: applies only the pending *selection* (if
-    /// any) and clears the pending record. Full navigations use
-    /// `takePendingNavigation()` and are committed by `SpinLabAppState`.
-    func applyPendingSelectionChangeIfNeeded() -> SelectionChangeOutcome? {
-        guard let pending = takePendingNavigation(), let selection = pending.selection else {
-            return nil
-        }
-        return applySelectionChange(selection)
-    }
-
     func takePendingNavigation() -> LibraryPendingNavigation? {
         guard let pending = libraryState.pendingNavigation else {
             return nil

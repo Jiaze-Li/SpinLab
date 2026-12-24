@@ -37,12 +37,6 @@ final class MultiSampleChartDirectoryCache: @unchecked Sendable {
         let path = rootURL.standardizedFileURL.path
         cachedIndices.removeValue(forKey: path)
     }
-
-    func clear() {
-        lock.lock()
-        defer { lock.unlock() }
-        cachedIndices.removeAll()
-    }
 }
 
 /// Read-only service that queries all saved plots for a specific sample directly from its

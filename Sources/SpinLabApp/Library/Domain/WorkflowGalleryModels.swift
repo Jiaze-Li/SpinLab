@@ -41,25 +41,6 @@ enum WorkflowClassifier {
         return trimmed
     }
 
-    /// User-facing display name for a workflow ID, derived directly from `[WorkflowDefinition]`.
-    static func displayName(for workflowID: String, definitions: [WorkflowDefinition]) -> String {
-        let canonical = canonicalID(for: workflowID, definitions: definitions)
-
-        if let def = definitions.first(where: { $0.id.caseInsensitiveCompare(canonical) == .orderedSame }),
-           !def.displayName.isEmpty {
-            // Documented SpinLab typography standard: "3w" displays as "3ω" in UI
-            if def.id.caseInsensitiveCompare(WorkflowKey.threeOmega.rawValue) == .orderedSame {
-                return "3ω"
-            }
-            return def.displayName
-        }
-
-        if canonical.caseInsensitiveCompare(WorkflowKey.threeOmega.rawValue) == .orderedSame {
-            return "3ω"
-        }
-
-        return canonical
-    }
 }
 
 /// Unified, read-only representation of a saved chart in the Workflow Gallery.
