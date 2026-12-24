@@ -67,7 +67,7 @@ def only(types):
     for t in types.split("+"):
         if t not in per_type: say("ONLY missing", t); continue
         t0, c0 = time.time(), cpu()
-        r = subprocess.run(P["swift-testing"]("^" + runner.MODULE + r"\\." + t + "/"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        r = subprocess.run(P["swift-testing"]("^" + runner.MODULE + r"\." + t + "/"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         say("ONLY", t, "exit", r.returncode, f"wall {time.time()-t0:.1f}s cpu {cpu()-c0:.1f}", (re.findall(r"Test run with .*", r.stdout) or ["?"])[0], *re.findall(r"✘ Test .* failed after.*", r.stdout)[:5])
 
 def parallel(tag, workers, per_worker=3, env=None, bal=False):
