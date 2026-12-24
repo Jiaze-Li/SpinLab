@@ -35,6 +35,7 @@ SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json
         | publish --topic <id> [--verify-only <update-id>] | publish-scope show | clear | confirm-isolated | set --remote <git remote> --branch <name> \
         --site <https address> --audience <text> --topics all|<id,id> \
         [--library <folder>] [--out <file>]
+SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <folder>] [--out <file>]
 ```
 
 - Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
@@ -326,6 +327,15 @@ A failure names its step and keeps what is already safe. The same command run ag
 - `datasets`: every Dataset the update names, with the revision it recorded, the revision now and `current`, `revised` or `missing`. A revised Dataset is recomputed from its current revision (old revisions are not kept); a missing one is listed under `notCompared` and none of its numbers are compared.
 - `changes`: every number that differs by more than a relative 1e-9 (a curve against its own largest value): the stored figure data's sweep facts (R_AHE by HFE and window average, Hc, temperature, current) and curve values, each coverage row's state, and each evidence item that is the R_AHE (by HFE or window average) or Hc of one Dataset at one harmonic. Coverage is computed for the loop views the update was saved with, so `fitFailure` can appear only when the fit view was among them. Evidence is compared with the number of its own method: `HFE` (also when no method is given), or `WA` / `window average` for the window average; neither stands in for the other. Each change names where it is, the recorded and recomputed values, the relative difference and its `basis`: `sameRevision` (the same data gave another number, so the computation changed) or `revisedDataset`.
 - `notCompared`: everything that could not be matched, with the reason (another quantity or method, evidence combining several Datasets, a figure no longer drawn). Nothing is guessed. `checked` counts what was compared.
+
+## Old growth conditions (`growths`, `spinlab.growth-conversion/v1`)
+
+`growths` (`GrowthConversion`) gives Batches that only have the original text of their growth conditions one Growth record each, for all Samples of the Batch. The readings come from a plan (`spinlab.growth-conversion-plan/v1`: per Batch the Growth Type, the fields, the stored text and numbers that were reviewed, and every Sample). A plan holds real sample data: it is made and reviewed outside the app and never enters the repository.
+
+- `growths check` reads only and reports what would be written. `growths convert` takes the write lease (SpinLab must be closed) and writes through the Growth commit boundary.
+- Nothing is written unless every Batch passes. A Batch is refused when it has Growth records already, when its text, numbers or Samples differ from the reviewed ones, or when a value breaks the Growth rules. Running the same plan again writes nothing.
+- The old text and numbers stay stored. A value read from other text, or inferred, keeps that text and says so in its provenance.
+- `state` is `checked` or `converted` (exit 0), `partial` (exit 1: a write failed and the Batches after it were not touched) or `refused` (exit 3, nothing written).
 
 ## Limits
 
