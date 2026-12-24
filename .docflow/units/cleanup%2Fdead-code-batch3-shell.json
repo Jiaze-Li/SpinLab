@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T06:21:39.278Z",
+  "updatedAt": "2026-12-24T06:22:20.268Z",
   "task": {
     "id": "cleanup/dead-code-batch3-shell",
     "branch": "cleanup/dead-code-batch3-shell",
@@ -19,7 +19,14 @@
         "message": "Remove unused Workbench Shell, workflow and module code (dead-code batch 3)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 860,
+      "state": "open",
+      "title": "Remove unused Workbench Shell and workflow code (dead-code batch 3)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/860",
+      "merged": false,
+      "updatedAt": "2026-12-24T06:22:03Z"
+    },
     "completed": null,
     "outcome": null
   }
