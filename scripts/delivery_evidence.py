@@ -166,6 +166,7 @@ def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
     split and the tests, so a pass cannot come from another version of them. When the commit has several
     runs (started by a push and by hand), every one that ended by itself must have passed: a pass never
     hides a failure, whichever came first. A rerun replaces the result of the run it repeats.
+    GitHub lists a pull request's run under the head commit, also though the job tests the merge with main.
     """
     start = "Start it with `gh workflow run python-suite.yml --ref <branch>`"
     try:
