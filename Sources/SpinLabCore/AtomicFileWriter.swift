@@ -70,6 +70,59 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
         }
     }
 
+    /// Creates `destinationURL` whole, or leaves it alone when that name is taken. True when this call made the file; false
+    /// when it was there already or somebody else, in this process or another one, made it first. Nobody ever sees a
+    /// half-written file, and an existing one is never replaced.
+    package func createIfAbsent(_ data: Data, at destinationURL: URL, permissions: mode_t) throws -> Bool {
+        try LibraryWriteLease.shared.ensureWritable(destinationURL)
+        let parentURL = destinationURL.deletingLastPathComponent()
+        try fileManager.createDirectory(at: parentURL, withIntermediateDirectories: true)
+        let temporaryURL = parentURL.appending(path: ".spinlab-tmp-\(UUID().uuidString)", directoryHint: .notDirectory)
+        // Made with its final permissions, so a private file is private from its first byte.
+        let descriptor = open(temporaryURL.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, permissions)
+        guard descriptor >= 0 else {
+            throw AppError.io("Could not create \(destinationURL.lastPathComponent): \(String(cString: strerror(errno)))")
+        }
+        do {
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+            switch Self.renameWithoutReplacing(temporaryURL, to: destinationURL) {
+            case .renamed:
+                try syncDirectory(at: parentURL)
+                return true
+            case .nameTaken:
+                try fileManager.removeItem(at: temporaryURL)
+                return false
+            case let .failed(reason):
+                throw AppError.io("Could not create \(destinationURL.lastPathComponent): \(reason)")
+            }
+        } catch {
+            try? fileManager.removeItem(at: temporaryURL)
+            throw error
+        }
+    }
+
+    package enum RenameResult: Equatable {
+        case renamed
+        case nameTaken
+        case failed(String)
+    }
+
+    /// An atomic rename that refuses to replace an existing name (macOS `renamex_np` with `RENAME_EXCL`).
+    package static func renameWithoutReplacing(_ from: URL, to: URL) -> RenameResult {
+        let status = from.withUnsafeFileSystemRepresentation { fromPath in
+            to.withUnsafeFileSystemRepresentation { toPath -> Int32 in
+                guard let fromPath, let toPath else { return -1 }
+                return renamex_np(fromPath, toPath, UInt32(RENAME_EXCL))
+            }
+        }
+        if status == 0 { return .renamed }
+        if errno == EEXIST { return .nameTaken }
+        return .failed(String(cString: strerror(errno)))
+    }
+
     private func syncFile(at url: URL) throws {
         let descriptor = open(url.path, O_RDONLY)
         guard descriptor >= 0 else {
