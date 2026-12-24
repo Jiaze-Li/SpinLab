@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T13:09:48.470Z",
+  "updatedAt": "2026-12-24T13:11:56.426Z",
   "task": {
     "id": "claude/python-311-check",
     "branch": "claude/python-311-check",
@@ -19,7 +19,14 @@
         "message": "Run the Python checks with the Python version of Jack's Mac too"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 884,
+      "state": "open",
+      "title": "Run the Python checks with the Python version of Jack's Mac too",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/884",
+      "merged": false,
+      "updatedAt": "2026-12-24T13:11:41Z"
+    },
     "completed": null,
     "outcome": null
   }
