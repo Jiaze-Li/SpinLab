@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:17:10.584Z",
+  "task": {
+    "id": "cloud-test/final-869-870",
+    "branch": "cloud-test/final-869-870",
+    "title": "cloud-test/final-869-870",
+    "task": "Development branch: cloud-test/final-869-870",
+    "started": "2026-12-24T09:15:14Z",
+    "status": "In progress",
+    "current": "Trial: the slow checks of #869 and #870",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-24T09:15:35Z",
+        "text": "Temporary: #869 and #870 together"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "90be48309c65fb42cc7426e0972f016bdcd892e7",
+        "branch": "cloud-test/final-869-870",
+        "timestamp": "2026-12-24T09:15:14Z",
+        "message": "Temporary: #869 and #870 together"
+      },
+      {
+        "sha": "3d9025ac87df8b7e4094d93312b6e5858b657547",
+        "branch": "cloud-test/final-869-870",
+        "timestamp": "2026-12-24T09:15:35Z",
+        "message": "Trial: the slow checks of #869 and #870"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
