@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T08:23:21.928Z",
+  "updatedAt": "2026-12-24T08:23:23.728Z",
   "task": {
     "id": "cleanup/dead-code-batch4-library2",
     "branch": "cleanup/dead-code-batch4-library2",
@@ -19,7 +19,14 @@
         "message": "Remove unused Library code (dead-code batch 4)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 861,
+      "state": "open",
+      "title": "Remove unused Library code (dead-code batch 4)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/861",
+      "merged": false,
+      "updatedAt": "2026-12-24T08:23:08Z"
+    },
     "completed": null,
     "outcome": null
   }
