@@ -101,11 +101,11 @@ struct AFMWorkspaceEndToEndTests {
         let result = store.buildPackResult()
         #expect(result.canonicalDataset != nil, "pack result must carry the ingestion result so restore never re-parses the source file")
 
-        let pack = AnalysisPack(
+        let pack = try AnalysisPack(
             label: "test", workflowID: "afm", filePaths: [url.path], sampleKeys: [hit.sampleKey],
             sourceFingerprint: "fp",
-            config: try JSONEncoder().encode(config),
-            result: try JSONEncoder().encode(result)
+            config: config,
+            result: result
         )
 
         let restoredStore = AFMWorkspaceStore(workflowID: "afm")

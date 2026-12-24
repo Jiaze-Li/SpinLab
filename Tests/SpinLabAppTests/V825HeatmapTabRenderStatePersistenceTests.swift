@@ -360,7 +360,7 @@ struct V825HeatmapTabRenderStatePersistenceTests {
     // Test 12: RSM restore does not drop heatmapDisplayState after pack load
     @Test("12. RSM restore assigns heatmapDisplayState from pack and does not drop it")
     @MainActor
-    func rsmRestoreDoesNotDropHeatmapDisplayState() {
+    func rsmRestoreDoesNotDropHeatmapDisplayState() throws {
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         let displayState = HeatmapTabRenderState(
             showColorbar: false,
@@ -377,13 +377,13 @@ struct V825HeatmapTabRenderStatePersistenceTests {
             displayState: displayState
         )
 
-        let pack = AnalysisPack(
+        let pack = try AnalysisPack(
             label: "Test Pack",
             workflowID: "rsm",
             filePaths: [],
             sampleKeys: [],
-            config: (try? JSONEncoder().encode(config)) ?? Data(),
-            result: (try? JSONEncoder().encode(RSMPackResult())) ?? Data()
+            config: config,
+            result: RSMPackResult()
         )
 
         store.restoreFromPack(

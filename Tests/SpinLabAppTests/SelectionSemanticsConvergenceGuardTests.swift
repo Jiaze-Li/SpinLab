@@ -207,14 +207,14 @@ struct SelectionSemanticsConvergenceGuardTests {
             selectedSearchResultIDs: [hitA.id, "rsm-ghost"]
         )
         let result = RSMPackResult()
-        let pack = AnalysisPack(
+        let pack = try AnalysisPack(
             label: "test",
             workflowID: "rsm",
             createdAt: .distantPast,
             filePaths: [],
             sampleKeys: [],
-            config: (try? JSONEncoder().encode(config)) ?? Data(),
-            result: (try? JSONEncoder().encode(result)) ?? Data()
+            config: config,
+            result: result
         )
 
         var seededIDs: Set<String> = []
