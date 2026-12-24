@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:14:58.895Z",
+  "task": {
+    "id": "claude/parallel-groups-new-layout",
+    "branch": "claude/parallel-groups-new-layout",
+    "title": "claude/parallel-groups-new-layout",
+    "task": "Development branch: claude/parallel-groups-new-layout",
+    "started": "2026-12-24T09:14:42Z",
+    "status": "In progress",
+    "current": "Run the Swift test groups side by side with SwiftPM's newer build system too",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "7c460c3541f3632090f26dc59b373a53e303f582",
+        "branch": "claude/parallel-groups-new-layout",
+        "timestamp": "2026-12-24T09:14:42Z",
+        "message": "Run the Swift test groups side by side with SwiftPM's newer build system too"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
