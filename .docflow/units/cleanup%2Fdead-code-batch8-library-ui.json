@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T11:21:56.316Z",
+  "task": {
+    "id": "cleanup/dead-code-batch8-library-ui",
+    "branch": "cleanup/dead-code-batch8-library-ui",
+    "title": "cleanup/dead-code-batch8-library-ui",
+    "task": "Development branch: cleanup/dead-code-batch8-library-ui",
+    "started": "2026-12-24T11:21:39Z",
+    "status": "In progress",
+    "current": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "4500fd18ba0d7385d61fe2eb8f21f3e7a0f8726f",
+        "branch": "cleanup/dead-code-batch8-library-ui",
+        "timestamp": "2026-12-24T11:21:39Z",
+        "message": "Merge branch 'cleanup/dead-code-batch7-workbench-render' into cleanup/dead-code-batch8-library-ui"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
