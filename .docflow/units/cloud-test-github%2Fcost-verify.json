@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T09:00:28.333Z",
+  "task": {
+    "id": "cloud-test-github/cost-verify",
+    "branch": "cloud-test-github/cost-verify",
+    "title": "cloud-test-github/cost-verify",
+    "task": "Development branch: cloud-test-github/cost-verify",
+    "started": "2026-12-24T09:00:12Z",
+    "status": "In progress",
+    "current": "TEMPORARY experiment: do the changed tests still notice mistakes",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "c9753c093f58681f1f60ad2b6c0deb1405ec5c16",
+        "branch": "cloud-test-github/cost-verify",
+        "timestamp": "2026-12-24T09:00:12Z",
+        "message": "TEMPORARY experiment: do the changed tests still notice mistakes"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
