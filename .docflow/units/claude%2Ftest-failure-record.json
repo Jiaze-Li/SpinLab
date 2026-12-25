@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T02:17:07.437Z",
+  "updatedAt": "2026-12-25T02:32:49.509Z",
   "task": {
     "id": "claude/test-failure-record",
     "branch": "claude/test-failure-record",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/test-failure-record",
     "started": "2026-12-25T01:47:33Z",
     "status": "In progress",
-    "current": "Failure record: no screen sizes, one file per test",
+    "current": "Failure record: keep a real-file test's message local by its name too, mask every home folder",
     "next": "",
     "history": [
       {
         "at": "2026-12-25T02:04:51Z",
         "text": "Save what was going on when a Swift test fails"
+      },
+      {
+        "at": "2026-12-25T02:32:32Z",
+        "text": "Failure record: no screen sizes, one file per test"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/test-failure-record",
         "timestamp": "2026-12-25T02:04:51Z",
         "message": "Failure record: no screen sizes, one file per test"
+      },
+      {
+        "sha": "612f65c94f65a84e9a4fecf1cdcb749277477867",
+        "branch": "claude/test-failure-record",
+        "timestamp": "2026-12-25T02:32:32Z",
+        "message": "Failure record: keep a real-file test's message local by its name too, mask every home folder"
       }
     ],
     "pr": {
