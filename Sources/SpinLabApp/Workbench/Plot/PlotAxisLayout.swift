@@ -392,10 +392,11 @@ struct PlotAxisSpacingCalculator {
     /// Labels of one axis. Each is `formatTick`, unless two different ticks would read the same (#521: values
     /// 200.0005 apart at 200 all printed `2e2`); then every label gets one more digit, until they differ.
     /// Scientific notation extends to full `Double` precision (16 fractional digits) for narrow ranges
-    /// that are not degenerate (#696). Axes whose labels are already distinct are unchanged.
+    /// that are not degenerate (#696). The same goes for a label that rounds its tick to another number (a step of 2.5
+    /// must read 7.5, 10, 12.5, not 8, 10, 12). Axes whose labels are already distinct and true are unchanged.
     static func formatTicks(_ values: [Double], step: Double) -> [String] {
         let base = values.map { formatTick($0, step: step) }
-        guard hasCollision(values, base) else { return base }
+        guard hasCollision(values, base) || isRounded(values, base, step: step) else { return base }
         for digits in 0...15 {
             let labels = values.map { value -> String in
                 if abs(value) < step * 1e-9 { return "0" }
@@ -405,9 +406,17 @@ struct PlotAxisSpacingCalculator {
                 }
                 return scientificString(value, mantissaDigits: digits + 1)
             }
-            if !hasCollision(values, labels) { return labels }
+            if !hasCollision(values, labels), !isRounded(values, labels, step: step) { return labels }
         }
         return base
+    }
+
+    /// Whether a label says a number that is visibly not its tick.
+    private static func isRounded(_ values: [Double], _ labels: [String], step: Double) -> Bool {
+        zip(values, labels).contains { value, label in
+            guard let shown = Double(label) else { return false }
+            return abs(shown - value) > 0.05 * step
+        }
     }
 
     private static func hasCollision(_ values: [Double], _ labels: [String]) -> Bool {
@@ -437,8 +446,7 @@ struct PlotAxisSpacingCalculator {
         let span = max - min
         var previousRightEdge: CGFloat?
 
-        for tick in ticks {
-            let label = formatTick(tick, step: step)
+        for (tick, label) in zip(ticks, formatTicks(ticks, step: step)) {
             let width = PlotTextMeasurer.measuredWidth(
                 label,
                 fontSize: fontSize,

@@ -21,6 +21,8 @@ SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--
         [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
+SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> [--library <folder>] [--out <run.json>]
+SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
         [--confirm <planDigest>] [--out <run.json>]
@@ -272,6 +274,18 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - `analyze run`, `figures` and `extract` read a Dataset by its columns, whatever its name. With `--sample`, a Dataset named 3ω or not named is always reported, and one under another name is included when its columns are a lock-in field sweep.
 - `analyze run` requires at least one of `--dataset`, `--source` or `--sample` (nothing is chosen automatically). It returns `state`: `"done"` (exit 0), `"partial"` (exit 1, at least one input failed or had an unanalyzed harmonic) or `"nothingAnalyzed"` (exit 3).
 - Each selected input ends as `analyzed`, `excluded` or `failed` in `inputs[]` (`counts.selected = analyzed + excluded + failed`). `sweeps[]` reports the 1ω control and nω HFE/WA values, `unavailable` fits (failed HFE is never replaced by WA) and reader `warnings`. `comparisons[]` reports `complete`, `comparableGroups`, `notComparableGroups`, `excludedFromAngleView`, `missingFits` and `noComparisonReason`. `scaling` is `notComputed` because α/β require an explicitly chosen RT Dataset and device dimensions.
+
+## Raw-value plots (`raw-plots`)
+
+`raw-plots draw` (`RawPlotCommand`, `RawPlotRun`) draws every selected measurement as it was recorded, whatever its type: one horizontal axis per stretch of unchanged conditions and one figure per recorded signal. The display rules are in [specs/05](../../../specs/05_PLOT_RULES.md#raw-value-plots).
+
+- **Input.** A standard Dataset, read as every analysis reads it (`resolveMeasurementInput`). A Source that has none is read from its stored bytes by the same file reader (`StoredSourceTableReader`); its registration does not change. Columns are found by their recorded names (`RawPlotTable`).
+- **Cutting** (`RawPlotSplitter`). The swept quantity is the one that keeps the others still for longest. A new piece starts only where a held condition (field, temperature, angle, current, frequency, harmonic pass) leaves its tolerance; a sweep out and back stays one piece. A frequency or current that jumps for fewer than five rows does not cut.
+- **Doubts** (`RawPlotFigures`). Nothing is left out for its noise. A figure is marked 待核对, with the reasons in its record, when the file is stored only, a layout or channel is not confirmed, the harmonic of a 3ω file is not known, the first lock-in stays under 50 μV, both lock-ins read the same, a signal never changes, the field does not come back, fewer than five points were taken, rows are missing, or the confirmed temperature is not the recorded one.
+- **Maps.** Every AFM channel is drawn without levelling, flattening or zero shift; an RSM scan is drawn in its recommended view.
+- **Storage** (`RawPlotStore`, the one writer). `_spinlab/raw_plots/index/<sampleUID>/<sourceID>.json` (`spinlab.raw-plots/v1`: inputs with revisions, each figure's signal, harmonic, conditions, doubts and digest, and what was not drawn and why) and the pictures under `_spinlab/raw_plots/images/`. They are not registered Plots. A Library backup leaves the pictures out.
+- **Repeating.** A record made from the same inputs by the same rules (`fingerprint`) with all its pictures is left alone, so only new or changed measurements are drawn. `--all` also removes the records of Sources no Sample has any more.
+- `draw` takes the write lease and is refused as `readOnly` while another SpinLab holds it. Exit code: 0 `done`, 1 `partial` (a Source could not be read; its earlier plots stay), 3 nothing selected or not writable.
 
 ## Standard 3ω figure set (`analyze figures`, `spinlab.inbox-agent.analyze-figures/v1`)
 

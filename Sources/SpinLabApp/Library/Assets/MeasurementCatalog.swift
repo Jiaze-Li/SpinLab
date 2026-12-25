@@ -57,6 +57,9 @@ struct MeasurementCatalogSourceOnlyEntry: Equatable, Sendable {
     let standardization: StandardizationState
     let sampleDisplayName: String
     let batchID: String
+    var conditions: [String: ContextConditionValue] = [:]
+    /// Confirmed channels of the Source for this Sample; `nil` = unconfirmed.
+    var effectiveChannels: [EffectiveChannel]? = nil
 }
 
 struct MeasurementCatalog: Equatable, Sendable {
@@ -235,7 +238,7 @@ extension LibraryAssetService {
         let sourceOnlyRows = try db.query(
             """
             SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.sample_uid AS sample_uid,
-                   c.workflow_id AS workflow_id,
+                   l.effective_channels_json AS channels, c.workflow_id AS workflow_id, c.conditions_json AS conditions_json,
                    o.state AS o_state, o.adapter_id AS o_adapter, o.code AS o_code, o.detail AS o_detail
             FROM assets a
             JOIN sample_asset_links l ON l.asset_id = a.asset_id AND l.ownership_status = 'active'
@@ -262,9 +265,9 @@ extension LibraryAssetService {
             }
             sourceOnly.append(MeasurementCatalogSourceOnlyEntry(
                 sourceID: sourceID, sampleUID: uid, originalFileName: row.string("file_name") ?? "",
-                workflowID: row.string("workflow_id"), standardization: state,
-                sampleDisplayName: owner.displayName, batchID: owner.batchId
-            ))
+                workflowID: row.string("workflow_id"), standardization: state, sampleDisplayName: owner.displayName, batchID: owner.batchId,
+                conditions: row.string("conditions_json").flatMap { try? decodeJSON([String: ContextConditionValue].self, $0) } ?? [:],
+                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) }))
         }
         return MeasurementCatalog(datasets: datasets, sourceOnly: sourceOnly)
     }

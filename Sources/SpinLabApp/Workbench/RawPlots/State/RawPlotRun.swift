@@ -1,0 +1,295 @@
+import Foundation
+import SpinLabCore
+import SpinLabDomain
+
+/// Draws the raw-value plots of stored measurements and keeps them in the Library (`--inbox-agent raw-plots draw`).
+/// A Dataset is read as every analysis reads it; a Source without one is read from its stored bytes and marked 待核对.
+/// What is already drawn from the same inputs by the same rules is left alone, so a run can be repeated at any time.
+enum RawPlotRun {
+    /// Map pictures come out at print size; these are for looking through many of them.
+    private static let mapSide = 640
+
+    struct Selection: Sendable {
+        /// nil = no limit.
+        var sampleUIDs: Set<String>?
+        var sourceIDs: Set<String>?
+
+        static let all = Selection()
+
+        func includes(sampleUID: String, sourceID: String) -> Bool {
+            sampleUIDs?.contains(sampleUID) != false && sourceIDs?.contains(sourceID) != false
+        }
+    }
+
+    struct Report: Codable, Equatable, Sendable {
+        struct Item: Codable, Equatable, Sendable {
+            var sourceID: String
+            var sampleUID: String
+            var fileName: String
+            var reasons: [String]
+        }
+
+        var schema = "spinlab.raw-plots-run/v1"
+        /// `done`, `partial` (something could not be read), `nothingSelected`, `readOnly` or `refused`.
+        var state: String
+        var detail: String?
+        var sources = 0
+        var drawn = 0
+        var unchanged = 0
+        var removed = 0
+        var plots = 0
+        var plotsToReview = 0
+        /// Sources that have no plot, and why.
+        var withoutPlot: [Item] = []
+        /// Sources that could not be read this time; their earlier plots stay.
+        var failed: [Item] = []
+    }
+
+    /// Everything of one Source that belongs to one Sample.
+    private struct Job: Sendable {
+        var sourceID: String
+        var sampleUID: String
+        var sampleName: String
+        var fileName: String
+        var workflowID: String?
+        var conditions: [String: ContextConditionValue]
+        var channels: [EffectiveChannel]?
+        var datasets: [MeasurementCatalogEntry] = []
+        var standardization: StandardizationState?
+
+        var facts: [String: String] { conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value) }
+        var channelIDs: [String]? { channels?.map(\.id) }
+
+        /// Everything that decides what the plots show; the stored Source and a Dataset revision never change.
+        var fingerprint: String {
+            var lines = ["v\(RawPlotFigures.methodVersion)", sourceID, sampleUID, sampleName, workflowID ?? "-"]
+            lines += facts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+            lines.append(channels?.map { "\($0.id):\($0.role ?? ""):\($0.device ?? "")" }.sorted().joined(separator: ",") ?? "-")
+            lines += datasets.map { "\($0.datasetID)@\($0.revision):\(($0.effectiveChannelIDs ?? ["-"]).joined(separator: ","))" }.sorted()
+            if case let .notStandardized(code, _)? = standardization { lines.append(code) }
+            return AssetHashing.sha256Hex(Data(lines.joined(separator: "\n").utf8))
+        }
+    }
+
+    private struct Drawn {
+        var plots: [RawPlotRecord.Plot] = []
+        var images: [String: Data] = [:]
+        var notDrawn: [String] = []
+    }
+
+    static func run(selection: Selection, rootURL: URL, service: LibraryAssetService, lease: LibraryWriteLease) throws -> Report {
+        let jobs = try jobs(selection, rootURL: rootURL, service: service)
+        let store = RawPlotStore(rootURL: rootURL, lease: lease)
+        var report = Report(state: "nothingSelected")
+        guard !jobs.isEmpty else { return report }
+        report.sources = jobs.count
+        let results = ParallelResults<(RawPlotRecord?, isNew: Bool, failure: String?)>(count: jobs.count)
+        DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
+            autoreleasepool {
+                let job = jobs[index]
+                if let old = store.record(sampleUID: job.sampleUID, sourceID: job.sourceID), old.fingerprint == job.fingerprint, store.hasAllImages(old) {
+                    results.set((old, false, nil), at: index)
+                    return
+                }
+                do {
+                    let drawn = try draw(job, rootURL: rootURL, service: service)
+                    let record = record(job, drawn)
+                    try store.save(record, images: drawn.images)
+                    results.set((record, true, nil), at: index)
+                } catch {
+                    results.set((nil, false, error.localizedDescription), at: index)
+                }
+            }
+        }
+        for (job, result) in zip(jobs, results.values()) {
+            func item(_ reasons: [String]) -> Report.Item {
+                .init(sourceID: job.sourceID, sampleUID: job.sampleUID, fileName: job.fileName, reasons: reasons)
+            }
+            guard let record = result?.0 else {
+                report.failed.append(item([result?.failure ?? "没有结果"]))
+                continue
+            }
+            if result?.isNew == true { report.drawn += 1 } else { report.unchanged += 1 }
+            report.plots += record.plots.count
+            report.plotsToReview += record.plots.filter { !$0.review.isEmpty }.count
+            if record.plots.isEmpty { report.withoutPlot.append(item(record.notDrawn)) }
+        }
+        if selection.sampleUIDs == nil, selection.sourceIDs == nil {
+            report.removed = try store.removeRecords(notIn: Set(jobs.map { [$0.sampleUID, $0.sourceID] }))
+        }
+        report.state = report.failed.isEmpty ? "done" : "partial"
+        return report
+    }
+
+    // MARK: What to draw
+
+    private static func jobs(_ selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> [Job] {
+        let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
+        var jobs: [[String]: Job] = [:]
+        for entry in catalog.datasets where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
+            let key = [entry.sampleUID, entry.sourceID]
+            var job = jobs[key] ?? Job(
+                sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
+                workflowID: entry.workflowOrigin.isConfirmed ? entry.workflowID : nil, conditions: entry.conditions, channels: entry.effectiveChannels
+            )
+            job.datasets.append(entry)
+            jobs[key] = job
+        }
+        for entry in catalog.sourceOnly where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
+            jobs[[entry.sampleUID, entry.sourceID]] = Job(
+                sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
+                workflowID: entry.workflowID, conditions: entry.conditions, channels: entry.effectiveChannels, standardization: entry.standardization
+            )
+        }
+        return jobs.values.sorted { ($0.sampleUID, $0.sourceID) < ($1.sampleUID, $1.sourceID) }
+    }
+
+    private static func record(_ job: Job, _ drawn: Drawn) -> RawPlotRecord {
+        RawPlotRecord(
+            sourceID: job.sourceID, sampleUID: job.sampleUID, sampleName: job.sampleName, fileName: job.fileName, workflowID: job.workflowID,
+            method: RawPlotFigures.method(workflowID: job.workflowID, harmonics: drawn.plots.map(\.harmonic)),
+            device: device(job.facts), temperatureK: TypedConditionAccessor.temperatureK(conditions: job.facts),
+            inputs: job.datasets.map { .init(datasetID: $0.datasetID, revision: $0.revision) },
+            fingerprint: job.fingerprint, plots: drawn.plots, notDrawn: drawn.notDrawn
+        )
+    }
+
+    private static func device(_ facts: [String: String]) -> String? {
+        TypedConditionAccessor.deviceName(conditions: facts).map { SampleDeviceKey(conditionText: $0)?.canonical ?? $0 }
+    }
+
+    // MARK: Drawing
+
+    private static func draw(_ job: Job, rootURL: URL, service: LibraryAssetService) throws -> Drawn {
+        var drawn = Drawn()
+        if job.datasets.isEmpty {
+            do {
+                let stored = try StoredSourceTableReader(service: service).load(sourceID: job.sourceID, rootURL: rootURL)
+                var context = context(job, facts: job.facts)
+                if case let .notStandardized(code, _)? = job.standardization, let doubt = doubt(code) { context.review.append(doubt) }
+                if stored.droppedRows > 0 { context.review.append("有 \(stored.droppedRows) 行读不出来") }
+                try add(.legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, context: context, to: &drawn)
+            } catch let error where isAboutTheFile(error) {
+                drawn.notDrawn.append(error.localizedDescription)
+            }
+            return drawn
+        }
+        for (index, entry) in job.datasets.enumerated() {
+            let facts = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
+            let context = context(job, facts: facts)
+            if entry.datasetFormat != MeasurementTableCodec.format {
+                try addAFM(entry, number: index + 1, context: context, rootURL: rootURL, service: service, to: &drawn)
+                continue
+            }
+            let resolved = try service.resolveMeasurementInput(
+                datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, expectedRevision: entry.revision, rootURL: rootURL
+            )
+            if case let .legacyUnmapped(measurement) = resolved.table, measurement.format == .rsmText {
+                try addRSM(measurement, entry, number: index + 1, context: context, to: &drawn)
+                continue
+            }
+            do {
+                try add(resolved.table, number: index + 1, datasetID: entry.datasetID, channels: entry.effectiveChannelIDs, context: context, to: &drawn)
+            } catch let error as RawPlotTable.ReadError {
+                drawn.notDrawn.append(error.localizedDescription)
+            }
+        }
+        return drawn
+    }
+
+    /// The file itself cannot be drawn, now or later; anything else is a problem of this run.
+    private static func isAboutTheFile(_ error: Error) -> Bool {
+        error is RawPlotTable.ReadError || error is StandardizationRejected || error is ZurichLVMLoader.LoadError
+    }
+
+    private static func context(_ job: Job, facts: [String: String]) -> RawPlotFigures.Context {
+        .init(
+            sampleName: job.sampleName, workflowID: job.workflowID, device: device(facts),
+            temperatureK: TypedConditionAccessor.temperatureK(conditions: facts)
+        )
+    }
+
+    /// Why a file without a Dataset needs a look. A kind of file that has no analysis yet is not doubtful for that.
+    private static func doubt(_ code: String) -> String? {
+        switch code {
+        case "no_adapter", "mapping_missing", "channel_unconfirmed": return nil
+        case "standardization_declined": return "这个文件登记为仅保存原始文件"
+        default: return "这个文件没有标准数据：\(StandardizationRefusalText.reason(code))"
+        }
+    }
+
+    private static func add(
+        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, context: RawPlotFigures.Context, to drawn: inout Drawn
+    ) throws {
+        let built = RawPlotFigures.build(try RawPlotTable(table, channels: channels), context: context)
+        drawn.notDrawn += built.notDrawn
+        for figure in built.figures {
+            let image = try WorkbenchRenderPipeline.render(.init(
+                payload: figure.payload, baseOptions: .init(pixelScale: 1), chartStyleOverrides: ["titleFontSize": "19", "pointRadius": "2.5"]
+            )).imageData
+            append(.init(
+                id: "", image: "", datasetID: datasetID, signal: figure.signal, harmonic: figure.harmonic, component: figure.component?.rawValue,
+                xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
+                temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
+                fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
+                points: figure.points, review: figure.review, bytes: 0, sha256: ""
+            ), number: number, image: try RawPlotPicture.compact(image), to: &drawn)
+        }
+    }
+
+    /// Every recorded channel as it was measured: no levelling, no flattening, no zero shift.
+    private static func addAFM(
+        _ entry: MeasurementCatalogEntry, number: Int, context: RawPlotFigures.Context, rootURL: URL, service: LibraryAssetService, to drawn: inout Drawn
+    ) throws {
+        let dataset = try service.loadDataset(datasetID: entry.datasetID, codec: AFMDatasetCodec(), rootURL: rootURL).dataset
+        for channel in dataset.channels {
+            var display = AFMAutoPlotPreset.defaultDisplayState
+            display.showTitle = true
+            display.titleOverride = "\(context.sampleName)  \(channel.displayLabel)"
+            let image = try AFMPlotComputation.run(
+                dataset: dataset, configuration: AFMProcessingConfiguration(activeChannelID: channel.id), display: .init(displayState: display)
+            ).imageData
+            append(imagePlot(entry, signal: channel.displayLabel, x: "position", points: channel.values.count * (channel.values.first?.count ?? 0)), number: number, image: try RawPlotPicture.compact(image, maximumSide: mapSide), to: &drawn)
+        }
+    }
+
+    private static func addRSM(
+        _ measurement: LoadedMeasurement, _ entry: MeasurementCatalogEntry, number: Int, context: RawPlotFigures.Context, to drawn: inout Drawn
+    ) throws {
+        var display = HeatmapTabRenderState()
+        display.showTitle = true
+        let candidate = try RSMPlotComputation.run(
+            measurement: measurement, title: context.sampleName, requestedView: .hl, adaptView: true, display: .init(displayState: display)
+        )
+        append(imagePlot(entry, signal: "Intensity", x: "reciprocal", points: measurement.rowCount), number: number, image: try RawPlotPicture.compact(candidate.imageData, maximumSide: mapSide), to: &drawn)
+    }
+
+    private static func imagePlot(_ entry: MeasurementCatalogEntry, signal: String, x: String, points: Int) -> RawPlotRecord.Plot {
+        .init(
+            id: "", image: "", datasetID: entry.datasetID, signal: signal, xQuantity: x, segment: 1, segments: 1, points: points,
+            review: [], bytes: 0, sha256: ""
+        )
+    }
+
+    private static func append(_ plot: RawPlotRecord.Plot, number: Int, image: Data, to drawn: inout Drawn) {
+        var plot = plot
+        let slug = String(plot.signal.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        plot.id = "\(number)-\(plot.segment)-\(slug)"
+        plot.image = plot.id + ".png"
+        plot.bytes = image.count
+        plot.sha256 = AssetHashing.sha256Hex(image)
+        drawn.images[plot.image] = image
+        drawn.plots.append(plot)
+    }
+}
+
+/// Results of a parallel loop, each written once at its own place.
+private final class ParallelResults<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Value?]
+
+    init(count: Int) { stored = Array(repeating: nil, count: count) }
+
+    func set(_ value: Value, at index: Int) { lock.withLock { stored[index] = value } }
+    func values() -> [Value?] { lock.withLock { stored } }
+}

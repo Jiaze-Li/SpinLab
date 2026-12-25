@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
+
+/// #604: drawing the raw-value plots of a stored Library: what is drawn, what is left alone, what is never touched.
+@Suite("Raw plot run", .isolatedWriteLease)
+struct RawPlotRunTests {
+    typealias R = P5bThreeOmegaStandardReadTests
+
+    private func cli(_ words: [String], _ e: P2a.Env) throws -> (output: String?, exitCode: Int32) {
+        var environment = InboxAgentCommandLine.Environment()
+        environment.configureRules = { "seeded" }
+        environment.isolation = nil
+        environment.lease = .shared
+        return try InboxAgentCommandLine.run(
+            command: "raw-plots", arguments: ["SpinLab", "--inbox-agent", "raw-plots"] + words + ["--library", e.root.path], environment: environment
+        )
+    }
+
+    private func report(_ words: [String], _ e: P2a.Env) throws -> RawPlotRun.Report {
+        try JSONDecoder().decode(RawPlotRun.Report.self, from: Data(try #require(try cli(words, e).output).utf8))
+    }
+
+    private func snapshot(_ root: URL) throws -> [String: Data] {
+        try ThreeOmegaReadOnlyAnalysisTests().snapshot(root).filter { !$0.key.contains("/\(RawPlotStore.folderPath)/") }
+    }
+
+    @Test("A Dataset and a stored-only file are both drawn; the stored files and the registration stay as they were")
+    func drawsBoth() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let dataset = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions())
+        let declined = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        _ = try? P2a.standardize(e, declined, name: "SL1_0deg_3w_10K.lvm", adapter: ZurichLVMStandardizationAdapter())
+        let before = try snapshot(e.root)
+
+        let first = try report(["draw", "--all"], e)
+        #expect(first.state == "done" && first.sources == 2 && first.drawn == 2 && first.failed.isEmpty && first.withoutPlot.isEmpty)
+        #expect(try snapshot(e.root) == before)
+
+        let store = RawPlotStore(rootURL: e.root)
+        let standard = try #require(store.record(sampleUID: e.s.uidA, sourceID: dataset.identity.sourceID))
+        #expect(standard.plots.count == 6 && Set(standard.plots.compactMap(\.harmonic)) == [1, 2, 3])
+        #expect(standard.inputs == [.init(datasetID: dataset.identity.datasetID, revision: 1)] && standard.method == "3w")
+        #expect(standard.plots.allSatisfy { $0.segments == 1 && $0.points == R.fieldsOe().count })
+        let stored = try #require(store.record(sampleUID: e.s.uidA, sourceID: declined))
+        #expect(stored.inputs.isEmpty && stored.plots.count == 4)
+        #expect(stored.plots.allSatisfy { $0.review.contains("这个文件登记为仅保存原始文件") })
+
+        let again = try report(["draw", "--all"], e)
+        #expect(again.drawn == 0 && again.unchanged == 2 && again.plots == first.plots)
+
+        let picture = e.root.appending(path: "\(RawPlotStore.imagesPath)/\(e.s.uidA)/\(declined)/\(stored.plots[0].image)")
+        try FileManager.default.removeItem(at: picture)
+        #expect(try report(["draw", "--source", declined], e).drawn == 1)
+        #expect(FileManager.default.fileExists(atPath: picture.path))
+        #expect(try cli(["list"], e).output?.contains(declined) == true)
+    }
+
+    @Test("PPMS: only the Sample's own channel; every channel, marked, while none is confirmed; a dead bridge has no plot")
+    func ppmsChannels() throws {
+        let header = "Comment,Time Stamp (sec),Status (code),Temperature (K),Magnetic Field (Oe),Sample Position (deg),"
+            + "Bridge 1 Resistivity (Ohm),Bridge 1 Excitation (uA),Bridge 2 Resistivity (Ohm),Bridge 2 Excitation (uA)"
+        let rows = (0..<20).map { ",\($0),1,10,\(Double($0) * 1000),0,\(100 + $0),500,\($0 < 10 ? 5 + $0 : 0),\($0 < 10 ? 500.0 : 0.002)" }
+        let loaded = try PPMSDATStandardizationAdapter().load(
+            sourceBytes: Data((["[Header]", "[Data]", header] + rows).joined(separator: "\r\n").utf8), originalFileName: "a.dat"
+        )
+        func figures(_ channels: [String]?) throws -> [RawPlotFigures.Figure] {
+            RawPlotFigures.build(try RawPlotTable(.legacyUnmapped(loaded), channels: channels), context: .init(sampleName: "S", workflowID: "MR")).figures
+        }
+        #expect(try figures(["ch2"]).map(\.signal) == ["Bridge 2"])
+        #expect(try figures(["ch2"])[0].points == 10)
+        #expect(try figures([measurementFileChannelID]).allSatisfy { $0.review.isEmpty })
+        #expect(try figures(nil).map(\.review) == Array(repeating: ["样品接在哪个通道还没确认"], count: 2))
+        #expect(try figures(nil).count == 2)
+    }
+
+    @Test("The command wants a clear selection and does not write while another SpinLab holds the Library")
+    func command() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        for words in [["draw"], ["draw", "--all", "--sample", "x"], ["erase"], ["list", "--source", "x"]] {
+            #expect(throws: (any Error).self) { _ = try cli(words, e) }
+        }
+        #expect(try cli(["draw", "--sample", "smp_none"], e).exitCode == 3)
+        let declined = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        #expect(throws: (any Error).self) {
+            try RawPlotRun.run(selection: .init(sourceIDs: [declined]), rootURL: e.root, service: e.service, lease: LibraryWriteLease()).failed.first.map { throw AppError.state($0.reasons.joined()) }
+        }
+        #expect(!FileManager.default.fileExists(atPath: e.root.appending(path: RawPlotStore.folderPath).path))
+    }
+}

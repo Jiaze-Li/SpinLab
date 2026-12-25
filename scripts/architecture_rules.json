@@ -124,6 +124,8 @@
         "Plot/Pipeline",
         "Plot/Preservation",
         "Plot/SeriesOrder",
+        "RawPlots/Logic",
+        "RawPlots/State",
         "Shell/Logic",
         "Shell/State",
         "Shell/UI"
@@ -133,6 +135,8 @@
         "Modules/AngularFit": "Logic",
         "Modules/IVAngleDependence": "Logic",
         "Modules/PowerLawFit": "Logic",
+        "RawPlots/Logic": "Logic",
+        "RawPlots/State": "State",
         "Shell/Logic": "Logic",
         "Shell/State": "State",
         "Shell/UI": "UI"

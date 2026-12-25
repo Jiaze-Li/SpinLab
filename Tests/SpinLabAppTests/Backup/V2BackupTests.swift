@@ -53,6 +53,20 @@ struct V2BackupTests {
         _ = try service.verifyBackup(at: snapshot)
     }
 
+    @Test("Raw-value pictures stay out of a snapshot; their record is in it")
+    func rawPlotPicturesAreLeftOut() throws {
+        let lib = try S.makeRichLibrary(withPending: false)
+        defer { lib.cleanup() }
+        for path in [RawPlotStore.indexPath + "/smp_1/src_1.json", RawPlotStore.imagesPath + "/smp_1/src_1/1-1-x.png"] {
+            let url = lib.root.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+        }
+        let service = lib.service()
+        let manifest = try service.verifyBackup(at: service.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory))
+        #expect(manifest.files.filter { $0.path.hasPrefix(RawPlotStore.folderPath) }.map(\.path) == [RawPlotStore.indexPath + "/smp_1/src_1.json"])
+    }
+
     @Test("Restore refuses a folder that is not empty and never writes into the original Library")
     func restoreOnlyIntoEmptyFolder() throws {
         let lib = try S.makeRichLibrary(withPending: false)

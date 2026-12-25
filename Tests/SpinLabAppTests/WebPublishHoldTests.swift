@@ -209,7 +209,7 @@ struct WebPublishHoldTests {
         }
         try add("filename_tokenization.json", in: book)
         let before = try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book)
-        for path in ["storage/src_1/raw.dat", "Logs/today.log", "records/research/topic/update.json", "records/research-plan/1-abc.md", "index/growth_projection.json", "_spinlab/library.sqlite-shm"] {
+        for path in ["storage/src_1/raw.dat", "Logs/today.log", "records/research/topic/update.json", "records/research-plan/1-abc.md", "index/growth_projection.json", "_spinlab/library.sqlite-shm", "_spinlab/raw_plots/images/smp_1/src_1/1-1-x.png"] {
             try add(path, in: fixture.library)
         }
         #expect(try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book) == before)
