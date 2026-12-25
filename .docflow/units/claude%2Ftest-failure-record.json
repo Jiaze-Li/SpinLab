@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T01:47:47.526Z",
+  "updatedAt": "2026-12-25T02:08:13.367Z",
   "task": {
     "id": "claude/test-failure-record",
     "branch": "claude/test-failure-record",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/test-failure-record",
     "started": "2026-12-25T01:47:33Z",
     "status": "In progress",
-    "current": "Save what was going on when a Swift test fails",
+    "current": "Failure record: no screen sizes, one file per test",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-25T02:04:51Z",
+        "text": "Save what was going on when a Swift test fails"
+      }
+    ],
     "commits": [
       {
         "sha": "635b1989bc3de6bc83dfd7cc4461a0dc27982973",
         "branch": "claude/test-failure-record",
         "timestamp": "2026-12-25T01:47:33Z",
         "message": "Save what was going on when a Swift test fails"
+      },
+      {
+        "sha": "12d338cac02ea99fba01b3c614bddec753cf8b66",
+        "branch": "claude/test-failure-record",
+        "timestamp": "2026-12-25T02:04:51Z",
+        "message": "Failure record: no screen sizes, one file per test"
       }
     ],
     "pr": null,
