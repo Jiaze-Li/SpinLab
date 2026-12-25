@@ -1,0 +1,58 @@
+import Foundation
+import SpinLabCore
+
+/// `--inbox-agent raw-plots draw | list`: the raw-value plots of a V2 Library.
+enum RawPlotCommand {
+    static let usage = "--inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> | list [--sample <uid,…>], each with [--library <folder>] [--out <file>]"
+
+    /// `draw` takes the Library's write lease and writes only the plots; `list` only reads. Exit code: 0 done, 1 when a
+    /// Source could not be read, 3 when nothing was selected or the Library cannot be written now.
+    static func run(arguments: [String], environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
+        let index = InboxAgentCommandLine.commandIndex(arguments) + 1
+        let action = arguments.indices.contains(index) ? arguments[index] : ""
+        guard ["draw", "list"].contains(action) else {
+            throw AppError.validation((action.isEmpty ? "raw-plots needs an action" : "Unknown raw-plots action \(action)") + ". Usage: \(usage)")
+        }
+        let all = action == "draw" && arguments.contains("--all")
+        let options: Set<String> = action == "draw" ? ["--sample", "--source", "--library", "--out"] : ["--sample", "--library", "--out"]
+        let words = try InboxAgentArguments.parse(arguments.filter { !(all && $0 == "--all") }, after: index, values: options, usage: usage)
+        func identifiers(_ name: String) -> Set<String>? {
+            words[name].map { Set($0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }) }
+        }
+        let selection = RawPlotRun.Selection(sampleUIDs: identifiers("--sample"), sourceIDs: identifiers("--source"))
+        let isLimited = selection.sampleUIDs != nil || selection.sourceIDs != nil
+        if action == "draw", all == isLimited {
+            throw AppError.validation("raw-plots draw needs either --all or --sample / --source. Usage: \(usage)")
+        }
+        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "raw-plots", words: words, environment: environment)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let data: Data
+        var exitCode: Int32 = 0
+        if action == "list" {
+            data = try encoder.encode(RawPlotStore(rootURL: libraryRoot).records().filter { selection.includes(sampleUID: $0.sampleUID, sourceID: $0.sourceID) })
+        } else {
+            let report = try draw(selection, libraryRoot: libraryRoot, lease: environment.lease)
+            exitCode = ["done": 0, "partial": 1][report.state] ?? 3
+            data = try encoder.encode(report)
+        }
+        guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
+        try data.write(to: output, options: .atomic)
+        return (nil, exitCode)
+    }
+
+    static func draw(_ selection: RawPlotRun.Selection, libraryRoot: URL, lease: LibraryWriteLease) throws -> RawPlotRun.Report {
+        guard case .v2 = LibraryLayoutRouter.resolve(rootURL: libraryRoot) else {
+            return .init(state: "refused", detail: "Only a SpinLab V2 Library can keep raw plots.")
+        }
+        let state = LibraryMigrationGuard.acquire(lease, rootURL: libraryRoot)
+        defer { lease.release() }
+        guard case .writable = state else {
+            guard case let .readOnly(reason) = state else { return .init(state: "readOnly", detail: "The Library could not be opened for writing.") }
+            return .init(state: "readOnly", detail: "\(reason). Close SpinLab, or open another Library in it, then run again.")
+        }
+        let service = LibraryAssetService(libraryStore: LibraryStore())
+        service.writeLease = lease
+        return try RawPlotRun.run(selection: selection, rootURL: libraryRoot, service: service, lease: lease)
+    }
+}

@@ -33,6 +33,13 @@ struct PlotTickLabelDistinctTests {
         #expect(Calc.formatTicks([196, 198, 200], step: 2) == ["196", "198", "200"])
     }
 
+    @Test("A label never rounds its tick to another number")
+    func halfStepsAreShown() {
+        #expect(Calc.formatTicks([7.5, 10, 12.5, 15], step: 2.5) == ["7.5", "10.0", "12.5", "15.0"])
+        #expect(Calc.formatTicks([185.375, 185.4, 185.425], step: 0.025) == ["185.375", "185.400", "185.425"])
+        #expect(Calc.formatTicks([0, 25, 50], step: 25) == ["0", "25", "50"])
+    }
+
     @Test("Data that differs only by floating-point noise gets the axis of constant data")
     func noiseIsConstant() {
         #expect(PlotAxisBounds.isDegenerate(0.2, 0.2))

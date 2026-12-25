@@ -4,7 +4,7 @@ Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatm
 
 ## Text Style
 
-- `[HARD][must]` **Arial only.** All figure text — title, axis titles, tick labels, legend, colorbar labels, scale bar, data/point labels, math annotations (sub/superscripts, Greek letters) — uses the Arial family. Regular, Bold and Italic may coexist.
+- `[HARD][must]` **Arial only.** All figure text — title, axis titles, tick labels, legend, colorbar labels, scale bar, data/point labels, math annotations (sub/superscripts, Greek letters) — uses the Arial family. Regular, Bold and Italic may coexist. The one exception is the mark 待核对 on a raw-value plot, whose characters Arial does not have; the system font supplies them.
 - `[HARD][must]` **Pure black or pure white only.** Text color is opaque `#000000` or `#FFFFFF`. No gray, no series/curve color, no translucent text. Anti-aliasing fringe pixels do not count as a violation.
 - `[HARD][must]` **No text stroke, no text shadow.**
 - `[HARD][must]` Text outside the plot area is black by default. The in-figure AFM scale bar keeps its black/white choice (white default).
@@ -45,6 +45,15 @@ Default labels and display units (stored values are SI; the conversion goes thro
 - The user can change the display unit of any convertible axis to another unit of the same dimension. Plotted values, ticks, fit values and the unit in the default label all convert together; stored values never change.
 - The Temperature Dependence left quantity `E_AHE³ω / E_xx³` is a different ratio from the Scaling Law y quantity `E_AHE³ω / (E_xx³·σxx)` and is never merged with it.
 - A label the user typed always wins over the default. A plot with no typed label shows the current default label, also when restored from an older Pack. Changing a default label never rewrites a stored Pack, key or user label.
+
+## Raw-value plots
+
+Raw-value plots (`raw-plots draw`) show a measurement as it was recorded, before any analysis.
+
+- One horizontal axis per figure and one figure per recorded signal. A sweep out and back, or repeated, is one curve; a new figure starts only when a held condition changes.
+- The numbers are the recorded ones in readable units: no centring, background removal, smoothing, averaging or sign change, and no judgement of noise. A doubtful figure is drawn like any other, and 待核对 stands at the end of its title; the reasons are in its record.
+- The title names the Sample, device, temperature and the recorded column. There is no legend.
+- Vertical axis: `V_{X}^{nω}` or `V_{Y}^{nω}` for a lock-in voltage (without `nω` when the harmonic is not known), `R_{xx}` or `R_{xy}` when the Dataset says which, otherwise `R`. Horizontal axis: `μ₀H`, `Temperature`, `Current`, `Sample position (deg)` as recorded by the instrument, or `Frequency`.
 
 ## Compatibility
 
