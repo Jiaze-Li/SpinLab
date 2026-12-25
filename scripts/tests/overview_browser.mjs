@@ -279,6 +279,12 @@ try {
       assert.equal(await run(`const c = ${card('smp_5')}; $('.ov-toggle', c).click(); return $$('.ov-new').length`), 0);
       samples[5].loops.pop();
     });
+    await check('the page does not wait for the storage of the browser', async () => {
+      const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: 'indexedDB.open = () => ({});' }, sessionId);
+      await send('Page.enable', {}, sessionId);
+      try { await open(); } finally { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier }, sessionId); }
+      assert.equal(await run(`return $$('.ov-star').length`), COUNT);
+    });
     await check('curves that do not load say so and come back later', async () => {
       failing = '/raw-plots/curves/smp_398.json';
       await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);

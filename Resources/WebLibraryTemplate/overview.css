@@ -83,6 +83,7 @@ html:has(.ov-body), .ov-body { overflow-x: clip; }
 .ov-table { overflow-x: auto; }
 .ov-table table { border-collapse: collapse; font-size: 13px; width: 100%; }
 .ov-table th, .ov-table td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ov-table td:last-child { white-space: normal; overflow-wrap: anywhere; min-width: 260px; }
 .ov-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .ov-pictures a { color: var(--text); font-size: 12px; text-decoration: none; }
 .ov-pictures img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 6px; }

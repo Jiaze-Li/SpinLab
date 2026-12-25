@@ -68,10 +68,15 @@
     }
   }
 
-  async function start(overview, onChange) {
+  /** The stars of the page data are there at once; those still on their way follow, so the page never waits for the browser's storage. */
+  function start(overview, onChange) {
     libraryId = overview.libraryId ?? null;
     overview.samples.filter((sample) => sample.starred).forEach(({ uid }) => published.add(uid));
-    if (!libraryId) return;
+    changed = onChange;
+    if (libraryId) void resume();
+  }
+
+  async function resume() {
     try {
       const items = await store.listOutbox();
       read(items);
@@ -81,7 +86,6 @@
         void check();
       }
     } catch { /* without the browser's storage the published stars still show */ }
-    changed = onChange;
   }
 
   const html = (uid) => (libraryId ? `<button type="button" class="ov-star" aria-pressed="${has(uid)}" aria-label="Star">${has(uid) ? "★" : "☆"}</button>` : "");

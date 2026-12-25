@@ -149,6 +149,7 @@
   }
 
   function arrange() {
+    if (!samples.length) return; // still loading
     const wanted = $("ov-search").value.toLowerCase().split(/\s+/).filter(Boolean);
     const any = samples.some(({ uid }) => stars.has(uid)), only = any && choice.starred;
     $("ov-starred").disabled = !any;
@@ -285,17 +286,9 @@
   });
 
   async function start() {
+    let overview;
     try {
-      const overview = await readJSON("overview.json");
-      await stars.start(overview, (uid) => {
-        const card = cards.get(uid);
-        if (card) {
-          card.querySelector(".ov-star")?.replaceWith(document.createRange().createContextualFragment(stars.html(uid)));
-          card.querySelector(".ov-star-failed")?.remove();
-          card.querySelector("header").insertAdjacentHTML("afterend", stars.problemHtml(uid));
-          arrange();
-        }
-      });
+      overview = await readJSON("overview.json");
       samples = build(overview.samples).map((sample) => ({ ...sample, mark: mark(sample.stamp) }));
     } catch {
       $("ov-count").textContent = "The recorded loops could not be loaded.";
@@ -315,6 +308,14 @@
       card.dataset.uid = sample.uid;
       return [sample.uid, card];
     }));
+    stars.start(overview, (uid) => {
+      const card = cards.get(uid);
+      if (!card) return; // a Sample that has no loops any more
+      card.querySelector(".ov-star").replaceWith(document.createRange().createContextualFragment(stars.html(uid)));
+      card.querySelector(".ov-star-failed")?.remove();
+      card.querySelector("header").insertAdjacentHTML("afterend", stars.problemHtml(uid));
+      arrange();
+    });
     samples.forEach(renderCard);
     arrange();
     showNew();
