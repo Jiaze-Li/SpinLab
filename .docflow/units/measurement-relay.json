@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T09:47:51.424Z",
+  "task": {
+    "id": "measurement-relay",
+    "branch": "measurement-relay",
+    "title": "measurement-relay",
+    "task": "Development branch: measurement-relay",
+    "started": "2026-12-25T17:47:17+08:00",
+    "status": "In progress",
+    "current": "Move new measurement folders from download to archive, Library and plots, each step checked",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "713e3834860cab7c75d13a61be73303b5ba5bbb0",
+        "branch": "measurement-relay",
+        "timestamp": "2026-12-25T17:47:17+08:00",
+        "message": "Move new measurement folders from download to archive, Library and plots, each step checked"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
