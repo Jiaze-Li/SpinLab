@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T12:44:18.671Z",
+  "updatedAt": "2026-12-25T13:24:23.124Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -8,7 +8,7 @@
     "task": "Development branch: overview-page",
     "started": "2026-12-25T19:37:40+08:00",
     "status": "In progress",
-    "current": "Wait for the first sample's own loops in the overview page test",
+    "current": "Merge main with the build fix for GitHub's Macs",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-25T20:43:59+08:00",
         "text": "Say for every recorded plot which test it is, by what was swept"
+      },
+      {
+        "at": "2026-12-25T21:24:08+08:00",
+        "text": "Wait for the first sample's own loops in the overview page test"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "overview-page",
         "timestamp": "2026-12-25T20:43:59+08:00",
         "message": "Wait for the first sample's own loops in the overview page test"
+      },
+      {
+        "sha": "dc97b81c8efa0fcf8870136cdebfa0cb35b7a2aa",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T21:24:08+08:00",
+        "message": "Merge main with the build fix for GitHub's Macs"
       }
     ],
     "pr": {
