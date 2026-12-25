@@ -114,6 +114,7 @@ enum InboxAgentCommandLine {
         if command == "archive-folders" { return try archiveFolders(arguments: arguments, environment: environment) }
         if command == "trial" { return try trial(arguments: arguments, environment: environment) }
         if command == "analyze" { return try analyze(arguments: arguments, environment: environment) }
+        if command == "relay" { return try MeasurementRelayCommand.run(arguments: arguments, environment: environment) }
         if command == "raw-plots" { return try RawPlotCommand.run(arguments: arguments, environment: environment) }
         if command == "topics" { return try topics(arguments: arguments, environment: environment) }
         if command == "growths" { return try growths(arguments: arguments, environment: environment) }
@@ -156,10 +157,7 @@ enum InboxAgentCommandLine {
             }
             var answers: InboxAgentAnswers?
             if let path = value("--answers") {
-                answers = try JSONDecoder().decode(InboxAgentAnswers.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
-                guard answers?.schema == InboxAgentAnswers.schemaName else {
-                    throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
-                }
+                answers = try Self.answers(at: path)
             }
             // Without --archive-root the Library settings' folder of each batch prefix decides (#599).
             let prefixRoots = archive == nil ? ArchiveRootSettings.urls(environment.settingsStore.load()) : [:]
@@ -228,7 +226,7 @@ enum InboxAgentCommandLine {
             exitCode = report.state == "done" ? 0 : report.state == "partial" ? 1 : 3
             data = try encoder.encode(report)
         default:
-            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, raw-plots, analyze, topics, growths, new-samples, samples or archive-folders")
+            throw AppError.validation("Use --inbox-agent preview, apply, run, trial, plot, raw-plots, relay, analyze, topics, growths, new-samples, samples or archive-folders")
         }
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try checkOutput()
@@ -370,6 +368,14 @@ enum InboxAgentCommandLine {
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try data.write(to: output, options: .atomic)
         return (nil, exitCode)
+    }
+
+    static func answers(at path: String) throws -> InboxAgentAnswers {
+        let answers = try JSONDecoder().decode(InboxAgentAnswers.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        guard answers.schema == InboxAgentAnswers.schemaName else {
+            throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
+        }
+        return answers
     }
 
     static let runUsage = "--inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] [--confirm <planDigest>] [--out <run.json>]"

@@ -12,14 +12,23 @@ struct StoredSourceTableReader {
         let droppedRows: Int
     }
 
-    func load(sourceID: String, rootURL: URL) throws -> StoredTable {
+    /// Reads the stored copy back and says whether it holds exactly these bytes.
+    func holds(sha256: String, sourceID: String, rootURL: URL) throws -> Bool {
+        try AssetHashing.sha256Hex(content(sourceID: sourceID, rootURL: rootURL).bytes) == sha256
+    }
+
+    private func content(sourceID: String, rootURL: URL) throws -> SourceContent {
         try service.requireV2(rootURL)
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
         guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: service.fileManager) else {
             throw LibraryAssetError.assetNotFound(sourceID)
         }
-        let content = try service.readSource(db, sourceID: sourceID, rootURL: rootURL)
+        return try service.readSource(db, sourceID: sourceID, rootURL: rootURL)
+    }
+
+    func load(sourceID: String, rootURL: URL) throws -> StoredTable {
+        let content = try content(sourceID: sourceID, rootURL: rootURL)
         let name = content.originalFileName
         let measurement: LoadedMeasurement
         switch (name as NSString).pathExtension.lowercased() {

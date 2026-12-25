@@ -67,7 +67,7 @@ struct InboxAgentPreviewService {
                 measurements.append(empty)
                 continue
             }
-            guard let pending = pendingImport(for: scanned.analysisInput.url) else { continue }
+            guard var pending = pendingImport(for: scanned.analysisInput.url) else { continue }
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
             let snapshot = routing.pendingRoutingSnapshot(for: pending)
             let presentation = presentationBuilder.build(pending: pending, routingSnapshot: snapshot)
@@ -83,7 +83,11 @@ struct InboxAgentPreviewService {
                 personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil),
                 questionIDs: [], status: "ready"
             )
-            askAboutTarget(&questions, about: &measurement, snapshot: snapshot, library: library, answers: request.answers)
+            askAboutTarget(&questions, about: &measurement, pending: pending, snapshot: snapshot, library: library, answers: request.answers)
+            if measurement.workflow.source == "answer", let workflow = measurement.workflow.value {
+                pending = importPipeline.readingConditions(pending, asWorkflow: workflow)
+                measurement.conditions = conditionValues(draft: draftBuilder.draft(for: pending, suggestedProjectName: nil), hints: pending.parsedHints)
+            }
             // The folder follows the batch of the sample as settled just now (a Library sample's own batch wins).
             let batch = measurement.sample.sampleUID.flatMap { library.sample(uid: $0)?.batchId } ?? measurement.sample.batch
             let route = router.route(batch: batch)
@@ -106,6 +110,7 @@ struct InboxAgentPreviewService {
             } else {
                 if let sha = input.sha256 { firstPathBySHA[sha] = input.path }
                 measurement.library = libraryPlan(for: measurement, input: input, url: scanned.analysisInput.url, library: library)
+                InboxAgentChannelSamples.plan(&measurement) { libraryPlan(for: $0, input: input, url: scanned.analysisInput.url, library: library) }
             }
             measurement.status = Self.status(of: measurement, input: input)
             measurements.append(measurement)
@@ -162,9 +167,12 @@ struct InboxAgentPreviewService {
     }
 
     /// The Inbox's own reading of one file, as the Inbox page builds it when the file is dropped in.
-    func pendingImport(for url: URL) -> SpinLabDomain.PendingImport? {
+    /// `workflow`: the measurement type an answer named, when no rule did.
+    func pendingImport(for url: URL, answeredWorkflow workflow: String? = nil) -> SpinLabDomain.PendingImport? {
         let imported = ImportedMeasurementFile(fileName: url.lastPathComponent, sourceFileURL: url, originalFileURL: url)
-        return importPipeline.importFiles([imported]).first
+        let pending = importPipeline.importFiles([imported]).first
+        guard let pending, let workflow else { return pending }
+        return importPipeline.readingConditions(pending, asWorkflow: workflow)
     }
 
     func sampleList(libraryRoot: URL?, query: String?) -> InboxAgentSampleList {

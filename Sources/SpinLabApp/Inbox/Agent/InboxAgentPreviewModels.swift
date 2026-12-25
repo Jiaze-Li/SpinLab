@@ -83,6 +83,8 @@ struct InboxAgentPreview: Codable, Equatable {
         var questionIDs: [String]
         /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable", "skipped" or "discard" (no data: the measurement and all its files).
         var status: String
+        /// Answered with the measurement type: only the original file is stored, no Dataset is made of it.
+        var originalOnly: Bool? = nil
     }
 
     struct FileEntry: Codable, Equatable {
@@ -131,6 +133,16 @@ struct InboxAgentPreview: Codable, Equatable {
         var libraryDisplayName: String?
         /// With "severalInLibrary": every active Library sample the file's sample name fits.
         var candidateSampleUIDs: [String]? = nil
+        /// A file that holds several samples, one per channel, as answered: the file is stored once for each of them.
+        /// `sampleUID` is then the first one, which decides the archive folder.
+        var channelTargets: [ChannelTarget]? = nil
+
+        struct ChannelTarget: Codable, Equatable {
+            var sampleUID: String
+            var libraryDisplayName: String
+            var channels: [String]
+            var library: LibraryPlan
+        }
     }
 
     struct Warning: Codable, Equatable {
@@ -178,13 +190,13 @@ struct InboxAgentPreview: Codable, Equatable {
         /// Stable across previews: kind plus subject, so the same doubt is asked once and an answer
         /// written for one preview still fits the next.
         var id: String
-        /// "sampleNotInLibrary", "sampleSeveralInLibrary", "sampleAmbiguous", "sampleUnknown", "workflowUnknown",
+        /// "sampleNotInLibrary", "sampleSeveralInLibrary", "sampleAmbiguous", "sampleUnknown", "channelSamples", "workflowUnknown",
         /// "archiveRoot", "archiveConflict", "archiveTypeFolder", "archiveSampleFolder" or "archiveDevice".
         var kind: String
         var subject: String
         var why: String
         var measurementIDs: [String]
-        /// What an answer may say, as answer fields: "sampleUID", "workflowID", "archiveFolder", "skip".
+        /// What an answer may say, as answer fields: "sampleUID", "channelSamples", "workflowID", "originalOnly", "archiveFolder", "skip".
         var accepts: [String]
         var candidates: [Candidate]
     }
@@ -210,6 +222,12 @@ struct InboxAgentAnswers: Codable, Equatable {
         var skip: Bool?
         /// For the archive-folder questions: the one folder name to use.
         var archiveFolder: String?
+        /// For a file with several samples: channel -> sample UID for every channel the name lists, "" for a channel
+        /// that belongs to no Library sample (it is then not stored).
+        var channelSamples: [String: String]? = nil
+        /// With `workflowID`: store the original file and make no Dataset, because the type's mapping does not say what
+        /// these columns hold (a 2ω run read with the 3ω mapping would call its second lock-in 3ω).
+        var originalOnly: Bool? = nil
     }
 
     func answer(for questionID: String) -> Answer? {

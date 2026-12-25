@@ -17,12 +17,17 @@ struct InboxAgentApplyService {
         var cleanInput = false
         /// With `cleanInput`: move those files to the Trash instead of deleting them (the one-step run, #601).
         var moveInputToTrash = false
+        /// Leave the input folder exactly as it is: files the plan discards are not moved to the Trash either (the relay).
+        var keepInput = false
+        /// false: only the personal archive copy, so it can be checked before anything is stored (the relay).
+        var storesInLibrary = true
     }
 
     var previewService: InboxAgentPreviewService
     var workflowDefinitions: [WorkflowDefinition]
     var applyService = InboxArchiveApplyService()
     var lease: LibraryWriteLease = .shared
+    var leaseHolder: LibraryWriteLease.Holder = .app
     var now: () -> Date = Date.init
     var removeInputFile: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
@@ -61,9 +66,9 @@ struct InboxAgentApplyService {
         let writers = Self.writers(of: fresh, router: router)
         let otherArchive = router.otherFilesPlanner(measurements: fresh.measurements)
         let otherWriter = otherArchive.archiveRoot.map { InboxAgentArchiveWriter(archiveRoot: $0) }
-        let toStore = fresh.measurements.filter { $0.decisionForRun == "apply" }
-        var libraryWriter = LibraryRun(root: request.preview.libraryRoot, needed: !toStore.isEmpty, lease: lease)
-        result.library.state = libraryWriter.state
+        let toStore = request.storesInLibrary ? fresh.measurements.filter { $0.decisionForRun == "apply" } : []
+        var libraryWriter = LibraryRun(root: request.preview.libraryRoot, needed: !toStore.isEmpty, lease: lease, holder: leaseHolder)
+        result.library.state = request.storesInLibrary ? libraryWriter.state : "notRun"
         result.library.detail = libraryWriter.detail
         defer { libraryWriter.close() }
 
@@ -74,8 +79,8 @@ struct InboxAgentApplyService {
                 archive = archiveStep(measurement, inputRoot: inputRoot, writer: writers.measurement[measurement.id], summary: &result.archive)
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
-            if decision == "apply" {
-                library = libraryStep(measurement, plan: fresh, inputRoot: inputRoot, run: libraryWriter, summary: &result.library)
+            if decision == "apply", request.storesInLibrary {
+                library = librarySteps(measurement, plan: fresh, inputRoot: inputRoot, run: libraryWriter, summary: &result.library)
             } else if decision == "archiveOnly" {
                 // Why it is not stored: the same bytes come from another file of this batch, or the file is empty.
                 library.detail = measurement.library.detail
@@ -93,9 +98,9 @@ struct InboxAgentApplyService {
         }
         // Discarded files go to the Trash on every confirmed run, whether or not input cleaning was asked for.
         let discarded = (fresh.measurements.flatMap(\.files) + fresh.otherFiles).filter { $0.discard != nil }
-        var discard = discarded.isEmpty ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(discarded)
+        var discard = discarded.isEmpty || request.keepInput ? nil : InboxAgentDiscardRunner(inputRoot: inputRoot, trash: trashInputFile).run(discarded)
         let trashed = discard?.files.filter { $0.outcome == "movedToTrash" }.map(\.path) ?? []
-        if request.cleanInput, fresh.archive.state == "given" {
+        if request.cleanInput, !request.keepInput, fresh.archive.state == "given" {
             result.cleanup = InboxAgentInputCleanup.Runner(
                 inputRoot: inputRoot, writers: writers.byPath,
                 remove: request.moveInputToTrash ? trashInputFile : removeInputFile, movesToTrash: request.moveInputToTrash
@@ -215,6 +220,18 @@ struct InboxAgentApplyService {
         }
     }
 
+    /// The files of the plan that the archive does not hold with the planned bytes, read back from the archive now.
+    func filesMissingFromArchive(_ plan: InboxAgentPreview, request: InboxAgentPreviewService.Request) -> [String] {
+        let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request)).byPath
+        let unplaced = Set(plan.unplacedFiles)
+        let files = plan.measurements.filter { !["skip", "discard"].contains($0.decisionForRun) }.flatMap(\.files)
+            + plan.otherFiles.filter { $0.discard == nil && !unplaced.contains($0.path) }
+        return files.filter { file in
+            guard let sha = file.sha256, let writer = writers[file.path] else { return true }
+            return !writer.holdsSameBytes(at: file.archivedAs, sha256: sha)
+        }.map(\.path)
+    }
+
     // MARK: - SpinLab Library
 
     /// The Library side of one run: the write lease is held from the first write to the end of the run.
@@ -225,7 +242,7 @@ struct InboxAgentApplyService {
         let lease: LibraryWriteLease
         private var holds = false
 
-        init(root: URL?, needed: Bool, lease: LibraryWriteLease) {
+        init(root: URL?, needed: Bool, lease: LibraryWriteLease, holder: LibraryWriteLease.Holder) {
             self.root = root
             self.lease = lease
             guard needed else { state = "notNeeded"; return }
@@ -235,7 +252,7 @@ struct InboxAgentApplyService {
                 detail = "Only a SpinLab V2 Library can be written by a confirmed run."
                 return
             }
-            switch LibraryMigrationGuard.acquire(lease, rootURL: root) {
+            switch LibraryMigrationGuard.acquire(lease, rootURL: root, as: holder) {
             case .writable:
                 state = "written"
                 holds = true
@@ -259,8 +276,31 @@ struct InboxAgentApplyService {
         }
     }
 
-    private func libraryStep(
+    /// One step per sample of a file that holds several, reported together: the first one that is not finished decides.
+    private func librarySteps(
         _ measurement: InboxAgentPreview.Measurement, plan: InboxAgentPreview, inputRoot: URL, run: LibraryRun,
+        summary: inout InboxAgentApplyResult.LibrarySummary
+    ) -> InboxAgentApplyResult.LibraryStep {
+        guard let targets = measurement.sample.channelTargets, !targets.isEmpty else {
+            return libraryStep(measurement, channels: nil, plan: plan, inputRoot: inputRoot, run: run, summary: &summary)
+        }
+        let steps = targets.map { target in
+            var one = measurement
+            (one.sample.sampleUID, one.library) = (target.sampleUID, target.library)
+            return libraryStep(one, channels: target.channels, plan: plan, inputRoot: inputRoot, run: run, summary: &summary)
+        }
+        var all = steps.first { !["stored", "alreadyStored"].contains($0.source) } ?? steps.first { $0.source == "stored" } ?? steps[0]
+        all.sampleUID = measurement.sample.sampleUID
+        all.sourceIDs = steps.flatMap(\.sourceIDs)
+        all.dataset = steps.map(\.dataset).first { !["standardized", "notStandardized"].contains($0) }
+            ?? steps.map(\.dataset).first { $0 != "standardized" } ?? "standardized"
+        let details = zip(targets, steps).compactMap { target, step in step.detail.map { "\(target.libraryDisplayName): \($0)" } }
+        all.detail = details.isEmpty ? nil : details.joined(separator: " ")
+        return all
+    }
+
+    private func libraryStep(
+        _ measurement: InboxAgentPreview.Measurement, channels: [String]?, plan: InboxAgentPreview, inputRoot: URL, run: LibraryRun,
         summary: inout InboxAgentApplyResult.LibrarySummary
     ) -> InboxAgentApplyResult.LibraryStep {
         var step = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
@@ -302,7 +342,8 @@ struct InboxAgentApplyService {
             step.detail = "The original file changed or cannot be read since the plan was confirmed. Nothing was stored."
             return step
         }
-        guard let pending = previewService.pendingImport(for: url) else {
+        let answered = measurement.workflow.source == "answer" ? measurement.workflow.value : nil
+        guard let pending = previewService.pendingImport(for: url, answeredWorkflow: answered) else {
             summary.failed += 1
             step.source = "failed"
             step.detail = "The Inbox no longer reads this file."
@@ -310,7 +351,8 @@ struct InboxAgentApplyService {
         }
         var draft = previewService.draftBuilder.draft(for: pending, suggestedProjectName: nil)
         if let workflow = measurement.workflow.value { draft.workflowID = workflow }
-        draft.v2Targets = [V2IngestTarget(sampleUID: uid, ingestOperationID: operationID)]
+        draft.originalOnly = measurement.originalOnly == true
+        draft.v2Targets = [V2IngestTarget(sampleUID: uid, ingestOperationID: operationID, effectiveChannelIDs: channels)]
         do {
             let applied = try applyService.apply(
                 pending: pending, targets: [], libraryIndex: Self.unusedV1Index, libraryStore: previewService.libraryStore,
@@ -398,7 +440,7 @@ struct InboxAgentApplyService {
         if result.state == "done" {
             let unfinished = result.measurements.contains { m in
                 (m.decision != "skip" && !["done", "doneSkippingConflicts", "inputIsArchive", "notRun"].contains(m.archive.state))
-                    || (m.decision == "apply" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
+                    || (m.decision == "apply" && result.library.state != "notRun" && !(["stored", "alreadyStored"].contains(m.library.source) && ["standardized", "notStandardized"].contains(m.library.dataset)))
             } || result.otherFiles.contains { !["added", "alreadyPresent", "notPlaced"].contains($0.outcome) }
                 || (result.cleanup?.failed ?? 0) > 0
                 || (result.discard?.failed ?? 0) > 0
