@@ -105,6 +105,17 @@ struct RawPlotTable: Sendable {
         return nil
     }
 
+    /// Lock-in signals whose harmonic neither the file nor a mapping states take the one the file name says
+    /// (`…_2w_…`: both lock-ins read the second harmonic), marked as not confirmed.
+    mutating func nameHarmonic(fromFileName name: String) {
+        guard name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains("2w") else { return }
+        for index in signals.indices where signals[index].harmonic == nil {
+            guard case .voltage = signals[index].kind else { continue }
+            signals[index].harmonic = 2
+            signals[index].review.append("谐波是按文件名里的 2w 标的，还没确认")
+        }
+    }
+
     // MARK: Lock-in text files (.lvm)
 
     private static let lvmNames = [

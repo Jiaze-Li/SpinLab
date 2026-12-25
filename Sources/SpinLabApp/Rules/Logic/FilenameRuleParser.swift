@@ -34,7 +34,8 @@ struct FilenameRuleParser {
         self.ruleSet = ruleSet
     }
 
-    func parse(from fileURL: URL) -> SpinLabDomain.ParsedFilenameHints {
+    /// `confirmedWorkflowID`: a measurement type the researcher named; the conditions are then read by that type's inputs.
+    func parse(from fileURL: URL, confirmedWorkflowID: String? = nil) -> SpinLabDomain.ParsedFilenameHints {
         let originalFileStem = fileURL.deletingPathExtension().lastPathComponent
         let originalParentName = fileURL.deletingLastPathComponent().lastPathComponent
         let originalGrandparentName = fileURL.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
@@ -105,7 +106,8 @@ struct FilenameRuleParser {
                     .map { uniquePreservingOrder(ruleSet.substrateTags(from: substrateTokens(from: $0.tokens))) }.first { !$0.isEmpty } ?? []
             )
         }
-        let declaredInputs = ruleSet.declaredInputs(forWorkflowID: measurement)
+        let conditionsWorkflow = confirmedWorkflowID ?? measurement
+        let declaredInputs = ruleSet.declaredInputs(forWorkflowID: conditionsWorkflow)
         let deviceInputs = ruleSet.workflowDeclaredInputs.values.joined().filter { $0.id == BuiltInConditionID.device }
         let channelHints = channelHints(from: fileTokens, deviceInputs: deviceInputs)
         let fileSampleResolution = resolveFileSampleKey(
@@ -133,7 +135,7 @@ struct FilenameRuleParser {
         let typedConditions = recognition.typedValues
         var conditionValues = typedConditions.mapValues(\.displayText)
         if conditionValues["harmonic"] == nil,
-           measurement == "IV",
+           conditionsWorkflow == "IV",
            let harmonic = harmonicValue(from: fileTokens) {
             conditionValues["harmonic"] = harmonic
         }
@@ -147,7 +149,7 @@ struct FilenameRuleParser {
             hintSources["sampleID#\(idx)"] = item.ruleRef
         }
 
-        let workflowSourceScope = (measurement?.isEmpty == false) ? measurement! : "shared"
+        let workflowSourceScope = (conditionsWorkflow?.isEmpty == false) ? conditionsWorkflow! : "shared"
         for id in typedConditions.keys {
             hintSources["condition.\(id)"] = "workflow:\(workflowSourceScope).\(id)"
         }

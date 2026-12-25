@@ -21,7 +21,9 @@ enum InboxAgentAutoGate {
         var detail: String
     }
 
-    static func judge(_ preview: InboxAgentPreview) -> Judgment {
+    /// `keepsInput`: the run copies and never empties the input folder (the relay), so what stays there is no problem, and
+    /// a measurement that is stored already only has to be confirmed.
+    static func judge(_ preview: InboxAgentPreview, keepsInput: Bool = false) -> Judgment {
         var problems: [Problem] = []
         func add(_ kind: String, _ subject: String, _ detail: String) { problems.append(.init(kind: kind, subject: subject, detail: detail)) }
 
@@ -40,7 +42,8 @@ enum InboxAgentAutoGate {
         }
         for m in measurements {
             let subject = m.analysisInput
-            if m.status != "ready" {
+            let isStored = keepsInput && m.status == "alreadyInLibrary" && m.library.plan == "reuseExistingSource"
+            if m.status != "ready", !isStored {
                 add("measurement", subject, "Its status is \(m.status), not ready" + (m.library.detail.map { ": \($0)" } ?? "."))
             }
             for warning in m.warnings { add("warning", subject, warning.message) }
@@ -53,7 +56,7 @@ enum InboxAgentAutoGate {
             if m.personalArchive.segments.map({ [$0.typeFolder, $0.sampleFolder, $0.deviceFolder].contains { $0.source == "answer" } }) == true {
                 add("answer", subject, "Its archive folder was settled by an answer, not by a rule.")
             }
-            if m.library.plan != "newSource" {
+            if m.library.plan != "newSource", !isStored {
                 add("library", subject, "Its Library plan is \(m.library.plan)" + (m.library.detail.map { ": \($0)" } ?? "."))
             }
             if !["copy", "alreadyArchived"].contains(m.personalArchive.plan) {
@@ -72,7 +75,7 @@ enum InboxAgentAutoGate {
         for path in preview.unreadable {
             add("unreadable", path, "It cannot be read, so what it holds is not known.")
         }
-        for entry in preview.inputCleanup where !["clean", "discard"].contains(entry.action) {
+        for entry in preview.inputCleanup where !keepsInput && !["clean", "discard"].contains(entry.action) {
             add("inputCleanup", entry.path, "It would stay in the input folder: \(entry.reason ?? "no reason given").")
         }
         return Judgment(decision: problems.isEmpty ? "autoApply" : "stop", problems: problems)

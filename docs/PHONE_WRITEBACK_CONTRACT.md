@@ -38,7 +38,8 @@ only one of them writes at a time, because each must hold the Library's write le
   publishes. An app opening during such a run waits for it (up to 15 seconds) instead of opening read-only. When
   anything other than a plan edit was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
   Publish; a failed publish is retried after 10 minutes. The same run also publishes every other Library or Rules
-  Book change, which needs no phone token ([Automatic publish](WEB_LIBRARY.md#automatic-publish)). Its last run is recorded in
+  Book change, which needs no phone token, and before that moves new measurement folders on when the
+  [measurement relay](architecture/inbox/AGENT_CLI.md#measurement-relay-relay) is switched on ([Automatic publish](WEB_LIBRARY.md#automatic-publish)). Its last run is recorded in
   `background_intake.json` in the app's Application Support folder (`--background-intake status` prints it),
   failures also in `app_events.log`, and its output in `~/Library/Logs/SpinLab/background-intake.log`.
 

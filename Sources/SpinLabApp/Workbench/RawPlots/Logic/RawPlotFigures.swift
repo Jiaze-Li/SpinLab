@@ -8,7 +8,7 @@ enum RawPlotFigures {
     typealias Quantity = RawPlotTable.Quantity
 
     /// Changing how a figure is drawn or marked needs a new number, so that stored figures are drawn again.
-    static let methodVersion = 1
+    static let methodVersion = 2
     static let reviewMark = "待核对"
 
     /// What the Library says about the measurement.

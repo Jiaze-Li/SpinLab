@@ -1,0 +1,299 @@
+import Foundation
+import SpinLabCore
+
+/// The relay of a measurement folder (#604): Download folder -> personal archive -> Library -> raw-value plots.
+/// Each step starts only after the one before was checked by reading back what it wrote, and a folder with any doubt
+/// stops as a whole with every reason. The input folder is only read. It adds no import logic: the plan is the Inbox
+/// preview, the gate `InboxAgentAutoGate`, the writes the confirmed run and the drawing `RawPlotRun`.
+///
+/// It is off until a folder is chosen with `relay on`. The background run then calls it once a minute.
+struct MeasurementRelay {
+    var store = Store()
+    var lease: LibraryWriteLease = .shared
+    var leaseHolder: LibraryWriteLease.Holder = .app
+    var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
+    var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
+    var configureRules: () -> String = LibraryMigrationRunner.configureRulesLikeTheApp
+    /// Tells the researcher that a folder stopped; false when it could not be shown.
+    var notify: @Sendable (_ title: String, _ body: String) async -> Bool = { _, _ in false }
+    var logger: AppLogger = .shared
+
+    /// A folder is taken once it has looked the same for this long, so a copy under way is never read.
+    static let quietDelay: TimeInterval = 120
+    /// A folder that stopped or failed is looked at again after this long: a missing sample may have been added since.
+    static let retryDelay: TimeInterval = 600
+
+    struct Batch: Codable, Equatable {
+        /// Names, sizes and dates of the files, as last seen.
+        var signature: String
+        var seenAt: Date
+        /// "settling" (still changing or new), "done", "stopped" (a doubt or a failed check), "waiting" (the Library is open elsewhere).
+        var state: String
+        /// The last step that was checked: "download", "archive", "library" or "plots".
+        var checked: String?
+        var problems: [String] = []
+        var measurements = 0
+        var stored = 0
+        var alreadyStored = 0
+        var plots = 0
+        var plotsToReview = 0
+        /// Files without data and stray logs: they stay in the input folder and go nowhere.
+        var leftOut: [String] = []
+        /// Stored measurements that have no plot, and why.
+        var withoutPlot: [String] = []
+        var triedAt: Date?
+        var notifiedAt: Date?
+
+        func line(_ name: String) -> String {
+            state == "done"
+                ? "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)"
+                : "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ")
+        }
+    }
+
+    struct Record: Codable, Equatable {
+        var schema = "spinlab.measurement-relay/v1"
+        /// nil: the relay is off.
+        var watchFolder: String?
+        var batches: [String: Batch] = [:]
+        /// When stored measurements without plots were last drawn, so a failing one is not tried every minute.
+        var drewMissingAt: Date?
+    }
+
+    /// The relay's setting and what became of each folder, beside the app's other internal state.
+    struct Store {
+        var url: URL = AppInternalPaths().appSupportDirectoryURL.appending(path: "measurement_relay.json")
+
+        /// Throws when the file is there but cannot be read: a lost record must not look like "off".
+        func load() throws -> Record {
+            guard FileManager.default.fileExists(atPath: url.path) else { return Record() }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return try decoder.decode(Record.self, from: Data(contentsOf: url))
+        }
+
+        func save(_ record: Record) throws {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            encoder.dateEncodingStrategy = .iso8601
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try encoder.encode(record).write(to: url, options: .atomic)
+        }
+    }
+
+    // MARK: - Which folders
+
+    /// A measurement folder is a direct subfolder whose name starts with its date (`20260101_…`); everything else in a
+    /// Download folder is not looked into.
+    static func isBatchName(_ name: String) -> Bool {
+        name.range(of: #"^20\d{6}[_ -]"#, options: .regularExpression) != nil
+    }
+
+    static func batchFolders(in watch: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: watch, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles)
+            .filter { url in
+                let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                return values.isDirectory == true && values.isSymbolicLink != true && isBatchName(url.lastPathComponent)
+            }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static func signature(of folder: URL) throws -> String {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        var problem: Error?
+        guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys, options: [], errorHandler: { problem = $1; return false }) else {
+            throw AppError.state("\(folder.lastPathComponent) cannot be read")
+        }
+        var lines: [String] = []
+        for case let url as URL in files where url.lastPathComponent != ".DS_Store" {
+            let values = try url.resourceValues(forKeys: Set(keys))
+            guard values.isRegularFile == true else { continue }
+            lines.append("\(url.path)|\(values.fileSize ?? -1)|\(values.contentModificationDate?.timeIntervalSince1970 ?? 0)")
+        }
+        if let problem { throw problem }
+        return AssetHashing.sha256Hex(Data(lines.sorted().joined(separator: "\n").utf8))
+    }
+
+    // MARK: - One background run
+
+    /// Looks at every measurement folder, moves on the ones that are ready, and draws stored measurements that have no
+    /// plot yet, however they came into the Library. Returns one line per folder something happened to.
+    func runInBackground(libraryRoot: URL, archiveRoots: [String: URL], now: Date) async -> [String] {
+        do {
+            var record = try store.load()
+            guard let watch = record.watchFolder else { return [] }
+            let before = record
+            var lines: [String] = []
+            for folder in try Self.batchFolders(in: URL(fileURLWithPath: watch, isDirectory: true)) {
+                let name = folder.lastPathComponent
+                let signature = try Self.signature(of: folder)
+                guard let known = record.batches[name], known.signature == signature else {
+                    record.batches[name] = Batch(signature: signature, seenAt: now, state: "settling")
+                    continue
+                }
+                guard Self.isDue(known, now: now) else { continue }
+                var batch = move(folder, signature: signature, libraryRoot: libraryRoot, archiveRoots: archiveRoots, now: now)
+                batch.seenAt = known.seenAt
+                if batch.problems == known.problems { batch.notifiedAt = known.notifiedAt }
+                if batch.state != known.state || batch.problems != known.problems { lines.append(batch.line(name)) }
+                record.batches[name] = batch
+                try store.save(record)
+            }
+            for (name, batch) in record.batches where batch.state == "stopped" && batch.notifiedAt == nil && !WebPublishHoldNotifier.isQuiet(now) {
+                let body = "\(name): " + (batch.problems.first ?? "") + (batch.problems.count > 1 ? " (\(batch.problems.count - 1) more)" : "")
+                if await notify("A measurement folder stopped", body) { record.batches[name]?.notifiedAt = now }
+            }
+            if record.drewMissingAt.map({ now.timeIntervalSince($0) >= Self.retryDelay }) ?? true,
+               let line = try drawMissing(libraryRoot: libraryRoot) {
+                record.drewMissingAt = now
+                lines.append(line)
+            }
+            if record != before { try store.save(record) }
+            for line in lines { logger.info(.library, "Measurement relay", metadata: ["result": line]) }
+            return lines
+        } catch {
+            logger.warning(.library, "Measurement relay could not run", metadata: ["error": error.localizedDescription])
+            return ["The relay could not run: \(error.localizedDescription)"]
+        }
+    }
+
+    static func isDue(_ batch: Batch, now: Date) -> Bool {
+        switch batch.state {
+        case "done": return false
+        case "settling": return now.timeIntervalSince(batch.seenAt) >= quietDelay
+        case "waiting": return true
+        default: return batch.triedAt.map { now.timeIntervalSince($0) >= retryDelay } ?? true
+        }
+    }
+
+    // MARK: - One folder
+
+    /// Takes one folder through every step it is ready for. Safe to repeat: finished steps are found and only checked again.
+    func move(_ folder: URL, signature: String, libraryRoot: URL, archiveRoots: [String: URL], now: Date) -> Batch {
+        var batch = Batch(signature: signature, seenAt: now, state: "stopped", triedAt: now)
+        do {
+            try steps(folder, libraryRoot: libraryRoot, archiveRoots: archiveRoots, batch: &batch)
+        } catch {
+            batch.problems.append(error.localizedDescription)
+        }
+        return batch
+    }
+
+    private func steps(_ folder: URL, libraryRoot: URL, archiveRoots: [String: URL], batch: inout Batch) throws {
+        // 1. Download: the whole folder reads without a doubt, or nothing is written at all.
+        let request = InboxAgentPreviewService.Request(
+            inputRoot: folder, libraryRoot: libraryRoot, archiveRoot: nil, prefixArchiveRoots: archiveRoots,
+            answers: nil, rulesBook: configureRules()
+        )
+        var applier = InboxAgentApplyService(previewService: makeService(), workflowDefinitions: workflowDefinitions(), lease: lease)
+        applier.leaseHolder = leaseHolder
+        let plan = applier.previewService.preview(request)
+        let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true)
+        batch.measurements = plan.measurements.filter { $0.status != "discard" }.count
+        batch.leftOut = (plan.measurements.flatMap(\.files) + plan.otherFiles).filter { $0.discard != nil }.map(\.path)
+        guard judgment.autoApply else {
+            batch.problems = judgment.problems.map { "\($0.subject): \($0.detail)" }
+            return
+        }
+        batch.checked = "download"
+
+        // 2. Archive, then every file read back from it.
+        var run = InboxAgentApplyService.Request(preview: request, confirmedPlan: plan, keepInput: true, storesInLibrary: false)
+        let archived = applier.apply(run)
+        guard archived.state == "done" else {
+            batch.problems = Self.problems(of: archived, archive: true)
+            return
+        }
+        let missing = applier.filesMissingFromArchive(plan, request: request)
+        guard missing.isEmpty else {
+            batch.problems = missing.map { "\($0): its archive copy does not read back with the same bytes." }
+            return
+        }
+        batch.checked = "archive"
+
+        // 3. Library, then every stored copy read back.
+        run.storesInLibrary = true
+        let stored = applier.apply(run)
+        if stored.library.state == "readOnly" {
+            batch.state = "waiting"
+            batch.problems = [stored.library.detail ?? "The Library is open elsewhere."]
+            return
+        }
+        guard stored.state == "done" else {
+            batch.problems = Self.problems(of: stored, archive: false)
+            return
+        }
+        let known = plan.measurements.filter { $0.decisionForRun == "apply" && $0.library.plan == "reuseExistingSource" }.count
+        (batch.stored, batch.alreadyStored) = (stored.library.stored + stored.library.alreadyStored - known, known)
+        let service = LibraryAssetService(libraryStore: applier.previewService.libraryStore)
+        let reader = StoredSourceTableReader(service: service)
+        let hashes = Dictionary(plan.measurements.map { m in (m.id, m.files.first { $0.role == "analysisInput" }?.sha256) }, uniquingKeysWith: { a, _ in a })
+        var sourceIDs = Set<String>()
+        for measurement in stored.measurements where measurement.decision == "apply" {
+            guard let sha = hashes[measurement.id] ?? nil, !measurement.library.sourceIDs.isEmpty else {
+                batch.problems.append("\(measurement.analysisInput): the Library names no stored copy.")
+                continue
+            }
+            for id in measurement.library.sourceIDs {
+                guard try reader.holds(sha256: sha, sourceID: id, rootURL: libraryRoot) else {
+                    batch.problems.append("\(measurement.analysisInput): its Library copy does not read back with the same bytes.")
+                    continue
+                }
+                sourceIDs.insert(id)
+            }
+        }
+        guard batch.problems.isEmpty else { return }
+        batch.checked = "library"
+
+        // 4. Plots, then every record and picture looked up.
+        let drawn = try RawPlotCommand.draw(.init(sampleUIDs: nil, sourceIDs: sourceIDs), libraryRoot: libraryRoot, lease: lease, holder: leaseHolder)
+        if drawn.state == "readOnly" {
+            batch.state = "waiting"
+            batch.problems = [drawn.detail ?? "The Library is open elsewhere."]
+            return
+        }
+        batch.problems = drawn.failed.map { "\($0.fileName): " + $0.reasons.joined(separator: " ") }
+        let store = RawPlotStore(rootURL: libraryRoot)
+        let records = try store.records().filter { sourceIDs.contains($0.sourceID) }
+        for id in sourceIDs.subtracting(records.map(\.sourceID)).sorted() where drawn.failed.allSatisfy({ $0.sourceID != id }) {
+            batch.problems.append("\(id): it has no plot record.")
+        }
+        for record in records where try !store.hasAllImages(record) { batch.problems.append("\(record.fileName): a picture is missing.") }
+        guard drawn.state == "done", batch.problems.isEmpty else {
+            if batch.problems.isEmpty { batch.problems = ["The plots could not be drawn (\(drawn.state)). " + (drawn.detail ?? "")] }
+            return
+        }
+        (batch.plots, batch.plotsToReview) = (drawn.plots, drawn.plotsToReview)
+        batch.withoutPlot = drawn.withoutPlot.map { "\($0.fileName): " + $0.reasons.joined(separator: " ") }
+        batch.checked = "plots"
+        batch.state = "done"
+    }
+
+    private static func problems(of result: InboxAgentApplyResult, archive: Bool) -> [String] {
+        var lines = result.changes.map(\.what)
+        for m in result.measurements where m.decision != "skip" && m.decision != "discard" {
+            if archive, !["done", "inputIsArchive"].contains(m.archive.state) {
+                let details = m.archive.files.compactMap(\.detail)
+                lines.append("\(m.analysisInput): the archive step is \(m.archive.state). " + details.joined(separator: " "))
+            } else if !archive, m.decision == "apply", !["stored", "alreadyStored"].contains(m.library.source) || !["standardized", "notStandardized"].contains(m.library.dataset) {
+                lines.append("\(m.analysisInput): the Library step is \(m.library.source), \(m.library.dataset). " + (m.library.detail ?? ""))
+            }
+        }
+        lines += result.otherFiles.filter { ["conflict", "failed", "notDownloaded"].contains($0.outcome) }.map { "\($0.path): \($0.detail ?? $0.outcome)" }
+        return lines.isEmpty ? ["The step ended as \(result.state). " + (result.detail ?? "")] : lines
+    }
+
+    // MARK: - Measurements stored another way
+
+    /// Draws what the app window or an agent command stored since; nil when every stored measurement has its record.
+    private func drawMissing(libraryRoot: URL) throws -> String? {
+        let store = RawPlotStore(rootURL: libraryRoot)
+        let catalog = try LibraryAssetService(libraryStore: LibraryStore()).listMeasurementCatalog(rootURL: libraryRoot)
+        let owned = catalog.datasets.map { ($0.sampleUID, $0.sourceID) } + catalog.sourceOnly.map { ($0.sampleUID, $0.sourceID) }
+        let missing = Set(owned.filter { !store.hasRecord(sampleUID: $0.0, sourceID: $0.1) }.map(\.1))
+        guard !missing.isEmpty else { return nil }
+        let report = try RawPlotCommand.draw(.init(sampleUIDs: nil, sourceIDs: missing), libraryRoot: libraryRoot, lease: lease, holder: leaseHolder)
+        let failures = report.failed.map { " \($0.fileName): " + $0.reasons.joined(separator: " ") }.joined()
+        return "Plots of \(missing.count) stored measurement(s) that had none: \(report.state), \(report.plots) plots.\(failures)"
+    }
+}

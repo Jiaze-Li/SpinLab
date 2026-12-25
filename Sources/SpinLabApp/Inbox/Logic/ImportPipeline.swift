@@ -57,6 +57,18 @@ struct SpinLabImportPipeline {
             )
         }
     }
+
+    /// The conditions the file name states, read by the inputs of a measurement type the rules did not find themselves.
+    func readingConditions(_ pending: SpinLabDomain.PendingImport, asWorkflow workflowID: String) -> SpinLabDomain.PendingImport {
+        let url = URL(fileURLWithPath: pending.originalFilePath ?? pending.sourceFilePath)
+        let read = FilenameRuleParser(ruleSet: ruleProvider.ruleSet()).parse(from: url, confirmedWorkflowID: workflowID)
+        var pending = pending
+        pending.parsedHints.conditionValues = read.conditionValues
+        pending.parsedHints.typedConditions = read.typedConditions
+        pending.parsedHints.hintSources = pending.parsedHints.hintSources.filter { !$0.key.hasPrefix("condition.") }
+            .merging(read.hintSources.filter { $0.key.hasPrefix("condition.") }) { $1 }
+        return pending
+    }
 }
 
 extension WorkflowBundle {

@@ -53,7 +53,7 @@ Raw-value plots (`raw-plots draw`) show a measurement as it was recorded, before
 - One horizontal axis per figure and one figure per recorded signal. A sweep out and back, or repeated, is one curve; a new figure starts only when a held condition changes.
 - The numbers are the recorded ones in readable units: no centring, background removal, smoothing, averaging or sign change, and no judgement of noise. A doubtful figure is drawn like any other, and 待核对 stands at the end of its title; the reasons are in its record.
 - The title names the Sample, device, temperature and the recorded column. There is no legend.
-- Vertical axis: `V_{X}^{nω}` or `V_{Y}^{nω}` for a lock-in voltage (without `nω` when the harmonic is not known), `R_{xx}` or `R_{xy}` when the Dataset says which, otherwise `R`. Horizontal axis: `μ₀H`, `Temperature`, `Current`, `Sample position (deg)` as recorded by the instrument, or `Frequency`.
+- Vertical axis: `V_{X}^{nω}` or `V_{Y}^{nω}` for a lock-in voltage (without `nω` when the harmonic is not known; a harmonic taken from the file name is marked 待核对), `R_{xx}` or `R_{xy}` when the Dataset says which, otherwise `R`. Horizontal axis: `μ₀H`, `Temperature`, `Current`, `Sample position (deg)` as recorded by the instrument, or `Frequency`.
 
 ## Compatibility
 

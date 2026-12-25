@@ -112,6 +112,7 @@ enum StandardizationDisposition: Equatable, Sendable {
     static let interpretationKey = "standardization.disposition"
     /// Stored as `declined` or `profile:<id>`.
     private static let declinedValue = "declined"
+    static let declinedInterpretation = [interpretationKey: declinedValue]
     private static let profilePrefix = "profile:"
 
     init?(interpretation: [String: String]) {

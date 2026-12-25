@@ -1,0 +1,213 @@
+import Foundation
+import Testing
+@testable import SpinLabApp
+@testable import SpinLabCore
+@testable import SpinLabDomain
+
+/// #604: the relay Download folder -> personal archive -> Library -> raw-value plots: what it moves on, when it stops,
+/// and that it never changes the input. Synthetic folders and test Libraries only.
+@Suite("Measurement relay", .serialized, .rulesGlobalState, .isolatedWriteLease)
+struct MeasurementRelayTests {
+    private struct World {
+        var base: URL
+        var scenario: AssetTestSupport.Scenario
+        var watch: URL { base.appending(path: "Downloads", directoryHint: .isDirectory) }
+        var archive: URL { base.appending(path: "Archive", directoryHint: .isDirectory) }
+        var told = Told()
+
+        var relay: MeasurementRelay {
+            var relay = MeasurementRelay()
+            relay.store = .init(url: base.appending(path: "State/measurement_relay.json"))
+            relay.configureRules = { "seeded" }
+            relay.notify = { [told] title, body in told.add("\(title): \(body)"); return true }
+            return relay
+        }
+
+        func run(at now: Date) async -> [String] {
+            await relay.runInBackground(libraryRoot: scenario.root, archiveRoots: ["PN": archive], now: now)
+        }
+
+        func batch(_ name: String) throws -> MeasurementRelay.Batch? { try relay.store.load().batches[name] }
+
+        func storedCount() throws -> Int {
+            let catalog = try scenario.service.listMeasurementCatalog(rootURL: scenario.root)
+            return catalog.datasets.count + catalog.sourceOnly.count
+        }
+
+        func write(_ text: String, _ path: String) throws {
+            let url = watch.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+    }
+
+    private final class Told: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        func add(_ line: String) { lock.lock(); lines.append(line); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return lines }
+    }
+
+    /// 2026-01-15 12:00 in Singapore, so a notification is allowed.
+    private static let noon = Date(timeIntervalSince1970: 1_768_449_600)
+
+    private static func withWorld(on: Bool = true, _ body: (World) async throws -> Void) async throws {
+        let savedPaths = RuleLoader.currentBookPaths, savedInternalPaths = RuleLoader.currentInternalPaths
+        let base = FileManager.default.temporaryDirectory.appending(path: "spinlab-relay-\(UUID().uuidString)", directoryHint: .isDirectory).resolvingSymlinksInPath()
+        let rules = base.appending(path: "Rules", directoryHint: .isDirectory)
+        for name in ["Downloads", "Archive/3w", "Rules"] {
+            try FileManager.default.createDirectory(at: base.appending(path: name), withIntermediateDirectories: true)
+        }
+        let paths = RulesConfigPaths(configDirectoryURL: rules)
+        seedBundledRulesForTest(at: paths)
+        RuleLoader.configure(bookPaths: paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: rules))
+        _ = RuleLoader.shared.reloadCached()
+        let world = World(base: base, scenario: try AssetTestSupport.makeScenario())
+        defer {
+            RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternalPaths)
+            try? FileManager.default.removeItem(at: base)
+            try? FileManager.default.removeItem(at: world.scenario.root)
+        }
+        if on { try world.relay.store.save(.init(watchFolder: world.watch.path)) }
+        try await body(world)
+    }
+
+    private static func snapshot(_ root: URL) throws -> [String: Data] {
+        var files: [String: Data] = [:]
+        for case let url as URL in try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)) {
+            files[url.path] = (try? Data(contentsOf: url)) ?? Data()
+        }
+        return files
+    }
+
+    private static let sweep = String(decoding: P5bThreeOmegaStandardReadTests.csv(P5bThreeOmegaStandardReadTests.fieldsOe()), as: UTF8.self)
+    private static let name = "20260115_first"
+    private static let file = "PN501_001_0deg_3w_FT_5K.csv"
+
+    @Test("A folder that settled is archived, stored and drawn; the input stays; a second look does nothing")
+    func movesOn() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            try world.write("", "\(Self.name)/stray.log")
+            try world.write(Self.sweep, "notes/\(Self.file)")
+            let input = try Self.snapshot(world.watch)
+
+            #expect(await world.run(at: Self.noon).isEmpty)
+            #expect(try world.batch(Self.name)?.state == "settling")
+            #expect(await world.run(at: Self.noon.addingTimeInterval(60)).isEmpty, "too early")
+            let lines = await world.run(at: Self.noon.addingTimeInterval(180))
+
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.state == "done" && batch.checked == "plots" && batch.problems.isEmpty, "\(batch.problems)")
+            #expect(batch.stored == 1 && batch.plots > 0 && lines.count == 1)
+            #expect(batch.measurements == 1)
+            #expect(try Self.snapshot(world.watch) == input)
+            #expect(FileManager.default.fileExists(atPath: world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)").path))
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
+            #expect(try world.relay.store.load().batches.keys.sorted() == [Self.name], "only dated folders are looked into")
+
+            #expect(await world.run(at: Self.noon.addingTimeInterval(3600)).isEmpty)
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
+    @Test("One unknown sample stops the whole folder before anything is written, once told, and it goes on when the folder changes")
+    func stopsAsAWhole() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            try world.write(Self.sweep + "\n", "\(Self.name)/PN999_001_0deg_3w_FT_5K.csv")
+            let before = [try Self.snapshot(world.archive), try Self.snapshot(world.watch)]
+            _ = await world.run(at: Self.noon)
+            let lines = await world.run(at: Self.noon.addingTimeInterval(180))
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.state == "stopped" && batch.checked == nil && lines.count == 1)
+            #expect(batch.problems.contains { $0.contains("PN999") })
+            #expect([try Self.snapshot(world.archive), try Self.snapshot(world.watch)] == before)
+            #expect(try world.storedCount() == 0)
+            #expect(world.told.all.count == 1)
+
+            _ = await world.run(at: Self.noon.addingTimeInterval(900))
+            #expect(world.told.all.count == 1, "the same stop is told once")
+            try FileManager.default.removeItem(at: world.watch.appending(path: "\(Self.name)/PN999_001_0deg_3w_FT_5K.csv"))
+            _ = await world.run(at: Self.noon.addingTimeInterval(960))
+            _ = await world.run(at: Self.noon.addingTimeInterval(1200))
+            #expect(try world.batch(Self.name)?.state == "done")
+        }
+    }
+
+    @Test("Another file under the same archive name stops the folder: nothing is replaced and nothing is stored")
+    func archiveConflict() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let taken = world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)")
+            try FileManager.default.createDirectory(at: taken.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("other".utf8).write(to: taken)
+            _ = await world.run(at: Self.noon)
+            _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            #expect(try world.batch(Self.name)?.state == "stopped")
+            #expect(try Data(contentsOf: taken) == Data("other".utf8))
+            #expect(try world.storedCount() == 0)
+        }
+    }
+
+    @Test("Off by default; a measurement stored another way gets its plots")
+    func offAndMissing() async throws {
+        try await Self.withWorld(on: false) { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            #expect(await world.run(at: Self.noon.addingTimeInterval(600)).isEmpty)
+            #expect(try world.relay.store.load() == .init())
+
+            try world.relay.store.save(.init(watchFolder: world.watch.path))
+            let done = world.relay.move(
+                world.watch.appending(path: Self.name), signature: "s", libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon
+            )
+            #expect(done.state == "done", "\(done.problems)")
+            try FileManager.default.removeItem(at: world.scenario.root.appending(path: RawPlotStore.folderPath))
+            let lines = await world.run(at: Self.noon.addingTimeInterval(700))
+            #expect(lines.count == 1, "\(lines)")
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
+        }
+    }
+
+    @Test("A file with several samples is never given to one of them; the answer stores it once per sample with its channels")
+    func channelSamples() async throws {
+        try await Self.withWorld { world in
+            let file = "RT_1mA_ch1_PN501_STO001_ch2_PN502_STO001_ch3_PN999_wafer.dat"
+            try world.write(Self.sweep, "\(Self.name)/\(file)")
+            let service = InboxAgentCommandLine.serviceLikeTheApp()
+            func request(_ answers: InboxAgentAnswers?) -> InboxAgentPreviewService.Request {
+                .init(inputRoot: world.watch.appending(path: Self.name), libraryRoot: world.scenario.root, archiveRoot: nil, prefixArchiveRoots: [:], answers: answers, rulesBook: "seeded")
+            }
+            let asked = service.preview(request(nil))
+            let question = try #require(asked.questions.first { $0.kind == "channelSamples" })
+            #expect(asked.measurements.first?.sample.sampleUID == nil && asked.measurements.first?.status == "needsAnswer")
+
+            let (a, b) = (try #require(world.scenario.sampleA.sampleUID), try #require(world.scenario.sampleB.sampleUID))
+            let partial = service.preview(request(.init(answers: [.init(question: question.id, channelSamples: ["ch1": a, "ch2": b])])))
+            #expect(partial.questions.contains { $0.kind == "channelSamples" }, "every channel has to be named")
+            let plan = service.preview(request(.init(answers: [.init(question: question.id, channelSamples: ["ch1": a, "ch2": b, "ch3": ""])])))
+            #expect(!plan.questions.contains { $0.kind == "channelSamples" })
+            #expect(plan.measurements.first?.sample.channelTargets?.map(\.channels) == [["ch1"], ["ch2"]])
+            #expect(plan.planDigest != asked.planDigest)
+        }
+    }
+
+    @Test("A measurement type given as an answer reads the conditions of the file name by that type")
+    func answeredTypeReadsConditions() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/PN501_001_90deg_zz_5K.csv")
+            let service = InboxAgentCommandLine.serviceLikeTheApp()
+            var request = InboxAgentPreviewService.Request(inputRoot: world.watch.appending(path: Self.name), libraryRoot: world.scenario.root, answers: nil, rulesBook: "seeded")
+            let question = try #require(service.preview(request).questions.first { $0.kind == "workflowUnknown" })
+            request.answers = .init(answers: [.init(question: question.id, workflowID: "3w")])
+            let measurement = try #require(service.preview(request).measurements.first)
+            #expect(measurement.conditions["device"]?.value == "90deg")
+
+            let digest = service.preview(request).planDigest
+            request.answers = .init(answers: [.init(question: question.id, workflowID: "3w", originalOnly: true)])
+            let plan = service.preview(request)
+            #expect(plan.measurements.first?.originalOnly == true && plan.planDigest != digest)
+        }
+    }
+}
