@@ -45,3 +45,8 @@ for step in os.environ["EXP"].split():
             print("\n".join(l for l in r.stdout.splitlines() if "✘" in l or "record:" in l or "ran" in l or "chunk" in l)[:9000], flush=True)
         notes("all")
     print(f"[EXP] {step} took {time.time()-t:.0f}s", flush=True)
+if os.environ["EXP"].strip() == "pytests":
+    d = os.path.abspath("explogs/clean")
+    subprocess.run(["git", "worktree", "prune"]); subprocess.run(["git", "worktree", "add", "--force", "--detach", d, "d7a1267cd2862ba98c6ddf67610e54102e7dd652"], check=True, stdout=subprocess.DEVNULL)
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs", "scripts/tests/test_swift_test_watchdog.py", "scripts/tests/test_test_failure_record.py", "scripts/tests/test_run_tests_in_parallel.py"], cwd=d)
+    subprocess.run(["git", "worktree", "remove", "--force", d]); sys.exit(r.returncode)
