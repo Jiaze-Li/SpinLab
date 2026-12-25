@@ -28,7 +28,11 @@ enum RawPlotLoop {
     /// the few points where the loop switches.
     static func scatter(_ values: [Double]) -> Double? {
         guard values.count >= 5 else { return nil }
-        let bends = (1..<(values.count - 1)).map { abs(values[$0 - 1] - 2 * values[$0] + values[$0 + 1]) }
+        // In typed steps: as one expression it is too much for the compiler on a GitHub Mac.
+        let bends: [Double] = (1..<(values.count - 1)).map { (row: Int) -> Double in
+            let doubled: Double = 2 * values[row]
+            return abs(values[row - 1] - doubled + values[row + 1])
+        }
         return RawPlotSplitter.median(bends).map { 1.4826 * $0 / 6.0.squareRoot() }
     }
 }
