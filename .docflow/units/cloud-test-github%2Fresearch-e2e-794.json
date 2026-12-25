@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T02:20:47.645Z",
+  "task": {
+    "id": "cloud-test-github/research-e2e-794",
+    "branch": "cloud-test-github/research-e2e-794",
+    "title": "cloud-test-github/research-e2e-794",
+    "task": "Development branch: cloud-test-github/research-e2e-794",
+    "started": "2026-12-25T02:20:16Z",
+    "status": "In progress",
+    "current": "Scratch: research end to end for the commit of #794 (never merge)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ab4aae39a47b156f5fe5d46731c4c74b9774537b",
+        "branch": "cloud-test-github/research-e2e-794",
+        "timestamp": "2026-12-25T02:20:16Z",
+        "message": "Scratch: research end to end for the commit of #794 (never merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
