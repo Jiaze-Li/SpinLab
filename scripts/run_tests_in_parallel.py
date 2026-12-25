@@ -395,7 +395,7 @@ def main() -> int:
         STATE_FILE.unlink(missing_ok=True)
         if same_code and status == 0:
             print("[tests] INTERMITTENT: these failed earlier on the same code and pass now; record it before relying on this run "
-                  f"(what was going on is in {test_failure_record.public(str(test_failure_record.FOLDER))}): "
+                  f"(what was going on is in {test_failure_record.mask_home(str(test_failure_record.folder()))}): "
                   + "".join(f"\n[tests]   {line}" for line in dict.fromkeys(failures)), flush=True)
     verdict = "passed" if status == 0 else "failed"
     mark = "✔" if status == 0 else "✘"
