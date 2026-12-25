@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:07:07.437Z",
+  "updatedAt": "2026-12-25T11:07:37.289Z",
   "task": {
     "id": "overview-data",
     "branch": "overview-data",
@@ -30,7 +30,14 @@
         "message": "Give the recorded loops as a number table and close the test gaps found by breaking the code"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 911,
+      "state": "open",
+      "title": "Keep the curve, ΔR and label origins beside each raw-value plot",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/911",
+      "merged": false,
+      "updatedAt": "2026-12-25T11:07:22Z"
+    },
     "completed": null,
     "outcome": null
   }
