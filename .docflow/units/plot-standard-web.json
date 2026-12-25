@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T16:18:33.583Z",
+  "task": {
+    "id": "plot-standard-web",
+    "branch": "plot-standard-web",
+    "title": "plot-standard-web",
+    "task": "Development branch: plot-standard-web",
+    "started": "2026-12-26T00:17:36+08:00",
+    "status": "In progress",
+    "current": "Start the web drawing module from the Library list draft and the plot standard",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a21b7b89bb4fbbfd231cd452912371717097cb7c",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T00:17:36+08:00",
+        "message": "Start the web drawing module from the Library list draft and the plot standard"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
