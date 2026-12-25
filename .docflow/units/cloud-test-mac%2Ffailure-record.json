@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T02:28:05.804Z",
+  "updatedAt": "2026-12-25T02:33:01.486Z",
   "task": {
     "id": "cloud-test-mac/failure-record",
     "branch": "cloud-test-mac/failure-record",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/failure-record",
     "started": "2026-12-25T02:16:48Z",
     "status": "In progress",
-    "current": "Scratch: runner tests on a Mac (never merge)",
+    "current": "Scratch: runner tests on a Mac, final commit (never merge)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-25T02:27:39Z",
         "text": "Scratch: third round (never merge)"
+      },
+      {
+        "at": "2026-12-25T02:32:39Z",
+        "text": "Scratch: runner tests on a Mac (never merge)"
+      },
+      {
+        "at": "2026-12-25T02:32:40Z",
+        "text": "Merge branch 'claude/test-failure-record' into exp"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "cloud-test-mac/failure-record",
         "timestamp": "2026-12-25T02:27:39Z",
         "message": "Scratch: runner tests on a Mac (never merge)"
+      },
+      {
+        "sha": "560b1cf10e250e6811dd5aca3474511b1f157107",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:32:39Z",
+        "message": "Merge branch 'claude/test-failure-record' into exp"
+      },
+      {
+        "sha": "7f2fbc21ee493d8c5edcce71b05f05ef01568423",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:32:40Z",
+        "message": "Scratch: runner tests on a Mac, final commit (never merge)"
       }
     ],
     "pr": null,
