@@ -59,7 +59,7 @@ enum LayoutNotes {
     }
 
     private static func noteScreen() {
-        let now = NSScreen.screens.map { "\(Int($0.frame.width))x\(Int($0.frame.height)) at \($0.backingScaleFactor)x" }.joined(separator: " + ")
+        let now = "screens: " + NSScreen.screens.map { "\($0.backingScaleFactor)x" }.joined(separator: " and ")
             + (NSScroller.preferredScrollerStyle == .legacy ? ", scroll bars always shown" : ", scroll bars over the content")
         guard now != screen else { return }
         note(screen.isEmpty ? "screen" : "screen-changed", screen.isEmpty ? now : "from \(screen) to \(now)")

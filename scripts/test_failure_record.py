@@ -229,7 +229,7 @@ def save(lines: list[tuple[float, str]], notes_file: Path, loads: list[tuple[flo
     out: list[str] = []
     for index, f in enumerate(failed):
         stamp = dt.datetime.fromtimestamp(f.at, dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = folder / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}.txt"
+        path = folder / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}-{index}.txt"
         path.write_text("\n".join(describe(f, lines, notes, loads, head, True)) + "\n", encoding="utf-8")
         if index < PRINTED:
             hidden = on_public_log() and reads_real_files(f.file)

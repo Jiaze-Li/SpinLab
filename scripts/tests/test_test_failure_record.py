@@ -58,7 +58,7 @@ def unusual(text: str) -> list[str]:
 def test_a_misread_text_field_is_named_with_the_whole_message(tmp_path, monkeypatch):
     file = "ControlsSurfaceWorkflowTests.swift"
     text = write(tmp_path, monkeypatch, layout_run(),
-                 note(1002, "screen", "1512x982 at 2.0x"),
+                 note(1002, "screen", "screens: 2.0x"),
                  note(1003, "misread", "iv, 300 pt wide: a text field in controls.plot.ranges is 24.0 pt high but asks for 23.0 pt", file),
                  note(1003, "misread", "other, 300 pt wide: a text field is 24.0 pt high but asks for 23.0 pt", "OtherTests.swift"),
                  note(1003, "misread", "afm, 300 pt wide: a text field in controls.specific.bar is 23.0 pt high but asks for 24.0 pt", file),
