@@ -92,17 +92,12 @@ enum ThreeOmegaExtractionTable {
     }
 
     static func csv(_ rows: [Row]) -> String {
-        func cell(_ text: String) -> String {
-            text.contains(where: { ",\"\n".contains($0) }) ? "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : text
-        }
-        var lines = [header.joined(separator: ",")]
-        for row in rows {
-            lines.append([
+        CSVText.table([header] + rows.map { row in
+            [
                 row.sample, row.device, row.temperatureK.map { String(format: "%g", $0) } ?? "", "\(row.harmonic)", row.method.label,
                 row.value.map { String(format: "%.12g", $0) } ?? "", row.method.unit, row.datasetID, row.reason ?? "",
-            ].map(cell).joined(separator: ","))
-        }
-        return lines.joined(separator: "\n") + "\n"
+            ]
+        })
     }
 
     /// What the command prints: where the table is, the counts, and the reasons grouped with counts; never a row.

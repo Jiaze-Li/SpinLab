@@ -165,6 +165,44 @@ struct MeasurementRelayTests {
         }
     }
 
+    @Test("An archive that cannot be written stops the folder before the Library, and it goes on once it can")
+    func archiveNotWritable() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let type = world.archive.appending(path: "3w").path
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: type)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: type) }
+            _ = await world.run(at: Self.noon)
+            _ = await world.run(at: Self.noon.addingTimeInterval(180))
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.state == "stopped" && batch.checked == "download" && !batch.problems.isEmpty)
+            #expect(try world.storedCount() == 0, "nothing reaches the Library without its archive copy")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: type)
+            _ = await world.run(at: Self.noon.addingTimeInterval(1000))
+            #expect(try world.batch(Self.name)?.state == "done")
+            #expect(try world.storedCount() == 1)
+        }
+    }
+
+    @Test("The archive is read back: a copy whose bytes changed after it was written counts as missing")
+    func archiveReadBack() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let relay = world.relay
+            let request = InboxAgentPreviewService.Request(
+                inputRoot: world.watch.appending(path: Self.name), libraryRoot: world.scenario.root, archiveRoot: nil,
+                prefixArchiveRoots: ["PN": world.archive], answers: nil, rulesBook: relay.configureRules()
+            )
+            let applier = InboxAgentApplyService(previewService: relay.makeService(), workflowDefinitions: relay.workflowDefinitions(), lease: relay.lease)
+            let plan = applier.previewService.preview(request)
+            #expect(applier.filesMissingFromArchive(plan, request: request).count == 1, "nothing is archived yet")
+            #expect(applier.apply(.init(preview: request, confirmedPlan: plan, keepInput: true, storesInLibrary: false)).state == "done")
+            #expect(applier.filesMissingFromArchive(plan, request: request).isEmpty)
+            try Data("damaged".utf8).write(to: world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)"))
+            #expect(applier.filesMissingFromArchive(plan, request: request).count == 1)
+        }
+    }
+
     @Test("Off by default; a measurement stored another way gets its plots")
     func offAndMissing() async throws {
         try await Self.withWorld(on: false) { world in

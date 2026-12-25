@@ -56,6 +56,14 @@ struct RawPlotRulesTests {
         #expect(cooling.segments == [.init(x: .temperature, rows: 0..<30)])
     }
 
+    @Test("Two excitation currents are never one curve, in a file as in an unmapped table")
+    func currentsNeverMix() {
+        let field = (0..<20).map { Double($0 < 10 ? $0 : 19 - $0) * 0.1 }
+        let current = [Double](repeating: 1, count: 20) + [Double](repeating: 1.5, count: 20)
+        let split = Split.split(Self.table([.field: field + field, .current: current], sweepable: [.field, .current]))
+        #expect(split.segments == [.init(x: .field, rows: 0..<20), .init(x: .field, rows: 20..<40)])
+    }
+
     @Test("A frequency that jumps for a moment does not cut the sweep and is reported")
     func momentaryJump() {
         var frequency = [Double](repeating: 317.3, count: 40)
