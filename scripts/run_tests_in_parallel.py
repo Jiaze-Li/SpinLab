@@ -35,6 +35,9 @@ a SPINLAB_ setting that turns the test on. On a GitHub Mac (SPINLAB_ON_GITHUB_MA
 Tests/SpinLabAppTests/Support/JacksMacTrait.swift) only a test marked `.onJacksMac` may be skipped; any other
 fails the run.
 
+For each failed test the run prints the record of that moment (scripts/test_failure_record.py), after the lines that
+name the failures.
+
 Usage (after `swift build --build-tests`):
     run_tests_in_parallel.py [--workers N] [--skip TYPE ...] [--code FINGERPRINT]
     run_tests_in_parallel.py --print-code
@@ -55,6 +58,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_failure_record  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 WATCHDOG = REPO / "scripts" / "swift_test_watchdog.py"
@@ -350,9 +356,14 @@ def main() -> int:
             times.update({t: secs * per_type[t] / tests for t in chunks[k]})
         else:
             status = status or code
-            lines = [line for line in log.read_text(errors="replace").splitlines() if FAIL_RE.search(line)]
+            text = log.read_text(errors="replace").splitlines()
+            mark = test_failure_record.MARK
+            lines = [line for line in text if FAIL_RE.search(line) and not line.startswith(mark)]
             for line in lines:
-                print(f"[tests] chunk {k:02d}: {line[:300]}")
+                print(f"[tests] chunk {k:02d}: {test_failure_record.public(line)[:300]}")
+            for line in text:
+                if line.startswith(mark):
+                    print(f"[tests] record: {line[len(mark):]}")
             named = [line[:300] for line in lines if not re.search(r"Suite |Test run with|failed after", line)]
             failures += named or [f"a group that ended (exit {code}) without naming a test: {', '.join(chunks[k])}"]
     save_json(TIMES_FILE, {t: v for t, v in times.items() if t in per_type})
@@ -383,7 +394,8 @@ def main() -> int:
     elif not DIAGNOSTIC:
         STATE_FILE.unlink(missing_ok=True)
         if same_code and status == 0:
-            print("[tests] INTERMITTENT: these failed earlier on the same code and pass now; record it before relying on this run: "
+            print("[tests] INTERMITTENT: these failed earlier on the same code and pass now; record it before relying on this run "
+                  f"(what was going on is in {test_failure_record.public(str(test_failure_record.FOLDER))}): "
                   + "".join(f"\n[tests]   {line}" for line in dict.fromkeys(failures)), flush=True)
     verdict = "passed" if status == 0 else "failed"
     mark = "✔" if status == 0 else "✘"

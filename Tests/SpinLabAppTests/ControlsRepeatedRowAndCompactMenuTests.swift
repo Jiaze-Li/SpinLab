@@ -6,7 +6,7 @@ import Testing
 /// Real SwiftUI layout checks for the Heatmap content-fit menus and the DualAxis Left / Right
 /// repeated-row alignment. Also records the real control sizes each assertion saw.
 @MainActor
-@Suite("Controls Surface — compact menus and repeated-row alignment")
+@Suite("Controls Surface — compact menus and repeated-row alignment", .layoutNotes)
 struct ControlsRepeatedRowAndCompactMenuTests {
     private typealias F = ControlsSurfaceFixtures
     private let tolerance: CGFloat = 1.0
@@ -46,6 +46,7 @@ struct ControlsRepeatedRowAndCompactMenuTests {
             hosting.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
         }
+        LayoutNotes.measured(hosting, "menu alone")
         return hosting.fittingSize.width
     }
 

@@ -7,14 +7,14 @@ import Testing
 /// Linear/Log · Interpolation · Font (RSM only; AFM draws no title and no axes, so it has no font sizes),
 /// row 2 Z range + companion, row 3 Spatial Axes (RSM only).
 @MainActor
-@Suite("Controls Surface — Heatmap shared logical rows")
+@Suite("Controls Surface — Heatmap shared logical rows", .layoutNotes)
 struct HeatmapSharedRowsLayoutTests {
     private typealias F = ControlsSurfaceFixtures
     private let widths: [CGFloat] = [300, 364, 420, 520, 667, 720]
     private let tolerance: CGFloat = 1.0
 
     private func host(mode: HeatmapZDomainMode, withAxes: Bool, width: CGFloat) async -> ControlsSurfaceHost<WorkbenchControlsSurface> {
-        let host = ControlsSurfaceHost(width: width) {
+        let host = ControlsSurfaceHost(width: width, name: "\(withAxes ? "RSM" : "AFM") \(mode)") {
             WorkbenchControlsSurface(descriptor: F.descriptor(.heatmap(F.heatmap(mode: mode, withAxes: withAxes))))
         }
         await Task.yield()

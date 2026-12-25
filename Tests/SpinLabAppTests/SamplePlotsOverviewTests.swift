@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import SpinLabApp
 
-@Suite("Sample Plots Overview Service and Presentation Tests (P2)", .rulesGlobalState)
+@Suite("Sample Plots Overview Service and Presentation Tests (P2)", .rulesGlobalState, .layoutNotes)
 struct SamplePlotsOverviewTests {
 
     @MainActor
@@ -790,6 +790,7 @@ struct SamplePlotsOverviewTests {
             for _ in 0..<5 {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.05))
             }
+            LayoutNotes.measured(hostingView, size.name)
 
             // Verify the preview sits within un-scrolled viewport height (< size.height)
             let captureHeight = min(size.height, 550)
@@ -1741,6 +1742,7 @@ struct SamplePlotsOverviewTests {
         for _ in 0..<5 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
+        LayoutNotes.measured(hostingView, "sample page")
         let captureRect = NSRect(x: 0, y: 0, width: 700, height: 700)
         let repBefore = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
         hostingView.cacheDisplay(in: captureRect, to: repBefore)
@@ -1761,6 +1763,7 @@ struct SamplePlotsOverviewTests {
         for _ in 0..<5 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
+        LayoutNotes.measured(hostingView, "sample page")
         let repAfter = try #require(hostingView.bitmapImageRepForCachingDisplay(in: captureRect))
         hostingView.cacheDisplay(in: captureRect, to: repAfter)
         window.orderOut(nil)

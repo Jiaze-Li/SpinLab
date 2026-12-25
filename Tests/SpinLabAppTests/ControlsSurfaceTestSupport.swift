@@ -73,8 +73,12 @@ final class ControlsSurfaceHost<Content: View> {
     let probe = WorkbenchLayoutProbe()
     private let window: NSWindow
     private let hosting: NSHostingView<AnyView>
+    /// Says which surface it is in the record of a failed test.
+    private let name: String
+    private var settled: [String: CGRect] = [:]
 
-    init(width: CGFloat, @ViewBuilder content: () -> Content) {
+    init(width: CGFloat, name: String = "surface", @ViewBuilder content: () -> Content) {
+        self.name = name
         let probe = self.probe
         hosting = NSHostingView(rootView: AnyView(
             ScrollView(.vertical) { content().padding(.horizontal, 0) }
@@ -88,6 +92,7 @@ final class ControlsSurfaceHost<Content: View> {
     }
 
     func resize(to width: CGFloat) {
+        if let moved = LayoutNotes.moved(settled, probe.frames) { LayoutNotes.note("late", "\(name), \(Int(self.width)) pt wide: \(moved)") }
         window.setContentSize(NSSize(width: width, height: 900))
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: 900)
         settle()
@@ -103,21 +108,15 @@ final class ControlsSurfaceHost<Content: View> {
             same = !now.isEmpty && now == frames ? same + 1 : 0
             frames = now
         }
+        settled = frames
+        LayoutNotes.measured(hosting, name, parts: { [probe] in probe.frames })
     }
 
     var width: CGFloat { hosting.bounds.width }
 
-    /// Whether the system laid out a text field with another height than the field itself asks for. It does so now and
-    /// then, more often on a busy Mac: a 12 pt field gets the height of a 13 pt one or the other way round, and keeps it
-    /// for the life of the view (#887). Before two hosts are compared, build one that has such a field again.
-    var hasMisreadField: Bool {
-        func anyMisread(_ view: NSView) -> Bool {
-            if let field = view as? NSTextField, field.isEditable,
-               abs(field.frame.height - field.intrinsicContentSize.height) > 0.01 { return true }
-            return view.subviews.contains(where: anyMisread)
-        }
-        return anyMisread(hosting)
-    }
+    /// Whether macOS gave a text field another height than it asks for (`LayoutNotes.misreadFields`). Before two hosts are
+    /// compared, build one that has such a field again.
+    var hasMisreadField: Bool { !LayoutNotes.misreadFields(in: hosting).isEmpty }
 
     /// PNG of the laid-out surface (non-interactive: renders the hosting view, never the desktop).
     func snapshotPNG() -> Data? {
