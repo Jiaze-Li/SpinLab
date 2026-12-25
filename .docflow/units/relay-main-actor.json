@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T10:21:38.062Z",
+  "updatedAt": "2026-12-25T10:30:50.334Z",
   "task": {
     "id": "relay-main-actor",
     "branch": "relay-main-actor",
     "title": "relay-main-actor",
     "task": "Development branch: relay-main-actor",
     "started": "2026-12-25T18:21:13+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Keep the background run alive when the measurement relay reads the Rules Book",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 908,
-      "state": "open",
+      "state": "closed",
       "title": "Keep the background run alive when the measurement relay reads the Rules Book",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/908",
-      "merged": false,
-      "updatedAt": "2026-12-25T10:21:20Z"
+      "merged": true,
+      "mergedAt": "2026-12-25T10:30:20Z",
+      "closedAt": "2026-12-25T10:30:20Z",
+      "updatedAt": "2026-12-25T10:30:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-25T10:30:20Z",
+    "outcome": "Merged"
   }
 }
