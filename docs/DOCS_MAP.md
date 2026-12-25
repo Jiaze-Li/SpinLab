@@ -34,7 +34,7 @@ Everything here is editable: to change what a document covers, its role or its c
 | [specs/02_STRUCTURE.md](../specs/02_STRUCTURE.md) | rule | | `scripts/check_architecture.py`, Checkup |
 | [specs/03_DATA_MODEL.md](../specs/03_DATA_MODEL.md) | rule | | `scripts/check_sample_edit_entry.py`, Checkup |
 | [specs/04_UI_RULES.md](../specs/04_UI_RULES.md) | rule | | `scripts/check_ui_rules.sh` |
-| [specs/05_PLOT_RULES.md](../specs/05_PLOT_RULES.md) | rule | | `scripts/check_plot_style.sh` |
+| [specs/05_PLOT_RULES.md](../specs/05_PLOT_RULES.md) | rule | `specs/assets/generate_plot_standards.py` | `scripts/check_plot_style.sh`, Checkup |
 | [specs/06_WORKBENCH_CONTROLS_UI.md](../specs/06_WORKBENCH_CONTROLS_UI.md) | rule | | `scripts/check_controls_contract.sh` |
 | [specs/07_MEASUREMENT_TABLE_FORMAT.md](../specs/07_MEASUREMENT_TABLE_FORMAT.md) | rule | `Sources/SpinLabApp/Library/Assets/MeasurementTableCodec.swift`, `Sources/SpinLabApp/Library/Assets/StandardizedTableDataset.swift` | `scripts/check_table_format_record.py` |
 | [docs/PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md) | rule | `Sources/SpinLabApp/Library/Phone/`, `Sources/SpinLabApp/App/BackgroundPhoneIntake.swift`, `Sources/SpinLabApp/Publish/Logic/WebLibraryPublishRun.swift`, `scripts/background_intake.sh`, `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift`, `Sources/SpinLabApp/config/new_sample_form_schema.json`, `Resources/WebLibraryTemplate/new-sample.js`, `Resources/WebLibraryTemplate/mobile-store.js`, `Resources/WebLibraryTemplate/research-plan.js` | `scripts/tests/test_phone_writeback_contract.py` |

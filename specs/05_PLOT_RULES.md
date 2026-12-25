@@ -1,6 +1,6 @@
 # Plot (Scientific Figure) Rules
 
-Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF. This file is the single source for what is drawn *inside rendered figures*: text style, axis labels and display units. App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
+Scope: every scientific figure SpinLab renders — Cartesian XY, DualAxis, Heatmap (AFM, RSM) — in the live preview, PNG and PDF. This file is the single source for what is drawn *inside rendered figures*: text style, axis labels, display units, and how each measurement type is laid out ([Raw-value plots](#raw-value-plots), [Combined figures](#combined-figures)). App chrome is in [04_UI_RULES.md](04_UI_RULES.md), controls in [06_WORKBENCH_CONTROLS_UI.md](06_WORKBENCH_CONTROLS_UI.md); how the code implements labels and units: [`PLOT_DISPLAY_SPEC.md`](../docs/architecture/workbench/PLOT_DISPLAY_SPEC.md).
 
 ## Text Style
 
@@ -54,6 +54,36 @@ Raw-value plots (`raw-plots draw`) show a measurement as it was recorded, before
 - The numbers are the recorded ones in readable units: no centring, background removal, smoothing, averaging or sign change, and no judgement of noise. A doubtful figure is drawn like any other, and 待核对 stands at the end of its title; the reasons are in its record.
 - The title names the Sample, device, temperature and the recorded column. There is no legend.
 - Vertical axis: `V_{X}^{nω}` or `V_{Y}^{nω}` for a lock-in voltage (without `nω` when the harmonic is not known; a harmonic taken from the file name is marked 待核对), `R_{xx}` or `R_{xy}` when the Dataset says which, otherwise `R`. Horizontal axis: `μ₀H`, `Temperature`, `Current`, `Sample position (deg)` as recorded by the instrument, or `Frequency`.
+
+## Combined figures
+
+Several curves of one measurement type in one picture, as a comparison page or a paper shows them. Any renderer (app, web page, script) follows this section for such a figure. Until a workflow adopts it, its own document says what it draws; [#918](https://github.com/Jiaze-Li/SpinLab/issues/918) tracks the adoption. Raw-value plots keep their own section above.
+
+![Sample of the curve types, synthetic data](assets/plot_standard.png)
+
+"One figure holds" lists what stays fixed; what varies is one curve each.
+
+| Type | One figure holds | How it is drawn | Axes | Follows |
+|---|---|---|---|---|
+| AHE | one device; its temperatures vary | stack; black arrows show the field direction on the coldest loop, each beside the branch it belongs to | `μ₀H`; `R_xy` (Ω, mΩ, μΩ) | [Kim](https://arxiv.org/abs/2010.09349) Fig. 2a–d; [Dai](https://arxiv.org/abs/2604.21285) Fig. 3a |
+| R–T | one sample; devices or directions vary | overlay at the true values, never shifted; an inset of dR/dT with T_C marked is optional | `T (K)`; `R_xx` or `ρ_xx` | [Bhatia](https://arxiv.org/abs/2610.27791) Fig. 1b; [Ali](https://arxiv.org/abs/2212.00267) Fig. 8a |
+| MR | one device; its temperatures vary | stack of 100 × (R(H) − R(0)) / R(0) | `μ₀H`; `MR (%)` | [Ali](https://arxiv.org/abs/2212.00267) Fig. 8b–d ([Bhatia](https://arxiv.org/abs/2610.27791) Fig. 2 overlays) |
+| XY rotation | one device; temperatures vary at one field, or fields at one temperature | `R_xx` panel above the `R_xy` panel, shared angle axis; temperatures stacked, fields overlaid; with a fit, hollow markers and a solid fit line in the same colour | `φ (deg)`, 0–360, tick every 90; Ω, or % of the zero-field `R_xx` where that was measured | [Kar](https://arxiv.org/abs/2602.19501) Fig. 3; [Naftalis](https://arxiv.org/abs/1109.5828) Fig. 4b |
+| 1ω, 2ω, 3ω loops | one sample, temperature and current; devices vary | one panel per harmonic, side by side, same field range; loops overlaid (batch loop figures above) | `μ₀H`; `R_xy` with its harmonic (Ω, mΩ, μΩ); X for 1ω and 3ω, [Y for 2ω](../docs/architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md#1-inputs) | [Kar](https://arxiv.org/abs/2602.19501) Fig. 1c |
+| 1ω, 2ω, 3ω loops against temperature | one device and current; temperatures vary | one panel per harmonic, each a stack | as above | [Dai](https://arxiv.org/abs/2604.21285) Fig. 3a–b |
+| 1ω, 2ω, 3ω against device angle | one sample, temperature and current; at least three angles | signed values as hollow black markers, a solid red line only from a fit; a polar plot of the absolute value (filled red +, hollow blue −) may stand beside it, never alone | `Ψ (deg)`, 0–360, tick every 90; `R_AHE` with its harmonic | [Ye](https://arxiv.org/abs/2207.08045) Fig. 1c–e; [Zhang](https://arxiv.org/abs/2209.12964) Fig. 2c–g |
+| Value against temperature (`R_AHE`, `Hc`) | one device or one comparison | hollow markers joined by a thin line | `T (K)`; the value | [Ali](https://arxiv.org/abs/2212.00267) Fig. 9d |
+| I–V | one device and temperature | hollow markers, black dashed linear fit | `I`; `V` | [Zhang](https://arxiv.org/abs/2209.12964) Fig. 2a |
+| AFM | one scan | map with scale bar and height colour bar, the app's palette | none | [Kim B.](https://arxiv.org/abs/1710.02791) Fig. 2a |
+| RSM | one scan | map with colour bar and named reflections, the app's palette | `Q_x`; `Q_z` | [Ali](https://arxiv.org/abs/2212.00267) Fig. 2 |
+
+- **Lines.** A sweep is one solid line without markers, both field directions in one colour. The frame is closed, without grid or title. Thin grey dashed lines mark H = 0, and y = 0 in an unshifted plot of a signed value.
+- **Stack.** The app's Gap rule (`uniformGapVertical`) with Gap 0.3. From the coldest curve up: `offset[0] = 0`, `offset[i+1] = offset[i] + max[i] − min[i+1] + 0.3 × P`, where `P` is the largest peak-to-peak of the figure. The temperature stands in black above the right end of its curve instead of a legend. The caption says that the curves are shifted.
+- **Colour.** With n temperatures or fields in the figure, sorted upwards, number i (from 0) takes position i / (n − 1), or 0 when n = 1, on the linear gradient `#1E3A8A`, `#2563EB`, `#0891B2`, `#059669`, `#EA580C`, `#B91C1C` (blue is cold or low). The colour is the same in every panel of the figure. Devices, directions and samples take the app's series colours in order, 0° first.
+- **R(0)** is the mean of the up and the down branch at zero field, each interpolated between its two nearest points.
+- **Missing data.** Nothing is interpolated or guessed. A missing curve or panel is left out, takes no space, and the caption names it with the reason. A single curve is drawn in the same form without a shift. Without a zero-field value, MR and rotation show the recorded resistance and its unit. Without a fit, markers stand alone.
+
+The papers are linked, not copied. Where they differ or are silent, this section chooses: Gap (they use about 0 to 0.35), coldest at the bottom, colour by rank, the mean R(0), hollow negative markers. The sample is synthetic data, drawn by `specs/assets/generate_plot_standards.py`; its panel headings are not part of a figure.
 
 ## Compatibility
 
