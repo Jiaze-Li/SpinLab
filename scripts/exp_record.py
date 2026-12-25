@@ -4,7 +4,7 @@ sys.path.insert(0, "scripts")
 import run_tests_in_parallel as R
 per, xc = R.listed_tests({"ControlsContractGuardTests"})
 prog = R.test_programs()
-os.makedirs("explogs", exist_ok=True)
+import shutil; shutil.rmtree("explogs", ignore_errors=True); os.makedirs("explogs", exist_ok=True)
 FOLDER = os.path.abspath("explogs/records")
 def go(tag, types, n, **env):
     cmd = R.chunk_commands(types, xc, prog)[-1]
@@ -36,7 +36,7 @@ for step in os.environ["EXP"].split():
         for h in hogs: h.kill()
         print("[EXP] layout", runs, "runs", bad, "failed", flush=True); show("layout", 3); notes("layout")
     if step == "all":
-        for mode in ("on", "off", "on", "off"):
+        for mode in ("on", "off"):
             e = dict(os.environ, SPINLAB_TEST_WORKERS=os.environ.get("SPINLAB_TEST_WORKERS", "4"))
             if mode == "off": e["EXP_NOTES_OFF"] = "1"
             else: e.update(SPINLAB_WATCHDOG_KEEP_ARTIFACTS="1", SPINLAB_WATCHDOG_ARTIFACT_DIR=os.path.abspath("explogs/art-all"))

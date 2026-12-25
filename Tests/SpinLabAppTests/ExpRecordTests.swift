@@ -75,7 +75,7 @@ struct ExpLateTests {
 struct ExpTaskPoolTests {
     @Test("Other tests hold every thread of the Swift tasks")
     func pool() {
-        for _ in 0..<64 { Task.detached { Thread.sleep(forTimeInterval: 4) } }
+        for _ in 0..<24 { Task.detached(priority: .high) { Thread.sleep(forTimeInterval: 4) } }
         Thread.sleep(forTimeInterval: 3)
         #expect(Bool(false))
     }
