@@ -9,7 +9,7 @@ import Testing
 ///   - ThreeOmegaFitUseCase: centering, RAHE ideal step, Hc ideal loop
 ///   - ThreeOmegaScalingUseCase: missing RT warning, geometry guard
 ///   - IngestThreeOmegaSelectionsUseCase: empty input, temperature sort, RT separation
-///   - Domain: WorkflowKind/MeasurementType Codable roundtrip, registry bundle presence
+///   - Domain: WorkflowKind/MeasurementType Codable roundtrip
 ///   - ThreeOmegaWorkspaceStore: initial state shape
 
 // MARK: - Helpers
@@ -71,13 +71,15 @@ struct V400FitUseCaseTests {
         // Ideal AHE: R = +1Ω at high positive field, -1Ω at high negative field
         // RAHE = (b⁺ - b⁻) / 2 = (1 - (-1)) / 2 = 1.0
         let n = 161
-        let H = stride(from: -20000.0, through: 20000.0, by: 40000.0 / Double(n - 1)).map { $0 }
+        // Up and back down: HFE reads the branch that returns from the largest field.
+        let up = stride(from: -20000.0, through: 20000.0, by: 40000.0 / Double(n - 1)).map { $0 }
+        let H = up + up.dropLast().reversed()
         let R = H.map { $0 >= 0 ? 1.0 : -1.0 }
 
         let iRms = 0.001 / sqrt(2.0)
         let col1 = R.map { $0 * iRms }
         let col9 = R
-        let col5 = Array(repeating: 2e-5, count: n)
+        let col5 = Array(repeating: 2e-5, count: H.count)
         let file = ThreeOmegaLVMFile(
             iRms: iRms, iAmpFromFilename: nil,
             temperatureK: 10.0, device: "0deg",
@@ -319,13 +321,6 @@ struct V400DomainTests {
         #expect(decoded == .threeOmegaAHE)
     }
 
-    @Test("WorkflowRegistry contains 3ω AHE bundle")
-    func registryContainsBundle() {
-        let bundle = WorkflowRegistry.shared.bundle(for: .threeOmega)
-        #expect(bundle != nil)
-        #expect(bundle?.workflowExtension.workflow == .threeOmega)
-        #expect(bundle?.workflowExtension.supportedMeasurementTypes.contains(.threeOmegaAHE) == true)
-    }
 }
 
 // MARK: - Store Tests
@@ -404,12 +399,7 @@ struct V400WorkspaceStoreTests {
     func runAnalysisEmptySelection() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let emptySnapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.threeOmega.rawValue,
-            queryText: "",
-            selectedIDs: [],
-            selectedHits: [],
-            sourceHitCount: 0,
-            selectionSource: .canonicalSnapshot
+            selectedHits: []
         )
         store.runAnalysis(selectedHitsSnapshot: emptySnapshot)
         #expect(store.analysisMessage != nil)
@@ -417,11 +407,11 @@ struct V400WorkspaceStoreTests {
     }
 
     @MainActor
-    @Test("runScaling without ingestionResult stays idle")
-    func runScalingNoIngestion() {
+    @Test("Manual scaling refresh without ingestionResult stays idle")
+    func manualScalingRefreshNoIngestion() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.geometry = ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30)
-        store.runScaling()
+        store.refreshTransportDerivedPlots(reason: "manual")
         #expect(store.analysisMessage == nil)
         #expect(store.transportDerivedStatus == .idle)
     }
@@ -446,7 +436,7 @@ struct V400PlotRendererTests {
     func mixedAngleTitleOmitsSingleDevice() {
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTemplate = "#tab #device"
-        let title = renderer.resolvedTitle(for: "R(1ω)", device: "angle_sweep", deviceMode: "angleSweep")
+        let title = renderer._defaultTitle("R(1ω)", device: "angle_sweep", deviceMode: "angleSweep")
         #expect(!title.contains("0deg"))
     }
 
@@ -454,7 +444,7 @@ struct V400PlotRendererTests {
     func singleDeviceTitleIncludesDevice() {
         var renderer = ThreeOmegaPlotRenderer()
         renderer.titleTemplate = "#tab #device"
-        let title = renderer.resolvedTitle(for: "R(1ω)", device: "0deg", deviceMode: "single")
+        let title = renderer._defaultTitle("R(1ω)", device: "0deg", deviceMode: "single")
         #expect(title.contains("0deg"))
     }
 

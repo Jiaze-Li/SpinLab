@@ -47,7 +47,7 @@ struct BackgroundPhoneIntakeTests {
         var calls: Int { lock.lock(); defer { lock.unlock() }; return count }
 
         func publishWebLibrary(
-            publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL,
+            publishRootURL: URL, libraryRootURL: URL, webRepoURL: URL, approvedRemovals: String?,
             onOutput: @escaping @Sendable (WebLibraryPublishOutputKind, String) -> Void
         ) async throws -> Int32 {
             lock.lock(); count += 1; lock.unlock()
@@ -96,7 +96,7 @@ struct BackgroundPhoneIntakeTests {
         fields.substrateOrientation = "001"
         return PhonePendingOperation(
             operationId: id, kind: "newSample", schemaVersion: 1, targetLibraryId: libraryId, operationHash: "sha256:\(id)",
-            status: "accepted", envelope: nil, payloadData: nil, growthEnvelope: nil, newSampleFields: fields, receipt: nil
+            status: "accepted", envelope: nil, growthEnvelope: nil, newSampleFields: fields, receipt: nil
         )
     }
 
@@ -118,6 +118,7 @@ struct BackgroundPhoneIntakeTests {
         env.publisher = publisher
         env.publishRootURL = fixture.webRepoURL
         env.statusStore = BackgroundPhoneIntake.StatusStore(url: fixture.statusURL)
+        env.publishStateStore = WebPublishStateStore(url: fixture.statusURL.deletingLastPathComponent().appending(path: "web_publish_state.json"))
         env.now = { now }
         return env
     }
@@ -233,7 +234,11 @@ struct LibraryWriteLeaseBackgroundHolderTests {
         defer { try? FileManager.default.removeItem(at: locks.deletingLastPathComponent()) }
         let collector = LibraryWriteLease(lockDirectory: locks)
         #expect(collector.acquire(rootURL: lib, as: .background) == .writable)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { collector.release() }
+        // A thread of its own: other tests can keep the global queue busy for longer than the wait.
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: 0.5)
+            collector.release()
+        }
         let app = LibraryWriteLease(lockDirectory: locks)
         app.backgroundHolderWait = 10
         #expect(app.acquire(rootURL: lib) == .writable)
@@ -315,7 +320,14 @@ struct BackgroundIntakeAgentScriptTests {
         try FileManager.default.createDirectory(at: stubs, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: app.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
         let launchctlLog = home.appending(path: "launchctl.log")
-        try "#!/bin/sh\necho \"$@\" >> '\(launchctlLog.path)'\n".write(to: stubs.appending(path: "launchctl"), atomically: true, encoding: .utf8)
+        // The first bootstrap fails, as it does while the previous collector is still ending.
+        let ended = home.appending(path: "previous-ended").path
+        try """
+        #!/bin/sh
+        echo "$@" >> '\(launchctlLog.path)'
+        if [ "$1" = bootstrap ] && [ ! -e '\(ended)' ]; then touch '\(ended)'; echo 'Bootstrap failed: 5' >&2; exit 5; fi
+
+        """.write(to: stubs.appending(path: "launchctl"), atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubs.appending(path: "launchctl").path)
         let plistText = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -329,6 +341,7 @@ struct BackgroundIntakeAgentScriptTests {
 
         let installed = try run(["install", app.path], home: home, stubs: stubs)
         #expect(installed.status == 0, "\(installed.output)")
+        #expect(installed.output.contains("Background phone collection: on"), "\(installed.output)")
         let agent = home.appending(path: "LaunchAgents/com.spinlab.background-intake.plist")
         #expect(FileManager.default.fileExists(atPath: agent.path))
         #expect(try plistValue(agent, "ProgramArguments.0") == executable.path)

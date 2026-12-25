@@ -36,9 +36,7 @@ struct AFMFinalAcceptanceTests {
             batchID: "B", sampleKey: "B|b|S|001", sampleSubstrate: "S",
             conditions: [:], channels: [], appliedAt: .distantPast
         )
-        return WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [h.id], selectedHits: [h],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        return WorkbenchSelectedHitsSnapshot( selectedHits: [h]
         )
     }
 
@@ -145,9 +143,9 @@ struct AFMFinalAcceptanceTests {
         if restoring {
             let config = store.buildPackConfig()
             let result = store.buildPackResult()
-            let pack = AnalysisPack(
+            let pack = try AnalysisPack(
                 label: "controls", workflowID: "afm", filePaths: [first.path], sampleKeys: ["B|b|S|001"],
-                sourceFingerprint: "fixture", config: try JSONEncoder().encode(config), result: try JSONEncoder().encode(result)
+                sourceFingerprint: "fixture", config: config, result: result
             )
             store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
         } else {

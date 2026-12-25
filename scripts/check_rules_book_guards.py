@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 ALLOWED_CONFIG_PATH_FILES = {
-    "Sources/SpinLabApp/Publish/WebLibraryPublishService.swift",
+    "Sources/SpinLabApp/Publish/Logic/WebLibraryPublishService.swift",
     "Sources/SpinLabApp/Rules/Logic/BundleResources.swift",
     "Sources/SpinLabApp/Rules/Storage/RulesBookSeeding.swift",
 }

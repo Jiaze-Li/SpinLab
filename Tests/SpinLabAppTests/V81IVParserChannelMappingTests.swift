@@ -380,19 +380,14 @@ struct V81IVParserChannelMappingTests {
             temperature: "293K"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: "iv",
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         let store = IVWorkspaceStore(workflowID: "iv")
         store.cachedSampleNumericDisplay = [hit.sampleKey: ["厚度": "30"]]
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
-        await store.awaitAnalysisAndRenderIdle()
+        await waitUntil(polls: 3_000) { store.activeImageData != nil }
 
         #expect(store.activeImageData?.isEmpty == false)
         #expect(store.activeLayout != nil)
@@ -596,7 +591,7 @@ struct V81IVParserChannelMappingTests {
         #expect(seededIDs == Set([hitA.id, hitB.id]))
         #expect(seededHits == [hitA, hitB])
 
-        await store.awaitAnalysisAndRenderIdle()
+        await waitUntil(polls: 3_000) { store.activeChartPNG != nil }
 
         let activePayload = try #require(store.activeChartManifestPayload)
         let activeOutput = store.tabs.output(for: .resistance)
@@ -680,9 +675,8 @@ struct V81IVParserChannelMappingTests {
             seedSelection: { _, _ in }
         )
 
-        // Chart rendering runs on a detached Task and hops back via MainActor.run; wait for
-        // that task itself rather than a wall-clock deadline.
-        await store.awaitAnalysisAndRenderIdle()
+        // Chart rendering runs on a detached Task and hops back via MainActor.run.
+        await waitUntil(polls: 3_000) { store.activeChartPNG != nil }
 
         let root = FileManager.default.temporaryDirectory
             .appending(path: "iv-export-\(UUID().uuidString)", directoryHint: .isDirectory)

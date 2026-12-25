@@ -4,7 +4,7 @@ import Testing
 
 /// F4 regression coverage: the free-text/filename path (`FileRoutingRuleBook`, exercised here
 /// through `SampleKeyNormalizer`) must honor each substrate rule's declared `match.type`
-/// (`equals` vs `contains`) the same way the Registry substrate-cell path does — not silently
+/// (`equals` vs `contains`) — not silently
 /// degrade every rule to substring containment. Originally this suite asserted on
 /// `FileRoutingSemanticRules`'s internal flattened needle dictionaries (the type that caused
 /// the drift); it now asserts on caller-visible canonical-key behavior instead.
@@ -26,13 +26,11 @@ struct V515FileRoutingSemanticRulesV4Tests {
         ruleSet.loadWarnings = ruleSet.compile()
         let loadResult = RuleLoader.LoadResult(
             ruleSet: ruleSet,
-            warnings: ruleSet.loadWarnings,
             metadata: RuleLoader.RuleMetadata(
                 schemaVersion: ruleSet.version,
                 sourceLabel: "test",
                 sourcePath: "",
-                contentHash: "test",
-                loadedAt: .now
+                contentHash: "test"
             )
         )
         return InlineRuleProvider(loadResult: loadResult)
@@ -73,8 +71,7 @@ struct V515FileRoutingSemanticRulesV4Tests {
     // NOTE: free-text substrate tokens are split on " /|,;+" (not parens), so "STO(111)"
     // stays one glued token "STO(111)" — production config anticipates this by declaring
     // "STO111"/"STO001"-style equals aliases. These tests use space-separated substrate
-    // text ("STO 111") instead, which the Registry substrate-cell path (parenthesized,
-    // tokenized on all non-alphanumeric) does not need.
+    // text ("STO 111") instead.
 
     @Test("contains-type treatment rule matches substring in free text")
     func containsTreatmentMatches() throws {
@@ -135,54 +132,28 @@ struct V515FileRoutingSemanticRulesV4Tests {
         #expect(key == "PN32||SI|UNKNOWN")
     }
 
-    @Test("Registry substrate-cell path and free-text path agree on the same equals/contains config")
-    func registryAndFreeTextPathsAgree() throws {
-        let provider = try makeProvider(config: Self.config)
-        let compiled = provider.ruleSet().compiled
-
-        let registryParser = LibrarySubstrateParser(
-            classifier: SubstrateSemanticClassifier(compiled: compiled)
-        )
-        let substrates = registryParser.parse("HF STO 111")
-        let registryKey = substrates.first.map { registryParser.sampleKey(batchId: "PN32", substrate: $0) }
-
-        let freeTextKey = normalizer(provider).canonicalKey(from: "PN32-HF STO 111")
-
-        #expect(registryKey == freeTextKey)
-        #expect(registryKey == "PN32|HF|STO|111")
-    }
-
     // MARK: - Compound-segment cross-path regression (glued material+orientation token)
 
     /// Regression: "MgO(STO111)" is a compound token — outer material "MgO" plus an
     /// orientation alias "STO111" that happens to embed a DIFFERENT material's `.contains`
-    /// needle ("STO"). Both paths must tokenize the segment and apply equals-before-contains
-    /// precedence identically, not just live in the same type.
-    @Test("Registry and free-text paths agree on a glued material(orientation-alias) token")
-    func compoundGluedTokenAgreesAcrossPaths() throws {
+    /// needle ("STO"). The segment is tokenized and
+    /// equals comes before contains.
+    @Test("A glued material(orientation-alias) token keeps the outer material")
+    func compoundGluedTokenKeepsOuterMaterial() throws {
         try withBundledRules { provider in
-            let compiled = provider.ruleSet().compiled
-
-            let registryParser = LibrarySubstrateParser(classifier: SubstrateSemanticClassifier(compiled: compiled))
-            let substrates = registryParser.parse("MgO(STO111)")
-            let registrySubstrate = try #require(substrates.first)
-            let registryKey = registryParser.sampleKey(batchId: "PN200", substrate: registrySubstrate)
 
             let freeTextKey = SampleKeyNormalizer(rules: FileRoutingRuleBook(ruleProvider: provider))
                 .canonicalKey(from: "PN200-MgO(STO111)")
 
-            #expect(registrySubstrate.material == "MgO")
-            #expect(registrySubstrate.orientation == "111")
-            #expect(registryKey == "PN200||MGO|111")
-            #expect(freeTextKey == registryKey)
+            #expect(freeTextKey == "PN200||MGO|111")
         }
     }
 
     /// Generic (non-MgO/STO) cross-entry precedence: within one compound segment, a material
     /// whose own display name is an exact token hit must win over a different, earlier-declared
-    /// material whose `.contains` needle only matches as an embedded substring — on both paths.
-    @Test("exact material token outranks an earlier contains-rule substring collision on both paths")
-    func exactTokenOutranksContainsCollisionAcrossPaths() throws {
+    /// material whose `.contains` needle only matches as an embedded substring.
+    @Test("exact material token outranks an earlier contains-rule substring collision")
+    func exactTokenOutranksContainsCollision() throws {
         let config = """
         {
             "materials": [
@@ -201,18 +172,9 @@ struct V515FileRoutingSemanticRulesV4Tests {
         }
         """
         let provider = try makeProvider(config: config)
-        let compiled = provider.ruleSet().compiled
-
-        let registryParser = LibrarySubstrateParser(classifier: SubstrateSemanticClassifier(compiled: compiled))
-        let substrates = registryParser.parse("Exact(AAAEXACT)")
-        let registrySubstrate = try #require(substrates.first)
-        let registryKey = registryParser.sampleKey(batchId: "PNX", substrate: registrySubstrate)
 
         let freeTextKey = normalizer(provider).canonicalKey(from: "PNX-Exact(AAAEXACT)")
 
-        #expect(registrySubstrate.material == "Exact", "exact display-name token must win over Sub's embedded contains needle")
-        #expect(registrySubstrate.orientation == "999")
-        #expect(registryKey == "PNX||EXACT|999")
-        #expect(freeTextKey == registryKey)
+        #expect(freeTextKey == "PNX||EXACT|999")
     }
 }

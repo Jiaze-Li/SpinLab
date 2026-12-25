@@ -51,7 +51,7 @@ struct PhoneSamplePickupTests {
 
     private func creator(_ root: URL, _ store: LibraryStore) -> (CreateNativeSampleDraft) -> CreateNativeSampleOutcome {
         { draft in
-            NativeSampleCreationService().createSample(
+            NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
                 draft: draft, rootURL: root, libraryStore: store, settings: .default
             )
         }

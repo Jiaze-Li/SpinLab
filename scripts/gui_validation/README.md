@@ -2,19 +2,32 @@
 
 Isolated macOS GUI validation harness using `cua-driver` in the background against an independent `SpinLabGUITest.app` bundle (`com.spinlab.guitest`). Isolation rules live in [`docs/architecture/ISOLATED_LAUNCH.md`](../../docs/architecture/ISOLATED_LAUNCH.md); agent operational rules live in the shared `spinlab-gui-validation` skill.
 
-The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed app. With the local certificate "SpinLab Local Signing" every build has the same code identity, so macOS keeps an answered permission prompt over rebuilds; without the certificate it asks again after each build. macOS also attributes to the test app what its child processes ask for, such as the headless Chrome of the page checks.
+The test bundle is signed by `scripts/sign_app_bundle.sh`, like the installed app. With the local certificate "SpinLab Local Signing" every build has the same code identity, so macOS keeps an answered permission prompt over rebuilds; without the certificate it asks again after each build. macOS also attributes to the test app what its child processes ask for (the publish scripts, headless Chrome).
 
 ## Choosing the Minimum Sufficient Verification
 
-SpinLab is used mainly through AI agents, so a change is verified by command by default. Real GUI acceptance is required only for the last row, the steps a person must take in the app or that can lose data (Jack, 2026-12-22). When a change fits several rows, each of them applies.
+SpinLab is used mainly through AI agents and its interface is kept as a fallback, so a change is verified by command by default. A pull request needs real GUI acceptance only for the last row, the three steps where a mistake is costly (Jack, 2026-12-24). The other screens are replayed together [once per checkup](#replay-of-every-flow-at-each-checkup). When a change fits several rows, each of them applies.
 
 | Change type | Verification method | Notes |
 | --- | --- | --- |
 | Calculations, parsing, grouping, sorting, persistence model | Deterministic `swift test` | Zero user interference, fastest feedback |
 | Plot pixels, figure layout math, sheet geometry | Offline rendering / `CGImage` / `NSHostingView` tests (e.g. `AFMFigureFormatTests`, `AdaptiveSheetGeometryTests`) | Zero user interference, avoids launching the desktop app |
 | Behavior an agent command reaches (`--inbox-agent`) | Run the command on an isolated Library with synthetic data ([isolated launch](../../docs/architecture/ISOLATED_LAUNCH.md)) and check its numbers, figures and what it wrote | Proves the behavior, not the button that also triggers it |
-| Interface change outside the last row: a control, page, sheet or multi-step interaction | `swift test` for what the control does, plus offline rendering or geometry tests when layout changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
-| Interface step that gives or widens the publish authorization or releases a held-back update, adopts a result, or deletes or writes data | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Required even when a command does the same write. When unsure whether a change belongs here, it does. Zero model polling; never use ad-hoc clicks as final evidence |
+| Interface change outside the last row: a control, page, sheet or multi-step interaction, including one that writes data or makes a deletion that can be undone | `swift test` for what the control does and writes, plus offline rendering or geometry tests when layout or shown text changes | No virtual-machine run. State in the PR that it was not clicked in the real app |
+| Interface step that (1) gives, widens or revokes the publish authorization or releases a held-back update, (2) adopts a result, or (3) deletes something that cannot be restored | Real GUI acceptance through the queue below: replay an existing flow, or write a short one using `// @use-helpers` (`flow_helpers.js`) | Only when the change touches the step itself: its button, its confirmation, when it is allowed, or what it writes, sends or deletes. Text or a figure added to the same page or sheet belongs to the row above. Zero model polling; never use ad-hoc clicks as final evidence |
+
+## Replay of every flow at each checkup
+
+Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), one per 15 merged PRs) replays all queue flows on current `main`, so the fallback interface stays usable although most PRs no longer run it. The number of the checkup issue stands in for the PR number:
+
+```zsh
+python3 scripts/gui_validation/gui_queue.py enqueue --pr <checkup issue> --sha origin/main --flows every
+python3 scripts/gui_validation/gui_queue.py run
+python3 scripts/gui_validation/gui_queue.py check --pr <checkup issue> --sha <the queued commit> --flows every
+```
+
+- The checkup report gives the result per flow. A failed flow ends its task, so queue the flows after it separately with `--flows`. Each failure is classified as product or script and gets an issue.
+- When the virtual machine is not available, the report says that the flows did not run, and the checkup may still close. When the previous checkup did not run them either, the report asks Jack to connect the disk.
 
 ## Scope of Automated GUI Acceptance (#605, approved by Jack 2026-12-18)
 
@@ -143,6 +156,7 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 - **3ω plot display units** (`3w` preset; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
   `mkdir -p "$RUN_DIR/shots"; SPINLAB_GUI_SHOTS_DIR="$RUN_DIR/shots" ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/three_omega_units_flow.js`
   The flow asserts the default units on the Scaling Law and Temperature Dependence axes, a same-dimension unit change, and a refused wrong-dimension unit, reading every value back from the app.
+- **How a saved 3ω result came about** (queue flow `three_omega_sample_result`): the fixture is the V2 Library that `resultWithoutChoosingRT` exports with `SPINLAB_3W_RESULT_GUI_EXPORT_DIR=<new dir>`. The flow writes α and β from the Workbench, types a number over α in the Library and reads the line under each value; the verifier also checks what `sample.json` holds.
 - **Sample gallery and restart** (`sample_gallery_flow.js`): export a synthetic V2 Library with `SPINLAB_GALLERY_GUI_EXPORT_DIR=<new dir> swift test --filter SampleGalleryTests`. As for the Detail fixture below, replace the `library` preset’s synthetic batches with this export. Run twice with separate screenshot directories, closing and relaunching the same fixture between runs. Require four figures and a new save on the first run, five after restart and AHE on the second Sample on the second run.
 - **Library Detail pane fit and move-photo sheet** (`library_detail_fit_flow.js`, screenshots in `SPINLAB_GUI_SHOTS_DIR`): export the two-Batch standard Library with `SPINLAB_DETAIL_GUI_EXPORT_DIR=<new dir> swift test --filter LibraryDetailPaneFitTests`, make a `library` preset fixture, delete its `library/batches`, copy the exported Library over `library/`, then run the flow on a fresh launch.
 - **Workbench speed on a real-size V2 Library** (`v2_real_size_rt_flow.js`, `v2_real_size_afm_flow.js`; one fresh launch per flow): export the synthetic Library with `SPINLAB_REAL_SIZE_EXPORT_DIR=<new dir> SPINLAB_REAL_SIZE_TIMING=1 swift test --filter RealSizeWorkbench` (it also prints the headless timings), make a `library` preset fixture, delete its `library/batches`, copy the exported Library over `library/`, then run the flows with `SPINLAB_GUI_SHOTS_DIR` set. Each flow takes one screenshot per second without reading the Accessibility tree (reading it loads the app's main thread and distorts the timing); the first screenshot equal to the last one is the time to result.

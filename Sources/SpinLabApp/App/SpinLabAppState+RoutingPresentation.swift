@@ -12,13 +12,6 @@ extension SpinLabAppState {
         workbenchFeatureStore.selectedArchivedRecord()
     }
 
-    var pendingDrawerMatchByID: [UUID: Bool] {
-        Dictionary(uniqueKeysWithValues: inboxFeatureStore.pendingImports.map { pending in
-            let presentation = pendingRoutePresentation(for: pending)
-            return (pending.id, presentation.isLibraryMatched)
-        })
-    }
-
     var selectedPendingImportID: UUID? {
         get { inboxFeatureStore.selectedPendingImportID }
         set {
@@ -31,7 +24,6 @@ extension SpinLabAppState {
     var confirmationDraftBuilder: InboxConfirmationDraftBuilder {
         InboxConfirmationDraftBuilder(
             metadataExtension: importPipeline.metadataExtension,
-            sampleRegistry: sampleRegistry,
             workflowDefinitions: workflowDefinitions
         )
     }
@@ -45,11 +37,7 @@ extension SpinLabAppState {
     }
 
     func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
-        let substrate = substrateWarning(for: pending, registryLookup: registryLookup(for: pending))
-        return inboxFeatureStore.pendingRoutePresentation(
-            for: pending,
-            substrateWarning: substrate
-        )
+        inboxFeatureStore.pendingRoutePresentation(for: pending)
     }
 
     func pendingRoutePresentation(
@@ -57,47 +45,19 @@ extension SpinLabAppState {
         routingDraft: PendingRoutingDraft,
         sampleName: String
     ) -> PendingRoutePresentation {
-        let substrate = substrateWarning(for: pending, registryLookup: registryLookup(for: pending))
-        return inboxFeatureStore.previewPendingRoutePresentation(
+        inboxFeatureStore.previewPendingRoutePresentation(
             for: pending,
             routingDraft: routingDraft,
-            sampleName: sampleName,
-            substrateWarning: substrate
+            sampleName: sampleName
         )
     }
 
     func pendingRoutePresentationByID() -> [UUID: PendingRoutePresentation] {
-        inboxFeatureStore.pendingRoutePresentationByID(
-            substrateWarning: { [weak self] pending in
-                guard let self else { return nil }
-                return self.substrateWarning(for: pending, registryLookup: self.registryLookup(for: pending))
-            }
-        )
+        inboxFeatureStore.pendingRoutePresentationByID()
     }
 
     func pendingDisplayWarningItems(for pending: SpinLabDomain.PendingImport) -> [PendingDisplayWarning] {
         pendingRoutePresentation(for: pending).warningItems
-    }
-
-    func pendingDisplayAutoValues(for pending: SpinLabDomain.PendingImport) -> PendingImportConfirmationDraft {
-        let resolvedSampleID = pending.parsedHints.sampleIDs.first ?? sampleRegistry.sampleID(from: pending.fileName)
-
-        return PendingImportConfirmationDraft(
-            batchName: pending.parsedHints.batchName ?? resolvedSampleID ?? "",
-            sampleName: pending.parsedHints.sampleName ?? "",
-            measurementName: pending.parsedHints.measurementName ?? pending.fileName,
-            workflowID: {
-                let raw = pending.parsedHints.workflowID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                return canonicalWorkflowID(from: raw) ?? raw
-            }(),
-            conditionValues: parsedHintsConditionValues(from: pending.parsedHints),
-            selectedExistingProjectName: suggestedProject(for: pending)?.name ?? PendingImportConfirmationDraft.noProjectOption,
-            newProjectName: ""
-        )
-    }
-
-    func pendingRoutePlan(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RoutePlan {
-        inboxFeatureStore.pendingRoutePlan(for: pending)
     }
 
     func pendingRoutingPreviewSnapshot(
@@ -181,10 +141,6 @@ extension SpinLabAppState {
             }
             return false
         }
-    }
-
-    func registryLookup(for pending: SpinLabDomain.PendingImport) -> SampleRegistryLookupResult? {
-        confirmationDraftBuilder.registryLookup(for: pending)
     }
 
     func clearActiveAlert() {
@@ -280,55 +236,11 @@ extension SpinLabAppState {
         confirmationDraftBuilder.canonicalWorkflowID(from: rawWorkflow)
     }
 
-    private func makeArchivedRecord(
-        from pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> SpinLabDomain.ArchivedRecord {
-        let context = ArchivedRecordBuildContext(
-            pending: pending,
-            draft: draft,
-            registryLookup: registryLookup,
-            domainContext: archivedRecordDomainContext
-        )
-        return importPipeline.workflowExtension.createArchivedRecord(context: context)
-    }
-
     private func isMissingConditionValue(_ value: String?) -> Bool {
         guard let normalizedValue = normalized(value) else {
             return true
         }
         return normalizedValue.caseInsensitiveCompare("UNKNOWN") == .orderedSame
-    }
-
-    private func metadataValue(in lookup: SampleRegistryLookupResult?, keys: [String]) -> String? {
-        archivedRecordResolverService.metadataValue(in: lookup, keys: keys)
-    }
-
-    private func measurementNotes(
-        for pending: SpinLabDomain.PendingImport,
-        draft: PendingImportConfirmationDraft,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String {
-        archivedRecordResolverService.measurementNotes(
-            for: pending,
-            draft: draft,
-            registryLookup: registryLookup
-        )
-    }
-
-    private func substrateWarning(
-        for pending: SpinLabDomain.PendingImport,
-        registryLookup: SampleRegistryLookupResult?
-    ) -> String? {
-        archivedRecordResolverService.substrateWarning(
-            for: pending,
-            registryLookup: registryLookup
-        )
-    }
-
-    private func parsedHintsConditionValues(from hints: SpinLabDomain.ParsedFilenameHints) -> [String: String] {
-        ConditionFieldCatalog.conditionValues(from: hints)
     }
 
     private func suggestedProject(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.Project? {

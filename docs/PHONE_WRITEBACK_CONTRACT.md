@@ -36,13 +36,16 @@ only one of them writes at a time, because each must hold the Library's write le
   minute by the per-user launchd agent `com.spinlab.background-intake`. It looks at the queues without the lease,
   takes the lease (as `background`) only when something waits that it can apply, and gives it back before it
   publishes. An app opening during such a run waits for it (up to 15 seconds) instead of opening read-only. When
-  any operation other than a plan edit was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
-  Publish; a failed publish is retried after 10 minutes. Its last run is recorded in
+  anything other than a plan edit was applied it publishes the web library through `WebLibraryPublishRun`, the same entry as the app's
+  Publish; a failed publish is retried after 10 minutes. The same run also publishes every other Library or Rules
+  Book change, which needs no phone token ([Automatic publish](WEB_LIBRARY.md#automatic-publish)). Its last run is recorded in
   `background_intake.json` in the app's Application Support folder (`--background-intake status` prints it),
   failures also in `app_events.log`, and its output in `~/Library/Logs/SpinLab/background-intake.log`.
 
 `scripts/build_desktop_app.sh` installs or updates the agent whenever it installs the app into `/Applications`,
 so the collector always runs the installed version; there is nothing to start or update separately.
+The new app is assembled and signed in a hidden folder beside the installed one and then renamed into place, so a
+collector started during an installation never runs a half-built app; a failed installation leaves the earlier app.
 `scripts/background_intake.sh status` shows it, and `scripts/background_intake.sh uninstall` removes it
 (installing the app again puts it back). Only one web library publish runs on the Mac at a time
 (`web-library-publish.lock` beside the Library locks).
@@ -62,7 +65,7 @@ follow the next Synced time.
 | `Resources/WebLibraryTemplate/new-sample.js`, `growth.js` | `SpinLab` | Render the phone forms from `data/new_sample_form.json`, collect raw user entries (no unit conversions) and submit `newSample`, `addLayer` and `editGrowth` operations. |
 | `Resources/WebLibraryTemplate/app-notes-report.js` | `SpinLab` | Edits a Sample's note and submits it as a `noteSet` operation. |
 | `functions/api/ops.js` and `functions/api/desktop/ops*.js` (Cloudflare D1) | `SpinLab-Web-Library` | The operation queue above; the legacy `functions/api/samples.js` queue (§6). |
-| `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `LibraryRegistryParser.numericDisplay`, and produces `CreateNativeSampleDraft`s. |
+| `Sources/SpinLabApp/Library/Logic/NewSampleFields.swift` | `SpinLab` | Decodes New Sample fields, validates required fields and substrate choices, attaches units via `NumericFieldText`, and produces `CreateNativeSampleDraft`s. |
 | `Sources/SpinLabApp/Library/Phone/PhoneSamplePickup.swift` | `SpinLab` | Picks up operations with the Cloudflare Access service token (`KeychainPhoneAccessTokenStore`, read only through the `security` tool: a direct Keychain read asks for the login password after every rebuild), applies them, creates native samples atomically with deterministic `smp_<submission_id>` UIDs, and drains the legacy queue. |
 
 ## 3. New Sample Fields

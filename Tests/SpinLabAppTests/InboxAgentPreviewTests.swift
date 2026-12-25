@@ -47,7 +47,6 @@ struct InboxAgentPreviewTests {
             importPipeline: pipeline,
             draftBuilder: InboxConfirmationDraftBuilder(
                 metadataExtension: pipeline.metadataExtension,
-                sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
                 workflowDefinitions: WorkflowDefinitionStore().loadResult().definitions
             )
         )
@@ -352,7 +351,6 @@ private final class InboxAgentNoPersistence: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { SpinLabInteractionSnapshot() }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) {}
 }

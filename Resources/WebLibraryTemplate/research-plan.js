@@ -84,8 +84,9 @@
       const url = endpoint + "?library=" + encodeURIComponent(library);
       const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("Research Plan unavailable. Check your connection and site version.");
-      const plan = await response.json();
-      if (!Number.isSafeInteger(plan.revision) || plan.revision < 0 || typeof plan.markdown !== "string") {
+      // A site without the matching function answers with its home page, not with JSON.
+      const plan = await response.json().catch(() => null);
+      if (!plan || !Number.isSafeInteger(plan.revision) || plan.revision < 0 || typeof plan.markdown !== "string") {
         throw new Error("Could not verify the current plan.");
       }
       pending = items.find((x) => ["local_confirmed", "accepted", "held"].includes(x.status));
@@ -134,8 +135,8 @@
         method: "POST", signal: AbortSignal.timeout(45000), headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ instruction, markdown: editor.value }),
       });
-      const result = await response.json();
-      if (!response.ok || typeof result.markdown !== "string") throw new Error("Draft unavailable. Your plan is unchanged.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || typeof result?.markdown !== "string") throw new Error("Draft unavailable. Your plan is unchanged.");
       suggest(result.markdown, "AI suggestion");
       status.textContent = "Review before using. Nothing saved.";
     });

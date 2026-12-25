@@ -1,12 +1,13 @@
 import Foundation
 import SpinLabCore
 
-/// The background phone collector: the same binary as the app, run by a per-user launchd agent about once a
-/// minute (`scripts/background_intake.sh` installs it with the app). Without opening a window it collects
-/// what the phone page sent into the Library the app uses, then publishes the web library again, so the
-/// phone sees its submission go from received, to in the Library, to on the page:
+/// The background run: the same binary as the app, run by a per-user launchd agent about once a minute
+/// (`scripts/background_intake.sh` installs it with the app). Without opening a window it collects what the phone
+/// page sent into the Library the app uses and publishes the web library again, so the phone sees its submission
+/// go from received, to in the Library, to on the page. It also publishes any other change of the Library or the
+/// Rules Book (an agent command, for example) once the changes stop, and tells the researcher about a held update:
 ///
-///     SpinLab --background-intake run       one collection, then exit
+///     SpinLab --background-intake run       one run, then exit
 ///     SpinLab --background-intake status    the last run's record
 ///
 /// It writes only through `PhoneIntakeRun` and `WebLibraryPublishRun`, the entries the app window uses.
@@ -56,11 +57,16 @@ enum BackgroundPhoneIntake {
         var publisher: any WebLibraryPublishingCapability = WebLibraryPublishService()
         var publishRootURL: URL = PublishFeatureStore.defaultPublishRootURL
         var researchPublishDirectory: URL? = nil
+        var publishStateStore = WebPublishStateStore()
+        var holdNotifier = WebPublishHoldNotifier()
         var statusStore = StatusStore()
         var logger: AppLogger = .shared
         var now: () -> Date = Date.init
         /// After a failed publish the next try waits this long, so a broken web repository is not rebuilt every minute.
         var publishRetryDelay: TimeInterval = 600
+        /// A change is published once the Library and the Rules Book have looked the same for this long (the next
+        /// run of the agent, normally), so a burst of changes becomes one publish.
+        var quietDelay: TimeInterval = 45
     }
 
     static func isRecentlyActive(
@@ -84,11 +90,15 @@ enum BackgroundPhoneIntake {
         var applied = 0
         var held = 0
         var problems: [String] = []
-        /// The Library changed and the web page has not been published since.
+        /// Phone submissions were filed and the web page has not been published since.
         var publishOwed = false
+        /// A change that is not published yet: the content seen, and since when it has looked like that.
+        var changeSeen: String?
+        var changeSeenAt: Date?
         var lastAppliedAt: Date?
         var lastPublishAt: Date?
-        /// pushed, noChanges, failed, waiting (another try after the retry delay), skipped (no Web Repository set)
+        /// pushed, noChanges, failed, waiting (another try after the retry delay), held (a person has to look),
+        /// skipped (no Web Repository set)
         var lastPublishState: String?
         var lastPublishDetail: String?
 
@@ -105,6 +115,8 @@ enum BackgroundPhoneIntake {
         let previous = env.statusStore.load()
         var record = Record(ranAt: env.now(), state: "idle")
         record.publishOwed = previous?.publishOwed ?? false
+        record.changeSeen = previous?.changeSeen
+        record.changeSeenAt = previous?.changeSeenAt
         record.lastAppliedAt = previous?.lastAppliedAt
         record.lastPublishAt = previous?.lastPublishAt
         record.lastPublishState = previous?.lastPublishState
@@ -123,6 +135,10 @@ enum BackgroundPhoneIntake {
             return record
         }
         let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
+        let webRepoURL = webRepository(of: settings)
+        if let webRepoURL {
+            await env.holdNotifier.notifyIfDue(libraryRoot: rootURL, webRepo: webRepoURL, stateStore: env.publishStateStore, now: env.now())
+        }
         // The app window has the Library open: it collects and publishes itself.
         guard takeLease(env.lease, rootURL: rootURL) else {
             env.lease.release()
@@ -131,7 +147,8 @@ enum BackgroundPhoneIntake {
         }
         env.lease.release()
 
-        if let token = env.tokenProvider.token() {
+        let token = env.tokenProvider.token()
+        if let token {
             let opsTransport = env.makeOpsTransport(token)
             let legacyTransport = env.makeLegacyTransport(token)
             do {
@@ -144,30 +161,29 @@ enum BackgroundPhoneIntake {
                 record.detail = error.localizedDescription
                 env.logger.warning(.library, "Background phone collection failed", metadata: ["error": error.localizedDescription])
             }
-            if record.publishOwed {
-                await publish(settings: settings, rootURL: rootURL, env: env, record: &record)
-            }
-            recoverResearchTopics(settings: settings, rootURL: rootURL, env: env)
-        } else {
-            let recovered = recoverResearchTopics(settings: settings, rootURL: rootURL, env: env)
-            if !recovered {
-                record.state = "noToken"
-                record.detail = "The phone pickup token is not set up in the Keychain, or could not be read this time."
-            }
+        }
+        // Another process (the app, an agent command) took the Library meanwhile: what it writes is published later.
+        if record.state != "appOpen" {
+            await publishIfNeeded(webRepoURL: webRepoURL, rootURL: rootURL, env: env, record: &record)
+        }
+        let recovered = recoverResearchTopics(webRepo: webRepoURL, rootURL: rootURL, env: env)
+        if token == nil, !recovered {
+            record.state = "noToken"
+            record.detail = "The phone pickup token is not set up in the Keychain, or could not be read this time."
         }
         return record
     }
 
-    @discardableResult
-    private static func recoverResearchTopics(settings: LibrarySettings, rootURL: URL, env: Environment) -> Bool {
+    private static func webRepository(of settings: LibrarySettings) -> URL? {
+        guard let path = settings.webLibraryRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    private static func recoverResearchTopics(webRepo: URL?, rootURL: URL, env: Environment) -> Bool {
         let dir = env.researchPublishDirectory ?? ResearchPublishScopeStore.defaultDirectory(isolation: env.isolation)
         let scopeStore = ResearchPublishScopeStore(directory: dir)
         let syncStore = ResearchTopicSyncStore(directory: dir)
         let service = ResearchTopicService(rootURL: rootURL, assets: LibraryAssetService(libraryStore: env.libraryStore), lease: env.lease)
-        let webRepo = settings.webLibraryRepoPath.flatMap { raw -> URL? in
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed, isDirectory: true)
-        }
         let publisher = ResearchTopicPublisher(
             service: service, scopeStore: scopeStore, webRepo: webRepo,
             publishRootURL: env.publishRootURL, isolation: env.isolation
@@ -240,51 +256,92 @@ enum BackgroundPhoneIntake {
         }
     }
 
-    private static func publish(settings: LibrarySettings, rootURL: URL, env: Environment, record: inout Record) async {
+    /// Publishes what was filed at once, and any other change once it has stopped.
+    private static func publishIfNeeded(webRepoURL: URL?, rootURL: URL, env: Environment, record: inout Record) async {
+        guard let webRepoURL else {
+            if record.publishOwed {
+                record.lastPublishState = "skipped"
+                record.lastPublishDetail = PublishFeatureStore.noWebRepoSelectedMessage
+            }
+            return
+        }
+        let stamp: String
+        do {
+            stamp = try WebLibraryChangeStamp.current(libraryRoot: rootURL)
+        } catch {
+            record.problems.append("The Library could not be checked for changes: \(error.localizedDescription)")
+            return
+        }
+        let state = env.publishStateStore.load(libraryRoot: rootURL, webRepo: webRepoURL)
+        // Nothing new since the last publish, by whichever process. With a hold left over, one more publish clears it.
+        if state.publishedStamp == stamp, state.hold == nil {
+            record.publishOwed = false
+            record.changeSeen = nil
+            record.changeSeenAt = nil
+            return
+        }
+        // The same content would be held again: it waits for a person. Any later change gives another stamp and is
+        // checked again, so another set of removals is held and told anew.
+        if let hold = state.hold, hold.kind == .removals, hold.stamp == stamp {
+            record.publishOwed = false
+            record.lastPublishState = "held"
+            record.lastPublishDetail = hold.summary
+            return
+        }
+        if !record.publishOwed {
+            if record.changeSeen != stamp {
+                record.changeSeen = stamp
+                record.changeSeenAt = env.now()
+            }
+            guard let since = record.changeSeenAt, env.now().timeIntervalSince(since) >= env.quietDelay else { return }
+        }
+        await publish(webRepoURL: webRepoURL, rootURL: rootURL, env: env, record: &record)
+    }
+
+    private static func publish(webRepoURL: URL, rootURL: URL, env: Environment, record: inout Record) async {
         if record.lastPublishState == "failed" || record.lastPublishState == "waiting",
            let last = record.lastPublishAt, env.now().timeIntervalSince(last) < env.publishRetryDelay {
             record.lastPublishState = "waiting"
             return
         }
-        guard let webPath = settings.webLibraryRepoPath?.trimmingCharacters(in: .whitespacesAndNewlines), !webPath.isEmpty else {
-            record.lastPublishState = "skipped"
-            record.lastPublishDetail = PublishFeatureStore.noWebRepoSelectedMessage
-            return
-        }
-        let webRepoURL = URL(fileURLWithPath: webPath, isDirectory: true)
         guard FileManager.default.fileExists(atPath: webRepoURL.appending(path: ".git").path) else {
             record.lastPublishAt = env.now()
             record.lastPublishState = "failed"
-            record.lastPublishDetail = PublishFeatureStore.webRepoNotGitMessage(webPath)
+            record.lastPublishDetail = PublishFeatureStore.webRepoNotGitMessage(webRepoURL.path)
             return
         }
-        let lines = LineCollector()
         let outcome: PublishOutcome
         do {
-            let exitCode = try await WebLibraryPublishRun.run(
-                publisher: env.publisher, publishRootURL: env.publishRootURL, libraryRootURL: rootURL, webRepoURL: webRepoURL
-            ) { kind, line in lines.append(.init(kind: kind, line: line)) }
-            outcome = PublishOutcomeResolver.resolve(exitCode: exitCode, outputLines: lines.all)
+            outcome = try await WebLibraryPublishRun.run(
+                publisher: env.publisher, publishRootURL: env.publishRootURL, libraryRootURL: rootURL, webRepoURL: webRepoURL,
+                stateURL: env.publishStateStore.url, now: env.now
+            ) { _, _ in }
         } catch {
             outcome = .failed(stage: .launch, summary: error.localizedDescription)
         }
         record.lastPublishAt = env.now()
+        record.lastPublishDetail = nil
         switch outcome {
         case .pushedToRemote:
-            record.publishOwed = false
             record.lastPublishState = "pushed"
-            record.lastPublishDetail = nil
         case .noChanges:
-            record.publishOwed = false
             record.lastPublishState = "noChanges"
-            record.lastPublishDetail = nil
+        case let .held(removals):
+            record.lastPublishState = "held"
+            record.lastPublishDetail = removals.summary
+            env.logger.warning(.library, "Background web library publish held", metadata: ["reason": removals.summary])
         case let .failed(stage, summary):
             record.lastPublishState = "failed"
             record.lastPublishDetail = "\(stage.rawValue): \(summary)"
             env.logger.warning(.library, "Background web library publish failed", metadata: ["stage": stage.rawValue, "reason": summary])
+            return
         case .idle, .running:
-            break
+            return
         }
+        // Published or held: what was filed is dealt with, and a change made meanwhile is seen by the next run.
+        record.publishOwed = false
+        record.changeSeen = nil
+        record.changeSeenAt = nil
     }
 
     /// The last-run record, beside the app's other internal state.
@@ -311,13 +368,6 @@ enum BackgroundPhoneIntake {
                 AppLogger.shared.warning(.library, "Background phone collection record not saved", metadata: ["error": error.localizedDescription])
             }
         }
-    }
-
-    private final class LineCollector: @unchecked Sendable {
-        private let lock = NSLock()
-        private var lines: [PublishOutputLine] = []
-        func append(_ line: PublishOutputLine) { lock.lock(); lines.append(line); lock.unlock() }
-        var all: [PublishOutputLine] { lock.lock(); defer { lock.unlock() }; return lines }
     }
 
     /// Runs async work to the end while the main run loop turns: the command runs from the app's launch,

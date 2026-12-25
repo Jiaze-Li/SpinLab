@@ -341,6 +341,7 @@ async function harmonicReport({ open, run, text, quality, shot }) {
   assert.equal(rows['70 K'].notes, '');
   assert.match(rows['80 K'].notes, /0° has 2 sweeps, all shown, not ranked/);
   assert.match(rows['90 K'].notes, /No 0° reference, not ranked/);
+  assert.match(await run(`document.querySelector('.hr-report details').textContent`), /r ≥ 0\.99 and offset-corrected RMS mismatch ≤ 5%/, "the limits Workbench recorded");
   // One colour per angle, the same in the legend, the plots, the enlarged plot and Details.
   const colours = (selector) => run(`[...new Set([...document.querySelectorAll('${selector} polyline')].map((l) => l.dataset.device + ' ' + l.getAttribute('stroke')))].sort()`);
   const legend = (selector) => run(`[...document.querySelectorAll('${selector} .hr-legend span')].map((s) => s.innerText.replace('°', 'deg') + ' ' + s.style.getPropertyValue('--trace')).sort()`);

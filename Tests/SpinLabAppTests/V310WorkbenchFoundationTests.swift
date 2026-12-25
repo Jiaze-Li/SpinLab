@@ -106,29 +106,6 @@ struct V310WorkbenchFoundationTests {
         #expect(keyA == keyB)
     }
 
-    @Test("condition alias loader fails on unknown schema version")
-    func aliasLoaderFailsOnUnknownSchemaVersion() throws {
-        let loader = ConditionAliasConfigLoader(supportedSchemaVersion: 1)
-        let raw = """
-        {
-          "schemaVersion": 2,
-          "conditionAliases": {
-            "angle": ["device"]
-          }
-        }
-        """.data(using: .utf8)!
-
-        do {
-            _ = try loader.load(from: raw)
-            Issue.record("Expected schema-version validation failure.")
-        } catch let error as AppError {
-            guard case .validation = error else {
-                Issue.record("Expected AppError.validation, got \(error)")
-                return
-            }
-        }
-    }
-
     @Test("library path resolver round-trip and root escape rejection")
     func libraryPathResolverRoundTrip() throws {
         let fixture = try TempDirFixture()

@@ -75,11 +75,11 @@ struct PlotTickLabelDistinctTests {
                 #expect(plan.xTicks.count >= 2)
                 #expect(plan.yTicks.count >= 2)
                 #expect(
-                    Set(plan.xTicks.map(\.label)).count == Set(plan.xTicks.map(\.value)).count,
+                    Set(plan.xTicks.map(\.label)).count == Set(plan.xTicks.map(\.tickPoint.x)).count,
                     "exp=-\(exp) xTicks collided: \(plan.xTicks.map(\.label))"
                 )
                 #expect(
-                    Set(plan.yTicks.map(\.label)).count == Set(plan.yTicks.map(\.value)).count,
+                    Set(plan.yTicks.map(\.label)).count == Set(plan.yTicks.map(\.tickPoint.y)).count,
                     "exp=-\(exp) yTicks collided: \(plan.yTicks.map(\.label))"
                 )
             } else {

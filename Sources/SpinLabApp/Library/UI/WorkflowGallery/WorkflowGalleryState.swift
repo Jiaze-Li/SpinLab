@@ -238,13 +238,7 @@ final class WorkflowGalleryState {
         self.currentWorkflowID = nil
         self.loadedLibraryRootURL = libraryRootURL
         self.items = items
-        self.queryResult = WorkflowGalleryQueryResult(
-            items: items,
-            totalReferenceCount: items.count,
-            uniqueChartCount: items.count,
-            missingImageCount: items.filter { $0.imageStatus == .missingFile }.count,
-            missingManifestCount: items.filter { $0.manifestStatus == .missingFile }.count
-        )
+        self.queryResult = WorkflowGalleryQueryResult(items: items)
         self.isLoading = false
         self.hasLoaded = true
         if let preselectedItem, let updated = items.first(where: { $0.id == preselectedItem.id }) {

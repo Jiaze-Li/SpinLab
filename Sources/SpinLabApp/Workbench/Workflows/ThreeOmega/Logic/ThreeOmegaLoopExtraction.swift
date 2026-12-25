@@ -14,6 +14,11 @@ enum ThreeOmegaLoopExtraction {
         var highFrac = 0.70
         /// HFE: points required on each side.
         var minHighFieldPoints = 3
+        /// HFE: the loop counts as saturated when, at this fraction of Hmax (averaged over ± the window), the branch on its way
+        /// out differs from the fitted line by no more than `maxOpenFraction` of the distance between the two lines.
+        var closureFieldFraction = 0.90
+        var closureFieldWindow = 0.05
+        var maxOpenFraction = 0.10
         /// Hc: midpoint crossings in one scan direction closer than this fraction of Hmax are one transition (averaged); farther
         /// apart they are ambiguous.
         var transitionClusterFraction = 0.05
@@ -39,36 +44,78 @@ enum ThreeOmegaLoopExtraction {
 
     // MARK: HFE
 
-    /// R_AHE by HFE = (b⁺ − b⁻) / 2, with b± the H = 0 intercepts of the linear fits of the loop for H > highFrac·Hmax and
-    /// H < −highFrac·Hmax. The result is in the unit of the loop.
+    /// R_AHE by HFE = (b⁺ − b⁻) / 2, with b± the H = 0 intercepts of the linear fits of the saturated branch on each side:
+    /// the points with |H| > highFrac·Hmax that the scan visits on its way back from the largest field. The way out is not
+    /// fitted, because a loop that has not switched yet is still in the opposite state there. A loop whose two branches are
+    /// still apart near the largest field is not saturated and has no HFE. The result is in the unit of the loop.
     static func highField(field: [Double], loop: [Double], settings: Settings = Settings()) -> Outcome {
-        guard let lines = highFieldLines(field: field, loop: loop, settings: settings) else {
-            return .absent("too few high-field points: HFE needs at least \(settings.minHighFieldPoints) points with |H| above \(percent(settings.highFrac)) of the largest field on each side")
+        switch highFieldFit(field: field, loop: loop, settings: settings) {
+        case let .success(lines): return .value(lines.height)
+        case let .failure(absence): return .absent(absence.reason)
         }
-        return .value(0.5 * (lines.positiveIntercept - lines.negativeIntercept))
     }
 
-    /// The two lines HFE fits (slope and H = 0 intercept for each side); the fit view draws them. nil when either side has too
-    /// few points.
+    /// The two lines HFE fits (slope and H = 0 intercept for each side); the fit view draws them.
     struct HighFieldLines: Sendable, Equatable {
         var positiveSlope: Double
         var positiveIntercept: Double
         var negativeSlope: Double
         var negativeIntercept: Double
+
+        /// Half the distance between the lines at H = 0.
+        var height: Double { 0.5 * (positiveIntercept - negativeIntercept) }
     }
 
-    static func highFieldLines(field H: [Double], loop V: [Double], settings: Settings = Settings()) -> HighFieldLines? {
-        guard H.count == V.count, !H.isEmpty, let hMax = H.map({ abs($0) }).max() else { return nil }
+    /// nil exactly when `highField` has no value.
+    static func highFieldLines(field: [Double], loop: [Double], settings: Settings = Settings()) -> HighFieldLines? {
+        try? highFieldFit(field: field, loop: loop, settings: settings).get()
+    }
+
+    private struct Absence: Error { let reason: String }
+
+    private static func highFieldFit(field H: [Double], loop V: [Double], settings: Settings) -> Result<HighFieldLines, Absence> {
+        let tooFew = Absence(reason: "too few high-field points: HFE needs at least \(settings.minHighFieldPoints) points with |H| above \(percent(settings.highFrac)) of the largest field on each side, on the way back from it")
+        guard H.count == V.count, let hMax = H.map({ abs($0) }).max() else { return .failure(tooFew) }
         let cut = settings.highFrac * hMax
-        var hPos: [Double] = [], vPos: [Double] = [], hNeg: [Double] = [], vNeg: [Double] = []
-        for (h, v) in zip(H, V) {
-            if h > cut { hPos.append(h); vPos.append(v) }
-            if h < -cut { hNeg.append(h); vNeg.append(v) }
+        let positive = highFieldPoints(H: H, cut: cut, side: 1), negative = highFieldPoints(H: H, cut: cut, side: -1)
+        for (name, side) in [("positive", positive), ("negative", negative)] where side.back.isEmpty && !side.out.isEmpty {
+            return .failure(Absence(reason: "the scan does not return from its largest \(name) field, so no branch there is known to be saturated"))
         }
-        guard hPos.count >= settings.minHighFieldPoints, hNeg.count >= settings.minHighFieldPoints,
-              let (kPos, bPos) = LinearBackgroundCorrection.linearSlopeAndIntercept(x: hPos, y: vPos),
-              let (kNeg, bNeg) = LinearBackgroundCorrection.linearSlopeAndIntercept(x: hNeg, y: vNeg) else { return nil }
-        return HighFieldLines(positiveSlope: kPos, positiveIntercept: bPos, negativeSlope: kNeg, negativeIntercept: bNeg)
+        func line(_ indices: [Int]) -> (slope: Double, intercept: Double)? {
+            guard indices.count >= settings.minHighFieldPoints,
+                  let (k, b) = LinearBackgroundCorrection.linearSlopeAndIntercept(x: indices.map { H[$0] }, y: indices.map { V[$0] }) else { return nil }
+            return (k, b)
+        }
+        guard let plus = line(positive.back), let minus = line(negative.back) else { return .failure(tooFew) }
+        let lines = HighFieldLines(positiveSlope: plus.slope, positiveIntercept: plus.intercept, negativeSlope: minus.slope, negativeIntercept: minus.intercept)
+
+        // Saturated? The way out must have met the fitted line by `closureFieldFraction` of the largest field.
+        let gaps = [(positive.out, plus, 1.0), (negative.out, minus, -1.0)].compactMap { out, fit, sign -> Double? in
+            let distance = { (i: Int) in abs(abs(H[i]) / hMax - settings.closureFieldFraction) }
+            guard let nearest = out.map(distance).min() else { return nil }
+            let near = out.filter { distance($0) <= max(nearest, settings.closureFieldWindow) }
+            return sign * near.reduce(0) { $0 + fit.slope * H[$1] + fit.intercept - V[$1] } / Double(near.count)
+        }
+        let gap = gaps.isEmpty ? 0 : abs(gaps.reduce(0, +) / Double(gaps.count)), full = 2 * abs(lines.height)
+        guard gap <= settings.maxOpenFraction * full else {
+            return .failure(Absence(reason: "the loop is still open near the largest field, or lost in noise: at \(percent(settings.closureFieldFraction)) of it the two branches differ by more than \(percent(settings.maxOpenFraction)) of the loop height"))
+        }
+        return .success(lines)
+    }
+
+    /// The points beyond the cut on one side: `back` from the largest field inwards (the saturated branch), `out` on the way to
+    /// it. Only a stay beyond the cut that reaches the largest field of that side counts as coming back from it, so a field
+    /// reading that wobbles around the cut is not a branch.
+    private static func highFieldPoints(H: [Double], cut: Double, side: Double) -> (back: [Int], out: [Int]) {
+        let largest = (H.map { side * $0 }.max() ?? 0)
+        var back: [Int] = [], out: [Int] = []
+        for stay in H.indices.split(whereSeparator: { side * H[$0] <= cut }) {
+            guard let peak = stay.max(by: { side * H[$0] < side * H[$1] }) else { continue }
+            guard side * H[peak] >= 0.95 * largest, stay.upperBound < H.endIndex else { out += stay; continue }
+            out += stay.prefix(upTo: peak)
+            back += stay.suffix(from: peak)
+        }
+        return (back, out)
     }
 
     // MARK: WA

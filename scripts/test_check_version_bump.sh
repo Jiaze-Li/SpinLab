@@ -88,4 +88,28 @@ git checkout -q main
 BASE=ambiguous
 expect "base with two version files rejected" 2 5.19.1 "" "Version: patch - fixes a crash"
 
+# A PR job checks a synthetic merge. The fetched main can move between the
+# merge and checkout (e.g. another PR just shipped). Compare the same snapshot.
+(
+  set -e
+  rm -f "$FILE"  # untracked file from the preceding legacy-path fixture
+  git checkout -q -b topic moved
+  git commit -q --allow-empty -m topic
+  git checkout -q -b snapshot moved
+  git merge -q --no-ff -m "test merge" topic
+  merged="$(git rev-parse HEAD)"
+  git checkout -q -b newer moved
+  setv 5.19.2
+  git commit -qam release
+  git update-ref refs/remotes/origin/main HEAD
+  git checkout -q --detach "$merged"
+  export PR_LABELS="" PR_BODY="Version: patch - fix"
+  bash "$SCRIPT" 'HEAD^1'
+  setv 5.19.2
+  git commit -q --amend -a --no-edit
+  if bash "$SCRIPT" 'HEAD^1' >/dev/null 2>&1; then exit 1; else [[ $? == 1 ]]; fi
+)
+if [[ $? == 0 ]]; then echo "ok   - moving main cannot cause or hide a PR version edit"
+else echo "FAIL - moving main"; fail=1; fi
+
 exit "$fail"

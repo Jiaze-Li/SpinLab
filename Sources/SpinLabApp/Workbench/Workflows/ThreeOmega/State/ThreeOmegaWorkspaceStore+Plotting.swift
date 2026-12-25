@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabDomain
 
+/// 3ω series order, legend and point-label edits, and the metrics and run trace of the active chart.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     // MARK: - Series order management
 
     func updateSeriesOrder(_ order: [String]) {
@@ -45,12 +45,6 @@ extension ThreeOmegaWorkspaceStore {
         return String(parts[3])
     }
 
-    func resetSeriesOrder() {
-        setFieldSweepSeriesOrder(nil)
-        _rerenderActiveTab()
-        _refreshManifestPayloads()
-    }
-
     /// Builds a minimal WorkbenchPlotSeries array from sweeps (for toIndexedOverrides translation).
     nonisolated static func _sweepsToFakeSeries(_ sweeps: [ThreeOmegaFieldSweepResult]) -> [WorkbenchPlotSeries] {
         sweeps.enumerated().map { _, sweep in
@@ -62,24 +56,6 @@ extension ThreeOmegaWorkspaceStore {
                 sampleID: sweep.sampleID
             )
         }
-    }
-
-    /// Aligns old seriesOrder against current sweep keys.
-    /// Returns nil when alignment matches the default order (no user customization needed).
-    nonisolated static func alignSeriesOrder(old: [String]?, defaultIDs: [String]) -> [String]? {
-        guard let old, !old.isEmpty else { return nil }
-        let currentSet = Set(defaultIDs)
-        var seen: Set<String> = []
-        var kept: [String] = []
-        for id in old where currentSet.contains(id) && seen.insert(id).inserted {
-            kept.append(id)
-        }
-        let keptSet = Set(kept)
-        var result = kept
-        for id in defaultIDs where !keptSet.contains(id) {
-            result.append(id)
-        }
-        return result == defaultIDs ? nil : result
     }
 
     /// Aligns old seriesOrder against the current sweep identities.
@@ -182,10 +158,9 @@ extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
     /// One sample and device keeps one α/β, so both always come from the same fit range.
     func scalingMetrics(for segment: ThreeOmegaScalingSegment) -> [PendingMetricEntry] {
         let sampleKey = scalingTargetSampleKey
-        var conditions: [String: String] = [
-            "range": Self.rangeText(segment),
-            "v3method": v3Method == .highField ? "HFE" : "WA"
-        ]
+        var conditions = ["range": Self.rangeText(segment), "v3method": v3Method == .highField ? "HFE" : "WA"]
+        conditions["signal"] = scalingResult?.method?.signal
+        conditions["algorithm"] = scalingResult?.method?.algorithm.map { String($0) }
         let device = scalingTargetDevice.trimmingCharacters(in: .whitespacesAndNewlines)
         if !device.isEmpty { conditions["device"] = device }
 
@@ -225,7 +200,6 @@ extension ThreeOmegaWorkspaceStore: WorkbenchWorkspaceProviding {
                 "rtLoaded":     result.rtResult != nil ? "yes" : "no"
             ],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

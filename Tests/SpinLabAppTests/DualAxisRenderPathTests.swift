@@ -276,12 +276,12 @@ private func makeLineSeries(label: String, xRange: ClosedRange<Double> = 0...10,
     #expect(layout.rightYTicks.count >= 2)
 
     for tick in layout.leftYTicks {
-        #expect(tick.value >= layout.axisLeftYMin - 1e-6)
-        #expect(tick.value <= layout.axisLeftYMax + 1e-6)
+        #expect(tick.tickPoint.y >= layout.plotRect.minY - 1e-6)
+        #expect(tick.tickPoint.y <= layout.plotRect.maxY + 1e-6)
     }
     for tick in layout.rightYTicks {
-        #expect(tick.value >= layout.axisRightYMin - 1e-6)
-        #expect(tick.value <= layout.axisRightYMax + 1e-6)
+        #expect(tick.tickPoint.y >= layout.plotRect.minY - 1e-6)
+        #expect(tick.tickPoint.y <= layout.plotRect.maxY + 1e-6)
     }
 }
 

@@ -208,6 +208,8 @@ extension SpinLabDomain {
         package var conflicts: [String] = []
         package var routePlan: RoutePlan
         package var nameConflictWarning: String?
+        /// The file name's substrate fits none, or more than one, of the Library samples of its batch.
+        package var substrateWarning: String?
 
         package init(
             mode: RoutingScopeMode,
@@ -216,7 +218,8 @@ extension SpinLabDomain {
             unresolvedScopes: [String] = [],
             conflicts: [String] = [],
             routePlan: RoutePlan,
-            nameConflictWarning: String? = nil
+            nameConflictWarning: String? = nil,
+            substrateWarning: String? = nil
         ) {
             self.mode = mode
             self.verdict = verdict
@@ -225,6 +228,7 @@ extension SpinLabDomain {
             self.conflicts = conflicts
             self.routePlan = routePlan
             self.nameConflictWarning = nameConflictWarning
+            self.substrateWarning = substrateWarning
         }
     }
 
@@ -266,7 +270,7 @@ extension SpinLabDomain {
         package var id: String { rawValue }
     }
 
-    /// Legacy persisted type used at the import pipeline boundary (MeasurementExtensionPoint.supportedMeasurementTypes).
+    /// Legacy persisted type stored on `Measurement.measurementType`.
     /// Not a workflow catalog, route key, or workspace key. Prefer WorkflowKey for all runtime workflow identity.
     package enum MeasurementType: String, Codable, CaseIterable, Hashable, Identifiable {
         case amrPhe = "AMR/PHE"
@@ -625,13 +629,6 @@ extension SpinLabDomain {
             self.rating = rating
             self.updatedAt = updatedAt
         }
-    }
-
-    package struct Comparison: Identifiable, Codable, Hashable {
-        package var id: UUID = UUID()
-        package var leftMeasurementID: UUID
-        package var rightMeasurementID: UUID
-        package var notes: String = ""
     }
 
     package struct PendingImport: Identifiable, Codable, Hashable {

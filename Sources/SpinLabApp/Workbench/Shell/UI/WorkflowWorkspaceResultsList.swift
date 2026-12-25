@@ -1,6 +1,7 @@
 import SpinLabDomain
 import SwiftUI
 
+/// The data pane: search hits as a batch → sample → device tree with an "All devices" row, and its empty states.
 struct WorkflowWorkspaceResultsList<Store: WorkbenchWorkspaceProviding>: View {
     let workflowID: String
     let store: Store

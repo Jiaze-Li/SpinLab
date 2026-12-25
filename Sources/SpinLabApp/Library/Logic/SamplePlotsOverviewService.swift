@@ -37,12 +37,6 @@ final class MultiSampleChartDirectoryCache: @unchecked Sendable {
         let path = rootURL.standardizedFileURL.path
         cachedIndices.removeValue(forKey: path)
     }
-
-    func clear() {
-        lock.lock()
-        defer { lock.unlock() }
-        cachedIndices.removeAll()
-    }
 }
 
 /// Read-only service that queries all saved plots for a specific sample directly from its
@@ -162,14 +156,6 @@ struct SamplePlotsOverviewService: Sendable {
                 imageStatus = .missingFile
             }
 
-            // Disk presence check for manifest
-            let manifestStatus: WorkflowGalleryAssetStatus
-            if let manifestURL = try? resolver.absoluteURL(for: ref.manifestPath) {
-                manifestStatus = fm.fileExists(atPath: manifestURL.path) ? .available : .missingFile
-            } else {
-                manifestStatus = .missingFile
-            }
-
             let hasMeasurement = !ref.chartIdentityKey.isEmpty && linkedChartKeys.contains(ref.chartIdentityKey)
             let title = WorkflowGalleryItem.cleanDisplayTitle(chartImagePath: ref.chartImagePath, tabKey: ref.tabKey)
 
@@ -201,7 +187,6 @@ struct SamplePlotsOverviewService: Sendable {
                 associatedSampleKeys: associatedSamples,
                 isMultiSample: isMulti,
                 imageStatus: imageStatus,
-                manifestStatus: manifestStatus,
                 hasMeasurementAssociation: hasMeasurement,
                 displayTitle: title
             ))

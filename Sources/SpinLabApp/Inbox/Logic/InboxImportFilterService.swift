@@ -10,40 +10,6 @@ struct ImportedMeasurementFile {
 struct InboxImportFilterService: Sendable {
     private let fingerprintService = ContentFingerprintService()
 
-    func importMeasurementFiles(
-        from urls: [URL],
-        allowedFileExtensions: Set<String>,
-        ignoredFileExtensions: Set<String> = [],
-        excludedOriginalFilePaths: Set<String> = [],
-        excludedContentFingerprints: Set<String> = [],
-        excludedFileNames: Set<String> = []
-    ) -> [ImportedMeasurementFile] {
-        let scannedSourceFiles = scanMeasurementSourceFiles(
-            from: urls,
-            allowedFileExtensions: allowedFileExtensions,
-            ignoredFileExtensions: ignoredFileExtensions,
-            excludedOriginalFilePaths: excludedOriginalFilePaths,
-            excludedFileNames: excludedFileNames
-        )
-        var duplicateGuard = DuplicateGuard(
-            excludedOriginalPaths: excludedOriginalFilePaths,
-            excludedContentFingerprints: excludedContentFingerprints,
-            excludedFileNames: excludedFileNames
-        )
-        return scannedSourceFiles.compactMap { sourceURL in
-            let originalPath = sourceURL.path
-            let fingerprint = fingerprintService.contentFingerprint(for: sourceURL)
-            guard duplicateGuard.accepts(originalPath: originalPath, contentFingerprint: fingerprint) else {
-                return nil
-            }
-            return ImportedMeasurementFile(
-                fileName: sourceURL.lastPathComponent,
-                sourceFileURL: sourceURL,
-                originalFileURL: sourceURL
-            )
-        }
-    }
-
     func scanMeasurementSourceFiles(
         from urls: [URL],
         allowedFileExtensions: Set<String>,
@@ -61,7 +27,7 @@ struct InboxImportFilterService: Sendable {
             excludedFileNames: excludedFileNames
         )
         return sourceFiles.filter { sourceURL in
-            duplicateGuard.accepts(originalPath: sourceURL.path, contentFingerprint: nil)
+            duplicateGuard.accepts(originalPath: sourceURL.path)
         }
     }
 

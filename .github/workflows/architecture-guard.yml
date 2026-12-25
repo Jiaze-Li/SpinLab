@@ -41,15 +41,15 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
           guard=scripts/check_architecture.py
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            # Run main's copy. Only the change that introduces the guard has none to use.
-            if git cat-file -e origin/main:scripts/check_architecture.py 2>/dev/null; then
+            # All checks below use main as it was at the test merge, even on a rerun.
+            git rev-parse --verify HEAD^1
+            if git cat-file -e HEAD^1:scripts/check_architecture.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_architecture.py"
-              git show origin/main:scripts/check_architecture.py > "$guard"
+              git show HEAD^1:scripts/check_architecture.py > "$guard"
             fi
-            python3 -I "$guard" --root . --base-ref origin/main --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
+            python3 -I "$guard" --root . --base-ref HEAD^1 --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
           else
             python3 -I "$guard" --root . --summary "$GITHUB_STEP_SUMMARY"
           fi
@@ -65,11 +65,11 @@ jobs:
           guard=scripts/check_file_size.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_file_size.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_file_size.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_file_size.py"
-              git show origin/main:scripts/check_file_size.py > "$guard"
+              git show HEAD^1:scripts/check_file_size.py > "$guard"
             fi
-            if git show origin/main:scripts/file_size_baseline.json > "$RUNNER_TEMP/file_size_base.json" 2>/dev/null; then
+            if git show HEAD^1:scripts/file_size_baseline.json > "$RUNNER_TEMP/file_size_base.json" 2>/dev/null; then
               args=(--base-baseline "$RUNNER_TEMP/file_size_base.json")
             fi
           fi
@@ -88,11 +88,11 @@ jobs:
           guard=scripts/check_sample_edit_entry.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_sample_edit_entry.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_sample_edit_entry.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_sample_edit_entry.py"
-              git show origin/main:scripts/check_sample_edit_entry.py > "$guard"
+              git show HEAD^1:scripts/check_sample_edit_entry.py > "$guard"
             fi
-            if git show origin/main:scripts/sample_edit_entry_baseline.json > "$RUNNER_TEMP/sample_edit_entry_base.json" 2>/dev/null; then
+            if git show HEAD^1:scripts/sample_edit_entry_baseline.json > "$RUNNER_TEMP/sample_edit_entry_base.json" 2>/dev/null; then
               args=(--base-baseline "$RUNNER_TEMP/sample_edit_entry_base.json")
             fi
           fi
@@ -110,11 +110,11 @@ jobs:
           guard=scripts/check_duplicate_implementations.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_duplicate_implementations.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_duplicate_implementations.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_duplicate_implementations.py"
-              git show origin/main:scripts/check_duplicate_implementations.py > "$guard"
+              git show HEAD^1:scripts/check_duplicate_implementations.py > "$guard"
             fi
-            if git show origin/main:scripts/duplicate_implementations_baseline.json > "$RUNNER_TEMP/duplicate_implementations_base.json" 2>/dev/null; then
+            if git show HEAD^1:scripts/duplicate_implementations_baseline.json > "$RUNNER_TEMP/duplicate_implementations_base.json" 2>/dev/null; then
               args=(--base-baseline "$RUNNER_TEMP/duplicate_implementations_base.json")
             fi
           fi
@@ -132,11 +132,11 @@ jobs:
           guard=scripts/check_library_failures_reported.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_library_failures_reported.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_library_failures_reported.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_library_failures_reported.py"
-              git show origin/main:scripts/check_library_failures_reported.py > "$guard"
+              git show HEAD^1:scripts/check_library_failures_reported.py > "$guard"
             fi
-            if git show origin/main:scripts/library_failures_reported_baseline.json > "$RUNNER_TEMP/library_failures_reported_base.json" 2>/dev/null; then
+            if git show HEAD^1:scripts/library_failures_reported_baseline.json > "$RUNNER_TEMP/library_failures_reported_base.json" 2>/dev/null; then
               args=(--base-baseline "$RUNNER_TEMP/library_failures_reported_base.json")
             fi
           fi
@@ -151,10 +151,10 @@ jobs:
           guard=scripts/check_library_failures_reported.py
           args=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git show origin/main:scripts/rules_failures_reported_baseline.json > "$RUNNER_TEMP/rules_failures_reported_base.json" 2>/dev/null; then
-              if git cat-file -e origin/main:scripts/check_library_failures_reported.py 2>/dev/null; then
+            if git show HEAD^1:scripts/rules_failures_reported_baseline.json > "$RUNNER_TEMP/rules_failures_reported_base.json" 2>/dev/null; then
+              if git cat-file -e HEAD^1:scripts/check_library_failures_reported.py 2>/dev/null; then
                 guard="$RUNNER_TEMP/check_library_failures_reported.py"
-                git show origin/main:scripts/check_library_failures_reported.py > "$guard"
+                git show HEAD^1:scripts/check_library_failures_reported.py > "$guard"
               fi
               args=(--base-baseline "$RUNNER_TEMP/rules_failures_reported_base.json")
             fi
@@ -170,9 +170,9 @@ jobs:
           set -euo pipefail
           guard=scripts/check_test_waits.py
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_test_waits.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_test_waits.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_test_waits.py"
-              git show origin/main:scripts/check_test_waits.py > "$guard"
+              git show HEAD^1:scripts/check_test_waits.py > "$guard"
             fi
           fi
           python3 -I "$guard" --root .
@@ -188,9 +188,9 @@ jobs:
           set -euo pipefail
           guard=scripts/check_rules_global_state_isolation.py
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            if git cat-file -e origin/main:scripts/check_rules_global_state_isolation.py 2>/dev/null; then
+            if git cat-file -e HEAD^1:scripts/check_rules_global_state_isolation.py 2>/dev/null; then
               guard="$RUNNER_TEMP/check_rules_global_state_isolation.py"
-              git show origin/main:scripts/check_rules_global_state_isolation.py > "$guard"
+              git show HEAD^1:scripts/check_rules_global_state_isolation.py > "$guard"
             fi
           fi
           python3 -I "$guard" --root .

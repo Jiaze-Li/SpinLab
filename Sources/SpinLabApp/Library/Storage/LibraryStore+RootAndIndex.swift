@@ -44,26 +44,6 @@ struct LibraryIndexRecovery {
 }
 
 extension LibraryStore {
-    /// Explicitly initializes a Storage v2 library root (for isolated test libraries).
-    /// Refuses if the root is already V1 or in an invalid/mixed state.
-    func initializeV2Library(at rootURL: URL) throws {
-        try LibraryWriteLease.shared.ensureWritable(rootURL)
-        switch resolveLayout(at: rootURL) {
-        case .uninitialized, .v2:
-            break
-        case .v1:
-            throw LibraryLayoutError.mixedLayouts("Cannot initialize Storage v2 in an existing V1 library.")
-        case let .invalid(layoutError):
-            throw layoutError
-        }
-        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try LibraryLayoutRouter.writeV2Marker(at: rootURL, fileManager: fileManager)
-        invalidateNodeCache(at: rootURL)
-    }
-
     func ensureRootDirectories(at rootURL: URL) throws {
         try LibraryWriteLease.shared.ensureWritable(rootURL)
         switch resolveLayout(at: rootURL) {
@@ -310,8 +290,7 @@ extension LibraryStore {
             }
 
             for sampleDirectory in v2SampleEntries where isDirectory(sampleDirectory) {
-                let sampleJSONURL = sampleDirectory.appending(path: "sample.json")
-                guard let sample = decodeSample(from: sampleJSONURL) else {
+                guard let sample = sampleRecords.listed(in: sampleDirectory) else {
                     issues.append("Unreadable sample.json: records/samples/\(sampleDirectory.lastPathComponent)")
                     continue
                 }
@@ -329,8 +308,7 @@ extension LibraryStore {
             }
 
             for batchDirectory in batchDirectories {
-                let batchJSONURL = batchDirectory.appending(path: "batch.json")
-                guard let batch = decodeBatch(from: batchJSONURL) else {
+                guard let batch = batchRecords.listed(in: batchDirectory) else {
                     issues.append("Unreadable batch.json: \(batchDirectory.lastPathComponent)")
                     continue
                 }
@@ -357,8 +335,7 @@ extension LibraryStore {
             }
         } else {
             for batchDirectory in batchDirectories {
-                let batchJSONURL = batchDirectory.appending(path: "batch.json")
-                guard let batch = decodeBatch(from: batchJSONURL) else {
+                guard let batch = batchRecords.listed(in: batchDirectory) else {
                     issues.append("Unreadable batch.json: \(batchDirectory.lastPathComponent)")
                     continue
                 }
@@ -380,7 +357,7 @@ extension LibraryStore {
                     issues.append("Unreadable folder: \(batchDirectory.lastPathComponent)/samples")
                 }
                 for sampleDirectory in sampleEntries where isDirectory(sampleDirectory) {
-                    guard let sample = decodeSample(from: sampleDirectory.appending(path: "sample.json")) else {
+                    guard let sample = sampleRecords.listed(in: sampleDirectory) else {
                         issues.append("Unreadable sample.json: \(batchDirectory.lastPathComponent)/\(sampleDirectory.lastPathComponent)")
                         continue
                     }

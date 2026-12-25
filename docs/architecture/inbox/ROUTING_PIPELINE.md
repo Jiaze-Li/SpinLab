@@ -5,7 +5,7 @@ A dropped file becomes a pending item with a parsed reading, a route plan and a 
 ## Intake
 
 1. `InboxImportFilterService` expands the dropped files and folders (hidden files skipped) and keeps files whose extension is in `import_filters.json` `supportedFileExtensions` and not in `ignoredFileExtensions`; both lists are read live from the active Rules Book.
-2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path, case-insensitive file name or SHA-256 content fingerprint (`ContentFingerprintService`) is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
+2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path or case-insensitive file name, and then `InboxFeatureStore.startImportFiles` one whose SHA-256 content fingerprint (`ContentFingerprintService`), is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
 3. `SpinLabImportPipeline` (`ImportPipeline.swift`) turns each accepted file into a `PendingImport` carrying the filename reading.
 
 ## Layers
@@ -54,6 +54,10 @@ Per channel, the sample key is `channelSampleKey ?? fileSampleKey ?? folderSampl
 
 No scopes means no reliable sample signal, so the item is review-required. Unresolved route metadata alone does not force review when every scope still matches exactly one sample.
 
+### Substrate check
+
+`InboxRoutingState` compares the substrate the file name states with the substrates of the active Library samples of the batch it names (`SubstrateMatchRuleBook`) and keeps the result in the snapshot's `substrateWarning`. It warns when none or several of them fit; substrate words that the rules do not know fit every sample. A sample without a stored substrate is left out. A file name without substrate words, or a batch the Library does not hold, gives no substrate warning. The warning informs the user; it never changes the verdict.
+
 In a V2 Library, Apply eligibility does not use this verdict: it needs the user's explicit V2 targets ([Confirm and apply](CONFIRM_AND_APPLY.md)).
 
 ## Tests
@@ -63,10 +67,11 @@ In a V2 Library, Apply eligibility does not use this verdict: it needs the user'
 ## Code Map
 
 - `Sources/SpinLabApp/Inbox/Logic/InboxImportFilterService.swift` — expands drops, filters by extension, runs the duplicate guard
-- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — refuses a file already known by path, file name or content fingerprint
+- `Sources/SpinLabApp/Inbox/Logic/DuplicateGuard.swift` — refuses a file already known by path or file name
 - `Sources/SpinLabApp/Inbox/Logic/V2DuplicateSourceCheck.swift` — per-Sample duplicate Source check in a V2 Library
 - `Sources/SpinLabApp/Inbox/Logic/ImportPipeline.swift` — extension filter from the Rules Book and `PendingImport` construction
 - `Sources/SpinLabApp/Rules/Logic/FilenameRuleParser.swift` — tokenization and layered semantic extraction
+- `Sources/SpinLabApp/Inbox/Logic/SampleIDParser.swift` — sample ID of a file name, for files whose hints carry none
 - `Sources/SpinLabApp/Rules/Logic/SampleSemanticDescriptor.swift` — semantic descriptor of a sample key
 - `Sources/SpinLabApp/Rules/Logic/SampleTokenization.swift` — token sets for coverage matching
 - `Sources/SpinLabApp/Inbox/Logic/Parse/SampleKeyNormalizer.swift` — sample-key normalisation for matching
@@ -77,6 +82,8 @@ In a V2 Library, Apply eligibility does not use this verdict: it needs the user'
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingSnapshotEvaluator.swift` — snapshot from route and match signals
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/PendingRoutingRuleBook.swift` — verdict rule
 - `Sources/SpinLabApp/Inbox/Logic/Evaluate/RoutingExplanationBook.swift` — warning reasons
+- `Sources/SpinLabApp/Inbox/Logic/SubstrateMatchRuleBook.swift` — fits a file name's substrate to the Library samples of its batch
+- `Sources/SpinLabApp/Inbox/Logic/LibraryBatchNames.swift` — the batch names one Library batch ID gives
 - `Sources/SpinLabApp/Inbox/Logic/Presentation/PendingRoutePresentation.swift` — UI-facing route and warning projection
 - `Sources/SpinLabApp/Inbox/State/InboxRoutingState.swift` — the App layer's only routing surface
 - `Sources/SpinLabApp/Rules/Logic/RuleLoader.swift` — runtime rule loading and cache

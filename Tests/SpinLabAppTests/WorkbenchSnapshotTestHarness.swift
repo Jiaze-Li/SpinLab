@@ -25,7 +25,6 @@ final class WorkbenchSnapshotDiskStandIn: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { stored }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) {
         saveCount += 1
@@ -63,7 +62,7 @@ func launchWorkbenchSession(_ disk: WorkbenchSnapshotDiskStandIn) -> WorkbenchSn
         inbox: InboxFeatureStore(
             inboxRepository: InboxRepository(persistence: stub),
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         ),
         library: LibraryFeatureStore(),
         workbench: WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: stub))

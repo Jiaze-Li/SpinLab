@@ -86,8 +86,7 @@ extension WorkbenchTabRenderedPlotStore {
 /// ~25 value/binding inputs from `store` alone, via the `init(store:...)` overload in
 /// `WorkbenchStandardPlotControls+StoreDriven.swift`. Two fields — `canReorderSeries` and
 /// the current series order — are deliberately NOT derived here and stay explicit call-site
-/// parameters: AHE's `WorkbenchWorkspaceProviding` conformance relies on the protocol's
-/// default `canReorderSeries { false }` / `activeSeriesOrder { nil }` (its concrete
+/// parameters: AHE has no `activeSeriesOrder` or `canReorderSeries` of its own (its concrete
 /// reordering state lives only in `tabs.activeState.seriesOrder`), so folding those two
 /// through this protocol would silently disable AHE's series drag-reorder. RSM and 3ω are
 /// intentionally excluded — see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; 3ω shares

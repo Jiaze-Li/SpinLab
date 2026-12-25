@@ -57,8 +57,14 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
     var v3omegaWindow: Double       // V  (primary result)
 
     // V^(3ω)_AHE — cross-check: high-field linear extrapolation (b⁺ − b⁻) / 2.
-    // nil when high-field point count is insufficient for a stable fit.
+    // nil when the loop has no saturated branch to fit (ThreeOmegaLoopExtraction.highField).
     var v3omegaFit: Double?         // V  (cross-check; nil = fit failed)
+
+    /// Set when one of the R_AHE extractions above has no value; nil when all have one, and in results saved without reasons.
+    var raheAbsence: RAHEAbsence? = nil
+
+    /// `ThreeOmegaAlgorithm.version` that computed this sweep; nil in results saved before versions were recorded.
+    var algorithmVersion: Int? = nil
 
     /// Stable identity key for series ordering.
     /// Priority:
@@ -80,50 +86,40 @@ struct ThreeOmegaFieldSweepResult: Codable, Hashable, Sendable, Identifiable {
         return orders.count == 1 ? orders.first : nil
     }
 
-    /// Extracted RAHE value paired with the method that actually produced it.
-    struct ExtractedRAHE: Sendable, Hashable {
-        let value: Double
-        let actualMethod: ThreeOmegaV3Method
-        let isFallback: Bool
-    }
-
-    /// Unified RAHE accessor with explicit method provenance.
-    /// When `allowFallback` is `false`, 3ω/2ω `.highField` returns `nil` if `v3omegaFit` is missing
-    /// instead of silently falling back to `v3omegaWindow`.
-    func raheExtraction(
-        harmonic: Int,
-        method: ThreeOmegaV3Method,
-        allowFallback: Bool = true
-    ) -> ExtractedRAHE? {
-        switch (harmonic, method) {
-        case (1, .highField):
-            guard let v = rahe1omega, v.isFinite else { return nil }
-            return ExtractedRAHE(value: v, actualMethod: .highField, isFallback: false)
-        case (1, .window):
-            guard let v = rahe1omegaWA, v.isFinite else { return nil }
-            return ExtractedRAHE(value: v, actualMethod: .window, isFallback: false)
-        case (3, .highField):
-            guard abs(iRms) > 1e-30 else { return nil }
-            if let fit = v3omegaFit, fit.isFinite {
-                return ExtractedRAHE(value: fit / iRms, actualMethod: .highField, isFallback: false)
-            }
-            if allowFallback, v3omegaWindow.isFinite {
-                return ExtractedRAHE(value: v3omegaWindow / iRms, actualMethod: .window, isFallback: true)
-            }
-            return nil
-        case (3, .window):
-            guard abs(iRms) > 1e-30, v3omegaWindow.isFinite else { return nil }
-            return ExtractedRAHE(value: v3omegaWindow / iRms, actualMethod: .window, isFallback: false)
-        default:
-            return nil
-        }
-    }
-
     /// Unified RAHE accessor — hides 1ω/3ω data-source asymmetry.
-    /// 1ω: directly from col9 (instrument R). 3ω: derived from V_AHE / iRms.
-    /// 3ω/2ω `.highField` returns `nil` when the high-field fit failed: no window-average
-    /// substitution, the same as the sample comparison and the screening overview.
+    /// 1ω: directly from col9 (instrument R). 3ω (or the selected harmonic): derived from V_AHE / iRms.
+    /// nil when the requested method gave no value: neither method ever stands in for the other.
     func rahe(harmonic: Int, method: ThreeOmegaV3Method) -> Double? {
-        raheExtraction(harmonic: harmonic, method: method, allowFallback: false)?.value
+        let value: Double?
+        switch (harmonic, method) {
+        case (1, .highField): value = rahe1omega
+        case (1, .window): value = rahe1omegaWA
+        case (3, .highField): value = abs(iRms) > 1e-30 ? v3omegaFit.map { $0 / iRms } : nil
+        case (3, .window): value = abs(iRms) > 1e-30 ? v3omegaWindow / iRms : nil
+        default: value = nil
+        }
+        return value.flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    /// Why an R_AHE extraction gave no value, in the words of `ThreeOmegaLoopExtraction`; nil for one that did.
+    struct RAHEAbsence: Codable, Hashable, Sendable {
+        var hfe1omega: String?
+        var wa1omega: String?
+        var hfe3omega: String?
+        var wa3omega: String?
+    }
+
+    /// Why `rahe(harmonic:method:)` has no value; nil when it has one. A result saved without reasons says so.
+    func raheAbsenceReason(harmonic: Int, method: ThreeOmegaV3Method) -> String? {
+        guard rahe(harmonic: harmonic, method: method) == nil else { return nil }
+        let recorded: String? = switch (harmonic, method) {
+        case (1, .highField): raheAbsence?.hfe1omega
+        case (1, .window): raheAbsence?.wa1omega
+        case (_, .highField): raheAbsence?.hfe3omega
+        case (_, .window): raheAbsence?.wa3omega
+        }
+        if let recorded { return recorded }
+        if harmonic != 1, abs(iRms) <= 1e-30 { return "no excitation current is recorded" }
+        return "this saved result does not record the reason; run the analysis again to see it"
     }
 }

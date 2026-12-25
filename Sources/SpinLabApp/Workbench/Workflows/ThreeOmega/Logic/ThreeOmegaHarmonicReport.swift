@@ -1,6 +1,7 @@
 import Foundation
+import SpinLabDomain
 
-/// A display supplement inside a sealed loop file. The original X fit, plots and evidence are unchanged.
+/// A display supplement inside a sealed loop file: the same signals as the fit and the plots, which it does not change.
 /// Every angle appears on the same axes. Each sweep is stored once.
 struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
     typealias Figures = ThreeOmegaStandardFigureSet
@@ -22,10 +23,21 @@ struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
         var deltaVolts: Double?
     }
 
+    /// The limits of the 1ω check. `current` is their only home; a report records the ones it was made with.
+    struct Screening: Codable, Hashable, Sendable {
+        var minimumCorrelation: Double
+        /// Largest RMS difference of the centred loops as a fraction of their mean peak-to-peak span.
+        var maximumMismatch: Double
+
+        static let current = Screening(minimumCorrelation: 0.99, maximumMismatch: 0.05)
+    }
+
     var schema = "spinlab.harmonic-report/v1"
     let component: String
     let traces: [Trace]
     let pairs: [Pair]
+    /// Set in a 1ω report; nil in one saved before it was recorded.
+    var screening: Screening? = nil
 
     static func attach(to specs: inout [Figures.Spec], reads: [Figures.DatasetRead]) {
         let byID = Dictionary(grouping: reads, by: { $0.datasetID })
@@ -78,13 +90,15 @@ struct ThreeOmegaHarmonicReport: Codable, Hashable, Sendable {
                     result.correlation = match.correlation
                     if harmonic == 1 {
                         result.mismatch = match.mismatch
-                        result.passes = match.correlation >= 0.99 && match.mismatch <= 0.05
+                        result.passes = match.correlation >= Screening.current.minimumCorrelation
+                            && match.mismatch <= Screening.current.maximumMismatch
                     }
                 }
                 pairs.append(result)
             }
         }
-        return Self(component: harmonic == 2 ? "Y" : "X", traces: traces, pairs: pairs)
+        return Self(component: SignalComponent.carrying(harmonic: harmonic) == .y ? "Y" : "X", traces: traces, pairs: pairs,
+                    screening: harmonic == 1 ? .current : nil)
     }
 
     /// The window average that Workbench gives for this sweep: read on the loop with its linear background removed,

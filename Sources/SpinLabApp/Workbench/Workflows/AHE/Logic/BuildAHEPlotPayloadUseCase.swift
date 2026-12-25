@@ -4,9 +4,9 @@ import SpinLabDomain
 struct AHEPlotPayloads: Sendable {
     let manifestPayload: WorkbenchPlotPayload
     let displayPayload: WorkbenchPlotPayload
-    let warnings: [String]
 }
 
+/// Builds the AHE plot payloads, for display and for the saved manifest.
 struct BuildAHEPlotPayloadUseCase {
 
     /// `ingestion.series.x` is always canonical Tesla (see `IngestAHESelectionsUseCase`) — this
@@ -20,22 +20,6 @@ struct BuildAHEPlotPayloadUseCase {
     /// `AHEWorkspaceStore` with the same corrected series built here) reads the corrected,
     /// non-stacked series, so the persisted "Hc"/"R_AHE" metrics are derived from the
     /// background-corrected signal and are unaffected by unit choice or stack/gap offsets.
-    func execute(
-        ingestion: AHEIngestionResult,
-        workflowID: String = "AHE",
-        workflowDisplayName: String = "AHE",
-        title: String,
-        styleParams: [String: String] = [:]
-    ) -> WorkbenchPlotPayload {
-        executePayloads(
-            ingestion: ingestion,
-            workflowID: workflowID,
-            workflowDisplayName: workflowDisplayName,
-            title: title,
-            styleParams: styleParams
-        ).manifestPayload
-    }
-
     func executePayloads(
         ingestion: AHEIngestionResult,
         workflowID: String = "AHE",
@@ -132,8 +116,7 @@ struct BuildAHEPlotPayloadUseCase {
 
         return AHEPlotPayloads(
             manifestPayload: manifestPayload,
-            displayPayload: displayPayload,
-            warnings: plan.warnings
+            displayPayload: displayPayload
         )
     }
 }

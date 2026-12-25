@@ -14,7 +14,7 @@
 
 | Layer | Type | Lifetime | Purpose |
 |---|---|---|---|
-| Canonical search | `WorkbenchMainSearchRuntime` state, read as `WorkbenchSearchSnapshot` (`queryText`, `results`, `isRunning`, `message`) | per workflow, session | the only search truth |
+| Canonical search | `WorkbenchMainSearchRuntime` state: query text, results, running flag and message | per workflow, session | the only search truth |
 | Run-scoped selection | `WorkbenchSelectedHitsSnapshot` | one analysis run | canonical results + selected IDs; never falls back to `cachedSearchResults` |
 | Persistent mirror | workflow-local `cachedSearchResults` (+ `cachedSampleNumericDisplay`) | per store, packed | pack field, select-all denominator, title-token context |
 
@@ -22,7 +22,7 @@
 
 ## Selection
 
-`WorkbenchSelectionRuntime` owns workflow-keyed selected IDs: `toggle`, `selectAll(for:denominator:)`, `deselectAll`, `seed` (pack restore, through `WorkbenchFeatureStore.seedSelection`), `selectedCount`, `isAllSelected`. The facade passes the denominator, which is the store's `cachedSearchResults`. Each store holds a non-canonical `weak var selectionReading: (any SelectionReading)?` for pack serialization and for restore-time snapshot rebuilds (AHE legacy restore, 3ω manifest cache); never for live analysis input. The 3ω `rt` slot's `selectedRTHit` is a separate selection model and never enters `WorkbenchSelectedHitsSnapshot` or `WorkbenchSearchSnapshot`.
+`WorkbenchSelectionRuntime` owns workflow-keyed selected IDs: `toggle`, `selectAll(for:denominator:)`, `deselectAll`, `seed` (pack restore, through `WorkbenchFeatureStore.seedSelection`), `selectedCount`, `isAllSelected`. The facade passes the denominator, which is the store's `cachedSearchResults`. Each store holds a non-canonical `weak var selectionReading: (any SelectionReading)?` for pack serialization and for restore-time snapshot rebuilds (AHE legacy restore, 3ω manifest cache); never for live analysis input. The 3ω `rt` slot's `selectedRTHit` is a separate selection model and never enters `WorkbenchSelectedHitsSnapshot` or the canonical search state.
 
 ## Rules
 
@@ -34,6 +34,6 @@
 
 ## Code
 
-`Shell/State/WorkbenchMainSearchRuntime.swift`, `WorkbenchSearchSnapshot.swift`, `WorkbenchSelectionRuntime.swift`, `WorkbenchSelectedHitsSnapshot.swift`; `Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`, `WorkbenchV2InputRegistry.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `Shell/UI/WorkflowHitRow.swift`; `Library/Storage/LibraryAccessCapability.swift` (index reads for search).
+`Shell/State/WorkbenchMainSearchRuntime.swift`, `WorkbenchSelectionRuntime.swift`, `WorkbenchSelectedHitsSnapshot.swift`; `Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`, `WorkbenchV2InputRegistry.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `Shell/UI/WorkflowHitRow.swift`; `Library/Storage/LibraryAccessCapability.swift` (index reads for search).
 
 Guard tests: `V320WorkflowSearchAcrossDrawersTests`, `V5114SearchUseCaseCapabilityInjectionTests`, `V537WorkbenchSearchMirrorTests`, `V537AHESearchSnapshotConsumptionTests`, `V537XYSearchSnapshotConsumptionTests`, `V537ThreeOmegaSearchSnapshotConsumptionTests`, `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `SelectionSemanticsConvergenceGuardTests`.

@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabDomain
 
+/// Runs the 3ω analysis: ingests the selection, renders the plots and records the run trace.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     // MARK: - Analysis
 
     /// Parse all selected files, fit RAHE/Hc, render tabs 1–5. `selectedHitsSnapshot` is captured once by the

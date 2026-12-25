@@ -23,14 +23,7 @@ struct LibraryTrashPrimaryView: View {
                 }
             }
 
-            if let error = appState.library.libraryDrawerError {
-                Text(error)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-            } else if let message = appState.library.libraryDrawerMessage {
-                Text(message)
-                    .font(.callout)
-            }
+            LibraryActionMessage()
 
             if trashedSamples.isEmpty {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {

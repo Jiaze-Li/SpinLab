@@ -12,7 +12,7 @@ import SpinLabDomain
 struct ThreeOmegaFitUseCase {
 
     /// High-field fraction for linear extrapolation (RAHE and HFE intercepts).
-    /// Points with |H| > highFrac × Hmax are used for the linear fit.
+    /// Points with |H| > highFrac × Hmax on the way back from the largest field are used for the linear fit.
     var highFrac: Double = 0.70
 
     /// Minimum points required in high-field region for fit.
@@ -35,7 +35,7 @@ struct ThreeOmegaFitUseCase {
         var device: String
         /// Tesla.
         var field: [Double]
-        /// Volt: 1ω in-phase voltage and the in-phase voltage of the analysed harmonic. A sweep that recorded no
+        /// Volt: 1ω in-phase voltage and the signal of the analysed harmonic (Y for 2ω, else X). A sweep that recorded no
         /// 1ω carries NaN here (and in `rHall`): its 1ω results are then missing, never estimated.
         var v1: [Double]
         var vN: [Double]
@@ -136,7 +136,12 @@ struct ThreeOmegaFitUseCase {
             hc1omega: control.hc.value,
             hc3omega: harmonic.hc.value,
             v3omegaWindow: harmonic.wa.value ?? .nan,
-            v3omegaFit: harmonic.hfe.value
+            v3omegaFit: harmonic.hfe.value,
+            raheAbsence: [control.hfe, control.wa, harmonic.hfe, harmonic.wa].allSatisfy { $0.reason == nil } ? nil : .init(
+                hfe1omega: control.hfe.reason, wa1omega: control.wa.reason,
+                hfe3omega: harmonic.hfe.reason, wa3omega: harmonic.wa.reason
+            ),
+            algorithmVersion: ThreeOmegaAlgorithm.version
         )
         return Analysis(result: result, harmonic: harmonic, control: control)
     }

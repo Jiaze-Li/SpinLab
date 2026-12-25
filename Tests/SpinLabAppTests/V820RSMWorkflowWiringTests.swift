@@ -130,7 +130,7 @@ struct V820RSMWorkflowWiringTests {
     }
 
     @Test func emptyDatasetThrows() throws {
-        let dataset = CanonicalRSMDataset(points: [], title: "", sourceRef: "", detectorColumnName: "Detector")
+        let dataset = CanonicalRSMDataset(points: [], title: "", detectorColumnName: "Detector")
         #expect(throws: RSMHeatmapPayloadBuilderError.emptyDataset) {
             try RSMHeatmapPayloadBuilder.build(from: dataset)
         }

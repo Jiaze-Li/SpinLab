@@ -47,8 +47,7 @@ private func writeSidecar(_ content: Data, for measurementURL: URL) throws -> UR
 }
 
 private struct FailingWriter: LibrarySidecarWriterCapability {
-    @discardableResult
-    func saveSidecar(_: SpinLabFileSidecar, at _: URL) -> Bool { false }
+    func saveSidecar(_: SpinLabFileSidecar, at _: URL) throws { throw CocoaError(.fileWriteNoPermission) }
 }
 
 private func makeService(

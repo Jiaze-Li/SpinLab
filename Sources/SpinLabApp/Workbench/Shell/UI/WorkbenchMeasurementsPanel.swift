@@ -1,6 +1,7 @@
 import SwiftUI
 import SpinLabDomain
 
+/// The Measurements overview: Sample Work Tracker summaries with refresh, loading, error and empty states.
 struct WorkbenchMeasurementsPanel: View {
     let runtime: WorkbenchSampleWorkTrackerRuntime
     @State private var sortOrder: MeasurementsSortOrder = .latestActivity

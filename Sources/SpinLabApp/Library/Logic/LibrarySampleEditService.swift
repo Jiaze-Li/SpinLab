@@ -4,7 +4,7 @@ final class LibrarySampleEditService {
     enum EditError: LocalizedError {
         case missingSample
         case invalidNumericValue(key: String, value: String)
-        case registryFieldsRejected(keys: [String])
+        case fieldsNotSampleOwned(keys: [String])
 
         var errorDescription: String? {
             switch self {
@@ -12,8 +12,8 @@ final class LibrarySampleEditService {
                 return "No sample selected for editing."
             case let .invalidNumericValue(key, value):
                 return "Numeric tag \(key) has invalid value: \(value)."
-            case let .registryFieldsRejected(keys):
-                return "These Registry fields are not confirmed as Sample-owned (they are Batch-owned or not yet classified) and cannot be changed from a Sample edit: \(keys.joined(separator: ", ")). Edit the Batch record (Registry) instead."
+            case let .fieldsNotSampleOwned(keys):
+                return "These fields are not confirmed as Sample-owned (they are Batch-owned or not yet classified) and cannot be changed from a Sample edit: \(keys.joined(separator: ", ")). Edit the Batch instead."
             }
         }
     }
@@ -40,16 +40,11 @@ final class LibrarySampleEditService {
                 )
             }
 
-        var metadataValues = sample.orderedMetadata.map {
-            LibraryEditableKeyValue(key: $0.key, value: $0.value)
+        let metadata = sample.completeOrderedMetadata
+        let refusedKeys = Set(fieldOwnership.nonSampleOwnedKeys(among: metadata.map(\.key)))
+        let metadataValues = metadata.map {
+            LibraryEditableKeyValue(key: $0.key, value: $0.value, isEditable: !refusedKeys.contains($0.key))
         }
-        let existingMetadataKeys = Set(metadataValues.map(\.key))
-        let additionalMetadataKeys = sample.metadata.keys
-            .filter { !existingMetadataKeys.contains($0) }
-            .sorted()
-        metadataValues.append(contentsOf: additionalMetadataKeys.map {
-            LibraryEditableKeyValue(key: $0, value: sample.metadata[$0] ?? "")
-        })
 
         return LibrarySampleEditDraft(
             sampleId: sample.id,
@@ -59,19 +54,6 @@ final class LibrarySampleEditService {
             numericValues: numericValues,
             metadataValues: metadataValues
         )
-    }
-
-    func isDirty(draft: LibrarySampleEditDraft, base sample: LibrarySample) -> Bool {
-        guard draft.sampleId == sample.id else {
-            return false
-        }
-        do {
-            let candidate = try apply(draft: draft, to: sample, at: sample.updatedAt)
-            return candidate != sample
-        } catch {
-            // Keep Save enabled on invalid numeric input so user can correct then retry.
-            return true
-        }
     }
 
     func apply(draft: LibrarySampleEditDraft, to base: LibrarySample, at timestamp: Date = .now) throws -> LibrarySample {
@@ -93,7 +75,7 @@ final class LibrarySampleEditService {
             .filter { base.metadata[$0] != metadata.values[$0] }
         let rejectedKeys = fieldOwnership.nonSampleOwnedKeys(among: changedKeys)
         guard rejectedKeys.isEmpty else {
-            throw EditError.registryFieldsRejected(keys: rejectedKeys)
+            throw EditError.fieldsNotSampleOwned(keys: rejectedKeys)
         }
 
         updated.orderedMetadata = metadata.ordered

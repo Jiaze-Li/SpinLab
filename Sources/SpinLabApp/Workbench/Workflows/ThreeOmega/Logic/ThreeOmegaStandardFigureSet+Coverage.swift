@@ -17,15 +17,20 @@ extension ThreeOmegaStandardFigureSet {
         settings: ThreeOmegaSampleComparison.Settings = ThreeOmegaSampleComparison.Settings()
     ) -> Output {
         var output = Output()
-        for sample in samples.sorted(by: { $0.uid < $1.uid }) {
+        let everyFacts = samples.sorted(by: { $0.uid < $1.uid }).compactMap { sample -> SampleFacts? in
             let own = reads.filter { $0.sampleUID == sample.uid }.sorted { $0.datasetID < $1.datasetID }
-            guard !own.isEmpty else { continue }
-            let facts = SampleFacts(sample: sample, reads: own, settings: settings)
-            for cluster in facts.clusters { addRows(for: cluster, facts: facts, request: request, settings: settings, into: &output) }
+            return own.isEmpty ? nil : SampleFacts(sample: sample, reads: own, settings: settings)
+        }
+        let measured = ThreeOmegaMeasuredCondition.all(of: everyFacts, settings: settings)
+        for facts in everyFacts {
+            for (index, cluster) in facts.clusters.enumerated() {
+                let conditions = (measured[facts.sample.uid] ?? []).filter { $0.cluster == index }
+                addRows(for: cluster, conditions: conditions, facts: facts, request: request, settings: settings, into: &output)
+            }
             addUnplacedRows(facts: facts, into: &output)
             if request.versusTemperature { addVersusTemperature(facts: facts, settings: settings, into: &output) }
             if facts.zeroDevices.count > 1 {
-                output.notes.append("Sample \(sample.name): more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); the first keeps the 0° colour.")
+                output.notes.append("Sample \(facts.sample.name): more than one device is at 0° (\(facts.zeroDevices.joined(separator: ", "))); the first keeps the 0° colour.")
             }
         }
         output.figures.sort { sortKey($0.figure) < sortKey($1.figure) }
@@ -85,7 +90,7 @@ extension ThreeOmegaStandardFigureSet {
     // MARK: One temperature
 
     private static func addRows(
-        for cluster: [DatasetRead], facts: SampleFacts, request: Request,
+        for cluster: [DatasetRead], conditions: [ThreeOmegaMeasuredCondition], facts: SampleFacts, request: Request,
         settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
     ) {
         let temperature = (mean(cluster.compactMap(\.temperatureK)) * 1000).rounded() / 1000
@@ -95,13 +100,13 @@ extension ThreeOmegaStandardFigureSet {
                 sampleUID: facts.sample.uid, temperatureK: temperature, harmonic: harmonic, device: nil, referenceDevice: nil,
                 devices: devices, state: "", reason: "", figures: []
             )
-            judge(&row, cluster: cluster, facts: facts, request: request, settings: settings, into: &output)
+            judge(&row, cluster: cluster, conditions: conditions, facts: facts, request: request, settings: settings, into: &output)
             output.coverage.append(row)
         }
     }
 
     private static func judge(
-        _ row: inout C.CoverageRow, cluster: [DatasetRead], facts: SampleFacts, request: Request,
+        _ row: inout C.CoverageRow, cluster: [DatasetRead], conditions: [ThreeOmegaMeasuredCondition], facts: SampleFacts, request: Request,
         settings: ThreeOmegaSampleComparison.Settings, into output: inout Output
     ) {
         let h = row.harmonic
@@ -132,8 +137,7 @@ extension ThreeOmegaStandardFigureSet {
             }.joined(separator: " | ")
             return
         }
-        let named = cluster.filter { $0.device != nil }
-        let unnamed = cluster.filter { $0.device == nil }
+        let (named, unnamed) = (cluster.filter { $0.device != nil }, cluster.filter { $0.device == nil })
         let sweeps = named.compactMap { $0.outcome(h).sweep }
         let namedNote = unnamed.isEmpty ? "" : " | not drawn, no device named: " + unnamed.map(\.datasetID).joined(separator: ", ")
         if sweeps.isEmpty {
@@ -143,10 +147,7 @@ extension ThreeOmegaStandardFigureSet {
             return
         }
         // Sweeps are compared only at the same excitation current and frequency (the comparison's tolerances).
-        let groups = ThreeOmegaSampleComparison.clusterByCondition(sweeps, settings: settings) {
-            .init(temperatureK: 0, currentA: $0.currentRmsA, frequencyHz: $0.frequencyHz, tieBreaker: $0.datasetID)
-        }
-        let comparable = groups.filter { Set($0.map(\.device)).count >= 2 }
+        let comparable = conditions.map { $0.only(harmonic: h) }.filter { Set($0.sweeps.map(\.device)).count >= 2 }
         let missing = named.filter { $0.outcome(h).sweep == nil }
         guard !comparable.isEmpty else {
             let measured = Array(Set(sweeps.map(\.device))).sorted()
@@ -164,12 +165,12 @@ extension ThreeOmegaStandardFigureSet {
         }
         var lacking: [String] = []
         for group in comparable {
-            let made = loopFigures(group: group, harmonic: h, facts: facts, request: request, fitOverlay: ThreeOmegaStandardFitView.overlay)
+            let made = loopFigures(of: group, harmonic: h, facts: facts, request: request, fitOverlay: ThreeOmegaStandardFitView.overlay)
             output.figures += made.specs
             row.figures += made.specs.map(\.figure.id)
             lacking += made.withoutFit
         }
-        let used = Set(comparable.flatMap { $0.map(\.datasetID) })
+        let used = Set(comparable.flatMap { $0.sweeps.map(\.datasetID) })
         let left = sweeps.filter { !used.contains($0.datasetID) }.map { "\($0.datasetID) (\($0.device), \(currentText($0)) \(frequencyText($0)))" }
         var notes: [String] = []
         if !left.isEmpty { notes.append("not drawn, no second device at its current and frequency: " + left.joined(separator: "; ")) }
@@ -178,7 +179,7 @@ extension ThreeOmegaStandardFigureSet {
         if request.views.contains(.fit), !lacking.isEmpty {
             row.state = "fitFailure"
             notes.insert("no high-field extrapolation for " + lacking.sorted().joined(separator: ", ")
-                + " (too few high-field points); the fit view is not drawn, the window average does not stand in", at: 0)
+                + "; the fit view is not drawn, the window average does not stand in", at: 0)
         } else {
             row.state = "drawn"
         }

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The search section of the left column: search field, Clear, the workflow's `searchExtra`, and the action row.
 struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, SearchExtra: View, ActionBarTrailing: View>: View {
     @AppContext private var appState: any WorkbenchAppContext
 
@@ -53,15 +54,5 @@ struct WorkflowWorkspaceSearchSection<Store: WorkbenchWorkspaceProviding, Search
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-extension WorkflowWorkspaceSearchSection where ActionBarTrailing == EmptyView {
-    init(workflowID: String, store: Store, workbench: WorkbenchFeatureStore, searchExtra: SearchExtra) {
-        self.workflowID = workflowID
-        self.store = store
-        self.workbench = workbench
-        self.searchExtra = searchExtra
-        self.actionBarTrailing = EmptyView()
     }
 }

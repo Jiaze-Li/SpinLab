@@ -84,7 +84,12 @@ struct LibraryDetailView: View {
                             Divider()
                             editNumericSection(draft: draft)
                             Divider()
-                            editMetadataSection(draft: draft, availableWidth: sectionWidth)
+                            editMetadataSection(
+                                draft: draft,
+                                shownFields: sections.metadataFields,
+                                availableWidth: sectionWidth,
+                                sharedFirstColumnWidth: globalFirstColumnWidth
+                            )
                         } else {
                             let sections = makeDetailSections(for: sample)
                             let globalFirstColumnWidth = alignedFirstColumnWidth(
@@ -98,13 +103,6 @@ struct LibraryDetailView: View {
                                 availableWidth: sectionWidth,
                                 sharedFirstColumnWidth: globalFirstColumnWidth
                             )
-
-                            if !selectedChangeHighlights(for: sample).isEmpty {
-                                Divider()
-                                Text("Pending Changes")
-                                    .font(.headline)
-                                pendingChangesSection(for: sample)
-                            }
 
                             if !sections.numericFields.isEmpty {
                                 Divider()
@@ -154,7 +152,6 @@ struct LibraryDetailView: View {
                                     Divider()
                                     MeasurementDataSectionView(
                                         measurementData: appState.library.measurementData,
-                                        conditionAliasBook: appState.library.conditionAliasBook,
                                         availableWidth: sectionWidth,
                                         onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
                                             appState.library.deleteMetricRecord(identityKey: identityKey)
@@ -165,7 +162,6 @@ struct LibraryDetailView: View {
                                 Divider()
                                 MeasurementDataSectionView(
                                     measurementData: appState.library.measurementData,
-                                    conditionAliasBook: appState.library.conditionAliasBook,
                                     availableWidth: sectionWidth,
                                     onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
                                         appState.library.deleteMetricRecord(identityKey: identityKey)
@@ -206,7 +202,7 @@ struct LibraryDetailView: View {
                                 )
                                 if state.isMetadataSectionExpanded {
                                     Group {
-                                        if sample.orderedMetadata.isEmpty {
+                                        if sections.metadataFields.isEmpty {
                                             Text("No metadata")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
@@ -251,7 +247,7 @@ struct LibraryDetailView: View {
     }
 
     var selectedSample: LibrarySample? {
-        state.selectedSample(appState)
+        state.selectedExistingSample(appState)
     }
 
     var workflowDisplayNameByID: [String: String] {
@@ -317,14 +313,6 @@ struct LibraryDetailView: View {
             canEditSelectedLibrarySample: lib.canEditSelectedLibrarySample,
             sampleEditError: lib.librarySampleEditError,
             sampleEditMessage: lib.librarySampleEditMessage,
-            onLoadGlobalManualLogs: {
-                appState.library.loadLibraryGlobalManualLogs()
-                state.isShowingGlobalManualLog = true
-            },
-            onLoadMetadataSyncLogs: {
-                appState.library.loadLibraryMetadataSyncLogs()
-                state.isShowingMetadataSyncLog = true
-            },
             onCancelEdit: {
                 appState.library.cancelEditingSelectedLibrarySample()
             },
@@ -351,8 +339,7 @@ struct LibraryDetailView: View {
     }
 
     var isEditingSelectedSample: Bool {
-        guard lib.libraryActiveSelectionSource == .drawer,
-              let sample = selectedSample,
+        guard let sample = selectedSample,
               let draft = lib.librarySampleEditDraft else {
             return false
         }
@@ -361,15 +348,17 @@ struct LibraryDetailView: View {
 
     @ViewBuilder
     func editNumericSection(draft: LibrarySampleEditDraft) -> some View {
+        // In a V2 Library growth conditions belong to the Batch: a Sample edit cannot change what is shown for them.
+        let values = draft.numericValues.filter { !appState.isV2LibraryLayout || !GrowthNumericFields.isGrowthCondition($0.key) }
         VStack(alignment: .leading, spacing: 8) {
             Text("Numeric Tags")
                 .font(.headline)
-            if draft.numericValues.isEmpty {
+            if values.isEmpty {
                 Text("No numeric tags")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(draft.numericValues) { entry in
+                ForEach(values) { entry in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(entry.key)
                             .font(.callout.weight(.semibold))
@@ -387,9 +376,18 @@ struct LibraryDetailView: View {
         }
     }
 
+    /// Values a Sample edit may change get a field; the others are shown as they are outside editing.
     @ViewBuilder
-    func editMetadataSection(draft: LibrarySampleEditDraft, availableWidth: CGFloat) -> some View {
-        let fields: [DetailField] = draft.metadataValues.map { entry in
+    func editMetadataSection(
+        draft: LibrarySampleEditDraft,
+        shownFields: [DetailField],
+        availableWidth: CGFloat,
+        sharedFirstColumnWidth: CGFloat?
+    ) -> some View {
+        let editable = draft.metadataValues.filter(\.isEditable)
+        let editableKeys = Set(editable.map(\.key))
+        let readOnlyFields = shownFields.filter { !editableKeys.contains($0.label) }
+        let fields: [DetailField] = editable.map { entry in
             DetailField(label: entry.key, value: entry.value, fullWidth: computationService.isLongField(entry.value))
         }
         let rows = computationService.groupedFields(fields)
@@ -397,7 +395,7 @@ struct LibraryDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Metadata")
                 .font(.headline)
-            if draft.metadataValues.isEmpty {
+            if editable.isEmpty && readOnlyFields.isEmpty {
                 Text("No metadata")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -418,8 +416,30 @@ struct LibraryDetailView: View {
                         }
                     }
                 }
+                if !readOnlyFields.isEmpty {
+                    Text(Self.readOnlyMetadataHint(isV2Library: appState.isV2LibraryLayout, hasGrowths: appState.loadGrowthRecord(batchID: draft.batchId)?.growths.isEmpty == false))
+                        .font(WorkbenchUIStyle.controlHintFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("LibraryDetail.ReadOnlyMetadataHint")
+                    detailSection(
+                        fields: readOnlyFields,
+                        availableWidth: availableWidth,
+                        sharedFirstColumnWidth: sharedFirstColumnWidth
+                    )
+                }
             }
         }
+    }
+
+    /// Says where the values are changed.
+    static func readOnlyMetadataHint(isV2Library: Bool, hasGrowths: Bool) -> String {
+        guard !isV2Library || hasGrowths else {
+            return "These values are shown as they were first recorded. This Batch has no Growth record, so they cannot be changed here."
+        }
+        return "These values cannot be changed from a Sample. " + (isV2Library
+            ? "Growth values are changed with Growth on the Batch page."
+            : "Growth values are changed with Edit Batch on the Batch page.")
     }
 
     @ViewBuilder
@@ -525,48 +545,9 @@ struct LibraryDetailView: View {
         AppFontScale.sectionHeader
     }
 
-    @ViewBuilder
-    func pendingChangesSection(for sample: LibrarySample) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(selectedChangeHighlights(for: sample)) { change in
-                HStack(alignment: .top, spacing: 8) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.yellow.opacity(0.9))
-                        .frame(width: 3)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(change.key)
-                            .font(.caption.weight(.semibold))
-                        Text(change.description)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.yellow.opacity(0.16))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.yellow.opacity(0.45), lineWidth: 0.8)
-                )
-            }
-        }
-    }
-
-    func selectedChangeHighlights(for sample: LibrarySample) -> [ChangeHighlight] {
-        computationService.selectedChangeHighlights(
-            for: sample,
-            sampleSyncChangesByID: lib.librarySampleSyncChangesByID,
-            batchSyncChangesByID: lib.libraryBatchSyncChangesByID
-        )
-    }
-
     func makeDetailSections(for sample: LibrarySample) -> SampleDetailSections {
         let batch = lib.libraryExistingBatchesByID[sample.batchId]
-        return computationService.makeDetailSections(for: sample, batch: batch)
+        return computationService.makeDetailSections(for: sample, batch: batch, growths: appState.loadGrowthRecord(batchID: sample.batchId), listsLayers: true)
     }
 
     @ViewBuilder

@@ -175,9 +175,7 @@ extension ThreeOmegaWorkspaceStore {
         let hits = standardRun.lastAnalyzedHits
         // Not what it showed: a harmonic that gave no sweep must not stop the next one; a run being read is replaced.
         guard hits.contains(where: { $0.inputRef != nil }) else { return }
-        runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: workflowID, queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
+        runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits))
     }
 
     /// A standard RT Dataset is one channel (specs/03 K7). One that still holds several (standardized before
@@ -361,12 +359,14 @@ extension ThreeOmegaWorkspaceStore {
         }
         let confirmations = plan.concerns.map { "\($0) (confirmed by the user)" }
         if !confirmations.isEmpty { entry.conditions["confirmed"] = confirmations.joined(separator: "; ") }
+        // `scalingResult` always comes from `ThreeOmegaPlotComputation.scaling`, the one caller of the scaling use case, which
+        // sets its method. It is nil only for a result restored from before methods were recorded, and is then shown as unknown.
         return SampleResultCandidate(
             metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
             sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
-            conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken, overrideRevision: nil,
-            sources: sources, confirmations: confirmations
+            conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken,
+            sources: sources, confirmations: confirmations, method: scalingResult?.method
         )
     }
 

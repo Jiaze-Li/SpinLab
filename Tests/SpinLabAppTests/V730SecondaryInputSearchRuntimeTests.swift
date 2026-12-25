@@ -148,51 +148,7 @@ struct V730SecondaryInputSearchRuntimeTests {
                 "Expected main search snapshot message unaffected by RT message")
     }
 
-    // MARK: - 4. clearSlot: clears only RT slot state
-
-    /// clearSlot("rt") zeros all five RT session fields and does not touch main search.
-    @MainActor
-    @Test("clearSlot clears all five RT session fields")
-    func clearSlotClearsRTSessionFields() {
-        let wfs = makeWFS()
-        let rt  = wfs.secondaryInputRuntime
-        let hit = makeHit(id: "rt-clear")
-        let slotID = WorkbenchSecondaryInputSearchRuntime.rtSlotID
-
-        rt.setQuery("PN31 RT",    forSlot: slotID)
-        rt.setResults([hit],      forSlot: slotID)
-        rt.setIsSearching(true,   forSlot: slotID)
-        rt.setMessage("searching", forSlot: slotID)
-        rt.setPopoverVisible(true, forSlot: slotID)
-
-        rt.clearSlot(slotID)
-
-        #expect(rt.query(forSlot: slotID).isEmpty,       "Expected query cleared")
-        #expect(rt.results(forSlot: slotID).isEmpty,     "Expected results cleared")
-        #expect(rt.isSearching(forSlot: slotID) == false,"Expected running cleared")
-        #expect(rt.message(forSlot: slotID) == nil,      "Expected message cleared")
-        #expect(rt.isPopoverVisible(forSlot: slotID) == false, "Expected popover cleared")
-    }
-
-    // MARK: - 5. Slot metadata
-
     // MARK: - 6. runSearch early-exit paths
-
-    /// clearSlot("rt") does not touch WorkbenchSelectionRuntime selected IDs.
-    @MainActor
-    @Test("clearSlot does not touch WorkbenchSelectionRuntime selected IDs")
-    func clearSlotDoesNotTouchSelectionRuntime() {
-        let wfs = makeWFS()
-        let mainHit = makeHit(id: "main-sel")
-
-        wfs.restoreSearchState(results: [mainHit], queryText: "3w", for: .threeOmega)
-        wfs.seedSelection(Set([mainHit.id]), hits: [mainHit], for: .threeOmega)
-
-        wfs.secondaryInputRuntime.clearSlot(WorkbenchSecondaryInputSearchRuntime.rtSlotID)
-
-        #expect(wfs.selectedSearchResultIDs(for: .threeOmega).contains(mainHit.id),
-                "Expected main selection to survive clearSlot")
-    }
 
     /// runSearch with an empty query clears results, sets the prompt message, and leaves running = false.
     /// Does not mutate Main Search state.

@@ -23,9 +23,6 @@ struct ThreeOmegaPlotRenderer {
     static let sigmaXXLegendLabel = #"math:σ_{xx}"#
 
     var workflowID: String = WorkflowKey.threeOmega.rawValue
-    var showGrid: Bool = false
-    var legendAnchor: String = ""           // "" = top-right (default)
-    var legendPoint: CGPoint? = nil         // normalized free-position; overrides anchor
     /// The Gap input: net gap between stacked curves = max peak-to-peak × Gap; 0 = not stacked.
     var minGapFraction: Double = 0.15
     /// The 3ω default title template; the Workbench page starts from it too.
@@ -39,23 +36,8 @@ struct ThreeOmegaPlotRenderer {
         displayUnits[quantity] ?? WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: quantity) ?? ""
     }
 
-    // Display-only overrides applied after payload construction (mirrors AHEWorkspaceStore pattern)
-    var titleOverride: String = ""
-    var xLabelOverride: String = ""
-    var yLabelOverride: String = ""
-    var seriesLabelOverrides: [Int: String] = [:]
-    var seriesRenderMode: SeriesRenderMode = .line
     var chartStyleOverrides: [String: String] = [:]
     var globalPlotDefaults: [String: String] = [:]
-    var hiddenPointLabelsBySeries: [Int: Set<Int>] = [:]
-    var axisRangeOverride: AxisRangeOverride? = nil
-    var tickOverride: PlotTickOverride? = nil
-    var showPointTags: Bool = true
-    /// Canonical visual series order (chip/legend top-to-bottom order). Passed straight
-    /// through to WorkbenchRenderPipeline.Input.seriesOrder so the pipeline builds legend
-    /// rows in chip order regardless of the renderer-internal stacking/draw order used to
-    /// build the payload's series array.
-    var canonicalVisualSeriesOrder: [String]? = nil
 
     private struct StackedFieldSweepPayloads {
         let manifestPayload: WorkbenchPlotPayload
@@ -430,38 +412,8 @@ struct ThreeOmegaPlotRenderer {
         )
     }
 
-    /// Tab 7: Temperature Dependence — E_AHE^(3ω) / E_xx^3 and σxx vs T
-    /// Left axis uses the derived left-hand quantity from the scaling result:
-    /// E_AHE^(3ω) / E_xx^3 = scalingY × σxx.
-    mutating func renderTemperatureDependence(result: ThreeOmegaScalingResult) -> (Data?, DualAxisPlotLayout?, DualAxisPlotPayload?, [String]) {
-        guard var payload = makeTemperatureDependencePayload(result: result) else {
-            return (nil, nil, nil, [])
-        }
-        if !titleOverride.isEmpty {
-            payload.title = titleOverride
-        }
-        if !xLabelOverride.isEmpty {
-            payload.xLabel = xLabelOverride
-        }
-        if !yLabelOverride.isEmpty {
-            payload.leftYLabel = yLabelOverride
-        }
-        var w: [String] = []
-        let input = DualAxisRenderPipeline.Input(
-            payload: payload,
-            style: WorkbenchChartStyle.from(styleParams: globalPlotDefaults.merging(chartStyleOverrides) { _, new in new })
-        )
-        do {
-            let output = try DualAxisRenderPipeline.render(input)
-            w.append(contentsOf: output.warnings)
-            return (output.imageData, output.layout, payload, w)
-        } catch {
-            let reason = "dual-axis pipeline failure: \(error)"
-            fputs("[SpinLab] ThreeOmegaPlotRenderer: \(reason)\n", stderr)
-            return (nil, nil, nil, [reason])
-        }
-    }
-
+    /// Tab 7: Temperature Dependence — E_AHE^(3ω) / E_xx^3 and σxx vs T. The left axis uses
+    /// the derived left-hand quantity E_AHE^(3ω) / E_xx^3 = scalingY × σxx.
     func makeTemperatureDependencePayload(result: ThreeOmegaScalingResult) -> DualAxisPlotPayload? {
         guard !result.points.isEmpty else { return nil }
 
@@ -638,10 +590,6 @@ struct ThreeOmegaPlotRenderer {
 
     func _deviceMode(for device: String) -> String {
         device == "angle_sweep" ? "angleSweep" : "single"
-    }
-
-    func resolvedTitle(for tabName: String, device: String, method: String = "", deviceMode: String = "single") -> String {
-        _defaultTitle(tabName, device: device, method: method, deviceMode: deviceMode)
     }
 
     private func _tempLabel(_ t: Double) -> String {

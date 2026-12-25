@@ -12,10 +12,7 @@ extension IsolatedLaunch.Configuration {
             guard let value, !value.isEmpty else { return nil }
             return authorizes(URL(fileURLWithPath: value)) ? value : nil
         }
-        result.registryInternalPath = keepIfAuthorized(result.registryInternalPath)
-        result.registrySourcePath = keepIfAuthorized(result.registrySourcePath)
         result.backupPath = keepIfAuthorized(result.backupPath)
-        result.obsidianExperimentVaultPath = keepIfAuthorized(result.obsidianExperimentVaultPath)
         result.webLibraryRepoPath = keepIfAuthorized(result.webLibraryRepoPath)
         result.archiveRootsByPrefix = result.archiveRootsByPrefix?.filter { keepIfAuthorized($0.value) != nil }
         return result

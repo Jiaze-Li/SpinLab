@@ -82,13 +82,6 @@ struct GrowthProjection: Codable, Equatable, Sendable {
     var batches: [BatchTail]
     var growths: [Growth]
 
-    /// Growth rows that a Sample took part in, in real growth order, with that Sample's own layer number.
-    func layers(forSampleUID uid: String) -> [(layer: Int, growth: Growth)] {
-        growths.filter { $0.participants.contains { $0.uid == uid } }
-            .sorted { ($0.batchId, $0.order) < ($1.batchId, $1.order) }
-            .enumerated().map { ($0 + 1, $1) }
-    }
-
     static func build(rootURL: URL, store: LibraryStore, rules: GrowthRules,
                       labOptions: [String] = [], materialOptions: [String] = []) throws -> GrowthProjection {
         let forms: [TypeForm] = GrowthFormDefinition.availableTypes(rules: rules).compactMap { type in

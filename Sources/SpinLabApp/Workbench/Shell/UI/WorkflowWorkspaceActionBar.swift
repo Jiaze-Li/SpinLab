@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The shared action row: Search, Analyze, Load Pack, select all / clear selected, and the running indicator.
 struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarTrailing: View>: View {
     @AppContext private var appState: any WorkbenchAppContext
 
@@ -65,14 +66,5 @@ struct WorkflowWorkspaceActionBar<Store: WorkbenchWorkspaceProviding, ActionBarT
             actionBarTrailing
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-extension WorkflowWorkspaceActionBar where ActionBarTrailing == EmptyView {
-    init(workflowID: String, store: Store, workbench: WorkbenchFeatureStore) {
-        self.workflowID = workflowID
-        self.store = store
-        self.workbench = workbench
-        self.actionBarTrailing = EmptyView()
     }
 }

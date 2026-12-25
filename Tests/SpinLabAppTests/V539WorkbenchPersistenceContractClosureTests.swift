@@ -83,7 +83,7 @@ final class V539WorkbenchPersistenceContractClosureTests: XCTestCase {
         let inboxStore = InboxFeatureStore(
             inboxRepository: InboxRepository(persistence: inboxPersistence),
             routingCapabilities: .live,
-            ruleRuntime: DefaultRuleRuntimeCapability()
+            ruleRuntime: DefaultRuleRuntimeCapability(ruleProvider: FixedRules.bundled)
         )
         let workbenchStore = makeWorkbenchStore()
 
@@ -326,7 +326,6 @@ private final class MockClosureTestPersistence: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
 
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot {
         interactionSnapshot

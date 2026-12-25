@@ -94,13 +94,30 @@ final class ControlsSurfaceHost<Content: View> {
     }
 
     private func settle() {
-        for _ in 0..<3 {
+        // Done when three layout passes in a row report the same frames, at most 15 passes (60 ms).
+        var frames: [String: CGRect] = [:], same = 0
+        for _ in 0..<15 where same < 2 {
             hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.004))
+            let now = probe.frames
+            same = !now.isEmpty && now == frames ? same + 1 : 0
+            frames = now
         }
     }
 
     var width: CGFloat { hosting.bounds.width }
+
+    /// Whether the system laid out a text field with another height than the field itself asks for. It does so now and
+    /// then, more often on a busy Mac: a 12 pt field gets the height of a 13 pt one or the other way round, and keeps it
+    /// for the life of the view (#887). Before two hosts are compared, build one that has such a field again.
+    var hasMisreadField: Bool {
+        func anyMisread(_ view: NSView) -> Bool {
+            if let field = view as? NSTextField, field.isEditable,
+               abs(field.frame.height - field.intrinsicContentSize.height) > 0.01 { return true }
+            return view.subviews.contains(where: anyMisread)
+        }
+        return anyMisread(hosting)
+    }
 
     /// PNG of the laid-out surface (non-interactive: renders the hosting view, never the desktop).
     func snapshotPNG() -> Data? {

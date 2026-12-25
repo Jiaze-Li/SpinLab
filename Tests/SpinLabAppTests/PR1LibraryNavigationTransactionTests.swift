@@ -27,7 +27,7 @@ struct PR1LibraryNavigationTransactionTests {
     }
 
     /// Library with PN/{PN1:[a,b], PN2:[a]} and a "/"-bearing key, Drawer on PN1-a.
-    private func makeState(dirty: Bool = false, source: LibrarySelectionSource = .drawer) -> SpinLabAppState {
+    private func makeState(dirty: Bool = false) -> SpinLabAppState {
         let appState = SpinLabAppState()
         let lib = appState.library
         lib.librarySettings.rootPath = nil
@@ -40,14 +40,10 @@ struct PR1LibraryNavigationTransactionTests {
         ]
         appState.selectedArea = .library
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-a"))
-        lib.libraryBrowserSelectedPrefix = "PN"
-        lib.libraryBrowserSelectedBatchId = "PN2"
-        lib.libraryBrowserSelectedSampleId = "PN2-a"
         if dirty {
             lib.libraryState.sampleEditOriginalDraft = draft("clean")
             lib.librarySampleEditDraft = draft("dirty")
         }
-        lib.libraryActiveSelectionSource = source
         return appState
     }
 
@@ -57,18 +53,15 @@ struct PR1LibraryNavigationTransactionTests {
         var prefix: String?
         var batch: String?
         var sample: String?
-        var source: LibrarySelectionSource
         var draftText: String?
-        var browserSample: String?
     }
 
     private func snap(_ s: SpinLabAppState) -> Snapshot {
         Snapshot(
             area: s.selectedArea, route: s.library.currentRoute,
             prefix: s.library.librarySelectedPrefix, batch: s.library.librarySelectedBatchId,
-            sample: s.library.librarySelectedSampleId, source: s.library.libraryActiveSelectionSource,
-            draftText: s.library.librarySampleEditDraft?.substrateTagsText,
-            browserSample: s.library.libraryBrowserSelectedSampleId
+            sample: s.library.librarySelectedSampleId,
+            draftText: s.library.librarySampleEditDraft?.substrateTagsText
         )
     }
 
@@ -90,11 +83,10 @@ struct PR1LibraryNavigationTransactionTests {
 
     // MARK: - A: clean navigation commits Route + Selection + Focus atomically
 
-    @Test("clean Sample jump from another area commits area, route, selection and focus together")
+    @Test("clean Sample jump from another area commits area, route and selection together")
     func cleanAtomicCommit() {
         let s = makeState()
         s.selectedArea = .inbox
-        s.library.libraryActiveSelectionSource = .browser
 
         let outcome = s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: nil))
 
@@ -103,8 +95,6 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
         #expect(s.library.librarySelectedBatchId == "PN2")
         #expect(s.library.librarySelectedSampleId == "PN2-a", "nil sample resolves to the batch's first sample")
-        #expect(s.library.libraryActiveSelectionSource == .drawer)
-        #expect(s.library.currentSelectionSampleId == "PN2-a", "Detail focus follows the committed target")
     }
 
     // MARK: - B: dirty Drawer → other sample
@@ -133,6 +123,7 @@ struct PR1LibraryNavigationTransactionTests {
 
         #expect(snap(s) == before)
         #expect(!s.library.hasPendingSelectionChange())
+        #expect(s.library.libraryPendingSelectionChangePrompt == nil)
     }
 
     @Test("Discard drops the bound draft and then commits the pending navigation")
@@ -146,6 +137,7 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.library.librarySelectedBatchId == "PN2")
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
         #expect(!s.library.hasPendingSelectionChange())
+        #expect(s.library.libraryPendingSelectionChangePrompt == nil)
     }
 
     @Test("Save failure runs no pending navigation and keeps Route, Selection, Focus and Draft")
@@ -165,9 +157,10 @@ struct PR1LibraryNavigationTransactionTests {
 
     @Test("Save failure on the Gallery route (no editor on screen) raises the host alert")
     func saveFailureOnGalleryRaisesHostAlert() {
-        let s = makeState(dirty: true, source: .browser)
+        let s = makeState()
         _ = s.navigate(to: .libraryWorkflowGallery(id: "3w"))
-        s.library.libraryActiveSelectionSource = .drawer
+        s.library.libraryState.sampleEditOriginalDraft = draft("clean")
+        s.library.librarySampleEditDraft = draft("dirty")
         _ = s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a"))
         s.saveAndContinuePendingLibrarySelectionChange()
         #expect(s.library.currentRoute == .workflowGallery(workflowID: "3w"))
@@ -193,15 +186,17 @@ struct PR1LibraryNavigationTransactionTests {
         let s = makeState(dirty: true)
         let first = AppRoutePath.libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a")
         #expect(s.navigate(to: first) == .deferred)
-        let id = s.library.libraryState.pendingNavigation?.id
 
         #expect(s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-b")) == .blockedByPendingRequest)
         #expect(s.navigate(to: .inbox) == .blockedByPendingRequest)
         #expect(s.library.libraryState.pendingNavigation?.target == first)
-        #expect(s.library.libraryState.pendingNavigation?.id == id)
+        #expect(s.library.libraryState.pendingNavigation?.boundDraft.sampleId == "PN1-a")
 
         #expect(s.navigate(to: first) == .deferred)
-        #expect(s.library.libraryState.pendingNavigation?.id == id, "identical repeat keeps the same request")
+        #expect(s.library.libraryState.pendingNavigation?.target == first, "identical repeat keeps the same request")
+        s.discardAndContinuePendingLibrarySelectionChange()
+        #expect(s.library.librarySelectedSampleId == "PN2-a")
+        #expect(!s.library.hasPendingSelectionChange(), "one request, answered once")
     }
 
     @Test("re-opening the sample being edited is allowed")
@@ -238,46 +233,6 @@ struct PR1LibraryNavigationTransactionTests {
         s.discardAndContinuePendingLibrarySelectionChange()
         #expect(s.selectedArea == .workbench)
         #expect(!s.library.librarySampleEditIsDirty)
-    }
-
-    // MARK: - D / E / F: Registry Browser preview
-
-    @Test("Registry Browser read-only preview never prompts and keeps the Drawer draft")
-    func browserPreviewKeepsDraft() {
-        let s = makeState(dirty: true)
-        let outcome = s.library.selectBrowserSample()
-        guard case .appliedBrowser = outcome else {
-            Issue.record("expected browser apply, got \(outcome)")
-            return
-        }
-        #expect(!s.library.hasPendingSelectionChange())
-        #expect(s.library.librarySelectedSampleId == "PN1-a")
-        #expect(s.library.librarySampleEditDraft?.substrateTagsText == "dirty")
-        #expect(!s.library.canMutateLibraryDetailSelection, "preview focus stays read-only")
-    }
-
-    @Test("Browser preview → read-only Library page keeps the background draft and Drawer identity")
-    func browserPreviewToReadOnlyPage() {
-        for target in [AppRoutePath.library, .librarySearch, .libraryWorkflowGallery(id: "3w")] {
-            let s = makeState(dirty: true, source: .browser)
-            #expect(s.navigate(to: target) == .committed, "\(target)")
-            #expect(s.library.librarySelectedSampleId == "PN1-a")
-            #expect(s.library.librarySelectedBatchId == "PN1")
-            #expect(s.library.librarySampleEditDraft?.substrateTagsText == "dirty")
-            #expect(s.library.libraryActiveSelectionSource == .browser)
-        }
-    }
-
-    @Test("Browser preview → leaving Library still defers; Browser preview → other Drawer sample defers")
-    func browserPreviewLeavingOrDrawerDefers() {
-        let a = makeState(dirty: true, source: .browser)
-        #expect(a.navigate(to: .inbox) == .deferred)
-        #expect(a.selectedArea == .library)
-
-        let b = makeState(dirty: true, source: .browser)
-        #expect(b.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a")) == .deferred)
-        #expect(b.library.librarySelectedSampleId == "PN1-a")
-        #expect(b.library.libraryActiveSelectionSource == .browser)
     }
 
     // MARK: - Invalid targets
@@ -479,10 +434,10 @@ struct PR1LibraryNavigationTransactionTests {
 
     @Test("Gallery Open Sample with a dirty draft defers on the Gallery route and commits after Discard")
     func galleryJumpDirty() {
-        let s = makeState(dirty: true, source: .drawer)
-        // Gallery is a read-only page: reach it from a browser-preview focus, then jump.
-        s.library.libraryActiveSelectionSource = .browser
+        let s = makeState()
         #expect(s.navigate(to: .libraryWorkflowGallery(id: "3w")) == .committed)
+        s.library.libraryState.sampleEditOriginalDraft = draft("clean")
+        s.library.librarySampleEditDraft = draft("dirty")
         var asked = false
         WorkflowGalleryDetailView.requestJumpToSample(sampleKey: "PN2-a", in: s) { asked = true }
         #expect(asked)
@@ -497,7 +452,6 @@ struct PR1LibraryNavigationTransactionTests {
     @Test("Search / Drawer-picker selection goes through the same transaction")
     func viewModelSelectionUsesTransaction() {
         let s = makeState(dirty: true)
-        s.library.libraryActiveSelectionSource = .drawer
         let vm = LibraryViewModel()
         vm.bindActions(from: s)
         vm.selectExistingDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a")

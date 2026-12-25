@@ -41,10 +41,10 @@ struct ThreeOmegaTargetOption: Hashable, Sendable {
     let title: String
 }
 
+/// The 3ω workspace: its state, analysis lifecycle and caches.
 @MainActor
 @Observable
 final class ThreeOmegaWorkspaceStore {
-
     let workflowID: String
     let relatedRTWorkflowID: String?
     @ObservationIgnored let env: WorkbenchEnvironment
@@ -236,21 +236,6 @@ final class ThreeOmegaWorkspaceStore {
     var isAnalyzing: Bool = false
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
-
-    var transportDerivedStatusMessage: String? {
-        switch transportDerivedStatus {
-        case .idle:
-            return nil
-        case .refreshing:
-            return "Updating Scaling Law…"
-        case .missing(let requirements):
-            return "Scaling Law unavailable: missing \(requirements.map(\.rawValue).joined(separator: ", "))."
-        case .ready:
-            return nil
-        case .unavailable(let message):
-            return message
-        }
-    }
 
     /// Save-to-library status message. Written only by `persistToLibrary()`.
     /// Cleared on `clearPlot()` and at analysis start.

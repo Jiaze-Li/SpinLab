@@ -111,7 +111,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN104|o|STO|111"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Alpha Plot"
         )
@@ -127,7 +126,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN59|o|STO|111", "PN60|o|STO|111"],
             isMultiSample: true,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Beta Multi Plot"
         )
@@ -143,7 +141,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN97|o|STO|110"],
             isMultiSample: false,
             imageStatus: .missingFile,
-            manifestStatus: .available,
             hasMeasurementAssociation: false,
             displayTitle: "Gamma Missing Plot"
         )
@@ -263,7 +260,7 @@ struct WorkflowGalleryUITests {
             canonicalWorkflowID: "3w", rawWorkflowID: "3w",
             generatedAt: Date(), tabKey: nil,
             associatedSampleKeys: ["S1"], isMultiSample: false,
-            imageStatus: .available, manifestStatus: .missingFile,
+            imageStatus: .available,
             hasMeasurementAssociation: false, displayTitle: "New Plot"
         )
         state.selectedItem = item
@@ -317,7 +314,7 @@ struct WorkflowGalleryUITests {
             canonicalWorkflowID: "3w", rawWorkflowID: "3w",
             generatedAt: Date(), tabKey: nil,
             associatedSampleKeys: ["OldSample"], isMultiSample: false,
-            imageStatus: .available, manifestStatus: .missingFile,
+            imageStatus: .available,
             hasMeasurementAssociation: false, displayTitle: "Old Chart"
         )
         state.currentWorkflowID = "3w"
@@ -436,7 +433,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN104|o|STO|111"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Single Sample Plot"
         )
@@ -452,7 +448,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["PN59|o|STO|111", "PN60|o|STO|111"],
             isMultiSample: true,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "Multi Sample Comparison"
         )
@@ -476,7 +471,7 @@ struct WorkflowGalleryUITests {
         let chosenSample = "PN60|o|STO|111"
 
         // Setup: user already had a sample selected in PN104 with DIRTY unsaved edits
-        _ = appState.library.selectExistingDrawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111")
+        appState.library.selectDrawer(prefix: "PN", batchId: "PN104", sampleId: "PN104|o|STO|111")
         let draftDate = Date()
         let originalDraft = LibrarySampleEditDraft(
             sampleId: "PN104|o|STO|111",
@@ -525,24 +520,19 @@ struct WorkflowGalleryUITests {
         #expect(appState.library.librarySelectedBatchId == "PN104")
 
         // Saving without an active base sample must fail without losing the pending edit.
-        let switchedAfterFailedSave = WorkflowGalleryDetailView.saveThenSwitchIfPossible(in: appState)
+        appState.saveAndContinuePendingLibrarySelectionChange()
+        let switchedAfterFailedSave = !appState.library.hasPendingSelectionChange()
         #expect(switchedAfterFailedSave == false)
         #expect(appState.library.currentRoute == .workflowGallery(workflowID: "3w"))
         #expect(appState.library.hasPendingSelectionChange() == true)
         #expect(appState.library.librarySampleEditIsDirty == true)
         #expect(appState.library.librarySampleEditError != nil)
 
-        // User decides to apply the pending selection change (e.g. saves or discards)
-        let outcome = appState.library.applyPendingSelectionChangeIfNeeded()
-        appState.library.selectManagement()
-        #expect(appState.library.currentRoute == .management, "Must switch route from workflow gallery back to samples")
-        if case let .appliedDrawer(prefix, batchId, sampleId) = outcome {
-            #expect(prefix == "PN")
-            #expect(batchId == "PN60")
-            #expect(sampleId == chosenSample)
-        } else {
-            Issue.record("Expected appliedDrawer outcome, got \(String(describing: outcome))")
-        }
+        // User discards the edits, which continues to the chosen sample.
+        appState.discardAndContinuePendingLibrarySelectionChange()
+        #expect(!appState.library.hasPendingSelectionChange())
+        #expect(appState.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN60"),
+                "Must switch route from workflow gallery to the chosen sample")
         #expect(appState.library.librarySelectedBatchId == "PN60")
         #expect(appState.library.librarySelectedSampleId == chosenSample)
         #expect(appState.library.librarySelectedBatchId != "PN59", "Must open selected PN60, NOT default to first sample PN59")
@@ -595,7 +585,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "3ω Chart"
         )
@@ -610,7 +599,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "AHE Chart"
         )
@@ -730,7 +718,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .missingFile,
             hasMeasurementAssociation: true,
             displayTitle: "Plot A"
         )
@@ -746,7 +733,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .missingFile,
             hasMeasurementAssociation: true,
             displayTitle: "Plot B"
         )
@@ -822,7 +808,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S1"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "AHE Plot"
         )
@@ -838,7 +823,6 @@ struct WorkflowGalleryUITests {
             associatedSampleKeys: ["S2"],
             isMultiSample: false,
             imageStatus: .available,
-            manifestStatus: .available,
             hasMeasurementAssociation: true,
             displayTitle: "3W Plot"
         )
@@ -1140,17 +1124,10 @@ struct WorkflowGalleryUITests {
         #expect(confirmationTriggered == true, "Dirty edit draft must trigger confirmation dialog")
         #expect(appState.library.hasPendingSelectionChange() == true)
 
-        // Apply pending change
-        let outcome = appState.library.applyPendingSelectionChangeIfNeeded()
-        appState.library.selectManagement()
-        #expect(appState.library.currentRoute == .management)
-        if case let .appliedDrawer(prefix, batchId, sampleId) = outcome {
-            #expect(prefix == "PN")
-            #expect(batchId == "PN60")
-            #expect(sampleId == "PN60")
-        } else {
-            Issue.record("Expected appliedDrawer outcome after confirming the sample switch; got \(String(describing: outcome))")
-        }
+        // Discarding the edits continues to the chosen sample.
+        appState.discardAndContinuePendingLibrarySelectionChange()
+        #expect(appState.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN60"))
+        #expect(appState.library.librarySelectedSampleId == "PN60")
         appState.library.librarySampleEditDraft = nil
 
         // =========================================================================
@@ -1159,7 +1136,6 @@ struct WorkflowGalleryUITests {
         await galleryState.loadGallery(workflowID: "3w", libraryRootURL: rootURL1, workflowDefinitions: defs)
         let missingItem = try #require(galleryState.items.first { $0.chartIdentityKey == "chart_3w_missing" })
         #expect(missingItem.imageStatus == .missingFile, "Query service discovered missing PNG")
-        #expect(missingItem.manifestStatus == .available, "Manifest was present")
 
         // Filter missing only
         galleryState.filterOption = .missingOnly
@@ -1173,5 +1149,4 @@ struct WorkflowGalleryUITests {
         #expect(galleryState.manifest != nil, "Manifest details are still displayed")
         #expect(galleryState.imageLoadingError == nil, "No corrupted image error for missingFile")
     }
-
 }

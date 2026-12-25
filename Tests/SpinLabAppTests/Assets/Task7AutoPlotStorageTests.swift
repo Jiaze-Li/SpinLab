@@ -108,7 +108,7 @@ struct Task7AutoPlotStorageTests {
         let out1 = try e.service.publishAutoPlot(content: c1, input: input, capturedRootURL: e.s.root, rootURL: e.s.root, context: ctx)
         guard case let .published(result) = out1 else { Issue.record("expected published"); return }
         let opID = AutoPlotIdentity.operationID(datasetID: input.datasetID, revision: input.revision)
-        #expect(try e.service.plotPublishReceipt(operationID: opID, rootURL: e.s.root)?.result == result)
+        #expect(try e.service.plotPublishReceipt(operationID: opID, rootURL: e.s.root) == result)
 
         let (c2, _) = try content(e, datasetID: ingestResult.datasetIDs[0], title: "second render")
         #expect(c1 != c2)

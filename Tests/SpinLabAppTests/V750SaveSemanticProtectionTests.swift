@@ -370,7 +370,7 @@ struct V750AHEOverrideGuardTests {
         let trace = WorkbenchRunTraceProjection(
             runID: "test-run", workflowID: "ahe",
             inputFiles: [], axisMapping: WorkbenchAxisMapping(xField: "H", yField: "R"),
-            semanticParams: [:], outputImagePath: "", manifestPath: "", generatedAt: .distantPast
+            semanticParams: [:], outputImagePath: "", generatedAt: .distantPast
         )
         store.didCompleteSave(outcome: .success(trace: trace))
         #expect(store.persistCount == before + 1,

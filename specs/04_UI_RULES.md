@@ -51,7 +51,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 |---|---|---|
 | VC-1/2 | `WorkbenchUIStyle` roles; `WorkbenchCheckbox` shared primitive (`WorkbenchControlLayout.swift`) | `ControlsSurfaceLayoutTests` role probe; AST rule `controls-literal-text-style` |
 | VC-3 | same tokens; `scripts/controls_contract_ast.py` | `scripts/test_controls_contract.sh` negative fixture |
-| VC-4 | size tokens in `WorkbenchInputWidth`; per-control probe in `WorkbenchControlLayout.swift` | `ControlsSurfaceLayoutTests` minimum-size problems |
+| VC-4 | size tokens in `WorkbenchInputWidth`; per-control probe `WorkbenchLayoutProbe` (test support), fed by `WorkbenchControlLayout.swift` | `ControlsSurfaceLayoutTests` minimum-size problems |
 | VC-5 | `WorkbenchFlowLayout` / `WorkbenchControlRow` baseline placement | `ControlsSurfaceLayoutTests` baseline problems |
 | VC-6/7 | `WorkbenchControlMetrics`, `WorkbenchFlowPlanner` | `WorkbenchFlowPlannerTests`, `ControlsSurfaceLayoutTests` |
 | VC-8 | `workbenchContentFitMenu`, `WorkbenchControlRow(atomic:)` | `ControlsRepeatedRowAndCompactMenuTests` |
@@ -92,7 +92,7 @@ VC-4 (minimum usable size), VC-5 (baseline alignment), VC-6 (spacing relations),
 ## Human-Readable Information
 
 - `[HARD][must]` Normal workflow UI must not directly display parser raw keys, enum raw values, serialization syntax, canonical machine identifiers, internal storage keys, or debug-only field names. Internal canonical/raw values may continue to exist in the data model, audit records, and debug logs, but must not be rendered in normal workflow UI.
-- Allowed: user-defined identifiers (e.g. Batch ID), human-readable sample identity, human-readable source note paths, Registry field names (column headers), human-readable values.
+- Allowed: user-defined identifiers (e.g. Batch ID), human-readable sample identity, human-readable source note paths, field names the user gave, human-readable values.
 
 ## Information Non-Redundancy
 

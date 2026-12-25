@@ -316,7 +316,8 @@ struct SampleResultAssignmentSheet: View {
                     leaseSessionID: context.leaseSessionID,
                     definition: definition,
                     targetBatchID: context.sample.batchId,
-                    v2Binding: v2Binding))
+                    v2Binding: v2Binding,
+                    method: selectedCandidate?.method))
             appState.refreshLibraryAfterResultChange()
             store.noteResultAssigned(metricName: metricName, definitionLabel: definition.displayLabel, value: value)
             onClose()
@@ -340,7 +341,7 @@ struct SampleResultAssignmentSheet: View {
         switch candidate.origin {
         case .computed:
             return "Computed: \(format(candidate.value)) \(candidate.unit)"
-        case let .manualOverride(reason):
+        case let .manualOverride(reason, _):
             return "Manual correction: \(format(candidate.value)) \(candidate.unit) (\(reason))"
         }
     }

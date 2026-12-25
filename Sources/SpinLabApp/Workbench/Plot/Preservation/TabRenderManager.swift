@@ -41,13 +41,11 @@ enum WorkbenchTabRenderKind: Codable, Hashable, Sendable {
 /// have been applied.
 ///
 /// This is the single source of truth every UI that displays a series label must read from —
-/// nothing outside `WorkbenchRenderPipeline` may call `LegendResolver` again. `sourceRef` /
-/// `sampleID` let callers outside the plot payload world (e.g. the Selected-hits panel) join
-/// a `WorkflowMeasurementSearchHit` back to its rendered legend label without re-deriving it.
+/// nothing outside `WorkbenchRenderPipeline` may call `LegendResolver` again. `hitID` lets callers
+/// outside the plot payload world (e.g. the Selected-hits panel) join a
+/// `WorkflowMeasurementSearchHit` back to its rendered legend label without re-deriving it.
 struct ResolvedSeriesPresentation: Sendable, Hashable {
     let identityKey: String
-    let sourceRef: String?
-    let sampleID: String?
     /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), read from
     /// `series.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey]`. This is the
     /// ONLY field Selected-hits UI may join against — a direct dictionary lookup, never
@@ -57,7 +55,6 @@ struct ResolvedSeriesPresentation: Sendable, Hashable {
     /// The label as it actually appears on the chart legend: auto-resolved dimension label
     /// with any user rename override already applied.
     let finalLabel: String
-    let legendDimension: String?
 }
 
 // MARK: - TabRenderOutput
@@ -271,28 +268,12 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         let series = pipelineOutput.displayPayload.series
         guard !series.isEmpty else { return [] }
         let identities = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: series)
-        let legendDimension = pipelineOutput.displayPayload.legendDimension
         return zip(series, identities).map { s, identity in
             ResolvedSeriesPresentation(
                 identityKey: identity.identityKey,
-                sourceRef: s.sourceRef,
-                sampleID: s.sampleID,
                 hitID: s.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey],
-                finalLabel: s.label,
-                legendDimension: legendDimension
+                finalLabel: s.label
             )
-        }
-    }
-
-    /// Clears per-tab text overrides for a single tab while preserving legendPoint and seriesOrder.
-    func clearStatesForTab(_ tab: Tab) {
-        let lp = tabStates[tab]?.legendPoint
-        let so = tabStates[tab]?.seriesOrder
-        let hs = tabStates[tab]?.hiddenSeriesKeys ?? []
-        if lp != nil || so != nil || !hs.isEmpty {
-            tabStates[tab] = TabRenderState(legendPoint: lp, hiddenSeriesKeys: hs, seriesOrder: so)
-        } else {
-            tabStates[tab] = nil
         }
     }
 
@@ -437,10 +418,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         }
     }
 
-    func resetSeriesOrder() {
-        tabStates[activeTab]?.seriesOrder = nil
-    }
-
     func updateSeriesVisibility(identityKey: String, isVisible: Bool) {
         var state = tabStates[activeTab] ?? TabRenderState()
         var hidden = state.hiddenSeriesKeys
@@ -451,14 +428,6 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
         }
         state.hiddenSeriesKeys = hidden
         tabStates[activeTab] = state
-    }
-
-    func updateAxisRangeOverride(_ override: AxisRangeOverride?) {
-        if let override, !override.isEmpty {
-            tabStates[activeTab, default: TabRenderState()].axisRangeOverride = override
-        } else {
-            tabStates[activeTab, default: TabRenderState()].axisRangeOverride = nil
-        }
     }
 
     /// Merges a single bound update into the latest per-tab state.
@@ -615,13 +584,6 @@ func normalizedSeriesLabelOverrides(
     return result
 }
 
-/// WARNING: this reverses purely on reverseSeriesForLegend and must not be read as the
-/// user-facing legend/chip order — that order comes from the canonical visual series order
-/// (WorkbenchRenderPipeline.Input.seriesOrder / TabRenderState.seriesOrder), never from this.
-func displaySeriesOrder(for payload: WorkbenchPlotPayload) -> [WorkbenchPlotSeries] {
-    payload.reverseSeriesForLegend ? Array(payload.series.reversed()) : payload.series
-}
-
 /// Used only to remap index-keyed overrides (labels, hidden point-labels) across the
 /// reverseSeriesForLegend reversal the pipeline applies before rendering. Renderer-internal
 /// use only — WARNING: not a source of user-facing legend/chip order.
@@ -646,20 +608,6 @@ func indexedDisplayHiddenPointLabels(
     payload: WorkbenchPlotPayload
 ) -> [Int: Set<Int>] {
     toIndexedOverrides(stringKeyed, series: displayIdentitySeries(for: payload)).mapValues { Set($0) }
-}
-
-func applySeriesLabelOverrides(
-    _ overrides: [String: String],
-    to series: [WorkbenchPlotSeries]
-) -> [WorkbenchPlotSeries] {
-    let indexed = toIndexedOverrides(overrides, series: series)
-    guard !indexed.isEmpty else { return series }
-    return series.enumerated().map { index, item in
-        guard let label = indexed[index] else { return item }
-        var copy = item
-        copy.label = label
-        return copy
-    }
 }
 
 private struct IndexedSeriesIdentity {

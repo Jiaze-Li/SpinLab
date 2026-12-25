@@ -2,6 +2,7 @@ import Foundation
 import SpinLabCore
 import SpinLabDomain
 
+/// Finds a workflow's hits among Library measurement files and standard Datasets.
 struct SearchWorkflowMeasurementsUseCase {
     private let sampleKeyNormalizer: SampleKeyNormalizer
 
@@ -31,8 +32,6 @@ struct SearchWorkflowMeasurementsUseCase {
             ? LibrarySettings(
                 rootPath: libraryRootURL.path,
                 rootBookmarkData: nil,
-                registryInternalPath: settings.registryInternalPath,
-                registrySourcePath: settings.registrySourcePath,
                 backupPath: settings.backupPath,
                 backupLastSyncedAt: settings.backupLastSyncedAt,
                 allowedBatchPrefixes: settings.allowedBatchPrefixes,

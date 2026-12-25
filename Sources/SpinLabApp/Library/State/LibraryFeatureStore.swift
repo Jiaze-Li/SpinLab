@@ -27,10 +27,6 @@ enum LibraryRoute: Equatable {
 final class LibraryFeatureStore {
     var currentRoute: LibraryRoute = .management
     var selectedWorkflowGalleryID: String?
-    /// True only after the user explicitly picked a Registry Preview sample in
-    /// Management. Not persisted; cleared whenever Management is (re)entered or
-    /// the user taps Back to Overview.
-    var isManagementPreviewActive = false
     /// Set when a pending navigation could not proceed (e.g. Save failed).
     var libraryNavigationFailureMessage: String?
     /// Bumped when the Result Definition Catalog may have changed, so open Sample Results sections reload it.
@@ -45,9 +41,6 @@ final class LibraryFeatureStore {
 
     func selectManagement() {
         currentRoute = .management
-        // Entering the Library root always starts at Overview; a Registry
-        // Preview chosen earlier is never left behind.
-        isManagementPreviewActive = false
     }
 
     func selectSearch() {
@@ -62,13 +55,8 @@ final class LibraryFeatureStore {
         currentRoute = .sampleWorkspace(prefix: prefix, batchId: batchId)
     }
 
-    struct MutationCommitContext {
-        var rootURL: URL
-        var previewIndex: LibraryIndex?
-    }
-
     struct AppliedMeasurementsCacheEntry {
-        var snapshot: LibraryStore.SidecarSnapshot
+        var sidecarFingerprint: String
         var measurements: [AppliedMeasurement]
     }
 
@@ -81,18 +69,13 @@ final class LibraryFeatureStore {
     }
 
     var canEditSelectedLibrarySample: Bool {
-        libraryActiveSelectionSource == .drawer && selectedExistingDrawerSample() != nil
+        selectedExistingDrawerSample() != nil
     }
 
-    /// Single permission gate for every Detail-reachable mutation: Detail may
-    /// mutate the Drawer-owned record only while Drawer owns Detail focus.
-    /// Browser-focused Detail is read-only, even for callbacks wired to a
-    /// Browser-displayed sample — mutations always target Drawer state, so an
-    /// accidentally-exposed UI callback must not be able to fire while
-    /// Browser owns focus. Checked both here (view-gating) and again inside
-    /// each mutation method (domain-layer gating).
+    /// Permission gate of every Detail change: Detail acts on the selected Drawer sample, so without one nothing may
+    /// change. Checked by the views and again inside each change.
     var canMutateLibraryDetailSelection: Bool {
-        libraryActiveSelectionSource == .drawer
+        librarySelectedSampleId != nil
     }
 
     // Drawer selection — the sample chosen in the Existing Drawer / search list.
@@ -100,30 +83,6 @@ final class LibraryFeatureStore {
     var librarySelectedPrefix: String?
     var librarySelectedBatchId: String?
     var librarySelectedSampleId: String?
-
-    // Browser selection — the sample chosen in the Registry/Preview tree.
-    // Independent of the drawer triple above; browser navigation never
-    // mutates drawer selection and vice versa.
-    var libraryBrowserSelectedPrefix: String?
-    var libraryBrowserSelectedBatchId: String?
-    var libraryBrowserSelectedSampleId: String?
-
-    // Detail-pane presentation/focus state: which of the two independent
-    // selections above the Detail pane currently displays. Not an ownership
-    // marker for a single shared selection.
-    var libraryActiveSelectionSource: LibrarySelectionSource = .browser
-
-    /// The sample id belonging to whichever selection is currently focused
-    /// in the Detail pane. Used to load Detail-facing projections
-    /// (Workbench Results / Measurement Data) without conflating the two panes.
-    var currentSelectionSampleId: String? {
-        switch libraryActiveSelectionSource {
-        case .browser:
-            return libraryBrowserSelectedSampleId
-        case .drawer:
-            return librarySelectedSampleId
-        }
-    }
 
     var librarySettings: LibrarySettings
     /// Write-lease state of the open Library (task 3). Read-only when another SpinLab holds it.
@@ -138,12 +97,6 @@ final class LibraryFeatureStore {
     var libraryRootVerificationMessage: String?
     var libraryBackupMessage: String?
     var libraryBackupError: String?
-    var libraryPreview: LibraryPreview?
-    var libraryPreviewMessage: String?
-    var libraryLastSyncedAt: Date?
-    var librarySyncStatusMessage: String?
-    var libraryPreviewWarnings: [LibraryWarning] = []
-    var libraryPreviewGroups: [String: [LibraryPreviewBatchGroup]] = [:]
     var libraryExistingGroups: [String: [LibraryPreviewBatchGroup]] = [:]
     var libraryExistingBatchesByID: [String: LibraryBatch] = [:]
     var libraryTrashedSamples: [LibrarySample] = []
@@ -159,10 +112,6 @@ final class LibraryFeatureStore {
     var libraryDrawerMessage: String?
     var libraryDrawerError: String?
     let conditionConversionGate = ConditionConversionGateState()
-    var libraryRefreshReview: LibraryRefreshReview?
-    var libraryBatchSyncStatusByID: [String: LibrarySyncBatchStatus] = [:]
-    var librarySampleSyncChangesByID: [String: [LibraryFieldChange]] = [:]
-    var libraryBatchSyncChangesByID: [String: [LibraryFieldChange]] = [:]
     var librarySampleEditDraft: LibrarySampleEditDraft?
     var librarySampleEditError: String?
     var librarySampleEditMessage: String?
@@ -170,12 +119,6 @@ final class LibraryFeatureStore {
     /// Overview items for the currently displayed sample in LibraryDetailView.
     var plotsOverviewItems: [WorkflowGalleryItem] = []
     var libraryPendingSelectionChangePrompt: String?
-    var libraryGlobalManualLogs: [LibraryManualUpdateLogEntry] = []
-    var libraryGlobalManualLogError: String?
-    var libraryGlobalManualLogMessage: String?
-    var libraryMetadataSyncLogs: [LibraryMetadataSyncLogEntry] = []
-    var libraryMetadataSyncLogError: String?
-    var libraryMetadataSyncLogMessage: String?
     var libraryState = LibraryState()
 
     // MARK: - Workbench Results projection (V3.4.2)
@@ -198,10 +141,6 @@ final class LibraryFeatureStore {
     /// Nil when no sample is selected, root is not set, or no measurement data file exists.
     var measurementData: WorkbenchMeasurementDataStore? = nil
 
-    /// Condition alias book loaded from `_spinlab/condition_aliases.json` at the library root.
-    /// Nil when the file is absent or fails to load (best-effort, non-fatal per Adj-5).
-    var conditionAliasBook: ConditionAliasBook? = nil
-
     // MARK: - Recompute stale banner (§3.1)
 
     var recomputeStaleCount: Int = 0
@@ -222,27 +161,6 @@ final class LibraryFeatureStore {
     var recomputeApplyError: String? = nil
     var isApplyingRecompute: Bool = false
 
-    // MARK: - Obsidian → Registry import preview (Phase 5B)
-
-    var isShowingRegistryGrowthImportSheet: Bool = false
-    var registryGrowthImportPlan: RegistryGrowthImportPlan?
-    var registryGrowthImportSelectedReadyBatchIds: Set<String> = []
-    var registryGrowthImportSelectedFilter: RegistryGrowthImportPresentation.Filter = .ready
-    var registryGrowthImportSelectedItemId: String?
-    var isRegistryGrowthImportPreviewLoading: Bool = false
-    var isRegistryGrowthImportApplying: Bool = false
-    var registryGrowthImportError: String?
-    var registryGrowthImportMessage: String?
-    var registryGrowthImportNeedsRefresh: Bool = false
-    var registryGrowthImportLastApplyResult: RegistryGrowthApplyResult?
-    /// Transient, per-preview Existing field edits (Phase 5C) — batchId →
-    /// column header → user-confirmed Final value. Only ever holds entries
-    /// where Final differs from the plan's `registryValue` for that field
-    /// (spec §5/§10: "Final == Registry value → no mutation"); resetting a
-    /// field to its Registry value removes its entry entirely. Never
-    /// persisted — cleared on sheet close, preview refresh, and apply.
-    var registryGrowthImportExistingFieldEdits: [String: [String: String]] = [:]
-
     @ObservationIgnored
     var recomputeDismissedFingerprintByRoot: [String: String] = [:]
 
@@ -251,17 +169,9 @@ final class LibraryFeatureStore {
     @ObservationIgnored
     let libraryStore: LibraryStore
     @ObservationIgnored
-    let libraryLogger: LibraryLogger
-    @ObservationIgnored
-    let libraryDiffEngine: LibraryDiffEngine
-    @ObservationIgnored
     let librarySampleEditService: LibrarySampleEditService
     @ObservationIgnored
     let librarySidecarService: any LibrarySidecarCapability
-    @ObservationIgnored
-    let libraryRegistrySyncService: LibraryRegistrySyncService
-    @ObservationIgnored
-    lazy var librarySyncService = LibrarySyncService(libraryStore: libraryStore, libraryDiffEngine: libraryDiffEngine)
     @ObservationIgnored
     var appliedMeasurementsCacheBySampleID: [String: AppliedMeasurementsCacheEntry] = [:]
     @ObservationIgnored
@@ -269,44 +179,30 @@ final class LibraryFeatureStore {
 
     // MARK: - Facade dependencies (injected via configureFacade)
     @ObservationIgnored
-    var mutationService: LibraryMutationService?
-    @ObservationIgnored
     var saveEditsUseCase: SaveLibrarySampleEditsUseCase?
     @ObservationIgnored
     var facadeLogger: AppLogger?
     @ObservationIgnored
-    var resolveRegistrySourceURL: (() -> URL?)?
-    @ObservationIgnored
     var onApplyExistingIndex: ((LibraryIndex) -> Void)?
     @ObservationIgnored
-    var onRefreshActionablePreviewGroups: ((LibraryDiff?, LibraryIndex?) -> Void)?
-    @ObservationIgnored
-    var onCommitLibraryMutation: ((URL, LibraryIndex?) -> Void)?
+    var onCommitLibraryMutation: ((URL) -> Void)?
     @ObservationIgnored
     var onLoadExistingDrawers: (() -> Void)?
     @ObservationIgnored
     var onPresentError: ((AppError, String) -> Void)?
     @ObservationIgnored
     var onPersistInteractionSnapshot: (() -> Void)?
-    @ObservationIgnored
-    var onReloadSampleRegistry: (() -> Void)?
 
     init(
         librarySettingsStore: LibrarySettingsStore = LibrarySettingsStore(),
         libraryStore: LibraryStore = LibraryStore(),
-        libraryLogger: LibraryLogger = LibraryLogger(),
-        libraryDiffEngine: LibraryDiffEngine = LibraryDiffEngine(),
         librarySampleEditService: LibrarySampleEditService = LibrarySampleEditService(),
-        librarySidecarService: (any LibrarySidecarCapability)? = nil,
-        libraryRegistrySyncService: LibraryRegistrySyncService? = nil
+        librarySidecarService: (any LibrarySidecarCapability)? = nil
     ) {
         self.librarySettingsStore = librarySettingsStore
         self.libraryStore = libraryStore
-        self.libraryLogger = libraryLogger
-        self.libraryDiffEngine = libraryDiffEngine
         self.librarySampleEditService = librarySampleEditService
         self.librarySidecarService = librarySidecarService ?? LibrarySidecarService(libraryStore: libraryStore)
-        self.libraryRegistrySyncService = libraryRegistrySyncService ?? LibraryRegistrySyncService(libraryStore: libraryStore)
         self.librarySettings = librarySettingsStore.load(); refreshLibraryWriteLease()
     }
 
@@ -321,28 +217,20 @@ final class LibraryFeatureStore {
     }
 
     func configureFacade(
-        mutationService: LibraryMutationService,
         saveEditsUseCase: SaveLibrarySampleEditsUseCase,
         appLogger: AppLogger,
-        resolveRegistrySourceURL: @escaping () -> URL?,
         applyExistingIndex: @escaping (LibraryIndex) -> Void,
-        refreshActionablePreviewGroups: @escaping (LibraryDiff?, LibraryIndex?) -> Void,
-        commitLibraryMutation: @escaping (URL, LibraryIndex?) -> Void,
+        commitLibraryMutation: @escaping (URL) -> Void,
         loadExistingDrawers: @escaping () -> Void,
         presentError: @escaping (AppError, String) -> Void,
-        persistInteractionSnapshot: @escaping () -> Void,
-        reloadSampleRegistry: @escaping () -> Void = {}
+        persistInteractionSnapshot: @escaping () -> Void
     ) {
-        self.mutationService = mutationService
         self.saveEditsUseCase = saveEditsUseCase
         self.facadeLogger = appLogger
-        self.resolveRegistrySourceURL = resolveRegistrySourceURL
         self.onApplyExistingIndex = applyExistingIndex
-        self.onRefreshActionablePreviewGroups = refreshActionablePreviewGroups
         self.onCommitLibraryMutation = commitLibraryMutation
         self.onLoadExistingDrawers = loadExistingDrawers
         self.onPresentError = presentError
         self.onPersistInteractionSnapshot = persistInteractionSnapshot
-        self.onReloadSampleRegistry = reloadSampleRegistry
     }
 }

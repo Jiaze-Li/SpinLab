@@ -29,6 +29,9 @@ enum ThreeOmegaReadOnlyAnalysis {
         var datasets: [ListedDataset]
         /// 3ω Sources without a standardized Dataset: stored, but not readable by this analysis.
         var sourcesWithoutDataset: [ListedSource]
+        /// Measurement tables under another name or none, which this search by name leaves out. `analyze options` says
+        /// what they can be analysed for.
+        var otherDatasets: Int
     }
 
     struct ListedDataset: Codable, Equatable, Sendable {
@@ -68,7 +71,8 @@ enum ThreeOmegaReadOnlyAnalysis {
                     sourceID: $0.sourceID, sampleUID: $0.sampleUID, sample: $0.sampleDisplayName, batchID: $0.batchID,
                     fileName: $0.originalFileName, state: describe($0.standardization)
                 )
-            }.sorted { $0.sourceID < $1.sourceID }
+            }.sorted { $0.sourceID < $1.sourceID },
+            otherDatasets: catalog.datasets.filter { $0.datasetFormat == MeasurementTableCodec.format && !isThreeOmega($0) }.count
         )
     }
 
@@ -108,7 +112,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var status: String
         /// Why it is excluded or failed; for an analyzed input, the harmonics that could not be analysed.
         var reasons: [String] = []
-        /// Orders with a transverse in-phase (X) voltage, as the Dataset's confirmed columns declare them.
+        /// Orders whose transverse signal (2ω Y, else X) is recorded, as the Dataset's confirmed columns declare them.
         var declaredHarmonics: [Int] = []
         var analyzedHarmonics: [Int] = []
         var device: String?
@@ -118,12 +122,12 @@ enum ThreeOmegaReadOnlyAnalysis {
         var datasetRevision: Int?
     }
 
-    /// Provenance of one column the analysis read or, for Y, only checked.
+    /// Provenance of one column the analysis read or only checked.
     struct Channel: Codable, Equatable, Sendable {
         var column: String?
         var sourceColumnIndex: Int
         var harmonic: Int
-        /// "X" (analysed) or "Y" (phase diagnostic only, never fitted).
+        /// "X" or "Y". Y is analysed for 2ω and X for the others; the other one is a phase diagnostic, never fitted.
         var component: String
         var canonicalUnit: String
     }
@@ -145,7 +149,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var rahe1omegaHFEOhm: Double?
         var rahe1omegaWAOhm: Double?
         var hc1omegaT: Double?
-        /// In-phase voltage of the analysed harmonic.
+        /// Voltage of the analysed harmonic (2ω Y, else X).
         var vAHEHFEVolt: Double?
         var vAHEWAVolt: Double?
         var raheHFEOhm: Double?
@@ -153,7 +157,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var hcT: Double?
         /// Values that do not exist for this sweep; a failed HFE is never replaced by WA.
         var unavailable: [String]
-        /// Doubts and diagnostics of the reader (loops, quadrature Y, left-out rows, HFE/WA apart).
+        /// Doubts and diagnostics of the reader (loops, phase, left-out rows, HFE/WA apart).
         var warnings: [String]
     }
 
@@ -194,7 +198,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         var current = "A rms"
         var frequency = "Hz"
         var field = "T"
-        var voltage = "V (in-phase, rms, centred and linear background removed)"
+        var voltage = "V (in-phase X, for 2ω quadrature Y; rms, centred and linear background removed)"
         var resistance = "ohm (nω: V_AHE / I_rms)"
     }
 
@@ -275,12 +279,8 @@ enum ThreeOmegaReadOnlyAnalysis {
             var input = Input(
                 sourceID: source.sourceID, sampleUID: source.sampleUID, fileName: source.originalFileName, status: "excluded"
             )
-            if source.workflowID?.lowercased() != "3w" {
-                input.reasons = ["not confirmed as a 3ω measurement"]
-            } else {
-                if case .notStandardized = source.standardization { input.status = "failed" }
-                input.reasons = ["no standardized Dataset (\(describe(source.standardization))); its values were not read"]
-            }
+            if case .notStandardized = source.standardization { input.status = "failed" }
+            input.reasons = ["no standardized Dataset (\(describe(source.standardization))); its values were not read"]
             plan.settled.append(input)
         }
 
@@ -304,8 +304,12 @@ enum ThreeOmegaReadOnlyAnalysis {
             }
         }
         for uid in selection.sampleUIDs {
-            // A Dataset with no confirmed workflow is listed (and excluded) rather than silently left out.
-            let datasets = catalog.datasets.filter { $0.sampleUID == uid && ($0.workflowID == nil || !$0.workflowOrigin.isConfirmed || isThreeOmega($0)) }
+            // Named 3ω or not named: always listed, with the reason when it cannot be analysed. Under another name: when
+            // its columns are a lock-in field sweep. A Source without a Dataset has no columns, so only its name can tell.
+            let datasets = catalog.datasets.filter {
+                $0.sampleUID == uid && ($0.workflowID == nil || !$0.workflowOrigin.isConfirmed || isThreeOmega($0)
+                    || isFieldSweep($0, rootURL: rootURL, service: service))
+            }
             let sources = catalog.sourceOnly.filter { $0.sampleUID == uid && $0.workflowID?.lowercased() == "3w" }
             datasets.forEach(choose)
             sources.forEach(settle)
@@ -313,7 +317,7 @@ enum ThreeOmegaReadOnlyAnalysis {
                 let known = catalog.datasets.contains { $0.sampleUID == uid } || catalog.sourceOnly.contains { $0.sampleUID == uid }
                 plan.settled.append(Input(
                     sampleUID: uid, status: known ? "excluded" : "failed",
-                    reasons: [known ? "this Sample has no 3ω measurement listed"
+                    reasons: [known ? "this Sample has no 3ω field sweep listed"
                         : "nothing is listed for this Sample: it may be unknown, in the Trash or unreadable"]
                 ))
             }
@@ -321,9 +325,19 @@ enum ThreeOmegaReadOnlyAnalysis {
         return plan
     }
 
-    private static func isThreeOmega(_ entry: MeasurementCatalogEntry) -> Bool {
+    /// The archive name, for search only: what can be analysed is judged from the columns.
+    static func isThreeOmega(_ entry: MeasurementCatalogEntry) -> Bool {
         WorkbenchV2InputRegistry.registration(for: entry)?.workflowID.lowercased() == "3w"
     }
+
+    private static func isFieldSweep(_ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService) -> Bool {
+        guard entry.datasetFormat == MeasurementTableCodec.format,
+              let resolved = try? service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
+        else { return false }
+        do { return try ThreeOmegaStandardReader.notAFieldSweep(resolved) == nil } catch { return false }
+    }
+
+    static let notATable = "not a measurement table"
 
     private static func describe(_ state: StandardizationState) -> String {
         switch state {
@@ -343,10 +357,11 @@ enum ThreeOmegaReadOnlyAnalysis {
             datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID,
             fileName: entry.originalFileName, status: "excluded", datasetRevision: entry.revision
         )
-        guard let registration = WorkbenchV2InputRegistry.registration(for: entry), registration.workflowID.lowercased() == "3w" else {
-            input.reasons = ["not confirmed as a 3ω measurement"]
+        guard entry.datasetFormat == MeasurementTableCodec.format, let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: "3w") else {
+            input.reasons = [notATable]
             return (input, [])
         }
+        let noHarmonic: String
         do {
             let resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
             input.conditions = resolved.conditions
@@ -354,6 +369,11 @@ enum ThreeOmegaReadOnlyAnalysis {
                 input.reasons = ["its Sample is in the Trash"]
                 return (input, [])
             }
+            if let reason = try ThreeOmegaStandardReader.notAFieldSweep(resolved) {
+                input.reasons = [reason]
+                return (input, [])
+            }
+            noHarmonic = ThreeOmegaStandardReader.noHarmonicReason(resolved)
             input.declaredHarmonics = try ThreeOmegaStandardReader.availableHarmonics(resolved)
             input.channels = try channels(resolved)
         } catch {
@@ -363,7 +383,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         }
         let orders = input.declaredHarmonics.filter { $0 >= 2 }
         guard !orders.isEmpty else {
-            input.reasons = ["no confirmed 2ω or higher in-phase voltage; there is no approved method for 1ω alone"]
+            input.reasons = [noHarmonic]
             return (input, [])
         }
         let hit = SearchWorkflowMeasurementsUseCase.standardHit(
@@ -387,7 +407,7 @@ enum ThreeOmegaReadOnlyAnalysis {
         return (input, sweeps)
     }
 
-    /// The transverse X (analysed) and Y (diagnostic) voltage columns, by their confirmed meaning.
+    /// The transverse X and Y voltage columns, by their confirmed meaning.
     private static func channels(_ resolved: ResolvedMeasurement) throws -> [Channel] {
         var out: [Channel] = []
         for (component, name) in [(SignalComponent.x, "X"), (.y, "Y")] {

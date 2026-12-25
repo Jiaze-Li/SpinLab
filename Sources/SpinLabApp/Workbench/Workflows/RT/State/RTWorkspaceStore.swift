@@ -423,7 +423,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
             ),
             semanticParams: ["curves": "\(rtResults.filter { !$0.temperatureK.isEmpty }.count)"],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }

@@ -27,7 +27,6 @@ private struct FakeRuleProvider: SpinLabRuleProviding {
     func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
     func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
     func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? { nil }
 }
 
 // MARK: - Tests

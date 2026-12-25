@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabCore
 
+/// Saves, replaces and reopens the AFM formal Plot, and drafts the automatic-plot preset.
 extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
 
     var formalPlotSubjectDescription: String {
@@ -18,11 +19,6 @@ extension AFMWorkspaceStore: SingleFigureFormalPlotSaving {
             inputs: [PlotInputKey(datasetID: capture.datasetID, channelID: channel)],
             sampleUIDs: [capture.sampleUID], workflowLabel: "AFM", openedPlotID: openedFormalPlot?.plotID
         )
-    }
-
-    /// Records the user's explicit Open-from-Library target. It is dropped as soon as the Dataset or channel changes.
-    func setOpenedFormalPlot(_ target: FormalPlotReplaceTarget?) {
-        openedFormalPlotTarget = target
     }
 
     func saveFormalPlot(

@@ -31,20 +31,6 @@ enum GrowthSearchFacts {
         }
     }
 
-    /// `true`/`false` when at least one layer carries one of the Tags; `nil` when no layer has a value
-    /// (the caller then falls back to its text rule instead of treating missing as a mismatch or a zero).
-    static func matches(tagIDs: [String], expected: Double, tolerance: Double?, layers: [[String: Double]]) -> Bool? {
-        var sawValue = false
-        for layer in layers {
-            for tag in tagIDs {
-                guard let actual = layer[tag] else { continue }
-                sawValue = true
-                if abs(actual - expected) <= max(tolerance ?? 0, 1e-9) { return true }
-            }
-        }
-        return sawValue ? false : nil
-    }
-
     struct Condition: Sendable {
         var tagIDs: [String]
         var expected: Double

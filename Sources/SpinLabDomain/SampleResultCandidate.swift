@@ -16,11 +16,12 @@ package struct SampleResultSource: Codable, Hashable, Sendable {
 
 /// One computed (or manually corrected) Workbench value the user may explicitly assign to a Sample Result
 /// (Task 12, design §3). In-memory and one-shot: never persisted, never written to a Pack. `runToken` /
-/// `overrideRevision` only decide whether it is still current.
+/// the override `revision` only decide whether it is still current.
 package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     package enum Origin: Equatable, Sendable {
         case computed
-        case manualOverride(reason: String)
+        /// `revision` is the override edit it was built from, so a later edit makes it stale.
+        case manualOverride(reason: String, revision: UInt64)
     }
 
     /// "Hc" / "R_AHE"; display only.
@@ -39,13 +40,13 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     package let origin: Origin
     /// The analysis run that produced it.
     package let runToken: UInt64
-    /// Only for `.manualOverride`: the override revision it was built from.
-    package let overrideRevision: UInt64?
     /// Every standard (V2) Dataset the value was computed from; empty for V1 inputs, which have no Dataset identity.
     /// The target Sample is resolved from their Sample UID, never from names; any changed revision makes it stale.
     package var sources: [SampleResultSource] = []
     /// Scientific doubts about the inputs that the user confirmed before the value was computed; stored with it.
     package var confirmations: [String] = []
+    /// How the value was computed; stored with it. Absent when the workflow does not record it.
+    package var method: SampleResultMethod? = nil
 
     package var id: String {
         let originKey: String
@@ -66,9 +67,9 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         conditions: [String: String],
         origin: Origin,
         runToken: UInt64,
-        overrideRevision: UInt64?,
         sources: [SampleResultSource] = [],
-        confirmations: [String] = []
+        confirmations: [String] = [],
+        method: SampleResultMethod? = nil
     ) {
         self.metricName = metricName
         self.value = value
@@ -79,9 +80,9 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         self.conditions = conditions
         self.origin = origin
         self.runToken = runToken
-        self.overrideRevision = overrideRevision
         self.sources = sources
         self.confirmations = confirmations
+        self.method = method
     }
 }
 

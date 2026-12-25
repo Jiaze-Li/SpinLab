@@ -13,17 +13,10 @@ struct LibraryMetadataItem: Identifiable, Codable, Hashable, Sendable {
 struct LibrarySettings: Codable, Hashable, Sendable {
     var rootPath: String?
     var rootBookmarkData: Data?
-    var registryInternalPath: String?
-    var registrySourcePath: String?
     var backupPath: String?
     var backupLastSyncedAt: Date?
     var allowedBatchPrefixes: [String]
     var lastRefreshAt: Date?
-    /// Root folder of the Obsidian experiment vault used by the Phase 5B
-    /// Obsidian → Registry import preview. Never hardcoded — user-configured
-    /// per spec §12; nil means "not set" and the import preview stays
-    /// unavailable until chosen.
-    var obsidianExperimentVaultPath: String? = nil
     /// Local git clone of `SpinLab-Web-Library` used as the static web
     /// publishing destination (`<webLibraryRepoPath>/public/`). Never inferred
     /// from source-tree relative paths; nil means "not set" and Publish refuses
@@ -43,8 +36,6 @@ struct LibrarySettings: Codable, Hashable, Sendable {
     static let `default` = LibrarySettings(
         rootPath: nil,
         rootBookmarkData: nil,
-        registryInternalPath: nil,
-        registrySourcePath: nil,
         backupPath: nil,
         backupLastSyncedAt: nil,
         allowedBatchPrefixes: ["PN", "PT", "SL"],
@@ -61,9 +52,6 @@ struct LibraryIndex: Codable, Hashable, Sendable {
     var metadataColumnOrder: [String]
     var batches: [LibraryBatch]
     var samples: [LibrarySample]
-    /// Registry sample keys (-> batch id) that the registry defines more than once. They are left out of
-    /// `samples`, never persisted, and the diff leaves any stored Sample with such a key untouched.
-    var registryConflicts: [String: String] = [:]
 
     init(
         version: Int = 1,
@@ -199,6 +187,14 @@ struct LibraryBatch: Identifiable, Codable, Hashable, Sendable {
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
     }
+
+    /// Where a Batch came from is set once; saving one without an origin keeps the stored one.
+    func keepingOrigin(of existing: LibraryBatch?) -> LibraryBatch {
+        guard origin?.isEmpty != false, let existing else { return self }
+        var copy = self
+        copy.origin = existing.origin
+        return copy
+    }
 }
 
 struct AppliedMeasurement: Codable, Hashable, Identifiable, Sendable {
@@ -261,7 +257,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var deletedAt: Date? = nil
     /// Current confirmed Result values, keyed by `ResultDefinition.definitionID`. nil/absent when nothing is
     /// filled. The only authority for these values is this Sample's `sample.json`; written solely by
-    /// `LibraryResultService` and never changed by Registry sync or Sample metadata edits.
+    /// `LibraryResultService` and never changed by Sample metadata edits.
     var results: [String: SampleResultValue]? = nil
     /// Free-text notes written by the user on the Sample page. nil until explicitly saved;
     /// legacy `metadata["purpose"]` / `metadata["note"]` are preserved untouched.
@@ -269,7 +265,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     /// Permanent compact identity receipts for phone operations applied to this Sample (never evicted).
     var appliedPhoneOps: [AppliedPhoneOperation]? = nil
     /// Default dimensions and the device table of this Sample (Task 11 P5a). Written only by
-    /// `LibraryDeviceGeometryService`; Registry sync and Sample metadata edits keep it as it is on disk.
+    /// `LibraryDeviceGeometryService`; Sample metadata edits keep it as it is on disk.
     var deviceGeometry: SampleDeviceGeometry? = nil
 
     var isTrashed: Bool {
@@ -293,8 +289,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         return "Not issued yet"
     }
 
-    /// True only for samples created natively in SpinLab (origin == "native").
-    /// Legacy samples without an origin or sheet name stay Registry-syncable.
+    /// True for samples created in SpinLab (origin == "native"), false for those that came from the old spreadsheet.
     var isNativeOrManual: Bool {
         origin == "native"
     }
@@ -308,6 +303,14 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         return metadata["note"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
+    /// Every Metadata value: the ordered ones first, then by key those that `orderedMetadata` does not list.
+    var completeOrderedMetadata: [LibraryMetadataItem] {
+        let listed = Set(orderedMetadata.map(\.key))
+        return orderedMetadata + metadata.filter { !listed.contains($0.key) }
+            .sorted { $0.key < $1.key }
+            .map { LibraryMetadataItem(key: $0.key, value: $0.value) }
+    }
+
     /// Returns a copy with all Batch-owned growth parameters removed while preserving
     /// non-growth / unknown numeric tags and metadata (used at the V2 persistence boundary).
     func strippingBatchGrowthParameters() -> LibrarySample {
@@ -317,11 +320,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         copy.numericTags = numericTags.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
         copy.numericDisplay = numericDisplay.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
         return copy
-    }
-
-    /// Evaluates whether an incoming Registry sample must not overwrite this sample.
-    func conflictsWithIncomingRegistrySample(_ incoming: LibrarySample) -> Bool {
-        origin == "native"
     }
 
     init(
@@ -492,24 +490,6 @@ extension LibraryBatch {
     }
 }
 
-struct LibraryWarning: Identifiable, Codable, Hashable, Sendable {
-    var id: UUID = UUID()
-    var message: String
-    var affectedSampleKey: String?
-    var severity: WarningSeverity = .warning
-
-    enum WarningSeverity: String, Codable, Hashable, Sendable {
-        case warning
-        case error
-    }
-}
-
-enum LibraryManualLogStatus: String, Codable, CaseIterable, Hashable, Sendable {
-    case pending
-    case done
-    case ignored
-}
-
 struct LibrarySampleChangeLogItem: Codable, Hashable, Sendable {
     var key: String
     var oldValue: String?
@@ -523,4 +503,34 @@ struct LibrarySampleChangeLogEntry: Identifiable, Codable, Hashable, Sendable {
     var changedAt: Date
     var source: String
     var changes: [LibrarySampleChangeLogItem]
+}
+
+extension LibrarySample {
+    /// What a metadata edit owns. Everything else (Results, Note, device table, phone
+    /// receipts, Trash, and any field added later) stays as it is on disk because it is not listed here.
+    mutating func takeMetadata(from edited: LibrarySample) {
+        displayName = edited.displayName
+        substrateRaw = edited.substrateRaw
+        substrateDisplay = edited.substrateDisplay
+        substrateTokens = edited.substrateTokens
+        substrateTags = edited.substrateTags
+        metadata = edited.metadata
+        orderedMetadata = edited.orderedMetadata
+        numericTags = edited.numericTags
+        numericDisplay = edited.numericDisplay
+        sourceSheetName = edited.sourceSheetName
+        sourceRowNumber = edited.sourceRowNumber
+        updatedAt = edited.updatedAt
+        // An identity is filled in once, never changed.
+        if sampleUID?.isEmpty != false { sampleUID = edited.sampleUID }
+        if legacySampleKey?.isEmpty != false { legacySampleKey = edited.legacySampleKey }
+        if origin?.isEmpty != false { origin = edited.origin }
+    }
+
+    /// Records that the cloud has been told about a phone operation; an unknown or already recorded one stays as it is.
+    mutating func markPhoneOpCloudAcked(_ operationId: String, at ackedAt: Date) {
+        guard let index = appliedPhoneOps?.firstIndex(where: { $0.operationId == operationId }),
+              appliedPhoneOps?[index].cloudAckedAt == nil else { return }
+        appliedPhoneOps?[index].cloudAckedAt = ackedAt
+    }
 }

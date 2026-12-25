@@ -4,6 +4,8 @@ extension ResearchTopicService {
     struct Validation {
         var problems: [String] = []
         var samples: [ResearchSample] = []
+        /// Datasets the Library facts already spoke against (gone, or of another Sample): nothing is computed from them.
+        var unusableDatasets: Set<String> = []
     }
 
     /// Everything a save must check before it writes: schema-level rules, every reference, and the Library facts behind
@@ -75,6 +77,7 @@ extension ResearchTopicService {
             for id in evidence.figures where !figureIDs.contains(id) { problem("Evidence \(evidence.id) names figure \(id), which is not in the figure set.") }
         }
         for figure in set?.figures ?? [] {
+            for ref in figure.datasets where ref.revision == nil { problem("Figure \(figure.id): Dataset \(ref.id) has no revision.") }
             for ref in figure.datasets { datasetsToCheck.append(("Figure \(figure.id)", figure.sampleUID, ref)) }
         }
         for coverage in set?.coverage ?? [] {
@@ -104,13 +107,16 @@ extension ResearchTopicService {
             }
             guard let entry = checked[item.ref.id] ?? nil else {
                 problem("\(item.owner): Dataset \(item.ref.id) does not exist in this Library (or its Sample is in the Trash).")
+                out.unusableDatasets.insert(item.ref.id)
                 continue
             }
             if let uid = item.sampleUID, entry.sampleUID != uid {
+                out.unusableDatasets.insert(item.ref.id)
                 problem("\(item.owner): Dataset \(item.ref.id) belongs to Sample \(entry.sampleUID), not \(uid).")
             }
-            if entry.revision != item.ref.revision {
-                problem("\(item.owner): Dataset \(item.ref.id) is at revision \(entry.revision), not \(item.ref.revision).")
+            // A revision left out is not wrong yet: the save writes it when SpinLab computes the number, and refuses otherwise.
+            if let revision = item.ref.revision, entry.revision != revision {
+                problem("\(item.owner): Dataset \(item.ref.id) is at revision \(entry.revision), not \(revision).")
             }
         }
 

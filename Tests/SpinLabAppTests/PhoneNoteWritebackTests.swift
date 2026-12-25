@@ -91,7 +91,7 @@ struct PhoneNoteWritebackTests {
         fields.purpose = "Transport"
         fields.note = "First line\r\nSecond line 中文"
 
-        let choices = NativeSampleSubstrateChoices.current()
+        let choices = NativeSampleSubstrateChoices.current(provider: FixedRules.bundled)
         let draft = try fields.makeDraft(sampleUID: "smp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", choices: choices).get()
         #expect(draft.metadata["purpose"] == "Transport")
         #expect(draft.metadata["note"] == nil)
@@ -272,7 +272,7 @@ struct PhoneNoteWritebackTests {
             siteURL: serverURL,
             token: PhoneAccessToken(clientId: "desktop-svc-1", clientSecret: "secret-value")
         )
-        let choices = NativeSampleSubstrateChoices.current()
+        let choices = NativeSampleSubstrateChoices.current(provider: FixedRules.bundled)
         let summary = try await PhoneSamplePickup.pickUpOperations(
             transport: transport,
             rootURL: rootURL,

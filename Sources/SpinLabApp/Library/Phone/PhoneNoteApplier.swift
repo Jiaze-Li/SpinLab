@@ -45,15 +45,13 @@ struct PhoneNoteApplier {
         }
 
         let sampleURL = store.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        guard FileManager.default.fileExists(atPath: sampleJSONURL.path) else {
+        guard store.sampleRecords.exists(in: sampleURL) else {
             return .rejected(reasonCode: "target_not_found", message: "Sample '\(sampleUID)' was not found in this Library.")
         }
 
         let disk: LibrarySample
         do {
-            let data = try Data(contentsOf: sampleJSONURL)
-            disk = try LibraryResultService.makeDecoder().decode(LibrarySample.self, from: data)
+            disk = try store.sampleRecords.read(in: sampleURL)
         } catch {
             return .failed("Sample '\(sampleUID)' is unreadable: \(error.localizedDescription)")
         }
@@ -81,7 +79,6 @@ struct PhoneNoteApplier {
             sampleDisplayName: disk.displayName,
             currentNotes: currentNotes,
             currentNotesHash: currentHash,
-            baselineNotesHash: expectedNotesHash,
             requestedNotes: requestedNotes
         )
 
@@ -130,7 +127,6 @@ struct PhoneNoteApplier {
                 sampleDisplayName: disk.displayName,
                 currentNotes: latestText,
                 currentNotesHash: latestHash,
-                baselineNotesHash: expectedNotesHash,
                 requestedNotes: requestedNotes
             )
             return .held(

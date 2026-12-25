@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Coordinate local full test runs on a shared Mac.
+"""Coordinate heavy local tests and builds on a shared Mac.
 
 Responsibilities:
-- Machine-wide single full run via an OS lock (`fcntl.flock`) so concurrent runs
+- One heavy task at a time via an OS lock (`fcntl.flock`) so concurrent runs
   across worktrees serialize instead of thrashing the machine. The kernel releases
   `flock` automatically on process exit or crash, so stale metadata never blocks.
 - Wait before starting while macOS Game Mode is on. Detection is cheap and
@@ -28,6 +28,7 @@ Environment variables:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import argparse
 import datetime as dt
 import fcntl
@@ -35,6 +36,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -215,7 +217,9 @@ def read_lock_metadata(lock_path: Path) -> str:
         branch = meta.get("branch", "?")
         phase = meta.get("phase", "running")
         started = meta.get("started_at_utc", "?")
-        return f"pid={pid} worktree={worktree} branch={branch} phase={phase} since={started}"
+        task = meta.get("task", "test")
+        source = meta.get("source", "unknown")
+        return f"pid={pid} worktree={worktree} branch={branch} phase={phase} since={started} task={task} source={source}"
     except (OSError, json.JSONDecodeError, ValueError):
         return "unknown holder"
 
@@ -228,10 +232,20 @@ def write_lock_metadata(fd: int, meta: dict) -> None:
     os.fsync(fd)
 
 
+class StartedElsewhere(Exception):
+    """The task that waits for this Mac has started on another one."""
+
+
+def look_elsewhere(second_queue) -> None:
+    if second_queue is not None and second_queue.poll():
+        raise StartedElsewhere
+
+
 def acquire_lock(
     lock_path: Path,
     poll_sec: float,
     meta: dict,
+    second_queue=None,
 ) -> Tuple[int, float]:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
@@ -248,12 +262,17 @@ def acquire_lock(
             if not announced or (now - last_log) >= WAIT_LOG_INTERVAL_SEC:
                 holder = read_lock_metadata(lock_path)
                 print(
-                    f"[machine-guard] waiting for another full test run ({waited:.0f}s): {holder}",
+                    f"[machine-guard] waiting for another heavy task ({waited:.0f}s): {holder}",
                     flush=True,
                 )
                 announced = True
                 last_log = now
-            time.sleep(max(0.05, poll_sec))
+            try:
+                look_elsewhere(second_queue)
+                time.sleep(max(0.05, poll_sec))
+            except BaseException:
+                os.close(fd)
+                raise
         except BaseException:
             os.close(fd)
             raise
@@ -266,6 +285,7 @@ def acquire_lock(
 def wait_for_game_mode(
     poll_sec: float,
     detector: Callable[[], Tuple[str, str]],
+    second_queue=None,
 ) -> Tuple[str, str, float]:
     wait_start = time.monotonic()
     last_log = 0.0
@@ -291,6 +311,7 @@ def wait_for_game_mode(
             )
             announced = True
             last_log = now
+        look_elsewhere(second_queue)
         time.sleep(max(0.05, poll_sec))
 
 
@@ -336,7 +357,7 @@ def run_child(command: Sequence[str]) -> int:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Coordinate a local full test run with other runs and macOS Game Mode."
+        description="Coordinate a heavy task with other runs and macOS Game Mode."
     )
     parser.add_argument("--lock-file", default=None, help="Override lock file path.")
     parser.add_argument(
@@ -371,34 +392,165 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def candidate() -> str:
+    """Check the local snapshot. Fetching and changing branches belong to the caller."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    head = git("rev-parse", "--verify", "HEAD")
+    if git("status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("Uncommitted changes. Finish the candidate before --final.")
+    base = git("rev-parse", "--verify", "origin/main")
+    if git("merge-base", base, head) != base:
+        # A newer main alone is harmless. Only stop for an actual conflict.
+        probe = subprocess.run(["git", "merge-tree", "--write-tree", base, head], capture_output=True)
+        if probe.returncode == 1:
+            raise ValueError("Resolve conflicts with origin/main before --final.")
+        if probe.returncode:
+            raise ValueError("Cannot check the merge with origin/main: " + probe.stderr.decode(errors="replace"))
+    return head
+
+
+def require_review(head: str, reason: Optional[str] = None) -> None:
+    """A full run is the last step: it starts only after the review of this commit passed.
+
+    ``reason`` replaces a result that does not exist, never one that asks for changes.
+    """
+    import delivery_evidence
+
+    try:
+        number = delivery_evidence.require_ready_review(head)
+    except delivery_evidence.ReviewPending as error:
+        raise ValueError(f"{error}. The full suite runs once, after the review passed.") from error
+    except delivery_evidence.RecordsError as error:
+        if reason:
+            print(f"[tests] WITHOUT REVIEW ({error}), record this in the PR: {reason}", flush=True)
+            return
+        raise ValueError(f"{error}. The full suite runs once, after the review passed. If there can be "
+                         "no review result, use --final --without-review '<why>'.") from error
+    print(f"[tests] review of #{number} is READY", flush=True)
+
+
+def require_linux_python(head: str) -> None:
+    """The Mac runs only its own Python tests, so GitHub must have passed the others for this commit."""
+    import delivery_evidence
+
+    try:
+        delivery_evidence.require_linux_python(head)
+    except delivery_evidence.RecordsError as error:
+        raise ValueError(f"{error}. If GitHub cannot run it, use --final --without-review '<why>', "
+                         "which runs the whole suite here.") from error
+    print("[tests] GitHub's part of the Python suite passed", flush=True)
+
+
+def run_suite(suite: str, args: Sequence[str]) -> int:
+    root = Path(__file__).resolve().parent.parent
+    os.chdir(root)
+    swift = suite == "swift"
+    command = (["./scripts/run_full_tests.sh"] if swift else [sys.executable, "scripts/run_python_tests.py"])
+    command.append("--spinlab-guarded")
+    expected = None
+    if list(args) == ["--final"] or (
+            len(args) == 3 and list(args[:2]) == ["--final", "--without-review"] and args[2].strip()):
+        expected = candidate()
+        require_review(expected, args[2] if len(args) == 3 else None)
+        if not swift and len(args) == 1:
+            require_linux_python(expected)
+            import run_python_tests
+
+            needed = run_python_tests.needed_on_mac(run_python_tests.changed_files())
+            if not needed:
+                print(f"[python-tests] nothing in this change needs Jack's Mac: passed at {expected}", flush=True)
+                return 0
+            if shutil.which("swift") is None:
+                import cloud_full_run
+
+                return cloud_full_run.run_python(expected)
+        print(f"[tests] final {suite} verification at {expected}", flush=True)
+        if swift and shutil.which("swift") is None:
+            import cloud_full_run
+
+            return cloud_full_run.run(expected)
+    elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
+        if swift:
+            os.environ["SPINLAB_TEST_DIAGNOSTIC"] = "1"
+        print(f"[tests] diagnostic only ({suite}): {args[2]}", flush=True)
+    elif swift and len(args) == 2 and args[0] == "--filter" and args[1].strip():
+        command.extend(args)
+    else:
+        target = "--filter <suite>" if swift else "python3 -m pytest <test-file>"
+        print(f"Full {suite} suite not started. During development use {target}. "
+              "After the review passed, use --final once on that commit. "
+              "For full diagnostics use --diagnostic --reason '<why>'.", file=sys.stderr)
+        return 2
+
+    # An existing explicit guard already owns the machine lock.
+    if os.environ.get("SPINLAB_MACHINE_GUARDED") == "1":
+        status = subprocess.call(command)
+        if expected and status == 0 and candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        return status
+    if not (swift and expected):  # only the full Swift run has a second queue
+        return main(["--", *command], expected=expected)
+    import cloud_full_run
+
+    second_queue = cloud_full_run.SecondQueue(expected)
+    if second_queue.look(start=False):  # an earlier command was cut off
+        return second_queue.result()
+    try:
+        return main(["--", *command], expected=expected, second_queue=second_queue)
+    except StartedElsewhere:
+        return second_queue.result()
+    except BaseException:
+        second_queue.give_up()
+        raise
+
+
+def suite_entry(suite: str, args: Sequence[str]) -> int:
+    try:
+        return run_suite(suite, args)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        print(f"[tests] Cannot verify this candidate: {error}", file=sys.stderr)
+        return 2
+
+
+def main(argv: Optional[Sequence[str]] = None, *, expected: Optional[str] = None, second_queue=None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    task = Path(args.command[0]).name
+    if task == "swift" and args.command[1:2] in (["build"], ["test"]):
+        task += "-" + args.command[1]
+    elif task.startswith("python") and "scripts/run_python_tests.py" in args.command:
+        task = "python-suite"
+    with machine_slot(task, args, second_queue) as result:
+        if second_queue is not None:
+            second_queue.give_up()
+        if expected and candidate() != expected:
+            raise ValueError("HEAD changed while queued. Replan verification on the current commit.")
+        rc = run_child(wrap_with_nice(args.command, args.nice))
+        if expected and rc == 0 and candidate() != expected:
+            raise ValueError("HEAD changed during verification. Discard this result.")
+        result["exit"] = rc
+        return rc
+
+
+@contextmanager
+def machine_slot(task: str, args: Optional[argparse.Namespace] = None, second_queue=None):
+    """Share the process lock with in-process tasks, including their children."""
+    result = {"exit": "interrupted"}
+    if args is None:
+        args = parse_args(["--nice", "0", "--", task])
+    if not args.lock_file and os.environ.get("SPINLAB_MACHINE_GUARDED") == "1":
+        yield result
+        return
     cwd = Path.cwd()
     head, branch = git_info(cwd)
     skip = os.environ.get("SPINLAB_SKIP_MACHINE_GUARD") == "1"
     lock_path = Path(args.lock_file).expanduser() if args.lock_file else default_lock_path()
     detector: Callable[[], Tuple[str, str]] = lambda: detect_game_mode(args.game_mode_cmd)
-    child_cmd = wrap_with_nice(args.command, args.nice)
-
-    if skip:
-        gm_state, gm_detail = detector()
-        print(
-            f"[machine-guard] skipped (SPINLAB_SKIP_MACHINE_GUARD=1): "
-            f"head={head} load={format_loadavg()} game_mode={gm_state} ({gm_detail}) nice={args.nice}",
-            flush=True,
-        )
-        t0 = time.monotonic()
-        rc = run_child(child_cmd)
-        elapsed = time.monotonic() - t0
-        end_gm, end_detail = detector()
-        print(
-            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait=0.0s) "
-            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
-            flush=True,
-        )
-        return rc
-
+    source = "ci" if os.getenv("GITHUB_ACTIONS") == "true" else "local"
     meta = {
+        "task": task,
+        "source": source,
         "pid": os.getpid(),
         "worktree": cwd.name,
         "cwd": str(cwd),
@@ -410,30 +562,41 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     lock_fd: Optional[int] = None
     try:
-        lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta)
-        gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector)
-        meta["phase"] = "running"
-        meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        write_lock_metadata(lock_fd, meta)
-
+        if skip:
+            gm_state, gm_detail = detector()
+            lock_wait = game_wait = 0.0
+            label = "skipped (SPINLAB_SKIP_MACHINE_GUARD=1)"
+        else:
+            lock_fd, lock_wait = acquire_lock(lock_path, args.lock_poll_sec, meta, second_queue)
+            gm_state, gm_detail, game_wait = wait_for_game_mode(args.game_mode_poll_sec, detector, second_queue)
+            meta["phase"] = "running"
+            meta["started_at_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            write_lock_metadata(lock_fd, meta)
+            label = "start"
         print(
-            f"[machine-guard] start: head={head} load={format_loadavg()} "
-            f"game_mode={gm_state} ({gm_detail}) "
-            f"lock_wait={lock_wait:.1f}s game_wait={game_wait:.1f}s nice={args.nice}",
+            f"[machine-guard] {label}: head={head} load={format_loadavg()} "
+            f"game_mode={gm_state} ({gm_detail}) lock_wait={lock_wait:.1f}s "
+            f"game_wait={game_wait:.1f}s nice={args.nice} task={task} source={source}",
             flush=True,
         )
+        previous = os.environ.get("SPINLAB_MACHINE_GUARDED")
+        os.environ["SPINLAB_MACHINE_GUARDED"] = "1"
         t0 = time.monotonic()
-        rc = run_child(child_cmd)
-        elapsed = time.monotonic() - t0
-        end_gm, end_detail = detector()
-        total_wait = lock_wait + game_wait
-        print(
-            f"[machine-guard] end: exit={rc} elapsed={elapsed:.1f}s (wait={total_wait:.1f}s: "
-            f"lock={lock_wait:.1f}s game={game_wait:.1f}s) "
-            f"load={format_loadavg()} game_mode={end_gm} ({end_detail})",
-            flush=True,
-        )
-        return rc
+        try:
+            yield result
+        finally:
+            if previous is None:
+                os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            else:
+                os.environ["SPINLAB_MACHINE_GUARDED"] = previous
+            elapsed = time.monotonic() - t0
+            end_gm, end_detail = detector()
+            print(
+                f"[machine-guard] end: exit={result['exit']} elapsed={elapsed:.1f}s "
+                f"(wait={lock_wait + game_wait:.1f}s: lock={lock_wait:.1f}s game={game_wait:.1f}s) "
+                f"load={format_loadavg()} game_mode={end_gm} ({end_detail}) task={task} source={source}",
+                flush=True,
+            )
     finally:
         if lock_fd is not None:
             try:
@@ -444,4 +607,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--swift-suite"]:
+        sys.exit(suite_entry("swift", sys.argv[2:]))
     sys.exit(main())

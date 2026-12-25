@@ -92,7 +92,6 @@ struct HeatmapPlotLayout: Sendable {
     let yTickEntries: [(row: Int, label: String)]
     let zMin: Double
     let zMax: Double
-    let aspectPolicy: HeatmapAspectPolicy
     /// Whether spatial axes (X and Y ticks, tick labels, axis titles) should be hidden.
     let hideSpatialAxes: Bool
     /// Optional scale bar overlay (drawn inside lower-left of grid).
@@ -194,12 +193,9 @@ struct HeatmapPlotLayout: Sendable {
         let yAxisLane: PlotYAxisLaneLayout
         if effectiveHideSpatialAxes {
             yAxisLane = PlotYAxisLaneLayout(
-                maxTickLabelWidth: 0,
-                axisTitleTextWidth: 0,
                 axisTitleLaneWidth: 0,
                 requiredLeftPadding: opts.paddingLeft,
                 titleCenterX: 0,
-                tickLabelLaneLeadingX: 0,
                 tickLabelLaneTrailingX: 0
             )
         } else {
@@ -440,7 +436,6 @@ struct HeatmapPlotLayout: Sendable {
             yTickEntries:        yTickEntries,
             zMin:                zMin,
             zMax:                zMax,
-            aspectPolicy:        resolvedAspectPolicy,
             hideSpatialAxes:     effectiveHideSpatialAxes,
             scaleBarOverlay:     Self.resolveScaleBar(effectiveScaleBarOverlay, grid: payload.grid, gridRect: gridRect)
         )

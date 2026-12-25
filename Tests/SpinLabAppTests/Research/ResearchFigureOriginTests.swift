@@ -35,7 +35,7 @@ struct ResearchFigureOriginTests {
         let (folder, set) = try Self.drawnFolder(w)
         let first = try #require(set.figures.first)
         try Self.otherPNG.write(to: folder.appending(path: first.image))
-        let saved = try Self.service(w).save(draft: w.draft(), figuresFolder: folder)
+        let saved = try Self.service(w).save(draft: w.draft(), figuresFolder: folder, filling: ResearchEvidenceStandIn())
         #expect(saved.state == "refused", "\(saved)")
         #expect(saved.problems.contains { $0.contains(first.id) })
     }
@@ -52,26 +52,26 @@ struct ResearchFigureOriginTests {
         edited.figures[0].datasets = [.init(id: "ds_other", revision: 9)]
         edited.figures[0].caption = "Something else"
         try ResearchTopicStore.makeEncoder().encode(edited).write(to: folder.appending(path: "figures.json"))
-        let refusedMetadata = try Self.service(w).save(draft: w.draft(), figuresFolder: folder)
+        let refusedMetadata = try Self.service(w).save(draft: w.draft(), figuresFolder: folder, filling: ResearchEvidenceStandIn())
         #expect(refusedMetadata.state == "refused" && refusedMetadata.problems.contains { $0.contains(first.id) }, "\(refusedMetadata)")
 
         // The picture's data file replaced.
         try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
         let original = try Data(contentsOf: folder.appending(path: first.data))
         try Data(#"{"x":[0],"y":[0]}"#.utf8).write(to: folder.appending(path: first.data))
-        #expect(try Self.service(w).save(draft: w.draft(), figuresFolder: folder).state == "refused")
+        #expect(try Self.service(w).save(draft: w.draft(), figuresFolder: folder, filling: ResearchEvidenceStandIn()).state == "refused")
         try original.write(to: folder.appending(path: first.data))
 
         // A figure that carries no origin at all (an outside picture) is refused with the plain reason.
         var bare = set
         bare.figures[0].origin = nil
         try ResearchTopicStore.makeEncoder().encode(bare).write(to: folder.appending(path: "figures.json"))
-        let outside = try Self.service(w).save(draft: w.draft(), figuresFolder: folder)
+        let outside = try Self.service(w).save(draft: w.draft(), figuresFolder: folder, filling: ResearchEvidenceStandIn())
         #expect(outside.state == "refused" && outside.problems.contains { $0.contains("not drawn by SpinLab") })
 
         // The untouched folder is saved, and the stored figures lead back to Dataset, revision, method and parameters.
         try ResearchTopicStore.makeEncoder().encode(set).write(to: folder.appending(path: "figures.json"))
-        let saved = try Self.service(w).save(draft: w.draft(), figuresFolder: folder)
+        let saved = try Self.service(w).save(draft: w.draft(), figuresFolder: folder, filling: ResearchEvidenceStandIn())
         #expect(saved.state == "saved", "\(saved)")
         let topicID = try #require(saved.topicID)
         let shown = try Self.service(w).show(topicID: topicID)
@@ -80,7 +80,7 @@ struct ResearchFigureOriginTests {
         for figure in update.figures {
             let origin = try #require(figure.origin)
             #expect(origin.source == "spinlab" && origin.tool == "topics submit" && origin.parameters["kind"] == figure.kind.rawValue)
-            #expect(!figure.datasets.isEmpty && figure.datasets.allSatisfy { $0.revision >= 1 })
+            #expect(!figure.datasets.isEmpty && figure.datasets.allSatisfy { ($0.revision ?? 0) >= 1 })
             #expect(origin.imageSHA256.count == 64 && origin.dataSHA256.count == 64 && origin.seal.count == 64)
         }
         #expect(try Self.service(w).figureProblems(of: [update]).isEmpty)
@@ -100,20 +100,20 @@ struct ResearchFigureOriginTests {
         let requests = w.scratch.appending(path: "queue", directoryHint: .isDirectory)
         let done = DispatchSemaphore(value: 0)
         let box = ResultBox()
-        DispatchQueue.global().async {
+        // Its own thread: on the shared queue the call can start only after other tests let go of the threads there.
+        Thread {
             box.value = try? ResearchTopicSaveQueue.submitAndWait(
-                draft: w.draft(), figuresFolder: folder, libraryRoot: w.e.root, requestsDirectory: requests, timeout: 5, processingLimit: 30
+                draft: w.draft(), figuresFolder: folder, libraryRoot: w.e.root, requestsDirectory: requests, timeout: 60, processingLimit: 60
             )
             done.signal()
-        }
+        }.start()
+        // The app looks until the call has ended, which its own limits guarantee.
         var handled = false
-        for _ in 0..<100 where !handled {
+        while done.wait(timeout: .now() + 0.02) == .timedOut {
             handled = ResearchTopicSaveQueue.processNext(
-                requestsDirectory: requests, lease: w.lease, assets: LibraryAssetService(libraryStore: LibraryStore())
-            )
-            if !handled { Thread.sleep(forTimeInterval: 0.05) }
+                requestsDirectory: requests, lease: w.lease, assets: LibraryAssetService(libraryStore: LibraryStore()), filling: ResearchEvidenceStandIn()
+            ) || handled
         }
-        #expect(done.wait(timeout: .now() + 20) == .success)
         #expect(handled && box.value?.state == "refused", "\(String(describing: box.value))")
     }
 
@@ -129,13 +129,13 @@ struct ResearchFigureOriginTests {
 
     @Test("Evidence that matched no figure is listed with why; a missing capability and a retryable failure differ")
     func unmatchedEvidenceAndFailureKinds() {
-        func item(_ id: String, temperature: Double?, figures: [String] = []) -> ResearchEvidence {
-            ResearchEvidence(id: id, sampleUID: "s", sample: nil, device: "30deg", harmonic: 3, temperatureK: temperature, currentRmsA: nil, frequencyHz: nil,
+        func item(_ id: String, temperature: Double?, harmonic: Int? = 3, figures: [String] = []) -> ResearchEvidence {
+            ResearchEvidence(id: id, sampleUID: "s", sample: nil, device: "30deg", harmonic: harmonic, temperatureK: temperature, currentRmsA: nil, frequencyHz: nil,
                              datasets: [], quantity: nil, method: nil, value: nil, unit: nil, figures: figures)
         }
-        let rows = ResearchSubmitCommand.withoutFigure([item("e1", temperature: 30), item("e2", temperature: nil), item("e3", temperature: 30, figures: ["fig"])])
+        let rows = ResearchSubmitCommand.withoutFigure([item("e1", temperature: 30), item("e2", temperature: nil, harmonic: nil), item("e3", temperature: 30, figures: ["fig"])])
         #expect(rows.map(\.evidenceID) == ["e1", "e2"])
-        #expect(rows[0].reason.contains("matched") && rows[1].reason.contains("temperatureK"))
+        #expect(rows[0].reason.contains("matched") && rows[1].reason.contains("no harmonic"))
 
         var retry = ResearchSubmitResult(state: "savedLocally", step: "publish")
         retry.retryable = true

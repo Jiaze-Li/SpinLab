@@ -15,7 +15,6 @@ final class SpinLabAppState {
         didSet { persistInteractionSnapshotIfReady(source: "selectedAreaChange") }
     }
     var inbox: InboxFeatureStore { inboxFeatureStore }
-    var registry: RegistryFeatureStore { registryFeatureStore }
     var library: LibraryFeatureStore { libraryFeatureStore }
     var publish: PublishFeatureStore { publishFeatureStore }
     var workbench: WorkbenchFeatureStore { workbenchFeatureStore }
@@ -29,13 +28,9 @@ final class SpinLabAppState {
     // MARK: - Internal stored properties (cross-file extension access)
 
     let importPipeline: SpinLabImportPipeline
-    let archivedRecordResolverService: ArchivedRecordResolverService
     let analysisModule: AnalysisModuleExtension
-    let viewExtension: ViewExtension
     let libraryArchiveScan: LibraryArchiveScanService
-    var sampleRegistry: SampleRegistryIndexing
     let inboxFeatureStore: InboxFeatureStore
-    var registryFeatureStore: RegistryFeatureStore
     let libraryFeatureStore: LibraryFeatureStore
     let publishFeatureStore: PublishFeatureStore
     let workbenchFeatureStore: WorkbenchFeatureStore
@@ -51,38 +46,12 @@ final class SpinLabAppState {
     var phonePickupInFlight = false
     /// Phone Growth submissions waiting for the user's confirmation or discard (they stay in the cloud queue).
     var heldPhoneSubmissions: [HeldPhoneSubmission] = []
-    let dataActor: any SpinLabDataActing
-    let registryLifecycleService = RegistryLifecycleService()
     @ObservationIgnored
     var contentFingerprintCache: [String: String] = [:]
     @ObservationIgnored
     var isInteractionSnapshotFlushPending = false
     @ObservationIgnored
     var libraryImportedOriginalPathsCache: (rootPath: String, batchesFingerprint: String, paths: Set<String>)?
-    let registryCoordinator = RegistryCoordinator()
-    @ObservationIgnored
-    lazy var registryFacade = RegistryFacade(
-        libraryArchiveScan: libraryArchiveScan,
-        registryLifecycleService: registryLifecycleService,
-        registryCoordinator: registryCoordinator,
-        dataActor: dataActor,
-        appLogger: appLogger,
-        currentLibrarySettings: { [weak self] in
-            self?.libraryFeatureStore.librarySettings ?? .default
-        },
-        resolveRegistrySourceURL: { [weak self] in
-            self?.resolveRegistrySourceURL()
-        },
-        onApplyRegistryContext: { [weak self] context in
-            self?.applyLoadedRegistryContext(context)
-        },
-        onPresentError: { [weak self] error, title in
-            self?.present(error: error, title: title)
-        },
-        onForwardLoad: { [weak self] url in
-            self?.loadSampleRegistry(from: url)
-        }
-    )
     @ObservationIgnored
     lazy var inboxFacade = InboxFacade(
         inboxWorkflowService: inboxWorkflowService,
@@ -144,51 +113,12 @@ final class SpinLabAppState {
     )
     let libraryPreviewComputationService = LibraryPreviewComputationService()
     let libraryMutationService = LibraryMutationService()
-    let coordinator = AppCoordinator()
     let applyCoordinator = ApplyCoordinator()
     let autoPlotRunner = AutoPlotRunner(workflows: [AFMAutoPlotWorkflow(), ThreeOmegaAutoPlotWorkflow()])
     let inboxArchiveApplyService = InboxArchiveApplyService()
-    @ObservationIgnored
-    lazy var archivedRecordDomainContext: SpinLabDomainContext = ArchivedRecordDomainContextAdapter(
-        normalizedValueProvider: { [weak self] value in
-            self?.normalized(value)
-        },
-        metadataValueProvider: { [weak self] lookup, keys in
-            self?.archivedRecordResolverService.metadataValue(in: lookup, keys: keys)
-        },
-        canonicalProjectProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalProject(named: name)
-        },
-        canonicalBatchProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalBatch(named: name)
-        },
-        canonicalSampleProvider: { [weak self] name in
-            self?.workbenchFeatureStore.canonicalSample(named: name)
-        },
-        canonicalDeviceProvider: { [weak self] name, sampleID in
-            self?.workbenchFeatureStore.canonicalDevice(named: name, sampleID: sampleID)
-        },
-        canonicalMeasurementProvider: { [weak self] path in
-            self?.workbenchFeatureStore.canonicalMeasurement(forSourcePath: path)
-        },
-        canonicalDatasetProvider: { [weak self] path in
-            self?.workbenchFeatureStore.canonicalDataset(forSourcePath: path)
-        },
-        measurementNotesProvider: { [weak self] pending, draft, lookup in
-            self?.archivedRecordResolverService.measurementNotes(
-                for: pending,
-                draft: draft,
-                registryLookup: lookup
-            ) ?? ""
-        },
-        defaultResultSummaryProvider: { [weak self] measurement in
-            self?.analysisModule.defaultResultSummary(for: measurement) ?? ""
-        }
-    )
 
     // MARK: - Private stored properties
 
-    private let persistence: SpinLabPersistence
     private let inboxRepository: InboxRepository
     private let libraryRepository: LibraryRepository
     private let inboxImportFilter: InboxImportFilterService
@@ -221,16 +151,13 @@ final class SpinLabAppState {
         rulesBookSettings: RulesBookSettings,
         librarySettingsStore: LibrarySettingsStore = LibrarySettingsStore()
     ) {
-        self.persistence = environment.persistence
         self.inboxRepository = InboxRepository(persistence: environment.persistence)
         self.libraryRepository = LibraryRepository(persistence: environment.persistence)
         self.workflow = workflowBundle.workflowExtension.workflow
         self.importPipeline = workflowBundle.importPipeline
         self.analysisModule = workflowBundle.analysisModule
-        self.viewExtension = workflowBundle.viewExtension
         self.inboxImportFilter = environment.inboxImportFilter
         self.libraryArchiveScan = environment.libraryArchiveScan
-        self.archivedRecordResolverService = ArchivedRecordResolverService(registrySubstrateRules: environment.registrySubstrateRules)
         self.rulesBookSettings = rulesBookSettings
         self.isIsolatedLaunch = environment.isIsolatedLaunch
         self.phoneAccessTokenProvider = environment.phoneAccessTokenProvider
@@ -241,19 +168,10 @@ final class SpinLabAppState {
             routingCapabilities: environment.routingCapabilities,
             ruleRuntime: environment.ruleRuntime
         )
-        self.registryFeatureStore = RegistryFeatureStore()
         self.libraryFeatureStore = LibraryFeatureStore(librarySettingsStore: librarySettingsStore)
         self.publishFeatureStore = PublishFeatureStore(publisher: environment.webLibraryPublisher)
         let interactionMemory = InteractionMemoryStore(persistence: environment.persistence)
         self.interactionSnapshotCoordinator = InteractionSnapshotCoordinator(interactionMemory: interactionMemory)
-        self.dataActor = environment.dataActor
-
-        var sampleRegistry = environment.sampleRegistry
-
-        if !sampleRegistry.isLoaded, let currentRegistryURL = environment.libraryArchiveScan.currentSampleRegistryFileURL() {
-            sampleRegistry = XLSXPrefixSampleRegistryIndex.fromFileURL(currentRegistryURL, previewRowCount: 10)
-        }
-        self.sampleRegistry = sampleRegistry
 
         // Idempotent: the production entry point (SpinLabApp.init) already runs this before
         // constructing AppEnvironment.live() so rule-dependent environment objects are never
@@ -275,20 +193,13 @@ final class SpinLabAppState {
         publishFeatureStore.selectedWebRepoPath = { [weak self] in self?.libraryFeatureStore.librarySettings.webLibraryRepoPath }
 
         libraryFeatureStore.configureFacade(
-            mutationService: libraryMutationService,
             saveEditsUseCase: saveLibrarySampleEditsUseCase,
             appLogger: appLogger,
-            resolveRegistrySourceURL: { [weak self] in
-                self?.resolveRegistrySourceURL()
-            },
             applyExistingIndex: { [weak self] index in
                 self?.applyExistingIndex(index)
             },
-            refreshActionablePreviewGroups: { [weak self] diff, baseline in
-                self?.refreshActionablePreviewGroups(precomputedDiff: diff, baselineIndex: baseline)
-            },
-            commitLibraryMutation: { [weak self] rootURL, previewIndex in
-                self?.commitLibraryMutation(rootURL: rootURL, previewIndex: previewIndex)
+            commitLibraryMutation: { [weak self] rootURL in
+                self?.commitLibraryMutation(rootURL: rootURL)
             },
             loadExistingDrawers: { [weak self] in
                 self?.loadExistingDrawers()
@@ -298,9 +209,6 @@ final class SpinLabAppState {
             },
             persistInteractionSnapshot: { [weak self] in
                 self?.persistInteractionSnapshotIfReady()
-            },
-            reloadSampleRegistry: { [weak self] in
-                self?.reloadSampleRegistry()
             }
         )
 
@@ -316,12 +224,6 @@ final class SpinLabAppState {
         setupRepositoryProjectionTasks()
         migrateManagedMeasurementPathsToOriginalIfPossible()
         libraryArchiveScan.clearManagedMeasurementCopies()
-        registryFeatureStore.applyPresentation(
-            registryCoordinator.makePresentation(
-                sampleRegistry: sampleRegistry,
-                registryLifecycleService: registryLifecycleService
-            )
-        )
         refreshRoutingRuleMetadata(forceReload: false)
         wireNameConflictChecker()
         loadExistingDrawers()
@@ -350,8 +252,6 @@ final class SpinLabAppState {
         persistence: SpinLabPersistence = LocalJSONPersistence(),
         inboxImportFilter: InboxImportFilterService = InboxImportFilterService(),
         libraryArchiveScan: LibraryArchiveScanService = LibraryArchiveScanService(),
-        sampleRegistry: SampleRegistryIndexing = XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-        registrySubstrateRules: any RegistrySubstrateRuleProviding = RegistrySubstrateRuleBook(),
         routingCapabilities: RoutingCapabilities = .live,
         ruleRuntime: any RuleRuntimeCapability = DefaultRuleRuntimeCapability()
     ) {
@@ -361,8 +261,6 @@ final class SpinLabAppState {
                 persistence: persistence,
                 inboxImportFilter: inboxImportFilter,
                 libraryArchiveScan: libraryArchiveScan,
-                sampleRegistry: sampleRegistry,
-                registrySubstrateRules: registrySubstrateRules,
                 routingCapabilities: routingCapabilities,
                 ruleRuntime: ruleRuntime,
                 dataActor: SpinLabDataActor()
@@ -374,6 +272,20 @@ final class SpinLabAppState {
 
     func bumpAppStateRevision() {
         appStateRevision &+= 1
+    }
+
+    func refreshRoutingRuleMetadata(forceReload: Bool) {
+        let metadata = inboxFeatureStore.refreshRoutingRuleMetadata(forceReload: forceReload).metadata
+        appLogger.info(.import, "Routing rule metadata updated", metadata: [
+            "version": "\(metadata.schemaVersion)",
+            "source": metadata.sourceLabel,
+            "sourceFileName": URL(fileURLWithPath: metadata.sourcePath).lastPathComponent,
+            "fingerprint": metadata.fingerprint,
+            "hashPrefix": metadata.contentHashPrefix8
+        ])
+        if hasRestoredInteractionSnapshot {
+            notifyIfRoutingRulesChanged()
+        }
     }
 
     func refreshAfterRulesBookChange() {

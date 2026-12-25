@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabDomain
 
+/// Owns the loading state of the Sample Work Tracker and the 3ω batch overview.
 @MainActor
 @Observable
 final class WorkbenchSampleWorkTrackerRuntime {
@@ -124,11 +125,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
                 let hits = try await hitsProvider()
                 let columns = workflowColumnsProvider()
                 let refreshedAt = Date()
-                let result = try await useCase.execute(.init(
-                    hits: hits,
-                    workflowColumns: columns,
-                    refreshedAt: refreshedAt
-                ))
+                let result = try await useCase.execute(.init(hits: hits, workflowColumns: columns))
                 self.summaries = result
                 self.lastRefreshAt = refreshedAt
                 self.isRefreshing = false

@@ -488,7 +488,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: axisMapping,
             semanticParams: ["sweeps": "\(ingestionResult?.sweeps.count ?? 0)"],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }
@@ -509,11 +508,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
     var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
     var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-
-    func resetSeriesOrder() {
-        tabs.resetSeriesOrder()
-        _rerenderActiveTab()
-    }
 
     private func _sortedSelectedHits(_ selectedHits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
         selectedHits.sorted(by: { $0.measurementFilePath < $1.measurementFilePath })

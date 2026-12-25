@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Sample-edit entry guard (docs/architecture/INDEX.md rule 1c): sample metadata has one writer.
+"""Sample-edit entry guard (docs/architecture/INDEX.md rule 1c): sample metadata has one writer,
+and the stored Sample and Batch records have one owner each.
 
 Rule 1 says one thing is done in one place. Editing a Sample's metadata is done by
-``LibrarySampleEditService`` (issue #338); writing it back to the Registry workbook follows the
-ownership contract in ``LibraryFieldOwnership.swift`` (only ``LibraryRegistrySyncService`` builds
-the list of Registry cells to write). This check scans every Swift file under Sources/ and reports
-code anywhere else that writes sample metadata directly:
+``LibrarySampleEditService`` (issue #338). This check scans every Swift file under Sources/ and
+reports code anywhere else that writes sample metadata directly:
 
   field     a write to one of the edited LibrarySample fields (FIELDS): assignment, subscript
             assignment, a mutating call or ``&`` (inout) on a receiver whose type is LibrarySample
@@ -13,8 +12,10 @@ code anywhere else that writes sample metadata directly:
             variable an explicit type, ``var x: T = ...``, so the check can see what it is)
   construct a new ``LibrarySample(...)`` built with metadata of its own
   keypath   a ``\\LibrarySample.<field>`` key path (a write through it is invisible to the check)
-  registry  a ``LibraryXLSXSyncService.MetadataWrite`` (a Registry cell write) built outside the
-            Registry write path
+
+  record    a stored record (RECORDS) located, decoded or replaced whole outside its owner file:
+            its file name as a string, ``decode(LibrarySample.self``, or a ``change`` closure that
+            assigns the whole record (``{ $0 = ... }``) instead of the fields it owns
 
 How a receiver's type is found: ``self`` is the enclosing type declaration; any other name is
 looked up as the nearest earlier declaration in the same file (``name: Type`` as a parameter or
@@ -24,9 +25,8 @@ creation draft) are therefore not reported.
 
 What it cannot see: a write inside a closure on ``$0`` or a closure parameter of unknown type is
 reported as ``unknown`` rather than missed; but a LibrarySample reached through a generic, a
-protocol, a typealias, reflection, or a whole replacement stored through ``LibraryStore.updateSample``
-(the Registry refresh path, which replaces a sample with its Registry-parsed copy) is not a
-field write and is not checked here.
+protocol, a typealias or reflection is not checked here, and neither is a record file name put
+together from pieces.
 
 ALLOWED names the files that are entitled to write by contract. Anything else is a violation
 unless it is recorded in scripts/sample_edit_entry_baseline.json (path -> count), which only
@@ -63,14 +63,18 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
         ({"field", "construct"}, "the LibrarySample type itself (init, persistence boundary)"),
     "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift":
         ({"field", "construct"}, "the one creation entry: sets a new sample's first metadata"),
-    "Sources/SpinLabApp/Library/Logic/LibraryRegistryParser.swift":
-        ({"construct"}, "the Registry read path: builds samples from Registry rows"),
-    "Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift":
-        ({"registry"}, "the Registry write path (LibraryFieldOwnership.swift)"),
-    "Sources/SpinLabApp/Library/Logic/LibraryXLSXSyncService.swift":
-        ({"registry"}, "defines MetadataWrite and checks every write against field ownership"),
 }
 
+# Stored records: type -> (file name, the only file that may locate, decode or replace it).
+RECORDS = {
+    "LibrarySample": ("sample.json", "Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift"),
+    "LibraryBatch": ("batch.json", "Sources/SpinLabApp/Library/Storage/BatchRecordStore.swift"),
+}
+# Migration reads one Library and builds another; neither is the open one.
+RECORDS_NOT_CHECKED_IN = "Sources/SpinLabApp/Library/Migration/"
+
+HOW_TO_FIX_RECORD = ("Read and change a stored record only through its owner (RECORDS in this script): "
+                     "`sampleRecords` or `batchRecords`: `read` / `listed`, and `change { $0.field = ... }`.")
 HOW_TO_FIX = ("Change sample metadata through LibrarySampleEditService (makeDraft -> apply) and "
               "save it the way LibraryFeatureStore.saveLibrarySampleEdits does; see "
               "docs/architecture/INDEX.md rule 1c.")
@@ -88,7 +92,7 @@ _BARE_WRITE = re.compile(
     rf"(?P<op>\s*(?:\[[^\[\]\n]*\])?\s*(?:[-+*/]?=(?!=))|\??\.(?:{_MUTATING})\s*\()")
 _CONSTRUCT = re.compile(rf"(?<![\w$.]){SAMPLE_TYPE}\s*(?:\.init\s*)?\(")
 _KEYPATH = re.compile(rf"\\{SAMPLE_TYPE}\.(?:{_FIELD_ALT})\b")
-_REGISTRY = re.compile(r"(?<![\w$])MetadataWrite\s*(?:\.init\s*)?\(")
+_RECORD_CHANGE = re.compile(r"[rR]ecords\.change\([^{}]*\{(?:\s*\(?(?P<name>[a-z]\w*)\)?\s+in\b)?")
 _TYPE_DECL = re.compile(r"\b(?:struct|class|enum|actor|extension)\s+(?P<name>[A-Za-z_][\w.]*)[^{;]*\{")
 
 
@@ -103,8 +107,8 @@ class Finding:
         return f"{self.path}:{self.line}: [{self.kind}] {self.detail}"
 
 
-def strip_comments_and_strings(text: str) -> str:
-    """Blank out comments and string literals, keeping newlines so offsets and lines stay valid."""
+def strip_comments_and_strings(text: str, keep_strings: bool = False) -> str:
+    """Blank out comments and (unless kept) string literals; newlines stay, so offsets and lines are valid."""
     out: list[str] = []
     i, n = 0, len(text)
 
@@ -131,14 +135,14 @@ def strip_comments_and_strings(text: str) -> str:
         elif text.startswith('"""', i):
             j = text.find('"""', i + 3)
             j = n if j < 0 else j + 3
-            out.append(blank(text[i:j]))
+            out.append(text[i:j] if keep_strings else blank(text[i:j]))
             i = j
         elif text[i] == '"':
             j = i + 1
             while j < n and text[j] not in '"\n':
                 j += 2 if text[j] == "\\" else 1
             j = min(j + 1, n)
-            out.append(blank(text[i:j]))
+            out.append(text[i:j] if keep_strings else blank(text[i:j]))
             i = j
         else:
             out.append(text[i])
@@ -211,10 +215,36 @@ def resolve(code: str, name: str, pos: int, spans, seen: frozenset[str] = frozen
     return None
 
 
+def scan_records(path: str, text: str) -> list[Finding]:
+    """Stored records located, decoded or replaced whole outside their owner file."""
+    if path.startswith(RECORDS_NOT_CHECKED_IN):
+        return []
+    code = strip_comments_and_strings(text, keep_strings=True)
+    findings: list[Finding] = []
+    for record_type, (file_name, owner) in RECORDS.items():
+        if path == owner:
+            continue
+        for pattern, detail in (
+            (rf'"(?:[^"\n]*/)?{re.escape(file_name)}"', f"the file name {file_name} is used outside {owner}"),
+            (rf"\bdecode\(\s*{record_type}\.self", f"a {record_type} is decoded outside {owner}"),
+        ):
+            findings += [Finding(path, code.count("\n", 0, m.start()) + 1, "record", detail)
+                         for m in re.finditer(pattern, code)]
+    for match in _RECORD_CHANGE.finditer(code):
+        name, end, depth = match.group("name") or "$0", match.end(), 1
+        while end < len(code) and depth:
+            depth += {"{": 1, "}": -1}.get(code[end], 0)
+            end += 1
+        for whole in re.finditer(rf"(?<![\w.$]){re.escape(name)}\s*=(?!=)", code[match.end():end]):
+            findings.append(Finding(path, code.count("\n", 0, match.end() + whole.start()) + 1, "record",
+                                    f"`{name} = ...` replaces the whole stored record; change only its fields"))
+    return findings
+
+
 def scan_file(path: str, text: str) -> list[Finding]:
     code = strip_comments_and_strings(text)
     spans = enclosing_types(code)
-    findings: list[Finding] = []
+    findings: list[Finding] = scan_records(path, text)
 
     def line_of(pos: int) -> int:
         return code.count("\n", 0, pos) + 1
@@ -248,10 +278,6 @@ def scan_file(path: str, text: str) -> list[Finding]:
     for match in _KEYPATH.finditer(code):
         findings.append(Finding(path, line_of(match.start()), "keypath",
                                 f"key path {match.group(0)} can write sample metadata unseen"))
-    for match in _REGISTRY.finditer(code):
-        findings.append(Finding(path, line_of(match.start()), "registry",
-                                "a Registry cell write (MetadataWrite) is built outside the Registry "
-                                "write path"))
     return sorted(findings, key=lambda f: (f.line, f.kind))
 
 
@@ -280,8 +306,10 @@ def check(findings: list[Finding], baseline: dict[str, int]) -> list[str]:
         recorded = baseline.get(path, 0)
         if count > recorded:
             listed = [str(f) for f in findings if f.path == path]
-            problems.append(f"{path}: {count} direct sample-metadata write(s) (baseline {recorded}). "
-                            + HOW_TO_FIX + "\n      " + "\n      ".join(listed))
+            kinds = {f.kind for f in findings if f.path == path}
+            how = [HOW_TO_FIX] * bool(kinds - {"record"}) + [HOW_TO_FIX_RECORD] * ("record" in kinds)
+            problems.append(f"{path}: {count} write(s) or read(s) outside the entry (baseline {recorded}). "
+                            + " ".join(how) + "\n      " + "\n      ".join(listed))
     for path, recorded in baseline.items():
         now = current.get(path, 0)
         if now < recorded:

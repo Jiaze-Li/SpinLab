@@ -2,36 +2,10 @@ import Foundation
 import SpinLabCore
 
 extension LibraryStore {
-    func copyMeasurementFile(from sourcePath: String, to sample: LibrarySample, rootURL: URL) -> URL? {
-        if resolveLayout(at: rootURL).isV2 || resolveLayout(at: rootURL).isInvalid {
-            return nil
-        }
-        let sampleURL = sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
-        guard LibraryWriteLease.shared.allowsWrite(to: sampleURL) else { return nil }
-        let measurementsURL = sampleURL.appending(path: "measurements", directoryHint: .isDirectory)
-        try? fileManager.createDirectory(at: measurementsURL, withIntermediateDirectories: true)
-        let sourceURL = URL(fileURLWithPath: sourcePath)
-        let sanitized = sourceURL.lastPathComponent.replacingOccurrences(of: "/", with: "-")
-        let destination = measurementsURL.appending(path: "\(UUID().uuidString)-\(sanitized)")
-        do {
-            if fileManager.fileExists(atPath: destination.path) {
-                try fileManager.removeItem(at: destination)
-            }
-            try fileManager.copyItem(at: sourceURL, to: destination)
-            invalidateNodeCache(at: measurementsURL)
-            return destination
-        } catch {
-            return nil
-        }
-    }
-
-    func sidecarSnapshot(for sample: LibrarySample, rootURL: URL) -> SidecarSnapshot {
+    /// Changes whenever a sidecar of the sample is added, removed or rewritten; empty when it has none.
+    func sidecarFingerprint(for sample: LibrarySample, rootURL: URL) -> String {
         let sampleDirectory = sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
-        let signatures = sidecarSignatures(in: sampleDirectory)
-        guard !signatures.isEmpty else {
-            return .empty
-        }
-        return SidecarSnapshot(fileCount: signatures.count, fingerprint: signatures.joined(separator: "\n"))
+        return sidecarSignatures(in: sampleDirectory).joined(separator: "\n")
     }
 
     func loadAppliedMeasurements(for sample: LibrarySample, rootURL: URL) -> [AppliedMeasurement] {

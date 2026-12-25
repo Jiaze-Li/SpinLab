@@ -4,7 +4,6 @@ import SwiftUI
 /// scrollable list), so search and the confirm/cancel row stay outside the scroll area. It only consumes
 /// `FormalPlotSummary` values; it never reads the Library database or decides research ownership itself.
 struct FormalPlotSelectorSheet: View {
-    @AppContext private var appState: any WorkbenchAppContext
     @Environment(\.dismiss) private var dismiss
 
     let plots: [RankedFormalPlot]

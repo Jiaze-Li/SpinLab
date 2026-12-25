@@ -18,13 +18,6 @@ import SpinLabDomain
 @Observable
 final class WorkbenchSecondaryInputSearchRuntime {
 
-    // MARK: - Slot declaration
-
-    struct Slot {
-        let id: String
-        let displayLabel: String
-    }
-
     static let rtSlotID = "rt"
 
     // MARK: - Dependencies
@@ -147,8 +140,6 @@ final class WorkbenchSecondaryInputSearchRuntime {
                 let settings = librarySettings ?? LibrarySettings(
                     rootPath: rootPath,
                     rootBookmarkData: nil,
-                    registryInternalPath: nil,
-                    registrySourcePath: nil,
                     backupPath: nil,
                     backupLastSyncedAt: nil,
                     allowedBatchPrefixes: [],
@@ -179,19 +170,5 @@ final class WorkbenchSecondaryInputSearchRuntime {
                 setIsSearching(false, forSlot: id)
             }
         }
-    }
-
-    // MARK: - Clear
-
-    /// Clears search session state (query, results, running, message, popover) for the slot.
-    /// Does NOT clear the selected hit, main search, or SelectionRuntime.
-    func clearSlot(_ id: String) {
-        searchTask?.cancel()
-        searchTask = nil
-        queries[id] = ""
-        setResults([], forSlot: id)
-        running[id] = false
-        messages.removeValue(forKey: id)
-        setPopoverVisible(false, forSlot: id)
     }
 }

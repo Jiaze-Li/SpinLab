@@ -15,7 +15,6 @@ sys.modules[_spec.name] = guard
 _spec.loader.exec_module(guard)
 
 ENTRY = "Sources/SpinLabApp/Library/Logic/LibrarySampleEditService.swift"
-REGISTRY_PATH = "Sources/SpinLabApp/Library/Logic/LibraryRegistrySyncService.swift"
 OTHER = "Sources/SpinLabApp/Library/State/SomeStore.swift"
 
 
@@ -44,6 +43,29 @@ class ScanTests(unittest.TestCase):
                " return s.metadata == [:] && s.metadata[\"a\"] == nil\n}\n")
         self.assertEqual(kinds(src), [])
 
+    def test_record_located_or_decoded_outside_its_owner_is_found(self):
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n'), ["record"])
+        self.assertEqual(kinds('let u = root.appending(path: "records/samples/x/sample.json")\n'), ["record"])
+        self.assertEqual(kinds("let s = try d.decode(LibrarySample.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds("let s = try d.decode(\n  LibrarySample.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds('let u = dir.appending(path: "batch.json")\n'), ["record"])
+        self.assertEqual(kinds("let b = try d.decode(LibraryBatch.self, from: data)\n"), ["record"])
+        self.assertEqual(kinds("try batchRecords.change(in: u) { $0 = old }\n"), ["record"])
+
+    def test_whole_record_replacement_is_found(self):
+        self.assertEqual(kinds("try sampleRecords.change(in: u) { $0 = old }\n"), ["record"])
+        self.assertEqual(kinds("try store.sampleRecords.change(in: u) { disk in\n  disk = old\n}\n"), ["record"])
+        self.assertEqual(kinds("try sampleRecords.change(in: u) { disk in\n  before = disk\n  disk = old\n}\n"), ["record"])
+
+    def test_record_used_through_its_owner_passes(self):
+        src = ("// sample.json is described here\nlet t = \"sample.json is missing\"\n"
+               "try sampleRecords.change(in: u) { disk in\n  previous = disk\n  disk.notes = \"x\"\n}\n"
+               "try sampleRecords.change(in: u) { $0.notes = nil }\nlet n = try d.decode(LibrarySampleNote.self, from: x)\n")
+        self.assertEqual(kinds(src), [])
+        owner = guard.RECORDS["LibrarySample"][1]
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', owner), [])
+        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', guard.RECORDS_NOT_CHECKED_IN + "A.swift"), [])
+
     def test_unknown_receiver_fails_closed(self):
         src = "func f(index: LibraryIndex) {\n var s = index.samples[0]\n s.metadata = [:]\n}\n"
         self.assertEqual(kinds(src), ["unknown"])
@@ -57,10 +79,6 @@ class ScanTests(unittest.TestCase):
         src = ("extension LibrarySample {\n mutating func wipe() { metadata = [:] }\n}\n"
                "let s = LibrarySample(id: \"a\")\nlet k = \\LibrarySample.metadata\n")
         self.assertEqual(sorted(kinds(src)), ["construct", "field", "keypath"])
-
-    def test_registry_cell_write_outside_the_registry_path_is_found(self):
-        src = "let w = LibraryXLSXSyncService.MetadataWrite(key: \"k\", oldValue: nil, newValue: \"v\")\n"
-        self.assertEqual(kinds(src), ["registry"])
 
 
 class GuardTests(unittest.TestCase):
@@ -90,7 +108,6 @@ class GuardTests(unittest.TestCase):
 
     def test_write_through_the_entry_passes(self):
         self.write(ENTRY, "func apply(to base: LibrarySample) {\n var updated = base\n updated.metadata = [:]\n}\n")
-        self.write(REGISTRY_PATH, "let w = MetadataWrite(key: \"k\", oldValue: nil, newValue: nil)\n")
         self.assertEqual(self.run_guard()[0], 0)
 
     def test_new_detour_fails_with_location_and_how_to_fix(self):

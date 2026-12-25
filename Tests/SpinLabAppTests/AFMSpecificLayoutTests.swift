@@ -40,8 +40,8 @@ struct AFMSpecificLayoutTests {
         let result = AFMPackResult(canonicalDataset: dataset)
         let config = AFMPackConfig(packState: AFMPackState(processingConfiguration: AFMProcessingConfiguration(activeChannelID: "c"), scaleBar: bar),
                                    displayState: HeatmapTabRenderState())
-        let pack = AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
-                                config: try JSONEncoder().encode(config), result: try JSONEncoder().encode(result))
+        let pack = try AnalysisPack(label: "t", workflowID: "afm", filePaths: ["/x.ibw"], sampleKeys: ["k"], sourceFingerprint: "f",
+                                config: config, result: result)
         store.restoreFromPack(config: config, result: result, pack: pack, restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
         for _ in 0..<300 where store.isAnalyzing || store.renderedImageData == nil { try await Task.sleep(nanoseconds: 20_000_000) }
         try #require(store.renderedImageData != nil && !store.isAnalyzing, "the restored store must finish rendering")

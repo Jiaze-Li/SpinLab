@@ -263,7 +263,6 @@ struct V332WorkflowWorkspaceDispatchTests {
         #expect(wfs.searchResultsList(for: .ahe) == aheHits)
         #expect(wfs.searchResultsList(for: .xyRotation) == xyHits)
     }
-
 }
 
 private actor StubSearchDataActor: SpinLabDataActing {
@@ -273,14 +272,6 @@ private actor StubSearchDataActor: SpinLabDataActing {
     init(stubbedHits: [WorkflowMeasurementSearchHit], failingQuery: String? = nil) {
         self.stubbedHits = stubbedHits
         self.failingQuery = failingQuery
-    }
-
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
-        throw NSError(domain: "StubSearchDataActor", code: 1)
-    }
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        throw NSError(domain: "StubSearchDataActor", code: 2)
     }
 
     func searchWorkflowMeasurements(settings: LibrarySettings, query: WorkflowSearchQuery, workflowDefinitions: [WorkflowDefinition]) async throws -> [WorkflowMeasurementSearchHit] {

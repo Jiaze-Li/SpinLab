@@ -52,7 +52,7 @@ struct NativeSampleSubstrateChoicesTests {
 
         let description = try #require(choices().composeDescription(material: "STO", orientation: "001", treatment: ""))
         let draft = CreateNativeSampleDraft(batchId: "PN1", substrateDescription: description)
-        guard case let .success(sample, _, _) = NativeSampleCreationService().createSample(
+        guard case let .success(sample, _, _) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: draft, rootURL: root, libraryStore: store, settings: .default
         ) else {
             Issue.record("Creation should succeed")

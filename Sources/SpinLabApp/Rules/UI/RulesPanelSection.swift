@@ -20,7 +20,7 @@ enum RulesPanelSection: String, CaseIterable, Identifiable {
         case .sampleIdentification: return "Sample"
         case .workflow:             return "Workflow"
         case .units:                return "Units"
-        case .libraryRegistry:      return "Registry Import"
+        case .libraryRegistry:      return "New Sample"
         }
     }
 }

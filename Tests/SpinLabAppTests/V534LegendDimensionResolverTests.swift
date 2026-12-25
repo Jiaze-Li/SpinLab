@@ -301,14 +301,7 @@ struct V534PayloadPipelineTests {
         )
 
         // Reversal is render-only (manifestPayload purity contract, v5.5.5 render-route
-        // cleanup). `displaySeriesOrder` is the exact production helper the pipeline's
-        // renderPayload reversal (step 4e) mirrors, so it's the correct render-time
-        // equivalent to assert the reversal against.
-        let displayOrder = displaySeriesOrder(for: payload)
-        #expect(displayOrder.first?.label == "B")
-        #expect(displayOrder.last?.label == "A")
-
-        // manifestPayload must stay pristine: original (unreversed) order.
+        // cleanup): manifestPayload must stay pristine, in the original (unreversed) order.
         let input = WorkbenchRenderPipeline.Input(payload: payload)
         let output = try WorkbenchRenderPipeline.render(input)
         #expect(output.manifestPayload.series.first?.label == "A")

@@ -94,7 +94,6 @@ struct V537SaveModuleBoundaryTests {
             axisMapping: WorkbenchAxisMapping(xField: "x", yField: "y"),
             semanticParams: [:],
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: .distantPast
         )
     }
@@ -324,12 +323,7 @@ struct V537SaveModuleBoundaryTests {
             workflowCanonicalID: "ahe"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .ahe,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -377,12 +371,7 @@ struct V537SaveModuleBoundaryTests {
             sourceFilePath: "Tests/SpinLabAppTests/TestData/XYRotation/xy_rotation_80K_sample.lvm"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .xyRotation,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -425,12 +414,7 @@ struct V537SaveModuleBoundaryTests {
             sourceFilePath: "Tests/SpinLabAppTests/TestData/ThreeOmega/3w_0deg_T_4.999 K_Iac_0.001000 A.lvm"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -481,12 +465,7 @@ struct V537SaveModuleBoundaryTests {
             sourceFilePath: "Tests/SpinLabAppTests/TestData/XYRotation/xy_rotation_80K_sample.lvm"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .xyRotation,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)
@@ -525,12 +504,7 @@ struct V537SaveModuleBoundaryTests {
             sourceFilePath: "Tests/SpinLabAppTests/TestData/ThreeOmega/3w_0deg_T_4.999 K_Iac_0.001000 A.lvm"
         )
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .threeOmega,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         store.runAnalysis(selectedHitsSnapshot: snapshot)

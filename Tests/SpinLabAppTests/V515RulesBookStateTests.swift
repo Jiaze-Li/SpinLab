@@ -127,7 +127,7 @@ struct V515RulesBookStateTests {
             let result = RuleLoader.shared.load()
             #expect(result.metadata.sourceLabel == "NotConfigured")
             #expect(result.metadata.sourcePath == "not-configured")
-            #expect(result.warnings.contains(where: { $0.contains("No Rules Book") }))
+            #expect(result.ruleSet.loadWarnings.contains(where: { $0.contains("No Rules Book") }))
         }
     }
 
@@ -159,8 +159,6 @@ struct V515RulesBookStateTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-v515-startup-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-                        registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),
                         dataActor: SpinLabDataActor()
@@ -207,8 +205,6 @@ struct V515RulesBookStateTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-v515-partial-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-                        registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),
                         dataActor: SpinLabDataActor()
@@ -265,8 +261,6 @@ struct V515RulesBookStateTests {
                                 rootURL: FileManager.default.temporaryDirectory
                                     .appendingPathComponent("spinlab-v515-switch-\(UUID().uuidString)", isDirectory: true)
                             ),
-                            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-                            registrySubstrateRules: RegistrySubstrateRuleBook(),
                             routingCapabilities: .live,
                             ruleRuntime: DefaultRuleRuntimeCapability(),
                             dataActor: SpinLabDataActor()
@@ -312,8 +306,6 @@ struct V515RulesBookStateTests {
                                 rootURL: FileManager.default.temporaryDirectory
                                     .appendingPathComponent("spinlab-v515-migrate-\(UUID().uuidString)", isDirectory: true)
                             ),
-                            sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-                            registrySubstrateRules: RegistrySubstrateRuleBook(),
                             routingCapabilities: .live,
                             ruleRuntime: DefaultRuleRuntimeCapability(),
                             dataActor: SpinLabDataActor()
@@ -340,7 +332,6 @@ private final class NoOpPersistenceForV515: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { SpinLabInteractionSnapshot() }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) {}
 }

@@ -200,8 +200,8 @@ struct CartesianAxisBoundsConsolidationTests {
         // exactly at the raw max would render at a different pixel X than a tick placed at
         // that same data value.
         //
-        // Derive PlotAxisLayoutPlan's actual pixel-mapping denominator from two known tick
-        // values placed by `plan.xTicks`, rather than reading `layout.axisXMin/axisXMax`
+        // Derive PlotAxisLayoutPlan's actual pixel-mapping denominator from two ticks placed by
+        // `plan.xTicks` and the values their labels show, rather than reading `layout.axisXMin/axisXMax`
         // directly — this must independently reconstruct what PlotAxisLayoutPlan itself
         // used internally, not just compare two copies of the same precomputed field.
         let p = payload([series([10, 20, 30], [100, 200, 300])])
@@ -212,10 +212,11 @@ struct CartesianAxisBoundsConsolidationTests {
         let ticks = plan.xTicks
         try #require(ticks.count >= 2)
         let t0 = ticks[0], t1 = ticks[1]
+        let v0 = try #require(Double(t0.label)), v1 = try #require(Double(t1.label))
         // tickPoint.x = plotRect.minX + (value - xMin)/xSpan * plotRect.width
         // Solve two known (value, pixel) pairs for the implied xMin/xSpan actually used.
-        let impliedSlope = (t1.tickPoint.x - t0.tickPoint.x) / CGFloat(t1.value - t0.value)
-        let impliedXMin = t0.value - Double((t0.tickPoint.x - plan.plotRect.minX) / impliedSlope)
+        let impliedSlope = (t1.tickPoint.x - t0.tickPoint.x) / CGFloat(v1 - v0)
+        let impliedXMin = v0 - Double((t0.tickPoint.x - plan.plotRect.minX) / impliedSlope)
         let canonicalSlope = plan.plotRect.width / CGFloat(bounds.xMax - bounds.xMin)
 
         #expect(abs(impliedSlope - canonicalSlope) < 0.01)

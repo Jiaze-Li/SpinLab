@@ -419,29 +419,6 @@ struct WorkbenchChartRenderer {
         }
     }
 
-    func measureTextWidth(_ text: String, size: CGFloat, bold: Bool = false, style: WorkbenchChartStyle = .init()) -> CGFloat {
-        PlotTextMeasurer.measuredWidth(
-            text,
-            fontSize: size,
-            fontName: style.fontName,
-            bold: bold,
-            boldFontName: style.boldFontName
-        )
-    }
-
-    func formatTick(_ value: Double, step: Double) -> String {
-        PlotAxisSpacingCalculator.formatTick(value, step: step)
-    }
-
-    func resolvedXTicks(
-        min: Double,
-        max: Double,
-        plotRect: CGRect,
-        style: WorkbenchChartStyle = .init()
-    ) -> (ticks: [Double], step: Double, targetCount: Int) {
-        PlotAxisSpacingCalculator.resolvedXTicks(min: min, max: max, plotRect: plotRect, style: style)
-    }
-
     // MARK: - Axis tick marks + numeric labels
 
     private func drawAxisTicks(
@@ -616,21 +593,6 @@ struct WorkbenchChartRenderer {
             y: rightEdge.y - bounds.height / 2 - bounds.minY
         )
         CTLineDraw(line, ctx)
-    }
-
-    private func drawRotated90(_ ctx: CGContext, text: String, at center: CGPoint,
-                                size: CGFloat, color: CGColor, style: WorkbenchChartStyle) {
-        let line = makeLine(text: text, size: size, bold: false, color: color, style: style)
-        let bounds = CTLineGetBoundsWithOptions(line, [])
-        ctx.saveGState()
-        ctx.translateBy(x: center.x, y: center.y)
-        ctx.rotate(by: .pi / 2)
-        ctx.textPosition = CGPoint(
-            x: -bounds.width / 2 - bounds.minX,
-            y: -bounds.height / 2 - bounds.minY
-        )
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
     }
 
     private func makeMarkupLine(text: String, size: CGFloat, color: CGColor, style: WorkbenchChartStyle) -> CTLine {

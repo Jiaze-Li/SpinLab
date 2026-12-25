@@ -131,7 +131,6 @@ struct DatasetCorrectionState: Equatable, Sendable {
     let sourceID: String
     let datasetID: String
     let sampleUID: String
-    let originalFileName: String
     let revision: Int
     let contextDigest: String
     let current: CorrectionFacts

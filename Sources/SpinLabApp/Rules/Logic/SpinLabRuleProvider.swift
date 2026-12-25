@@ -6,7 +6,6 @@ protocol SpinLabRuleProviding {
     func ruleSet() -> FilenameRuleSet
     func registryRules() -> FilenameRuleSet.RegistryRules?
     func importRules() -> FilenameRuleSet.ImportRules
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig?
 }
 
 struct SpinLabRuleProvider: SpinLabRuleProviding {
@@ -38,41 +37,5 @@ struct SpinLabRuleProvider: SpinLabRuleProviding {
 
     func importRules() -> FilenameRuleSet.ImportRules {
         ruleSet().importRules ?? fallback.importRules!
-    }
-
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? {
-        ruleSet().substrateConfig
-    }
-}
-
-struct InlineRuleProvider: SpinLabRuleProviding {
-    let cachedLoadResult: RuleLoader.LoadResult
-
-    init(loadResult: RuleLoader.LoadResult) {
-        cachedLoadResult = loadResult
-    }
-
-    func loadResult() -> RuleLoader.LoadResult {
-        cachedLoadResult
-    }
-
-    func reloadResult() -> RuleLoader.LoadResult {
-        cachedLoadResult
-    }
-
-    func ruleSet() -> FilenameRuleSet {
-        cachedLoadResult.ruleSet
-    }
-
-    func registryRules() -> FilenameRuleSet.RegistryRules? {
-        cachedLoadResult.ruleSet.registry
-    }
-
-    func importRules() -> FilenameRuleSet.ImportRules {
-        cachedLoadResult.ruleSet.importRules ?? FilenameRuleSet.fallback().importRules!
-    }
-
-    func substrateConfig() -> FilenameRuleSet.SubstrateConfig? {
-        cachedLoadResult.ruleSet.substrateConfig
     }
 }

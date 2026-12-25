@@ -507,6 +507,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 - 与上次体检的数字对比，说明变好还是变坏、原因是什么。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 在同一份报告中写一小段「Trust 审查」。从本批变更或历史失败中找仍靠 AI 自觉或人工留意的重要风险，即使尚未出错也可提出。用证据说明现有保障、能否从设计上消除或用自动检查发现、收益是否值得成本。用历史反例或同类任务复核上轮改进，记录效果，证据不足写「待验证」。允许无新发现，不要求每批改动。{trial}
+- 在当前 `main` 上把全部界面流程在虚拟机里跑一遍，命令和失败处理见 `scripts/gui_validation/README.md` 的「Replay of every flow at each checkup」。报告逐个写结果；虚拟机不可用就写「界面流程未跑」，上一批也没跑就在报告里请 Jack 接上外接盘。
 - 不再起作用的规矩提议删除。
 - 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
 - 报告作为本 issue 的评论，第一行写 `{REPORT_MARKER}`（`--status` 只认带这一行的评论为报告；没有它，本单关闭后本批记为失败），写完关闭本 issue。
@@ -573,14 +574,73 @@ def fetch_stale_candidates(root: Path, since_iso: str | None) -> list[dict]:
     return stale_issue_candidates(issues, refs, datetime.now(timezone.utc), keep)
 
 
-def delivery_section(batch: list[dict]) -> str:
+def rework_section(records: list[dict], previous: list[dict]) -> str:
+    """Commits after first Ready are leads, not findings. Count each PR once per file."""
+    current = {r["number"]: r["timeline"] for r in records}
+    by_file: dict[str, dict[int, str]] = {}
+    changes, unknown = [], []
+    remaining = 60  # Bound extra commit lookups in the five-minute checkup job.
+    for number in [*current, *(pr["number"] for pr in previous)]:
+        timeline = (current[number] if number in current else
+                    gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/timeline?per_page=100"))
+        ready = next((e.get("created_at") for e in timeline if e["event"] == "ready_for_review"), None)
+        if not ready or any(e["event"] == "head_ref_force_pushed" for e in timeline):
+            unknown.append(f"#{number}")
+            continue
+        # GitHub timeline dates are UTC. Use committer time, not author time or push count.
+        commits = {e["sha"] for e in timeline if e["event"] == "committed"
+                   and _parse_iso(e["committer"]["date"]) > _parse_iso(ready)}
+        count = 0
+        remaining -= len(commits)
+        if remaining < 0:
+            raise ValueError("commit lookup budget exceeded")
+        for sha in sorted(commits):
+            if not re.fullmatch("[0-9a-f]{40}", sha):
+                raise ValueError("invalid commit")
+            pages = json.loads(gh("api", "--paginate", "--slurp",
+                                  f"repos/{{owner}}/{{repo}}/commits/{sha}?per_page=100"))
+            # Read parents from the same commit response as files, even on sparse timelines.
+            if not pages or not isinstance(pages[0]["parents"], list):
+                raise ValueError("incomplete commit details")
+            if len(pages[0]["parents"]) != 1:
+                continue
+            count += 1
+            files = [f["filename"] for page in pages for f in page["files"]]
+            if len(files) >= 3000:
+                raise ValueError("incomplete commit file list")
+            for path in files:
+                by_file.setdefault(path, {})[number] = sha
+        if number in current and count:
+            changes.append(f"#{number} ×{count}")
+
+    repeated = [(path, prs) for path, prs in by_file.items() if len(prs) >= 2 and current.keys() & prs.keys()]
+    lines = ["", "## 返工线索", "",
+             "本批首次转正式后的非合并提交（按提交时间，含再次转草稿后的修改）：" + ("、".join(changes) or "未观察到。"),
+             f"最多回看前两批，共看 {len(current) + len(previous)} 个 PR。同一文件涉及至少两个 PR 且本批仍有修改，"
+             f"共 {len(repeated)} 个文件，最多列 5 个，每个 PR 链接一例。"]
+    if unknown:
+        lines.append("无转正式记录或有强推，未计入：" + "、".join(unknown))
+    for path, prs in sorted(repeated, key=lambda pair: (-len(pair[1]), pair[0]))[:5]:
+        links = "、".join(f"[#{n}](https://github.com/Jiaze-Li/SpinLab/commit/{sha})"
+                         for n, sha in sorted(prs.items()))
+        safe_path = re.sub(r"[`\r\n]", "_", path)[:200]
+        lines.append(f"- `{safe_path}`（{len(prs)} 个 PR）{links}")
+    lines.append("抽查一组，核对失败或评审记录，区分追加需求、环境和逻辑问题。提交次数不能证明缺陷或耗时。下批复核。")
+    return "\n".join(lines) + "\n"
+
+
+def delivery_section(batch: list[dict], previous: list[dict] | None = None) -> str:
     """The batch's delivery-evidence gaps; a failed read is reported as unverified, not as none."""
     try:
         records = delivery_evidence.fetch_records([pr["number"] for pr in batch],
                                                   lambda *a: json.loads(gh(*a)))
-        return delivery_evidence.section(records)
     except Exception as error:  # noqa: BLE001  any failure must show in the issue, never vanish
         return delivery_evidence.section(None, f"{type(error).__name__}: {error}")
+    body = delivery_evidence.section(records)
+    try:
+        return body + rework_section(records, previous or [])
+    except (subprocess.CalledProcessError, OSError, ValueError, TypeError, KeyError):
+        return body + "\n## 返工线索\n\n未验证：时间线、文件读取不完整或超过 60 次提交，保留上面的交付记录。\n"
 
 
 def check_overdue() -> int:
@@ -700,8 +760,9 @@ def open_due_checkup(dry: bool) -> int:
     if k is None:
         return 0
     since = batches[k - 2][-1]["merged_at"] if k > 1 else LEDGER_ORIGIN
+    previous = [pr for batch in batches[max(0, k - 3):k - 1] for pr in batch]
     body = issue_body(baseline_numbers(ROOT), k, batches, remainder, claims.get(k - 1),
-                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1]), logic=logic_review(ROOT))
+                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1], previous), logic=logic_review(ROOT))
     if dry:
         print(body)
         return 0

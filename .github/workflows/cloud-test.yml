@@ -1,25 +1,34 @@
 name: Cloud Test
 
-# A development aid for agents without a Mac: builds the app and its tests on Jack's Mac (the
-# self-hosted runner labelled `spinlab-mac`) or, as a fallback, a GitHub macOS runner, and runs the
-# tests you pick. It is not a check, and it does not replace the local full
-# run (`./scripts/run_full_tests.sh`): real-data AFM tests and tests that need Jack's fonts cannot
-# pass here. "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
+# Builds the app and its tests for agents without a Mac and runs the tests you pick, on a GitHub Mac
+# or, when asked, on Jack's Mac (the self-hosted runner labelled `spinlab-mac`). A few tests pass only on
+# his Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift): a GitHub Mac skips them by name.
+# "Cloud Test" in docs/architecture/TESTING_STRATEGY.md says how to use it.
 #
-# Start it by pushing to a branch named `cloud-test/<task>` (runs on Jack's Mac) or
-# `cloud-test-github/<task>` (runs on GitHub's Mac); the file `.cloud-test-filter` in that commit
-# picks the tests (empty or missing: build only; `ALL`: every test; anything else: passed to
-# `swift test --filter`). Or dispatch it on any branch with the `filter` and `runner` inputs.
+# Two uses:
+# - While developing: push to a branch named `cloud-test/<task>` (GitHub's Mac) or
+#   `cloud-test-mac/<task>` (Jack's Mac); the file `.cloud-test-filter` in that commit picks the tests
+#   (empty or missing: build only; `ALL`: every test; anything else: passed to `swift test --filter`).
+#   Not a check. Or dispatch it on any branch with the `filter` and `runner` inputs.
+# - The full run before a merge: scripts/cloud_full_run.py dispatches it with `ALL` on the pull
+#   request's own branch and finds the run by the name "Full Swift run", so keep that name.
+#   When the change calls for Python tests that need Jack's Mac (MAC_ONLY in scripts/run_python_tests.py), the
+#   job `python-suite-mac` runs them after a full run there, or after a build alone ("Python tests").
 #
 # Safety: the self-hosted runner is on a public repository. This workflow has no pull_request
 # trigger and runs only in Jiaze-Li/SpinLab, so a fork can never start it. A fork pull request could
 # still add its own workflow that targets the runner; the repository setting "Require approval for
 # all external contributors" (Settings > Actions > General) stops that from running unapproved.
+# Some of those Python tests read the private web checkout. They start only by hand (workflow_dispatch), and their
+# output stays on his Mac: this public log says only whether they passed.
+run-name: ${{ inputs.filter == 'ALL' && format('Full Swift run ({0}){1}', inputs.runner, inputs.python && ' + Python tests' || '') || inputs.python && 'Python tests (mac)' || '' }}
+
 on:
   push:
     branches:
       - 'cloud-test/**'
       - 'cloud-test-github/**'
+      - 'cloud-test-mac/**'
   workflow_dispatch:
     inputs:
       filter:
@@ -27,26 +36,37 @@ on:
         required: false
         default: ''
       runner:
-        description: 'mac: Jack''s Mac (spinlab-mac). github: a GitHub macOS runner.'
+        description: 'github: a GitHub macOS runner. mac: Jack''s Mac (spinlab-mac).'
         type: choice
-        options: [mac, github]
-        default: mac
+        options: [github, mac]
+        default: github
+      python:
+        description: 'With runner mac: afterwards the Python tests that this change needs from Jack''s Mac.'
+        type: boolean
+        default: false
+  # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on a GitHub Mac.
+  workflow_call:
 
-# A newer push to the same branch cancels the older run.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run, whether it came from here or Cloud Compile. Python tests
+# alone have their own group: they may run while a GitHub Mac does the full Swift run of the same commit.
 concurrency:
-  group: cloud-test-${{ github.ref }}
+  group: cloud-test-${{ github.ref }}${{ inputs.python && inputs.filter != 'ALL' && '-python' || '' }}
   cancel-in-progress: true
 
 jobs:
   build-and-test:
     name: Cloud Test
     if: github.repository == 'Jiaze-Li/SpinLab'
-    runs-on: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'macos-latest' || fromJSON('["self-hosted", "spinlab-mac"]') }}
+    # A dispatched run goes where its `runner` input says, a push where the branch name says.
+    runs-on: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && fromJSON('["self-hosted", "spinlab-mac"]') || 'macos-latest' }}
     timeout-minutes: 90
     env:
       # On Jack's Mac the checkout folder keeps its .build between runs, so no cache upload or
       # download is needed; GitHub's runners start empty and use the Actions cache instead.
-      ON_GITHUB: ${{ (startsWith(github.ref_name, 'cloud-test-github/') || inputs.runner == 'github') && 'true' || 'false' }}
+      ON_GITHUB: ${{ (inputs.runner == 'mac' || github.event_name == 'push' && startsWith(github.ref_name, 'cloud-test-mac/')) && 'false' || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -112,7 +132,10 @@ jobs:
           set -o pipefail
           start=$SECONDS
           status=0
-          swift build --build-tests > build.log 2>&1 || status=$?
+          # On Jack's Mac the build takes the same lock as his local runs and waits for Game Mode.
+          guard=()
+          if [[ "$ON_GITHUB" != "true" ]]; then guard=(python3 -u scripts/test_machine_guard.py --); fi
+          ${guard[@]+"${guard[@]}"} swift build --build-tests > build.log 2>&1 || status=$?
           grep -E "error:" -A4 build.log | head -200 || true
           tail -3 build.log
           echo "build took $((SECONDS - start))s"
@@ -126,7 +149,7 @@ jobs:
           path: .build
           key: ${{ steps.keys.outputs.own }}${{ github.sha }}
 
-      # On Jack's Mac the tests run under scripts/test_machine_guard.py, like his local full run:
+      # On Jack's Mac the tests, too, run under scripts/test_machine_guard.py, like his local full run:
       # they wait for his own full run (one at a time per Mac) and for Game Mode, at lower priority.
       - name: Tests
         env:
@@ -134,12 +157,13 @@ jobs:
         run: |
           guard=()
           if [[ "$ON_GITHUB" == "true" ]]; then
-            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3
+            export SPINLAB_SKIP_MACHINE_GUARD=1 SPINLAB_TEST_WORKERS=3 SPINLAB_ON_GITHUB_MAC=1
           else
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
+          # A dispatched run, the full run before a merge included, tests what its input says. Only a push reads the file.
           filter="$INPUT_FILTER"
-          if [[ "${{ github.event_name }}" == "push" ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
+          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
           if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
           start=$SECONDS
@@ -150,8 +174,41 @@ jobs:
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
           else
             "${guard[@]}" swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
-            grep -E "Test run with|Executed [0-9]+ test" test.log | tail -3 || true
+            grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
           fi
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
           echo "tests took $((SECONDS - start))s"
           exit $status
+
+  # In the same folder on Jack's Mac, so the build of the job above is there.
+  python-suite-mac:
+    name: python-suite-mac
+    needs: build-and-test
+    if: github.event_name == 'workflow_dispatch' && inputs.python && inputs.runner == 'mac'
+    runs-on: [self-hosted, spinlab-mac]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # All of it: the changed files since main decide which tests run.
+          fetch-depth: 0
+          clean: false
+          persist-credentials: false
+
+      # The output can hold parts of the private checkout, so it stays in a file on this Mac.
+      - name: The Python tests that need this Mac
+        run: |
+          umask 077
+          logs="$HOME/.cache/spinlab/python-suite-mac"
+          mkdir -p "$logs"
+          find "$logs" -name '*.log' -mtime +14 -delete
+          export SPINLAB_PRIVATE_WEB_CHECKOUT="$HOME/Downloads/scripts/SpinLab-Web-Library"
+          # That checkout is part of what is tested, so its commit and local changes belong to the result.
+          git -C "$SPINLAB_PRIVATE_WEB_CHECKOUT" log -1 --format='private web checkout: %H' > "$logs/$GITHUB_SHA.log" 2>&1 || true
+          git -C "$SPINLAB_PRIVATE_WEB_CHECKOUT" status --short >> "$logs/$GITHUB_SHA.log" 2>&1 || true
+          if python3 -u scripts/run_python_tests.py --mac >> "$logs/$GITHUB_SHA.log" 2>&1; then
+            echo "passed"
+          else
+            echo "failed. The details are only on this Mac: ~/.cache/spinlab/python-suite-mac/$GITHUB_SHA.log"
+            exit 1
+          fi

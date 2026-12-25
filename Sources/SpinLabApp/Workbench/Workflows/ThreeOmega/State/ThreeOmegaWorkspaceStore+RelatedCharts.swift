@@ -1,8 +1,8 @@
 import Foundation
 
+/// Loads the charts already saved for the Samples of the current 3ω analysis.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     /// Refreshes the related charts cache from library indices.
     /// Cancels any in-flight load and guards against stale results.
     func refreshRelatedCharts() {

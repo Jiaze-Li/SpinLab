@@ -51,7 +51,6 @@ struct Task6StandardDatasetAnalysisTests {
         #expect(ctx.datasetID == r.a2.datasetIDs[0] && ctx.revision == 1)
         #expect(ctx.sourceID == r.a2.sourceID && ctx.sampleUID == s.uidA && !ctx.isSampleTrashed)
         #expect(ctx.originalFileName == "scan.ibw")
-        #expect(ctx.channelIDs == ctx.dataset.channels.map(\.id))
         // Only the seed-5 fixture matches, i.e. the right one of two same-named files was read.
         let other = try s.service.loadDatasetForAnalysis(datasetID: r.a1.datasetIDs[0], codec: AFMDatasetCodec(), rootURL: s.root)
         #expect(ctx.dataset.channels[0].values != other.dataset.channels[0].values)
@@ -189,8 +188,7 @@ struct Task6StandardDatasetAnalysisTests {
     }
 
     private func v2Hit(_ hit: WorkflowMeasurementSearchHit) -> WorkbenchSelectedHitsSnapshot {
-        WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit], sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         )
     }
 
@@ -218,7 +216,7 @@ struct Task6StandardDatasetAnalysisTests {
         #expect(store.renderedImageData != nil && store.parsedDataset != nil)
         let capture = try #require(store.analysisCapture)
         #expect(capture.datasetID == r.a2.datasetIDs[0] && capture.datasetRevision == 1)
-        #expect(capture.sourceID == r.a2.sourceID && capture.sampleUID == s.uidA && capture.libraryRootPath == s.root.path)
+        #expect(capture.sampleUID == s.uidA && capture.libraryRootPath == s.root.path)
         #expect(store.analyzedHit?.id == target.id && store.cachedInputFiles == [target.id])
         #expect(store.currentRunTrace != nil)
 
@@ -295,9 +293,7 @@ extension Task6StandardDatasetAnalysisTests {
         }
         let store = makeStore(root: s.root.path, loader: loader)
 
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [first.id, second.id] as Set<String>, selectedHits: [first, second],
-            sourceHitCount: 2, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: [first, second]
         ))
         await awaitIdle(store)
         #expect(store.renderedImageData != nil)

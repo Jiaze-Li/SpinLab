@@ -250,7 +250,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         // Metadata only: AFM figures draw no axis or Z titles.
         let xLabel = "X (\(CanonicalAFMDataset.xUnit))"
         let yLabel = "Y (\(CanonicalAFMDataset.yUnit))"
-        let zLabel = channel.map { "\($0.displayLabel) (\($0.canonicalUnit))" } ?? ""
         let projection = AFMSaveProjection(
             workflowID: workflowID,
             title: title,
@@ -258,7 +257,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
             channelSemanticType: channel?.semanticTypeRaw,
             xLabel: xLabel,
             yLabel: yLabel,
-            zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
             semanticParams: warningLog.recorded(in: [
                 "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
@@ -327,6 +325,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
                     for warning in warnings {
                         self.appendWarning(source: "AFM Processing", message: warning)
                     }
+                    self.commitRunTraceIfReprocessed()
                 case .failure(let error):
                     self.appendWarning(source: "Render", message: error.localizedDescription)
                     self.latestCandidate = nil
@@ -494,31 +493,6 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
         }
     }
 
-    func buildRunTrace() -> WorkbenchRunTraceProjection? {
-        guard !cachedInputFiles.isEmpty else { return nil }
-        var semanticParams: [String: String] = [
-            "channelID": processingConfiguration.activeChannelID,
-            "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
-            "lineFlatten": processingConfiguration.lineFlattenOrder.rawValue,
-            "zeroReference": processingConfiguration.zeroReference.rawValue,
-        ]
-        if let channel = activeChannel {
-            semanticParams["sourceLabel"] = channel.sourceLabel
-            if let semanticType = channel.semanticTypeRaw { semanticParams["semanticType"] = semanticType }
-            if let planefit = channel.provenance.planefit { semanticParams["sourcePlanefit"] = planefit }
-        }
-        return WorkbenchRunTraceProjection(
-            runID: UUID().uuidString,
-            workflowID: workflowID,
-            inputFiles: cachedInputFiles,
-            axisMapping: WorkbenchAxisMapping(xField: "X (\(CanonicalAFMDataset.xUnit))", yField: "Y (\(CanonicalAFMDataset.yUnit))"),
-            semanticParams: warningLog.recorded(in: semanticParams),
-            outputImagePath: "",
-            manifestPath: "",
-            generatedAt: Date()
-        )
-    }
-
     var activeImageData: Data? { renderedImageData }
     var activePdfData: Data? { renderedPdfData }
     var activeLayout: WorkbenchPlotLayout? { nil }
@@ -539,8 +513,6 @@ extension AFMWorkspaceStore: WorkbenchFigurePaging {
 
 extension AFMWorkspaceStore: ActiveChartProviding {
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
 }
 
 // MARK: - AnalysisPackProviding

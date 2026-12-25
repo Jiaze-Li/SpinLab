@@ -101,12 +101,7 @@ struct XYRotationSidecarShiftPhiOffsetTests {
 
         let hit = makeHit(fileURL: lvmURL, shift: "90shift")
         let snapshot = WorkbenchSelectedHitsSnapshot(
-            workflowID: .xyRotation,
-            queryText: "",
-            selectedIDs: [hit.id],
-            selectedHits: [hit],
-            sourceHitCount: 1,
-            selectionSource: .canonicalSnapshot
+            selectedHits: [hit]
         )
 
         let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)

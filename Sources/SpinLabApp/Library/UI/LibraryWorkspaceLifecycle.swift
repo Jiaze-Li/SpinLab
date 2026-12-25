@@ -18,8 +18,7 @@ extension LibraryWorkspaceState {
         }
         markStarted()
         applyRestoredInteractionState(appState: appState)
-        rebuildPreviewDerivedData(appState: appState)
-        syncSelection(appState: appState)
+        syncDrawerSelection(appState: appState)
         if appState.selectedArea == .library {
             didEnterLibraryArea(appState: appState)
         }
@@ -38,31 +37,6 @@ extension LibraryWorkspaceState {
 
     // MARK: Selection reconciliation
 
-    func syncSelection(appState: any LibraryAppContext) {
-        // Browser and drawer selections are independent full triples — each is
-        // reconciled against its own data source regardless of which pane is
-        // focused. Neither call touches the other's fields.
-        syncBrowserSelection(appState: appState)
-        syncDrawerSelection(appState: appState)
-    }
-
-    // Validate browser selection against combined groups (preview + changed existing batches),
-    // the same data source rebuildPreviewDerivedData() and the Pending Queue render from.
-    func syncBrowserSelection(appState: any LibraryAppContext) {
-        let lib = appState.library
-        let output = LibrarySelectionSync.syncBrowserSelection(
-            input: .init(
-                selectedPrefix: lib.libraryBrowserSelectedPrefix,
-                selectedBatchId: lib.libraryBrowserSelectedBatchId,
-                selectedSampleId: lib.libraryBrowserSelectedSampleId
-            ),
-            previewGroupsByPrefix: computeCombinedPreviewGroupsByPrefix(appState: appState)
-        )
-        lib.libraryBrowserSelectedPrefix = output.selectedPrefix
-        lib.libraryBrowserSelectedBatchId = output.selectedBatchId
-        lib.libraryBrowserSelectedSampleId = output.selectedSampleId
-    }
-
     func syncDrawerSelection(appState: any LibraryAppContext) {
         let lib = appState.library
         let output = LibrarySelectionSync.syncDrawerSelection(
@@ -78,55 +52,6 @@ extension LibraryWorkspaceState {
         lib.librarySelectedSampleId = output.selectedSampleId
     }
 
-    // MARK: Preview-derived data
-
-    func rebuildPreviewDerivedData(appState: any LibraryAppContext) {
-        let combined = computeCombinedPreviewGroupsByPrefix(appState: appState)
-        let prefixes = computePreviewPrefixes(from: combined, appState: appState)
-        let browserPrefix = appState.library.libraryBrowserSelectedPrefix
-        let effectivePrefix = (browserPrefix.flatMap { combined.keys.contains($0) ? $0 : nil }) ?? prefixes.first
-        previewDerivedData = PreviewDerivedData(
-            previewPrefixes: prefixes,
-            previewGroupsForSelectedPrefix: combined[effectivePrefix ?? ""] ?? []
-        )
-    }
-
-    func computeCombinedPreviewGroupsByPrefix(appState: any LibraryAppContext) -> [String: [LibraryPreviewBatchGroup]] {
-        let lib = appState.library
-        var groups = lib.libraryPreviewGroups
-        for (batchID, status) in lib.libraryBatchSyncStatusByID where status != .unchanged {
-            let prefix = LibrarySort.batchSortKey(batchID).prefix
-            let alreadyExists = groups[prefix]?.contains(where: { $0.batchId == batchID }) == true
-            if alreadyExists {
-                continue
-            }
-            let existingSamples = lib.libraryExistingGroups[prefix]?
-                .first(where: { $0.batchId == batchID })?
-                .samples ?? []
-            groups[prefix, default: []].append(
-                LibraryPreviewBatchGroup(batchId: batchID, samples: existingSamples)
-            )
-        }
-        for prefix in groups.keys {
-            groups[prefix] = groups[prefix]?.sorted { LibrarySort.compareBatch($0.batchId, $1.batchId) }
-        }
-        return groups
-    }
-
-    func computePreviewPrefixes(
-        from groups: [String: [LibraryPreviewBatchGroup]],
-        appState: any LibraryAppContext
-    ) -> [String] {
-        let configured = appState.library.librarySettings.allowedBatchPrefixes
-        let available = Array(groups.keys).sorted()
-        if configured.isEmpty {
-            return available
-        }
-        let ordered = configured.filter { available.contains($0) }
-        let remaining = available.filter { !ordered.contains($0) }
-        return ordered + remaining
-    }
-
     // MARK: Interaction state (restore + persist; schema unchanged)
 
     func interactionSnapshot(appState: any LibraryAppContext) -> LibraryInteractionState {
@@ -135,11 +60,7 @@ extension LibraryWorkspaceState {
             selectedPrefix: lib.librarySelectedPrefix,
             selectedBatchId: lib.librarySelectedBatchId,
             selectedSampleId: lib.librarySelectedSampleId,
-            browserSelectedPrefix: lib.libraryBrowserSelectedPrefix,
-            browserSelectedBatchId: lib.libraryBrowserSelectedBatchId,
-            browserSelectedSampleId: lib.libraryBrowserSelectedSampleId,
             isLibrarySettingsExpanded: isLibrarySettingsExpanded,
-            isRegistryWorkspaceExpanded: isRegistryWorkspaceExpanded,
             isSearchWorkspaceExpanded: isSearchWorkspaceExpanded,
             isMetadataSectionExpanded: isMetadataSectionExpanded,
             searchBatchIdText: searchBatchIdText,
@@ -164,11 +85,7 @@ extension LibraryWorkspaceState {
         lib.librarySelectedPrefix = restored.selectedPrefix
         lib.librarySelectedBatchId = restored.selectedBatchId
         lib.librarySelectedSampleId = restored.selectedSampleId
-        lib.libraryBrowserSelectedPrefix = restored.browserSelectedPrefix
-        lib.libraryBrowserSelectedBatchId = restored.browserSelectedBatchId
-        lib.libraryBrowserSelectedSampleId = restored.browserSelectedSampleId
         isLibrarySettingsExpanded = restored.isLibrarySettingsExpanded
-        isRegistryWorkspaceExpanded = restored.isRegistryWorkspaceExpanded
         isSearchWorkspaceExpanded = restored.isSearchWorkspaceExpanded
         isMetadataSectionExpanded = restored.isMetadataSectionExpanded
         searchBatchIdText = restored.searchBatchIdText
@@ -220,8 +137,6 @@ struct LibraryWorkspaceHost: ViewModifier {
     @AppContext private var appState: any LibraryAppContext
     @Bindable var state: LibraryWorkspaceState
 
-    private var lib: LibraryFeatureStore { appState.library }
-
     func body(content: Content) -> some View {
         content
             .modifier(LibraryWorkspaceObservers(state: state))
@@ -239,19 +154,8 @@ struct LibraryWorkspaceHost: ViewModifier {
                 onDiscardAndSwitch: { state.viewModel.discardAndContinuePendingSelectionChange() },
                 onCancelSwitch: { appState.library.cancelPendingSelectionChange() },
                 isShowingSampleChangeLog: $state.isShowingSampleChangeLog,
-                selectedSample: state.selectedSample(appState),
-                changeLogEntries: state.selectedSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? [],
-                isShowingGlobalManualLog: $state.isShowingGlobalManualLog,
-                globalManualLogs: appState.library.libraryGlobalManualLogs,
-                globalManualLogError: appState.library.libraryGlobalManualLogError,
-                globalManualLogMessage: appState.library.libraryGlobalManualLogMessage,
-                onRefreshGlobalManualLog: { appState.library.loadLibraryGlobalManualLogs() },
-                onMarkStatus: { appState.library.markLibraryGlobalManualLogStatus(rowIndex: $0, status: $1) },
-                isShowingMetadataSyncLog: $state.isShowingMetadataSyncLog,
-                metadataSyncEntries: appState.library.libraryMetadataSyncLogs,
-                metadataSyncLogError: appState.library.libraryMetadataSyncLogError,
-                metadataSyncLogMessage: appState.library.libraryMetadataSyncLogMessage,
-                onRefreshMetadataSyncLog: { appState.library.loadLibraryMetadataSyncLogs() }
+                selectedSample: state.selectedExistingSample(appState),
+                changeLog: state.selectedExistingSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? ([], nil)
             ))
             .alert(
                 "Unable to Switch Sample",
@@ -312,34 +216,11 @@ struct LibraryWorkspaceHost: ViewModifier {
                     onDismiss: { appState.library.isShowingChartAudit = false }
                 )
             }
-            .sheet(isPresented: Binding(
-                get: { appState.library.isShowingRegistryGrowthImportSheet },
-                set: { isPresented in
-                    if !isPresented {
-                        appState.library.closeRegistryGrowthImportSheet()
-                    }
-                }
-            )) {
-                RegistryGrowthImportSheet(
-                    library: appState.library,
-                    vaultPath: appState.library.librarySettings.obsidianExperimentVaultPath,
-                    registryPath: appState.library.librarySettings.registrySourcePath,
-                    onRefresh: { appState.library.refreshRegistryGrowthImportPreview() },
-                    onToggleSelection: { batchId in appState.library.toggleRegistryGrowthImportSelection(batchId: batchId) },
-                    onSelectAll: { appState.library.selectAllRegistryGrowthImportReadyItems() },
-                    onSelectNone: { appState.library.selectNoRegistryGrowthImportReadyItems() },
-                    onSelectFilter: { filter in appState.library.registryGrowthImportSelectedFilter = filter },
-                    onSelectItem: { itemId in appState.library.registryGrowthImportSelectedItemId = itemId },
-                    onApply: { appState.library.applyRegistryGrowthImport() },
-                    onDismiss: { appState.library.closeRegistryGrowthImportSheet() }
-                )
-                .interactiveDismissDisabled(appState.library.isRegistryGrowthImportApplying)
-            }
     }
 }
 
 /// Root-level `onChange` observers: selection reconciliation, projection
-/// loading, preview-derived data and interaction-state persistence.
+/// loading and interaction-state persistence.
 private struct LibraryWorkspaceObservers: ViewModifier {
     @AppContext private var appState: any LibraryAppContext
     let state: LibraryWorkspaceState
@@ -348,26 +229,11 @@ private struct LibraryWorkspaceObservers: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: lib.libraryPreviewGroups) { _, _ in refreshAndPersist() }
-            .onChange(of: lib.libraryBatchSyncStatusByID) { _, _ in refreshAndPersist() }
             .onChange(of: lib.libraryExistingGroups) { _, _ in refreshAndPersist() }
-            .onChange(of: lib.libraryBrowserSelectedPrefix) { _, _ in
-                state.rebuildPreviewDerivedData(appState: appState)
-                persist()
-            }
-            .onChange(of: lib.libraryBrowserSelectedBatchId) { _, _ in persist() }
-            .onChange(of: lib.libraryBrowserSelectedSampleId) { _, _ in
-                if lib.libraryActiveSelectionSource == .browser {
-                    reloadProjection()
-                }
-                persist()
-            }
             .onChange(of: lib.librarySelectedPrefix) { _, _ in persist() }
             .onChange(of: lib.librarySelectedBatchId) { _, _ in persist() }
             .onChange(of: lib.librarySelectedSampleId) { _, _ in
-                if lib.libraryActiveSelectionSource == .drawer {
-                    reloadProjection()
-                }
+                reloadProjection()
                 persist()
             }
             .onChange(of: state.interactionSnapshot(appState: appState)) { _, _ in persist() }
@@ -383,8 +249,7 @@ private struct LibraryWorkspaceObservers: ViewModifier {
 
     private func refreshAndPersist() {
         appState.library.reconcileRouteWithLoadedData()
-        state.rebuildPreviewDerivedData(appState: appState)
-        state.syncSelection(appState: appState)
+        state.syncDrawerSelection(appState: appState)
         persist()
     }
 

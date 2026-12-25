@@ -106,6 +106,35 @@ class RulesGlobalStateIsolationTests(unittest.TestCase):
         findings = guard.scan_file("Tests/SpinLabAppTests/DocsTests.swift", src)
         self.assertEqual(findings, [])
 
+    def scan_body(self, body, suite='@Suite("Demo")'):
+        src = f"{suite}\nstruct DemoTests {{\n    @Test func t() throws {{\n{body}\n    }}\n}}\n"
+        return [f.mutator for f in guard.scan_file("Tests/SpinLabAppTests/DemoTests.swift", src)]
+
+    def test_untagged_default_readers_fail(self):
+        for body, name in (
+            ("_ = NativeSampleCreationService()", "NativeSampleCreationService"),
+            ("_ = ImportPipeline.init( )", "ImportPipeline"),
+            ("_ = NativeSampleSubstrateChoices.current()", "NativeSampleSubstrateChoices.current"),
+            ("_ = SpinLabRuleProvider.shared.ruleSet()", "SpinLabRuleProvider.shared"),
+            ("_ = RuleLoader.shared.loadCached()", "RuleLoader.shared"),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(self.scan_body(body), [f"{name} reads global rules"])
+                self.assertEqual(self.scan_body(body, '@Suite("Demo", .rulesGlobalState)'), [])
+
+    def test_readers_with_fixed_rules_pass(self):
+        self.assertEqual(self.scan_body(
+            "_ = NativeSampleCreationService(ruleProvider: FixedRules.bundled)\n"
+            "_ = ImportPipeline(\n    ruleProvider: try provider(name: \"o\")\n)\n"
+            "_ = NativeSampleSubstrateChoices.current(provider: rules)"
+        ), [])
+
+    def test_fixed_rules_of_a_nested_call_do_not_count(self):
+        self.assertEqual(
+            self.scan_body("_ = ImportPipeline(workflowExtension: make(1, ruleProvider: rules))"),
+            ["ImportPipeline reads global rules"],
+        )
+
     def test_allowed_support_files_pass(self):
         src = 'func withTempRulesBook() { RuleLoader.configure(bookPaths: nil, internalPaths: x) }\n'
         self.assertEqual(guard.scan_file("Tests/SpinLabAppTests/Support/RulesTestHarness.swift", src), [])

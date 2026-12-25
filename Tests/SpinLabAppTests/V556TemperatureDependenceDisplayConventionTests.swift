@@ -70,15 +70,8 @@ struct V556TemperatureDependenceDisplayConventionTests {
     @Test("renderTemperatureDependence uses new default labels when no override is set")
     func defaultLabelsApplyWithoutOverride() {
         var renderer = ThreeOmegaPlotRenderer()
-        let (_, _, payload, _) = renderer.renderTemperatureDependence(result: makeResult())
+        let (_, _, _, payload, _) = renderer.renderTemperatureDependence(result: makeResult(), displayState: .default)
         #expect(payload?.leftYLabel == #"math:E_{AHE}^{3ω} / E_{xx}^{3} (μm²/V²)"#)
     }
 
-    @Test("renderTemperatureDependence honors an explicit yLabelOverride over the new default")
-    func explicitOverrideStillWins() {
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.yLabelOverride = "Custom Left Label"
-        let (_, _, payload, _) = renderer.renderTemperatureDependence(result: makeResult())
-        #expect(payload?.leftYLabel == "Custom Left Label")
-    }
 }

@@ -100,7 +100,7 @@ struct ResearchTopicSaveQueueTests {
         let assets = LibraryAssetService(libraryStore: LibraryStore())
         let appTask = PretendApp { app in
             while !app.isCancelled {
-                _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets)
+                _ = ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets, filling: ResearchEvidenceStandIn())
                 Thread.sleep(forTimeInterval: 0.025)
             }
         }
@@ -164,7 +164,7 @@ struct ResearchTopicSaveQueueTests {
 
         // App polling afterwards must find nothing to carry out.
         let assets = LibraryAssetService(libraryStore: LibraryStore())
-        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets) == false)
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets, filling: ResearchEvidenceStandIn()) == false)
         #expect(try f.snapshot() == before)
 
         // Stage a pending request manually for `f.root`, and verify `other.lease` (different Library) and a read-only lease ignore it.
@@ -179,10 +179,10 @@ struct ResearchTopicSaveQueueTests {
         )
         try ResearchTopicStore.makeEncoder().encode(request).write(to: pendingURL.appending(path: "request.json"))
 
-        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: other.lease, assets: assets) == false)
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: other.lease, assets: assets, filling: ResearchEvidenceStandIn()) == false)
         let readOnlyLease = LibraryWriteLease(lockDirectory: f.leaseDirectory)
         _ = readOnlyLease.acquire(rootURL: f.root)
-        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: readOnlyLease, assets: assets) == false)
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: readOnlyLease, assets: assets, filling: ResearchEvidenceStandIn()) == false)
         #expect(FileManager.default.fileExists(atPath: pendingURL.path))
     }
 
@@ -221,7 +221,7 @@ struct ResearchTopicSaveQueueTests {
         try ResearchTopicStore.makeEncoder().encode(request).write(to: pendingURL.appending(path: "request.json"))
 
         let assets = LibraryAssetService(libraryStore: LibraryStore())
-        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets) == true)
+        #expect(ResearchTopicSaveQueue.processNext(requestsDirectory: requestsDir, lease: f.lease, assets: assets, filling: ResearchEvidenceStandIn()) == true)
         #expect(publishCount == 0)
         #expect(publishStore.outcome == .idle)
     }
@@ -233,7 +233,7 @@ private final class StubWebLibraryPublisher: WebLibraryPublishingCapability, @un
     func publishWebLibrary(
         publishRootURL: URL,
         libraryRootURL: URL,
-        webRepoURL: URL,
+        webRepoURL: URL, approvedRemovals: String?,
         onOutput: @escaping @Sendable (_ kind: WebLibraryPublishOutputKind, _ line: String) -> Void
     ) async throws -> Int32 {
         onPublish()

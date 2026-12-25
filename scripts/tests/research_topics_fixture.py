@@ -125,7 +125,7 @@ class UpdateBuilder:
         self.n_evidence = 0
 
     def evidence(self, n: int, harmonic: int, temp: int, quantity: str, value: float, unit: str, *, current=0.002, freq=17.0,
-                 rev=1, method="HFE", figures=(), device="30deg") -> str:
+                 rev=1, method="HFE", figures=(), device="30deg", computed=False) -> str:
         self.n_evidence += 1
         eid = f"e{self.n_evidence}"
         s = sample(n)
@@ -134,6 +134,8 @@ class UpdateBuilder:
                                    "datasets": [{"id": dataset_id(n, harmonic, temp), "revision": rev}], "quantity": quantity,
                                    "method": method, "value": value, "unit": unit,
                                    "parameters": {"fit window": "±0.6 T", "offset removed": "yes", "averages": "4"}, "figures": list(figures)})
+        if computed:  # written by SpinLab only, for a number it computed itself
+            self.u["evidence"][-1]["computed"] = {"signal": f"{harmonic}ω {'Y' if harmonic == 2 else 'X'}", "algorithm": 1}
         return eid
 
     def claim(self, cid: str, text: str, state: str, change: str, scope: str, *, against=(), limits=(), counter=(), evidence=()):
@@ -259,7 +261,7 @@ def build(out: Path, images: bool = True) -> None:
     standard_figures(b, range(11, 21), rng, folder, images,
                      {(13, 30, 1): "notComparable", (13, 30, 3): "notComparable", (13, 60, 1): "notComparable", (13, 60, 3): "notComparable",
                       (18, 30, 3): "missingReference", (16, 60, 1): "fitFailure", (20, 60, 3): "readFailure"})
-    es2 = [b.evidence(n, 3, 30, "R_AHE", round(0.0021 + (n % 4) * 0.00003, 5), "Ω", rev=2 if n == 12 else 1,
+    es2 = [b.evidence(n, 3, 30, "R_AHE", round(0.0021 + (n % 4) * 0.00003, 5), "Ω", rev=2 if n == 12 else 1, computed=True,
                       figures=[f"fig_a2_{n:02d}_30k_h3_processed"]) for n in range(11, 21) if n not in (13, 18)]
     e7 = b.evidence(7, 3, 30, "R_AHE", 0.0020, "Ω", current=0.004, figures=[], method="HFE")
     b.u["samples"].append(sample(7))

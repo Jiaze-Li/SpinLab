@@ -49,10 +49,10 @@ struct NativeSampleUITests {
         #expect(appState.heldPhoneSubmissions == [held])
     }
 
-    // MARK: - AC1: Creation Without XLSX & Navigation in UI
+    // MARK: - AC1: Creation & Navigation in UI
 
-    @Test("Create native sample without XLSX via appState, auto-navigate, and browse in Sample Workspace")
-    func createNativeSampleWithoutXLSXAndNavigate() throws {
+    @Test("Create a sample via appState, auto-navigate, and browse in Sample Workspace")
+    func createNativeSampleAndNavigate() throws {
         let root = try makeTempLibrary()
         defer { cleanup(root) }
 
@@ -62,8 +62,7 @@ struct NativeSampleUITests {
         let appState = makeAppState(root: root)
         appState.updateLibraryRoot(to: root)
 
-        // Verify initial state has no XLSX and empty existing groups
-        #expect(appState.library.librarySettings.registrySourcePath == nil)
+        // A new Library starts empty
         #expect(appState.library.libraryExistingGroups.isEmpty)
 
         // User submits CreateNativeSampleDraft
@@ -103,8 +102,6 @@ struct NativeSampleUITests {
         #expect(appState.library.libraryDrawerMessage?.contains("My Native Sample") == true)
         #expect(appState.library.libraryDrawerError == nil)
     }
-
-    // MARK: - AC1 & AC2: Multiple Samples & Switching
 
     // MARK: - AC2: App Restart Simulation & State Stability
 

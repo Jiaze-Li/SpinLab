@@ -190,13 +190,6 @@ package final class LibraryWriteLease: @unchecked Sendable {
         }
     }
 
-    /// For writes to files that belong to the Library's data but may live outside its folder
-    /// (the Registry workbook can sit in a cloud folder): refused whenever this process is
-    /// read-only for its Library, whatever the file's path.
-    package func ensureLibraryWritable() throws {
-        if case let .readOnly(reason) = state { throw AppError.state(reason) }
-    }
-
     /// Non-throwing form for Bool-returning writers.
     package func allowsWrite(to url: URL) -> Bool {
         (try? ensureWritable(url)) != nil

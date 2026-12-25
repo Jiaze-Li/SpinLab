@@ -15,15 +15,6 @@ extension SpinLabAppState {
         }
     }
 
-    func openDeepLink(_ path: String) -> Bool {
-        let router = AppRouter()
-        guard let stack = router.deepLinkToRouteStack(path) else {
-            return false
-        }
-        navigate(to: stack)
-        return true
-    }
-
     @discardableResult
     func navigate(to requested: AppRoutePath) -> NavigationOutcome {
         let route = resolvedRoute(requested)
@@ -33,7 +24,6 @@ extension SpinLabAppState {
         }
         if navigationRequiresDraftDecision(for: route) {
             let pending = LibraryPendingNavigation(
-                selection: drawerSelectionChange(for: route),
                 target: route,
                 boundDraft: libraryFeatureStore.currentDraftBinding
             )
@@ -74,10 +64,7 @@ extension SpinLabAppState {
     }
 
     private func archivedRecordExists(_ id: UUID) -> Bool {
-        coordinator.routeToWorkbenchForArchivedRecord(
-            recordID: id,
-            archivedRecords: workbenchFeatureStore.archivedRecords
-        ) != nil
+        workbenchFeatureStore.archivedRecords.contains { $0.id == id }
     }
 
     private func presentMissingArchivedRecord() {
@@ -85,13 +72,6 @@ extension SpinLabAppState {
             title: "Record Unavailable",
             message: "The archived record you asked to open no longer exists, so nothing was opened."
         )
-    }
-
-    private func drawerSelectionChange(for route: AppRoutePath) -> LibraryPendingSelectionChange? {
-        guard case let .libraryDrawer(prefix, batchId, sampleId) = route else {
-            return nil
-        }
-        return .drawer(prefix: prefix, batchId: batchId, sampleId: sampleId)
     }
 
     // MARK: Guard
@@ -111,12 +91,7 @@ extension SpinLabAppState {
             guard selectedArea == .library else {
                 return false // entering Library: nothing is being unmounted
             }
-            if routeIsCurrentLibraryRoute(route) {
-                return false
-            }
-            // Registry Browser preview is read-only and keeps the background
-            // Drawer draft alive; only an editing view is being left otherwise.
-            return store.libraryActiveSelectionSource != .browser
+            return !routeIsCurrentLibraryRoute(route)
         case .inbox, .workbench, .workbenchArea, .workbenchArchivedRecord, .workbenchWorkflow, .publish:
             return selectedArea == .library
         }

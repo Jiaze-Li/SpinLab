@@ -72,38 +72,6 @@ struct LibraryRootAccess: Sendable, LibraryRootAccessCapability {
         }
     }
 
-    func enumerateSidecarURLs(
-        settings: LibrarySettings,
-        fileManager: FileManager = .default,
-        sandboxed: Bool = Self.isSandboxed()
-    ) -> (status: LibraryRootAccessStatus, urls: [URL]) {
-        let status = resolveRootURL(settings: settings, sandboxed: sandboxed)
-        switch status {
-        case .available, .staleBookmark, .fallback:
-            break
-        case .missingBookmark:
-            return (status, [])
-        }
-
-        return (status, withAccess(settings: settings, sandboxed: sandboxed) { actualRoot in
-            let enumerator = fileManager.enumerator(
-                at: actualRoot,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles]
-            )
-            guard let enumerator else { return [] }
-
-            var urls: [URL] = []
-            for case let fileURL as URL in enumerator {
-                guard fileURL.lastPathComponent.hasSuffix(".spinlab.json") else { continue }
-                let normalizedPath = fileURL.path.replacingOccurrences(of: "\\", with: "/").lowercased()
-                guard normalizedPath.contains("/measurements/") else { continue }
-                urls.append(fileURL)
-            }
-            return urls
-        })
-    }
-
     static func isSandboxed() -> Bool {
         ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
     }

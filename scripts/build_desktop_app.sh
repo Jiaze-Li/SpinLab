@@ -78,33 +78,47 @@ if [[ "$("${BUILD_STATE}" digest)" != "${INPUT_DIGEST}" ]]; then
   SOURCE_CLEAN="no"
 fi
 [[ "$("${BUILD_STATE}" clean)" == "yes" && "$(git rev-parse HEAD)" == "${SOURCE_COMMIT}" ]] || SOURCE_CLEAN="no"
-"${BUILD_STATE}" guard-install "${APP_BUNDLE_PATH}"
 
 echo "Packaging app bundle at ${APP_BUNDLE_PATH}..."
-if [[ -d "${APP_BUNDLE_PATH}" ]]; then
-  rm -rf "${APP_BUNDLE_PATH}"
-fi
-mkdir -p "${APP_BUNDLE_PATH}/Contents/MacOS"
+# Assemble and sign beside the installed app, then swap it in whole. launchd starts the background collector from
+# APP_BUNDLE_PATH every minute: a half-built app there would be run, and signing it while it runs fails (#832).
+mkdir -p "$(dirname "${APP_BUNDLE_PATH}")"
+# On the same disk as the app, so that moving it in is a rename.
+STAGE_DIR="$(dirname "${APP_BUNDLE_PATH}")/.${APP_NAME}-install.$$"
+mkdir "${STAGE_DIR}"
+STAGED_APP="${STAGE_DIR}/$(basename "${APP_BUNDLE_PATH}")"
+PREVIOUS_APP="${STAGE_DIR}/previous.app"
+finish_stage() {
+  # Stopped between the two renames: put the previous app back before removing the folder that holds it.
+  if [[ -d "${PREVIOUS_APP}" && ! -e "${APP_BUNDLE_PATH}" ]]; then
+    mv "${PREVIOUS_APP}" "${APP_BUNDLE_PATH}" || { echo "The previous app is kept at ${PREVIOUS_APP}" >&2; return; }
+  fi
+  rm -rf "${STAGE_DIR}"
+}
+trap finish_stage EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+mkdir -p "${STAGED_APP}/Contents/MacOS"
 
-cp "${BIN_PATH}" "${APP_BUNDLE_PATH}/Contents/MacOS/${APP_NAME}"
-chmod +x "${APP_BUNDLE_PATH}/Contents/MacOS/${APP_NAME}"
+cp "${BIN_PATH}" "${STAGED_APP}/Contents/MacOS/${APP_NAME}"
+chmod +x "${STAGED_APP}/Contents/MacOS/${APP_NAME}"
 
 if [[ -f "${APP_ICON_SOURCE}" ]]; then
-  mkdir -p "${APP_BUNDLE_PATH}/Contents/Resources"
-  cp "${APP_ICON_SOURCE}" "${APP_BUNDLE_PATH}/Contents/Resources/AppIcon.icns"
+  mkdir -p "${STAGED_APP}/Contents/Resources"
+  cp "${APP_ICON_SOURCE}" "${STAGED_APP}/Contents/Resources/AppIcon.icns"
 fi
 
 BIN_DIR="$(dirname "${BIN_PATH}")"
-mkdir -p "${APP_BUNDLE_PATH}/Contents/Resources"
+mkdir -p "${STAGED_APP}/Contents/Resources"
 for bundle in "${BIN_DIR}"/*.bundle; do
   [[ -d "${bundle}" ]] || continue
   bundle_name="$(basename "${bundle}")"
   # Skip test bundles — they have no place in a production app bundle.
   [[ "${bundle_name}" == *Tests* ]] && continue
-  cp -R "${bundle}" "${APP_BUNDLE_PATH}/Contents/Resources/"
+  cp -R "${bundle}" "${STAGED_APP}/Contents/Resources/"
 done
 
-PUBLISH_BUNDLE_DIR="${APP_BUNDLE_PATH}/Contents/Resources/Publish"
+PUBLISH_BUNDLE_DIR="${STAGED_APP}/Contents/Resources/Publish"
 mkdir -p "${PUBLISH_BUNDLE_DIR}/scripts/tests" "${PUBLISH_BUNDLE_DIR}/config"
 for script_name in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py check_web_library_changes.py publish_research_topics.py verify_research_page.mjs; do
   cp "${ROOT_DIR}/scripts/${script_name}" "${PUBLISH_BUNDLE_DIR}/scripts/${script_name}"
@@ -118,7 +132,7 @@ cp "${ROOT_DIR}/scripts/tests/web_library_compare_harness.js" "${PUBLISH_BUNDLE_
 cp -R "${ROOT_DIR}/Resources/WebLibraryTemplate" "${PUBLISH_BUNDLE_DIR}/WebLibraryTemplate"
 cp "${ROOT_DIR}/Sources/SpinLabApp/config/new_sample_form_schema.json" "${PUBLISH_BUNDLE_DIR}/config/new_sample_form_schema.json"
 
-cat > "${APP_BUNDLE_PATH}/Contents/Info.plist" <<PLIST
+cat > "${STAGED_APP}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -159,7 +173,14 @@ PLIST
 
 # Sign the bundle. This creates _CodeSignature/CodeResources, sealing Info.plist, the executable and the inner
 # resource bundles (resource-only, no code). The script says which identity it uses and why.
-"${ROOT_DIR}/scripts/sign_app_bundle.sh" "${APP_BUNDLE_PATH}"
+"${ROOT_DIR}/scripts/sign_app_bundle.sh" "${STAGED_APP}"
+codesign --verify --deep --strict "${STAGED_APP}"
+
+"${BUILD_STATE}" guard-install "${APP_BUNDLE_PATH}"
+if [[ -e "${APP_BUNDLE_PATH}" ]]; then
+  mv "${APP_BUNDLE_PATH}" "${PREVIOUS_APP}"
+fi
+mv "${STAGED_APP}" "${APP_BUNDLE_PATH}"
 
 echo "Version: ${APP_VERSION} (${APP_BUILD_VERSION})"
 echo "Done: ${APP_BUNDLE_PATH}"

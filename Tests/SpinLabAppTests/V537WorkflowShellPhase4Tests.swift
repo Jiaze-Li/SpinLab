@@ -18,12 +18,7 @@ struct V537WorkflowShellPhase4Tests {
     /// pass an explicit empty snapshot rather than relying on a removed no-arg overload.
     private func emptySnapshot(workflowID: String) -> WorkbenchSelectedHitsSnapshot {
         WorkbenchSelectedHitsSnapshot(
-            workflowID: workflowID,
-            queryText: "",
-            selectedIDs: [],
-            selectedHits: [],
-            sourceHitCount: 0,
-            selectionSource: .canonicalSnapshot
+            selectedHits: []
         )
     }
 

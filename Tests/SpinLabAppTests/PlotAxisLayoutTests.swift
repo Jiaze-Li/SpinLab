@@ -15,8 +15,26 @@ private func loadPlotAxisSource(_ relativePath: String) throws -> String {
     return try String(contentsOf: url, encoding: .utf8)
 }
 
+/// Each tick must sit where its value falls on the axis, in order.
+private func expectPositions(
+    _ positions: [CGFloat], of values: [Double], in range: ClosedRange<Double>,
+    from start: CGFloat, length: CGFloat, sourceLocation: SourceLocation = #_sourceLocation
+) {
+    #expect(positions.count == values.count, sourceLocation: sourceLocation)
+    for (position, value) in zip(positions, values) {
+        let expected = start + CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound)) * length
+        #expect(abs(position - expected) < 1e-6, "tick \(value)", sourceLocation: sourceLocation)
+    }
+}
+
 @Suite("PlotAxisLayout")
 struct PlotAxisLayoutTests {
+    private func tickLabelWidth(_ labels: [String], _ style: WorkbenchChartStyle) -> CGFloat {
+        PlotTextMeasurer.maxTickLabelWidth(
+            labels, fontSize: style.tickLabelFontSize, fontName: style.fontName, boldFontName: style.boldFontName
+        )
+    }
+
 
     @Test("tick generation stays bounded when the range is below floating-point resolution")
     func tickGenerationTerminatesForUnresolvableRanges() {
@@ -71,8 +89,8 @@ struct PlotAxisLayoutTests {
         #expect(abs(short - repeatShort) < 0.0001)
     }
 
-    @Test("XY and heatmap call the shared measurement helper")
-    func xyAndHeatmapUseSharedMeasurementHelper() {
+    @Test("Heatmap calls the shared measurement helper")
+    func heatmapUsesSharedMeasurementHelper() {
         let style = WorkbenchChartStyle()
         let text = "Intensity (counts)"
         let shared = PlotTextMeasurer.measuredWidth(
@@ -81,11 +99,6 @@ struct PlotAxisLayoutTests {
             fontName: style.fontName,
             boldFontName: style.boldFontName
         )
-        let xy = WorkbenchChartRenderer().measureTextWidth(
-            text,
-            size: style.axisTitleFontSize,
-            style: style
-        )
         let heatmap = HeatmapPlotLayout.measuredTextWidth(
             text,
             fontSize: style.axisTitleFontSize,
@@ -93,7 +106,6 @@ struct PlotAxisLayoutTests {
             boldFontName: style.boldFontName
         )
 
-        #expect(abs(shared - xy) < 0.0001)
         #expect(abs(shared - heatmap) < 0.0001)
     }
 
@@ -152,15 +164,13 @@ struct PlotAxisLayoutTests {
             maxSideInset: 220
         )
 
-        #expect(short.maxTickLabelWidth < long.maxTickLabelWidth)
         #expect(short.requiredLeftPadding < long.requiredLeftPadding)
         #expect(short.requiredLeftPadding >= 80)
-        #expect(short.titleCenterX < short.tickLabelLaneLeadingX)
+        // The title lane ends left of the widest tick label, which ends at the lane's trailing edge.
+        #expect(short.titleCenterX < short.tickLabelLaneTrailingX - tickLabelWidth(["1", "2"], style))
         #expect(short.tickLabelLaneTrailingX <= short.requiredLeftPadding)
-        #expect(long.titleCenterX < long.tickLabelLaneLeadingX)
+        #expect(long.titleCenterX < long.tickLabelLaneTrailingX - tickLabelWidth(["12345", "678901234"], style))
         #expect(long.tickLabelLaneTrailingX <= long.requiredLeftPadding)
-        #expect(empty.maxTickLabelWidth == 0)
-        #expect(empty.axisTitleTextWidth == 0)
         #expect(empty.axisTitleLaneWidth == 0)
         #expect(empty.requiredLeftPadding == 80)
         #expect(empty.titleCenterX >= 0)
@@ -238,32 +248,13 @@ struct PlotAxisLayoutTests {
         #expect(layout.xTicks[0].labelPoint.y < layout.plotRect.minY)
         #expect(layout.legendRows.count == payload.series.count)
         #expect(layout.pointDotHitTargets.count == payload.series[0].x.count)
-        #expect(layout.pointLabelHitTargets.count == payload.series[0].x.count)
     }
 
-    @Test("X-axis lane spacing responds to tick label width")
-    func xAxisLaneSpacingRespondsToTickLabelWidth() {
+    @Test("X-axis lane keeps the title below the tick labels and inside the bottom padding")
+    func xAxisLaneSeparatesTitleFromTickLabels() {
         let style = WorkbenchChartStyle()
-        let short = PlotAxisSpacingCalculator.xAxisLane(
+        let lane = PlotAxisSpacingCalculator.xAxisLane(
             axisTitleText: "X",
-            tickLabels: ["1", "2"],
-            axisTitleFontSize: style.axisTitleFontSize,
-            axisTitleFontName: style.fontName,
-            axisTitleBold: false,
-            axisTitleBoldFontName: style.boldFontName,
-            tickLabelFontSize: style.tickLabelFontSize,
-            tickLabelFontName: style.fontName,
-            tickLabelBold: false,
-            tickLabelBoldFontName: style.boldFontName,
-            minimumAxisTitleLane: 24,
-            titleToTickGap: 4,
-            tickToPlotGap: 5,
-            baseBottomPadding: 88,
-            maxSideInset: 220
-        )
-        let long = PlotAxisSpacingCalculator.xAxisLane(
-            axisTitleText: "X",
-            tickLabels: ["12345", "678901234"],
             axisTitleFontSize: style.axisTitleFontSize,
             axisTitleFontName: style.fontName,
             axisTitleBold: false,
@@ -279,11 +270,9 @@ struct PlotAxisLayoutTests {
             maxSideInset: 220
         )
 
-        #expect(short.maxTickLabelWidth < long.maxTickLabelWidth)
-        #expect(short.requiredBottomPadding >= 88)
-        #expect(short.titleCenterY < short.tickLabelCenterY)
-        #expect(long.titleCenterY < long.tickLabelCenterY)
-        #expect(short.tickLabelTopY <= short.requiredBottomPadding)
+        #expect(lane.requiredBottomPadding >= 88)
+        #expect(lane.titleCenterY < lane.tickLabelCenterY)
+        #expect(lane.tickLabelCenterY <= lane.requiredBottomPadding)
     }
 
     @Test("PlotAxisLayoutPlan exposes shared x and y ticks")
@@ -360,7 +349,9 @@ struct PlotAxisLayoutTests {
         let plan = PlotAxisLayoutPlan.compute(options: resolved, payload: payload, style: style)
 
         let directY = PlotAxisSpacingCalculator.niceTicks(min: 0, max: 360, targetCount: style.tickTargetY)
-        #expect(plan.yTicks.map(\.value) == directY.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: resolved)
+        expectPositions(plan.yTicks.map(\.tickPoint.y), of: directY.ticks, in: bounds.yMin...bounds.yMax,
+                        from: plan.plotRect.minY, length: plan.plotRect.height)
 
         let directX = PlotAxisSpacingCalculator.resolvedXTicks(
             min: 0,
@@ -368,7 +359,8 @@ struct PlotAxisLayoutTests {
             plotRect: plan.plotRect,
             style: style
         )
-        #expect(plan.xTicks.map(\.value) == directX.ticks)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directX.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("PlotAxisLayoutPlan.compute determines plotRect.minX from axis lane, not raw paddingLeft")
@@ -390,7 +382,6 @@ struct PlotAxisLayoutTests {
         // The Y-lane must expand beyond paddingLeft=10 to accommodate tick labels + axis title.
         #expect(plan.plotRect.minX > opts.paddingLeft,
                 "plotRect.minX must come from the computed Y axis lane, not from raw paddingLeft")
-        #expect(plan.yAxisLane.requiredLeftPadding == plan.plotRect.minX)
     }
 
     @Test("Rotated Y-axis title: long label does not increase requiredLeftPadding beyond font line height")
@@ -430,12 +421,15 @@ struct PlotAxisLayoutTests {
         )
 
         // The long Y title is much wider as text, but requiredLeftPadding must not grow with it.
-        #expect(longLabel.axisTitleTextWidth > shortLabel.axisTitleTextWidth,
-                "Long label must have greater text width (precondition)")
+        let shortTextWidth = PlotTextMeasurer.measuredWidth("R(3ω) (Ω)", fontSize: 25, fontName: style.fontName)
+        let longTextWidth = PlotTextMeasurer.measuredWidth(
+            "E(3ω)_AHE / (E³_x · σ_xx) (mΩ·μm³/V²)", fontSize: 25, fontName: style.fontName
+        )
+        #expect(longTextWidth > shortTextWidth, "Long label must have greater text width (precondition)")
         #expect(abs(longLabel.requiredLeftPadding - shortLabel.requiredLeftPadding) < 4,
                 "requiredLeftPadding must not grow significantly with Y title text length")
         // The lane width is derived from font line height, not text width.
-        #expect(longLabel.axisTitleLaneWidth < longLabel.axisTitleTextWidth,
+        #expect(longLabel.axisTitleLaneWidth < longTextWidth,
                 "axisTitleLaneWidth (horizontal footprint) must be smaller than text width for a rotated title")
     }
 
@@ -502,10 +496,11 @@ struct PlotAxisLayoutTests {
         let resolved = WorkbenchChartRenderer().resolvedOptions(payload: payload, base: opts, style: style)
         let plan = PlotAxisLayoutPlan.compute(options: resolved, payload: payload, style: style)
 
-        // The title lane must sit strictly to the left of the tick label lane, with no overlap.
-        let titleLaneRight = plan.yAxisLane.titleCenterX + plan.yAxisLane.axisTitleLaneWidth / 2
-        #expect(titleLaneRight <= plan.yAxisLane.tickLabelLaneLeadingX,
-                "Y-axis title lane must not overlap the tick label lane")
+        // The title must sit strictly to the left of the widest tick label, with no overlap.
+        let titleLineHeight = PlotTextMeasurer.measuredLineHeight(fontSize: style.axisTitleFontSize, fontName: style.fontName)
+        let widestTickLabel = tickLabelWidth(plan.yTicks.map(\.label), style)
+        #expect(plan.yLabelCenter.x + titleLineHeight / 2 <= plan.plotRect.minX - widestTickLabel,
+                "Y-axis title must not overlap the tick labels")
         #expect(plan.yLabelHitRect.maxX <= plan.yTickHitRect.minX + 2,
                 "Y label hit rect must not overlap Y tick hit rect")
     }
@@ -549,7 +544,6 @@ struct PlotAxisLayoutTests {
         let opts = WorkbenchChartRenderer.Options()
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
         #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite && $0.tickPoint.y.isFinite })
         #expect(plan.xTicks.allSatisfy { $0.labelPoint.x.isFinite && $0.labelPoint.y.isFinite })
     }
@@ -568,14 +562,16 @@ struct PlotAxisLayoutTests {
         let opts = WorkbenchChartRenderer.Options()
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
+        #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite })
         let directTicks = PlotAxisSpacingCalculator.resolvedXTicks(
             min: 0,
             max: 1,
             plotRect: plan.plotRect,
             style: WorkbenchChartStyle()
         )
-        #expect(plan.xTicks.map(\.value) == directTicks.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: opts)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directTicks.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("fixedXMin/fixedXMax still override the finite automatic X extent")
@@ -594,14 +590,16 @@ struct PlotAxisLayoutTests {
         opts.fixedXMax = 10
         let plan = PlotAxisLayoutPlan.compute(options: opts, payload: payload)
 
-        #expect(plan.xTicks.allSatisfy { $0.value.isFinite })
+        #expect(plan.xTicks.allSatisfy { $0.tickPoint.x.isFinite })
         let directTicks = PlotAxisSpacingCalculator.resolvedXTicks(
             min: -10,
             max: 10,
             plotRect: plan.plotRect,
             style: WorkbenchChartStyle()
         )
-        #expect(plan.xTicks.map(\.value) == directTicks.ticks)
+        let bounds = PlotAxisBounds.resolve(payload: payload, options: opts)
+        expectPositions(plan.xTicks.map(\.tickPoint.x), of: directTicks.ticks, in: bounds.xMin...bounds.xMax,
+                        from: plan.plotRect.minX, length: plan.plotRect.width)
     }
 
     @Test("Shared axis-spacing logic stays out of RSM-owned sources")

@@ -37,7 +37,7 @@ struct NewSampleFieldsTests {
         let d = try draft(fields())
         #expect(d.substrateDescription == "o STO(001)")
         #expect(d.sampleUID == "uid-1")
-        #expect(d.numericTags["生长脉冲频率"] == Double(RegistryGrowthPulseMapper.defaultHz))
+        #expect(d.numericTags["生长脉冲频率"] == Double(GrowthPulseText.defaultHz))
         #expect(d.numericDisplay["生长脉冲频率"] == "2 Hz")
     }
 
@@ -90,26 +90,10 @@ struct NewSampleFieldsTests {
         #expect(m["RHEED Focus"] == nil)
     }
 
-    @Test("Same value, same number and unit text whether it comes from an Excel cell or the form")
-    func parityWithRegistryImport() throws {
-        // Excel cells (parsed by the Registry import path) vs. the form (raw number).
-        let excel: [(key: String, cell: String, formKey: String, formValue: Double)] = [
-            ("生长温度", "650 C", "生长温度", 650),
-            ("氧压", "125 mT", "氧压", 125),
-            ("能量", "250 mJ", "激光器输出能量", 250),
-            ("能量", "40 mJ", "镜前能量", 40),
-            ("电压", "25.2 kV", "激光器电压", 25.2)
-        ]
-        for row in excel {
-            let imported = try #require(LibraryRegistryParser.numericEntry(canonicalKey: row.key, value: row.cell))
-            #expect(imported.display == LibraryRegistryParser.numericDisplay(canonicalKey: row.formKey, number: row.formValue))
-        }
-    }
-
     @Test("Every unit used by a form tag comes from the one unit table")
     func unitsLiveInOneTable() {
         for tag in ["镜前能量", "激光器电压", "激光器输出能量", "样品高度", "生长脉冲频率", "生长温度", "氧压"] {
-            #expect(LibraryRegistryParser.numericUnits[tag] != nil)
+            #expect(NumericFieldText.units[tag] != nil)
         }
     }
 
@@ -122,13 +106,12 @@ struct NewSampleFieldsTests {
         #expect(back == f)
     }
 
-    @Test("One substrate: makeDrafts equals makeDraft and keeps the base id")
+    @Test("One substrate: one draft that keeps the base id")
     func singleSubstrateUnchanged() throws {
         let f = fields()
         let drafts = try f.makeDrafts(sampleUID: "smp_abc", choices: choices()).get()
         #expect(drafts.count == 1)
         #expect(drafts[0].sampleUID == "smp_abc")
-        #expect(drafts[0] == (try f.makeDraft(sampleUID: "smp_abc", choices: choices()).get()))
     }
 
     @Test("Several substrates make one draft each: same batch and growth record, stable ids")
@@ -165,11 +148,10 @@ struct NewSampleFieldsTests {
         #expect(try f.makeDrafts(sampleUID: "smp_abc", choices: choices()).get().count == 1)
     }
 
-    @Test("A registry rules file without the option lists still decodes (empty lists)")
+    @Test("A rules file without the option lists still decodes (empty lists)")
     func oldRulesFileDecodes() throws {
         let json = """
-        {"sampleHeaderAliases":[],"excludedSheetNames":[],"sampleCellSeparators":"/",
-         "batchHeaderAliases":[],"substrateHeaderAliases":[],"numericKeyAliases":{},"metadataLookupAliases":{}}
+        {"numericKeyAliases":{},"excludedSheetNames":[]}
         """
         let rules = try JSONDecoder().decode(FilenameRuleSet.RegistryRules.self, from: Data(json.utf8))
         #expect(rules.labOptions.isEmpty)
@@ -184,7 +166,7 @@ struct NewSampleFormSchemaTests {
     @Test("Every number field's unit label matches the single unit table")
     func unitsMatchUnitTable() {
         for field in schema.numberFields {
-            #expect(field.unit == (LibraryRegistryParser.numericUnits[field.tag] ?? ""), "unit mismatch for \(field.key)")
+            #expect(field.unit == (NumericFieldText.units[field.tag] ?? ""), "unit mismatch for \(field.key)")
         }
     }
 

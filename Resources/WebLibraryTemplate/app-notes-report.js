@@ -363,7 +363,7 @@ function baseRenderMetadataPanel(sample) {
   const ordered = Array.isArray(sample.orderedMetadata) && sample.orderedMetadata.length
     ? sample.orderedMetadata
     : Object.entries(sample.metadata ?? {}).map(([key, value]) => ({ key, value }));
-  const numericEntries = Object.entries(sample.numericDisplay ?? {}).filter(([, value]) => !isEmptyMetadataValue(value));
+  const numericEntries = sampleNumericEntries(sample);
   const additionalMetadata = ordered.filter(
     (item) => !isDuplicateMetadataKey(item.key) && !isEmptyMetadataValue(item.value),
   );

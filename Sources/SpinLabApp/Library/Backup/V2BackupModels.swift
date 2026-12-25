@@ -20,7 +20,7 @@ struct V2BackupAssetCounts: Codable, Equatable, Sendable {
     var pendingOperations: Int
 }
 
-/// A thing the Library depends on that lives outside its folder (Registry workbook, Rules Book,
+/// A thing the Library depends on that lives outside its folder (Web Library, Rules Book,
 /// settings, import queue). Recorded, not copied.
 struct V2BackupExternalItem: Codable, Equatable, Sendable {
     var name: String
@@ -93,9 +93,6 @@ extension V2BackupExternalItem {
     /// The places outside the Library folder that the Library still depends on (design-11 P12).
     static func items(from settings: LibrarySettings, fileManager: FileManager = .default) -> [V2BackupExternalItem] {
         let candidates: [(String, String?)] = [
-            ("Registry (internal copy)", settings.registryInternalPath),
-            ("Registry (source)", settings.registrySourcePath),
-            ("Obsidian vault", settings.obsidianExperimentVaultPath),
             ("Web Library repository", settings.webLibraryRepoPath)
         ]
         return candidates.compactMap { name, path in

@@ -39,8 +39,7 @@ struct Task12AHEStoreCandidateTests {
     private func run(_ store: AHEWorkspaceStore, hits: [WorkflowMeasurementSearchHit]) async throws {
         store.cachedSearchResults = hits
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue, queryText: "", selectedIDs: Set(hits.map(\.id)),
-            selectedHits: hits, sourceHitCount: hits.count, selectionSource: .canonicalSnapshot))
+            selectedHits: hits))
         try await settle(store)
     }
 
@@ -119,9 +118,7 @@ struct Task12AHEStoreCandidateTests {
         #expect(store.isCurrent(first))
 
         // Run start: stale immediately and no offer while rendering.
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue, queryText: "", selectedIDs: [h.id], selectedHits: [h],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot))
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: [h]))
         #expect(store.isPlotRendering)
         #expect(!store.isCurrent(first))
         #expect(store.resultOffer(sampleKey: h.sampleKey, metric: .hc).candidates.isEmpty)
@@ -130,9 +127,7 @@ struct Task12AHEStoreCandidateTests {
         #expect(second.runToken != first.runToken && !store.isCurrent(first) && store.isCurrent(second))
 
         // Cancel.
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue, queryText: "", selectedIDs: [h.id], selectedHits: [h],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot))
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: [h]))
         store.cancelInflightWork()
         try await Task.sleep(nanoseconds: 300_000_000)
         #expect(!store.isCurrent(second))
@@ -184,12 +179,15 @@ struct Task12AHEStoreCandidateTests {
         #expect(offer.candidates.count == 2)
         let computed = offer.candidates[0], corrected = offer.candidates[1]
         #expect(computed.origin == .computed)
-        #expect(corrected.origin == .manualOverride(reason: "checked by eye") && corrected.value == 0.012)
+        #expect(corrected.origin == .manualOverride(reason: "checked by eye", revision: store.resultOverrideRevision) && corrected.value == 0.012)
         #expect(store.isCurrent(computed) && store.isCurrent(corrected))
         #expect(store.resultOffer(sampleKey: h.sampleKey, metric: .rAHE).candidates.count == 1, "Hc override does not leak to R_AHE")
 
         // Editing the override makes the older panel input stale; the computed value too (panel was opened with both).
         store.updateHcCandidate(rawValue: "0.013", rawReason: "again")
+        #expect(!store.isCurrent(corrected))
+        // Typing the first value and reason back is a later edit; the older candidate stays stale.
+        store.updateHcCandidate(rawValue: "0.012", rawReason: "checked by eye")
         #expect(!store.isCurrent(corrected))
 
         // Re-analysis: the draft belongs to the old run and is not offered next to the new computed value.
@@ -227,8 +225,7 @@ struct Task12AHEStoreCandidateTests {
         let h = hit(file: file)
         store.cachedSearchResults = [h]
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue, queryText: "", selectedIDs: [h.id],
-            selectedHits: [h], sourceHitCount: 1, selectionSource: .canonicalSnapshot))
+            selectedHits: [h]))
         session = "session-2"   // switched before the run finished
         try await settle(store)
         #expect(store.resultOffer(sampleKey: h.sampleKey, metric: .hc).candidates.isEmpty)

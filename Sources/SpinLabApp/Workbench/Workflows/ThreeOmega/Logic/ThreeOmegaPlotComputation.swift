@@ -70,6 +70,7 @@ enum ThreeOmegaPlotComputation {
         )
         result.rtSourceFilePath = rt.sourceFilePath
         result.rtChannelID = rt.channelID
+        result.method = ThreeOmegaAlgorithm.method(sweeps: sweeps, extraction: method)
         return result
     }
 
@@ -153,20 +154,25 @@ enum ThreeOmegaPlotComputation {
         }
     }
 
-    /// Temperatures left off the R_AHE–T plot because the high-field fit failed (no window fallback).
+    /// Temperatures left off the R_AHE–T plot, for 1ω and for the analysed harmonic alike, with the reason from the extraction.
+    /// One line per curve and reason, so a curve that is missing altogether reads as one sentence.
     static func raheNotes(ingestion: ThreeOmegaIngestionResult, methods: Methods = Methods()) -> [String] {
-        raheNotesForSweeps(ingestion.fieldSweeps, method: methods.rahe3omega)
-    }
-
-    static func raheNotesForSweeps(_ sweeps: [ThreeOmegaFieldSweepResult], method: ThreeOmegaV3Method) -> [String] {
-        guard method == .highField else { return [] }
-        return sweeps
-            .filter { abs($0.iRms) > 1e-30 && !($0.v3omegaFit?.isFinite ?? false) }
-            .sorted { $0.temperatureK < $1.temperatureK }
-            .map {
-                String(format: "%g K: ", ($0.temperatureK * 10).rounded() / 10)
-                    + "\(ThreeOmegaV3Method.highField.rawValue) — HFE fit unavailable; not drawn (no window-average fallback)"
+        let sweeps = ingestion.fieldSweeps.sorted { ($0.temperatureK, $0.device) < ($1.temperatureK, $1.device) }
+        let namesDevice = Set(sweeps.map(\.device)).count > 1
+        return [(1, methods.rahe1omega), (3, methods.rahe3omega)].flatMap { harmonic, method -> [String] in
+            var places: [String: [String]] = [:], order: [String] = []
+            for sweep in sweeps {
+                guard let why = sweep.raheAbsenceReason(harmonic: harmonic, method: method) else { continue }
+                let curve = harmonic == 1 ? 1 : sweep.standardInput?.harmonic ?? 3
+                let other = method == .highField ? "the window average is not used in its place" : "HFE is not used in its place"
+                let text = "\(method.rawValue) gives no R_AHE(\(curve)ω) (\(why)); not drawn, and \(other)"
+                if places[text] == nil { order.append(text) }
+                places[text, default: []].append(
+                    String(format: "%g K", (sweep.temperatureK * 10).rounded() / 10) + (namesDevice ? " (\(sweep.device))" : "")
+                )
             }
+            return order.map { "\((places[$0] ?? []).joined(separator: ", ")): \($0)" }
+        }
     }
 
     // MARK: - Sample comparison (#508)

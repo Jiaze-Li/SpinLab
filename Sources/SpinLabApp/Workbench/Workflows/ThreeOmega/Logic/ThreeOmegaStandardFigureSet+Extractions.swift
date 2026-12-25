@@ -45,7 +45,7 @@ extension ThreeOmegaStandardFigureSet {
     static func hasFit(_ sweeps: [Sweep]) -> Bool { sweeps.allSatisfy { $0.extraction?.hasFit == true } }
 
     static func devicesWithoutFit(_ sweeps: [Sweep]) -> [String] {
-        Array(Set(sweeps.filter { $0.extraction?.hasFit != true }.map { deviceLabel($0.device) }))
+        Array(Set(sweeps.filter { $0.extraction?.hasFit != true }.map { "\(deviceLabel($0.device)) (\($0.extraction?.hfeReason ?? "not extracted"))" }))
     }
 
     static func sweepFacts(_ s: Sweep) -> C.SweepFacts {
@@ -61,7 +61,7 @@ extension ThreeOmegaStandardFigureSet {
         sweeps.flatMap { s -> [String] in
             guard let extraction = s.extraction else { return [] }
             var out: [String] = []
-            if extraction.raheHFEOhm == nil { out.append("\(s.datasetID): R_AHE(\(s.harmonic)ω) by HFE does not exist (too few high-field points); the window average is not used in its place") }
+            if extraction.raheHFEOhm == nil { out.append("\(s.datasetID): R_AHE(\(s.harmonic)ω) by HFE does not exist (\(extraction.hfeReason)); the window average is not used in its place") }
             if extraction.hcT == nil { out.append("\(s.datasetID): Hc(\(s.harmonic)ω) does not exist (no single midpoint crossing in each field direction)") }
             return out
         }

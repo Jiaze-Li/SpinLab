@@ -9,16 +9,6 @@ struct V72InboxWorkflowPreservationTests {
 
     // MARK: - Pending draft tests (SpinLabAppState routing)
 
-    @Test("unknown workflow ID is preserved in pendingDisplayAutoValues when workflowDefinitions is empty")
-    func unknownWorkflowPreservedInAutoValues() {
-        let pending = makePending(workflowID: "RT")
-        let appState = makeAppState(pendingImports: [pending])
-
-        let draft = appState.pendingDisplayAutoValues(for: pending)
-
-        #expect(draft.workflowID == "RT")
-    }
-
     @Test("unknown workflow ID is preserved in defaultConfirmationDraft when workflowDefinitions is empty")
     func unknownWorkflowPreservedInConfirmationDraft() {
         let pending = makePending(workflowID: "RT")
@@ -27,26 +17,6 @@ struct V72InboxWorkflowPreservationTests {
         let draft = appState.defaultConfirmationDraft(for: pending)
 
         #expect(draft.workflowID == "RT")
-    }
-
-    @Test("nil workflow ID produces empty string in pendingDisplayAutoValues")
-    func nilWorkflowIDProducesEmpty() {
-        let pending = makePending(workflowID: nil)
-        let appState = makeAppState(pendingImports: [pending])
-
-        let draft = appState.pendingDisplayAutoValues(for: pending)
-
-        #expect(draft.workflowID == "")
-    }
-
-    @Test("whitespace-only workflow ID produces empty string in pendingDisplayAutoValues")
-    func whitespaceWorkflowIDProducesEmpty() {
-        let pending = makePending(workflowID: "   ")
-        let appState = makeAppState(pendingImports: [pending])
-
-        let draft = appState.pendingDisplayAutoValues(for: pending)
-
-        #expect(draft.workflowID == "")
     }
 
     // MARK: - Apply sidecar test (InboxArchiveApplyService)
@@ -177,7 +147,6 @@ private final class MockPersistenceForV72: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { archivedRecordsValue }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) { archivedRecordsValue = records }
     func loadProjects() -> [SpinLabDomain.Project] { projectsValue }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) { projectsValue = projects }
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { interactionSnapshotValue }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) { interactionSnapshotValue = snapshot }
 }

@@ -9,7 +9,7 @@ import Foundation
     // Requires: configureFacade(...) must be called before any facade method is invoked.
 
     var isFacadeConfigured: Bool {
-        mutationService != nil
+        saveEditsUseCase != nil
     }
 
     func assertFacadeConfigured(_ method: String = #function) {
@@ -20,7 +20,6 @@ import Foundation
         assertFacadeConfigured()
         guard let outcome = syncLibraryFromFilesForCurrentRoot(offerRecovery: offerRecovery) else { return }
         onApplyExistingIndex?(outcome.syncedIndex)
-        onRefreshActionablePreviewGroups?(nil, nil)
         libraryRootVerificationMessage = outcome.summaryMessage
         libraryRootVerificationPath = outcome.rootPath
     }
@@ -29,7 +28,6 @@ import Foundation
         assertFacadeConfigured()
         guard let outcome = recoverLibraryIndexForCurrentRoot() else { return }
         onApplyExistingIndex?(outcome.syncedIndex)
-        onRefreshActionablePreviewGroups?(nil, nil)
         libraryRootVerificationMessage = outcome.summaryMessage
         libraryRootVerificationPath = outcome.rootPath
     }
@@ -39,62 +37,27 @@ import Foundation
         libraryRootVerificationMessage = "Recovery cancelled. The damaged index was not changed."
     }
 
-    func deleteExistingDrawer(batchId: String) {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = deleteExistingDrawer(mutationService: mutationService, batchId: batchId) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
-
-    func loadLibraryGlobalManualLogs() {
-        assertFacadeConfigured()
-        guard let resolveRegistrySourceURL else { return }
-        switch loadLibraryGlobalManualLogs(resolveRegistrySourceURL: resolveRegistrySourceURL) {
-        case .success:
-            break
-        case let .failure(error):
-            onPresentError?(error, "Log Load Failed")
-        }
-    }
-
-    func markLibraryGlobalManualLogStatus(rowIndex: Int, status: LibraryManualLogStatus) {
-        assertFacadeConfigured()
-        guard let resolveRegistrySourceURL else { return }
-        switch markLibraryGlobalManualLogStatus(rowIndex: rowIndex, status: status, resolveRegistrySourceURL: resolveRegistrySourceURL) {
-        case .success:
-            break
-        case let .failure(error):
-            onPresentError?(error, "Status Update Failed")
-        }
-    }
-
-    func loadLibraryMetadataSyncLogs() {
-        assertFacadeConfigured()
-        guard let resolveRegistrySourceURL else { return }
-        switch loadLibraryMetadataSyncLogs(resolveRegistrySourceURL: resolveRegistrySourceURL) {
-        case .success:
-            break
-        case let .failure(error):
-            onPresentError?(error, "Log Load Failed")
-        }
+    /// Deleting a batch is closed: it reports that and touches no file.
+    func deleteExistingDrawer() {
+        libraryDrawerMessage = nil
+        libraryDrawerError = LibraryDrawerError.deletionDisabledMessage
     }
 
     /// Returns the real save outcome so callers (Save and Switch) can tell "sample file not saved" from
-    /// "sample saved, registry sync warned"; `nil` means the save could not even start.
+    /// "sample saved with a warning"; `nil` means the save could not even start.
     @discardableResult
     func saveLibrarySampleEdits() -> SaveLibrarySampleEditsOutcome? {
         assertFacadeConfigured()
-        guard let saveEditsUseCase, let resolveRegistrySourceURL else { return nil }
-        let outcome = saveLibrarySampleEdits(useCase: saveEditsUseCase, resolveRegistrySourceURL: resolveRegistrySourceURL)
+        guard let saveEditsUseCase else { return nil }
+        let outcome = saveLibrarySampleEdits(useCase: saveEditsUseCase)
         switch outcome {
         case let .success(rootURLForCommit, nonFatalError, message):
             if let rootURL = rootURLForCommit {
-                onCommitLibraryMutation?(rootURL, libraryPreview?.index)
+                onCommitLibraryMutation?(rootURL)
             }
             if let nonFatalError {
-                onPresentError?(nonFatalError, "Sync Warning")
-                facadeLogger?.warning(.library, "Library sample edit saved with sync warning", metadata: [
+                onPresentError?(nonFatalError, "Saved with a Warning")
+                facadeLogger?.warning(.library, "Library sample edit saved with a warning", metadata: [
                     "reason": nonFatalError.localizedDescription
                 ])
             }
@@ -108,37 +71,5 @@ import Foundation
             ])
         }
         return outcome
-    }
-
-    func prepareLibrarySyncReview(precomputedDiff: LibraryDiff? = nil) {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let refreshState = prepareLibrarySyncReview(mutationService: mutationService, precomputedDiff: precomputedDiff) {
-            onRefreshActionablePreviewGroups?(refreshState.diff, refreshState.baselineIndex)
-        }
-    }
-
-    func refreshLibraryIncremental() {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = refreshLibraryIncremental(mutationService: mutationService) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
-
-    func createDrawersFromPreview() {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = createDrawersFromPreview(mutationService: mutationService) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
-    }
-
-    func createDrawersForSelection(batchId: String?, sampleId: String?) {
-        assertFacadeConfigured()
-        guard let mutationService else { return }
-        if let context = createDrawersForSelection(mutationService: mutationService, batchId: batchId, sampleId: sampleId) {
-            onCommitLibraryMutation?(context.rootURL, context.previewIndex)
-        }
     }
 }

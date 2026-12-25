@@ -24,7 +24,6 @@ struct RSMFormalPlotTests {
         let candidate = try RSMPlotComputation.run(
             measurement: measurement,
             title: "PN100 · HL",
-            sourceRef: "dst_rsm_1",
             requestedView: .hl,
             adaptView: true,
             display: .init(displayState: display)
@@ -76,7 +75,7 @@ struct RSMFormalPlotTests {
         )
         let measurement = try RSMTextLoader.parseMeasurement(text: Self.sampleRSM, sourceFilePath: "scan_hl.txt")
         let candidate = try RSMPlotComputation.run(
-            measurement: measurement, title: "HL Scan", sourceRef: stored.datasetIDs[0],
+            measurement: measurement, title: "HL Scan",
             requestedView: .hl, adaptView: true, display: .init(displayState: .init())
         )
         let input = PlotInputRef(datasetID: stored.datasetIDs[0], channelID: measurementFileChannelID, revision: 1)
@@ -132,10 +131,7 @@ struct RSMFormalPlotTests {
         #expect(store.usesFormalPlotSave(isV2Library: true))
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) != nil)
 
-        store.runAnalysis(selectedHitsSnapshot: .init(
-            workflowID: WorkflowKey.rsm.rawValue, queryText: "rsm", selectedIDs: [hit.id], selectedHits: [hit],
-            sourceHitCount: 1, selectionSource: .canonicalSnapshot
-        ))
+        store.runAnalysis(selectedHitsSnapshot: .init(selectedHits: [hit]))
         try await waitUntil { !store.isAnalyzing && store.latestCandidate != nil }
 
         #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)

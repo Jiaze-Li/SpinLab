@@ -63,8 +63,6 @@ struct PR148SecurityScopedSearchTests {
         let settings = LibrarySettings(
             rootPath: tmp.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -96,8 +94,6 @@ struct PR148SecurityScopedSearchTests {
         let settings = LibrarySettings(
             rootPath: tmp.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -129,8 +125,6 @@ struct PR148SecurityScopedSearchTests {
         let settings = LibrarySettings(
             rootPath: tmp.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],

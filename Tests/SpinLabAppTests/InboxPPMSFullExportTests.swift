@@ -29,12 +29,12 @@ struct InboxPPMSFullExportTests {
         try write("log", to: run.appendingPathComponent("details/\(name).log"))
         try write("png", to: run.appendingPathComponent("\(name)_plots_snapshot.png"))
 
-        let imported = InboxImportFilterService().importMeasurementFiles(
+        let imported = InboxImportFilterService().scanMeasurementSourceFiles(
             from: [root],
             allowedFileExtensions: ["csv", "dat", "lvm", "txt", "ibw"]
         )
 
-        #expect(imported.map(\.fileName) == ["\(name)_full.csv"])
+        #expect(imported.map(\.lastPathComponent) == ["\(name)_full.csv"])
     }
 
     @Test("a slim CSV without its full CSV is still imported")
@@ -44,9 +44,9 @@ struct InboxPPMSFullExportTests {
         let name = "PN120_110_0deg_3w_FT_100K-5K"
         try write("slim", to: root.appendingPathComponent("\(name)/\(name).csv"))
 
-        let imported = InboxImportFilterService().importMeasurementFiles(from: [root], allowedFileExtensions: ["csv"])
+        let imported = InboxImportFilterService().scanMeasurementSourceFiles(from: [root], allowedFileExtensions: ["csv"])
 
-        #expect(imported.map(\.fileName) == ["\(name).csv"])
+        #expect(imported.map(\.lastPathComponent) == ["\(name).csv"])
     }
 
     @Test("several runs: each keeps only its own full CSV")
@@ -61,9 +61,9 @@ struct InboxPPMSFullExportTests {
         // A CSV that only looks like a slim copy of a different run stays.
         try write("other", to: root.appendingPathComponent("PN120_001_0deg_3w_FT/notes.csv"))
 
-        let imported = InboxImportFilterService().importMeasurementFiles(from: [root], allowedFileExtensions: ["csv"])
+        let imported = InboxImportFilterService().scanMeasurementSourceFiles(from: [root], allowedFileExtensions: ["csv"])
 
-        #expect(Set(imported.map(\.fileName)) == Set(names.map { "\($0)_full.csv" } + ["notes.csv"]))
+        #expect(Set(imported.map(\.lastPathComponent)) == Set(names.map { "\($0)_full.csv" } + ["notes.csv"]))
     }
 
     @Test("full CSV path is derived from the slim CSV's folder and name")

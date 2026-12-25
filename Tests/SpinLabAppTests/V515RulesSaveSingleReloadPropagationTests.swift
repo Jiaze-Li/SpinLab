@@ -41,8 +41,6 @@ struct V515RulesSaveSingleReloadPropagationTests {
                             rootURL: FileManager.default.temporaryDirectory
                                 .appendingPathComponent("spinlab-single-reload-\(UUID().uuidString)", isDirectory: true)
                         ),
-                        sampleRegistry: XLSXPrefixSampleRegistryIndex.fromEnvironment(previewRowCount: 10),
-                        registrySubstrateRules: RegistrySubstrateRuleBook(),
                         routingCapabilities: .live,
                         ruleRuntime: DefaultRuleRuntimeCapability(),
                         dataActor: SpinLabDataActor()
@@ -98,7 +96,6 @@ private final class NoOpPersistenceForSingleReloadTest: SpinLabPersistence {
     func loadArchivedRecords() -> [SpinLabDomain.ArchivedRecord] { [] }
     func saveArchivedRecords(_ records: [SpinLabDomain.ArchivedRecord]) {}
     func loadProjects() -> [SpinLabDomain.Project] { [] }
-    func saveProjects(_ projects: [SpinLabDomain.Project]) {}
     func loadInteractionSnapshot() -> SpinLabInteractionSnapshot { SpinLabInteractionSnapshot() }
     func saveInteractionSnapshot(_ snapshot: SpinLabInteractionSnapshot) {}
 }

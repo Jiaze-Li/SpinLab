@@ -7,11 +7,9 @@ struct AutoPlotReport: Identifiable, Equatable, Sendable {
     /// What was plotted: the Dataset for AFM; one device or one Sample for 3ω.
     let subjectID: String
     let revision: Int?
-    let sampleUID: String?
     /// Short name of the subject for the report list ("3ω device 30deg"); nil for a plain Dataset.
     let label: String?
     let result: AutoPlotRunResult
-    let finishedAt: Date
     var id: String { "\(workflowID)|\(subjectID)#\(revision.map(String.init) ?? "now")" }
 
     /// The line shown in the report list.

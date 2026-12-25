@@ -134,8 +134,7 @@ shared settings `showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `lege
 Store protocols: `WorkbenchPlottingStore` (canvas interactions, delegated to
 `TabRenderManager`); `WorkbenchCartesianXYPlottingStore` (adds
 `WorkbenchGlobalPlotDefaultsProviding`; heatmap stores don't conform);
-`WorkbenchRunTraceProviding` (owns `currentRunTrace`, not part of the plot protocol);
-`WorkbenchWorkspaceProviding` composes them. Main Board column views pass slots only and
+`WorkbenchWorkspaceProviding` composes them and owns `currentRunTrace` (not part of the plot protocols). Main Board column views pass slots only and
 never touch `TabRenderState` / `TabRenderManager` internals.
 
 ## Series, Legend, Overlays (Cartesian XY)

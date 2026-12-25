@@ -80,9 +80,7 @@ struct RTSemanticWorkflowTests {
     }
 
     private func run(_ store: RTWorkspaceStore, _ hits: [WorkflowMeasurementSearchHit]) async throws {
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: "rt", queryText: "", selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: hits
         ))
         for _ in 0..<500 where store.isAnalyzing || store.isDisplayRendering { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!store.isAnalyzing)
@@ -108,7 +106,7 @@ struct RTSemanticWorkflowTests {
         let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
         let second = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
         let summaries = try await BuildSampleWorkSummariesUseCase(chartLinkedBasenamesForSample: { _ in [] }).execute(.init(
-            hits: [try hit(e, id), try hit(e, second)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")], refreshedAt: Date()
+            hits: [try hit(e, id), try hit(e, second)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")]
         ))
         #expect(summaries.first?.unknownWorkflowIDs == [])
         #expect(summaries.first?.workflowRows.first?.fileCount == 2)
@@ -122,7 +120,7 @@ struct RTSemanticWorkflowTests {
         let results = try two.flatMap { analyze(e, try hit(e, $0)) }
         #expect(results.map(\.channelID) == ["ch1", "ch3"] && results[1].rxx == [8, 9, 7])
         #expect(results.map(\.device) == ["30deg", "60deg"])
-        let payload = try #require(RTPlotRenderer().makePayload(results: results))
+        let payload = try #require(RTPlotRenderer().makePayloads(results: results)?.manifestPayload)
         #expect(Set(payload.series.compactMap { $0.metadata[WorkbenchSeriesOrderKeyResolver.seriesIdentityMetadataKey] }).count == 2)
 
         selected.channels = ["ch2"]

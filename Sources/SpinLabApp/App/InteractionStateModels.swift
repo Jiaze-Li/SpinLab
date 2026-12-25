@@ -41,13 +41,9 @@ struct SpinLabInteractionSnapshot: Codable, Equatable {
     var selectedArchivedRecordID: UUID?
     var workbenchResultDraft: String = ""
     var lastSeenRoutingRuleFingerprint: String?
-    var libraryActiveSelectionSource: LibrarySelectionSource = .browser
     var librarySelectedPrefix: String?
     var librarySelectedBatchId: String?
     var librarySelectedSampleId: String?
-    var libraryBrowserSelectedPrefix: String?
-    var libraryBrowserSelectedBatchId: String?
-    var libraryBrowserSelectedSampleId: String?
     var inboxWorkspaceByPendingID: [String: InboxPendingWorkspaceState] = [:]
     var sidebar: SidebarInteractionState = SidebarInteractionState()
     var libraryView: LibraryInteractionState = LibraryInteractionState()

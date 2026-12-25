@@ -232,7 +232,7 @@ struct EditBatchGrowthSheetView: View {
                 updated.numericDisplay.removeValue(forKey: field.tag)
             } else if let num = Double(raw) {
                 updated.numericTags[field.tag] = num
-                updated.numericDisplay[field.tag] = LibraryRegistryParser.numericDisplay(canonicalKey: field.tag, number: num)
+                updated.numericDisplay[field.tag] = NumericFieldText.text(num, field: field.tag)
             } else {
                 errorMessage = "\(field.displayLabel) needs a number."
                 return

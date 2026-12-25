@@ -56,7 +56,6 @@ struct InboxAgentApplyTests {
             importPipeline: pipeline,
             draftBuilder: InboxConfirmationDraftBuilder(
                 metadataExtension: pipeline.metadataExtension,
-                sampleRegistry: SnapshotSampleRegistryIndex(snapshot: .empty()),
                 workflowDefinitions: WorkflowDefinitionStore().loadResult().definitions
             )
         )
@@ -144,7 +143,7 @@ struct InboxAgentApplyTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         try Self.write("one", "one", in: folder)
         try Self.write("two", "two", in: folder)
-        #expect(InboxAgentArchiveWriter.renameWithoutReplacing(folder.appending(path: "one"), to: folder.appending(path: "two")) == .nameTaken)
+        #expect(AtomicFileWriter.renameWithoutReplacing(folder.appending(path: "one"), to: folder.appending(path: "two")) == .nameTaken)
         #expect(Self.read("two", in: folder) == "two")
         #expect(Self.read("one", in: folder) == "one")
     }

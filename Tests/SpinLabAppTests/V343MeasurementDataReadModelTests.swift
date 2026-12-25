@@ -168,10 +168,6 @@ struct V343MeasurementDataReadModelTests {
         #expect(plainPointer != nil)
     }
 
-    // MARK: - Alias book: present → display label with alias badge
-
-    // MARK: - Alias book: absent → plain key, no crash
-
     // MARK: - Store projection trigger timing
 
     @Test("loadMeasurementDataForCurrentSelection populates measurementData when selection and root are set")
@@ -186,7 +182,6 @@ struct V343MeasurementDataReadModelTests {
 
         let featureStore = LibraryFeatureStore()
         featureStore.librarySelectedSampleId = "SK-F"
-        featureStore.libraryActiveSelectionSource = .drawer
         featureStore.librarySettings.rootPath = root.path
 
         featureStore.loadMeasurementDataForCurrentSelection()
@@ -205,67 +200,5 @@ struct V343MeasurementDataReadModelTests {
         featureStore.loadMeasurementDataForCurrentSelection()
 
         #expect(featureStore.measurementData == nil)
-        #expect(featureStore.conditionAliasBook == nil)
-    }
-
-    @Test("conditionAliasBook is nil when alias config file is absent (non-fatal)")
-    @MainActor
-    func aliasBookNilWhenConfigAbsent() throws {
-        let (_, root) = try makeFixture()
-        defer { cleanup(root) }
-
-        var store = WorkbenchMeasurementDataStore()
-        store.append(makeRecord(sampleKey: "SK-G"))
-        try writeStore(store, sampleKey: "SK-G", root: root)
-        // No _spinlab/condition_aliases.json written
-
-        let featureStore = LibraryFeatureStore()
-        featureStore.librarySelectedSampleId = "SK-G"
-        featureStore.libraryActiveSelectionSource = .drawer
-        featureStore.librarySettings.rootPath = root.path
-
-        featureStore.loadMeasurementDataForCurrentSelection()
-
-        #expect(featureStore.measurementData != nil)
-        #expect(featureStore.conditionAliasBook == nil)  // absent config → nil, no crash
-    }
-
-    // MARK: - Empty state condition
-
-    // MARK: - Formatted string output (Issue-2: direct text assertions)
-
-    @Test("measurementValueText appends * for overridden value and omits it for plain")
-    func overrideMarkerInFormattedText() {
-        let overridden = measurementValueText(value: 1.05, unit: "T", isOverridden: true)
-        let plain      = measurementValueText(value: 0.05, unit: "T", isOverridden: false)
-        #expect(overridden == "1.05 T *")
-        #expect(plain      == "0.05 T")
-    }
-
-    @Test("conditionDisplayLabel returns canonical with alias annotation when book present")
-    func aliasLabelTextWithBook() throws {
-        let aliasConfigJSON = """
-        {
-          "schemaVersion": 1,
-          "conditionAliases": {
-            "temperature": ["temp"]
-          }
-        }
-        """.data(using: .utf8)!
-        let book = try ConditionAliasConfigLoader().load(from: aliasConfigJSON)
-
-        // "temp" is an alias → label shows canonical (alias: temp)
-        let aliasLabel    = conditionDisplayLabel(key: "temp", aliasBook: book)
-        // "temperature" is already canonical → label is just "temperature"
-        let canonicalLabel = conditionDisplayLabel(key: "temperature", aliasBook: book)
-
-        #expect(aliasLabel == "temperature (alias: temp)")
-        #expect(canonicalLabel == "temperature")
-    }
-
-    @Test("conditionDisplayLabel returns plain key when book is nil")
-    func aliasLabelTextWithoutBook() {
-        let label = conditionDisplayLabel(key: "temperature", aliasBook: nil)
-        #expect(label == "temperature")
     }
 }

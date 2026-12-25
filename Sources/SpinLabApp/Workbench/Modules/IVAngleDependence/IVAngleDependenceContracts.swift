@@ -31,9 +31,5 @@ struct IVAngleDependenceResult: Hashable, Sendable {
     /// Points sorted by angle ascending. Duplicate angles are not merged —
     /// each valid sweep contributes its own point.
     var points: [IVAngleDependencePoint]
-    /// Count of distinct angle values among points (not sweep count).
-    var distinctAngleCount: Int
-    /// True when distinctAngleCount >= 2 (module-level sufficiency signal).
-    var isSufficient: Bool
     var warnings: [String]
 }

@@ -24,6 +24,18 @@ enum SemanticColumnLookupError: Error, Equatable {
     case channelNotConfirmed(channelID: String)
     case missingAmplitudeBasis(PhysicalQuantityID)
     case unconfirmedHarmonic(PhysicalQuantityID)
+
+    /// The one text every analysis shows for a failed lookup.
+    var reason: String {
+        switch self {
+        case .unmappedDataset: return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
+        case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
+        case let .ambiguousColumn(query, count): return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
+        case let .channelNotConfirmed(channel): return "channel \(channel) is not confirmed for this Sample"
+        case let .missingAmplitudeBasis(quantity): return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
+        case let .unconfirmedHarmonic(quantity): return "the harmonic of '\(quantity.rawValue)' is not confirmed"
+        }
+    }
 }
 
 struct ResolvedSemanticColumn: Sendable {
@@ -33,7 +45,6 @@ struct ResolvedSemanticColumn: Sendable {
     let semantics: MeasurementColumnSemantics
     let rawLabel: String?
     let sourceColumnIndex: Int
-    let sourceUnit: PhysicalQuantityUnitTag?
 }
 
 extension ResolvedMeasurement {
@@ -62,7 +73,19 @@ extension ResolvedMeasurement {
             }
             return ResolvedSemanticColumn(
                 values: column.values, canonicalUnit: column.valueUnit, semantics: semantics, rawLabel: column.rawLabel,
-                sourceColumnIndex: column.sourceColumnIndex, sourceUnit: column.sourceUnit
+                sourceColumnIndex: column.sourceColumnIndex
+            )
+        }
+    }
+
+    /// The columns with this meaning on channels that are not confirmed for the owning Sample. `matchingColumns` leaves
+    /// them out, so a signal found only here is waiting for a confirmation, not missing from the file.
+    func columnsOnUnconfirmedChannels(_ query: SemanticColumnQuery) -> [MeasurementColumnSemantics] {
+        guard case let .standardized(dataset) = table else { return [] }
+        let confirmed = Set(effectiveChannels?.map(\.id) ?? [])
+        return dataset.columns.compactMap(\.semantics).filter {
+            !confirmed.contains($0.channelSlot) && $0.isSampleSignal && MeasurementMappingValidator.matches(
+                $0, quantity: query.quantity, role: query.role, harmonic: query.harmonic, component: query.component
             )
         }
     }

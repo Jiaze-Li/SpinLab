@@ -10,14 +10,14 @@
 | `INDEX.md` | — | Dispatch entry (this file) |
 | `BROWSE_AND_SELECTION.md` | Browse | Root view, column shell, selection, search/filter, detail section ordering |
 | `ARCHIVE_STORAGE.md` | Storage | Authority per layout, writers, sidecar file contract, V2 assets, V1→V2 migration |
-| `SAMPLE_METADATA_EDITING.md` | Edit | Sample edit chain, Registry write-back/diff/lookup, display names, Results |
+| `SAMPLE_METADATA_EDITING.md` | Edit | Sample edit chain, stored records, display names, Results |
 | `ARTIFACTS_AND_PREVIEWS.md` | Artifacts | `_spinlab` chart/metric layout, readers and writers, recompute banner, chart audit |
 
 ## Area Rules
 
 Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); statuses are verified the same way.
 
-- **L1. Library read and write failures are reported.** A failed read or write of Library data is thrown, logged through `AppLogger`/`LibraryLogger`, or handed on so the UI can show it; it is never turned into `false`, `nil` or an empty value, or only printed to stderr. (Rule 5 in Library; checkups #345 and #366 found the same problem twice.)
+- **L1. Library read and write failures are reported.** A failed read or write of Library data is thrown, logged through `AppLogger`, or handed on so the UI can show it; it is never turned into `false`, `nil` or an empty value, or only printed to stderr. (Rule 5 in Library; checkups #345 and #366 found the same problem twice.)
 
 | ID | Status | How it is kept |
 |---|---|---|
@@ -27,7 +27,7 @@ Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); 
 
 1. **BROWSE_AND_SELECTION.md** — how Library presents and navigates archived measurements
 2. **ARCHIVE_STORAGE.md** — what is authoritative on disk, who writes it, and the sidecar contract
-3. **SAMPLE_METADATA_EDITING.md** — how sample metadata is edited and synced with the Registry
+3. **SAMPLE_METADATA_EDITING.md** — how sample metadata is edited and stored
 4. **ARTIFACTS_AND_PREVIEWS.md** — how chart/metric artifacts are stored, resolved, and previewed
 
 ## Why Layer Names Differ from Inbox

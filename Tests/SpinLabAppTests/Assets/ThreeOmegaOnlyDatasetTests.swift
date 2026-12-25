@@ -22,8 +22,9 @@ struct ThreeOmegaOnlyDatasetTests {
 
         #expect(sweep.rahe1omega == nil && sweep.rahe1omegaWA == nil && sweep.hc1omega == nil)
         #expect(sweep.r1omega.count == sweep.hField.count && sweep.r1omega.allSatisfy(\.isNaN))
-        #expect(sweep.raheExtraction(harmonic: 1, method: .highField) == nil)
-        #expect(sweep.raheExtraction(harmonic: 1, method: .window) == nil)
+        #expect(sweep.rahe(harmonic: 1, method: .highField) == nil)
+        #expect(sweep.rahe(harmonic: 1, method: .window) == nil)
+        #expect(sweep.raheAbsenceReason(harmonic: 1, method: .highField) == "the Dataset records no 1ω Hall resistance")
 
         let other = try R.env(); defer { P2a.cleanup(other) }
         let (full, _) = try R.v2Result(try R.dataset(other, csv: R.csv(fields), conditions: conditions), harmonic: 3)

@@ -45,7 +45,7 @@ fallback when HFE fails, [physics §3](THREE_OMEGA_PHYSICS.md#3-ahe-value-of-one
 
 Warnings: per-file parse / read failure ("Nothing was analysed" when no sweep remains); RT file in
 the selection unused; no RT chosen (Rxx(T), Scaling Law unavailable); RAHE(1ω) or V3ω HFE/WA
-divergence > 20 %; mixed devices; conditions changed since search; incomplete geometry; per-T
+divergence > 20 %; temperatures left off RAHE–T, for 1ω and nω alike, with the reason; mixed devices; conditions changed since search; incomplete geometry; per-T
 skips (HFE unavailable, no RT near T, no `I_rms`, ρ or E ≤ 0, non-finite); < 2 points;
 overlapping or degenerate segments.
 
@@ -71,6 +71,8 @@ overlapping or degenerate segments.
 - Dimensions typed in the Workbench go to the device's row of the Sample's table; clearing one
   removes that override only. A device without complete dimensions is offered the last complete
   set used this session ("Use 30deg's Dimensions …"), copied only when the user presses it.
+- α/β record how they were computed (`ThreeOmegaAlgorithm`, the one place that states the algorithm version; specs/03 K8).
+  Each sweep carries the version that fitted it, so sweeps restored from an older analysis make the version and signal unknown.
 - α/β in a Sample Result are physical values in the unit shown (α_SI × 10²², β_SI × 10¹⁸,
   `ThreeOmegaResultMetric`). Their doubts are shown in the write panel and stored as the Result's
   confirmations; a borrowed RT is recorded under its own Sample (specs/03 K8).
@@ -91,8 +93,8 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
   spacing parameter; old `stackOffsetMultiplier` is ignored, saved Gap kept (specs/06 CS-35a).
 - Scaling Law: temperature point labels; R² is added to the plot title (seen on saved Plots) only for one full-range fit; the result panel shows R² for every segment.
 - Default title template `#tab #method #device #sample #氧压 #能量`; series labels default to
-  temperature. Render paths pass `tabs.legendAnchor` to `ThreeOmegaPlotRenderer` directly, not via
-  `TabRenderManager.buildPipelineInput`.
+  temperature. Render paths pass the legend anchor, grid and line mode from
+  `ThreeOmegaRendererGlobalSettings` explicitly to `TabRenderManager.buildPipelineInput`.
 
 ## Results and Save
 
@@ -121,9 +123,9 @@ Drawing, layout and grouping code uses no HFE, WA, Hc or fit (a test fails if it
 R_AHE by HFE and WA, Hc; `+VersusTemperature`) run only when the request asks for them; their numbers are the Workbench's (a test holds `(b⁺ − b⁻)/2`
 equal to the fit's). `ThreeOmegaContactSheet` tiles the pictures of a batch. `ThreeOmegaSampleComparison.Quantity` also compares Hc (`hc1omega`, `hc3omega`) across devices.
 `WorkbenchPlotSeries.colorSlot` lets a fixed thing (0°) keep its colour.
-`ThreeOmegaResearchRecompute` reads and fits the Datasets of a saved research update the same way, without drawing, and compares the numbers it stored with today's ([Agent command line](../../../inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)).
+`ThreeOmegaResearchEvidence` turns one Dataset, harmonic and quantity (R_AHE by HFE or window average, or Hc) into the number of that extraction with its unit, measured conditions, signal and algorithm version, or the reason there is none. Saving a research update fills its evidence with it. `ThreeOmegaResearchRecompute` reads and fits the Datasets of a saved research update the same way, without drawing, and compares the numbers, units and conditions it stored with today's ([Agent command line](../../../inbox/AGENT_CLI.md#recomputing-a-saved-update-analyze-recompute-spinlabresearch-recomputev1)).
 
-`ThreeOmegaHarmonicReport` supplements processed loop overlays for research submissions before sealing. Each eligible sweep contributes its field and voltage trace (1ω X, 2ω Y or 3ω X). The reader requires a unique matching transverse Y channel on the retained rows for 2ω. The existing X extraction remains independent. Multiple devices share one panel per harmonic and measurement condition. Every sweep stays visible even when a repeated device or incompatible field range prevents a pair statistic. The [report reader](../../../../WEB_LIBRARY.md#harmonic-batch-reports) uses 0° as the reference for the overview. Recompute checks the supplement when present in the saved figure.
+`ThreeOmegaHarmonicReport` supplements processed loop overlays for research submissions before sealing. Each eligible sweep contributes its field and voltage trace (1ω X, 2ω Y or 3ω X). These are the signals the standard reader gives to the figures and extractions as well. Multiple devices share one panel per harmonic and measurement condition. `ThreeOmegaMeasuredCondition` groups the loops of all harmonics of a Sample once; coverage draws from these groups and each loop figure records its own (`conditions.group`). A 1ω report also records the limits of its check. Every sweep stays visible even when a repeated device or incompatible field range prevents a pair statistic. The [report reader](../../../../WEB_LIBRARY.md#harmonic-batch-reports) uses 0° as the reference for the overview. Recompute checks the supplement when present in the saved figure.
 
 ## Pack
 

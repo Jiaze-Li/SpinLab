@@ -20,15 +20,9 @@ struct ExtractAHEMetricsUseCase {
                 insufficient.append(key)
                 continue
             }
-            result[key] = AHEExtractedMetric(sampleKey: key, hc: hc, rAHE: rAHE)
+            result[key] = AHEExtractedMetric(hc: hc, rAHE: rAHE)
         }
         return (result, failedLabels, insufficient)
-    }
-
-    static func parseSampleKey(from label: String) -> String? {
-        let segment = label.components(separatedBy: " | ").first?.trimmingCharacters(in: .whitespaces)
-        guard let key = segment, !key.isEmpty else { return nil }
-        return key
     }
 
     static func extractSingleSeriesMetrics(

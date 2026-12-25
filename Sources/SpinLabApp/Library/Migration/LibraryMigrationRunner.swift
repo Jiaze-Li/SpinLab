@@ -71,7 +71,7 @@ enum LibraryMigrationRunner {
         }
     }
 
-    /// The outside places of design-11 §3.1 P12, read from the settings the app uses: Registry, Obsidian,
+    /// The outside places of design-11 §3.1 P12, read from the settings the app uses:
     /// Web Library, backup folder, Rules Book, the pending import queue and the settings file itself.
     /// A place that is not configured is still listed (empty path), so the preflight reports it as missing.
     static func externalItemsLikeTheApp(settingsStore: LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] {

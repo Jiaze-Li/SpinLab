@@ -151,7 +151,9 @@ struct GrowthCommitBoundaryTests {
             _ = try append(w, op: "bad", fields: [GrowthRawField("growthPulseCount", "2000.5"), GrowthRawField("oxygenPressure", "nan")], uids: [w.uidA])
             Issue.record("expected validation failure")
         } catch GrowthCommitError.validation(let issues) {
-            #expect(Set(issues.map(\.code)) == [.notWholeNumber, .nonFiniteValue, .missingRequired])
+            let kinds = ["must be a whole number", "must be a finite number", "is required for Growth Type"]
+            for kind in kinds { #expect(issues.contains { $0.detail.contains(kind) }, "\(kind): \(issues)") }
+            #expect(issues.allSatisfy { issue in kinds.contains { issue.detail.contains($0) } }, "\(issues)")
         }
         #expect(try Data(contentsOf: w.batchJSON) == before)
         #expect(try record(w).growths.isEmpty)
@@ -187,7 +189,7 @@ struct GrowthCommitBoundaryTests {
         let edited = try edit(w, op: "e1", growth: g1.growth, fields: changed)
         #expect(edited.growth.id == g1.growth.id && edited.index == 0 && !edited.replayed)
         #expect(edited.growth.parameters["growthTemperature"] == .double(650))
-        #expect(edited.fingerprint != g1.fingerprint)
+        #expect(edited.growth.fingerprint != g1.growth.fingerprint)
         #expect(edited.growth.recordedAt == g1.growth.recordedAt)
 
         let bytes = try Data(contentsOf: w.batchJSON)
@@ -212,11 +214,11 @@ struct GrowthCommitBoundaryTests {
             { var g = g1.growth; g.sampleUIDs = [w.uidA]; return g }(),
             { var g = g1.growth; g.sampleUIDs = [w.uidB, w.uidA]; return g }()
         ]
-        #expect(Set(variants.map(\.fingerprint) + [g1.fingerprint]).count == variants.count + 1)
+        #expect(Set(variants.map(\.fingerprint) + [g1.growth.fingerprint]).count == variants.count + 1)
 
         let desktop = sro.map { $0.key == "oxygenPressure" ? GrowthRawField("oxygenPressure", "120") : $0 }
         let newer = try edit(w, op: "desktop", growth: g1.growth, fields: desktop)
-        #expect(throws: GrowthCommitError.staleEdit(currentFingerprint: newer.fingerprint)) {
+        #expect(throws: GrowthCommitError.staleEdit(currentFingerprint: newer.growth.fingerprint)) {
             try edit(w, op: "phone", growth: g1.growth, fields: sro.map { $0.key == "growthTemperature" ? GrowthRawField("growthTemperature", "500") : $0 })
         }
         let stored = try record(w).growths[0]
@@ -317,14 +319,12 @@ struct GrowthCommitBoundaryTests {
         object["futureField"] = ["keep": "me", "n": 3]
         try JSONSerialization.data(withJSONObject: object).write(to: w.batchJSON)
 
-        let batchURL = w.root.appending(path: "records/batches/PN140", directoryHint: .isDirectory)
         let stale = try #require(w.store.decodeBatch(from: w.batchJSON))      // held by a view/service before the commit
         let g1 = try append(w, op: "g1", uids: [w.uidA, w.uidB])
 
         var edited = stale
         edited.displayName = "Renamed by a stale editor"
         try w.store.updateBatch(edited, rootURL: w.root)
-        try w.store.writeBatchChecked(edited, to: batchURL)
 
         let after = try JSONSerialization.jsonObject(with: Data(contentsOf: w.batchJSON)) as! [String: Any]
         #expect(after["displayName"] as? String == "Renamed by a stale editor")
@@ -348,9 +348,6 @@ struct GrowthCommitBoundaryTests {
         tampered.numericTags["氧压"] = 999
         let before = try Data(contentsOf: w.batchJSON)
         #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) { try w.store.updateBatch(tampered, rootURL: w.root) }
-        #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) {
-            try w.store.writeBatchChecked(tampered, to: w.batchJSON.deletingLastPathComponent())
-        }
         #expect(try Data(contentsOf: w.batchJSON) == before)
 
         var renamed = try #require(w.store.decodeBatch(from: w.batchJSON))
@@ -365,7 +362,7 @@ struct GrowthCommitBoundaryTests {
         _ = try append(w, op: "g1", uids: [w.uidA])
         let batch = try #require(w.store.decodeBatch(from: w.batchJSON))
         try Data("{ not json".utf8).write(to: w.batchJSON)
-        #expect(throws: LibraryDrawerError.batchFileUnreadable(batchId: "PN140")) { try w.store.updateBatch(batch, rootURL: w.root) }
+        #expect(throws: BatchRecordError.self) { try w.store.updateBatch(batch, rootURL: w.root) }
         #expect(try Data(contentsOf: w.batchJSON) == Data("{ not json".utf8))
     }
 

@@ -72,7 +72,7 @@ final class PlotSavedLegendRedrawTests: XCTestCase {
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
         let old = try decoder.decode(XYCurvesPlotCodec.Manifest.self, from: oldData)
         XCTAssertNil(old.legendAutoPlaced)
-        let stored = XYCurvesPlotCodec.StoredPlot(manifest: old, series: fresh.series, png: fresh.png)
+        let stored = XYCurvesPlotCodec.StoredPlot(manifest: old, series: fresh.series)
         let redraw = try XYCurvesPlotCodec.render(stored: stored, styleDefaults: [:])
         let before = try workbenchPicture(stored, anchor: "top-right")
         XCTAssertEqual(redraw.imageData, before.imageData)

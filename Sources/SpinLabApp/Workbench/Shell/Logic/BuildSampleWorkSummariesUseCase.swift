@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabDomain
 
+/// Builds the per-Sample workflow progress summaries of the Sample Work Tracker.
 struct BuildSampleWorkSummariesUseCase {
 
     struct WorkflowColumn: Hashable, Sendable {
@@ -16,7 +17,6 @@ struct BuildSampleWorkSummariesUseCase {
     struct Input {
         let hits: [WorkflowMeasurementSearchHit]
         let workflowColumns: [WorkflowColumn]
-        let refreshedAt: Date
     }
 
     let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
@@ -59,7 +59,6 @@ struct BuildSampleWorkSummariesUseCase {
                     displayTitle: displayTitle,
                     workflowRows: workflowRows,
                     unknownWorkflowIDs: unknownWorkflowIDs,
-                    lastRefreshedAt: input.refreshedAt,
                     lastActivityAt: lastActivityAt
                 )
             )

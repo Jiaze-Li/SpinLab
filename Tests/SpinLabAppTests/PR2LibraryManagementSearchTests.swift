@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import SpinLabApp
 
@@ -39,16 +41,11 @@ struct PR2LibraryManagementSearchTests {
         ]
         appState.selectedArea = .library
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-a"))
-        lib.libraryBrowserSelectedPrefix = "PN"
-        lib.libraryBrowserSelectedBatchId = "PN2"
-        lib.libraryBrowserSelectedSampleId = "PN2-a"
         return (appState, LibraryWorkspaceState())
     }
 
     private struct Selections: Equatable {
         var drawer: [String?]
-        var browser: [String?]
-        var source: LibrarySelectionSource
         var draftText: String?
     }
 
@@ -56,56 +53,46 @@ struct PR2LibraryManagementSearchTests {
         let l = s.library
         return Selections(
             drawer: [l.librarySelectedPrefix, l.librarySelectedBatchId, l.librarySelectedSampleId],
-            browser: [l.libraryBrowserSelectedPrefix, l.libraryBrowserSelectedBatchId, l.libraryBrowserSelectedSampleId],
-            source: l.libraryActiveSelectionSource,
             draftText: l.librarySampleEditDraft?.substrateTagsText
         )
     }
 
     // MARK: - Management (AC1/AC2)
 
-    @Test("Management Registry Preview is explicit and cleared on every Library-root entry")
-    func managementPreviewFlagLifecycle() {
-        let (s, _) = makeState()
-        #expect(s.library.isManagementPreviewActive == false)
-        s.library.isManagementPreviewActive = true
-        s.navigate(to: .librarySearch)
-        s.navigate(to: .library)
-        #expect(s.library.currentRoute == .management)
-        #expect(s.library.isManagementPreviewActive == false)
-
-        // Re-tapping the root while a preview is open returns to Overview.
-        s.library.isManagementPreviewActive = true
-        s.navigate(to: .library)
-        #expect(s.library.isManagementPreviewActive == false)
-    }
-
-    @Test("leftover Drawer focus does not surface a Drawer sample in Management")
-    func managementDefaultsToOverviewDespiteDrawerSelection() {
-        let (s, _) = makeState()
-        // Drawer owns focus with PN1-a selected, then the user enters Management.
-        s.navigate(to: .library)
-        #expect(s.library.libraryActiveSelectionSource == .drawer)
-        #expect(s.library.librarySelectedSampleId == "PN1-a")
-        #expect(s.library.isManagementPreviewActive == false) // => Overview, not the Drawer sample
-    }
-
     @Test("Management and Search do not mount the legacy page; Sample Workspace has its own page (PR3)")
     func pageSplitStructure() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let content = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/App/AppPrimaryContent.swift"), encoding: .utf8)
-        #expect(content.contains("LibraryPrimaryView(state: libraryState, mode: .management)"))
+        #expect(content.contains("LibraryPrimaryView(state: libraryState)"))
         #expect(content.contains("LibrarySampleWorkspacePrimaryView(state: libraryState)"))
     }
 
-    @Test("Browser-focused Registry Preview is read-only; mutations stay gated on Drawer focus")
-    func registryPreviewIsReadOnly() {
-        let (s, _) = makeState()
-        s.navigate(to: .library)
-        s.library.libraryActiveSelectionSource = .browser
-        s.library.isManagementPreviewActive = true
-        #expect(s.library.canMutateLibraryDetailSelection == false)
-        #expect(s.library.canEditSelectedLibrarySample == false)
+    @Test("The Library page shows what the last Library action reported, an error before a message")
+    func libraryPageShowsActionMessage() throws {
+        let (appState, state) = makeState()
+        func page() throws -> Data {
+            let view = NSHostingView(rootView: LibraryPrimaryView(state: state).environment(\.appContext, appState))
+            view.frame = NSRect(x: 0, y: 0, width: 600, height: 700)
+            let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: picture)
+            return try #require(picture.tiffRepresentation)
+        }
+        appState.library.libraryDrawerError = nil
+        appState.library.libraryDrawerMessage = nil
+        let quiet = try page()
+        #expect(try page() == quiet, "the page must draw the same twice, or the comparisons below mean nothing")
+
+        appState.library.libraryDrawerMessage = "Created sample PN1-c."
+        let message = try page()
+        #expect(message != quiet)
+
+        appState.library.libraryDrawerError = "Index refresh stopped: a file could not be read"
+        let error = try page()
+        #expect(error != quiet && error != message)
     }
 
     // MARK: - Search (AC3-AC6)
@@ -155,7 +142,7 @@ struct PR2LibraryManagementSearchTests {
         #expect(w.searchHasExecuted == false && w.searchPreviewTarget == nil)
     }
 
-    @Test("selecting a Search result changes neither Drawer nor Browser selection, focus, draft or route")
+    @Test("selecting a Search result changes neither the Drawer selection, the draft nor the route")
     func previewIsolation() {
         let (s, w) = makeState()
         s.navigate(to: .librarySearch)
@@ -167,7 +154,6 @@ struct PR2LibraryManagementSearchTests {
         #expect(selections(s) == before)
         #expect(s.library.currentRoute == route)
         #expect(w.resolvedSearchPreviewSample(s)?.id == "PN2-a")
-        #expect(s.library.libraryBrowserSelectedSampleId == "PN2-a") // untouched pre-existing value
     }
 
     @Test("preview with a dirty Drawer draft leaves the draft untouched")
@@ -206,7 +192,6 @@ struct PR2LibraryManagementSearchTests {
         #expect(s.navigate(to: .libraryDrawer(prefix: t.prefix, batchId: t.batchId, sampleId: t.sampleId)) == .committed)
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
         #expect(s.library.librarySelectedSampleId == "PN2-a")
-        #expect(s.library.libraryActiveSelectionSource == .drawer)
     }
 
     @Test("a vanished or no-longer-matching result clears the preview and never selects another sample")
@@ -306,11 +291,11 @@ struct PR2LibraryManagementSearchTests {
         #expect(snap.searchBatchIdText == "PN1" && snap.searchOxygenText == "10" && snap.searchHasExecuted)
     }
 
-    @Test("Search routes to its own pages; Search page has no Drawer/Browser selection writes")
+    @Test("Search routes to its own pages; Search page has no Drawer selection writes")
     func searchPageStructure() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let views = try String(contentsOf: root.appendingPathComponent("Sources/SpinLabApp/Library/UI/LibrarySearchViews.swift"), encoding: .utf8)
-        for forbidden in ["librarySelected", "libraryBrowserSelected", "selectExistingDrawer", "selectBrowserSample", "beginEditing", "libraryActiveSelectionSource"] {
+        for forbidden in ["librarySelected", "selectExistingDrawer", "selectDrawer", "beginEditing"] {
             #expect(!views.contains(forbidden), "\(forbidden)")
         }
         #expect(views.contains("appState.navigate(to: .libraryDrawer("))

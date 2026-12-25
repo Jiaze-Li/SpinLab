@@ -28,6 +28,7 @@ struct AFMRealFileSmokeTests {
 
     @Test(
         "representative file parses as 256×256×3, ~20µm×20µm, defaulting to Height",
+        .onJacksMac("a real IBW file"),
         .enabled(if: Self.locateRepresentativeFile() != nil,
                  "optional local AFM sample unavailable: absent, unopenable, empty or starting with a zero byte (cloud placeholder)")
     )

@@ -60,17 +60,6 @@ struct LibraryTrashAndTieredDeletionTests {
         )
     }
 
-    private func makeIndex(batches: [LibraryBatch], samples: [LibrarySample]) -> LibraryIndex {
-        LibraryIndex(
-            createdAt: Date(),
-            updatedAt: Date(),
-            registryInternalPath: nil,
-            registrySourcePath: nil,
-            batches: batches,
-            samples: samples
-        )
-    }
-
     @Test("legacy sample.json without deletedAt decodes as active sample")
     func legacySampleJSONDecodesWithoutDeletedAt() throws {
         let json = """
@@ -272,70 +261,7 @@ struct LibraryTrashAndTieredDeletionTests {
         #expect(gallery.items.map(\.chartIdentityKey) == ["shared-AB"])
     }
 
-    @Test("Registry diff skips trashed samples without resurrecting or triggering removal refusal")
-    func registryDiffIsolatesTrashedSamples() {
-        let engine = LibraryDiffEngine()
-        let trashed = makeSample(
-            id: "PN104-TRASH",
-            displayName: "PN104-TRASH",
-            batchId: "PN104",
-            metadata: ["Note": "old"],
-            origin: nil,
-            deletedAt: Date()
-        )
-        let active = makeSample(
-            id: "PN104-ACTIVE",
-            displayName: "PN104-ACTIVE",
-            batchId: "PN104",
-            metadata: ["Note": "old"],
-            origin: nil,
-            deletedAt: nil
-        )
-        let current = makeIndex(
-            batches: [makeBatch(id: "PN104", sampleKeys: ["PN104-TRASH", "PN104-ACTIVE"], origin: nil)],
-            samples: [trashed, active]
-        )
-
-        // Case 1: Trashed sample still in Registry with updated metadata -> skipped, not changed
-        var incomingTrashed = trashed
-        incomingTrashed.deletedAt = nil
-        incomingTrashed.metadata = ["Note": "new"]
-        var incomingActive = active
-        incomingActive.metadata = ["Note": "new"]
-
-        let diffWithTrashedPresent = engine.diff(
-            current: current,
-            updated: makeIndex(
-                batches: [makeBatch(id: "PN104", sampleKeys: ["PN104-TRASH", "PN104-ACTIVE"], origin: nil)],
-                samples: [incomingTrashed, incomingActive]
-            )
-        )
-        #expect(diffWithTrashedPresent.changedSamples.map(\.sample.id) == ["PN104-ACTIVE"])
-        #expect(diffWithTrashedPresent.removedSamples.isEmpty)
-
-        // Case 2: Trashed sample missing from Registry -> NOT in removedSamples; active sample still protected
-        let diffWithTrashedRemoved = engine.diff(
-            current: current,
-            updated: makeIndex(
-                batches: [makeBatch(id: "PN104", sampleKeys: ["PN104-ACTIVE"], origin: nil)],
-                samples: [incomingActive]
-            )
-        )
-        #expect(diffWithTrashedRemoved.removedSamples.isEmpty)
-        #expect(diffWithTrashedRemoved.changedSamples.map(\.sample.id) == ["PN104-ACTIVE"])
-
-        // Case 3: Active sample missing from Registry -> still goes into removedSamples
-        let diffWithActiveRemoved = engine.diff(
-            current: current,
-            updated: makeIndex(
-                batches: [makeBatch(id: "PN104", sampleKeys: [], origin: nil)],
-                samples: []
-            )
-        )
-        #expect(diffWithActiveRemoved.removedSamples.map(\.id) == ["PN104-ACTIVE"])
-    }
-
-    @Test("permanent delete requires trash, deletes only sample own folders, preserves shared multi-sample charts, and keeps batch delete closed")
+    @Test("permanent delete requires trash, deletes only sample own folders and preserves shared multi-sample charts")
     func permanentDeleteSafetyAndSharedChartPreservation() throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -350,11 +276,6 @@ struct LibraryTrashAndTieredDeletionTests {
         // Non-trashed sample cannot be permanently deleted
         #expect(throws: LibraryDrawerError.permanentDeleteRequiresTrash(sampleId: "PN105-A")) {
             try store.permanentlyDeleteTrashedSample(sample: sampleA, rootURL: root)
-        }
-
-        // Batch deletion remains closed
-        #expect(throws: LibraryDrawerError.deletionDisabled) {
-            try store.deleteBatchDrawer(batchID: "PN105", rootURL: root)
         }
 
         // Create shared chart and per-sample artifacts

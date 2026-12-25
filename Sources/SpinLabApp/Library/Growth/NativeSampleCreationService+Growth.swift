@@ -14,7 +14,6 @@ struct FirstGrowthRequest: Sendable, Equatable {
 struct CreatedSamplesWithGrowth: Sendable {
     var samples: [LibrarySample]
     var batch: LibraryBatch
-    var growth: LibraryGrowth
     var index: LibraryIndex
     /// True when nothing new was written (the whole submission had already been applied).
     var replayed: Bool
@@ -79,9 +78,7 @@ extension NativeSampleCreationService {
         let inputBatch = drafts[0].batchId.trimmingCharacters(in: .whitespacesAndNewlines)
         let canonicalBatchID = completeIndex.batches.first { $0.id.caseInsensitiveCompare(inputBatch) == .orderedSame }?.id ?? inputBatch
         let batchDirectory = libraryStore.v2BatchDirectoryURL(rootURL, batchID: canonicalBatchID)
-        let batchJSON = batchDirectory.appending(path: "batch.json")
         let batchExistedBefore = fileManager.fileExists(atPath: batchDirectory.path)
-        let originalBatchData = try? Data(contentsOf: batchJSON)
         let indexURL = libraryStore.indexFileURL(rootURL)
         let originalIndexData = try? Data(contentsOf: indexURL)
         let preexisting = Set(completeIndex.samples.compactMap { sample in uids.first { $0 == sample.id || $0 == sample.sampleUID } })
@@ -89,6 +86,9 @@ extension NativeSampleCreationService {
         var created: [String] = []
         var samples: [LibrarySample] = []
         var latestBatch: LibraryBatch?
+        var batchChange: BatchRecordChange?
+        var addedGrowthID: String?
+        func noteBatchChange(_ change: BatchRecordChange) { batchChange = batchChange?.followed(by: change) ?? change }
 
         func rollback() -> [String] {
             var failures: [String] = []
@@ -96,17 +96,17 @@ extension NativeSampleCreationService {
                 let dir = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: uid)
                 guard libraryStore.isPathContained(dir, within: rootURL) else { failures.append("Refused to remove \(uid) outside the Library."); continue }
                 if fileManager.fileExists(atPath: dir.path) {
-                    do { try fileManager.removeItem(at: dir) } catch { failures.append("Could not remove Sample \(uid): \(error.localizedDescription)") }
+                    do { try libraryStore.sampleRecords.remove(at: dir) } catch { failures.append("Could not remove Sample \(uid): \(error.localizedDescription)") }
                 }
                 libraryStore.invalidateNodeCache(at: dir)
             }
-            if !batchExistedBefore {
-                if fileManager.fileExists(atPath: batchDirectory.path), libraryStore.isPathContained(batchDirectory, within: rootURL) {
-                    do { try fileManager.removeItem(at: batchDirectory) } catch { failures.append("Could not remove Batch \(canonicalBatchID): \(error.localizedDescription)") }
+            do {
+                if let batchChange, try !libraryStore.batchRecords.undo(batchChange, in: batchDirectory), let addedGrowthID {
+                    // Somebody else saved this Batch since: keep theirs, take back only this Growth.
+                    try libraryStore.removeGrowthOfFailedCreation(addedGrowthID, batchID: canonicalBatchID, rootURL: rootURL)
                 }
-            } else if let originalBatchData, (try? Data(contentsOf: batchJSON)) != originalBatchData {
-                do { try originalBatchData.write(to: batchJSON, options: .atomic) } catch { failures.append("Could not restore Batch \(canonicalBatchID): \(error.localizedDescription)") }
-            }
+                if !batchExistedBefore { try libraryStore.batchRecords.removeEmptyFolder(batchDirectory) }
+            } catch { failures.append("Could not restore Batch \(canonicalBatchID): \(error.localizedDescription)") }
             libraryStore.invalidateNodeCache(at: batchDirectory)
             libraryStore.invalidateNodeCache(at: batchDirectory.deletingLastPathComponent())
             if let originalIndexData {
@@ -125,7 +125,7 @@ extension NativeSampleCreationService {
         }
 
         for draft in drafts {
-            switch createSample(draft: draft, rootURL: rootURL, libraryStore: libraryStore, settings: settings) {
+            switch createSample(draft: draft, rootURL: rootURL, libraryStore: libraryStore, settings: settings, batchChanged: noteBatchChange) {
             case let .success(sample, batch, _):
                 if !preexisting.contains(draft.sampleUID) { created.append(draft.sampleUID) }
                 samples.append(sample)
@@ -140,7 +140,8 @@ extension NativeSampleCreationService {
             receipt = try libraryStore.commitGrowthAppend(
                 GrowthAppendSubmission(operationID: growth.operationID, batchID: canonicalBatchID, growthTypeID: growth.growthTypeID,
                                        fields: growth.fields, sampleUIDs: uids, origin: growth.origin, orderCheck: .acknowledged),
-                rootURL: rootURL, rules: rules)
+                rootURL: rootURL, rules: rules, batchChanged: noteBatchChange)
+            if !receipt.replayed { addedGrowthID = receipt.growth.id }
         } catch let error as GrowthCommitError {
             return fail(.growthRejected(error))
         } catch {
@@ -153,13 +154,11 @@ extension NativeSampleCreationService {
         }
         var finalIndex = scan.index
         finalIndex.updatedAt = Date()
-        finalIndex.registryInternalPath = settings.registryInternalPath
-        finalIndex.registrySourcePath = settings.registrySourcePath
         guard libraryStore.saveIndex(finalIndex, to: rootURL) else { return fail(.indexSyncFailed("The index could not be written.")) }
 
         let batch = latestBatch ?? LibraryBatch(id: canonicalBatchID, displayName: canonicalBatchID, sheetName: "", metadata: [:], numericTags: [:],
                                                 numericDisplay: [:], sampleKeys: [], updatedAt: Date(), origin: "native")
-        return .success(CreatedSamplesWithGrowth(samples: samples, batch: batch, growth: receipt.growth, index: finalIndex,
+        return .success(CreatedSamplesWithGrowth(samples: samples, batch: batch, index: finalIndex,
                                                  replayed: receipt.replayed && created.isEmpty))
     }
 }

@@ -98,10 +98,10 @@ struct RuleBookSSOTRepairTests {
         #expect(!source.lowercased().contains("ibw"), "SpinLabImportPipeline must stay format-agnostic — no ibw special case")
     }
 
-    // MARK: - AC7/AC8: RegistrySubstrateRuleBook is a fingerprint-keyed derived cache, not a permanent snapshot
+    // MARK: - AC7/AC8: SubstrateMatchRuleBook is a fingerprint-keyed derived cache, not a permanent snapshot
 
-    @Test("AC7/AC8: a RegistrySubstrateRuleBook constructed before a Rule Book change reflects the change without reconstruction")
-    func registrySubstrateRuleBookRebuildsOnFingerprintChange() throws {
+    @Test("AC7/AC8: a SubstrateMatchRuleBook constructed before a Rule Book change reflects the change without reconstruction")
+    func substrateMatchRuleBookRebuildsOnFingerprintChange() throws {
         try withTempRulesDirectory(prefix: "SL-ssot-substrate") { _, paths in
             try writeSubstrateRulesBook(to: paths, materialTokens: ["STO"])
             let savedPaths = RuleLoader.currentBookPaths
@@ -109,23 +109,21 @@ struct RuleBookSSOTRepairTests {
             defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: AppInternalPaths()) }
             _ = RuleLoader.shared.reloadCached()
 
-            // Constructed once, like AppEnvironment.live()'s registrySubstrateRules — never
+            // Constructed once, like the Inbox routing state's rule book — never
             // rebuilt below, even across the simulated Rules save.
-            let book = RegistrySubstrateRuleBook(ruleProvider: SpinLabRuleProvider(loader: RuleLoader.shared))
+            let book = SubstrateMatchRuleBook(ruleProvider: SpinLabRuleProvider(loader: RuleLoader.shared))
 
-            let beforeSave = book.resolvedSubstrate(
-                sampleID: "PN1", substrateValue: "STO", substrateTags: ["STO"], allowsOriginToken: true
-            )
-            #expect(beforeSave.resolvedSubstrate == "STO")
+            func warning(_ material: String) -> String? {
+                book.warning(batchName: "PN1", librarySubstrates: ["LAO"], fileSubstrateTags: [material], allowsOriginToken: true)
+            }
+            #expect(warning("STO")?.contains("material=STO") == true)
+            #expect(warning("MGO") == nil, "a material the rules do not know states no substrate")
 
             // A material the pre-existing rules don't know about yet.
             try writeSubstrateRulesBook(to: paths, materialTokens: ["STO", "MGO"])
             _ = RuleLoader.shared.reloadCached()
 
-            let afterSave = book.resolvedSubstrate(
-                sampleID: "PN1", substrateValue: "MGO", substrateTags: ["MGO"], allowsOriginToken: true
-            )
-            #expect(afterSave.resolvedSubstrate == "MGO", "same long-lived instance must resolve using the newly saved substrate rules")
+            #expect(warning("MGO")?.contains("material=MGO") == true, "same long-lived instance must resolve using the newly saved substrate rules")
         }
     }
 
@@ -186,7 +184,7 @@ struct RuleBookSSOTRepairTests {
             #expect(result.metadata.sourceLabel == "Fallback")
             #expect(result.ruleSet.importRules?.supportedFileExtensions.isEmpty == true,
                      "a corrupt Rule Book must not silently fall back to usable built-in extensions")
-            #expect(!result.warnings.isEmpty)
+            #expect(!result.ruleSet.loadWarnings.isEmpty)
         }
     }
 

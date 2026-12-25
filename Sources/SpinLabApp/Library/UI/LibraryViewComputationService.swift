@@ -15,11 +15,6 @@ struct LibrarySearchFilters {
 }
 
 struct LibraryViewComputationService {
-    func displayValue(_ value: String?) -> String {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmed?.isEmpty == false) ? trimmed! : "∅"
-    }
-
     func isLongField(_ value: String) -> Bool {
         if value.count > 68 {
             return true
@@ -28,8 +23,7 @@ struct LibraryViewComputationService {
         return markers.contains { value.contains($0) } && value.count > 34
     }
 
-    func orderedNumericTagKeys(for sample: LibrarySample, batch: LibraryBatch? = nil) -> [String] {
-        let display = effectiveNumericDisplay(sample: sample, batch: batch)
+    private func orderedNumericTagKeys(_ display: [String: String]) -> [String] {
         var keys: [String] = []
         for key in NumericFieldOrder.preferred where display[key] != nil {
             keys.append(key)
@@ -40,18 +34,9 @@ struct LibraryViewComputationService {
         return keys
     }
 
-    /// Merges Sample numeric display with Batch growth parameters; Batch takes precedence.
-    func effectiveNumericDisplay(sample: LibrarySample, batch: LibraryBatch? = nil) -> [String: String] {
-        var merged = sample.numericDisplay
-        if let batch {
-            for (key, value) in batch.numericDisplay {
-                merged[key] = value
-            }
-        }
-        return merged
-    }
-
-    func makeDetailSections(for sample: LibrarySample, batch: LibraryBatch? = nil) -> SampleDetailSections {
+    /// `growths`: the Growth record of the Batch (V2). Once it has Growths, the numbers come from them, or are left out
+    /// on a page that lists the Growth layers themselves (`listsLayers`).
+    func makeDetailSections(for sample: LibrarySample, batch: LibraryBatch? = nil, growths: GrowthBatchRecord? = nil, listsLayers: Bool = false) -> SampleDetailSections {
         let sampleFields: [DetailField] = [
             DetailField(label: "Sample", value: sample.displayName, fullWidth: isLongField(sample.displayName)),
             DetailField(label: "Batch", value: sample.batchId),
@@ -61,8 +46,9 @@ struct LibraryViewComputationService {
         let substrateFields: [DetailField] = sample.substrateTags.isEmpty
             ? []
             : [DetailField(label: "Substrate Tags", value: sample.substrateTags.joined(separator: ", "), fullWidth: true)]
-        let display = effectiveNumericDisplay(sample: sample, batch: batch)
-        let numericFields: [DetailField] = orderedNumericTagKeys(for: sample, batch: batch).map { key in
+        var display = GrowthNumericFields.display(sample: sample, batch: batch, record: growths)
+        if listsLayers, growths?.growths.isEmpty == false { display = display.filter { !GrowthNumericFields.isGrowthCondition($0.key) } }
+        let numericFields: [DetailField] = orderedNumericTagKeys(display).map { key in
             DetailField(label: key, value: display[key] ?? "")
         }
         // In V2, growth metadata lives on Batch; merge Batch growth metadata + Sample metadata for display.
@@ -76,7 +62,7 @@ struct LibraryViewComputationService {
                 }
             }
         }
-        for item in sample.orderedMetadata where !seenKeys.contains(item.key) {
+        for item in sample.completeOrderedMetadata where !seenKeys.contains(item.key) {
             mergedMetadata.append(item)
             seenKeys.insert(item.key)
         }
@@ -129,22 +115,6 @@ struct LibraryViewComputationService {
         let base: CGFloat = 12
         let extraHeight = max(height - 720, 0)
         return min(base + extraHeight / 28, 26)
-    }
-
-    func selectedChangeHighlights(
-        for sample: LibrarySample,
-        sampleSyncChangesByID: [String: [LibraryFieldChange]],
-        batchSyncChangesByID: [String: [LibraryFieldChange]]
-    ) -> [ChangeHighlight] {
-        let sampleChanges = sampleSyncChangesByID[sample.id] ?? []
-        let batchChanges = batchSyncChangesByID[sample.batchId] ?? []
-        let sampleHighlights = sampleChanges.map {
-            ChangeHighlight(key: $0.key, description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        let batchHighlights = batchChanges.map {
-            ChangeHighlight(key: "Batch.\($0.key)", description: "\(displayValue($0.oldValue)) -> \(displayValue($0.newValue))")
-        }
-        return sampleHighlights + batchHighlights
     }
 
     /// The growth filters as Tag conditions (empty when none is set).

@@ -561,34 +561,8 @@ struct V710StaleOverrideResetTests {
         let reordered = snapshot.with(seriesOrder: ["a", "b"])
         #expect(reordered.tickOverride?.x == 3)
         #expect(reordered.tickOverride?.y == 9)
-
-        let rehidden = snapshot.with(hiddenSeriesKeys: ["a"])
-        #expect(rehidden.tickOverride?.x == 3)
-        #expect(rehidden.tickOverride?.y == 9)
     }
 
-    @MainActor
-    @Test("clearStatesForTab clears text overrides but preserves legendPoint and seriesOrder")
-    func clearStatesForTabScope() {
-        let manager = TabRenderManager<TestTab>(defaultTab: .main)
-        let pt = CGPointCodable(CGPoint(x: 0.2, y: 0.8))
-        manager.tabStates[.main] = TabRenderState(
-            legendPoint: pt,
-            titleOverride: "To Clear",
-            xLabelOverride: "Also Clear",
-            seriesLabelOverrides: ["s1": "renamed"],
-            seriesOrder: ["k2", "k1"]
-        )
-
-        manager.clearStatesForTab(.main)
-
-        let s = manager.state(for: .main)
-        #expect(s.titleOverride == "")
-        #expect(s.xLabelOverride == "")
-        #expect(s.seriesLabelOverrides.isEmpty)
-        #expect(s.legendPoint?.cgPoint == CGPoint(x: 0.2, y: 0.8))
-        #expect(s.seriesOrder == ["k2", "k1"])
-    }
 }
 
 // MARK: - Suite 2: Legend rename + series order coexistence

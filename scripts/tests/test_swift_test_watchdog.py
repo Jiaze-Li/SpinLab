@@ -15,6 +15,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import swift_test_watchdog as wd  # noqa: E402
 
 REAL_POPEN = subprocess.Popen
+BUSY_HOLDER = ("import pathlib, sys, time\nend = time.monotonic() + 4\nwhile time.monotonic() < end: pass\n"
+               "pathlib.Path(sys.argv[1]).touch()\ntime.sleep(60)")
+IDLE_HOLDER = "import time; time.sleep(60)"
 
 
 def is_pid_alive(pid: int) -> bool:
@@ -270,6 +273,50 @@ class SwiftTestWatchdogTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             wd.run_watchdog(args)
         self.assertEqual((signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)), before)
+
+    def wait_for_swiftpm_lock(self, holder_code: str, command_code: str) -> tuple[int, str, dict]:
+        """Runs a stand-in that prints SwiftPM's message and waits while `holder_code` has the lock; then it runs
+        `command_code`. All limits are far shorter than the wait."""
+        build = self.tmp_path / ".build"
+        build.mkdir()
+        waiter = (
+            "import os, pathlib, time\n"
+            f"build = pathlib.Path({str(build)!r})\n"
+            "print(f\"Another instance of SwiftPM (PID: 1) is already running using '{build}', \"\n"
+            "      \"waiting until that process has finished execution...\", end='', flush=True)\n"
+            "while not (build / 'released').exists(): time.sleep(0.05)\n"
+            "(build / '.lock').write_text(str(os.getpid()))\n"
+        ) + command_code
+        holder = subprocess.Popen([sys.executable, "-c", holder_code, str(build / "released")])
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        (build / ".lock").write_text(str(holder.pid), encoding="utf-8")
+        res = subprocess.run(
+            [sys.executable, str(WATCHDOG), "--idle-sec", "1", "--build-idle-sec", "1", "--max-sec", "2",
+             "--poll-sec", "0.2", "--cpu-active-delta", "0.02", "--term-grace-sec", "0.5", "--sample-cmd", "false",
+             "--artifact-dir", str(self.artifact_root), "--", sys.executable, "-c", waiter],
+            capture_output=True, text=True, timeout=30)
+        self.assertIsNone(holder.poll() if holder_code == IDLE_HOLDER else None, "the holder is not ours to stop")
+        runs = list(self.artifact_root.iterdir())
+        return res.returncode, res.stdout, json.loads((runs[0] / "metadata.json").read_text()) if runs else {}
+
+    def test_waiting_for_swiftpm_lock_does_not_count_as_a_hang(self) -> None:
+        code, out, _ = self.wait_for_swiftpm_lock(BUSY_HOLDER, "print('ran after the wait')\n")
+        self.assertEqual(code, 0)
+        self.assertIn("ran after the wait", out)
+
+    def test_a_hang_after_the_lock_wait_is_still_caught(self) -> None:
+        code, _, meta = self.wait_for_swiftpm_lock(BUSY_HOLDER, "time.sleep(60)\n")
+        self.assertEqual(code, wd.EXIT_IDLE_TIMEOUT)
+        self.assertIn("idle_hang_suspected", meta["hang_reason"])
+        self.assertGreater(meta["lock_wait_sec"], 2)
+
+    def test_a_hung_lock_holder_ends_the_wait_and_is_named(self) -> None:
+        code, _, meta = self.wait_for_swiftpm_lock(IDLE_HOLDER, "")
+        self.assertEqual(code, wd.EXIT_IDLE_TIMEOUT)
+        self.assertIn("swiftpm_lock_holder_idle (PID ", meta["hang_reason"])
+        # `ps` cuts a line at 80 characters, and the path of the Python that runs this can take most of them.
+        self.assertIn(" -c import time", meta["hang_reason"])
 
     def test_detect_phase_treats_swift_test_with_swiftc_as_build(self) -> None:
         procs_building = [

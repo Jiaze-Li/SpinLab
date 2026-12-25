@@ -31,7 +31,7 @@ struct RSMPlotComputationTests {
 
     @Test("the payload matches the builder call with the page's overrides")
     func payloadParityWithBuilder() throws {
-        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120", sourceRef: "/data/PN120/rsm.txt")
+        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120")
         var state = HeatmapTabRenderState()
         state.xLabelOverride = "H custom"
         state.zLabelOverride = "Counts"
@@ -50,7 +50,7 @@ struct RSMPlotComputationTests {
 
     @Test("without overrides the builder's labels and colormap are kept")
     func defaultsAreKept() throws {
-        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120", sourceRef: "")
+        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120")
         let expected = try RSMHeatmapPayloadBuilder.build(
             from: dataset,
             options: .init(
@@ -65,7 +65,7 @@ struct RSMPlotComputationTests {
 
     @Test("the drawn image matches the shared heatmap pipeline drawing the same payload")
     func renderParityWithPipeline() throws {
-        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120", sourceRef: "")
+        let dataset = RSMDataParser.interpret(try measurement(), title: "PN120")
         let input = display()
         let payload = try RSMPlotComputation.payload(dataset: dataset, view: .hl, title: "PN120", display: input)
         let direct = try HeatmapRenderPipeline.render(.init(
@@ -86,14 +86,14 @@ struct RSMPlotComputationTests {
     @Test("a fresh analysis replaces a view the scan does not allow; a restore keeps it")
     func viewAdaptation() throws {
         let adapted = try RSMPlotComputation.run(
-            measurement: try measurement(), title: "PN120", sourceRef: "", requestedView: .hk,
+            measurement: try measurement(), title: "PN120", requestedView: .hk,
             adaptView: true, display: display()
         )
         #expect(adapted.view == .hl)
         #expect(!adapted.imageData.isEmpty)
 
         let kept = try RSMPlotComputation.run(
-            measurement: try measurement(), title: "PN120", sourceRef: "", requestedView: .hl,
+            measurement: try measurement(), title: "PN120", requestedView: .hl,
             adaptView: false, display: display()
         )
         #expect(kept.view == .hl)
@@ -101,7 +101,7 @@ struct RSMPlotComputationTests {
 
         #expect(throws: RSMHeatmapPayloadBuilderError.self) {
             try RSMPlotComputation.run(
-                measurement: try measurement(), title: "PN120", sourceRef: "", requestedView: .hk,
+                measurement: try measurement(), title: "PN120", requestedView: .hk,
                 adaptView: false, display: display()
             )
         }

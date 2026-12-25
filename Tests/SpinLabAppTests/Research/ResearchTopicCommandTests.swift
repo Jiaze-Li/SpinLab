@@ -42,14 +42,19 @@ struct ResearchTopicCommandTests {
         var draft = f.week1()
         draft.planRevision = plan.revision
         _ = try store.append("# Second", basedOn: 1, lease: f.lease)
-        let saved = try f.service().save(draft: draft, figuresFolder: nil)
+        let saved = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
         let id = try #require(saved.topicID)
         let topic = try f.service().show(topicID: id)
         let shown = try #require(topic)
         #expect(shown.updates.first?.planRevision == 1)
         #expect(try store.read().revision == 2)
+        // The same text made for another version of the plan is another update, not the stored one.
+        draft.topic = .init(id: id, title: nil, question: nil)
+        draft.planRevision = 2
+        let again = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
+        #expect(again.state == "saved", "\(again.problems)")
         draft.planRevision = 3
-        let refused = try f.service().save(draft: draft, figuresFolder: nil)
+        let refused = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
         #expect(refused.state == "refused")
     }
 

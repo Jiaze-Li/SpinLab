@@ -1,3 +1,4 @@
+// IV signal, current basis, sweep and ingestion result contracts.
 import Foundation
 
 // MARK: - IV Signal Component

@@ -194,6 +194,26 @@ function growthLayersForSample(sample) {
     .sort((a, b) => a.order - b.order);
 }
 
+// Old numeric fields that are growth conditions; the same names as GrowthNumericFields in the app.
+const OLD_GROWTH_FIELDS = new Set(["生长温度", "温度", "氧压", "样品高度", "镜前能量", "能量", "激光器输出能量", "激光器电压",
+  "预打次数", "生长次数", "厚度", "生长脉冲频率", "频率"]);
+
+// The numbers a Sample page lists. With Growth layers the growth conditions come from them, layer by layer, and the
+// old numbers for the same conditions are not shown.
+function sampleNumericEntries(sample) {
+  const stored = Object.entries(sample.numericDisplay ?? {}).filter(([, value]) => !isEmptyMetadataValue(value));
+  const layers = growthLayersForSample(sample) ?? [];
+  if (!layers.length) {
+    return stored;
+  }
+  const grown = layers.flatMap((layer, position) => {
+    const prefix = layers.length > 1 ? `Layer ${position + 1} · ` : "";
+    const date = layer.occurredOn ? [[`${prefix}Growth Date`, layer.occurredOn]] : [];
+    return [...date, ...(layer.parameters ?? []).map((parameter) => [`${prefix}${parameter.label}`, parameter.display])];
+  });
+  return [...grown, ...stored.filter(([key]) => !OLD_GROWTH_FIELDS.has(key))];
+}
+
 function sampleSearchIndex(sample) {
   const index = {
     tokens: new Set(),

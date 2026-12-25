@@ -11,27 +11,18 @@ import SpinLabDomain
 protocol ActiveChartProviding: AnyObject {
     /// Manifest payload for the active chart. sourceRef must be populated on all series.
     var activeChartManifestPayload: WorkbenchPlotPayload? { get }
-    /// Sample keys associated with the active chart.
-    var activeChartSampleKeys: [String] { get }
-    /// Metric entries to persist alongside the chart (empty = no metrics for this tab).
-    func buildActiveChartMetrics() -> [PendingMetricEntry]
 }
 
 // MARK: - WorkbenchWorkspaceProviding
 
 /// Unified capability contract for all workflow workspace stores.
 ///
-/// Inherits canvas interaction (`WorkbenchPlottingStore`), run-trace read surface
-/// (`WorkbenchRunTraceProviding`), pack save/load (`AnalysisPackProviding`),
+/// Inherits canvas interaction (`WorkbenchPlottingStore`), pack save/load (`AnalysisPackProviding`),
 /// and chart data (`ActiveChartProviding`).
 /// `WorkflowWorkspaceLeftColumn`/`WorkflowWorkspaceRightColumn` render shared UI
 /// against this protocol; workflow-specific content goes into ViewBuilder slots.
 @MainActor
-protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceProviding, AnalysisPackProviding, ActiveChartProviding {
-
-    // MARK: Search results (cachedSearchResults is a workflow/search compatibility cache used only where the current UI still needs search-result context; it is not a selected-hit fallback and must not drive restored selection identity.)
-
-    var cachedSearchResults: [WorkflowMeasurementSearchHit] { get }
+protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProviding, ActiveChartProviding {
 
     // MARK: Execution
 
@@ -58,13 +49,17 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
 
     var warningLog: WorkbenchWarningLog { get set }
 
-    // MARK: Trace (writable — satisfies WorkbenchRunTraceProviding's get-only)
+    // MARK: Trace (workspace level, not part of the Plot System)
 
+    /// Trace of the most recent run; nil = not run yet.
     var currentRunTrace: WorkbenchRunTraceProjection? { get set }
 
     /// Build a trace snapshot from the current analysis state.
     /// Called by `commitRunTrace()` after analysis completes.
     func buildRunTrace() -> WorkbenchRunTraceProjection?
+
+    /// Rows of the workflow's own in the trace panel; none by default.
+    var runTraceDetails: [WorkbenchRunTraceDetail] { get }
 
     // MARK: Display cache
 
@@ -83,14 +78,8 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, WorkbenchRunTraceP
 
     // MARK: Series reordering (opt-in)
 
-    /// Bottom-to-top per-series order keys for the active tab; nil = workflow default order.
-    var activeSeriesOrder: [String]? { get }
-    /// Whether the active tab's chart supports drag-to-reorder curves.
-    var canReorderSeries: Bool { get }
     /// Commits a new bottom-to-top series order from the canvas.
     func updateSeriesOrder(_ order: [String])
-    /// Resets to workflow default order.
-    func resetSeriesOrder()
 
     // MARK: Save to Library
 
@@ -125,10 +114,9 @@ extension WorkbenchWorkspaceProviding {
         currentRunTrace = buildRunTrace()
     }
 
-    var activeSeriesOrder: [String]? { nil }
-    var canReorderSeries: Bool { false }
+    var runTraceDetails: [WorkbenchRunTraceDetail] { [] }
+
     func updateSeriesOrder(_ order: [String]) {}
-    func resetSeriesOrder() {}
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }

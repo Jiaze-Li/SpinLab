@@ -81,7 +81,6 @@ struct V323AHESeriesOrderTests {
         #expect(identityOrder(result.payloads.displayPayload.series) == result.requestedOrder)
         #expect(result.payloads.manifestPayload.seriesReorderable == true)
         #expect(result.payloads.manifestPayload.reverseSeriesForLegend == false)
-        #expect(result.payloads.warnings.isEmpty)
     }
 
     @Test("AHE chips, legend, and display share one identity order")

@@ -67,7 +67,7 @@ struct PhoneAttachmentPickupTests {
         )
         return PhonePendingOperation(
             operationId: id, kind: kind, schemaVersion: 1, targetLibraryId: libraryId, operationHash: hash,
-            status: "accepted", envelope: envelope, payloadData: nil, growthEnvelope: nil, newSampleFields: nil, receipt: nil
+            status: "accepted", envelope: envelope, growthEnvelope: nil, newSampleFields: nil, receipt: nil
         )
     }
 

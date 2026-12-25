@@ -89,7 +89,6 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
    | Search mirror projection / clear | `WorkbenchMainSearchRuntime` `projectSearchResults` / `clearSearchMirrors` |
    | Standard Dataset input | `WorkbenchV2InputRegistry` — without it the workflow gets no V2 hits |
    | Architecture rules | `scripts/architecture_rules.json` `"workflows"` |
-   | Code Map | one line per new file in [SHELL_BLOCKS.md](SHELL_BLOCKS.md) `## Code Map` |
 
    Files under `SpinLabApp/Workbench/Workflows/<Name>/`: `Logic/` — ingestion contracts,
    `Ingest<Name>SelectionsUseCase`, `<Name>PackContracts` (`PackConfig` + `PackResult`),
@@ -98,8 +97,8 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
    composing `WorkflowWorkspaceLeftColumn` and `WorkflowWorkspaceRightColumn`. Wiring stays
    in shell/registry files; no physics enters the shell.
 
-6. **Controls.** Add the case's `controlsPlotModes` and `controlsDescriptor` in
-   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without them); the
+6. **Controls.** Add the case's `controlsDescriptor` in
+   `WorkbenchControlsRegistry.swift` (exhaustive, so it won't compile without it); the
    store's `controlsDescriptor(appState:globalPlotDefaults:)` reuses `standardControlsDescriptor`
    (Cartesian XY) or `heatmapControlsDescriptor` (Heatmap) and adds only its Specific content
    (`WorkbenchSpecificContent`: groups → rows → typed inputs, or a `WorkbenchLeafInput` view).

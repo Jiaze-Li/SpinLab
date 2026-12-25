@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// #451: the standalone 3ω computation gives the same plot data as the renderer calls the page made before.
 @Suite("ThreeOmega plot computation")
@@ -102,7 +103,7 @@ struct ThreeOmegaPlotComputationTests {
             == ThreeOmegaPlotComputation.defaultFieldSweepOrder(sweeps))
     }
 
-    @Test("scaling matches the use case and records the RT source")
+    @Test("scaling matches the use case and records the RT source and method")
     func scalingParity() throws {
         let data = ingestion()
         var rt = try #require(data.rtResult)
@@ -118,6 +119,8 @@ struct ThreeOmegaPlotComputationTests {
         )
         direct.rtSourceFilePath = "/data/PN120/rt.dat"
         direct.rtChannelID = "2"
+        // These hand-built sweeps carry no algorithm version, so only the extraction is known.
+        direct.method = SampleResultMethod(extraction: "WA", signal: nil, algorithm: nil)
         #expect(direct.segments.count == 1)
         // Each fit gives its segment a fresh id, so compare everything but the id.
         #expect(withoutSegmentIDs(viaComputation) == withoutSegmentIDs(direct))

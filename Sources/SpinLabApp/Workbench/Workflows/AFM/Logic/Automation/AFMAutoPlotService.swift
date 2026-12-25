@@ -105,8 +105,7 @@ struct AFMAutoPlotWorkflow: AutoPlotWorkflowRunning {
         return triggers.flatMap { trigger in
             trigger.datasetIDs.map {
                 AutoPlotWorkItem(
-                    workflowID: workflowID, subjectID: $0, revision: trigger.datasetRevision,
-                    sampleUID: trigger.sampleUID, intentVersion: trigger.intent.presetVersionID
+                    workflowID: workflowID, subjectID: $0, revision: trigger.datasetRevision, intentVersion: trigger.intent.presetVersionID
                 )
             }
         }.filter { seen.insert($0).inserted }
@@ -119,8 +118,7 @@ struct AFMAutoPlotWorkflow: AutoPlotWorkflowRunning {
               ) else { return [] }
         return pending.map {
             AutoPlotWorkItem(
-                workflowID: workflowID, subjectID: $0.datasetID, revision: $0.revision,
-                sampleUID: $0.sampleUID, intentVersion: $0.presetVersionID
+                workflowID: workflowID, subjectID: $0.datasetID, revision: $0.revision, intentVersion: $0.presetVersionID
             )
         }
     }

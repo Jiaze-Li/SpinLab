@@ -34,7 +34,7 @@ struct GrowthFirstCreationTests {
     func createsSamplesAndGrowthTogether() throws {
         let (root, store) = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let ids = uids(3)
-        let outcome = NativeSampleCreationService().createSamplesWithFirstGrowth(
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSamplesWithFirstGrowth(
             drafts: drafts("PN150", ids), growth: FirstGrowthRequest(operationID: "op-1", growthTypeID: "pld", fields: sro),
             rootURL: root, libraryStore: store, settings: .default)
         guard case let .success(result) = outcome else { Issue.record("\(outcome)"); return }
@@ -53,7 +53,7 @@ struct GrowthFirstCreationTests {
     func invalidGrowthCreatesNothing() throws {
         let (root, store) = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let bad = [GrowthRawField("material", "SRO"), GrowthRawField("growthTemperature", "hot")]
-        let outcome = NativeSampleCreationService().createSamplesWithFirstGrowth(
+        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSamplesWithFirstGrowth(
             drafts: drafts("PN151", uids(2)), growth: FirstGrowthRequest(operationID: "op-bad", growthTypeID: "pld", fields: bad),
             rootURL: root, libraryStore: store, settings: .default)
         guard case let .failure(error) = outcome, case .growthRejected = error else { Issue.record("\(outcome)"); return }
@@ -64,7 +64,7 @@ struct GrowthFirstCreationTests {
     @Test("Failure at the Growth write rolls back the Samples this call created and keeps the existing Batch bytes")
     func growthWriteFailureRollsBack() throws {
         let (root, store) = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         // Existing Batch with an unsupported (newer) Growth schema: the Growth commit must refuse.
         let seed = uids(1, prefix: "smp_seed")
         guard case .success = service.createSample(draft: drafts("PN152", seed)[0], rootURL: root, libraryStore: store, settings: .default) else {
@@ -88,7 +88,7 @@ struct GrowthFirstCreationTests {
     @Test("A retry after a crash between Sample and Growth writes completes the Growth once, no duplicate UID")
     func retryCompletesAfterCrash() throws {
         let (root, store) = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let ids = uids(2)
         // Simulated crash: Samples exist, Growth was never written.
         for draft in drafts("PN153", ids) {
@@ -99,18 +99,20 @@ struct GrowthFirstCreationTests {
             Issue.record("retry failed"); return
         }
         #expect(!first.replayed)
+        let afterFirst = try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id)
+        #expect(afterFirst.count == 1)
         guard case let .success(again) = service.createSamplesWithFirstGrowth(drafts: drafts("PN153", ids), growth: request, rootURL: root, libraryStore: store, settings: .default) else {
             Issue.record("replay failed"); return
         }
-        #expect(again.replayed && again.growth.id == first.growth.id)
-        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.count == 1)
+        #expect(again.replayed)
+        #expect(try LibraryStore().loadGrowthRecord(batchID: "PN153", rootURL: root).growths.map(\.id) == afterFirst)
         #expect(sampleDirs(root).count == 2)
     }
 
     @Test("A new Sample in an existing Batch joins only its own Growth; history is not extended or copied")
     func newSampleInExistingBatchJoinsOnlyNewGrowth() throws {
         let (root, store) = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let service = NativeSampleCreationService()
+        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
         let a = uids(2, prefix: "smp_a"), late = uids(1, prefix: "smp_late")
         guard case .success = service.createSamplesWithFirstGrowth(drafts: drafts("PN154", a), growth: FirstGrowthRequest(operationID: "op-a", growthTypeID: "pld", fields: sro),
                                                                    rootURL: root, libraryStore: store, settings: .default) else { Issue.record("a"); return }

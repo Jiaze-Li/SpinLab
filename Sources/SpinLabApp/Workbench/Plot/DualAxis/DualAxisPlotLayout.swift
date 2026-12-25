@@ -101,30 +101,6 @@ struct DualAxisPlotLayout: Sendable {
 
     static func compute(
         payload: DualAxisPlotPayload,
-        options: Options = .init(),
-        style: WorkbenchChartStyle = .init(),
-        displayState: DualAxisDisplayStateSnapshot = .default,
-        legendPoint: CGPoint? = nil
-    ) -> DualAxisPlotLayout {
-        let validLeft = payload.leftSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        let validRight = payload.rightSeries.filter {
-            $0.x.count == $0.y.count && $0.x.contains(where: \.isFinite)
-        }
-        return compute(
-            payload: payload,
-            validLeftSeries: validLeft,
-            validRightSeries: validRight,
-            options: options,
-            style: style,
-            displayState: displayState,
-            legendPoint: legendPoint
-        )
-    }
-
-    static func compute(
-        payload: DualAxisPlotPayload,
         validLeftSeries: [DualAxisPlotSeries],
         validRightSeries: [DualAxisPlotSeries],
         options: Options = .init(),
@@ -221,7 +197,6 @@ struct DualAxisPlotLayout: Sendable {
                 : plotRect.midX
             let label = formatTick(v, step: xStep)
             return PlotAxisTick(
-                value: v,
                 label: label,
                 tickPoint: CGPoint(x: cgX, y: plotRect.minY),
                 labelPoint: CGPoint(x: cgX, y: plotRect.minY - tickLen - tickGap)
@@ -234,7 +209,6 @@ struct DualAxisPlotLayout: Sendable {
                 : plotRect.midY
             let label = formatTick(v, step: leftStep)
             return PlotAxisTick(
-                value: v,
                 label: label,
                 tickPoint: CGPoint(x: plotRect.minX, y: cgY),
                 labelPoint: CGPoint(x: plotRect.minX - tickLen - tickGap, y: cgY)
@@ -247,7 +221,6 @@ struct DualAxisPlotLayout: Sendable {
                 : plotRect.midY
             let label = formatTick(v, step: rightStep)
             return PlotAxisTick(
-                value: v,
                 label: label,
                 tickPoint: CGPoint(x: plotRect.maxX, y: cgY),
                 labelPoint: CGPoint(x: plotRect.maxX + tickLen + tickGap, y: cgY)

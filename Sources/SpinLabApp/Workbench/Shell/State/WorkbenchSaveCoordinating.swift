@@ -11,7 +11,6 @@ import Foundation
 @MainActor
 protocol WorkbenchSaveCoordinating: AnyObject {
     var saveMessage: String? { get set }
-    var persistenceOutcome: PersistenceOutcome? { get }
     var currentRunTrace: WorkbenchRunTraceProjection? { get set }
     func refreshRelatedCharts()
     /// Called by `executeSave` to write the outcome. Each conforming type implements

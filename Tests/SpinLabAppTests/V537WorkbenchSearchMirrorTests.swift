@@ -116,8 +116,6 @@ struct V537WorkbenchSearchMirrorTests {
                 "3ω local cache must be empty after clearWorkflowMeasurementSearch")
     }
 
-    // MARK: - 2. clearResults() alone does NOT clear WFS canonical
-
     // MARK: - 3. restoreSearchState keeps both copies consistent
 
     @MainActor
@@ -225,7 +223,6 @@ struct V537WorkbenchSearchMirrorTests {
 
         let snap = wfs.searchSnapshot(for: .ahe)
 
-        #expect(snap.workflowID == .ahe)
         #expect(snap.queryText == "ahe pn31")
         #expect(snap.results == hits)
         #expect(snap.isRunning == false)
@@ -390,14 +387,6 @@ private actor V537StubSearchDataActor: SpinLabDataActing {
 
     init(failingQuery: String) {
         self.failingQuery = failingQuery
-    }
-
-    func loadRegistrySnapshot(from xlsxURL: URL, previewRowCount: Int) async throws -> SampleRegistrySnapshot {
-        throw NSError(domain: "V537Stub", code: 1)
-    }
-
-    func parseLibraryPreview(registryPath: String, settings: LibrarySettings) async throws -> LibraryPreviewParseSnapshot {
-        throw NSError(domain: "V537Stub", code: 2)
     }
 
     func searchWorkflowMeasurements(settings: LibrarySettings, query: WorkflowSearchQuery, workflowDefinitions: [WorkflowDefinition]) async throws -> [WorkflowMeasurementSearchHit] {

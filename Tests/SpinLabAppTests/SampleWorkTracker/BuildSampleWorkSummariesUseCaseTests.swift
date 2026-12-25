@@ -4,7 +4,7 @@ import XCTest
 
 final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
 
-    private let refreshedAt = Date(timeIntervalSince1970: 1_700_000_000)
+    private let defaultAppliedAt = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func makeUseCase(chartLinkedBySample: [String: Set<String>] = [:]) -> BuildSampleWorkSummariesUseCase {
         BuildSampleWorkSummariesUseCase { sampleKey in
@@ -40,7 +40,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
             sampleSubstrate: sampleSubstrate,
             conditions: [:],
             channels: [],
-            appliedAt: appliedAt ?? refreshedAt
+            appliedAt: appliedAt ?? defaultAppliedAt
         )
     }
 
@@ -53,8 +53,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         return try await useCase.execute(
             .init(
                 hits: hits,
-                workflowColumns: workflowColumns,
-                refreshedAt: refreshedAt
+                workflowColumns: workflowColumns
             )
         )
     }

@@ -176,7 +176,6 @@ struct IsolatedPhoneIntakeTests {
             operationHash: "sha256:held",
             status: "held",
             envelope: nil,
-            payloadData: nil,
             growthEnvelope: nil,
             newSampleFields: nil,
             receipt: nil

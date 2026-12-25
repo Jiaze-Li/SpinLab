@@ -1,4 +1,6 @@
+// 3ω scaling points, fit ranges and segments.
 import Foundation
+import SpinLabDomain
 
 struct ThreeOmegaScalingPoint: Codable, Hashable, Sendable {
     var temperatureK: Double
@@ -52,6 +54,8 @@ struct ThreeOmegaScalingResult: Codable, Hashable, Sendable {
     var device: String? = nil
     var dimensions: EffectiveDeviceDimensions? = nil
     var rtDevice: String? = nil
+    /// How α/β was computed; stored with a saved value. nil in results saved before this was recorded.
+    var method: SampleResultMethod? = nil
 
     mutating func recordStandard(_ plan: ThreeOmegaStandardScalingPlan?, rt: ThreeOmegaRTResult) {
         guard let plan else { return }

@@ -58,14 +58,14 @@ import Foundation
         isApplyingRecompute = true
         recomputeApplyMessage = nil
         recomputeApplyError = nil
-        guard let outcome = backfillSidecarsForCurrentRoot() else {
+        guard let result = backfillSidecarsForCurrentRoot() else {
             isApplyingRecompute = false
             recomputeApplyError = "No library root selected."
             return
         }
         isApplyingRecompute = false
-        let succeeded = outcome.result.updatedSidecarCount + outcome.result.createdSidecarCount
-        let failed = outcome.result.failedSidecarCount
+        let succeeded = result.updatedSidecarCount + result.createdSidecarCount
+        let failed = result.failedSidecarCount
         if failed > 0 {
             recomputeApplyError = "\(succeeded) 成功 / \(failed) 失败，详情见 Logs"
         } else {

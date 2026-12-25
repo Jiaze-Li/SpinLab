@@ -55,10 +55,6 @@ enum ThreeOmegaSampleComparison {
         var frequencyHz: Double? = nil
         var value: Double
         var sourceRef: String
-        /// Actual extraction method that produced `value` (nil only for legacy synthetic callers).
-        var actualMethod: ThreeOmegaV3Method? = nil
-        /// True only when a fallback method substituted for the requested method.
-        var isFallback: Bool = false
     }
 
     /// Key used by the single canonical anchor-based condition clustering shared with `ThreeOmegaBatchOverview`.
@@ -70,8 +66,7 @@ enum ThreeOmegaSampleComparison {
         var tieBreaker: String
     }
 
-    /// A sweep whose requested extraction method failed (e.g. HFE fit unavailable while WA succeeded) and was
-    /// excluded instead of silently falling back to another method.
+    /// A sweep with no value by HFE, left out with its reason; the window average never stands in for it.
     struct MissingFitItem: Sendable, Hashable {
         var device: String
         var angle: Double?
@@ -178,8 +173,7 @@ enum ThreeOmegaSampleComparison {
         sweeps: [ThreeOmegaFieldSweepResult],
         quantity: Quantity,
         method: ThreeOmegaV3Method,
-        settings: Settings = Settings(),
-        allowMethodFallback: Bool = false
+        settings: Settings = Settings()
     ) -> Result {
         var points: [Point] = []
         var missingFitItems: [MissingFitItem] = []
@@ -199,22 +193,17 @@ enum ThreeOmegaSampleComparison {
                 }
                 continue
             }
-            if let extracted = sweep.raheExtraction(harmonic: quantity.harmonic, method: method, allowFallback: allowMethodFallback),
-               extracted.value.isFinite {
+            if let value = sweep.rahe(harmonic: quantity.harmonic, method: method) {
                 points.append(Point(
                     device: sweep.device,
                     angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
                     temperatureK: sweep.temperatureK,
                     currentA: abs(sweep.iRms),
                     frequencyHz: sweep.frequencyHz,
-                    value: extracted.value,
-                    sourceRef: sweep.stableSourceRef,
-                    actualMethod: extracted.actualMethod,
-                    isFallback: extracted.isFallback
+                    value: value,
+                    sourceRef: sweep.stableSourceRef
                 ))
-            } else if !allowMethodFallback,
-                      method == .highField,
-                      sweep.raheExtraction(harmonic: quantity.harmonic, method: .window, allowFallback: false) != nil {
+            } else if method == .highField, let why = sweep.raheAbsenceReason(harmonic: quantity.harmonic, method: method) {
                 missingFitItems.append(MissingFitItem(
                     device: sweep.device,
                     angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
@@ -223,7 +212,7 @@ enum ThreeOmegaSampleComparison {
                     frequencyHz: sweep.frequencyHz,
                     sourceRef: sweep.stableSourceRef,
                     requestedMethod: method,
-                    reason: "HFE fit unavailable; excluded rather than falling back to WA"
+                    reason: "HFE fit unavailable (\(why)); excluded rather than falling back to WA"
                 ))
             }
         }
@@ -369,21 +358,6 @@ enum ThreeOmegaSampleComparison {
                 lines.append("\(seriesText(series, result)): \(series.points.count) points")
                 for rep in result.repeatsBySeries[series] ?? [] { lines.append(repeatText(rep, at: seriesText(series, result))) }
             }
-        }
-        let plottedPoints: [Point] = {
-            switch view {
-            case .byTemperature:
-                return result.comparableGroups.flatMap(\.points).filter { $0.angle != nil }
-            case .byDevice:
-                return result.deviceSeries.flatMap(\.points)
-            }
-        }()
-        for p in plottedPoints where p.isFallback {
-            var parts = [String(format: "%g K", (p.temperatureK * 10).rounded() / 10), "device \(p.device)"]
-            if result.hasMultipleCurrents { parts.append(currentText(p.currentA)) }
-            if result.hasMultipleFrequencies { parts.append(frequencyText(p.frequencyHz)) }
-            let methodName = p.actualMethod?.rawValue ?? "fallback"
-            lines.append("\(parts.joined(separator: ", ")): used \(methodName) fallback")
         }
         for item in result.missingFitItems {
             var parts = [String(format: "%g K", (item.temperatureK * 10).rounded() / 10), "device \(item.device)"]

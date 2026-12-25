@@ -187,7 +187,7 @@ enum ThreeOmegaBatchOverview {
             var allRecords: [SweepRecord] = []
             var sweeps3: [ThreeOmegaFieldSweepResult] = []
             var sweeps2: [ThreeOmegaFieldSweepResult] = []
-            var hasQuadY = false
+            var hasPhaseNote = false
             var devices = Set<String>()
             var unrecorded2Count = 0
             var unrecorded3Count = 0
@@ -217,7 +217,7 @@ enum ThreeOmegaBatchOverview {
                         fitted.sourceFilePath = entry.datasetID
                         allRecords.append(SweepRecord(harmonic: harmonic, sweep: fitted))
                         if harmonic == 3 { sweeps3.append(fitted) } else { sweeps2.append(fitted) }
-                        if reading.warnings.contains(where: { $0.contains("quadrature Y") }) { hasQuadY = true }
+                        if reading.warnings.contains(where: { $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) }) { hasPhaseNote = true }
                     } catch ThreeOmegaStandardReadError.harmonicNotAvailable {
                         if harmonic == 3 { unrecorded3Count += 1 } else { unrecorded2Count += 1 }
                     } catch {
@@ -247,10 +247,10 @@ enum ThreeOmegaBatchOverview {
             // BatchOverview, Workbench SampleComparison, formal plot, and reopen share identical group
             // membership, provenance, and deltas (an extra 2ω sweep or missing HFE fit never shifts another
             // harmonic/method's anchor under the 0.5 K tolerance).
-            let res3WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window, settings: refSettings, allowMethodFallback: false)
-            let res3HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, settings: refSettings, allowMethodFallback: false)
-            let res2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window, settings: refSettings, allowMethodFallback: false)
-            let res2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField, settings: refSettings, allowMethodFallback: false)
+            let res3WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .window, settings: refSettings)
+            let res3HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, settings: refSettings)
+            let res2WA = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .window, settings: refSettings)
+            let res2HFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps2, quantity: .rahe3omega, method: .highField, settings: refSettings)
 
             var buckets: [String: ConditionBucket] = [:]
             func bucket(for group: ThreeOmegaSampleComparison.Group) -> String {
@@ -387,7 +387,7 @@ enum ThreeOmegaBatchOverview {
             )
             if anyUnaligned { statusParts.append("2ω/3ω unaligned (separate rows)") }
             else if anyUnalignedMethod { statusParts.append("WA/HFE unaligned (separate rows)") }
-            if hasQuadY { statusParts.append("check 2ω/3ω Y phase") }
+            if hasPhaseNote { statusParts.append("check 2ω/3ω phase") }
 
             return SampleRow(
                 sampleKey: sampleKey, sampleName: sampleName, deviceLabels: devices.sorted(),

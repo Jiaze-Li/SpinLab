@@ -62,13 +62,9 @@ final class InteractionSnapshotCoordinator {
         interactionMemory.restore { snapshot in
             selectedAreaSetter(snapshot.selectedArea)
             libraryStore.restoreInteraction(
-                libraryActiveSelectionSource: snapshot.libraryActiveSelectionSource,
                 librarySelectedPrefix: snapshot.librarySelectedPrefix,
                 librarySelectedBatchId: snapshot.librarySelectedBatchId,
-                librarySelectedSampleId: snapshot.librarySelectedSampleId,
-                libraryBrowserSelectedPrefix: snapshot.libraryBrowserSelectedPrefix,
-                libraryBrowserSelectedBatchId: snapshot.libraryBrowserSelectedBatchId,
-                libraryBrowserSelectedSampleId: snapshot.libraryBrowserSelectedSampleId
+                librarySelectedSampleId: snapshot.librarySelectedSampleId
             )
             inboxStore.restoreInteraction(
                 selectedPendingImportID: snapshot.selectedPendingImportID

@@ -135,8 +135,8 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
     /// WARNING: despite the name, this must not define user-facing legend/chip order.
     /// It is only allowed to affect renderer-internal stacking/draw order (e.g. which
     /// curve is drawn bottom-to-top). Canonical visual (legend/chip top-to-bottom) order
-    /// comes from WorkbenchRenderPipeline.Input.seriesOrder / TabRenderState.seriesOrder /
-    /// ThreeOmegaPlotRenderer.canonicalVisualSeriesOrder — never from this flag.
+    /// comes from WorkbenchRenderPipeline.Input.seriesOrder / TabRenderState.seriesOrder —
+    /// never from this flag.
     var reverseSeriesForLegend: Bool
 
     /// When true, WorkbenchPlotCanvas allows the user to drag-reorder curves. (v5.3.6)
@@ -192,9 +192,8 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
 
 /// Identifies how a metric value override was produced (Adj-7).
 /// Stored in `WorkbenchMetricOverrideInfo.source` for audit and future UI drill-down.
-/// Per-series AHE metric extraction result, keyed by sampleKey for stable mapping.
+/// AHE metric extraction result of one series. The extractor returns these keyed by sample key.
 struct AHEExtractedMetric: Equatable, Sendable {
-    var sampleKey: String
     var hc: Double
     var rAHE: Double
 }

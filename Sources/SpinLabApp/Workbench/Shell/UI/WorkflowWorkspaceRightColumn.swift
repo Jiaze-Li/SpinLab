@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The shared right column: result area, the workflow's `rightExtra`, then run trace and warnings.
 struct WorkflowWorkspaceRightColumn<Store: WorkbenchWorkspaceProviding, RightExtra: View>: View {
     let workflowID: String
     let store: Store
@@ -18,6 +19,7 @@ struct WorkflowWorkspaceRightColumn<Store: WorkbenchWorkspaceProviding, RightExt
                 rightExtra
                 WorkflowWorkspaceStatusBlock(
                     trace: store.currentRunTrace,
+                    traceDetails: store.runTraceDetails,
                     warningEntries: store.warningLog.entries
                 )
             }

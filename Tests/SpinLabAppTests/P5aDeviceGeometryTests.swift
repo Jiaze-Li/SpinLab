@@ -49,7 +49,7 @@ struct P5aDeviceGeometryTests {
             try service.set(SampleDeviceGeometry(devices: [.init(lxxUm: 1)]), expected: table, sample: sample, rootURL: root)
         }
 
-        // Other writers (Registry sync / Sample edit paths) never lose or change it.
+        // Other writers (Sample edit) never lose or change it.
         var edited = try #require(disk(store, root, sample))
         edited.deviceGeometry = nil
         edited.displayName = "renamed"

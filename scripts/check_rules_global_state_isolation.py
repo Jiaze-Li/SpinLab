@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ensure every test suite that changes the process-global RuleLoader state holds the gate.
+"""Keep tests independent of the process-global Rules state that other suites change.
 
 In `Tests/`, `RuleLoader` state (`RuleLoader.configure`, `RuleLoader.storeCached`,
 `withTempRulesBook`, `withSeededRulesBook`, `withUnconfiguredRules`, `SpinLabAppState(...)`,
@@ -12,6 +12,12 @@ overwrite each other's Rules configuration.
 - Every `XCTestCase` method (or helper outside a `.rulesGlobalState` `@Suite`) that uses a
   global Rules mutator must wrap it in `withRulesGlobalState { ... }` or acquire
   `RulesGlobalStateGate.shared.acquire()` in that function.
+- Outside the gate, a test may not read the global rules either: a call listed in `READERS` that
+  falls back to them must be given fixed rules (`FixedRules.bundled`, or another
+  `InlineRuleProvider`), and `SpinLabRuleProvider.shared` / `RuleLoader.shared` may not be used.
+
+Limit: only readers named in the test itself are seen. Code that reaches the global rules inside
+the app (for example a `LibraryFeatureStore()` that goes on to sync) is not.
 
 `Tests/SpinLabAppTests/Support/RulesGlobalStateTrait.swift` and
 `Tests/SpinLabAppTests/Support/RulesTestHarness.swift` define the gate and helpers and are
@@ -46,6 +52,19 @@ MUTATORS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("configureRulesLikeTheApp", re.compile(r"\bconfigureRulesLikeTheApp\s*\(")),
 )
 
+# Calls that read the global rules unless the given argument label supplies fixed ones.
+READERS: tuple[tuple[str, re.Pattern[str], str], ...] = tuple(
+    (name, re.compile(rf"\b{re.escape(name)}\s*(?:\.init\s*)?\("), label)
+    for name, label in (
+        ("NativeSampleCreationService", "ruleProvider"),
+        ("DefaultRuleRuntimeCapability", "ruleProvider"),
+        ("ImportPipeline", "ruleProvider"),
+        ("NativeSampleSubstrateChoices.current", "provider"),
+        ("BatchPrefixes.current", "provider"),
+    )
+)
+_SHARED_RULES_RE = re.compile(r"\b(SpinLabRuleProvider|RuleLoader)\.shared\b")
+
 _TYPE_DECL_RE = re.compile(
     r"(?P<attrs>(?:@\w+(?:\([^)]*\))?\s*)*)"
     r"(?:(?:public|internal|private|fileprivate|package|final|nonisolated|indirect)\s+)*"
@@ -61,7 +80,9 @@ _ACQUIRE_GATE_RE = re.compile(r"\bRulesGlobalStateGate\.shared\.acquire\s*\(\s*\
 HOW_TO_FIX = (
     "Tag Swift Testing suites with `@Suite(..., .rulesGlobalState)`. "
     "For XCTestCase methods or helpers outside a tagged suite, wrap the mutating code in "
-    "`await withRulesGlobalState { ... }` (from Tests/SpinLabAppTests/Support/RulesGlobalStateTrait.swift)."
+    "`await withRulesGlobalState { ... }` (from Tests/SpinLabAppTests/Support/RulesGlobalStateTrait.swift). "
+    "Code that only reads the rules ('reads global rules') should get fixed ones instead, for example "
+    "`NativeSampleCreationService(ruleProvider: FixedRules.bundled)`; the gate makes suites wait for each other."
 )
 
 
@@ -134,14 +155,14 @@ def strip_comments_and_strings(text: str) -> str:
     return "".join(out)
 
 
-def matching_brace(text: str, open_index: int) -> int:
-    """Return index of '}' matching '{' at open_index, or len(text) if unmatched."""
+def matching_brace(text: str, open_index: int, pair: str = "{}") -> int:
+    """Return index of the bracket closing the one at open_index, or len(text) if unmatched."""
     depth = 0
     for i in range(open_index, len(text)):
         c = text[i]
-        if c == "{":
+        if c == pair[0]:
             depth += 1
-        elif c == "}":
+        elif c == pair[1]:
             depth -= 1
             if depth == 0:
                 return i
@@ -176,6 +197,31 @@ def gated_spans(code: str) -> list[tuple[int, int]]:
     return spans
 
 
+def has_argument(code: str, open_paren: int, label: str) -> bool:
+    """Whether the call whose '(' is at open_paren passes `label:` itself, not in a nested call."""
+    args = code[open_paren + 1 : matching_brace(code, open_paren, "()")]
+    top_level: list[str] = []
+    depth = 0
+    for c in args:
+        depth -= c in ")]}"
+        top_level.append(c if depth == 0 else " ")
+        depth += c in "([{"
+    return re.search(rf"(?:^|,)\s*{label}\s*:", "".join(top_level)) is not None
+
+
+def global_rule_uses(code: str) -> list[tuple[int, str]]:
+    """(position, name) of everything in the code that changes or reads the global rules."""
+    uses = [(m.start(), name) for name, pattern in MUTATORS for m in pattern.finditer(code)]
+    for name, pattern, label in READERS:
+        uses += [
+            (m.start(), f"{name} reads global rules")
+            for m in pattern.finditer(code)
+            if not has_argument(code, m.end() - 1, label)
+        ]
+    uses += [(m.start(), f"{m.group(1)}.shared reads global rules") for m in _SHARED_RULES_RE.finditer(code)]
+    return uses
+
+
 def enclosing_scope(code: str, pos: int) -> str:
     """Best-effort name of the enclosing type/function declaration for diagnostics."""
     best = "<top-level>"
@@ -204,14 +250,12 @@ def scan_file(rel_path: str, text: str) -> list[Finding]:
     code = strip_comments_and_strings(text)
     spans = gated_spans(code)
     findings: list[Finding] = []
-    for name, pattern in MUTATORS:
-        for m in pattern.finditer(code):
-            pos = m.start()
-            if is_in_spans(pos, spans):
-                continue
-            line = code.count("\n", 0, pos) + 1
-            scope = enclosing_scope(code, pos)
-            findings.append(Finding(path=rel_path, line=line, mutator=name, scope=scope))
+    for pos, name in global_rule_uses(code):
+        if is_in_spans(pos, spans):
+            continue
+        line = code.count("\n", 0, pos) + 1
+        scope = enclosing_scope(code, pos)
+        findings.append(Finding(path=rel_path, line=line, mutator=name, scope=scope))
     return sorted(findings, key=lambda f: (f.path, f.line, f.mutator))
 
 
@@ -244,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {f}")
         print(f"\nHow to fix: {HOW_TO_FIX}")
         return 1
-    print("OK: every global Rules state mutator in Tests/ holds the Rules gate.")
+    print("OK: every use of the global Rules state in Tests/ holds the Rules gate.")
     return 0
 
 

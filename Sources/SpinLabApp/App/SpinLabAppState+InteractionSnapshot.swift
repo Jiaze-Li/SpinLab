@@ -80,7 +80,7 @@ extension SpinLabAppState {
     }
 
     private static let rulesUpdatedAlertTitle = "Rules Updated"
-    private static let rulesUpdatedAlertMessage = "Routing rules changed since last run. Please run Library Sync Registry and Apply All to rebuild existing drawer samples."
+    private static let rulesUpdatedAlertMessage = "Routing rules changed since last run. New imports use the new rules; samples already in the Library stay as they are."
 
     func setRulesWindowOpen(_ isOpen: Bool) {
         isRulesWindowOpen = isOpen

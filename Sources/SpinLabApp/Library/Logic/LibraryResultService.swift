@@ -30,6 +30,8 @@ struct SampleResultValue: Codable, Hashable, Sendable {
     var sources: [SampleResultSource]? = nil
     /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
     var confirmations: [String]? = nil
+    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
+    var method: SampleResultMethod? = nil
 }
 
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
@@ -118,6 +120,8 @@ struct ResultWriteGuard: Equatable {
     /// When set, the live Library must still be V2 and still hold each of them, owned by that Sample, unchanged;
     /// they are stored with the value.
     var v2Binding: V2Binding? = nil
+    /// How the Workbench computed the value; nil when it does not record that.
+    var method: SampleResultMethod? = nil
 
     struct V2Binding: Equatable {
         var sampleUID: String
@@ -275,13 +279,10 @@ struct LibraryResultService {
 
     // MARK: - Sample values
 
-    /// Serialises the read-check-write section of every Sample value write in this process.
-    private static let writeSerialisation = NSLock()
-
     /// Sets (`newValue`) or clears (`nil`) one Sample's value for one Definition.
     /// `expectedCurrent` is the value the user saw; if the disk differs the write is refused as stale.
-    /// Touches nothing but that Sample's `results`; no Registry/XLSX write.
-    /// With `writeGuard` (Workbench assignment) the confirmation context is re-verified first.
+    /// Touches nothing but that Sample's `results`.
+    /// With `writeGuard` (Workbench assignment) the confirmation context is re-verified first; without one the value was typed.
     @discardableResult
     func setValue(
         sample: LibrarySample,
@@ -294,9 +295,6 @@ struct LibraryResultService {
         phoneOp: AppliedPhoneOperation? = nil
     ) throws -> LibrarySample {
         if let newValue, !newValue.isFinite { throw LibraryResultError.invalidValue }
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
-
         if let writeGuard { try verifyContext(writeGuard, rootURL: rootURL) }
         let catalog = try requireCatalog(rootURL: rootURL)
         guard let definition = catalog.definitions.first(where: { $0.definitionID == definitionID }) else {
@@ -309,54 +307,48 @@ struct LibraryResultService {
             else { throw LibraryResultError.definitionChanged }
         }
         let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-        var disk: LibrarySample
         do {
-            let data = try Data(contentsOf: sampleJSONURL)
-            disk = try Self.makeDecoder().decode(LibrarySample.self, from: data)
-        } catch {
+            return try libraryStore.sampleRecords.change(in: sampleURL) { disk in
+                guard disk.id == sample.id else { throw LibraryResultError.sampleUnreadable("sample id mismatch") }
+                if let phoneOp,
+                   let recorded = disk.appliedPhoneOps?.first(where: { $0.operationId == phoneOp.operationId }) {
+                    guard recorded.operationHash == phoneOp.operationHash else {
+                        throw LibraryResultError.phoneOperationHashMismatch
+                    }
+                    // Idempotent replay: return existing disk sample without overwriting newer manual edits.
+                    return
+                }
+                guard disk.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
+                if let writeGuard {
+                    guard disk.batchId == writeGuard.targetBatchID, !writeGuard.targetBatchID.isEmpty else {
+                        throw LibraryResultError.libraryChanged("target Sample identity")
+                    }
+                    if let binding = writeGuard.v2Binding, (disk.sampleUID ?? disk.id) != binding.sampleUID {
+                        throw LibraryResultError.libraryChanged("target Sample identity")
+                    }
+                }
+                guard disk.results?[definitionID]?.value == expectedCurrent else { throw LibraryResultError.staleValue }
+
+                var results = disk.results ?? [:]
+                if let newValue {
+                    let binding = writeGuard?.v2Binding
+                    results[definitionID] = SampleResultValue(
+                        value: newValue, updatedAt: now, sources: binding?.sources,
+                        confirmations: binding.flatMap { $0.confirmations.isEmpty ? nil : $0.confirmations },
+                        method: writeGuard == nil ? .typedByHand : writeGuard?.method)
+                } else {
+                    results.removeValue(forKey: definitionID)
+                }
+                disk.results = results.isEmpty ? nil : results
+                if let phoneOp {
+                    var ops = disk.appliedPhoneOps ?? []
+                    ops.append(phoneOp)
+                    disk.appliedPhoneOps = ops
+                }
+            }
+        } catch let error as SampleRecordError {
             throw LibraryResultError.sampleUnreadable(error.localizedDescription)
         }
-        guard disk.id == sample.id else { throw LibraryResultError.sampleUnreadable("sample id mismatch") }
-        if let phoneOp,
-           let recorded = disk.appliedPhoneOps?.first(where: { $0.operationId == phoneOp.operationId }) {
-            guard recorded.operationHash == phoneOp.operationHash else {
-                throw LibraryResultError.phoneOperationHashMismatch
-            }
-            // Idempotent replay: return existing disk sample without overwriting newer manual edits.
-            return disk
-        }
-        guard disk.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
-        if let writeGuard {
-            guard disk.batchId == writeGuard.targetBatchID, !writeGuard.targetBatchID.isEmpty else {
-                throw LibraryResultError.libraryChanged("target Sample identity")
-            }
-            if let binding = writeGuard.v2Binding, (disk.sampleUID ?? disk.id) != binding.sampleUID {
-                throw LibraryResultError.libraryChanged("target Sample identity")
-            }
-        }
-        guard disk.results?[definitionID]?.value == expectedCurrent else { throw LibraryResultError.staleValue }
-
-        var results = disk.results ?? [:]
-        if let newValue {
-            let binding = writeGuard?.v2Binding
-            results[definitionID] = SampleResultValue(
-                value: newValue, updatedAt: now, sources: binding?.sources,
-                confirmations: binding.flatMap { $0.confirmations.isEmpty ? nil : $0.confirmations })
-        } else {
-            results.removeValue(forKey: definitionID)
-        }
-        disk.results = results.isEmpty ? nil : results
-        if let phoneOp {
-            var ops = disk.appliedPhoneOps ?? []
-            ops.append(phoneOp)
-            disk.appliedPhoneOps = ops
-        }
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
-        return disk
     }
 
     /// Writes the Sample's device dimension table (Task 11 P5a); see `LibraryDeviceGeometryService`.
@@ -390,22 +382,9 @@ struct LibraryResultService {
         ackedAt: Date = Date(),
         rootURL: URL
     ) throws {
-        Self.writeSerialisation.lock()
-        defer { Self.writeSerialisation.unlock() }
-
-        let sampleURL = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
-        let sampleJSONURL = sampleURL.appending(path: "sample.json")
-        try LibraryWriteLease.shared.ensureWritable(sampleJSONURL)
-        let data = try Data(contentsOf: sampleJSONURL)
-        var disk = try Self.makeDecoder().decode(LibrarySample.self, from: data)
-        guard var ops = disk.appliedPhoneOps,
-              let index = ops.firstIndex(where: { $0.operationId == operationId }) else { return }
-        if ops[index].cloudAckedAt != nil { return }
-        ops[index].cloudAckedAt = ackedAt
-        disk.appliedPhoneOps = ops
-        try libraryStore.writeJSONChecked(disk, to: sampleJSONURL)
-        libraryStore.invalidateNodeCache(at: sampleURL)
-        libraryStore.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
+        try libraryStore.sampleRecords.change(in: libraryStore.drawerRootURL(for: sample, rootURL: rootURL)) {
+            $0.markPhoneOpCloudAcked(operationId, at: ackedAt)
+        }
     }
 
     /// Resolves the Sample a Workbench input belongs to by reading its formal V1 `sample.json` from disk
@@ -423,12 +402,12 @@ struct LibraryResultService {
         }
         let sample: LibrarySample
         if !batchID.isEmpty {
-            let url = libraryStore.sampleDirectoryURL(rootURL, batchID: batchID, sampleKey: sampleKey).appending(path: "sample.json")
-            guard fileManager.fileExists(atPath: url.path) else {
+            let url = libraryStore.sampleDirectoryURL(rootURL, batchID: batchID, sampleKey: sampleKey)
+            guard libraryStore.sampleRecords.exists(in: url) else {
                 throw LibraryResultError.targetUnavailable("No Sample for this measurement was found in the Library (\(batchID) / \(sampleKey)).")
             }
             do {
-                sample = try Self.makeDecoder().decode(LibrarySample.self, from: Data(contentsOf: url))
+                sample = try libraryStore.sampleRecords.read(in: url)
             } catch {
                 throw LibraryResultError.sampleUnreadable(error.localizedDescription)
             }
@@ -444,9 +423,9 @@ struct LibraryResultService {
                     ? "No Sample for this measurement was found in the Library."
                     : "Several Library Samples share this name, so the target cannot be determined.")
             }
-            let url = libraryStore.drawerRootURL(for: match, rootURL: rootURL).appending(path: "sample.json")
+            let url = libraryStore.drawerRootURL(for: match, rootURL: rootURL)
             do {
-                sample = try Self.makeDecoder().decode(LibrarySample.self, from: Data(contentsOf: url))
+                sample = try libraryStore.sampleRecords.read(in: url)
             } catch {
                 throw LibraryResultError.sampleUnreadable(error.localizedDescription)
             }
@@ -474,13 +453,13 @@ struct LibraryResultService {
         guard !sampleUID.isEmpty else {
             throw LibraryResultError.targetUnavailable("The measurement has no Sample UID, so the target Sample cannot be determined.")
         }
-        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID).appending(path: "sample.json")
-        guard fileManager.fileExists(atPath: url.path) else {
+        let url = libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: sampleUID)
+        guard libraryStore.sampleRecords.exists(in: url) else {
             throw LibraryResultError.targetUnavailable("No Sample with this UID was found in the Library.")
         }
         let sample: LibrarySample
         do {
-            sample = try Self.makeDecoder().decode(LibrarySample.self, from: Data(contentsOf: url))
+            sample = try libraryStore.sampleRecords.read(in: url)
         } catch {
             throw LibraryResultError.sampleUnreadable(error.localizedDescription)
         }
@@ -494,9 +473,8 @@ struct LibraryResultService {
 
     /// Value currently stored for a Definition on the target Sample, read from disk (not the index cache).
     func currentValueOnDisk(sample: LibrarySample, definitionID: String, rootURL: URL) throws -> Double? {
-        let url = libraryStore.drawerRootURL(for: sample, rootURL: rootURL).appending(path: "sample.json")
         do {
-            let disk = try Self.makeDecoder().decode(LibrarySample.self, from: Data(contentsOf: url))
+            let disk = try libraryStore.sampleRecords.read(in: libraryStore.drawerRootURL(for: sample, rootURL: rootURL))
             return disk.results?[definitionID]?.value
         } catch {
             throw LibraryResultError.sampleUnreadable(error.localizedDescription)

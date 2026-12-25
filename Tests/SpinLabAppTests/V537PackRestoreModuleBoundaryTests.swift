@@ -425,16 +425,15 @@ struct V537PackRestoreModuleBoundaryTests {
           "searchQueryText": "ahe fixture"
         }
         """
-        let result = AHEPackResult(ingestionResult: nil)
-        let resultData = try JSONEncoder().encode(result)
-        let pack = AnalysisPack(
+        var pack = try AnalysisPack(
             label: "Deprecated AHE Axis Pack",
             workflowID: "ahe",
             filePaths: [],
             sampleKeys: [],
-            config: Data(configJSON.utf8),
-            result: resultData
+            config: Data(),
+            result: AHEPackResult(ingestionResult: nil)
         )
+        pack.config = Data(configJSON.utf8)
         vault.add(pack)
 
         store.loadPack(id: pack.id) { _, _ in }
@@ -655,7 +654,6 @@ struct V537PackRestoreModuleBoundaryTests {
         let snapshot = wfs.selectedHitsSnapshot(for: .threeOmega)
         #expect(snapshot.selectedHits.count == 2,
                 "selectedHitsSnapshot must include both restored hits immediately after restore")
-        #expect(!snapshot.isEmpty, "snapshot must not be empty after restoring 2 selected hits")
     }
 
     @MainActor

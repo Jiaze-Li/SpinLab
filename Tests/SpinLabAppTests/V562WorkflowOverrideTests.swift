@@ -175,7 +175,7 @@ struct V562WorkflowOverrideTests {
             measurement: measurement,
             workflowID: "3w",
             onSetWorkflowOverride: { measurement, workflowID in
-                _ = sidecarService.saveWorkflowOverride(
+                try! sidecarService.saveWorkflowOverride(
                     sidecarPath: measurement.id,
                     workflowOverride: workflowID
                 )
@@ -233,7 +233,7 @@ struct V562WorkflowOverrideTests {
                 try? fixture.libraryStore.saveMeasurementSets(sets, for: sample, rootURL: fixture.libraryRootURL)
             },
             onSetWorkflowOverride: { measurement, workflowID in
-                _ = sidecarService.saveWorkflowOverride(
+                try! sidecarService.saveWorkflowOverride(
                     sidecarPath: measurement.id,
                     workflowOverride: workflowID
                 )
@@ -306,7 +306,7 @@ struct V562WorkflowOverrideTests {
             measurement: measurement,
             workflowID: workflowID,
             onSetWorkflowOverride: { measurement, workflowID in
-                _ = sidecarService.saveWorkflowOverride(
+                try! sidecarService.saveWorkflowOverride(
                     sidecarPath: measurement.id,
                     workflowOverride: workflowID
                 )
@@ -471,7 +471,7 @@ struct V562WorkflowOverrideTests {
         )
 
         let service = LibrarySidecarService(libraryStore: fixture.libraryStore)
-        #expect(service.clearWorkflowOverride(sidecarPath: sidecarURL.path))
+        try service.clearWorkflowOverride(sidecarPath: sidecarURL.path)
 
         try fixture.assertResolvedWorkflow(
             sampleID: "PN14",

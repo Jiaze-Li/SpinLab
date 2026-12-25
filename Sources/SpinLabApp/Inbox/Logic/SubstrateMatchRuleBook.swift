@@ -1,0 +1,259 @@
+import Foundation
+
+/// Checks the substrate a file name states against the substrates of the Library samples of its batch.
+///
+/// Does not permanently snapshot compiled rule data at init: `compiled` is a derived cache
+/// keyed by the active RuleLoader fingerprint (`SpinLabRuleProviding.loadResult()`), rebuilt
+/// whenever that fingerprint changes (a Rules save or Rules Book switch). This makes the type
+/// safe to construct once and keep long-lived — it never goes stale after RuleLoader is
+/// (re)configured, regardless of when in app startup it happened to be created.
+struct SubstrateMatchRuleBook {
+    private let ruleProvider: any SpinLabRuleProviding
+    private let cache: CompiledCache
+
+    private struct Compiled {
+        let tokenSeparators: CharacterSet
+        let originTreatmentDisplayNames: Set<String>
+        let compiledTreatments: [FilenameRuleSet.CompiledSubstrateEntry]
+        let compiledMaterials: [FilenameRuleSet.CompiledSubstrateEntry]
+        let compiledOrientations: [FilenameRuleSet.CompiledSubstrateEntry]
+        let classifier: SubstrateSemanticClassifier
+
+        init(ruleSet: FilenameRuleSet) {
+            tokenSeparators = CharacterSet(charactersIn: ruleSet.tokenization.separators)
+            let compiled = ruleSet.compiled
+            compiledTreatments = compiled.substrateTreatmentEntries
+            compiledMaterials = compiled.substrateMaterialEntries
+            compiledOrientations = compiled.substrateOrientationEntries
+            originTreatmentDisplayNames = compiled.originTreatmentDisplayNames
+            classifier = SubstrateSemanticClassifier(compiled: compiled)
+        }
+    }
+
+    /// Thread-safe fingerprint-keyed cache box. A class (not a struct field) because the
+    /// lookup methods are non-mutating; the cache itself owns its mutable state.
+    private final class CompiledCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var fingerprint: String?
+        private var value: Compiled?
+
+        func current(for ruleProvider: any SpinLabRuleProviding) -> Compiled {
+            let loadResult = ruleProvider.loadResult()
+            lock.lock()
+            defer { lock.unlock() }
+            if let value, fingerprint == loadResult.ruleSetFingerprint {
+                return value
+            }
+            let rebuilt = Compiled(ruleSet: loadResult.ruleSet)
+            fingerprint = loadResult.ruleSetFingerprint
+            value = rebuilt
+            return rebuilt
+        }
+    }
+
+    /// Fetch once per public entry point and thread through as a parameter — not read via
+    /// several independent computed-property accesses — so one `hasStandaloneOriginToken`/
+    /// `warning` call always sees a single consistent rule-set version, even if a
+    /// concurrent Rules save changes the active fingerprint mid-resolution.
+    private var compiled: Compiled { cache.current(for: ruleProvider) }
+
+    private struct SubstrateConstraints {
+        var treatments: Set<String> = []
+        var materials: Set<String> = []
+        var orientations: Set<String> = []
+    }
+
+    private struct SubstrateCandidate {
+        var treatment: String?
+        var material: String?
+        var orientation: String?
+    }
+
+    init(ruleProvider: any SpinLabRuleProviding = SpinLabRuleProvider.shared) {
+        self.ruleProvider = ruleProvider
+        self.cache = CompiledCache()
+    }
+
+    func hasStandaloneOriginToken(fileName: String, originalFilePath: String?) -> Bool {
+        let compiled = self.compiled
+        var texts: [String] = [fileName]
+
+        if let originalFilePath {
+            let url = URL(fileURLWithPath: originalFilePath)
+            texts.append(url.deletingPathExtension().lastPathComponent)
+            texts.append(url.deletingLastPathComponent().lastPathComponent)
+            texts.append(url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent)
+        }
+
+        for text in texts {
+            let tokens = text.components(separatedBy: compiled.tokenSeparators).filter { !$0.isEmpty }
+            if tokens.contains(where: { token in
+                return compiled.originTreatmentDisplayNames.contains(where: { displayName in
+                    guard let entry = compiled.compiledTreatments.first(where: { $0.displayName == displayName }) else { return false }
+                    return entry.matches(token: token)
+                })
+            }) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    /// Nil when exactly one Library substrate fits, or when there is nothing to compare: the file name carries
+    /// no substrate words, or no Library sample states a substrate. A sample without one is left out.
+    func warning(
+        batchName: String,
+        librarySubstrates: [String],
+        fileSubstrateTags: [String],
+        allowsOriginToken: Bool
+    ) -> String? {
+        let compiled = self.compiled
+        let tags = fileSubstrateTags.compactMap(normalized(_:))
+        let stored = librarySubstrates.compactMap(normalized(_:))
+        guard !tags.isEmpty, !stored.isEmpty else { return nil }
+
+        let constraints = substrateConstraints(from: tags, allowsOriginToken: allowsOriginToken, compiled: compiled)
+        let fitting = stored.filter {
+            substrateCandidate(parseSubstrateCandidate($0, compiled: compiled), satisfies: constraints, compiled: compiled)
+        }
+        guard fitting.count != 1 else { return nil }
+        let stated = substrateConstraintDescription(constraints)
+        return fitting.isEmpty
+            ? "No Library sample of \(batchName) has the substrate in the file name (\(stated))."
+            : "Several Library samples of \(batchName) fit the substrate in the file name (\(stated))."
+    }
+
+    private func normalized(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private func substrateConstraints(from substrateTags: [String], allowsOriginToken: Bool, compiled: Compiled) -> SubstrateConstraints {
+        var constraints = SubstrateConstraints()
+
+        for tag in substrateTags {
+            if let treatment = matchedTreatment(from: tag, allowsOriginToken: allowsOriginToken, compiled: compiled) {
+                constraints.treatments.insert(treatment)
+                continue
+            }
+
+            if let orientation = extractOrientation(from: tag, compiled: compiled) {
+                constraints.orientations.insert(orientation)
+            }
+
+            if let material = conservativeMaterial(from: tag, compiled: compiled) {
+                constraints.materials.insert(material)
+            }
+        }
+
+        if constraints.treatments.contains(where: { !compiled.originTreatmentDisplayNames.contains($0) }) {
+            for originName in compiled.originTreatmentDisplayNames {
+                constraints.treatments.remove(originName)
+            }
+        }
+
+        return constraints
+    }
+
+    /// A sample's substrate is a compound text such as `STO 110`, `o STO(110)` or `HF STO(111)`, so it is read
+    /// through the shared segment classifier, the same entry point sample creation uses (#575).
+    /// Reading the whole text as one token missed the face whenever the Rules Book has no `STO<face>` alias for it
+    /// (`STO 110` normalised to `STO110`, which no orientation rule names), which raised a false "No substrate
+    /// candidate" warning for every STO(110) measurement (#577).
+    private func parseSubstrateCandidate(_ substrate: String, compiled: Compiled) -> SubstrateCandidate {
+        SubstrateCandidate(
+            treatment: compiled.classifier.treatment(inSegment: substrate),
+            material: compiled.classifier.material(inSegment: substrate),
+            orientation: compiled.classifier.orientation(inSegment: substrate)
+        )
+    }
+
+    /// A candidate with no treatment written is the original substrate: no treatment ≡ the Rules Book's origin
+    /// treatment (#575), so a file tagged with the origin treatment matches it.
+    private func substrateCandidate(_ candidate: SubstrateCandidate, satisfies constraints: SubstrateConstraints, compiled: Compiled) -> Bool {
+        if !constraints.treatments.isEmpty {
+            let treatments = candidate.treatment.map { Set([$0]) } ?? compiled.originTreatmentDisplayNames
+            guard !treatments.isDisjoint(with: constraints.treatments) else {
+                return false
+            }
+        }
+
+        if !constraints.materials.isEmpty {
+            guard let material = candidate.material, constraints.materials.contains(material) else {
+                return false
+            }
+        }
+
+        if !constraints.orientations.isEmpty {
+            guard let orientation = candidate.orientation, constraints.orientations.contains(orientation) else {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private func matchedTreatment(from tag: String, allowsOriginToken: Bool, compiled: Compiled) -> String? {
+        for entry in compiled.compiledTreatments {
+            if !allowsOriginToken, compiled.originTreatmentDisplayNames.contains(entry.displayName) { continue }
+            if entry.matches(token: tag) {
+                return entry.displayName
+            }
+        }
+        return nil
+    }
+
+    private func extractOrientation(from tag: String, compiled: Compiled) -> String? {
+        for entry in compiled.compiledOrientations {
+            if entry.matches(token: tag) {
+                return entry.displayName
+            }
+        }
+        return nil
+    }
+
+    private func conservativeMaterial(from source: String, compiled: Compiled) -> String? {
+        let normalized = FilenameRuleSet.normalizeForSubstrate(source)
+        for entry in compiled.compiledMaterials {
+            if entry.equalsKeysNormalized.contains(normalized) {
+                return entry.displayName
+            }
+        }
+        for entry in compiled.compiledMaterials {
+            if entry.containsNeedlesNormalized.contains(where: { entry.contains($0, in: source) }) {
+                return entry.displayName
+            }
+        }
+        let allProbes = compiled.compiledMaterials.flatMap { entry in
+            entry.equalsKeysNormalized.map { (key: $0, entry: entry) }
+        }.sorted { $0.key.count > $1.key.count }
+        for probe in allProbes where probe.entry.contains(probe.key, in: source) {
+            guard !isTreatmentToken(probe.key, compiled: compiled) else { continue }
+            return probe.entry.displayName
+        }
+        return nil
+    }
+
+    private func isTreatmentToken(_ token: String, compiled: Compiled) -> Bool {
+        let normalized = FilenameRuleSet.normalizeForSubstrate(token)
+        return compiled.compiledTreatments.contains { entry in
+            entry.equalsKeysNormalized.contains(normalized)
+        }
+    }
+
+    private func substrateConstraintDescription(_ constraints: SubstrateConstraints) -> String {
+        var parts: [String] = []
+        if !constraints.treatments.isEmpty {
+            parts.append("treatment=\(constraints.treatments.sorted().joined(separator: "/"))")
+        }
+        if !constraints.materials.isEmpty {
+            parts.append("material=\(constraints.materials.sorted().joined(separator: "/"))")
+        }
+        if !constraints.orientations.isEmpty {
+            parts.append("orientation=\(constraints.orientations.sorted().joined(separator: "/"))")
+        }
+        return parts.isEmpty ? "none that the rules know" : parts.joined(separator: ", ")
+    }
+}

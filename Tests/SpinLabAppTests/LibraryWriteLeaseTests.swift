@@ -189,7 +189,7 @@ struct LibraryWriteLeaseTests {
     func sampleCreationRejected() throws {
         try withReadOnlyLibrary { lib in
             let before = snapshot(lib)
-            let outcome = NativeSampleCreationService().createSample(
+            let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
                 draft: CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO(001)", displayName: "PN110 STO #1", metadata: [:]),
                 rootURL: lib, libraryStore: LibraryStore(), settings: .default)
             guard case .failure = outcome else { Issue.record("expected rejection, got \(outcome)"); return }
@@ -209,23 +209,11 @@ struct LibraryWriteLeaseTests {
             #expect(throws: AppError.self) { try tx.prepare(sourceURL: src, destinationURL: lib.appending(path: "inbox/a.txt")) }
 
             let store = LibraryStore()
-            store.writeJSON(["k": "v"], to: lib.appending(path: "x.json"))
             #expect(throws: AppError.self) { try store.writeJSONChecked(["k": "v"], to: lib.appending(path: "y.json")) }
             let backup = try makeTemp("backup")
             #expect(store.syncBackup(from: lib, to: backup) == false)
             #expect(LibraryDiskCleanupService.deleteMetricRecordOnDisk(identityKey: "k", sampleKey: "S1", rootURL: lib) == false)
             #expect(snapshot(lib).isEmpty)
-        }
-    }
-
-    @Test("Registry workbook outside the Library is refused too")
-    func registryOutsideLibraryRefused() throws {
-        try withReadOnlyLibrary { _ in
-            let outside = try makeTemp("registry").appending(path: "Registry.xlsx")
-            #expect(throws: AppError.self) {
-                _ = try XLSXWorkbookKit.commitTransaction(workDir: FileManager.default.temporaryDirectory, sourceURL: outside) { _ in }
-            }
-            #expect(throws: AppError.self) { try LibraryWriteLease.shared.ensureLibraryWritable() }
         }
     }
 

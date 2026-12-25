@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, loadavg, tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { startChrome } from './start_chrome.mjs';
 
@@ -71,6 +71,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-research-chrome-'));
 const { chrome, wsUrl, output } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+// A wait that ran out says how busy the Mac was: on an overloaded one it tells nothing about the page.
+const load = () => `load average ${loadavg()[0].toFixed(0)} on ${cpus().length} cores`;
 
 let ws;
 const pending = new Map();
@@ -87,7 +89,7 @@ chrome.on('exit', (code, signal) => lost(`Chrome exited (code ${code}, signal ${
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   if (gone) { fail(gone); return; }
   const id = nextId++;
-  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time`)); }, 20000);
+  const timer = setTimeout(() => { pending.delete(id); fail(new Error(`${method} was not answered in time (${load()})`)); }, 20000);
   pending.set(id, { done: (v) => { clearTimeout(timer); done(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
@@ -102,7 +104,7 @@ async function until(fn, what, ms = 30000) {
     if (last) return last;
     await sleep(60);
   }
-  throw new Error(`timed out waiting for ${what}`);
+  throw new Error(`timed out waiting for ${what} (${load()})`);
 }
 
 const results = [];
@@ -272,6 +274,22 @@ try {
     assert.match(await text('.hr-selected'), /Some curves could not be loaded; reload the page/);
     assert.match(await text('.hr-table'), /Not loaded/);
 
+    // Another Sample measured at a nearby temperature never splits a Sample's own harmonics into two rows (#795),
+    // in a report that records Workbench's conditions and in one saved before it did.
+    for (const [site, limits] of [['/harmonics-two', /r ≥ 0\.98 and offset-corrected RMS mismatch ≤ 4%/], ['/harmonics-before', /does not record the limits/]]) {
+      await open('?topic=' + A + '&update=upd_a1_first_ten', site);
+      assert.deepEqual(await run(`[...document.querySelectorAll('.hr-table [data-sort]')].map(b => b.innerText.replace(/ ↑/, ''))`), ['69.8 K'], site + ': one column');
+      const values = await run(`[...document.querySelectorAll('.hr-rank[data-sample]')].map(r => r.querySelector(':scope > span').innerText.trim())`);
+      assert.deepEqual(values, ['+1.500', '+1.500'], site + ': both Samples are ranked');
+      const rowsOf = async (i) => {
+        await run(`document.querySelector('.hr-rank[data-sample="${i}"]').click()`);
+        return run(`[...document.querySelectorAll('.hr-selected .hr-temp')].map(e => e.querySelector('strong').innerText + e.querySelector('small').innerText)`);
+      };
+      assert.deepEqual(await rowsOf(0), ['70 K'], site + ': one row, no "No 1ω check"');
+      assert.deepEqual(await rowsOf(1), ['69.5 K'], site);
+      assert.match(await run(`document.querySelector('.hr-report details').textContent`), limits, site);
+    }
+
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
@@ -298,23 +316,35 @@ try {
     const pairs = await run(`(() => {
       const conditions = { currentRmsA: .002, frequencyHz: 17 };
       const dims = { sampleUID: 'a', temperatureK: 50, harmonic: 3 };
-      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed' };
-      const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE',
-        figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
-      const update = { id: 'u', data: { figures: [f], evidence } };
-      const read = () => {
+      const datasets = [{ id: 'd0', revision: 1 }, { id: 'd45', revision: 1 }];
+      const f = { ...dims, kind: 'loopOverlay', image: 'f.png', id: 'f', unit: 'μΩ', devices: ['0deg', '45deg'], conditions, view: 'processed', datasets };
+      const read = (change) => {
+        const evidence = f.devices.map((device, i) => ({ ...dims, ...conditions, device, method: 'HFE', datasets: [datasets[i]],
+          figures: ['f'], quantity: 'R_AHE', unit: 'Ω', value: (i + 1) / 1000 }));
+        change(evidence);
+        const update = { id: 'u', data: { figures: [f], evidence } };
         const div = document.createElement('div');
         Research.mountFigures(div, { topicId: 't', updates: [update] }, update);
-        return [...div.querySelectorAll('.rs-values strong')].map(e => e.textContent);
+        return [[...div.querySelectorAll('.rs-values strong')].map(e => e.textContent), div.querySelector('.rs-number-source')?.textContent ?? ''];
       };
-      const matched = read();
-      evidence[0].frequencyHz = 18;
-      const mismatched = read();
-      evidence[0].frequencyHz = 17;
-      evidence.push(evidence[0]);
-      return [matched, mismatched, read()];
+      const computed = { signal: '3ω X', algorithm: 1 };
+      return {
+        entered: read(() => {}),
+        rounded: read(e => { e[0].temperatureK = 50.1; e[1].currentRmsA = .00201; }),
+        otherFrequency: read(e => { e[0].frequencyHz = 18; }),
+        otherTemperature: read(e => { e[0].temperatureK = 51; }),
+        // Two sweeps SpinLab measured at slightly different conditions, neither of them the figure's own mean.
+        computed: read(e => { Object.assign(e[0], { computed, temperatureK: 50.0012, currentRmsA: .0020004 }); Object.assign(e[1], { computed, temperatureK: 50.0031, currentRmsA: .0019993 }); }),
+        mixed: read(e => { e[0].computed = computed; }),
+        otherDataset: read(e => { e[1].computed = computed; e[1].datasets = [{ id: 'elsewhere', revision: 1 }]; }),
+        twice: read(e => { e.push(e[0]); }),
+      };
     })()`);
-    assert.deepEqual(pairs, [['1000 μΩ', '2000 μΩ'], [], []], 'no paired readout for mismatched or duplicate evidence');
+    const both = ['1000 μΩ', '2000 μΩ'], agent = 'Entered by the agent, not verified', spinlab = 'Computed by SpinLab · algorithm 1 · signal 3ω X';
+    assert.deepEqual(pairs, {
+      entered: [both, agent], rounded: [both, agent], otherFrequency: [[], ''], otherTemperature: [[], ''],
+      computed: [both, spinlab], mixed: [both, `0°: ${spinlab} · 45°: ${agent}`], otherDataset: [[], ''], twice: [[], ''],
+    }, 'a paired readout says who the numbers are from, and there is none for mismatched or duplicate evidence');
     assert.match(recent.first, /Hc unit corrected/, 'newest update first');
     await quality('recent');
     await shot('1-recent');
@@ -403,6 +433,8 @@ try {
     const revised = await run(`({ c1: !!document.querySelector('#claim-c1 .rs-revised'), c2: document.querySelector('#claim-c2 .rs-revised')?.innerText ?? '',
       c3: document.querySelector('#claim-c3 .rs-revised a')?.getAttribute('href') ?? '' })`);
     assert.equal(await run(`!!document.querySelector('#chg-h')`), false, 'the first report has no previous-change filler');
+    const sources = await run(`[...document.querySelectorAll('.rs-evidence .rs-number-source')].map((x) => x.textContent)`);
+    assert.ok(sources.length && sources.every((x) => x === 'Entered by the agent, not verified'), 'numbers from before SpinLab filled them say so');
     assert.equal(revised.c1, false, 'a claim nothing revises is not marked');
     assert.match(revised.c2, /Revised later[\s\S]*revised by/);
     assert.match(revised.c3, /update=upd_a2_next_ten#claim-c3/, 'the mark links to the overturning claim');
@@ -426,6 +458,9 @@ try {
       text: document.querySelector('#claim-c3').innerText })`);
     assert.ok(evidence.revised >= 1 && evidence.flagged >= 1, 'revised Dataset marked');
     assert.match(evidence.text, /Rescaling assumes linear response/);
+    assert.match(evidence.text, /Entered by the agent, not verified/, 'a rescaled number says SpinLab did not compute it');
+    const shownSources = await run(`[...document.querySelectorAll('.rs-evidence .rs-number-source')].map((x) => x.textContent)`);
+    assert.ok(shownSources.some((x) => /^Computed by SpinLab · algorithm \d+ · signal 3ω X$/.test(x)), 'a number SpinLab computed says how');
     assert.match(evidence.text, /4 mA rms/, 'the 4 mA condition is visible on the evidence, in mA');
     assert.doesNotMatch(await text('#topics-root'), /\d A rms/, 'no current is shown in amperes');
     await quality('update page');

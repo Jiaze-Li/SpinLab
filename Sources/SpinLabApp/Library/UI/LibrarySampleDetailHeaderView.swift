@@ -8,8 +8,6 @@ struct LibrarySampleDetailHeaderView: View {
     let sampleEditError: String?
     let sampleEditMessage: String?
 
-    let onLoadGlobalManualLogs: () -> Void
-    let onLoadMetadataSyncLogs: () -> Void
     let onCancelEdit: () -> Void
     let onSaveEdit: () -> Void
     let onBeginEdit: () -> Void
@@ -48,20 +46,6 @@ struct LibrarySampleDetailHeaderView: View {
                     .disabled(!canEditSelectedLibrarySample)
                     .workbenchProbed("library.detailHeader.edit")
                 }
-            }
-
-            FlowLayout(spacing: AppSpacing.sm) {
-                Button("Numeric Log") {
-                    onLoadGlobalManualLogs()
-                }
-                .buttonStyle(.bordered)
-                .workbenchProbed("library.detailHeader.numericLog")
-
-                Button("Metadata Log") {
-                    onLoadMetadataSyncLogs()
-                }
-                .buttonStyle(.bordered)
-                .workbenchProbed("library.detailHeader.metadataLog")
             }
 
             if let sampleEditError {

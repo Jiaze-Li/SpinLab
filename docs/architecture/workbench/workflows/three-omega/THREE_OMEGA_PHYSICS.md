@@ -10,7 +10,7 @@ units are in [specs/05](../../../../../specs/05_PLOT_RULES.md#axis-labels-and-un
 |---|---|---|
 | `H` | applied field; Oe in the file, converted to T once at fit entry | sweep col 0 |
 | `V1ω` | 1ω in-phase transverse voltage | sweep col 1 |
-| `Vnω` | in-phase transverse voltage of the analysed harmonic n (n = 3 for 3ω) | sweep col 5 |
+| `Vnω` | transverse voltage of the analysed harmonic n: in-phase X for 3ω, quadrature Y for 2ω | sweep col 5 (V3ω X; an LVM file has no 2ω) |
 | `R1ω_xy` | 1ω Hall resistance computed by the lock-in | sweep col 9 |
 | `Rxx(T)` | longitudinal resistance vs temperature | RT col 9 |
 
@@ -19,6 +19,19 @@ Geometry per device: `Lxx`, `Lxy` (μm), thickness `d` (nm).
 `Ixx = I_rms = mean(V1ω / R1ω_xy)` over the first 20 valid rows (`iRmsAveragingRows`); the
 ratio is constant to ~1e-11. Standard (V2) Datasets read the excitation-current column
 instead. All currents and voltages are lock-in rms values (§6).
+
+**Which lock-in component is the signal.** With `I = I₀ sin ωt` as the reference, a response of order n in the
+current gives
+
+```
+sin²ωt = (1 − cos 2ωt) / 2           2ω is 90° from the reference: Y
+sin³ωt = (3 sin ωt − sin 3ωt) / 4    3ω is in phase (or opposite): X
+```
+
+so 1ω and 3ω are read from X and 2ω from Y, with the recorded sign. The other component is a phase diagnostic: a
+swing there of at least half the signal's is reported and never fitted, and it never replaces a signal that was not
+recorded. This assumes the lock-in reference phase is set to the current. In standard Datasets the rule lives in
+`SignalComponent.carrying(harmonic:)`, and figures, extractions and the harmonic report all use it.
 
 ## 2. Preprocessing (every loop-derived quantity)
 
@@ -37,7 +50,8 @@ before any extraction, so plot, WA, HFE and Hc differ only in how they read the 
 ## 3. AHE value of one loop
 
 **HFE (high-field extrapolation, primary).** Fit `V = k±·H + b±` on `H > 0.7·Hmax` and
-`H < −0.7·Hmax` (≥ 3 points each) and take
+`H < −0.7·Hmax`, on each side only over the points the scan visits on its way back from the
+largest field (≥ 3 points each), and take
 
 ```
 V_AHE = (b⁺ − b⁻) / 2
@@ -46,6 +60,18 @@ V_AHE = (b⁺ − b⁻) / 2
 The constant offset cancels in the difference and any linear background is absorbed by the
 free slopes, so HFE does not depend on the §2 background choice. It is the zero-field
 intercept of the saturated state, not the perpendicular distance between the two lines.
+
+The way out to the largest field is not fitted: a loop that switches above `0.7·Hmax` is still in
+the opposite state there, and mixing the two branches can even reverse the sign. HFE needs a
+saturated loop, so it does not exist when
+
+- at 90 % of `Hmax` (mean over ±5 %) the way out still differs from the fitted line, averaged over
+  both sides, by more than 10 % of `|b⁺ − b⁻|`: the loop is still open, or lost in noise;
+- the scan does not return from the largest field on one side (one scan direction only).
+
+HFE stays an extrapolation. On synthetic tanh loops scanned to 1.2 T it is within 2 % when the
+transition is sharp (width up to 0.1 T); a transition spread over 0.3 T to 0.5 T can pass the 10 %
+limit and still be off by 20 % to 30 %, because the curve is not yet straight in the fit range.
 
 **WA (window average, cross-check).** Split the sweep in scan order at its first two zero
 crossings; on each near-zero branch average the 3 points closest to H = 0
@@ -71,9 +97,12 @@ loops work.
 1ω uses the instrument's resistance column (`R = V1ω / I_rms` when the file has none); 3ω has none, so it divides the voltage result by
 `I_rms`. HFE is linear in the signal, so both routes equal `V_AHE / I`.
 
-**No fallback when HFE fails** (Jack's decision). With too few high-field points `v3omegaFit` is nil: the HFE
-value does not exist and is never replaced by WA. RAHE–T, the sample comparison, the
-screening overview and the Scaling Law each leave that temperature out and say why.
+**No fallback when HFE fails** (Jack's decision). Without a saturated branch to fit, the HFE
+value (`rahe1omega` for 1ω, `v3omegaFit` for the analysed harmonic) is nil: it does not exist and is never
+replaced by WA. RAHE–T, the sample comparison, the screening overview and the Scaling Law each leave
+that temperature out and say so. The sweep result keeps the reason the extraction gave (`raheAbsence`), and
+the RAHE–T, comparison and scaling notes repeat it, for 1ω as for the analysed harmonic; a result saved
+without reasons says the reason is not recorded.
 
 ## 4. Scaling law
 

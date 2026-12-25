@@ -37,8 +37,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
         let store = LibraryFeatureStore(
             librarySettingsStore: LibrarySettingsStore(settingsURL: settingsURL),
             libraryStore: LibraryStore(),
-            libraryLogger: LibraryLogger(),
-            libraryDiffEngine: LibraryDiffEngine(),
             librarySampleEditService: LibrarySampleEditService()
         )
         return try body(store, settingsURL)
@@ -100,85 +98,8 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
         }
     }
 
-    // MARK: - 4. dirty selection guard: defers when draft is dirty and target differs
-
-    @Test("dirty selection guard defers selection change when sample edit is dirty")
-    func dirtySelectionGuardDefers() throws {
-        try withIsolatedFeatureStore { store, _ in
-            store.libraryActiveSelectionSource = .drawer
-            store.librarySelectedPrefix = "P"
-            store.librarySelectedBatchId = "B001"
-            store.librarySelectedSampleId = "S001"
-
-            let original = self.makeCleanDraft(sampleId: "S001")
-            let modified = self.makeDirtyDraft(sampleId: "S001")
-            store.librarySampleEditDraft = modified
-            store.libraryState.sampleEditOriginalDraft = original
-
-            let outcome = store.selectExistingDrawer(prefix: "P", batchId: "B002", sampleId: "S002")
-
-            if case .deferred = outcome { } else { Issue.record("Expected .deferred") }
-            #expect(store.libraryPendingSelectionChangePrompt != nil)
-            #expect(store.hasPendingSelectionChange())
-        }
-    }
-
-    // MARK: - 5. Cancel pending selection change clears prompt and pending state
-
-    @Test("cancelPendingSelectionChange clears pending state and prompt")
-    func cancelPendingSelectionChangeClearsState() throws {
-        try withIsolatedFeatureStore { store, _ in
-            store.libraryActiveSelectionSource = .drawer
-            store.librarySelectedPrefix = "P"
-            store.librarySelectedBatchId = "B001"
-            store.librarySelectedSampleId = "S001"
-
-            let original = self.makeCleanDraft(sampleId: "S001")
-            let modified = self.makeDirtyDraft(sampleId: "S001")
-            store.librarySampleEditDraft = modified
-            store.libraryState.sampleEditOriginalDraft = original
-
-            _ = store.selectExistingDrawer(prefix: "P", batchId: "B002", sampleId: "S002")
-            #expect(store.hasPendingSelectionChange())
-
-            store.cancelPendingSelectionChange()
-            #expect(!store.hasPendingSelectionChange())
-            #expect(store.libraryPendingSelectionChangePrompt == nil)
-        }
-    }
-
-    // MARK: - 6. applyPendingSelectionChangeIfNeeded returns outcome and clears pending
-
-    @Test("applyPendingSelectionChangeIfNeeded applies pending change and clears it")
-    func applyPendingSelectionChangeIfNeededAppliesAndClears() throws {
-        try withIsolatedFeatureStore { store, _ in
-            store.libraryActiveSelectionSource = .drawer
-            store.librarySelectedPrefix = "P"
-            store.librarySelectedBatchId = "B001"
-            store.librarySelectedSampleId = "S001"
-
-            let original = self.makeCleanDraft(sampleId: "S001")
-            let modified = self.makeDirtyDraft(sampleId: "S001")
-            store.librarySampleEditDraft = modified
-            store.libraryState.sampleEditOriginalDraft = original
-
-            _ = store.selectExistingDrawer(prefix: "P", batchId: "B002", sampleId: "S002")
-            #expect(store.hasPendingSelectionChange())
-
-            let result = store.applyPendingSelectionChangeIfNeeded()
-            #expect(result != nil)
-            #expect(!store.hasPendingSelectionChange())
-            #expect(store.libraryPendingSelectionChangePrompt == nil)
-            if case .appliedDrawer(let prefix, let batchId, _) = result {
-                #expect(prefix == "P")
-                #expect(batchId == "B002")
-            } else {
-                Issue.record("Expected .appliedDrawer outcome")
-            }
-        }
-    }
-
-    // MARK: - 7. applyPreparedSyncReviewDecision returns .missingReview when no review
+    // 4–6 (dirty selection guard, cancel, continue) run on the real navigation path:
+    // PR1LibraryNavigationTransactionTests.
 
     // MARK: - 8. dismissRecomputeBanner stores fingerprint and zeroes count
 
@@ -215,8 +136,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
             #expect(store.libraryRootVerificationMessage == nil)
         }
     }
-
-    // MARK: - 10. normalizeLibrarySelection clears selection when no groups
 
     // MARK: - 11. Batch prefixes follow the Rules Book
 

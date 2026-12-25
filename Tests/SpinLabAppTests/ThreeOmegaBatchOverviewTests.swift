@@ -45,9 +45,9 @@ struct ThreeOmegaBatchOverviewTests {
                     case "sr830_9_harmonic": return "2"
                     case "sr830_10_harmonic": return "3"
                     case "sr830_8_x_v": return R.g(s.v1[row])
-                    case "sr830_9_x_v": return R.g(s.v3[row] * v2Scale * tFactor)
+                    case "sr830_9_y_v": return R.g(s.v3[row] * v2Scale * tFactor)
                     case "sr830_10_x_v": return R.g(s.v3[row] * v3Scale * tFactor)
-                    case "sr830_9_y_v", "sr830_10_y_v": return "0"
+                    case "sr830_9_x_v", "sr830_10_y_v": return "0"
                     case "range_wait_s": return "0.5"
                     default: return "1.5"
                     }
@@ -277,7 +277,6 @@ struct ThreeOmegaBatchOverviewTests {
                     workflowID: resolved.workflowID,
                     conditions: resolved.conditions,
                     effectiveChannels: resolved.effectiveChannels,
-                    measuredAt: resolved.measuredAt,
                     isSampleTrashed: resolved.isSampleTrashed,
                     sourceAvailability: resolved.sourceAvailability
                 )
@@ -324,7 +323,7 @@ struct ThreeOmegaBatchOverviewTests {
     /// synthetic Round 2 multi-sample 123w folder for isolated native GUI acceptance.
     @Test(
         "Export synthetic multi-round 3ω GUI fixture (opt-in via SPINLAB_3W_BATCH_GUI_EXPORT_DIR)",
-        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"] != nil)
+        .enabled(if: ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"] != nil, "SPINLAB_3W_BATCH_GUI_EXPORT_DIR not set")
     )
     func exportSyntheticBatchGUIFixture() throws {
         let outDir = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["SPINLAB_3W_BATCH_GUI_EXPORT_DIR"]), isDirectory: true)
@@ -396,12 +395,12 @@ struct ThreeOmegaBatchOverviewTests {
                 metadataExtension: AMRPHEMetadataExtension(ruleProvider: provider),
                 ruleProvider: provider
             )
-            let files = filter.importMeasurementFiles(
+            let files = filter.scanMeasurementSourceFiles(
                 from: [incomingOut],
                 allowedFileExtensions: pipeline.supportedFileExtensions,
                 ignoredFileExtensions: pipeline.ignoredFileExtensions
             )
-            return pipeline.importFiles(files)
+            return pipeline.importFiles(files.map { ImportedMeasurementFile(fileName: $0.lastPathComponent, sourceFileURL: $0, originalFileURL: $0) })
         }
         #expect(pending.count == 5)
         let encoder = JSONEncoder()
@@ -433,7 +432,6 @@ struct ThreeOmegaBatchOverviewTests {
             effectiveChannels: nil,
             datasetChannelIDs: [],
             measuredAt: nil,
-            measuredAtOrigin: .unknown,
             sampleDisplayName: sampleKey,
             batchID: sampleKey,
             substrate: "SRO110",
@@ -465,8 +463,9 @@ struct ThreeOmegaBatchOverviewTests {
         let halfAsc = fieldsT.firstIndex(of: 1.2) ?? (n / 2)
         func makeSignal(offsetNV: Double) -> [Double] {
             let halfV = offsetNV * 1e-9
-            return fieldsT.enumerated().map { idx, _ in
-                idx <= halfAsc ? -halfV : halfV
+            // A square loop that switches between 0.9 T and 0.95 T and is closed above.
+            return fieldsT.enumerated().map { idx, h in
+                abs(h) > 0.9 ? (h > 0 ? halfV : -halfV) : (idx <= halfAsc ? -halfV : halfV)
             }
         }
         let v1 = fieldsT.map { $0 * 1e-4 }
@@ -511,10 +510,10 @@ struct ThreeOmegaBatchOverviewTests {
         }
         if let v2 {
             cols.append(SemanticDatasetColumn(
-                stableSourceKey: "sr830_9_x_v", sourceColumnIndex: cols.count, rawLabel: "sr830_9_x_v", instrumentChannelLabel: "sr830_9",
+                stableSourceKey: "sr830_9_y_v", sourceColumnIndex: cols.count, rawLabel: "sr830_9_y_v", instrumentChannelLabel: "sr830_9",
                 values: v2,
                 valueUnit: .voltage(.volt), sourceUnit: .voltage(.volt),
-                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(2), component: .x, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
+                semantics: MeasurementColumnSemantics(quantity: .voltage, role: .transverse, harmonic: .order(2), component: .y, amplitudeBasis: .rms, valueOrigin: .measured, channelSlot: fileChannel)
             ))
         }
         if let v3 {
@@ -554,7 +553,6 @@ struct ThreeOmegaBatchOverviewTests {
             workflowID: "3w",
             conditions: entry.conditionValues,
             effectiveChannels: confirmedChannels,
-            measuredAt: nil,
             isSampleTrashed: false,
             sourceAvailability: .available
         )
@@ -858,8 +856,7 @@ struct ThreeOmegaBatchOverviewTests {
             )
             return ResolvedMeasurement(
                 table: .standardized(badStd), identity: resolved130Bad.identity, workflowID: resolved130Bad.workflowID,
-                conditions: resolved130Bad.conditions, effectiveChannels: resolved130Bad.effectiveChannels,
-                measuredAt: resolved130Bad.measuredAt, isSampleTrashed: resolved130Bad.isSampleTrashed,
+                conditions: resolved130Bad.conditions, effectiveChannels: resolved130Bad.effectiveChannels, isSampleTrashed: resolved130Bad.isSampleTrashed,
                 sourceAvailability: resolved130Bad.sourceAvailability
             )
         }()
@@ -915,8 +912,7 @@ struct ThreeOmegaBatchOverviewTests {
         )
         return ResolvedMeasurement(
             table: .standardized(badStd), identity: resolved.identity, workflowID: resolved.workflowID,
-            conditions: resolved.conditions, effectiveChannels: resolved.effectiveChannels,
-            measuredAt: resolved.measuredAt, isSampleTrashed: resolved.isSampleTrashed,
+            conditions: resolved.conditions, effectiveChannels: resolved.effectiveChannels, isSampleTrashed: resolved.isSampleTrashed,
             sourceAvailability: resolved.sourceAvailability
         )
     }
@@ -1108,7 +1104,7 @@ struct ThreeOmegaBatchOverviewTests {
             fitted.sourceFilePath = entry.datasetID
             return fitted
         }
-        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField, allowMethodFallback: false)
+        let cmpHFE = ThreeOmegaSampleComparison.compute(sweeps: sweeps3, quantity: .rahe3omega, method: .highField)
         let cmpGroup = try #require(cmpHFE.comparableGroups.first)
         let expectedDeltaNV = (try #require(cmpGroup.points.first { $0.angle == 60 }).value
             - (try #require(cmpGroup.points.first { $0.angle == 0 }).value)) * cmpGroup.currentA * 1e9
@@ -1244,8 +1240,7 @@ struct ThreeOmegaBatchOverviewTests {
             )
             return ResolvedMeasurement(
                 table: .standardized(badStd), identity: baseMissing.identity, workflowID: baseMissing.workflowID,
-                conditions: baseMissing.conditions, effectiveChannels: baseMissing.effectiveChannels,
-                measuredAt: baseMissing.measuredAt, isSampleTrashed: baseMissing.isSampleTrashed,
+                conditions: baseMissing.conditions, effectiveChannels: baseMissing.effectiveChannels, isSampleTrashed: baseMissing.isSampleTrashed,
                 sourceAvailability: baseMissing.sourceAvailability
             )
         }()

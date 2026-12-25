@@ -13,7 +13,7 @@ struct ImportProgressState {
 
 @MainActor
 @Observable
-final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
+final class InboxFeatureStore {
     var pendingImports: [SpinLabDomain.PendingImport]
     var selectedPendingImportID: UUID?
     private(set) var routingRuleVersion: Int = 0
@@ -145,33 +145,6 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         let updated = inboxRepository.replacePendingImports(imports, persist: persist)
         applyPendingImportsProjection(updated)
         return updated
-    }
-
-    func importFiles(
-        from urls: [URL],
-        inboxImportFilter: InboxImportFilterService,
-        importPipeline: SpinLabImportPipeline,
-        excludedOriginalFilePaths: Set<String>,
-        excludedContentFingerprints: Set<String>
-    ) -> [SpinLabDomain.PendingImport] {
-        let managedFiles = inboxImportFilter.importMeasurementFiles(
-            from: urls,
-            allowedFileExtensions: importPipeline.supportedFileExtensions,
-            ignoredFileExtensions: importPipeline.ignoredFileExtensions,
-            excludedOriginalFilePaths: excludedOriginalFilePaths,
-            excludedContentFingerprints: excludedContentFingerprints
-        )
-        let imported = importPipeline.importFiles(managedFiles)
-        guard !imported.isEmpty else {
-            return []
-        }
-
-        var nextPendingImports = pendingImports
-        nextPendingImports.insert(contentsOf: imported, at: 0)
-        refreshPendingDrawerMatches(for: imported.map(\.id))
-        _ = replacePendingImports(nextPendingImports)
-        selectedPendingImportID = imported.first?.id
-        return imported
     }
 
     func startImportFiles(
@@ -309,43 +282,26 @@ final class InboxFeatureStore: RoutingRuleMetadataRefreshing {
         return inboxRoutingState.cachedPendingRoutingSnapshot(for: pendingID)
     }
 
-    func matchedExistingLibraryDrawer(sampleInput: String) -> String? {
-        inboxRoutingState.matchedExistingLibraryDrawer(sampleInput: sampleInput)
-    }
-
-    func pendingRoutePresentation(
-        for pending: SpinLabDomain.PendingImport,
-        substrateWarning: String?
-    ) -> PendingRoutePresentation {
+    func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
         _ = routingSnapshotRevision
-        return inboxRoutingState.pendingRoutePresentation(
-            for: pending,
-            substrateWarning: substrateWarning
-        )
+        return inboxRoutingState.pendingRoutePresentation(for: pending)
     }
 
     func previewPendingRoutePresentation(
         for pending: SpinLabDomain.PendingImport,
         routingDraft: PendingRoutingDraft,
-        sampleName: String,
-        substrateWarning: String?
+        sampleName: String
     ) -> PendingRoutePresentation {
         inboxRoutingState.previewPendingRoutePresentation(
             for: pending,
             routingDraft: routingDraft,
-            sampleName: sampleName,
-            substrateWarning: substrateWarning
+            sampleName: sampleName
         )
     }
 
-    func pendingRoutePresentationByID(
-        substrateWarning: (SpinLabDomain.PendingImport) -> String?
-    ) -> [UUID: PendingRoutePresentation] {
+    func pendingRoutePresentationByID() -> [UUID: PendingRoutePresentation] {
         _ = routingSnapshotRevision
-        return inboxRoutingState.pendingRoutePresentationByID(
-            pendingImports: pendingImports,
-            substrateWarning: substrateWarning
-        )
+        return inboxRoutingState.pendingRoutePresentationByID(pendingImports: pendingImports)
     }
 
     func pendingRoutePlan(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RoutePlan {

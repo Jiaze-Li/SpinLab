@@ -31,13 +31,13 @@ report and exits 0.
   the isolated roots (the Library Root is forced to the isolated one; bookmarks are dropped).
 - Before accepting any path, the launch does a read-only look at the real saved settings
   (Application Support `SpinLab` and `com.spinlab.app`). Every location they name (Library Root,
-  bookmark target, backup, registry, vault) is protected: an isolated root equal to, inside, or
+  bookmark target, backup) is protected: an isolated root equal to, inside, or
   containing one is refused. If a settings file exists but is unreadable, corrupt, has a relative
   path, an unresolvable bookmark, or is a dangling link, the real Library location cannot be
   established and the launch is refused. Nothing is written and no security scope is started.
 - A refusal prints the reason and exits with status 78 without touching production data.
 
-Settings, interaction snapshot, logs, pending imports, projects, archive scan, research topic save requests (`research-save-requests/`) and registry state live in the config directory; the Library lives in the isolated Library Root. An isolated command and an ordinary app therefore never see each other's topic-save requests. The environment/cwd registry fallback is disabled. The research publish authorization and the publisher's private clone (`research-publish/`) live in the config directory too. In an isolated launch `topics publish-scope set` and `topics publish` accept only a remote that is a repository inside the isolated folders, a Web Repository inside them and a local test site (loopback), so no real remote or site can be named. Changing the Library Root, backup path or Rules Book at runtime is limited to the isolated folders.
+Settings, interaction snapshot, logs, pending imports, projects, archive scan and research topic save requests (`research-save-requests/`) live in the config directory; the Library lives in the isolated Library Root. An isolated command and an ordinary app therefore never see each other's topic-save requests. The research publish authorization and the publisher's private clone (`research-publish/`) live in the config directory too. In an isolated launch `topics publish-scope set` and `topics publish` accept only a remote that is a repository inside the isolated folders, a Web Repository inside them and a local test site (loopback), so no real remote or site can be named. Changing the Library Root, backup path or Rules Book at runtime is limited to the isolated folders.
 
 ## Production phone intake and web publish boundaries
 
@@ -47,6 +47,7 @@ Settings, interaction snapshot, logs, pending imports, projects, archive scan, r
   queue transports (`URLSessionPendingSampleTransport`, `URLSessionPhoneOperationTransport`).
   Background triggers are silent no-ops; manual refresh reports that production phone intake is
   disabled in isolated test mode.
+- **Publishing Rules Book:** an isolated launch hands the publish script the Rules Book of its own configuration. Without one the export stops with a reason; it never falls back to the user's Rules Book.
 - **Web publishing path confinement:** `webLibraryRepoPath` is stripped on load and rejected on
   update unless it points inside the isolated roots.
 

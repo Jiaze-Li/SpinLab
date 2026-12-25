@@ -2,12 +2,10 @@ import Foundation
 
 struct ThreeOmegaTabRenderResult {
     let imageData: Data?
-    let pdfData: Data?
-    let layout: WorkbenchPlotLayout?
-    let displayPayload: WorkbenchPlotPayload?
     let warnings: [String]
 }
 
+/// Re-renders the 3ω tabs from the current results when a setting changes.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
     /// Returns true when the current MainActor state still permits committing a render result.
@@ -52,7 +50,7 @@ extension ThreeOmegaWorkspaceStore {
         let dualAxisDisplaySnapshot = temperatureDependenceDisplayState.workbenchSnapshot()
 
         func emptyResult() -> ThreeOmegaTabRenderResult {
-            ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: [])
+            ThreeOmegaTabRenderResult(imageData: nil, warnings: [])
         }
 
         if tab == .scaling {
@@ -133,7 +131,7 @@ extension ThreeOmegaWorkspaceStore {
                 if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
-                return ThreeOmegaTabRenderResult(imageData: nil, pdfData: nil, layout: nil, displayPayload: nil, warnings: warnings)
+                return ThreeOmegaTabRenderResult(imageData: nil, warnings: warnings)
             }
         case .rahe1omegaVsT, .rahe3omegaVsT:
             if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
@@ -253,11 +251,8 @@ extension ThreeOmegaWorkspaceStore {
                 case let .dualAxis(scalingResult):
                     var renderer = ThreeOmegaPlotRenderer()
                     renderer.workflowID = globalSettings.workflowID
-                    renderer.showGrid = globalSettings.showGrid
-                    renderer.seriesRenderMode = globalSettings.seriesRenderMode
                     renderer.chartStyleOverrides = globalSettings.chartStyleOverrides
                     renderer.globalPlotDefaults = globalSettings.globalPlotDefaults
-                    renderer.legendAnchor = globalSettings.legendAnchor
                     renderer.minGapFraction = globalSettings.minGapFraction
                     renderer.titleTemplate = globalSettings.titleTemplate
                     renderer.titleTokens = globalSettings.titleTokens
@@ -272,17 +267,11 @@ extension ThreeOmegaWorkspaceStore {
 
             let output: TabRenderOutput
             let imageData: Data?
-            let pdfData: Data?
-            let layout: WorkbenchPlotLayout?
-            let displayPayload: WorkbenchPlotPayload?
             let warnings: [String]
 
             switch rendered {
             case let .xy(data, pdf, layoutValue, manifestPayload, payload, renderWarnings, resolvedPresentations):
                 imageData = data
-                pdfData = pdf
-                layout = layoutValue
-                displayPayload = payload
                 warnings = renderWarnings
                 // fieldSweep1omega/3omega resolve a default visual order (reversed
                 // stableSourceRef) before any user reorders series. The generic
@@ -315,9 +304,6 @@ extension ThreeOmegaWorkspaceStore {
                 )
             case let .dualAxis(data, pdf, layoutValue, payload, renderWarnings):
                 imageData = data
-                pdfData = pdf
-                layout = nil
-                displayPayload = nil
                 warnings = renderWarnings
                 output = TabRenderOutput(
                     imageData: data,
@@ -332,13 +318,7 @@ extension ThreeOmegaWorkspaceStore {
             }
 
             guard _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) else {
-                return ThreeOmegaTabRenderResult(
-                    imageData: imageData,
-                    pdfData: pdfData,
-                    layout: layout,
-                    displayPayload: displayPayload,
-                    warnings: warnings
-                )
+                return ThreeOmegaTabRenderResult(imageData: imageData, warnings: warnings)
             }
 
             tabs.setOutput(output, for: tab, policy: policy)
@@ -347,13 +327,7 @@ extension ThreeOmegaWorkspaceStore {
             if Self.manifestFromCacheTabs.contains(tab), !cachedInputFiles.isEmpty {
                 _refreshManifestPayloads(only: tab)
             }
-            return ThreeOmegaTabRenderResult(
-                imageData: imageData,
-                pdfData: pdfData,
-                layout: layout,
-                displayPayload: displayPayload,
-                warnings: warnings
-            )
+            return ThreeOmegaTabRenderResult(imageData: imageData, warnings: warnings)
         } catch {
             if _canCommitRenderOutput(for: tab, revision: revision, analysisRevision: analysisRevision) {
                 if tab == .temperatureDependence {
@@ -374,13 +348,7 @@ extension ThreeOmegaWorkspaceStore {
                     tabs.setOutput(TabRenderOutput(), for: tab, policy: policy)
                 }
             }
-            return ThreeOmegaTabRenderResult(
-                imageData: nil,
-                pdfData: nil,
-                layout: nil,
-                displayPayload: nil,
-                warnings: ["pipeline failure: \(error)"]
-            )
+            return ThreeOmegaTabRenderResult(imageData: nil, warnings: ["pipeline failure: \(error)"])
         }
     }
 
@@ -444,65 +412,6 @@ extension ThreeOmegaWorkspaceStore {
         comparisonView = view
         _rerenderActiveTab()
         _refreshManifestPayloads()
-    }
-
-    // MARK: - Stack offset
-
-    /// Re-renders Tab 1 and Tab 2 after stack offset multiplier changes.
-    func rerenderFieldSweepTabs() {
-        guard let ingestion = ingestionResult else { return }
-        let capturedGrid       = tabs.showPlotGrid
-        let capturedRenderMode = tabs.seriesRenderMode
-        let capturedStyleOverrides = tabs.chartStyleOverrides
-        let capturedAnchor     = tabs.legendAnchor
-        let capturedMinGap     = minGapFraction
-        let capturedTemplate   = titleTemplate
-        let capturedTokens     = _titleTokens
-        let capturedFieldSweepSeriesOrder = fieldSweepSeriesOrder
-        let capturedState1     = tabs.displayStateSnapshot(for: .fieldSweep1omega)
-        let capturedState3     = tabs.displayStateSnapshot(for: .fieldSweep3omega)
-        let capturedGlobalPlotDefaults = globalPlotDefaults
-        let capturedWorkflowID = workflowID
-        let globalSettings = ThreeOmegaRendererGlobalSettings(
-            workflowID: capturedWorkflowID,
-            showGrid: capturedGrid,
-            seriesRenderMode: capturedRenderMode,
-            chartStyleOverrides: capturedStyleOverrides,
-            globalPlotDefaults: capturedGlobalPlotDefaults,
-            legendAnchor: capturedAnchor,
-            minGapFraction: capturedMinGap,
-            titleTemplate: capturedTemplate,
-            titleTokens: capturedTokens
-        )
-
-        Task.detached(priority: .userInitiated) { [weak self] in
-            guard let self else { return }
-            let tabSnapshot1 = capturedState1.with(seriesOrder: capturedFieldSweepSeriesOrder)
-            let tabSnapshot3 = capturedState3.with(seriesOrder: capturedFieldSweepSeriesOrder)
-            let result1 = await self.renderThreeOmegaTab(
-                .fieldSweep1omega,
-                ingestion: ingestion,
-                scalingResult: nil,
-                fieldSweepSeriesOrder: capturedFieldSweepSeriesOrder,
-                globalSettings: globalSettings,
-                tabSnapshot: tabSnapshot1
-            )
-            let result3 = await self.renderThreeOmegaTab(
-                .fieldSweep3omega,
-                ingestion: ingestion,
-                scalingResult: nil,
-                fieldSweepSeriesOrder: capturedFieldSweepSeriesOrder,
-                globalSettings: globalSettings,
-                tabSnapshot: tabSnapshot3
-            )
-
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                for warning in result1.warnings + result3.warnings {
-                    self.appendWarning(source: "Render", message: warning)
-                }
-            }
-        }
     }
 
     // MARK: - Interactive callbacks (delegated to TabRenderManager)
@@ -609,56 +518,6 @@ extension ThreeOmegaWorkspaceStore {
         tab: ThreeOmegaWorkbenchTab
     ) -> [String] {
         ThreeOmegaPlotComputation.defaultFieldSweepOrder(fieldSweeps)
-    }
-
-    /// Re-renders all tabs from cached ingestion/scaling results (used after pack load).
-    func _rerenderAllTabs() {
-        guard let ingestion = ingestionResult else { return }
-
-        let capturedGrid       = tabs.showPlotGrid
-        let capturedRenderMode = tabs.seriesRenderMode
-        let capturedStyleOverrides = tabs.chartStyleOverrides
-        let capturedAnchor     = tabs.legendAnchor
-        let capturedMinGap     = minGapFraction
-        let capturedTemplate   = titleTemplate
-        let capturedTokens     = _titleTokens
-        let capturedDisplayUnits = displayUnitSettings.units
-        let capturedScaling = scalingResult
-        let capturedGlobalPlotDefaults = globalPlotDefaults
-        let capturedWorkflowID = workflowID
-        _renderRevision &+= 1
-        let revision = _renderRevision
-        Task { [weak self, ingestion] in
-            guard let self else { return }
-            let globalSettings = ThreeOmegaRendererGlobalSettings(
-                workflowID: capturedWorkflowID,
-                showGrid: capturedGrid,
-                seriesRenderMode: capturedRenderMode,
-                chartStyleOverrides: capturedStyleOverrides,
-                globalPlotDefaults: capturedGlobalPlotDefaults,
-                legendAnchor: capturedAnchor,
-                minGapFraction: capturedMinGap,
-                titleTemplate: capturedTemplate,
-                titleTokens: capturedTokens,
-                displayUnits: capturedDisplayUnits
-            )
-            let plots = await self.renderAllThreeOmegaTabs(
-                ingestion: ingestion,
-                scalingResult: capturedScaling,
-                globalSettings: globalSettings,
-            )
-            await MainActor.run { [weak self] in
-                guard let self, self._renderRevision == revision else { return }
-                for warning in plots.pipelineWarnings {
-                    self.appendWarning(source: "Render", message: warning)
-                }
-            }
-        }
-
-        // Also refresh transport-derived plots when the cached analysis state is available.
-        if ingestionResult != nil {
-            refreshTransportDerivedPlots(reason: "rerender all tabs")
-        }
     }
 
     /// Re-renders all tabs using the current per-tab TabRenderState overrides.
@@ -783,52 +642,6 @@ extension ThreeOmegaWorkspaceStore {
                 analysisRevision: analysisRevision,
                 policy: policy
             )
-            switch tab {
-            case .rahe:
-                plots.rahe = result.imageData
-                plots.pdfRAHE = result.pdfData
-                plots.layoutRAHE = result.layout
-                plots.displayRAHE = result.displayPayload
-            case .rahe1omegaVsT, .rahe3omegaVsT:
-                break
-            case .fieldSweep1omega:
-                plots.r1omega = result.imageData
-                plots.pdfR1omega = result.pdfData
-                plots.layoutR1omega = result.layout
-                plots.displayR1omega = result.displayPayload
-            case .fieldSweep3omega:
-                plots.r3omega = result.imageData
-                plots.pdfR3omega = result.pdfData
-                plots.layoutR3omega = result.layout
-                plots.displayR3omega = result.displayPayload
-            case .rahe1omegaVsDevice:
-                plots.rahe1omegaVsDevice = result.imageData
-                plots.pdfRAHE1omegaVsDevice = result.pdfData
-                plots.layoutRAHE1omegaVsDevice = result.layout
-                plots.displayRAHE1omegaVsDevice = result.displayPayload
-            case .rahe3omegaVsDevice:
-                plots.rahe3omegaVsDevice = result.imageData
-                plots.pdfRAHE3omegaVsDevice = result.pdfData
-                plots.layoutRAHE3omegaVsDevice = result.layout
-                plots.displayRAHE3omegaVsDevice = result.displayPayload
-            case .hcVsT:
-                plots.hcVsT = result.imageData
-                plots.pdfHcVsT = result.pdfData
-                plots.layoutHcVsT = result.layout
-                plots.displayHcVsT = result.displayPayload
-            case .rtCurve:
-                plots.rtCurve = result.imageData
-                plots.pdfRTCurve = result.pdfData
-                plots.layoutRTCurve = result.layout
-                plots.displayRTCurve = result.displayPayload
-            case .scaling:
-                plots.scaling = result.imageData
-                plots.pdfScaling = result.pdfData
-                plots.layoutScaling = result.layout
-                plots.displayScaling = result.displayPayload
-            case .temperatureDependence:
-                break
-            }
             plots.pipelineWarnings.append(contentsOf: result.warnings)
         }
         plots.pipelineWarnings = Array(Set(plots.pipelineWarnings))

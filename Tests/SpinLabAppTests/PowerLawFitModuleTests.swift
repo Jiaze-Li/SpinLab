@@ -83,21 +83,4 @@ final class PowerLawFitModuleTests: XCTestCase {
         XCTAssertNil(result.fitLine)
         XCTAssertEqual(result.diagnostics.map(\.code), ["insufficient-data"])
     }
-
-    @MainActor
-    func testRuntimeSnapshotRestoreRoundTripsState() {
-        let runtime = PowerLawFitRuntime()
-        runtime.configuration = PowerLawFitConfiguration(mode: .two, subtractIntercept: true, minimumPointCount: 2, fitLineSampleCount: 5)
-        runtime.input = PowerLawFitInput(points: makePoints([(0, 1), (1, 3), (2, 9)]))
-        runtime.recompute()
-
-        let snapshot = runtime.snapshot()
-
-        let restored = PowerLawFitRuntime()
-        restored.restore(from: snapshot)
-
-        XCTAssertEqual(restored.configuration, runtime.configuration)
-        XCTAssertEqual(restored.input, runtime.input)
-        XCTAssertEqual(restored.result, runtime.result)
-    }
 }

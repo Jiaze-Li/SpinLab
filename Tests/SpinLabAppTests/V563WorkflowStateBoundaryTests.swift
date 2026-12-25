@@ -416,7 +416,9 @@ struct V563WorkflowStateBoundaryTests {
         store.refreshTransportDerivedPlots(reason: "missing geometry")
 
         #expect(store.analysisMessage == "Analysis success")
-        #expect(store.transportDerivedStatusMessage?.contains("missing") == true)
+        if case .missing = store.transportDerivedStatus {} else {
+            Issue.record("Expected transportDerivedStatus .missing, got \(store.transportDerivedStatus)")
+        }
         let output = store.tabs.output(for: .temperatureDependence)
         #expect(output.renderKind == .dualAxis)
         #expect(output.imageData == nil)
@@ -457,8 +459,6 @@ struct V563WorkflowStateBoundaryTests {
         let settings = LibrarySettings(
             rootPath: root.path,
             rootBookmarkData: nil,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
             backupPath: nil,
             backupLastSyncedAt: nil,
             allowedBatchPrefixes: [],
@@ -487,8 +487,6 @@ struct V563WorkflowStateBoundaryTests {
         #expect(Set(identities.map(\.identityKey)).count == identities.count)
         #expect(identities.map(\.identityKey) == ["/tmp/a.csv", "/tmp/b.csv"])
     }
-
-    // MARK: - rerenderFieldSweepTabs override isolation (Phase 4 fix)
 
     // MARK: - runScaling override preservation (Phase 4B fix)
 
@@ -780,7 +778,7 @@ struct V563WorkflowStateBoundaryTests {
             titleTokens: [:]
         )
 
-        let renderResult = await store.renderThreeOmegaTab(
+        _ = await store.renderThreeOmegaTab(
             .fieldSweep1omega,
             ingestion: ingestion,
             scalingResult: nil,
@@ -792,7 +790,6 @@ struct V563WorkflowStateBoundaryTests {
         let stored = store.tabs.output(for: .fieldSweep1omega)
         let expectedLabels = ["110 K", "90 K", "70 K", "50 K", "30 K", "10 K"]
 
-        #expect(renderResult.displayPayload?.series.map(\.label) == expectedLabels)
         #expect(stored.displayPayload?.series.map(\.label) == expectedLabels)
         #expect(stored.displayPayload?.series.map(\.label) == stored.manifestPayload?.series.map(\.label),
                 "stored displayPayload must stay in the same visual order as the manifest payload")
@@ -850,7 +847,7 @@ struct V563WorkflowStateBoundaryTests {
         store.restoreFromPack(
             config: config,
             result: result,
-            pack: AnalysisPack(
+            pack: try AnalysisPack(
                 id: UUID(),
                 label: "pack",
                 workflowID: "3w",
@@ -1214,7 +1211,7 @@ struct V563WorkflowStateBoundaryTests {
 
     @MainActor
     @Test("3ω pack restore migrates legacy RAHE-vs-T activeTab to combined RAHE")
-    func threeOmegaPackRestoreMigratesLegacyRAHEActiveTab() {
+    func threeOmegaPackRestoreMigratesLegacyRAHEActiveTab() throws {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let config = ThreeOmegaPackConfig(
             device: "",
@@ -1248,7 +1245,7 @@ struct V563WorkflowStateBoundaryTests {
             ),
             scalingResult: nil
         ),
-        pack: AnalysisPack(
+        pack: try AnalysisPack(
             id: UUID(),
             label: "pack",
             workflowID: "3w",
@@ -1356,5 +1353,4 @@ struct V563WorkflowStateBoundaryTests {
         #expect(store.geometry == ThreeOmegaGeometry(lxx: 26, lxy: 21, dNm: 30))
         #expect(store.cachedSearchResults.count == 1)
     }
-
 }

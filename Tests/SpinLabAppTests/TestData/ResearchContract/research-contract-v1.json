@@ -1907,7 +1907,7 @@
         "devices": ["0deg", "30deg", "60deg"],
         "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω Y signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
@@ -2031,7 +2031,13 @@
         "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.json",
         "datasets": [
@@ -2066,7 +2072,13 @@
         "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.json",
         "datasets": [
@@ -2102,6 +2114,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.json",
@@ -2137,7 +2155,13 @@
         "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.json",
         "datasets": [
@@ -2172,7 +2196,13 @@
         "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.json",
         "datasets": [
@@ -2208,6 +2238,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.json",
@@ -2243,7 +2279,13 @@
         "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
@@ -2282,7 +2324,13 @@
         "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
@@ -2322,6 +2370,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.json",
@@ -2556,7 +2610,7 @@
         "devices": ["0deg", "30deg", "60deg"],
         "figures": ["fig_loopOverlay_fit_2w_0deg+30deg_30K", "fig_loopOverlay_processed_2w_0deg+30deg_30K", "fig_loopOverlay_raw_2w_0deg+30deg_30K"],
         "harmonic": 2,
-        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω signal (it has: 3ω)",
+        "reason": "no 2ω in: dst_60deg: the Dataset has no 2ω Y signal (it has: 3ω)",
         "sampleUID": "smp_A",
         "state": "drawn",
         "temperatureK": 30
@@ -2574,6 +2628,10 @@
     "createdAt": "<varies>",
     "evidence": [
       {
+        "computed": {
+          "algorithm": 1,
+          "signal": "3ω X"
+        },
         "currentRmsA": 0.002,
         "datasets": [
           {
@@ -2583,6 +2641,7 @@
         ],
         "device": "30deg",
         "figures": ["fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K"],
+        "frequencyHz": 317.2999999999998,
         "harmonic": 3,
         "id": "e1",
         "method": "HFE",
@@ -2591,7 +2650,7 @@
         "sampleUID": "smp_A",
         "temperatureK": 30,
         "unit": "Ω",
-        "value": 0.002
+        "value": 0.0020000000000000256
       }
     ],
     "figures": [
@@ -2738,7 +2797,13 @@
         "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_1w_0deg+30deg_30K.json",
         "datasets": [
@@ -2785,7 +2850,13 @@
         "caption": "PN501 - STO(001): R(1ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_1w_0deg+30deg_30K.json",
         "datasets": [
@@ -2833,6 +2904,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_1w_0deg+30deg_30K.json",
@@ -2881,7 +2958,13 @@
         "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_2w_0deg+30deg_30K.json",
         "datasets": [
@@ -2928,7 +3011,13 @@
         "caption": "PN501 - STO(001): R(2ω) of 0°, 30° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_2w_0deg+30deg_30K.json",
         "datasets": [
@@ -2976,6 +3065,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_2w_0deg+30deg_30K.json",
@@ -3024,7 +3119,13 @@
         "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, as recorded. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_raw_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
@@ -3075,7 +3176,13 @@
         "caption": "PN501 - STO(001): R(3ω) of 0°, 30°, 60° at 30 K, centred, linear background removed. Both field directions are drawn. 0°: 2 sweeps, 30°: 1 sweep, 60°: 1 sweep. I = 2 mA rms, f = 317.3 Hz.",
         "conditions": {
           "currentRmsA": 0.002,
-          "frequencyHz": 317.2999999999998
+          "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          }
         },
         "data": "figures/fig_loopOverlay_processed_3w_0deg+30deg+60deg_30K.json",
         "datasets": [
@@ -3127,6 +3234,12 @@
         "conditions": {
           "currentRmsA": 0.002,
           "frequencyHz": 317.2999999999998,
+          "group": {
+            "columnTemperatureK": 30,
+            "currentRmsA": 0.002,
+            "frequencyHz": 317.2999999999998,
+            "temperatureK": 30
+          },
           "method": "HFE"
         },
         "data": "figures/fig_loopOverlay_fit_3w_0deg+30deg+60deg_30K.json",

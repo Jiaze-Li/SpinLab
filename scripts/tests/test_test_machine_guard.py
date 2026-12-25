@@ -12,9 +12,11 @@ Covers:
 """
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -122,6 +124,108 @@ class ParseGamePolicyLogTests(unittest.TestCase):
         self.assertIn("21945", detail)
 
 
+class CandidateTests(unittest.TestCase):
+    def test_head_moved_in_queue_never_launches_tests(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {"SPINLAB_SKIP_MACHINE_GUARD": "0"}), \
+             mock.patch.object(mod, "candidate", return_value="new"), \
+             mock.patch.object(mod, "run_child") as child:
+            with self.assertRaisesRegex(ValueError, "changed while queued"):
+                mod.main(["--lock-file", str(Path(tmp) / "lock"), "--game-mode-cmd", "echo off",
+                          "--", "true"], expected="old")
+            child.assert_not_called()
+
+
+class SecondQueueTests(unittest.TestCase):
+    """A final Swift run that waits for this Mac and for a GitHub Mac (scripts/cloud_full_run.py)."""
+
+    def wait(self, second_queue, game_mode="echo off", busy=False):
+        with tempfile.TemporaryDirectory() as tmp, open(Path(tmp) / "lock", "w") as holder, \
+             mock.patch.dict(os.environ, {"SPINLAB_SKIP_MACHINE_GUARD": "0"}), \
+             mock.patch.object(mod, "candidate", return_value="head"), \
+             mock.patch.object(mod, "run_child", return_value=0) as child:
+            os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            if busy:
+                fcntl.flock(holder, fcntl.LOCK_EX)
+            try:
+                return mod.main(["--lock-file", holder.name, "--lock-poll-sec", "0", "--game-mode-poll-sec", "0",
+                                 "--game-mode-cmd", game_mode, "--", "true"], expected="head", second_queue=second_queue)
+            finally:
+                self.started_here = child.called
+                fcntl.flock(holder, fcntl.LOCK_UN)
+                with open(holder.name) as released:
+                    fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_it_stops_waiting_once_the_run_started_elsewhere(self):
+        for reason in ({"busy": True}, {"game_mode": "echo on"}):
+            queue = mock.Mock()
+            queue.poll.side_effect = [False, True]
+            with self.subTest(**reason), self.assertRaises(mod.StartedElsewhere):
+                self.wait(queue, **reason)
+            self.assertFalse(self.started_here)
+
+    def test_a_free_mac_gives_up_the_other_place_before_it_starts(self):
+        queue = mock.Mock()
+        self.assertEqual(self.wait(queue), 0)
+        self.assertTrue(self.started_here)
+        self.assertEqual(queue.method_calls, [mock.call.give_up()])
+
+
+class HeavyTaskTests(unittest.TestCase):
+    def test_nested_task_uses_one_lock_and_restores_environment_after_error(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ):
+            lock = Path(td) / "slot"
+            os.environ.update(SPINLAB_TEST_LOCK_FILE=str(lock), SPINLAB_GAME_MODE_CMD="echo off",
+                              SPINLAB_SKIP_MACHINE_GUARD="0")
+            os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            with mock.patch.object(mod, "acquire_lock", wraps=mod.acquire_lock) as acquire:
+                with self.assertRaisesRegex(ValueError, "fixture"):
+                    with mod.machine_slot("research-e2e"), mod.machine_slot("browser-pytest"):
+                        self.assertEqual(os.environ["SPINLAB_MACHINE_GUARDED"], "1")
+                        self.assertEqual(json.loads(lock.read_text())["task"], "research-e2e")
+                        raise ValueError("fixture")
+                self.assertEqual(acquire.call_count, 1)
+            self.assertNotIn("SPINLAB_MACHINE_GUARDED", os.environ)
+            with lock.open() as released:
+                fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_only_selected_browser_files_take_the_build_lock(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tests = root / "scripts/tests"
+            tests.mkdir(parents=True)
+            for name in ("test_machine_guard.py", "test_files.py", "tests/conftest.py"):
+                shutil.copy(SCRIPT.parent / name, root / "scripts" / name)
+            (tests / "test_fast.py").write_text("def test_fast(): pass")
+            (tests / "test_research_topics_page.py").write_text(
+                "import os\ndef test_browser(): assert os.environ['SPINLAB_MACHINE_GUARDED'] == '1'")
+            lock = root / "build.lock"
+            env = dict(os.environ, SPINLAB_TEST_LOCK_FILE=str(lock), SPINLAB_GAME_MODE_CMD="echo off",
+                       SPINLAB_SKIP_MACHINE_GUARD="0", SPINLAB_LOCK_POLL_SEC="0.05")
+            env.pop("SPINLAB_MACHINE_GUARDED", None)
+            command = [sys.executable, "-m", "pytest", "-q", "-s", "scripts/tests"]
+            with lock.open("w") as holder:
+                fcntl.flock(holder, fcntl.LOCK_EX)
+                for flags in (["-k", "fast"], ["--collect-only"]):
+                    out = subprocess.check_output(command + flags, cwd=root, env=env, text=True, timeout=15)
+                    self.assertNotIn("[machine-guard]", out)
+                with subprocess.Popen(command, cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT) as process:
+                    try:
+                        import select
+                        self.assertTrue(select.select([process.stdout], [], [], 15)[0])
+                        first = process.stdout.readline()
+                        self.assertIn("waiting for another heavy task", first)
+                        fcntl.flock(holder, fcntl.LOCK_UN)
+                        out = process.communicate(timeout=15)[0]
+                        self.assertEqual(process.returncode, 0, out)
+                        self.assertEqual(out.count("[machine-guard] start:"), 1, out)
+                        self.assertIn("task=browser-pytest", out)
+                    finally:
+                        if process.poll() is None:
+                            process.kill()
+
+
 class NiceWrapperTests(unittest.TestCase):
     def test_default_wraps_with_nice(self):
         self.assertEqual(mod.wrap_with_nice(["echo", "hi"], 10), ["nice", "-n", "10", "echo", "hi"])
@@ -223,7 +327,7 @@ class LockCoordinationTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertIn("ran-stale-ok", res.stdout)
-            self.assertNotIn("waiting for another full test run", res.stdout)
+            self.assertNotIn("waiting for another heavy task", res.stdout)
 
     def test_second_run_waits_for_first_and_prints_holder(self):
         with tempfile.TemporaryDirectory() as td:
@@ -265,7 +369,7 @@ class LockCoordinationTests(unittest.TestCase):
             out2, err2 = p2.communicate(timeout=15)
             self.assertEqual(p1.returncode, 0, out1 + err1)
             self.assertEqual(p2.returncode, 0, out2 + err2)
-            self.assertIn("waiting for another full test run", out2)
+            self.assertIn("waiting for another heavy task", out2)
             self.assertIn(f"pid={p1.pid}", out2)
             lines = events.read_text(encoding="utf-8").splitlines()
             self.assertEqual(lines, ["1:start", "1:end", "2:start"])

@@ -1,9 +1,9 @@
 import Foundation
 import SpinLabDomain
 
+/// Chooses the RT curve 3ω uses: RT search, selection, and rebuilding the hit on restore.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
     func updateRTQuery(_ newValue: String) {
         rtQuery = newValue
         persistRTQuery()

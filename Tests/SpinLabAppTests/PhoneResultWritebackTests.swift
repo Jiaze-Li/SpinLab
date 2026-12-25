@@ -141,7 +141,6 @@ struct PhoneResultWritebackTests {
             operationHash: hash,
             status: "accepted",
             envelope: env,
-            payloadData: nil,
             growthEnvelope: nil,
             newSampleFields: nil,
             receipt: nil

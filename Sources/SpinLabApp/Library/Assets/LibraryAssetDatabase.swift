@@ -172,15 +172,13 @@ final class LibraryAssetDatabase {
     /// Table added by schema 6 (#263): photo Attachments and their one owning Sample.
     static let schema6Tables = ["sample_attachments"]
 
-    let url: URL
     private var handle: OpaquePointer?
 
     static func databaseURL(rootURL: URL) -> URL {
         rootURL.appending(path: "_spinlab/library.sqlite", directoryHint: .notDirectory)
     }
 
-    private init(url: URL, create: Bool, useWAL: Bool) throws {
-        self.url = url
+    init(url: URL, create: Bool, useWAL: Bool) throws {
         var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX
         if create { flags |= SQLITE_OPEN_CREATE }
         var opened: OpaquePointer?
@@ -224,12 +222,6 @@ final class LibraryAssetDatabase {
         let database = try LibraryAssetDatabase(url: dbURL, create: false, useWAL: true)
         try database.validate(upgrade: upgrade, lease: dbURL)
         return database
-    }
-
-    /// Opens (creating) a bare connection without schema validation. Tests use it to build
-    /// historical-schema fixtures and to inject faults; no product code calls it.
-    static func openForTesting(at url: URL) throws -> LibraryAssetDatabase {
-        try LibraryAssetDatabase(url: url, create: true, useWAL: false)
     }
 
     private static func storageHasEntries(rootURL: URL, fileManager: FileManager) throws -> Bool {

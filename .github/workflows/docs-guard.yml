@@ -20,6 +20,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # Every branch of this repository as origin/<name>, also for a fork's pull request: the step on the
+          # skipped full Swift run compares with origin/main.
+          fetch-depth: 0
 
       # Also checks through the GitHub API that every "Planned" rule and every non-empty
       # baseline (BASELINE_OWNERS) links an open issue.
@@ -40,6 +44,13 @@ jobs:
       - name: PR names its issue
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_pr_issue_link.py
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+      # A PR that needs no full Swift run because no Swift test uses its scripts says so.
+      - name: PR notes a skipped full Swift run
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/delivery_checks --check-note
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
 
@@ -90,9 +101,26 @@ jobs:
             --deselect=scripts/tests/test_web_library_publish_guards.py::test_packaged_spinlab_app_bundle_publishes_without_source_tree
 
       - name: Test runner, machine guard and disposition list
-        run: |
+        run: &runner_tests |
           python3 -m pytest -q -rs \
+            scripts/tests/test_cloud_full_run.py \
+            scripts/tests/test_delivery_checks.py \
             scripts/tests/test_run_python_tests.py \
             scripts/tests/test_run_tests_in_parallel.py \
             scripts/tests/test_test_machine_guard.py \
             scripts/tests/test_threeomega_disposition_list.py
+
+      # Jack's Mac runs the scripts with an older Python than this machine's. What only a newer version
+      # understands has to fail here, not in a full run there. python-suite.yml names the version too.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Every script is valid for the Python version of Jack's Mac
+        run: |
+          python3 --version
+          python3 -m py_compile scripts/delivery_checks $(git ls-files '*.py')
+          python3 -m pip install --quiet pytest matplotlib
+
+      - name: Test runner, machine guard and disposition list, with that version
+        run: *runner_tests

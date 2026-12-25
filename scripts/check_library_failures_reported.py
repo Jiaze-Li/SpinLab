@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Area failure-reporting guard (L1 in docs/architecture/library/INDEX.md, R1 in docs/architecture/rules/INDEX.md).
 
-A read or write of area data that fails must be reported: thrown, logged through an area logger
-(AppLogger / LibraryLogger in Library; AppLogger in Rules), or handed on as a value (a Result, an
+A read or write of area data that fails must be reported: thrown, logged through AppLogger,
+or handed on as a value (a Result, an
 error state, a failure list) so the UI can show it. Returning false / nil / an empty value, or only
 printing to stderr, makes a failure look like "nothing there" or "saved" (architecture rule 5).
 
@@ -76,7 +76,7 @@ AREAS: dict[str, AreaConfig] = {
         scope="Sources/SpinLabApp/Library",
         baseline="scripts/library_failures_reported_baseline.json",
         doc="docs/architecture/library/INDEX.md",
-        loggers=("AppLogger", "LibraryLogger"),
+        loggers=("AppLogger",),
     ),
     "rules": AreaConfig(
         key="rules",

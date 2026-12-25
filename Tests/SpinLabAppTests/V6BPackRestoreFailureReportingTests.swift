@@ -173,15 +173,15 @@ struct V6BGenericDecodeFailureTests {
         let vault = AnalysisVault()
         store.vault = vault
 
-        let validResult = try JSONEncoder().encode(RTPackResult())
-        let pack = AnalysisPack(
+        var pack = try AnalysisPack(
             label: "Corrupt RT Pack",
             workflowID: "rt",
             filePaths: [],
             sampleKeys: [],
-            config: Data("not valid json".utf8),
-            result: validResult
+            config: Data(),
+            result: RTPackResult()
         )
+        pack.config = Data("not valid json".utf8)
         vault.add(pack)
 
         store.loadPack(id: pack.id) { _, _ in }

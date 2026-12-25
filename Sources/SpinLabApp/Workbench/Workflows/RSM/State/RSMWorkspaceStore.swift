@@ -238,17 +238,11 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
             : displayState.titleOverride
         let xLabel = displayState.xLabelOverride.isEmpty ? view.xLabel : displayState.xLabelOverride
         let yLabel = displayState.yLabelOverride.isEmpty ? view.yLabel : displayState.yLabelOverride
-        let zLabel = displayState.zLabelOverride.isEmpty
-            ? RSMPlotComputation.publicationZLabel(for: parsedDataset?.detectorColumnName ?? "")
-            : displayState.zLabelOverride
         let projection = RSMSaveProjection(
             workflowID: workflowID,
             title: title,
-            activeView: view,
-            detectorColumnName: parsedDataset?.detectorColumnName ?? "",
             xLabel: xLabel,
             yLabel: yLabel,
-            zLabel: zLabel,
             sourceFileIdentity: cachedInputFiles.first,
             semanticParams: warningLog.recorded(in: ["view": view.rawValue])
         )
@@ -377,7 +371,7 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
                     let input = try page.content.get()
                     // A view that the scan's fixed axis does not allow is replaced by the recommended one.
                     let candidate = try RSMPlotComputation.run(
-                        measurement: input.measurement, title: title, sourceRef: inputIdentity,
+                        measurement: input.measurement, title: title,
                         requestedView: view, adaptView: true, display: display
                     )
                     return (candidate, input.warnings, input.capture)
@@ -450,7 +444,6 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
             axisMapping: WorkbenchAxisMapping(xField: activeView.xLabel, yField: activeView.yLabel),
             semanticParams: warningLog.recorded(in: ["view": activeView.rawValue]),
             outputImagePath: "",
-            manifestPath: "",
             generatedAt: Date()
         )
     }
@@ -474,8 +467,6 @@ extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 
 extension RSMWorkspaceStore: ActiveChartProviding {
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
 }
 
 // MARK: - AnalysisPackProviding
@@ -576,7 +567,7 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
                         inputRef: inputRef, filePath: sourceIdentity, libraryRootPath: rootPath
                     )
                     let candidate = try RSMPlotComputation.run(
-                        measurement: input.measurement, title: title, sourceRef: sourceIdentity,
+                        measurement: input.measurement, title: title,
                         requestedView: packState.activeView, adaptView: false, display: display
                     )
                     return .success((candidate, input.warnings, input.capture))

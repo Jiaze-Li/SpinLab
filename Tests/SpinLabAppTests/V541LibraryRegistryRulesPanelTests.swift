@@ -34,16 +34,10 @@ struct V541LibraryRegistryRulesPanelTests {
         var dict: [String: Any] = [
             "version": 1,
             "registry": [
-                "sampleHeaderAliases": ["sampleid", "编号"],
-                "batchHeaderAliases": ["Batch", "BatchID"],
-                "substrateHeaderAliases": ["substrate", "衬底"],
-                "excludedSheetNames": ["实验大纲"],
-                "sampleCellSeparators": "/,;",
-                "numericKeyAliases": ["厚度": ["预打", "生长次数"]],
-                "metadataLookupAliases": [
-                    "batch": ["Batch", "BatchID"],
-                    "sample": ["Sample", "SampleID"]
-                ]
+                "labOptions": ["Lab A", "实验室"],
+                "growthMaterialOptions": ["SRO", "LSMO"],
+                // Written by older versions; the app no longer reads it.
+                "excludedSheetNames": ["实验大纲"]
             ] as [String: Any]
         ]
         extra.forEach { dict[$0] = $1 }
@@ -64,9 +58,8 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         let d = try #require(store.libraryRegistryDraft)
-        #expect(d.registry.sampleHeaderAliases.contains("编号"))
-        #expect(d.registry.excludedSheetNames.contains("实验大纲"))
-        #expect(d.registry.numericKeyAliases["厚度"] == ["预打", "生长次数"])
+        #expect(d.registry.labOptions == ["Lab A", "实验室"])
+        #expect(d.registry.growthMaterialOptions == ["SRO", "LSMO"])
     }
 
     @Test("libraryRegistryDraft is nil when file is absent")
@@ -109,7 +102,7 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.sampleHeaderAliases.append("testAlias")
+        d.registry.labOptions.append("Lab B")
         store.updateLibraryRegistry(d)
 
         #expect(store.dirtySections.contains(.libraryRegistry))
@@ -126,13 +119,13 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.sampleHeaderAliases = ["ONLY_THIS"]
+        d.registry.labOptions = ["ONLY_THIS"]
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
         store.discardCurrent()
 
         #expect(!store.dirtySections.contains(.libraryRegistry))
-        #expect(store.libraryRegistryDraft?.registry.sampleHeaderAliases.contains("编号") == true)
+        #expect(store.libraryRegistryDraft?.registry.labOptions == ["Lab A", "实验室"])
     }
 
     // MARK: - Tests: save round-trip
@@ -148,8 +141,8 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.sampleHeaderAliases = ["myAlias"]
-        d.registry.sampleCellSeparators = "/"
+        d.registry.labOptions = ["myLab"]
+        d.registry.growthMaterialOptions = ["STO"]
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
         let outcome = store.saveCurrent()
@@ -164,8 +157,8 @@ struct V541LibraryRegistryRulesPanelTests {
             LibraryRegistryFileDraft.self,
             from: Data(contentsOf: iso.paths.libraryImportRulesURL)
         )
-        #expect(onDisk.registry.sampleHeaderAliases == ["myAlias"])
-        #expect(onDisk.registry.sampleCellSeparators == "/")
+        #expect(onDisk.registry.labOptions == ["myLab"])
+        #expect(onDisk.registry.growthMaterialOptions == ["STO"])
     }
 
     @Test("save reloads rules and bumps rule set version")
@@ -183,7 +176,7 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.excludedSheetNames = ["Sheet1"]
+        d.registry.growthMaterialOptions = ["NNO"]
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
         _ = store.saveCurrent()
@@ -204,7 +197,7 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.batchHeaderAliases = ["mine"]
+        d.registry.labOptions = ["mine"]
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
 
@@ -229,7 +222,7 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.batchHeaderAliases = ["override"]
+        d.registry.labOptions = ["override"]
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
 
@@ -245,13 +238,13 @@ struct V541LibraryRegistryRulesPanelTests {
             LibraryRegistryFileDraft.self,
             from: Data(contentsOf: iso.paths.libraryImportRulesURL)
         )
-        #expect(onDisk.registry.batchHeaderAliases == ["override"])
+        #expect(onDisk.registry.labOptions == ["override"])
     }
 
     // MARK: - Tests: validation
 
-    @Test("validation rejects empty alias strings")
-    func validationRejectsEmptyAlias() throws {
+    @Test("validation rejects empty option names")
+    func validationRejectsEmptyOption() throws {
         let iso = try acquireIsolation()
         defer { releaseIsolation(iso) }
         try seedCoreBook(in: iso)
@@ -261,7 +254,8 @@ struct V541LibraryRegistryRulesPanelTests {
         store.present()
 
         var d = try #require(store.libraryRegistryDraft)
-        d.registry.sampleHeaderAliases.append("")
+        d.registry.labOptions.append("")
+        d.registry.growthMaterialOptions.append("")
         store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
 
@@ -270,71 +264,48 @@ struct V541LibraryRegistryRulesPanelTests {
             Issue.record("Expected .validationFailed, got \(outcome)")
             return
         }
-        #expect(errors.hasGroup("registry.sampleHeaderAliases"))
+        #expect(errors.hasGroup("registry.labOptions"))
+        #expect(errors.hasGroup("registry.growthMaterialOptions"))
     }
 
-    @Test("validation rejects empty numericKeyAlias key")
-    func validationRejectsEmptyNumericKey() throws {
+    // MARK: - Tests: fields the app no longer reads
+
+    @Test("Saving writes back the fields of the removed spreadsheet import unchanged")
+    func otherFieldsAreWrittenBack() throws {
         let iso = try acquireIsolation()
         defer { releaseIsolation(iso) }
         try seedCoreBook(in: iso)
-        try seedLibraryRegistry(at: iso.paths.libraryImportRulesURL)
-
-        let store = RulesManagementStore(rulesBookPaths: iso.paths)
-        store.present()
-
-        var d = try #require(store.libraryRegistryDraft)
-        d.registry.numericKeyAliases[""] = ["something"]
-        store.updateLibraryRegistry(d)
-        store.selectSection(.libraryRegistry)
-
-        let outcome = store.saveCurrent()
-        guard case .validationFailed(let errors) = outcome else {
-            Issue.record("Expected .validationFailed, got \(outcome)")
-            return
-        }
-        #expect(errors.hasGroup("registry.numericKeyAliases"))
-    }
-
-    // MARK: - Tests: dead fields dropped on save
-
-    @Test("dead JSON fields substrateMaterialTokens and substrateProcessingKeywords are not round-tripped")
-    func deadFieldsNotRoundTripped() throws {
-        let iso = try acquireIsolation()
-        defer { releaseIsolation(iso) }
-        try seedCoreBook(in: iso)
-
-        let withDeadFields = """
+        try """
         {
           "version": 1,
           "registry": {
+            "labOptions": ["Lab A"],
+            "growthMaterialOptions": ["SRO"],
             "sampleHeaderAliases": ["s"],
-            "batchHeaderAliases": ["b"],
-            "substrateHeaderAliases": ["sub"],
-            "excludedSheetNames": [],
             "sampleCellSeparators": "/",
-            "numericKeyAliases": {},
-            "substrateMaterialTokens": ["STO","NGO"],
-            "substrateProcessingKeywords": {"HF":["HF"]},
-            "metadataLookupAliases": {}
+            "numericKeyAliases": {"厚度": ["thickness"]},
+            "metadataLookupAliases": {"batch": ["Batch"], "sample": []}
           }
         }
-        """
-        try withDeadFields.data(using: .utf8)!.write(to: iso.paths.libraryImportRulesURL)
+        """.data(using: .utf8)!.write(to: iso.paths.libraryImportRulesURL)
+
+        func registryOnDisk() throws -> [String: Any] {
+            let json = try JSONSerialization.jsonObject(with: Data(contentsOf: iso.paths.libraryImportRulesURL)) as? [String: Any]
+            return try #require(json?["registry"] as? [String: Any])
+        }
+        var expected = try registryOnDisk()
+        expected["labOptions"] = ["Lab A", "Lab B"]
 
         let store = RulesManagementStore(rulesBookPaths: iso.paths)
         store.present()
+        var d = try #require(store.libraryRegistryDraft)
+        d.registry.labOptions.append("Lab B")
+        store.updateLibraryRegistry(d)
         store.selectSection(.libraryRegistry)
-        let outcome = store.saveCurrent()
-        guard case .saved = outcome else {
-            Issue.record("Expected .saved, got \(outcome)")
+        guard case .saved = store.saveCurrent() else {
+            Issue.record("Expected .saved")
             return
         }
-
-        let onDisk = try Data(contentsOf: iso.paths.libraryImportRulesURL)
-        let json = try JSONSerialization.jsonObject(with: onDisk) as! [String: Any]
-        let registry = json["registry"] as! [String: Any]
-        #expect(registry["substrateMaterialTokens"] == nil)
-        #expect(registry["substrateProcessingKeywords"] == nil)
+        #expect(try registryOnDisk() as NSDictionary == expected as NSDictionary)
     }
 }

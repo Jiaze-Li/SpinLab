@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 struct MeasurementDataRangeColumn: Identifiable {
     var id: String   // range string or "default"
@@ -36,6 +37,14 @@ enum LibraryMeasurementDataPresenter {
         var device: String
     }
 
+    /// 3ω values also say which algorithm version and lock-in signal gave them; records without one read as unknown.
+    private static func methodText(_ record: WorkbenchMetricRecord) -> String {
+        let extraction = record.conditions["v3method"] ?? ""
+        guard record.workflowID == WorkflowKey.threeOmega.rawValue else { return extraction }
+        return [extraction, record.conditions["signal"] ?? "", SampleResultMethod.algorithmText(record.conditions["algorithm"])]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     static func buildDeviceGroups(from store: WorkbenchMeasurementDataStore?) -> [MeasurementDataDeviceGroup] {
         guard let store, !store.latestIndex.isEmpty else { return [] }
         let recordsByID = Dictionary(uniqueKeysWithValues: store.records.map { ($0.recordID, $0) })
@@ -49,7 +58,7 @@ enum LibraryMeasurementDataPresenter {
                 metric: record.metric,
                 value: pointer.value,
                 unit: pointer.canonicalUnit,
-                method: record.conditions["v3method"] ?? "",
+                method: methodText(record),
                 range: record.conditions["range"] ?? "",
                 device: record.conditions["device"] ?? ""
             ))

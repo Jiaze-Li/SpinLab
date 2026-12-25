@@ -1,14 +1,8 @@
 import Foundation
 
+/// Runs the 3ω scaling analysis from the geometry, RT curve and fit ranges.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
-
-    /// Internal compatibility entrypoint for the old manual workflow.
-    /// The view no longer exposes Run Scaling as a required action.
-    func runScaling() {
-        refreshTransportDerivedPlots(reason: "manual")
-    }
-
     /// Recomputes the transport-derived Scaling Law tab from the current cached analysis state.
     /// Missing RT/geometry is surfaced locally via `transportDerivedStatus` instead of the global
     /// analysis message.

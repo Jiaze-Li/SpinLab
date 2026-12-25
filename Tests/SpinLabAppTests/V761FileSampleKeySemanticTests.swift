@@ -10,7 +10,7 @@ struct V761FileSampleKeySemanticTests {
         let result = loadSeededRulesForTest()
         guard result.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V761Tests", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.warnings.joined(separator: "; "))"
+                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(result.ruleSet.loadWarnings.joined(separator: "; "))"
             ])
         }
         return FilenameRuleParser(ruleSet: result.ruleSet)
@@ -34,7 +34,7 @@ struct V761FileSampleKeySemanticTests {
         let loadResult = loadSeededRulesForTest()
         guard loadResult.metadata.sourceLabel != "Fallback" else {
             throw NSError(domain: "V761Tests", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(loadResult.warnings.joined(separator: "; "))"
+                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(loadResult.ruleSet.loadWarnings.joined(separator: "; "))"
             ])
         }
         let parser = FilenameRuleParser(ruleSet: loadResult.ruleSet)

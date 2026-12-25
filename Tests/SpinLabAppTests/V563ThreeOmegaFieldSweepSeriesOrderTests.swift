@@ -185,20 +185,6 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         #expect(store.activeSeriesOrder == updatedOrder)
     }
 
-    @MainActor
-    @Test("Resetting series order clears both field-sweep tabs")
-    func resetSeriesOrderClearsBothTabs() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.tabs.activeTab = .fieldSweep1omega
-        store.updateSeriesOrder(["/tmp/bottom.csv", "/tmp/top.csv"])
-
-        store.resetSeriesOrder()
-
-        #expect(store.tabs.state(for: .fieldSweep1omega).seriesOrder == nil)
-        #expect(store.tabs.state(for: .fieldSweep3omega).seriesOrder == nil)
-        #expect(store.activeSeriesOrder == nil)
-    }
-
     // MARK: - stableSourceRef fallback (v5.6.3 backward compat)
 
     @Test("stableSourceRef: prefers sourceFilePath when present")
@@ -574,8 +560,7 @@ struct V563ThreeOmegaFieldSweepSeriesOrderTests {
         // natural temperature order.
         let visualOrder = ["/tmp/B.csv", "/tmp/A.csv", "/tmp/C.csv"]
 
-        var renderer = ThreeOmegaPlotRenderer()
-        renderer.canonicalVisualSeriesOrder = visualOrder
+        let renderer = ThreeOmegaPlotRenderer()
         let (_, _, renderedLayout, renderedPayload, warnings) = ThreeOmegaFieldSweepRenderRoute.renderR3omegaViaSharedRoute(
             renderer: renderer,
             sweeps: sweeps,

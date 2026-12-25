@@ -147,20 +147,6 @@ extension LibraryAssetService {
         )
     }
 
-    func followupStates(sourceID: String, rootURL: URL) throws -> [String: String] {
-        try requireV2(rootURL)
-        Self.commitLock.lock()
-        defer { Self.commitLock.unlock() }
-        guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, fileManager: fileManager) else {
-            return [:]
-        }
-        var result: [String: String] = [:]
-        for row in try db.query("SELECT standardize_operation_id, state FROM coordinator_followup WHERE source_id = ?;", [.text(sourceID)]) {
-            if let id = row.string("standardize_operation_id"), let state = row.string("state") { result[id] = state }
-        }
-        return result
-    }
-
     // MARK: Status reads
 
     /// The honest status of every active Source of a Sample (design P3): file, standardization state,
@@ -179,7 +165,7 @@ extension LibraryAssetService {
                       WHERE d.upstream_asset_id = a.asset_id AND d.dependency_kind = 'dataset_source'
                         AND x.kind = 'dataset' AND x.status = 'ready') AS dataset_count,
                    o.state AS o_state, o.adapter_id AS o_adapter, o.code AS o_code, o.detail AS o_detail,
-                   c.source_id AS c_id, c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin, c.measured_at_origin AS measured_origin
+                   c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin, c.measured_at_origin AS measured_origin
             FROM assets a
             JOIN sample_asset_links l ON l.asset_id = a.asset_id
             LEFT JOIN standardization_outcome o ON o.source_id = a.asset_id
@@ -213,12 +199,11 @@ extension LibraryAssetService {
                 }
             }
             return SourceStatusSummary(
-                sourceID: id, originalFileName: row.string("file_name") ?? "", sampleUID: sampleUID,
+                sourceID: id, originalFileName: row.string("file_name") ?? "",
                 datasetCount: Int(row.int("dataset_count") ?? 0), standardization: state,
                 workflowID: row.string("workflow_id"),
                 workflowOrigin: ContextOrigin(rawValue: row.string("workflow_origin") ?? "") ?? .unknown,
-                effectiveChannels: try row.string("channels").map { try decodeJSON([EffectiveChannel].self, $0) },
-                hasContextRow: row.string("c_id") != nil, copyIssue: copyIssue,
+                effectiveChannels: try row.string("channels").map { try decodeJSON([EffectiveChannel].self, $0) }, copyIssue: copyIssue,
                 measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown,
                 notice: row.string("o_state") == "standardized" ? row.string("o_detail") : nil
             )

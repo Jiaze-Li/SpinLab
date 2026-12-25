@@ -115,14 +115,11 @@ struct PR1LibraryWorkspaceLifecycleTests {
         #expect(appState.library.librarySelectedBatchId == "PN2")
     }
 
-    @Test("selection and Browser/Drawer triples survive Library route round trips")
+    @Test("the selection survives Library route round trips")
     func selectionSurvivesRouteRoundTrip() {
         let appState = makeAppState()
         let state = LibraryWorkspaceState()
         state.start(appState: appState)
-        appState.library.libraryBrowserSelectedPrefix = "PN"
-        appState.library.libraryBrowserSelectedBatchId = "PN1"
-        appState.library.libraryBrowserSelectedSampleId = "PN1-a"
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a"))
 
         appState.navigate(to: .libraryWorkflowGallery(id: "3w"))
@@ -130,8 +127,6 @@ struct PR1LibraryWorkspaceLifecycleTests {
 
         #expect(appState.library.librarySelectedBatchId == "PN2")
         #expect(appState.library.librarySelectedSampleId == "PN2-a")
-        #expect(appState.library.libraryBrowserSelectedBatchId == "PN1")
-        #expect(appState.library.libraryBrowserSelectedSampleId == "PN1-a")
     }
 
     // MARK: - Interaction state persistence (schema unchanged)
@@ -142,13 +137,13 @@ struct PR1LibraryWorkspaceLifecycleTests {
         let state = LibraryWorkspaceState()
         state.start(appState: appState)
         state.searchBatchIdText = "PN9"
-        state.isRegistryWorkspaceExpanded = false
+        state.isSearchWorkspaceExpanded = false
 
         state.flushInteractionState(appState: appState)
 
         let persisted = appState.interactionValue(\.libraryView)
         #expect(persisted.searchBatchIdText == "PN9")
-        #expect(!persisted.isRegistryWorkspaceExpanded)
+        #expect(!persisted.isSearchWorkspaceExpanded)
     }
 
     @Test("interaction snapshot round-trips through restore without changing the schema")
@@ -200,7 +195,6 @@ struct PR1LibraryWorkspaceLifecycleTests {
         #expect(occurrences(of: "confirmationDialog(\"Unsaved Edits\"", in: sheets) == 1)
         #expect(occurrences(of: ".sheet(item: $state.conditionDetailMeasurement)", in: host) == 1)
         #expect(occurrences(of: "isShowingChartAudit", in: host) >= 1)
-        #expect(occurrences(of: "isShowingRegistryGrowthImportSheet", in: host) >= 1)
 
         // No other file in the app presents the Unsaved Edits dialog.
         let sourcesRoot = repoRoot().appendingPathComponent("Sources/SpinLabApp")

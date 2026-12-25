@@ -94,27 +94,20 @@ struct PlotTextMeasurer {
 }
 
 struct PlotYAxisLaneLayout: Sendable {
-    let maxTickLabelWidth: CGFloat
-    let axisTitleTextWidth: CGFloat
     let axisTitleLaneWidth: CGFloat
     let requiredLeftPadding: CGFloat
     let titleCenterX: CGFloat
-    let tickLabelLaneLeadingX: CGFloat
     let tickLabelLaneTrailingX: CGFloat
 }
 
 struct PlotXAxisLaneLayout: Sendable {
-    let maxTickLabelWidth: CGFloat
-    let axisTitleTextWidth: CGFloat
     let axisTitleLaneHeight: CGFloat
     let requiredBottomPadding: CGFloat
     let titleCenterY: CGFloat
     let tickLabelCenterY: CGFloat
-    let tickLabelTopY: CGFloat
 }
 
 struct PlotAxisTick: Sendable {
-    let value: Double
     let label: String
     let tickPoint: CGPoint
     let labelPoint: CGPoint
@@ -226,19 +219,15 @@ struct PlotAxisSpacingCalculator {
         }
 
         return PlotYAxisLaneLayout(
-            maxTickLabelWidth: maxTickLabelWidth,
-            axisTitleTextWidth: axisTitleTextWidth,
             axisTitleLaneWidth: axisTitleLaneWidth,
             requiredLeftPadding: requiredLeftPadding,
             titleCenterX: titleCenterX,
-            tickLabelLaneLeadingX: tickLabelLaneLeadingX,
             tickLabelLaneTrailingX: tickLabelLaneTrailingX
         )
     }
 
     static func xAxisLane(
         axisTitleText: String,
-        tickLabels: [String],
         axisTitleFontSize: CGFloat,
         axisTitleFontName: String,
         axisTitleBold: Bool = false,
@@ -255,20 +244,6 @@ struct PlotAxisSpacingCalculator {
         titleCenterBias: CGFloat = 0.58,
         mathLabelSizeOverride: CGSize? = nil
     ) -> PlotXAxisLaneLayout {
-        let maxTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
-            tickLabels,
-            fontSize: tickLabelFontSize,
-            fontName: tickLabelFontName,
-            bold: tickLabelBold,
-            boldFontName: tickLabelBoldFontName
-        )
-        let axisTitleTextWidth = PlotTextMeasurer.measuredWidth(
-            axisTitleText,
-            fontSize: axisTitleFontSize,
-            fontName: axisTitleFontName,
-            bold: axisTitleBold,
-            boldFontName: axisTitleBoldFontName
-        )
         // For math markup and text labels it equals the rendered text height.
         let axisTitleLaneHeight: CGFloat
         if axisTitleText.isEmpty {
@@ -314,13 +289,10 @@ struct PlotAxisSpacingCalculator {
         }
 
         return PlotXAxisLaneLayout(
-            maxTickLabelWidth: maxTickLabelWidth,
-            axisTitleTextWidth: axisTitleTextWidth,
             axisTitleLaneHeight: axisTitleLaneHeight,
             requiredBottomPadding: requiredBottomPadding,
             titleCenterY: titleCenterY,
-            tickLabelCenterY: tickLabelCenterY,
-            tickLabelTopY: tickLabelTopY
+            tickLabelCenterY: tickLabelCenterY
         )
     }
 
@@ -592,7 +564,6 @@ struct PlotAxisBounds: Sendable {
 struct PlotAxisLayoutPlan: Sendable {
     let plotRect: CGRect
     let titleCenter: CGPoint
-    let titleHitRect: CGRect
     let xLabelCenter: CGPoint
     let xLabelHitRect: CGRect
     let yLabelCenter: CGPoint
@@ -601,8 +572,6 @@ struct PlotAxisLayoutPlan: Sendable {
     let yTickHitRect: CGRect
     let xTicks: [PlotAxisTick]
     let yTicks: [PlotAxisTick]
-    let xAxisLane: PlotXAxisLaneLayout
-    let yAxisLane: PlotYAxisLaneLayout
 
     /// Top margin reserved above the plot when the title is hidden — just breathing
     /// room, not a text lane. Mirrors how paddingRight has no adaptive lane logic.
@@ -664,7 +633,6 @@ struct PlotAxisLayoutPlan: Sendable {
         let xTickLabels = PlotAxisSpacingCalculator.formatTicks(xTickResult.ticks, step: xTickResult.step)
         let xLane = PlotAxisSpacingCalculator.xAxisLane(
             axisTitleText: payload.axisMapping.xField,
-            tickLabels: xTickLabels,
             axisTitleFontSize: style.axisTitleFontSize,
             axisTitleFontName: style.fontName,
             axisTitleBold: false,
@@ -700,7 +668,6 @@ struct PlotAxisLayoutPlan: Sendable {
             xTicks = zip(xTickResult.ticks, xTickLabels).map { tick, label in
                 let cx = plotRect.minX + CGFloat((tick - xMin) / xSpan) * plotRect.width
                 return PlotAxisTick(
-                    value: tick,
                     label: label,
                     tickPoint: CGPoint(x: cx, y: plotRect.minY),
                     labelPoint: CGPoint(x: cx, y: xLane.tickLabelCenterY)
@@ -718,7 +685,6 @@ struct PlotAxisLayoutPlan: Sendable {
             yTicks = zip(ticks, labels).map { tick, label in
                 let cy = plotRect.minY + CGFloat((tick - yMin) / ySpan) * plotRect.height
                 return PlotAxisTick(
-                    value: tick,
                     label: label,
                     tickPoint: CGPoint(x: plotRect.minX, y: cy),
                     labelPoint: CGPoint(x: yLane.tickLabelLaneTrailingX, y: cy)
@@ -727,12 +693,6 @@ struct PlotAxisLayoutPlan: Sendable {
         }
 
         let titleCenter = CGPoint(x: plotRect.midX, y: h - effectivePaddingTop * 0.45)
-        let titleHitRect = showTitle
-            ? CGRect(
-                x: options.paddingLeft, y: h - effectivePaddingTop,
-                width: plotRect.width,  height: effectivePaddingTop * 0.9
-            )
-            : .zero
         let xLabelCenter = CGPoint(x: plotRect.midX, y: xLane.titleCenterY)
         let xLabelHitRect = CGRect(
             x: options.paddingLeft,
@@ -764,7 +724,6 @@ struct PlotAxisLayoutPlan: Sendable {
         return PlotAxisLayoutPlan(
             plotRect: plotRect,
             titleCenter: titleCenter,
-            titleHitRect: titleHitRect,
             xLabelCenter: xLabelCenter,
             xLabelHitRect: xLabelHitRect,
             yLabelCenter: yLabelCenter,
@@ -772,9 +731,7 @@ struct PlotAxisLayoutPlan: Sendable {
             xTickHitRect: xTickHitRect,
             yTickHitRect: yTickHitRect,
             xTicks: xTicks,
-            yTicks: yTicks,
-            xAxisLane: xLane,
-            yAxisLane: yLane
+            yTicks: yTicks
         )
     }
 }

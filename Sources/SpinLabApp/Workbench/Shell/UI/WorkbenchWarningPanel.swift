@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The shared warning log, with its empty state.
 struct WorkbenchWarningPanel: View {
     let entries: [WorkbenchWarningEntry]
 

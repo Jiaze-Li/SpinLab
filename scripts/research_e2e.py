@@ -269,7 +269,8 @@ def read_update(lib: Path, topic: str, update: str) -> dict:
 # -- drafts: what the agent writes from SpinLab's own numbers -------------------------------------------------------------
 
 class Agent:
-    """Writes the draft of an update from `analyze run` of its Samples (never from a guess)."""
+    """Writes the draft of an update from `analyze run` of its Samples (never from a guess). Week 1 only selects its evidence
+    and SpinLab fills the numbers; the other drafts state them too, so SpinLab checks them."""
 
     def __init__(self, world: World, fixture: dict) -> None:
         self.w = world
@@ -303,6 +304,9 @@ class Agent:
         report = self.analysis(list(range(1, 11)), "analyze-week1")
         ev = [self.evidence(report, n, f"e{n}") for n in range(1, 11)]
         positive = [e["id"] for e in ev if e["value"] > 0]
+        self.week1_values = {e["id"]: e["value"] for e in ev}
+        ev = [{"id": e["id"], "sampleUID": e["sampleUID"], "harmonic": 3, "datasets": [{"id": e["datasets"][0]["id"]}],
+               "quantity": "R_AHE", "method": "HFE"} for e in ev]
         return self.draft(
             {"title": topic_title, "question": question}, "newMeasurement", "Week 1: Samples 1–10",
             "All ten Samples give a positive 3ω R_AHE of about 2 mΩ at 30 K and 2 mA; Sample 9 has no 0° device at 70 K, so it is not compared there.",
@@ -421,6 +425,13 @@ def main() -> int:
     parser.add_argument("--no-app", action="store_true", help="skip the app-open case (it needs the hidden app process)")
     parser.add_argument("--keep", action="store_true", help="keep the temporary world")
     args = parser.parse_args()
+    from test_machine_guard import machine_slot
+    with machine_slot("research-e2e") as result:
+        result["exit"] = execute(args)
+        return result["exit"]
+
+
+def execute(args: argparse.Namespace) -> int:
     out = args.out.resolve()
     if out.exists():
         shutil.rmtree(out)
@@ -504,6 +515,12 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
           and r["state"] == "pageVerified" and rc == 0, json.dumps(r)[:500])
     topic_id = r["topicID"]
     update1 = r["updateID"]
+    filled = read_update(w.lib, topic_id, update1)["evidence"]
+    check("week 1: the draft only selected, and SpinLab filled value, unit, conditions, revision, signal and algorithm",
+          len(filled) == 10 and not r["evidenceWithoutFigure"] and all(
+              abs(e["value"] - agent.week1_values[e["id"]]) <= 1e-9 * abs(e["value"]) and e["unit"] == "Ω" and e["device"] == "30deg"
+              and abs(e["temperatureK"] - 30) < 0.2 and abs(e["currentRmsA"] - 0.002) < 2e-5 and e["frequencyHz"] and e["datasets"][0]["revision"] == 1
+              and e["computed"]["signal"] == "3ω X" and e["computed"]["algorithm"] >= 1 for e in filled), json.dumps(filled[:1], ensure_ascii=False))
     check("week 1: coverage counts and every undrawn combination are returned", r["coverage"]["total"] == 60 and len(r["coverage"]["notDrawn"]) == 3
           and all(x["reason"] for x in r["coverage"]["notDrawn"]), json.dumps(r["coverage"]["byState"]))
     check("week 1: 40 Datasets read, none failed", r["inputs"]["selected"] == 40 and r["inputs"]["analyzed"] == 40, json.dumps(r["inputs"]))
@@ -544,6 +561,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     check("week 2 offline: saved, not pushed, the step and the reason named", r and r["state"] == "savedLocally" and r["step"] == "publish"
           and r["save"]["state"] == "saved" and rc == 1 and r["reason"], json.dumps(r)[:400])
     if app_ok:
+        check("week 2 offline: the open app filled the numbers too", all(e.get("computed") for e in read_update(w.lib, topic_id, r["updateID"])["evidence"]))
         check("week 2 offline: written by the open app (same result as closed)", r["save"]["writer"] == "app", str(r["save"]))
     update2 = r["updateID"]
     rc, r, _ = w.spin("submit-week2-retry", "topics", "submit", "--draft", str(d2), "--sample", uids2, "--library", lib_url)
@@ -607,6 +625,9 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     check("analyze recompute: no changed number, the revised Dataset named", recomputed and not changed_numbers
           and any(d["id"] == revised and d["state"] == "revised" for d in recomputed["datasets"]), json.dumps(recomputed)[:400])
     recompute_seconds = seconds
+    rc, recomputed, _ = w.spin("recompute-week2", "analyze", "recompute", "--topic", topic_id, "--update", update2, "--library", lib_url)
+    check("analyze recompute: SpinLab's own numbers of week 2 are unchanged", rc == 0 and recomputed["state"] == "unchanged"
+          and recomputed["checked"]["evidence"] == len(read_update(w.lib, topic_id, update2)["evidence"]), json.dumps(recomputed)[:400])
 
     # ---- one judgement-only update, no figures ---------------------------------------------------------------------------
     draft4 = agent.judgement_only(topic_id, update1, update2)
@@ -719,6 +740,11 @@ def harmonic_batch(w: World, fx: dict, agent: Agent, topic_id: str, week1_files:
     angles = {k: [t["device"] for t in v["traces"]] for k, v in reports.items()}
     check("harmonic batch: every angle is in one file per temperature and harmonic, 0° first", len(reports) == 12
           and all(angles[(t, h)] == ["0deg", "30deg", "60deg"] for t in (30, 70) for h in (1, 2, 3)), str(angles))
+    groups: dict[int, set[str]] = {}
+    for f in update["figures"]:
+        groups.setdefault(round(f["temperatureK"]), set()).add(json.dumps(f["conditions"].get("group"), sort_keys=True))
+    check("harmonic batch: the three harmonics of one temperature carry one recorded condition", len(groups) == 4
+          and all(len(g) == 1 and "null" not in g for g in groups.values()), str(groups))
     difference = {tuple(p["devices"]): p for p in reports[(70, 3)]["pairs"]}[("0deg", "60deg")]["deltaVolts"]
     check("harmonic batch: the difference is 60° minus 0° although 60° was stored first", difference < 0, str(difference))
     commits = git("rev-list", "--count", "main", cwd=w.remote)

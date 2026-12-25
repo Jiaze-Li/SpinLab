@@ -57,17 +57,6 @@ struct IVPlotRenderer {
 
     // MARK: - 1st / I
 
-    mutating func makeFirstHarmonicPayload(
-        sweeps: [IVSweep],
-        device: String
-    ) -> WorkbenchPlotPayload? {
-        makeFirstHarmonicPayloads(
-            sweeps: sweeps,
-            device: device,
-            hiddenSeriesKeys: []
-        )?.manifestPayload
-    }
-
     mutating func makeFirstHarmonicPayloads(
         sweeps: [IVSweep],
         device: String,
@@ -94,17 +83,6 @@ struct IVPlotRenderer {
     }
 
     // MARK: - 2nd / I
-
-    mutating func makeSecondHarmonicPayload(
-        sweeps: [IVSweep],
-        device: String
-    ) -> WorkbenchPlotPayload? {
-        makeSecondHarmonicPayloads(
-            sweeps: sweeps,
-            device: device,
-            hiddenSeriesKeys: []
-        )?.manifestPayload
-    }
 
     mutating func makeSecondHarmonicPayloads(
         sweeps: [IVSweep],

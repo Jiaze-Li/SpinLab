@@ -17,9 +17,9 @@ extension ThreeOmegaStandardFigureSet {
     /// The extra lines (and their curve records) the fit view draws for one loop, given its legend name and colour slot.
     typealias FitOverlay = (Sweep, String, Int) -> (lines: [ThreeOmegaLoopDrawing.Line], curves: [C.Curve])
 
-    static func loopFigures(group: [Sweep], harmonic: Int, facts: SampleFacts, request: Request, fitOverlay: FitOverlay? = nil) -> LoopFigures {
+    static func loopFigures(of condition: ThreeOmegaMeasuredCondition, harmonic: Int, facts: SampleFacts, request: Request, fitOverlay: FitOverlay? = nil) -> LoopFigures {
         var made = LoopFigures()
-        let sweeps = group.sorted { (angle(of: $0.device) ?? .infinity, $0.device, $0.datasetID) < (angle(of: $1.device) ?? .infinity, $1.device, $1.datasetID) }
+        let sweeps = condition.sweeps.sorted { (angle(of: $0.device) ?? .infinity, $0.device, $0.datasetID) < (angle(of: $1.device) ?? .infinity, $1.device, $1.datasetID) }
         let devices = Array(Set(sweeps.map(\.device))).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
         let temperature = (mean(sweeps.map(\.temperatureK)) * 1000).rounded() / 1000
         let current = mean(sweeps.map { abs($0.currentRmsA) })
@@ -38,7 +38,7 @@ extension ThreeOmegaStandardFigureSet {
             var figure = C.Figure(
                 id: id, kind: "loopOverlay", view: view.rawValue, sampleUID: facts.sample.uid, harmonic: harmonic,
                 temperatureK: temperature, referenceDevice: nil, device: nil, devices: devices,
-                conditions: C.Conditions(currentRmsA: current, frequencyHz: frequency, method: view == .fit ? "HFE" : nil),
+                conditions: C.Conditions(currentRmsA: current, frequencyHz: frequency, method: view == .fit ? "HFE" : nil, group: condition.group),
                 datasets: datasets, repeats: repeats, unit: drawn.unit, caption: "", image: "figures/\(id).png", data: "figures/\(id).json",
                 width: Int((Double(canvasWidth) * pixelScale).rounded()), height: Int((Double(canvasHeight) * pixelScale).rounded()),
                 featured: view == .processed

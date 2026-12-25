@@ -53,6 +53,7 @@ struct RootSplitView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             appState.publish.autoPublishEnabled = true
+            WebPublishHoldNotifier.requestPermission()
             appState.loadExistingDrawers()
             appState.pickUpPhoneSamples(manual: false)
             libraryState.start(appState: appState)
@@ -76,6 +77,7 @@ struct RootSplitView: View {
             let publishStore = appState.publish
             let worker = Task.detached(priority: .utility) {
                 await ResearchTopicSaveQueue.runLoop(
+                    filling: ThreeOmegaResearchEvidence.Filling(),
                     shouldKeepLocal: { draft, libraryRoot in
                         let webRepo = LibrarySettingsStore().load().webLibraryRepoPath
                         return PublishFeatureStore.shouldKeepResearchSaveLocal(
@@ -252,36 +254,8 @@ struct RootSplitView: View {
                 role: .destructive
             ) {
                 // Deletion is closed for now: this reports "删除功能暂未开放" and touches no file.
-                appState.library.deleteExistingDrawer(batchId: batchID)
+                appState.library.deleteExistingDrawer()
             }
         ]
-    }
-
-    private func presentAuditTrailExportPanel() {
-        let panel = NSSavePanel()
-        panel.title = "Export Audit Trail"
-        panel.prompt = "Export"
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = "spinlab_audit_trail.json"
-        panel.allowedContentTypes = [.json]
-        if panel.runModal() != .OK {
-            return
-        }
-        guard let destinationURL = panel.url else {
-            return
-        }
-
-        do {
-            let summary = try appState.exportAuditTrail(to: destinationURL)
-            appState.presentAlert(
-                title: "Audit Trail Exported",
-                message: "Saved \(summary.entryCount) log entries to \(destinationURL.path)."
-            )
-        } catch {
-            appState.presentAlert(
-                title: "Export Failed",
-                message: error.localizedDescription
-            )
-        }
     }
 }

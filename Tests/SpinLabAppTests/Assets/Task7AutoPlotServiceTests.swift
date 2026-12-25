@@ -117,7 +117,7 @@ struct Task7AutoPlotServiceTests {
         // ...and the key really changes the output (otherwise the check above proves nothing).
         var manifest = stored.manifest
         manifest.globalPlotDefaults = nil
-        let unsaved = AFMPlotCodec.StoredPlot(manifest: manifest, values: stored.values, png: stored.png)
+        let unsaved = AFMPlotCodec.StoredPlot(manifest: manifest, values: stored.values)
         let fromOther = try AFMPlotCodec.render(stored: unsaved, styleDefaults: other).imageData
         #expect(fromOther != expected)
     }

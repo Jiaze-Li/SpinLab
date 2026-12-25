@@ -228,6 +228,9 @@ struct PhonePickupSummary: Equatable {
 }
 
 enum PhoneSamplePickup {
+    /// An edit of the Library's Research Plan (`ResearchPlanStore`): the one kind that changes nothing on the published site.
+    static let researchPlanKind = "researchPlanSet"
+
     /// The sample's permanent id is its submission id (random, made when the phone form opened) with
     /// the library's `smp_` prefix; nothing else is mixed in (K1, K2).
     static func sampleUID(forSubmission submissionId: String) -> String {
@@ -376,7 +379,7 @@ enum PhoneSamplePickup {
         summary: inout PhonePickupSummary
     ) async -> PhoneOpOutcome {
         switch op.kind {
-        case "researchPlanSet":
+        case researchPlanKind:
             guard let envelope = op.envelope, envelope.schemaVersion == 1, envelope.kind == op.kind,
                   envelope.targetLibraryId == op.targetLibraryId, envelope.operationId == op.operationId,
                   let markdown = envelope.payload["markdown"]?.stringValue,
@@ -534,7 +537,7 @@ struct PhoneOpOutcomeSink {
         case let .applied(afterAck):
             guard record(op, status: .applied, reasonCode: nil, message: nil, journal: &journal, summary: &summary) else { return }
             summary.applied += 1
-            if op.kind == "researchPlanSet" { summary.appliedPlans += 1 }
+            if op.kind == PhoneSamplePickup.researchPlanKind { summary.appliedPlans += 1 }
             if await ack(op, .applied, reasonCode: nil, message: "Saved in SpinLab.", appliedAt: journal.entries[op.operationId]?.recordedAt, summary: &summary) {
                 do { try afterAck?() } catch { summary.failed.append("\(op.operationId): saved, but its local receipt was not updated: \(error.localizedDescription)") }
             }

@@ -40,7 +40,7 @@ struct GrowthFormDefinitionTests {
     @Test("Save validation of the Rules file keeps growthRules and rejects a bad increment")
     func ruleFileRoundTrip() throws {
         let json = """
-        {"version":2,"registry":{"sampleHeaderAliases":["a"],"batchHeaderAliases":["b"],"substrateHeaderAliases":["c"],"excludedSheetNames":[],"sampleCellSeparators":",","numericKeyAliases":{},"metadataLookupAliases":{}},
+        {"version":2,"registry":{"labOptions":["a"],"growthMaterialOptions":["b"]},
          "growthRules":{"aliases":[{"header":"Temp","target":"growthTemperature"}],"types":[]}}
         """
         let draft = try JSONDecoder().decode(LibraryRegistryFileDraft.self, from: Data(json.utf8))
@@ -48,11 +48,11 @@ struct GrowthFormDefinitionTests {
         let again = try JSONDecoder().decode(LibraryRegistryFileDraft.self, from: JSONEncoder().encode(draft))
         #expect(again.growthRules == draft.growthRules)
         let strategy = LibraryRegistryStrategy(runtimeURL: URL(fileURLWithPath: "/dev/null"))
-        #expect(strategy.validate(draft, context: StoreContext(dirtyWorkflow: nil, loadWorkflowFromDisk: { nil })).isEmpty)
+        #expect(strategy.validate(draft).isEmpty)
         var bad = draft
         bad.growthRules = GrowthRulesIncrement(aliases: [.init(header: "Temp", target: "growthTemperature"), .init(header: "Temp", target: "oxygenPressure")])
-        #expect(!strategy.validate(bad, context: StoreContext(dirtyWorkflow: nil, loadWorkflowFromDisk: { nil })).isEmpty)
+        #expect(!strategy.validate(bad).isEmpty)
         var v1 = draft; v1.version = 1
-        #expect(!strategy.validate(v1, context: StoreContext(dirtyWorkflow: nil, loadWorkflowFromDisk: { nil })).isEmpty)
+        #expect(!strategy.validate(v1).isEmpty)
     }
 }

@@ -42,18 +42,21 @@ struct P5bThreeOmegaStandardReadTests {
 
     // MARK: Files
 
-    static func lvm(_ fields: [Double], currentScale: Double = 1, badRow: Int? = nil) -> Data {
+    static func lvm(_ fields: [Double], currentScale: Double = 1, badRow: Int? = nil, v3Scale: Double = 1) -> Data {
         let s = signals(fields)
         let header = P5aLVMDispositionTests.headerLine
         var lines = [header, " ", " "]
         for i in fields.indices {
             var cells = Array(repeating: "0.002", count: 11)
-            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i]); cells[9] = g(s.r1[i] * currentScale * (i == badRow ? 10 : 1))
+            cells[0] = g(fields[i]); cells[1] = g(s.v1[i]); cells[5] = g(s.v3[i] * v3Scale); cells[9] = g(s.r1[i] * currentScale * (i == badRow ? 10 : 1))
             cells[10] = "317.2"
             lines.append(cells.joined(separator: "\t"))
         }
         return Data((lines.joined(separator: "\r\n") + "\r\n").utf8)
     }
+
+    /// The column that carries a lock-in's loop: Y when it records 2ω, else X. The other one stays flat.
+    static func signalColumn(_ instrument: String, harmonic: String) -> String { "sr830_\(instrument)_\(harmonic == "2" ? "y" : "x")_v" }
 
     /// `instruments` keeps only those SR830 lock-ins' columns (a file that recorded one lock-in has no others).
     static func csv(
@@ -85,8 +88,8 @@ struct P5bThreeOmegaStandardReadTests {
                 case "sr830_9_harmonic": return harmonics[1]
                 case "sr830_10_harmonic": return harmonics[2]
                 case "sr830_8_x_v": return g(s.v1[row])
-                case "sr830_9_x_v": return g(s.v1[row] * 0.1)
-                case "sr830_10_x_v": return g(s.v3[row])
+                case signalColumn("9", harmonic: harmonics[1]): return g(s.v1[row] * 0.1)
+                case signalColumn("10", harmonic: harmonics[2]): return g(s.v3[row])
                 default: return "1.5"
                 }
             }
@@ -192,6 +195,39 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(reading.input.harmonic == 2 && second.rahe1omega != nil)
     }
 
+    @Test("2ω is read from Y and 3ω from X; the other component never replaces the signal, and is only a phase note")
+    func signalComponent() throws {
+        let e = try Self.env(); defer { P.cleanup(e) }
+        let fields = Self.fieldsOe()
+        let s = Self.signals(fields)
+        /// The shared file with the values of the named columns replaced.
+        func file(_ values: [String: [Double]], without dropped: String? = nil) -> Data {
+            let rows = String(decoding: Self.csv(fields), as: UTF8.self).components(separatedBy: "\r\n").filter { !$0.isEmpty }.map { $0.components(separatedBy: ",") }
+            let out = rows.enumerated().map { index, row in
+                zip(rows[0], row).filter { $0.0 != dropped }
+                    .map { name, cell in index == 0 ? cell : values[name].map { Self.g($0[index - 1]) } ?? cell }.joined(separator: ",")
+            }
+            return Data((out.joined(separator: "\r\n") + "\r\n").utf8)
+        }
+        let conditions = Self.conditions(temperature: nil, current: nil)
+        let opposite = s.v3.map { $0 * -3 }
+        let both = try Self.dataset(e, csv: file(["sr830_9_y_v": s.v3, "sr830_9_x_v": opposite, "sr830_10_x_v": s.v3, "sr830_10_y_v": opposite]), conditions: conditions)
+        let (second, reading2) = try Self.v2Result(both, harmonic: 2)
+        let (third, reading3) = try Self.v2Result(both, harmonic: 3)
+        #expect(zip(reading2.signals.vN, s.v3).allSatisfy { Self.close($0, $1) } && zip(reading3.signals.vN, s.v3).allSatisfy { Self.close($0, $1) })
+        #expect(second.v3omegaFit != nil && Self.close(second.v3omegaFit, third.v3omegaFit) && Self.close(second.hc3omega, third.hc3omega))
+        #expect(reading2.warnings.contains { $0.contains("2ω in-phase X") && $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) })
+        #expect(reading3.warnings.contains { $0.contains("3ω quadrature Y") && $0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) })
+
+        // No 2ω Y column: 2ω is missing, not read from X.
+        let other = try Self.env(); defer { P.cleanup(other) }
+        let withoutY = try Self.dataset(other, csv: file(["sr830_9_x_v": s.v3], without: "sr830_9_y_v"), conditions: conditions)
+        #expect(try ThreeOmegaStandardReader.availableHarmonics(withoutY) == [1, 3])
+        let refusal = ThreeOmegaStandardReadError.harmonicNotAvailable(requested: 2, available: [1, 3])
+        #expect(throws: refusal) { try ThreeOmegaStandardReader().read(withoutY, harmonic: 2) }
+        #expect(refusal.errorDescription?.contains("no 2ω Y signal") == true)
+    }
+
     @Test("Two lock-ins on the same harmonic are refused for that harmonic only")
     func sameHarmonicTwice() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
@@ -270,7 +306,7 @@ struct P5bThreeOmegaStandardReadTests {
         // Every file's Sample is in the Trash: the run says first that nothing was analysed, and why (#391).
         let trashedSample = ResolvedMeasurement(
             table: resolved.table, identity: resolved.identity, workflowID: resolved.workflowID, conditions: resolved.conditions,
-            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: true, sourceAvailability: resolved.sourceAvailability
+            effectiveChannels: resolved.effectiveChannels, isSampleTrashed: true, sourceAvailability: resolved.sourceAvailability
         )
         let trashed = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit(ref, path: "")], harmonic: 3, resolveStandard: { _ in trashedSample })
         #expect(trashed.fieldSweeps.isEmpty)
@@ -290,15 +326,21 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(ThreeOmegaStandardReader.halfLoops(field: loop + [0, -6000, -10000]) == 3)
     }
 
-    @Test("A Dataset that is not confirmed as 3ω is not read")
-    func notThreeOmega() throws {
+    @Test("The workflow name does not matter: the same columns under another name or none give the same reading")
+    func nameDoesNotMatter() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let resolved = try Self.dataset(e, csv: Self.csv(Self.fieldsOe()), conditions: Self.conditions(temperature: nil, current: nil))
-        let other = ResolvedMeasurement(
-            table: resolved.table, identity: resolved.identity, workflowID: "ahe", conditions: resolved.conditions,
-            effectiveChannels: resolved.effectiveChannels, measuredAt: nil, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
-        )
-        #expect(throws: ThreeOmegaStandardReadError.notThreeOmega) { try ThreeOmegaStandardReader().read(other, harmonic: 3) }
+        for name in ["ahe", nil] {
+            let other = ResolvedMeasurement(
+                table: resolved.table, identity: resolved.identity, workflowID: name, conditions: resolved.conditions,
+                effectiveChannels: resolved.effectiveChannels, isSampleTrashed: false, sourceAvailability: resolved.sourceAvailability
+            )
+            for n in [2, 3] {
+                let expected = try ThreeOmegaStandardReader().read(resolved, harmonic: n)
+                let reading = try ThreeOmegaStandardReader().read(other, harmonic: n)
+                #expect(reading.signals.vN == expected.signals.vN && reading.signals.iRms == expected.signals.iRms && reading.input == expected.input)
+            }
+        }
     }
 }
 

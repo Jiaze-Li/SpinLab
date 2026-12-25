@@ -114,8 +114,7 @@ struct Task6WorkbenchPlotFlowTests {
 
     @MainActor
     private func analyze(_ store: AFMWorkspaceStore, _ hit: WorkflowMeasurementSearchHit) async {
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            workflowID: "afm", queryText: "", selectedIDs: [hit.id], selectedHits: [hit], sourceHitCount: 1, selectionSource: .canonicalSnapshot
+        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
         ))
         await settle(store)
     }
@@ -214,7 +213,7 @@ struct Task6WorkbenchPlotFlowTests {
         _ = plotID
 
         // Analyzing another Dataset also ends a target that belonged to the first.
-        store.setOpenedFormalPlot(.init(plotID: plotID, expectedRevision: 1, expectedInputs: list[0].inputs))
+        store.openedFormalPlotTarget = .init(plotID: plotID, expectedRevision: 1, expectedInputs: list[0].inputs)
         await analyze(store, e.hit2)
         #expect(store.openedFormalPlot == nil)
     }

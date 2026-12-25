@@ -149,23 +149,37 @@ struct AnalyzeRTWorkflowUseCase {
                 }
                 return result
             } catch let error as SemanticColumnLookupError {
-                return failed(channel, Self.describe(error))
+                return failed(channel, error.reason)
             } catch {
                 return failed(channel, error.localizedDescription)
             }
         }
     }
 
+    static let temperatureQuery = SemanticColumnQuery(quantity: .temperature, role: .sweepAxis)
+    static func resistanceQuery(channel: String?) -> SemanticColumnQuery {
+        SemanticColumnQuery(quantity: .rxx, role: .longitudinal, channelID: channel)
+    }
+    /// The linear longitudinal response: PPMS current-reversal DC, or the 1ω lock-in signal.
+    static func isLinear(_ harmonic: HarmonicSpec) -> Bool { [.dc, .order(1)].contains(harmonic) }
+
+    /// The columns an RT curve needs of a standard Dataset, by meaning.
+    static func columns(
+        _ resolved: ResolvedMeasurement, channel: String
+    ) throws -> (temperature: ResolvedSemanticColumn, resistance: ResolvedSemanticColumn) {
+        let temperature = try resolved.requireUniqueColumn(temperatureQuery)
+        let query = resistanceQuery(channel: channel)
+        let linear = try resolved.matchingColumns(query).filter { isLinear($0.semantics.harmonic) }
+        guard let resistance = linear.first else { throw SemanticColumnLookupError.missingColumn(query) }
+        guard linear.count == 1 else { throw SemanticColumnLookupError.ambiguousColumn(query, matchCount: linear.count) }
+        return (temperature, resistance)
+    }
+
     private func curve(
         _ resolved: ResolvedMeasurement, channel: String, hit: WorkflowMeasurementSearchHit, workflowID: String,
         numericDisplay: [String: String]
     ) throws -> RTAnalysisResult {
-        let temperature = try resolved.requireUniqueColumn(SemanticColumnQuery(quantity: .temperature, role: .sweepAxis))
-        // The linear longitudinal response: PPMS current-reversal DC, or the 1ω lock-in signal.
-        let query = SemanticColumnQuery(quantity: .rxx, role: .longitudinal, channelID: channel)
-        let linear = try resolved.matchingColumns(query).filter { [.dc, .order(1)].contains($0.semantics.harmonic) }
-        guard let resistance = linear.first else { throw SemanticColumnLookupError.missingColumn(query) }
-        guard linear.count == 1 else { throw SemanticColumnLookupError.ambiguousColumn(query, matchCount: linear.count) }
+        let (temperature, resistance) = try Self.columns(resolved, channel: channel)
         let pairs = zip(temperature.values, resistance.values)
             .filter { $0.0.isFinite && $0.1.isFinite }
             .sorted { $0.0 < $1.0 }
@@ -201,18 +215,6 @@ struct AnalyzeRTWorkflowUseCase {
             temperatureK: [], rxx: [],
             warnings: ["\(name)\(channelID.map { " (\($0))" } ?? ""): \(reason)"]
         )
-    }
-
-    private static func describe(_ error: SemanticColumnLookupError) -> String {
-        switch error {
-        case .unmappedDataset:
-            return "this file has no mapped scientific meaning yet; use Correct Data in the Library to map it"
-        case let .missingColumn(query): return "the data has no '\(query.quantity.rawValue)' column for this analysis"
-        case let .ambiguousColumn(query, count): return "\(count) columns could be '\(query.quantity.rawValue)'; none is picked"
-        case let .channelNotConfirmed(channel): return "channel \(channel) is not confirmed for this Sample"
-        case let .missingAmplitudeBasis(quantity): return "the amplitude convention of '\(quantity.rawValue)' is not confirmed"
-        case let .unconfirmedHarmonic(quantity): return "the harmonic of '\(quantity.rawValue)' is not confirmed"
-        }
     }
 
     // MARK: - PPMS .dat path

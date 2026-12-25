@@ -21,7 +21,7 @@ extension InboxAgentCommandLine {
         if action == "show" || action == "publish", words["--topic"] == nil { throw AppError.validation("topics \(action) needs --topic <id>. Usage: \(topicsUsage)") }
         if action == "save", words["--draft"] == nil { throw AppError.validation("topics save needs --draft <draft.json>. Usage: \(topicsUsage)") }
 
-        let (libraryRoot, output) = try topicsLibraryAndOutput(words: words, environment: environment)
+        let (libraryRoot, output) = try libraryAndOutput(words: words, environment: environment)
         let figures = try words["--figures"].map { path -> URL in
             let url = URL(fileURLWithPath: path, isDirectory: true)
             var isDirectory: ObjCBool = false
@@ -91,7 +91,7 @@ extension InboxAgentCommandLine {
                 webRepo: webRepoURL(environment),
                 isolation: environment.isolation
             ) != nil
-            var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal)
+            var result = try service.save(draft: draft, figuresFolder: figures, keepLocal: keepLocal, filling: ThreeOmegaResearchEvidence.Filling())
             try environment.afterSaveBeforeSyncHook?()
             ResearchSyncDecision.recordAfterSave(
                 into: &result,
@@ -122,11 +122,11 @@ extension InboxAgentCommandLine {
         return result
     }
 
-    /// The Library a topics command works on and its `--out` file, both checked against the isolated folders.
-    static func topicsLibraryAndOutput(words: InboxAgentArguments, environment: Environment) throws -> (library: URL, output: URL?) {
+    /// The Library a topics or growths command works on and its `--out` file, both checked against the isolated folders.
+    static func libraryAndOutput(of command: String = "topics", words: InboxAgentArguments, environment: Environment) throws -> (library: URL, output: URL?) {
         _ = environment.configureRules()
         let path = words["--library"] ?? environment.settingsStore.load().rootPath
-        guard let path, !path.isEmpty else { throw AppError.validation("topics needs a Library: give --library or choose one in SpinLab") }
+        guard let path, !path.isEmpty else { throw AppError.validation("\(command) needs a Library: give --library or choose one in SpinLab") }
         let libraryRoot = URL(fileURLWithPath: path, isDirectory: true)
         if let isolation = environment.isolation, !isolation.authorizesLibraryRoot(libraryRoot) {
             throw AppError.validation("Isolated test mode: --library must be the isolated Library")

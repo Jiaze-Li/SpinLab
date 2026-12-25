@@ -59,6 +59,28 @@ FLOW_SPECS = {
         },
         "max_duration_ms": 180000,
     },
+    "publish_page": {
+        "phases": ["launch1"],
+        "screenshots": {
+            "launch1": ["01_request_waiting.png", "02_confirm_sheet.png", "03_authorized.png",
+                        "04_release_sheet.png", "05_after_retry.png", "06_revoked.png"],
+        },
+        "max_duration_ms": 180000,
+    },
+    "sample_history_warning": {
+        "phases": ["launch1"],
+        "screenshots": {
+            "launch1": ["01_history_unreadable.png", "02_editor.png", "03_saved_with_warning.png", "04_after_save.png"],
+        },
+        "max_duration_ms": 180000,
+    },
+    "three_omega_sample_result": {
+        "phases": ["launch1"],
+        "screenshots": {
+            "launch1": ["01_alpha_sheet.png", "02_results_computed.png", "03_replace_dialog.png", "04_results_hand_entered.png"],
+        },
+        "max_duration_ms": 240000,
+    },
     "archive_folders_settings": {
         "phases": ["launch1", "launch2"],
         "screenshots": {
@@ -286,6 +308,10 @@ def verify_manifest(manifest, allow_dirty=False):
             verify_archive_folders(run_dir, f"flow {flow_name}", failures)
         if flow_name == "archive_folders_failure":
             verify_archive_failure(run_dir, f"flow {flow_name}", failures)
+        if flow_name == "three_omega_sample_result":
+            verify_sample_result(run_dir, f"flow {flow_name}", failures)
+        if flow_name == "publish_page":
+            verify_publish_page(run_dir, f"flow {flow_name}", failures)
         if flow_name == "inbox_discard":
             verify_inbox_discard(run_dir, f"flow {flow_name}", failures)
 
@@ -648,6 +674,49 @@ def verify_archive_failure(run_dir, label, failures):
 # runs and the valid run's log are untouched, and nothing was stored for the empty run.
 INBOX_DISCARDED = ["PN999_SRO110_0deg_123w.csv", "PN999_SRO110_0deg_123w_full.csv", "run.log", "stray.log"]
 INBOX_KEPT = ["good/PN999_SRO110_60deg_123w.csv", "good/good.log"]
+
+
+TYPED_RESULT = 0.25  # typed over α by three_omega_sample_result_flow.js
+
+
+def verify_sample_result(run_dir, label, failures):
+    """The stored values: β as the Workbench wrote it, α replaced by the typed number."""
+    try:
+        rows = json.load(open(os.path.join(run_dir, "stored_results.json"), "r", encoding="utf-8"))
+    except Exception as exc:
+        failures.append(f"{label}: unreadable stored_results.json ({exc})")
+        return
+    by_name = {r.get("name"): r for r in rows}
+    if len(rows) != 2 or set(by_name) != {"alpha", "beta"}:
+        failures.append(f"{label}: stored results are {[r.get('name') for r in rows]}, expected alpha and beta")
+        return
+    alpha, beta = by_name["alpha"], by_name["beta"]
+    if alpha.get("value") != TYPED_RESULT or alpha.get("method") != {"handEntered": True} or alpha.get("sources"):
+        failures.append(f"{label}: the typed alpha is stored as {alpha}")
+    method = beta.get("method") or {}
+    if (method.get("extraction"), method.get("signal")) != ("HFE", "3ω X") or not isinstance(method.get("algorithm"), int) \
+            or "handEntered" in method or len(beta.get("sources") or []) != 6:
+        failures.append(f"{label}: the computed beta is stored as {beta}")
+
+
+def verify_publish_page(run_dir, label, failures):
+    """The held update was released, both topics reached the synthetic remote, and no authorization is left after revoking."""
+    try:
+        state = json.load(open(os.path.join(run_dir, "publish_state.json"), "r", encoding="utf-8"))
+    except Exception as exc:
+        failures.append(f"{label}: unreadable publish_state.json ({exc})")
+        return
+    topics = state.get("topics") or {}
+    held = topics.get("top_gui_held") or {}
+    if "upd_held_1" not in (held.get("releasedUpdateIDs") or []) or held.get("heldLocalUpdateIDs"):
+        failures.append(f"{label}: the held update was not released: {held}")
+    for topic, update in (("top_gui_held", "upd_held_1"), ("top_gui_failed", "upd_fail_1")):
+        if not any(f.startswith(f"public/research/{topic}/") and update in f for f in state.get("remote_files") or []):
+            failures.append(f"{label}: {topic} did not reach the remote; recorded as {topics.get(topic)}")
+        if (topics.get(topic) or {}).get("syncState") not in ("onlineDataMatches", "pageReadable"):
+            failures.append(f"{label}: {topic} was not confirmed on the synthetic site: {topics.get(topic)}")
+    if state.get("authorization_left") != []:
+        failures.append(f"{label}: still authorized after revoking: {state.get('authorization_left')}")
 
 
 def verify_inbox_discard(run_dir, label, failures):

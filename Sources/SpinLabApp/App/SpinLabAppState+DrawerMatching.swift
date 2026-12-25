@@ -3,20 +3,12 @@ import SpinLabDomain
 
 extension SpinLabAppState {
 
-    func matchedExistingLibraryDrawer(sampleInput: String) -> String? {
-        inboxFeatureStore.matchedExistingLibraryDrawer(sampleInput: sampleInput)
-    }
-
     func refreshPendingDrawerMatches(for pendingIDs: [UUID]? = nil) {
         inboxFeatureStore.refreshPendingDrawerMatches(for: pendingIDs)
     }
 
     func pendingRoutingSnapshot(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.PendingRoutingSnapshot {
         inboxFeatureStore.pendingRoutingSnapshot(for: pending)
-    }
-
-    func cachedPendingRoutingSnapshot(for pendingID: UUID) -> SpinLabDomain.PendingRoutingSnapshot? {
-        inboxFeatureStore.cachedPendingRoutingSnapshot(for: pendingID)
     }
 
     func wireNameConflictChecker() {

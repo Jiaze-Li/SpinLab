@@ -1,13 +1,5 @@
 import SwiftUI
 
-struct SelectionEntry {
-    let source: LibrarySelectionSource
-    let browserSampleId: String?
-    let drawerPrefix: String?
-    let drawerBatchId: String?
-    let drawerSampleId: String?
-}
-
 struct SearchResultItem: Identifiable, Hashable {
     var id: String { "\(prefix)|\(sample.id)" }
     let prefix: String
@@ -27,15 +19,25 @@ struct SampleDetailSections {
     }
 }
 
-struct ChangeHighlight: Identifiable, Hashable {
-    var id: String { "\(key)|\(description)" }
-    let key: String
-    let description: String
-}
-
 struct DetailField: Hashable {
     let label: String
     let value: String
     var monospaced: Bool = false
     var fullWidth: Bool = false
+}
+
+/// What the last Library action reported: its error, otherwise its message.
+struct LibraryActionMessage: View {
+    @AppContext private var appState: any LibraryAppContext
+
+    var body: some View {
+        if let error = appState.library.libraryDrawerError {
+            Text(error)
+                .font(.callout)
+                .foregroundStyle(.red)
+        } else if let message = appState.library.libraryDrawerMessage {
+            Text(message)
+                .font(.callout)
+        }
+    }
 }

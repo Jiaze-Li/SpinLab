@@ -60,10 +60,7 @@ struct AHEFaultIsolationTests {
     }
 
     private func snapshot(_ hits: [WorkflowMeasurementSearchHit]) -> WorkbenchSelectedHitsSnapshot {
-        WorkbenchSelectedHitsSnapshot(
-            workflowID: WorkflowKey.ahe.rawValue, queryText: "",
-            selectedIDs: Set(hits.map(\.id)), selectedHits: hits,
-            sourceHitCount: hits.count, selectionSource: .canonicalSnapshot
+        WorkbenchSelectedHitsSnapshot( selectedHits: hits
         )
     }
 

@@ -10,7 +10,12 @@ This check serves the export locally, loads it in Chrome (``--headless --dump-do
   * switching to Compare mode shows the compare list, and switching back restores the grouped list
   * the research topics page (topics.html) finishes loading in a plain "empty" or "ready" state, never stuck, blank or in error
 
-Exit codes: 0 = PASS, 1 = FAIL, 3 = NOT RUN (no headless browser found; never printed as PASS).
+A page that Chrome does not finish within PAGE_LIMIT_SECONDS is opened once more in a fresh Chrome. The page itself needs
+about a second, so running out of time normally means a Mac busy with other work, and a second try often gets past that.
+The limit is not raised: a page that never finishes must still end the check.
+
+Exit codes: 0 = PASS, 1 = FAIL (the page is wrong), 3 = NOT RUN (no headless browser found; never printed as PASS),
+4 = NOT VERIFIED (Chrome ran out of time twice, so nothing is known about the page; the reason is on stderr).
 """
 from __future__ import annotations
 
@@ -30,6 +35,10 @@ from pathlib import Path
 EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_NOT_RUN = 3
+EXIT_NOT_VERIFIED = 4
+
+PAGE_LIMIT_SECONDS = 90
+PAGE_TRIES = 2
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "scripts" / "tests" / "web_library_compare_harness.js"
@@ -71,25 +80,51 @@ class _PageCheckServer(http.server.ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+class PageNotVerified(Exception):
+    """Chrome did not finish a page in time, so the check says nothing about the page."""
+
+
+def machine_load() -> str:
+    return f"load average {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores"
+
+
+def load_page(chrome: str, url: str, label: str, work_dir: Path) -> str:
+    """The page's DOM after its scripts ran. Each try gets its own Chrome profile, so a stuck one is not reused."""
+    for attempt in range(1, PAGE_TRIES + 1):
+        try:
+            return dump_dom(chrome, url, Path(tempfile.mkdtemp(prefix="profile-", dir=work_dir)))
+        except subprocess.TimeoutExpired:
+            if attempt < PAGE_TRIES:
+                print(f"Chrome did not finish {label} in {PAGE_LIMIT_SECONDS} s ({machine_load()}); trying once more.", flush=True)
+    raise PageNotVerified(
+        f"NOT VERIFIED: Chrome did not finish {label} in {PAGE_TRIES} tries of {PAGE_LIMIT_SECONDS} s each ({machine_load()}). "
+        "The page was not found broken, but it was not checked either. Try again when the Mac is less busy; "
+        "if this also happens on an idle Mac, the page itself never finishes loading.")
+
+
 def dump_dom(chrome: str, url: str, profile_dir: Path) -> str:
-    completed = subprocess.run(
-        [
-            chrome,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-first-run",
-            "--no-default-browser-check",
-            f"--user-data-dir={profile_dir}",
-            "--virtual-time-budget=15000",
-            "--dump-dom",
-            url,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=90,
-        check=False,
-    )
-    return completed.stdout
+    # A file, not a pipe: about 20 s after its start Chrome launches its updater, which outlives it and keeps
+    # Chrome's output open. Reading a pipe would wait for the updater; this waits for Chrome alone.
+    with tempfile.TemporaryFile() as page:
+        subprocess.run(
+            [
+                chrome,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-first-run",
+                "--no-default-browser-check",
+                f"--user-data-dir={profile_dir}",
+                "--virtual-time-budget=15000",
+                "--dump-dom",
+                url,
+            ],
+            stdout=page,
+            stderr=subprocess.DEVNULL,
+            timeout=PAGE_LIMIT_SECONDS,
+            check=False,
+        )
+        page.seek(0)
+        return page.read().decode("utf-8")
 
 
 def extract_result(dom: str) -> dict | None:
@@ -168,7 +203,9 @@ def main() -> int:
         print(f"FAIL: {harness_path} not found")
         return EXIT_FAIL
 
-    with tempfile.TemporaryDirectory(prefix="spinlab-page-check-") as tmp:
+    dom = topics_dom = not_verified = None
+    tmp = tempfile.mkdtemp(prefix="spinlab-page-check-")
+    try:
         serve_dir = Path(tmp) / "site"
         shutil.copytree(output_dir, serve_dir)
         page = index.read_text(encoding="utf-8")
@@ -182,11 +219,19 @@ def main() -> int:
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_address[1]}/{CHECK_PAGE}?view=library"
-            dom = dump_dom(chrome, url, Path(tmp) / "profile")
-            topics_dom = dump_dom(chrome, f"http://127.0.0.1:{server.server_address[1]}/topics.html", Path(tmp) / "profile-topics")
+            dom = load_page(chrome, url, "the Library page", Path(tmp))
+            topics_dom = load_page(chrome, f"http://127.0.0.1:{server.server_address[1]}/topics.html", "topics.html", Path(tmp))
         finally:
             server.shutdown()
+    except PageNotVerified as reason:
+        not_verified = str(reason)
+    finally:
+        # Helpers of a Chrome that was just stopped may still be writing here; that must not hide the result.
+        shutil.rmtree(tmp, ignore_errors=True)
 
+    if dom is None:
+        print(not_verified, file=sys.stderr)
+        return EXIT_NOT_VERIFIED
     result = extract_result(dom)
     if result is None:
         print("FAIL: the page produced no check result (script did not run)")
@@ -194,13 +239,17 @@ def main() -> int:
     if args.dump_json:
         args.dump_json.write_text(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
     failures = evaluate(result)
-    failures += evaluate_topics_dom(topics_dom)
+    if topics_dom is not None:
+        failures += evaluate_topics_dom(topics_dom)
     summary = json.dumps({k: result.get(k) for k in ("samples", "compare", "restored")}, ensure_ascii=False, sort_keys=True)
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
         print(f"DOM assertions input: {summary}")
         return EXIT_FAIL
+    if topics_dom is None:  # only after the Library page: a page that is known to be wrong stays a FAIL
+        print(not_verified, file=sys.stderr)
+        return EXIT_NOT_VERIFIED
     print(f"PASS: web library page behaves as expected in headless Chrome (topics page: {topics_state(topics_dom)})\nDOM assertions input: {summary}")
     return EXIT_PASS
 

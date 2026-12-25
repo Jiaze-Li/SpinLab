@@ -115,6 +115,13 @@ struct SampleResultsSection: View {
                         .workbenchProbed("library.sampleResults.\(definition.definitionID).value")
                 }
             }
+            if let record {
+                Text(SampleResultMethod.text(record.method))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .workbenchProbed("library.sampleResults.\(definition.definitionID).method")
+            }
             if let shown = shownSources, shown.definitionID == definition.definitionID, shown.sources == sources {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text("Computed from:")
@@ -204,6 +211,8 @@ struct SampleResultsSection: View {
     }
 
     static func format(_ value: Double) -> String {
-        value.formatted(.number.grouping(.never).precision(.fractionLength(0...6)))
+        // Six decimals would show a small α (about 1e-8) as 0.
+        if value != 0, abs(value) < 0.001 { return String(format: "%.6g", value) }
+        return value.formatted(.number.grouping(.never).precision(.fractionLength(0...6)))
     }
 }

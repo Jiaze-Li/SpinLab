@@ -54,52 +54,9 @@ struct PhonePendingOperation: Equatable, Sendable {
     var operationHash: String
     var status: String
     var envelope: PhoneOperationEnvelope?
-    var payloadData: Data?
     var growthEnvelope: PhoneGrowthEnvelope?
     var newSampleFields: NewSampleFields?
     var receipt: PhoneOperationReceipt?
-}
-
-enum AnyCodableValue: Codable, Equatable, Sendable {
-    case null
-    case bool(Bool)
-    case number(Double)
-    case string(String)
-    case array([AnyCodableValue])
-    case object([String: AnyCodableValue])
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
-        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
-        else if let v = try? c.decode(Double.self) { self = .number(v) }
-        else if let v = try? c.decode(String.self) { self = .string(v) }
-        else if let v = try? c.decode([AnyCodableValue].self) { self = .array(v) }
-        else { self = .object(try c.decode([String: AnyCodableValue].self)) }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        switch self {
-        case .null: try c.encodeNil()
-        case let .bool(v): try c.encode(v)
-        case let .number(v): try c.encode(v)
-        case let .string(v): try c.encode(v)
-        case let .array(v): try c.encode(v)
-        case let .object(v): try c.encode(v)
-        }
-    }
-
-    var jsonObject: Any {
-        switch self {
-        case .null: return NSNull()
-        case let .bool(v): return v
-        case let .number(v): return v
-        case let .string(v): return v
-        case let .array(v): return v.map(\.jsonObject)
-        case let .object(v): return v.mapValues(\.jsonObject)
-        }
-    }
 }
 
 protocol PhoneOperationTransport: Sendable {
@@ -163,14 +120,12 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
             throw PhonePickupTransportError.unexpectedResponse("the pending operations list could not be read")
         }
         return decoded.operations.map { item in
-            var payloadData: Data?
             var growthEnvelope: PhoneGrowthEnvelope?
             var newSampleFields: NewSampleFields?
             if let env = item.envelope {
                 let rawPayload = env.payload.mapValues(\.jsonObject)
                 if JSONSerialization.isValidJSONObject(rawPayload),
                    let data = try? JSONSerialization.data(withJSONObject: rawPayload) {
-                    payloadData = data
                     growthEnvelope = PhoneGrowthEnvelope.decode(fromFields: data)
                     newSampleFields = try? JSONDecoder().decode(NewSampleFields.self, from: data)
                 }
@@ -183,7 +138,6 @@ struct URLSessionPhoneOperationTransport: PhoneOperationTransport {
                 operationHash: item.operationHash,
                 status: item.status,
                 envelope: item.envelope,
-                payloadData: payloadData,
                 growthEnvelope: growthEnvelope,
                 newSampleFields: newSampleFields,
                 receipt: item.receipt

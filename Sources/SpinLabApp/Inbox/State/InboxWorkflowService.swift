@@ -2,29 +2,11 @@ import Foundation
 import SpinLabDomain
 
 struct InboxRecomputeHintsOutcome {
-    var recomputedPendingImports: [SpinLabDomain.PendingImport]
     var workspaceByPendingID: [String: InboxPendingWorkspaceState]
 }
 
 @MainActor
 struct InboxWorkflowService {
-    func importFiles(
-        urls: [URL],
-        inboxStore: InboxFeatureStore,
-        inboxImportFilter: InboxImportFilterService,
-        importPipeline: SpinLabImportPipeline,
-        excludedOriginalPaths: Set<String>,
-        excludedContentFingerprints: Set<String>
-    ) -> [SpinLabDomain.PendingImport] {
-        inboxStore.importFiles(
-            from: urls,
-            inboxImportFilter: inboxImportFilter,
-            importPipeline: importPipeline,
-            excludedOriginalFilePaths: excludedOriginalPaths,
-            excludedContentFingerprints: excludedContentFingerprints
-        )
-    }
-
     func recomputeAllPendingParsedHints(
         inboxStore: InboxFeatureStore,
         existingWorkspaceByPendingID: [String: InboxPendingWorkspaceState],
@@ -46,7 +28,6 @@ struct InboxWorkflowService {
             )
         }
         return InboxRecomputeHintsOutcome(
-            recomputedPendingImports: recomputedPendingImports,
             workspaceByPendingID: updatedWorkspaceByPendingID
         )
     }

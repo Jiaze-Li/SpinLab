@@ -1,30 +1,6 @@
 {
   "version": 1,
   "registry": {
-    "sampleHeaderAliases": [
-      "sampleid",
-      "sample",
-      "sample id",
-      "sample_no",
-      "编号",
-      "样品编号",
-      "样品id"
-    ],
-    "excludedSheetNames": [
-      "实验大纲"
-    ],
-    "sampleCellSeparators": "/／,，;；|",
-    "batchHeaderAliases": [
-      "编号",
-      "Batch",
-      "BatchID",
-      "Batch Id"
-    ],
-    "substrateHeaderAliases": [
-      "substrate",
-      "Substrate",
-      "衬底"
-    ],
     "labOptions": [
       "E3-L4",
       "Tlab"
@@ -36,70 +12,7 @@
       "NCO",
       "STO",
       "NNO"
-    ],
-    "numericKeyAliases": {
-      "生长温度": [
-        "生长温度"
-      ],
-      "生长脉冲频率": [
-        "生长脉冲频率",
-        "频率"
-      ],
-      "氧压": [
-        "氧压",
-        "pressure"
-      ],
-      "能量": [
-        "能量",
-        "energy"
-      ],
-      "电压": [
-        "电压",
-        "kv"
-      ],
-      "磁场": [
-        "磁场",
-        "field"
-      ],
-      "电阻": [
-        "电阻",
-        "current"
-      ]
-    },
-    "metadataLookupAliases": {
-      "batch": [
-        "Batch",
-        "BatchID",
-        "Batch Name",
-        "编号"
-      ],
-      "sample": [
-        "Sample",
-        "SampleID",
-        "Sample Name",
-        "样品"
-      ],
-      "measurement": [
-        "Measurement",
-        "MeasurementName",
-        "Measurement Name"
-      ],
-      "device": [
-        "Device",
-        "DeviceName",
-        "Device Name"
-      ],
-      "temperature": [
-        "Temperature",
-        "Temp",
-        "T"
-      ],
-      "project": [
-        "Project",
-        "ProjectName",
-        "Project Name"
-      ]
-    }
+    ]
   },
   "import": {
     "supportedFileExtensions": [

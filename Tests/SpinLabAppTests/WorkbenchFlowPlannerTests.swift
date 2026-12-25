@@ -4,13 +4,13 @@ import Testing
 
 @Suite("Controls flow planner (pure geometry)")
 struct WorkbenchFlowPlannerTests {
-    private func item(_ ideal: CGFloat, min: CGFloat = 40, fills: Bool = false) -> WorkbenchFlowItem {
-        WorkbenchFlowItem(ideal: ideal, minimum: min, fills: fills)
+    private func item(_ ideal: CGFloat, fills: Bool = false) -> WorkbenchFlowItem {
+        WorkbenchFlowItem(ideal: ideal, fills: fills)
     }
 
     @Test("Non-finite proposals use intrinsic width instead of giving flexible fields infinite width")
     func nonFiniteAvailableWidth() {
-        let items = [WorkbenchFlowItem(ideal: 100, minimum: 40, fills: true), item(80)]
+        let items = [WorkbenchFlowItem(ideal: 100, fills: true), item(80)]
         let expected = WorkbenchFlowPlanner.plan(items: items, available: 192, spacing: 12)
         for offered in [CGFloat.infinity, -CGFloat.infinity, CGFloat.nan] {
             let actual = WorkbenchFlowPlanner.plan(items: items, available: offered, spacing: 12)
@@ -34,15 +34,8 @@ struct WorkbenchFlowPlannerTests {
 
     @Test("A group wider than the line is capped to the line, never overflowing")
     func capsToLine() {
-        let plan = WorkbenchFlowPlanner.plan(items: [item(500, min: 120)], available: 300, spacing: 12)
+        let plan = WorkbenchFlowPlanner.plan(items: [item(500)], available: 300, spacing: 12)
         #expect(plan[0].width == 300)
-        #expect(plan[0].clipped == false)
-    }
-
-    @Test("Clipping is reported when the line cannot hold the minimum")
-    func reportsClipping() {
-        let plan = WorkbenchFlowPlanner.plan(items: [item(500, min: 400)], available: 300, spacing: 12)
-        #expect(plan[0].clipped)
     }
 
     @Test("Fill items absorb leftover width on their own line only")
@@ -76,7 +69,7 @@ struct WorkbenchFlowPlannerTests {
 
     @Test("A flexible item grows only up to its cap; the rest stays unused when not justified")
     func growthIsBounded() {
-        let items = [WorkbenchFlowItem(ideal: 100, minimum: 40, fills: true, maxGrowth: 30), item(100)]
+        let items = [WorkbenchFlowItem(ideal: 100, fills: true, maxGrowth: 30), item(100)]
         let plan = WorkbenchFlowPlanner.plan(items: items, available: 600, spacing: 12)
         #expect(plan[0].width == 130)
         #expect(plan[1].x == 142 && plan[1].width == 100)
@@ -84,8 +77,8 @@ struct WorkbenchFlowPlannerTests {
 
     @Test("Leftover is shared evenly among flexible items, capped ones release their share")
     func growthWaterFills() {
-        let items = [WorkbenchFlowItem(ideal: 100, minimum: 40, fills: true, maxGrowth: 10),
-                     WorkbenchFlowItem(ideal: 100, minimum: 40, fills: true, maxGrowth: 200)]
+        let items = [WorkbenchFlowItem(ideal: 100, fills: true, maxGrowth: 10),
+                     WorkbenchFlowItem(ideal: 100, fills: true, maxGrowth: 200)]
         let plan = WorkbenchFlowPlanner.plan(items: items, available: 400, spacing: 12)
         #expect(plan[0].width == 110)
         #expect(abs(plan[1].width - (400 - 12 - 110)) < 0.01)
@@ -98,7 +91,7 @@ struct WorkbenchFlowPlannerTests {
         #expect(abs(tight[1].x - (100 + 12 + 38)) < 0.01 && abs(tight[2].x + tight[2].width - 400) < 0.01)
         let bounded = WorkbenchFlowPlanner.plan(items: items, available: 700, spacing: 12, distribution: .justified(maxExtraGap: 20))
         #expect(abs(bounded[1].x - bounded[0].width - 32) < 0.01, "gap is spacing + max extra, never more")
-        let flexible = WorkbenchFlowPlanner.plan(items: [WorkbenchFlowItem(ideal: 100, minimum: 40, fills: true, maxGrowth: 50), item(100)],
+        let flexible = WorkbenchFlowPlanner.plan(items: [WorkbenchFlowItem(ideal: 100, fills: true, maxGrowth: 50), item(100)],
                                                  available: 400, spacing: 12, distribution: .justified(maxExtraGap: 200))
         #expect(flexible[0].width == 150, "the flexible item reached its cap before any gap grew")
         #expect(abs(flexible[1].x + flexible[1].width - 400) < 0.01)

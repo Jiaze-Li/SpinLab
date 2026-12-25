@@ -32,47 +32,34 @@ struct LibrarySidecarService {
             break
         case .v2, .invalid:
             return LibraryStore.BackfillSidecarsResult(
-                scannedSampleCount: 0,
-                scannedMeasurementFileCount: 0,
                 createdSidecarCount: 0,
                 updatedSidecarCount: 0,
-                skippedExistingSidecarCount: 0,
                 failedSidecarCount: 0
             )
         }
         libraryStore.ensureRoot(at: rootURL)
         let batchDirectories = libraryStore.discoverBatchDirectories(rootURL: rootURL)
-        var scannedSampleCount = 0
-        var scannedMeasurementFileCount = 0
         var createdSidecarCount = 0
         var updatedSidecarCount = 0
-        var skippedExistingSidecarCount = 0
         var failedSidecarCount = 0
 
         let loadResult = ruleProvider.loadResult()
 
         for batchDirectory in batchDirectories {
-            let batchJSONURL = batchDirectory.appending(path: "batch.json")
-            guard let batch = libraryStore.decodeBatch(from: batchJSONURL) else { continue }
+            guard let batch = libraryStore.batchRecords.listed(in: batchDirectory) else { continue }
 
             for sample in libraryStore.decodeSamples(from: batchDirectory) {
-                scannedSampleCount += 1
                 let sampleDirectory = libraryStore.sampleDirectoryURL(rootURL, batchID: batch.id, sampleKey: sample.id)
                 let result = recomputeSidecars(in: sampleDirectory, sampleKey: sample.id, loadResult: loadResult)
-                scannedMeasurementFileCount += result.scannedMeasurementFileCount
                 createdSidecarCount += result.createdSidecarCount
                 updatedSidecarCount += result.updatedSidecarCount
-                skippedExistingSidecarCount += result.skippedExistingSidecarCount
                 failedSidecarCount += result.failedSidecarCount
             }
         }
 
         return LibraryStore.BackfillSidecarsResult(
-            scannedSampleCount: scannedSampleCount,
-            scannedMeasurementFileCount: scannedMeasurementFileCount,
             createdSidecarCount: createdSidecarCount,
             updatedSidecarCount: updatedSidecarCount,
-            skippedExistingSidecarCount: skippedExistingSidecarCount,
             failedSidecarCount: failedSidecarCount
         )
     }
@@ -105,10 +92,8 @@ struct LibrarySidecarService {
     // MARK: - Private helpers
 
     struct SidecarBackfillStats {
-        var scannedMeasurementFileCount: Int = 0
         var createdSidecarCount: Int = 0
         var updatedSidecarCount: Int = 0
-        var skippedExistingSidecarCount: Int = 0
         var failedSidecarCount: Int = 0
     }
 
@@ -136,7 +121,6 @@ struct LibrarySidecarService {
             guard !url.lastPathComponent.hasSuffix(".spinlab.json") else { continue }
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
 
-            stats.scannedMeasurementFileCount += 1
 
             let hints = parser.parse(from: url)
             let snapshot = SidecarCompositionUseCase.buildRuleSnapshot(
@@ -154,7 +138,6 @@ struct LibrarySidecarService {
                 case .success(let loaded):
                     existing = loaded
                 case .failure(let error):
-                    stats.skippedExistingSidecarCount += 1
                     logger.error(.library, "Sidecar read or decode failed — skipping",
                                  metadata: ["sidecarPath": sidecarURL.path, "reason": String(describing: error)])
                     continue
@@ -187,13 +170,14 @@ struct LibrarySidecarService {
                     preserveUserOverrides: true,
                     now: .now
                 )
-                if writer.saveSidecar(updated, at: sidecarURL) {
+                do {
+                    try writer.saveSidecar(updated, at: sidecarURL)
                     stats.updatedSidecarCount += 1
                     mutated = true
-                } else {
+                } catch {
                     stats.failedSidecarCount += 1
                     logger.error(.library, "Failed to recompute sidecar",
-                                 metadata: ["sidecarPath": sidecarURL.path])
+                                 metadata: ["sidecarPath": sidecarURL.path, "reason": error.localizedDescription])
                 }
             } else {
                 let workflow = inferredWorkflow(forMeasurementFile: url, measurementsRoot: measurementsURL)
@@ -212,13 +196,14 @@ struct LibrarySidecarService {
                     preserveUserOverrides: false,
                     now: .now
                 )
-                if writer.saveSidecar(sidecar, at: sidecarURL) {
+                do {
+                    try writer.saveSidecar(sidecar, at: sidecarURL)
                     stats.createdSidecarCount += 1
                     mutated = true
-                } else {
+                } catch {
                     stats.failedSidecarCount += 1
                     logger.error(.library, "Failed to create sidecar",
-                                 metadata: ["measurementPath": url.path, "sidecarPath": sidecarURL.path])
+                                 metadata: ["measurementPath": url.path, "sidecarPath": sidecarURL.path, "reason": error.localizedDescription])
                 }
             }
         }
@@ -299,20 +284,14 @@ struct LibrarySidecarService {
         for key in allConditionKeys.sorted() {
             let fieldKey = "conditions.\(key)"
             if let override = existing.userOverrides.conditions[key] {
-                let fmt = ISO8601DateFormatter()
-                fmt.formatOptions = [.withFullDate, .withDashSeparatorInDate]
-                let dateStr = fmt.string(from: override.at)
                 items.append(RecomputeDiffItem(
                     id: "\(sidecarPath)|\(fieldKey)",
-                    sidecarPath: sidecarPath,
                     sampleID: sampleID,
                     workflow: workflow,
                     sourceFileName: sourceFileName,
                     fieldKey: fieldKey,
                     oldValue: override.value,
                     newValue: override.value,
-                    oldSource: "manual @ \(dateStr)",
-                    newSource: "manual @ \(dateStr)",
                     status: .manualOverride
                 ))
                 continue
@@ -369,15 +348,12 @@ struct LibrarySidecarService {
 
         return RecomputeDiffItem(
             id: "\(sidecarPath)|\(fieldKey)",
-            sidecarPath: sidecarPath,
             sampleID: sampleID,
             workflow: workflow,
             sourceFileName: sourceFileName,
             fieldKey: fieldKey,
             oldValue: old?.value,
             newValue: new?.value,
-            oldSource: old?.source,
-            newSource: new?.source,
             status: status
         )
     }
@@ -412,49 +388,45 @@ struct LibrarySidecarService {
 
     // MARK: - Condition override write-back
 
-    @discardableResult
-    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) -> Bool {
+    func saveConditionOverride(sidecarPath: String, conditionId: String, value: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         if value == sidecar.ruleSnapshot.fields.conditions[conditionId]?.value {
             sidecar.userOverrides.conditions.removeValue(forKey: conditionId)
         } else {
             sidecar.userOverrides.conditions[conditionId] = ManualValueOverride(value: value, reason: "manual", at: Date())
         }
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
-    @discardableResult
-    func removeConditionOverride(sidecarPath: String, conditionId: String) -> Bool {
+    func removeConditionOverride(sidecarPath: String, conditionId: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
-        guard sidecar.userOverrides.conditions[conditionId] != nil else { return true }
+        var sidecar = try reader.loadSidecar(at: url).get()
+        guard sidecar.userOverrides.conditions[conditionId] != nil else { return }
         sidecar.userOverrides.conditions.removeValue(forKey: conditionId)
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
     // MARK: - Workflow override write-back
 
-    @discardableResult
-    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) -> Bool {
+    func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         let normalized = workflowOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else {
-            return clearWorkflowOverride(sidecarPath: sidecarPath)
+            return try clearWorkflowOverride(sidecarPath: sidecarPath)
         }
         sidecar.workflowOverride = normalized
         sidecar.workflowSource = .manual
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 
-    @discardableResult
-    func clearWorkflowOverride(sidecarPath: String) -> Bool {
+    func clearWorkflowOverride(sidecarPath: String) throws {
         let url = URL(fileURLWithPath: sidecarPath)
-        guard var sidecar = try? reader.loadSidecar(at: url).get() else { return false }
+        var sidecar = try reader.loadSidecar(at: url).get()
         sidecar.workflowOverride = nil
         sidecar.workflowSource = .auto
-        return writer.saveSidecar(sidecar, at: url)
+        try writer.saveSidecar(sidecar, at: url)
     }
 }
 
