@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:56:22.279Z",
+  "updatedAt": "2026-12-25T11:56:26.215Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -56,7 +56,7 @@
       "title": "Show all recorded loops on one overview page",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/912",
       "merged": false,
-      "updatedAt": "2026-12-25T11:37:44Z"
+      "updatedAt": "2026-12-25T11:56:08Z"
     },
     "completed": null,
     "outcome": null
