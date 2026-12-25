@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T04:42:35.504Z",
+  "updatedAt": "2026-12-25T05:00:44.467Z",
   "task": {
     "id": "feat/research-plan-666-app",
     "branch": "feat/research-plan-666-app",
     "title": "feat/research-plan-666-app",
     "task": "Development branch: feat/research-plan-666-app",
     "started": "2026-12-23T11:38:42+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Name the two new page files where a topic publish and the app bundle are checked",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 794,
-      "state": "open",
+      "state": "closed",
       "title": "Write one Research Plan for the Library on the web page and pin reports to its version",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/794",
-      "merged": false,
-      "updatedAt": "2026-12-25T04:42:20Z"
+      "merged": true,
+      "mergedAt": "2026-12-25T05:00:29Z",
+      "closedAt": "2026-12-25T05:00:29Z",
+      "updatedAt": "2026-12-25T05:00:29Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-25T05:00:29Z",
+    "outcome": "Merged"
   }
 }
