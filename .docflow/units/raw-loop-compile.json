@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T12:55:12.107Z",
+  "updatedAt": "2026-12-25T12:55:17.615Z",
   "task": {
     "id": "raw-loop-compile",
     "branch": "raw-loop-compile",
@@ -19,7 +19,14 @@
         "message": "Let the raw-value loop code compile on GitHub's Macs again"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 916,
+      "state": "open",
+      "title": "Let the raw-value loop code compile on GitHub's Macs again",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/916",
+      "merged": false,
+      "updatedAt": "2026-12-25T12:55:01Z"
+    },
     "completed": null,
     "outcome": null
   }
