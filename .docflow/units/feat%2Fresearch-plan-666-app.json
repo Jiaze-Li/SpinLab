@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T03:47:46.923Z",
+  "updatedAt": "2026-12-25T01:57:29.647Z",
   "task": {
     "id": "feat/research-plan-666-app",
     "branch": "feat/research-plan-666-app",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/research-plan-666-app",
     "started": "2026-12-23T11:38:42+08:00",
     "status": "In progress",
-    "current": "Exercise phone intake with the real V2 Research fixture and its own write lease",
+    "current": "Merge main and fit the Research Plan to automatic publishing",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-23T11:47:13+08:00",
         "text": "Read the saved topic before asserting its plan revision in Swift Testing"
+      },
+      {
+        "at": "2026-12-25T01:56:09Z",
+        "text": "Exercise phone intake with the real V2 Research fixture and its own write lease"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/research-plan-666-app",
         "timestamp": "2026-12-23T11:47:13+08:00",
         "message": "Exercise phone intake with the real V2 Research fixture and its own write lease"
+      },
+      {
+        "sha": "e0f1d27f043cac3a9c05232bb67b7abe41d4fe14",
+        "branch": "feat/research-plan-666-app",
+        "timestamp": "2026-12-25T01:56:09Z",
+        "message": "Merge main and fit the Research Plan to automatic publishing"
       }
     ],
     "pr": {
