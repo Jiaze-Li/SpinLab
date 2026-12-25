@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T01:57:29.647Z",
+  "updatedAt": "2026-12-25T04:42:31.359Z",
   "task": {
     "id": "feat/research-plan-666-app",
     "branch": "feat/research-plan-666-app",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/research-plan-666-app",
     "started": "2026-12-23T11:38:42+08:00",
     "status": "In progress",
-    "current": "Merge main and fit the Research Plan to automatic publishing",
+    "current": "Name the two new page files where a topic publish and the app bundle are checked",
     "next": "",
     "history": [
       {
@@ -22,6 +22,14 @@
       {
         "at": "2026-12-25T01:56:09Z",
         "text": "Exercise phone intake with the real V2 Research fixture and its own write lease"
+      },
+      {
+        "at": "2026-12-25T04:39:38Z",
+        "text": "Merge main and fit the Research Plan to automatic publishing"
+      },
+      {
+        "at": "2026-12-25T04:42:08Z",
+        "text": "Merge main"
       }
     ],
     "commits": [
@@ -48,6 +56,18 @@
         "branch": "feat/research-plan-666-app",
         "timestamp": "2026-12-25T01:56:09Z",
         "message": "Merge main and fit the Research Plan to automatic publishing"
+      },
+      {
+        "sha": "7eb97db6025d289fbfb9943aac5732fc055a2b61",
+        "branch": "feat/research-plan-666-app",
+        "timestamp": "2026-12-25T04:39:38Z",
+        "message": "Merge main"
+      },
+      {
+        "sha": "3c039375e7e4245f234cb5e365795f43bd5e8f6d",
+        "branch": "feat/research-plan-666-app",
+        "timestamp": "2026-12-25T04:42:08Z",
+        "message": "Name the two new page files where a topic publish and the app bundle are checked"
       }
     ],
     "pr": {
