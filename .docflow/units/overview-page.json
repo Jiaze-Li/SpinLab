@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T14:40:23.967Z",
+  "updatedAt": "2026-12-25T15:34:07.679Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -8,7 +8,7 @@
     "task": "Development branch: overview-page",
     "started": "2026-12-25T19:37:40+08:00",
     "status": "In progress",
-    "current": "Let the sample list browser test wait for the content instead of a fixed time",
+    "current": "Show the recorded plots of a sample small and fold the signals beside the main one",
     "next": "",
     "history": [
       {
@@ -58,6 +58,10 @@
       {
         "at": "2026-12-25T22:40:05+08:00",
         "text": "Run the phone tests when the sample list changes"
+      },
+      {
+        "at": "2026-12-25T23:33:51+08:00",
+        "text": "Let the sample list browser test wait for the content instead of a fixed time"
       }
     ],
     "commits": [
@@ -138,6 +142,12 @@
         "branch": "overview-page",
         "timestamp": "2026-12-25T22:40:05+08:00",
         "message": "Let the sample list browser test wait for the content instead of a fixed time"
+      },
+      {
+        "sha": "e860bec22c5c722047c5bf18e8535107d545e0da",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T23:33:51+08:00",
+        "message": "Show the recorded plots of a sample small and fold the signals beside the main one"
       }
     ],
     "pr": {
