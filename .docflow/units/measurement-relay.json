@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T09:57:41.208Z",
+  "updatedAt": "2026-12-25T10:08:30.471Z",
   "task": {
     "id": "measurement-relay",
     "branch": "measurement-relay",
     "title": "measurement-relay",
     "task": "Development branch: measurement-relay",
     "started": "2026-12-25T17:47:17+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let the researcher's answers move a stopped measurement folder on; a manual run waits for quiet",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 906,
-      "state": "open",
+      "state": "closed",
       "title": "Move new measurement folders from download to archive, Library and plots",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/906",
-      "merged": false,
-      "updatedAt": "2026-12-25T09:57:26Z"
+      "merged": true,
+      "mergedAt": "2026-12-25T10:08:17Z",
+      "closedAt": "2026-12-25T10:08:17Z",
+      "updatedAt": "2026-12-25T10:08:17Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-25T10:08:17Z",
+    "outcome": "Merged"
   }
 }
