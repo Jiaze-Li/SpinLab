@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T16:18:33.583Z",
+  "updatedAt": "2026-12-25T16:18:39.113Z",
   "task": {
     "id": "plot-standard-web",
     "branch": "plot-standard-web",
@@ -19,7 +19,14 @@
         "message": "Start the web drawing module from the Library list draft and the plot standard"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 921,
+      "state": "open",
+      "title": "Draw the Library's combined figures by the plot standard",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/921",
+      "merged": false,
+      "updatedAt": "2026-12-25T16:18:25Z"
+    },
     "completed": null,
     "outcome": null
   }
