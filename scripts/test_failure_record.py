@@ -29,9 +29,10 @@ KEEP = 200
 PRINTED = 5
 MARK = "[test-record] "
 MESSAGE_LINES = 12
-# Seconds that a block waited for a thread before it counts as unusual. The main thread is shared by thousands of
-# tests, so in a full run a wait of a few seconds there is normal.
-UNUSUAL = {"queue": 1.0, "tasks": 1.0, "main": 5.0}
+# Seconds that a block waited for a thread before it counts as unusual. In full runs that passed, on Jack's Mac at a
+# load of 215, no block waited half a second on the first two, and up to 8 s for the main thread, which hundreds of
+# tests share.
+UNUSUAL = {"queue": 1.0, "tasks": 1.0, "main": 10.0}
 PLACES = {
     "queue": "the shared background queue (DispatchQueue.global)",
     "tasks": "the threads of Swift tasks (Task, async)",
@@ -44,7 +45,7 @@ ENDED = re.compile(rf"(?:^|\s){NAME} (?:passed|failed) after ([\d.]+) seconds")
 ISSUE = re.compile(rf"(?:^|\s){NAME} recorded an issue(?: with .*?)? at (?P<file>[^\s:]+):(?P<line>\d+):\d+: (?P<message>.*)")
 X_STARTED = re.compile(r"Test Case '-\[\w+\.(?P<title>\w+ \w+)\]' started")
 X_ENDED = re.compile(r"Test Case '-\[\w+\.(?P<title>\w+ \w+)\]' (?:passed|failed) \(([\d.]+) seconds\)")
-X_ISSUE = re.compile(r"^(?P<file>/.*?):(?P<line>\d+): error: -\[\w+\.(?P<title>\w+ \w+)\] : (?P<message>.*)")
+X_ISSUE = re.compile(r"^(?P<file>[~/].*?):(?P<line>\d+): error: -\[\w+\.(?P<title>\w+ \w+)\] : (?P<message>.*)")
 # The first line after a message that is not part of it.
 NEXT = re.compile(r"^\s*(?:[◇✔✘➜⚠]|\[|Test Case |Test Suite |/.*: error: )")
 
@@ -76,7 +77,7 @@ def public(line: str) -> str:
     if on_public_log():
         for pattern in (ISSUE, X_ISSUE):
             if (m := pattern.search(line)) and reads_real_files(m["file"]):
-                return line[:m.start("message")].replace(str(Path.home()), "~") + "(message kept on this Mac)"
+                return line[:m.start("message")] + "(message kept on this Mac)"
     return line
 
 
@@ -131,6 +132,14 @@ def waits(notes, kind: str, end: float) -> list[tuple[float, float]]:
     return found + list(waiting.values())
 
 
+def split_misread(misread: list[str], messages: list[list[str]]) -> tuple[list[str], list[str]]:
+    """The misread text fields in a section that the message names (`controls.plot.`), and the others. A message without
+    such a name could mean any of them."""
+    sections = set(re.findall(r"\bcontrols\.\w+\.", " ".join(text for m in messages for text in m)))
+    related = [text for text in misread if not sections or not re.search(r"\bcontrols\.\w+\.", text) or any(s in text for s in sections)]
+    return related, [text for text in misread if text not in related]
+
+
 def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> list[str]:
     """The text of one record."""
     end = lines[-1][0]
@@ -140,21 +149,26 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
 
     ours = [n for n in notes if n[3] == f.file]
     kinds = lambda kind: list(dict.fromkeys(n[4] for n in ours if n[2] == kind))
-    listed = lambda texts: "; ".join(texts[:4]) + (f"; and {len(texts) - 4} more" if len(texts) > 4 else "")
-    if misread := kinds("misread"):
-        unusual.append(f"macOS gave a text field another height than it asks for: {listed(misread)}. Layouts then differ by "
-                       "1 or 2 pt although the code is the same (#887). A surface \"built again\" replaced the one before it")
+    listed = lambda texts: "; ".join(texts[:3]) + (f"; and {len(texts) - 3} more" if len(texts) > 3 else "")
+    misread = [text for text in kinds("misread") if text.split(", ")[0] not in kinds("left-out")]
+    related, elsewhere = split_misread(misread, f.messages)
+    if related:
+        unusual.append(f"macOS gave a text field another height than it asks for: {listed(related)}. Layouts then differ by "
+                       "1 or 2 pt although the code is the same (#887)")
+    if elsewhere:
+        normal.append(f"not in what the message names: macOS gave {len(elsewhere)} other text fields a wrong height (#887)")
     if late := kinds("late"):
         unusual.append(f"A layout still changed after the test had measured it: {listed(late)}. The test measures too early")
     if moved := kinds("moved") + kinds("redrawn"):
-        unusual.append(f"Given 0.3 s more after the failure, the layout changed: {listed(moved)}. The test measured too early")
-    if still := kinds("still"):
-        normal.append("layout after the failure: " + (f"given 0.3 s more, none of the {still[0]} measured views changed"
-                                                      if still[0] != "0" else "no measured view was left to look at again"))
-    if (still or moved) and not late:
-        normal.append("layout while measuring: no surface changed after it had been measured")
-    if (still or moved) and not misread:
-        normal.append("text fields: all as high as they ask for")
+        unusual.append(f"Given a moment more after the failure, the layout changed: {listed(moved)}. The test measured too early")
+    if looked := kinds("looked"):
+        if not moved:
+            normal.append("layout after the failure: " + (f"given a moment more, none of the {looked[0]} measured views changed"
+                                                          if looked[0] != "0" else "no measured view was left to look at again"))
+        if not late:
+            normal.append("layout while measuring: no surface changed after it had been measured")
+        if not misread:
+            normal.append("text fields: all as high as they ask for")
     if changed := [n for n in notes if n[2] == "screen-changed"]:
         unusual.append("The screen changed during the run: " + "; ".join(f"{clock(n[1])} {n[4]}" for n in changed[:4]))
 
@@ -169,7 +183,8 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
             unusual.append(f"Work waited for a thread: a block handed to {place} waited {length:.1f} s and {state}. A test that "
                            "waits a fixed time for work there gives up before the work begins")
         elif measured:
-            normal.append(f"{place}: work started within {max(length, 0.5):.1f} s")
+            usual = ", as is usual in a full run" if length >= 1 else ""
+            normal.append(f"{place}: work started within {max(length, 0.5):.1f} s{usual}")
     for kind, text in (("paused", "The test process stood still"), ("slept", "The Mac slept")):
         if hits := [n for n in notes if n[2] == kind and began <= n[1] <= f.at + 1]:
             unusual.append(f"{text} for {max(float(n[4].split()[1]) for n in hits):.1f} s during the test")
@@ -183,7 +198,7 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
     out = [f'"{f.test}" failed at {f.file}:{f.line}, {clock(f.at)} UTC, {issues}, test took {took}, commit {head[:8]}', "Message:"]
     if show_message:
         out += [f"  {text}" for text in f.messages[0]]
-        out += [f"  also: {next((t for t in m[1:] if t.startswith('↳')), m[0])}" for m in f.messages[1:4]]
+        out += [f"  also: {'' if m[0] == f.messages[0][0] and m[1:] else m[0] + ' '}{m[1] if m[1:] else ''}" for m in f.messages[1:4]]
         if len(f.messages) > 4:
             out.append(f"  and {len(f.messages) - 4} more")
     else:

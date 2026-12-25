@@ -47,8 +47,12 @@ enum LayoutNotes {
         return found
     }
 
+    /// The parts that moved by more than half a point.
     static func moved(_ before: [String: CGRect], _ after: [String: CGRect]) -> String? {
-        let changed = Set(before.keys).union(after.keys).filter { before[$0] != after[$0] }.sorted()
+        let changed = Set(before.keys).union(after.keys).filter { id in
+            guard let a = before[id], let b = after[id] else { return true }
+            return max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width), abs(a.height - b.height)) > 0.5
+        }.sorted()
         guard let first = changed.first else { return nil }
         func text(_ frame: CGRect?) -> String { frame.map { "\($0)" } ?? "not there" }
         return "\(changed.count) of \(max(before.count, after.count)) parts moved, first \(first): \(text(before[first])), then \(text(after[first]))"
@@ -89,28 +93,40 @@ enum LayoutNotes {
     @MainActor
     final class Watch {
         var views: [Watched] = []
-        private var looked = false
+        private var failed = false
 
-        /// At the first failure of a test: gives the layout 0.3 s more and says whether anything still moves.
+        /// At the first failure of a test: gives the layout 0.2 s more and says whether anything still moves.
         func look() {
-            guard !looked else { return }
-            looked = true
+            guard !failed else { return }
+            failed = true
             let before = views.map { ($0.frames, $0.picture) }
-            for _ in 0..<15 {
+            for _ in 0..<10 {
                 views.forEach { $0.view.layoutSubtreeIfNeeded() }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
             }
-            var same = 0
-            for (watched, (frames, picture)) in zip(views, before) {
-                if let moved = LayoutNotes.moved(frames, watched.frames) {
+            compare(before)
+        }
+
+        /// Once more after a failed test has ended: work handed to the main thread cannot run before that.
+        func lookAgain() async {
+            guard failed, !views.isEmpty else { return }
+            let before = views.map { ($0.frames, $0.picture) }
+            for _ in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(20))
+                views.forEach { $0.view.layoutSubtreeIfNeeded() }
+            }
+            compare(before)
+        }
+
+        private func compare(_ before: [(frames: [String: CGRect], picture: Data?)]) {
+            for (watched, old) in zip(views, before) {
+                if let moved = LayoutNotes.moved(old.frames, watched.frames) {
                     note("moved", "\(watched.name): \(moved)")
-                } else if picture != watched.picture {
+                } else if old.picture != watched.picture {
                     note("redrawn", "\(watched.name): every part stayed in place but the picture changed")
-                } else {
-                    same += 1
                 }
             }
-            if same == views.count { note("still", "\(same)") }
+            note("looked", "\(views.count)")
         }
     }
 }
@@ -129,7 +145,13 @@ struct LayoutNotesTrait: SuiteTrait, TestTrait, TestScoping {
             return issue
         }
         try await LayoutNotes.$watch.withValue(watch) {
-            try await onFailure.provideScope(for: test, testCase: testCase, performing: function)
+            try await onFailure.provideScope(for: test, testCase: testCase) {
+                do { try await function() } catch {
+                    await watch.lookAgain()
+                    throw error
+                }
+                await watch.lookAgain()
+            }
         }
     }
 }
