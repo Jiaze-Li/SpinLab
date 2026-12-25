@@ -5,7 +5,7 @@ import Testing
 
 /// Real SwiftUI layout tests of the shared Controls Surface (no source-text checks).
 @MainActor
-@Suite("Controls Surface — real layout")
+@Suite("Controls Surface — real layout", .layoutNotes)
 struct ControlsSurfaceLayoutTests {
     private typealias F = ControlsSurfaceFixtures
 

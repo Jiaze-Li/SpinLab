@@ -7,7 +7,7 @@ import Testing
 /// Real SwiftUI layout of the AFM Specific section (CS-18b): region one `Channel · Leveling ·
 /// (Line Flatten · Zero)`, region two `Scale Bar · Bar text (· Length)`, over a real AFM store.
 @MainActor
-@Suite("Controls Surface — AFM Specific logical regions", .rulesGlobalState)
+@Suite("Controls Surface — AFM Specific logical regions", .rulesGlobalState, .layoutNotes)
 struct AFMSpecificLayoutTests {
     private typealias F = ControlsSurfaceFixtures
     private let widths: [CGFloat] = [300, 364, 420, 520, 667, 720]

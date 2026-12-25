@@ -188,6 +188,31 @@ Classify the failure before changing code:
 
 If the failure is not yet classified, do not edit code until it is.
 
+### The record of a failed Swift test
+
+Read it before you run anything again: a failure that comes and goes may not show its cause a second time.
+
+- **Where.** The failed run prints it: `[tests] record:` lines of a full run, `[test-record]` lines of a filtered
+  one, in the terminal or the job log at GitHub. Every run on Jack's Mac also keeps it there, in
+  `~/.cache/spinlab/test-failures`, one text file per failed test (the newest 200), also when its worktree is gone.
+- **What.** The whole message, then what was unusual at that moment, then what was looked at and was normal: how
+  long work waited for a thread (shared background queue, Swift tasks, main thread), text fields that macOS gave
+  another height than they ask for, layouts that still moved after the test measured them, a changed screen, a
+  sleeping Mac or a process that stood still, the load, and the tests that ended just before.
+- **How to read it.** Each unusual line is a lead, not a verdict. When nothing was unusual, suspect the change under test.
+- **What it cannot show.** Two tests that disturb each other through shared state (only the neighbours are named),
+  the disk or the network, a crash (macOS writes its own report), and a hang (`scripts/swift_test_watchdog.py`
+  samples it). When a cause turns out to be one that no line names, add the fact that would have shown it.
+- **A new layout test** gets the suite trait `.layoutNotes` and calls `LayoutNotes.measured` where it reads the
+  layout. `ControlsSurfaceHost` calls it already.
+- **Privacy.** The job log is public. In a run on Jack's Mac it leaves out the message of a test that reads his real
+  files; the file on his Mac has it.
+
+`scripts/test_failure_record.py` writes it. The test process measures itself with
+`Tests/TestFilesBoundary/TestNotes.c` and `Tests/SpinLabAppTests/Support/LayoutNotes.swift`.
+
+### What to write down
+
 When a failure appears, including one that passes on its own or on a rerun, record
 in the PR at that moment the suite and test, failing assertion lines, HEAD,
 command and concurrent load, run and test durations; local logs disappear with

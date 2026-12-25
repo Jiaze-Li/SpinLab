@@ -6,7 +6,7 @@ import Vision
 @testable import SpinLabCore
 
 @MainActor
-@Suite("Publish page offline rendering", .serialized, .rulesGlobalState)
+@Suite("Publish page offline rendering", .serialized, .rulesGlobalState, .layoutNotes)
 struct PublishPageViewTests {
     /// Optional directory for saving rendered PNGs when `SPINLAB_PUBLISH_PAGE_CAPTURES` is set.
     private static var pagesOutputDir: URL? {
@@ -38,6 +38,7 @@ struct PublishPageViewTests {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         host.layoutSubtreeIfNeeded()
+        LayoutNotes.measured(host, name)
 
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
             return RenderedInspection(size: host.fittingSize, recognizedText: "")

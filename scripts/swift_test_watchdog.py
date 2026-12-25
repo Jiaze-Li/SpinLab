@@ -10,6 +10,9 @@ the owned process tree.
 Time spent waiting for SwiftPM's lock on the build folder counts toward neither
 limit while the process that holds the lock makes progress. A holder that hangs
 ends the wait, with a reason that names it.
+
+When tests fail, it saves and prints a record of what was going on at that moment
+(scripts/test_failure_record.py).
 """
 
 from __future__ import annotations
@@ -30,6 +33,9 @@ import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_failure_record  # noqa: E402
 
 
 EXIT_IDLE_TIMEOUT = 124
@@ -448,6 +454,9 @@ def run_watchdog(args: argparse.Namespace) -> int:
     artifact_dir = build_artifact_dir(args.artifact_dir)
     log_path = artifact_dir / "output.log"
     meta_path = artifact_dir / "metadata.json"
+    notes_path = artifact_dir / "notes.tsv"
+    lines_seen: List[Tuple[float, str]] = []
+    loads: List[Tuple[float, float]] = []
 
     start_mono = time.monotonic()
     last_output_mono = start_mono
@@ -479,6 +488,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
             stderr=subprocess.PIPE,
             start_new_session=True,
             bufsize=0,
+            env=dict(os.environ, SPINLAB_TEST_NOTES=str(notes_path)),
         )
     except BaseException:
         signal.signal(signal.SIGINT, prev_sigint)
@@ -501,6 +511,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
                 remainder = line
                 continue
             stripped = line.strip()
+            lines_seen.append((time.time(), line.rstrip()))
             m_start = TEST_START_RE.search(stripped)
             if m_start:
                 saw_test_output = True
@@ -570,6 +581,8 @@ def run_watchdog(args: argparse.Namespace) -> int:
                     break
 
                 now = time.monotonic()
+                if not loads or time.time() - loads[-1][0] >= 1:
+                    loads.append((time.time(), os.getloadavg()[0]))
                 owned = find_owned_processes(root_pid, root_pgid)
                 curr_cpu_by_pid = {p.pid: p.cpu_seconds for p in owned}
                 cpu_delta = 0.0
@@ -650,9 +663,10 @@ def run_watchdog(args: argparse.Namespace) -> int:
         return 0
 
     now_mono = time.monotonic()
+    head = collect_git_head(cwd)
     metadata = {
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "head": collect_git_head(cwd),
+        "head": head,
         "swift_version": collect_swift_version(cwd),
         "command": list(args.command),
         "cwd": cwd,
@@ -680,6 +694,12 @@ def run_watchdog(args: argparse.Namespace) -> int:
     meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if exit_code != 0:
+        try:
+            record = test_failure_record.save(lines_seen, notes_path, loads, head)
+        except Exception as error:  # the record must never change how a run ends
+            record = [f"no record: {type(error).__name__}: {error}"]
+        for text in record:
+            sys.stderr.write(f"{test_failure_record.MARK}{text}\n")
         sys.stderr.write(
             f"\n[swift_test_watchdog] exit={exit_code} reason={hang_reason or 'command_failed'} "
             f"elapsed={elapsed_total:.1f}s artifacts={artifact_dir}\n"
