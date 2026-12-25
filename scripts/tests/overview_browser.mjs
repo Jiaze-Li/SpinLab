@@ -114,7 +114,7 @@ try {
     const shot = async (label) => writeFileSync(join(captures, `${size.name}-${label}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
     const open = async () => {
       await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
-      await until(`$('.ov-card .ov-line')`, 'the first loops');
+      await until(`$('.ov-line', $('.ov-card'))`, 'the loops of the first sample'); // the curves of another one may come before
     };
     const check = async (label, test) => {
       try { await test(); console.log(`ok   ${size.name}: ${label}`); } catch (error) { process.exitCode = 1; console.log(`FAIL ${size.name}: ${label}\n     ${error.message}`); }
