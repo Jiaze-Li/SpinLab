@@ -13,12 +13,16 @@ struct RawPlotStore {
     var lease: LibraryWriteLease = .shared
     var fileManager: FileManager = .default
 
-    /// The stored record, or nil when there is none that this version can read.
-    func record(sampleUID: String, sourceID: String) -> RawPlotRecord? {
-        guard let data = try? Data(contentsOf: recordURL(sampleUID, sourceID)),
-              let record = try? JSONDecoder().decode(RawPlotRecord.self, from: data), record.schema == RawPlotRecord.schemaName else { return nil }
-        return record
+    /// The stored record; nil when there is none or another version of SpinLab wrote it in another form.
+    func record(sampleUID: String, sourceID: String) throws -> RawPlotRecord? {
+        let url = recordURL(sampleUID, sourceID)
+        guard fileManager.fileExists(atPath: url.path) else { return nil }
+        let data = try Data(contentsOf: url)
+        guard try JSONDecoder().decode(Schema.self, from: data).schema == RawPlotRecord.schemaName else { return nil }
+        return try JSONDecoder().decode(RawPlotRecord.self, from: data)
     }
+
+    private struct Schema: Decodable { let schema: String }
 
     func records() throws -> [RawPlotRecord] {
         let folder = rootURL.appending(path: Self.indexPath, directoryHint: .isDirectory)
@@ -31,11 +35,13 @@ struct RawPlotStore {
     }
 
     /// Whether every picture the record names is on disk with its recorded size.
-    func hasAllImages(_ record: RawPlotRecord) -> Bool {
-        record.plots.allSatisfy { plot in
-            let path = imagesURL(record.sampleUID, record.sourceID).appending(path: plot.image).path
-            return (try? fileManager.attributesOfItem(atPath: path)[.size] as? Int) == plot.bytes
+    func hasAllImages(_ record: RawPlotRecord) throws -> Bool {
+        let folder = imagesURL(record.sampleUID, record.sourceID)
+        for plot in record.plots {
+            let path = folder.appending(path: plot.image).path
+            guard fileManager.fileExists(atPath: path), try fileManager.attributesOfItem(atPath: path)[.size] as? Int == plot.bytes else { return false }
         }
+        return true
     }
 
     /// Writes the pictures first and the record last, then removes the pictures the new record no longer names.

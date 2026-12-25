@@ -14,8 +14,6 @@ enum RawPlotRun {
         var sampleUIDs: Set<String>?
         var sourceIDs: Set<String>?
 
-        static let all = Selection()
-
         func includes(sampleUID: String, sourceID: String) -> Bool {
             sampleUIDs?.contains(sampleUID) != false && sourceIDs?.contains(sourceID) != false
         }
@@ -87,7 +85,7 @@ enum RawPlotRun {
         DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
             autoreleasepool {
                 let job = jobs[index]
-                if let old = store.record(sampleUID: job.sampleUID, sourceID: job.sourceID), old.fingerprint == job.fingerprint, store.hasAllImages(old) {
+                if let old = current(job, in: store) {
                     results.set((old, false, nil), at: index)
                     return
                 }
@@ -119,6 +117,13 @@ enum RawPlotRun {
         }
         report.state = report.failed.isEmpty ? "done" : "partial"
         return report
+    }
+
+    /// The stored plots when they still show the measurement. A record that cannot be read is drawn again like a missing one.
+    private static func current(_ job: Job, in store: RawPlotStore) -> RawPlotRecord? {
+        guard let old = try? store.record(sampleUID: job.sampleUID, sourceID: job.sourceID), old.fingerprint == job.fingerprint,
+              (try? store.hasAllImages(old)) == true else { return nil }
+        return old
     }
 
     // MARK: What to draw

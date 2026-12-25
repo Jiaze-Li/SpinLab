@@ -40,11 +40,11 @@ struct RawPlotRunTests {
         #expect(try snapshot(e.root) == before)
 
         let store = RawPlotStore(rootURL: e.root)
-        let standard = try #require(store.record(sampleUID: e.s.uidA, sourceID: dataset.identity.sourceID))
+        let standard = try #require(try store.record(sampleUID: e.s.uidA, sourceID: dataset.identity.sourceID))
         #expect(standard.plots.count == 6 && Set(standard.plots.compactMap(\.harmonic)) == [1, 2, 3])
         #expect(standard.inputs == [.init(datasetID: dataset.identity.datasetID, revision: 1)] && standard.method == "3w")
         #expect(standard.plots.allSatisfy { $0.segments == 1 && $0.points == R.fieldsOe().count })
-        let stored = try #require(store.record(sampleUID: e.s.uidA, sourceID: declined))
+        let stored = try #require(try store.record(sampleUID: e.s.uidA, sourceID: declined))
         #expect(stored.inputs.isEmpty && stored.plots.count == 4)
         #expect(stored.plots.allSatisfy { $0.review.contains("这个文件登记为仅保存原始文件") })
 
@@ -55,6 +55,9 @@ struct RawPlotRunTests {
         try FileManager.default.removeItem(at: picture)
         #expect(try report(["draw", "--source", declined], e).drawn == 1)
         #expect(FileManager.default.fileExists(atPath: picture.path))
+        let record = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(declined).json")
+        try Data("{".utf8).write(to: record)
+        #expect(try report(["draw", "--source", declined], e).drawn == 1, "a damaged record is drawn again")
         #expect(try cli(["list"], e).output?.contains(declined) == true)
     }
 
