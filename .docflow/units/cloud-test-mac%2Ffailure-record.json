@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T02:33:01.486Z",
+  "updatedAt": "2026-12-25T02:33:21.883Z",
   "task": {
     "id": "cloud-test-mac/failure-record",
     "branch": "cloud-test-mac/failure-record",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-mac/failure-record",
     "started": "2026-12-25T02:16:48Z",
     "status": "In progress",
-    "current": "Scratch: runner tests on a Mac, final commit (never merge)",
+    "current": "Scratch: only the watchdog and record tests (never merge)",
     "next": "",
     "history": [
       {
@@ -30,6 +30,10 @@
       {
         "at": "2026-12-25T02:32:40Z",
         "text": "Merge branch 'claude/test-failure-record' into exp"
+      },
+      {
+        "at": "2026-12-25T02:33:04Z",
+        "text": "Scratch: runner tests on a Mac, final commit (never merge)"
       }
     ],
     "commits": [
@@ -68,6 +72,12 @@
         "branch": "cloud-test-mac/failure-record",
         "timestamp": "2026-12-25T02:32:40Z",
         "message": "Scratch: runner tests on a Mac, final commit (never merge)"
+      },
+      {
+        "sha": "3463dacb6709f52f04ff95e13f95f6e5475d645c",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:33:04Z",
+        "message": "Scratch: only the watchdog and record tests (never merge)"
       }
     ],
     "pr": null,
