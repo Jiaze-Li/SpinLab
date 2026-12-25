@@ -2,7 +2,8 @@
 
 A picture is addressed by its content, so a publish adds only the pictures that are new and touches no other. Each
 Sample has its own small list, which the page loads only when that Sample is opened. The overview page gets the labels
-of every recorded loop in one file and the curves of each Sample in another. Nothing is drawn, judged or arranged here.
+of every recorded loop in one file and the curves of each Sample in another. Nothing is drawn or arranged here;
+`measured_kind.py` says which test a plot is.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import natural_key, read_json, write_json
+from .measured_kind import measured_kind
 
 RECORD_SCHEMA = "spinlab.raw-plots/v1"
 WEB_SCHEMA = "spinlab.raw-plots-web/v1"
@@ -40,6 +42,20 @@ def temperature_group(value: Any) -> float | None:
 
 def plot_id(record: dict[str, Any], plot: dict[str, Any]) -> str:
     return f"{record.get('sourceID')}/{plot.get('id')}"
+
+
+def _curves(root: Path, uid: str, name: str) -> dict[str, dict[str, Any]]:
+    """The drawn points of one record by plot; nothing when they are missing or cannot be read."""
+    try:
+        stored = read_json(root / "curves" / uid / name)
+        return {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]} if stored.get("schema") == CURVES_SCHEMA else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _test(record: dict[str, Any], plot: dict[str, Any], points: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    name, reasons = measured_kind(record, plot, points.get(plot.get("id")))
+    return {"test": name, **({"testReview": reasons} if reasons else {})}
 
 
 def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] | None:
@@ -82,18 +98,13 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
             own = [(plot, entry) for plot in record.get("plots") or [] if (entry := _loop_entry(record, plot))]
             if not own:
                 continue
-            curve_path = root / "curves" / uid / path.name
-            try:
-                stored = read_json(curve_path)
-                points = {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]} if stored.get("schema") == CURVES_SCHEMA else {}
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                points = {}
+            points = _curves(root, uid, path.name)
             for plot, entry in own:
                 if plot.get("id") not in points:
                     warnings.append({"code": "raw_plot_curve_missing", "message": "A recorded loop has no curve and is not on the overview page.",
                                      "asset_key": f"index/{uid}/{path.name}"})
                     continue
-                loops.append(entry)
+                loops.append(entry | _test(record, plot, points))
                 curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][entry["id"]] = points[plot["id"]]
         if loops:
             overview.append({"uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops})
@@ -169,6 +180,7 @@ def collect_raw_plots(library_root: Path, uid_to_key: dict[str, str]) -> tuple[d
             continue
         if uid not in uid_to_key:
             continue
+        points = _curves(root, uid, path.name)
         for plot in record.get("plots") or []:
             image, sha = str(plot.get("image")), str(plot.get("sha256"))
             source = root / "images" / uid / path.stem / image
@@ -176,7 +188,7 @@ def collect_raw_plots(library_root: Path, uid_to_key: dict[str, str]) -> tuple[d
                 warn("raw_plot_picture_missing", "A raw-value plot has no picture and is not published.", source)
                 continue
             pictures.setdefault(sha, source)
-            samples.setdefault(uid, {"schema": WEB_SCHEMA, "sampleUID": uid, "plots": []})["plots"].append(_plot_entry(record, plot))
+            samples.setdefault(uid, {"schema": WEB_SCHEMA, "sampleUID": uid, "plots": []})["plots"].append(_plot_entry(record, plot) | _test(record, plot, points))
     for sample in samples.values():
         sample["plots"].sort(key=_order)
     return samples, pictures, warnings

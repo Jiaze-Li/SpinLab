@@ -98,6 +98,26 @@ def test_the_overview_gets_every_loop_with_its_labels_and_unchanged_curve(librar
     assert set(loops) < set(pictures_by_id), "every loop finds its recorded picture"
 
 
+def test_every_recorded_plot_says_which_test_it_is(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_third", 3, "x")
+    add_loop(library, "src_open", None, "x", method="unknown")
+    even = add_loop(library, "src_even", 1, "x")
+    even["x"] = [b / 10 for b in range(-30, 31)] + [b / 10 for b in range(30, -31, -1)]
+    even["y"] = [b * b for b in even["x"]]
+    _write_json(library / "_spinlab" / "raw_plots" / "curves" / UID / "src_even.json",
+                {"schema": "spinlab.raw-plot-curves/v1", "sourceID": "src_even", "sampleUID": UID, "curves": [even]})
+    add_record(library, "src_heat", [{"signal": "Bridge 1", "xQuantity": "temperature"}], method="RT")
+    output = tmp_path / "public"
+    export(library, output)
+    plots = {p["id"]: p for p in json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]}
+    loops = {p["id"]: p for p in overview(output)["samples"][0]["loops"]}
+    assert plots["src_heat/0"]["test"] == "RT" and "testReview" not in plots["src_heat/0"]
+    for entries in (plots, loops):
+        assert entries["src_third/0"]["test"] == "AHE" and "testReview" not in entries["src_third/0"]
+        assert entries["src_open/0"]["test"] is None and entries["src_open/0"]["testReview"]
+        assert entries["src_even/0"]["test"] == "AHE" and "reversed" in entries["src_even/0"]["testReview"][0]
+
+
 def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_a", 3, "x")
     add_loop(library, "src_b", 3, "x", uid="smp_two")

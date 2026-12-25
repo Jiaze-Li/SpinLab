@@ -69,6 +69,8 @@ The Publish page shows what is held and why, whichever process held it. The back
 
 The Sample page shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the method, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.
 
+The export gives every plot and loop a `test` (`scripts/web_library_export/measured_kind.py`, the only place with this rule). What was swept decides: temperature is `RT`, angle `rotation`, current `IV`, position `AFM`, reciprocal space `RSM`. A field sweep is `AHE` (Rxy, with 1ω, 2ω and 3ω as orders of the same test) or `MR` (Rxx) by the method label and the Rxx or Rxy in the file name. The symmetry of a linear loop under field reversal only checks that label. A contradiction is given in `testReview`; without a usable label `test` stays empty.
+
 - `web_library_export/raw_plots.py` reads the records under `_spinlab/raw_plots/` and only sorts them. A recorded temperature within 1 % of a whole number is filed under it.
 - Pictures are named by their content (`public/raw-plots/images/<ab>/<sha256>.png`), so a publish adds only new pictures and leaves the others untouched. Pictures no list names any more are removed. A picture that differs from its record stops the export.
 - Each Sample has its own list (`public/raw-plots/samples/<sampleUID>.json`), loaded when the Sample is opened, and `rawPlotCount` in `library.json`. The pictures load as they come into view.
