@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T15:40:33.292Z",
+  "task": {
+    "id": "docs/plot-standard-v1",
+    "branch": "docs/plot-standard-v1",
+    "title": "docs/plot-standard-v1",
+    "task": "Development branch: docs/plot-standard-v1",
+    "started": "2026-12-25T23:40:16+08:00",
+    "status": "In progress",
+    "current": "docs(specs): add deterministic generator script for Plot Standard v1.0 figures (Refs #918)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-25T23:40:20+08:00",
+        "text": "docs(specs): add SpinLab Plot Standard v1.0 (Refs #918)"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "c47d5d1a89384388fa03f677078996eef756415e",
+        "branch": "docs/plot-standard-v1",
+        "timestamp": "2026-12-25T23:40:16+08:00",
+        "message": "docs(specs): add SpinLab Plot Standard v1.0 (Refs #918)"
+      },
+      {
+        "sha": "fc4448ee179a6385300c9d484c1fe0458705613d",
+        "branch": "docs/plot-standard-v1",
+        "timestamp": "2026-12-25T23:40:20+08:00",
+        "message": "docs(specs): add deterministic generator script for Plot Standard v1.0 figures (Refs #918)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
