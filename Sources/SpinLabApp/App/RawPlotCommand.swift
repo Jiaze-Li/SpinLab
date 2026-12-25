@@ -3,14 +3,15 @@ import SpinLabCore
 
 /// `--inbox-agent raw-plots draw | list`: the raw-value plots of a V2 Library.
 enum RawPlotCommand {
-    static let usage = "--inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> | list [--sample <uid,…>], each with [--library <folder>] [--out <file>]"
+    static let usage = "--inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> | list | table [--sample <uid,…>], each with [--library <folder>] [--out <file>]"
 
-    /// `draw` takes the Library's write lease and writes only the plots; `list` only reads. Exit code: 0 done, 1 when a
+    /// `draw` takes the Library's write lease and writes only the plots; `list` (every record)
+    /// and `table` (the loops with ΔR, as CSV) only read. Exit code: 0 done, 1 when a
     /// Source could not be read, 3 when nothing was selected or the Library cannot be written now.
     static func run(arguments: [String], environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
         let index = InboxAgentCommandLine.commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
-        guard ["draw", "list"].contains(action) else {
+        guard ["draw", "list", "table"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "raw-plots needs an action" : "Unknown raw-plots action \(action)") + ". Usage: \(usage)")
         }
         let all = action == "draw" && arguments.contains("--all")
@@ -29,8 +30,10 @@ enum RawPlotCommand {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data: Data
         var exitCode: Int32 = 0
-        if action == "list" {
-            data = try encoder.encode(RawPlotStore(rootURL: libraryRoot).records().filter { selection.includes(sampleUID: $0.sampleUID, sourceID: $0.sourceID) })
+        if action != "draw" {
+            let records = try RawPlotStore(rootURL: libraryRoot).records().filter { selection.includes(sampleUID: $0.sampleUID, sourceID: $0.sourceID) }
+                .sorted { ($0.sampleName, $0.fileName, $0.sourceID) < ($1.sampleName, $1.fileName, $1.sourceID) }
+            data = action == "table" ? Data(RawPlotNumberTable.csv(records).utf8) : try encoder.encode(records)
         } else {
             let report = try draw(selection, libraryRoot: libraryRoot, lease: environment.lease)
             exitCode = ["done": 0, "partial": 1][report.state] ?? 3

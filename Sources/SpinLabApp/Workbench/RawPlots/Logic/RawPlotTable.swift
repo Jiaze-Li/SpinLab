@@ -28,6 +28,8 @@ struct RawPlotTable: Sendable {
         var kind: Kind
         var values: [Double]
         var harmonic: Int?
+        /// Where the harmonic was read: `file`, `mapping` (the confirmed layout of the file) or `fileName`.
+        var harmonicOrigin: String?
         var component: SignalComponent?
         /// The lock-in or bridge the signal belongs to.
         var instrument: String
@@ -106,14 +108,30 @@ struct RawPlotTable: Sendable {
     }
 
     /// Lock-in signals whose harmonic neither the file nor a mapping states take the one the file name says
-    /// (`…_2w_…`: both lock-ins read the second harmonic), marked as not confirmed.
+    /// marked as not confirmed. `…_2w_…`: both lock-ins read the second harmonic. `…_3w_…`: the first reads 1ω and the
+    /// second 3ω; a first lock-in without a signal stays unknown, because its 1ω was not recorded.
     mutating func nameHarmonic(fromFileName name: String) {
-        guard name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains("2w") else { return }
+        let words = name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        guard let word = ["2w", "3w"].first(where: { words.contains(Substring($0)) }) else { return }
         for index in signals.indices where signals[index].harmonic == nil {
             guard case .voltage = signals[index].kind else { continue }
-            signals[index].harmonic = 2
-            signals[index].review.append("谐波是按文件名里的 2w 标的，还没确认")
+            let harmonic: Int
+            switch (word, signals[index].instrument) {
+            case ("2w", _): harmonic = 2
+            case (_, "2nd"): harmonic = 3
+            case (_, "1st") where !Self.isSilent(signals[index].amplitude ?? []): harmonic = 1
+            default: continue
+            }
+            signals[index].harmonic = harmonic
+            signals[index].harmonicOrigin = "fileName"
+            signals[index].review.append("谐波是按文件名里的 \(word) 标的，还没确认")
         }
+    }
+
+    /// Whether the first lock-in stayed under 50 μV on average: too little for a 1ω that was really connected.
+    static func isSilent(_ amplitude: [Double]) -> Bool {
+        let recorded = amplitude.map(abs).filter(\.isFinite)
+        return !recorded.isEmpty && recorded.reduce(0, +) / Double(recorded.count) < 5e-5
     }
 
     // MARK: Lock-in text files (.lvm)
@@ -147,7 +165,7 @@ struct RawPlotTable: Sendable {
                 var signal = Signal(
                     name: set == 0 ? name : "\(name) (set 2)", kind: .voltage,
                     values: Self.canonical(column, declared: .voltage(.volt)), harmonic: Self.harmonic(column),
-                    component: name.hasSuffix("X") ? .x : .y, instrument: set == 0 ? instrument : "\(instrument) (set 2)",
+                    harmonicOrigin: Self.harmonic(column) == nil ? nil : "mapping", component: name.hasSuffix("X") ? .x : .y, instrument: set == 0 ? instrument : "\(instrument) (set 2)",
                     amplitude: amplitude.map { Self.canonical($0, declared: .voltage(.volt)) }
                 )
                 if set > 0 { signal.review.append("第二组列的含义文件里没有说明") }
@@ -229,6 +247,7 @@ struct RawPlotTable: Sendable {
                 var signal = Signal(
                     name: name, kind: .voltage, values: Self.canonical(column, declared: .voltage(.volt)),
                     harmonic: Self.harmonic(column) ?? (recorded.count == 1 ? recorded.first.map { Int($0) } : nil),
+                    harmonicOrigin: recorded.count == 1 ? "file" : Self.harmonic(column) == nil ? nil : "mapping",
                     component: component, instrument: "sr830_\(lockIn)",
                     amplitude: byName["sr830_\(lockIn)_r_v"].map { Self.canonical($0, declared: .voltage(.volt)) }
                 )

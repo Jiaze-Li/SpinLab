@@ -54,14 +54,16 @@ enum RawPlotRun {
         var channels: [EffectiveChannel]?
         var datasets: [MeasurementCatalogEntry] = []
         var standardization: StandardizationState?
+        var measuredAt: String?
+        var measuredAtOrigin = ContextOrigin.unknown
 
         var facts: [String: String] { conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value) }
         var channelIDs: [String]? { channels?.map(\.id) }
 
         /// Everything that decides what the plots show; the stored Source and a Dataset revision never change.
         var fingerprint: String {
-            var lines = ["v\(RawPlotFigures.methodVersion)", sourceID, sampleUID, sampleName, workflowID ?? "-"]
-            lines += facts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+            var lines = ["v\(RawPlotFigures.methodVersion)", sourceID, sampleUID, sampleName, workflowID ?? "-", "\(measuredAt ?? "-"):\(measuredAtOrigin.rawValue)"]
+            lines += facts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value):\(conditions[$0.key]?.origin.rawValue ?? "")" }
             lines.append(channels?.map { "\($0.id):\($0.role ?? ""):\($0.device ?? "")" }.sorted().joined(separator: ",") ?? "-")
             lines += datasets.map { "\($0.datasetID)@\($0.revision):\(($0.effectiveChannelIDs ?? ["-"]).joined(separator: ","))" }.sorted()
             if case let .notStandardized(code, _)? = standardization { lines.append(code) }
@@ -72,6 +74,7 @@ enum RawPlotRun {
     private struct Drawn {
         var plots: [RawPlotRecord.Plot] = []
         var images: [String: Data] = [:]
+        var curves: [RawPlotCurves.Curve] = []
         var notDrawn: [String] = []
     }
 
@@ -92,7 +95,7 @@ enum RawPlotRun {
                 do {
                     let drawn = try draw(job, rootURL: rootURL, service: service)
                     let record = record(job, drawn)
-                    try store.save(record, images: drawn.images)
+                    try store.save(record, images: drawn.images, curves: drawn.curves)
                     results.set((record, true, nil), at: index)
                 } catch {
                     results.set((nil, false, error.localizedDescription), at: index)
@@ -122,7 +125,7 @@ enum RawPlotRun {
     /// The stored plots when they still show the measurement. A record that cannot be read is drawn again like a missing one.
     private static func current(_ job: Job, in store: RawPlotStore) -> RawPlotRecord? {
         guard let old = try? store.record(sampleUID: job.sampleUID, sourceID: job.sourceID), old.fingerprint == job.fingerprint,
-              (try? store.hasAllImages(old)) == true else { return nil }
+              (try? store.hasAllFiles(old)) == true else { return nil }
         return old
     }
 
@@ -135,7 +138,8 @@ enum RawPlotRun {
             let key = [entry.sampleUID, entry.sourceID]
             var job = jobs[key] ?? Job(
                 sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
-                workflowID: entry.workflowOrigin.isConfirmed ? entry.workflowID : nil, conditions: entry.conditions, channels: entry.effectiveChannels
+                workflowID: entry.workflowOrigin.isConfirmed ? entry.workflowID : nil, conditions: entry.conditions, channels: entry.effectiveChannels,
+                measuredAt: entry.measuredAt, measuredAtOrigin: entry.measuredAtOrigin
             )
             job.datasets.append(entry)
             jobs[key] = job
@@ -143,7 +147,8 @@ enum RawPlotRun {
         for entry in catalog.sourceOnly where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
             jobs[[entry.sampleUID, entry.sourceID]] = Job(
                 sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
-                workflowID: entry.workflowID, conditions: entry.conditions, channels: entry.effectiveChannels, standardization: entry.standardization
+                workflowID: entry.workflowID, conditions: entry.conditions, channels: entry.effectiveChannels, standardization: entry.standardization,
+                measuredAt: entry.measuredAt, measuredAtOrigin: entry.measuredAtOrigin
             )
         }
         return jobs.values.sorted { ($0.sampleUID, $0.sourceID) < ($1.sampleUID, $1.sourceID) }
@@ -154,6 +159,7 @@ enum RawPlotRun {
             sourceID: job.sourceID, sampleUID: job.sampleUID, sampleName: job.sampleName, fileName: job.fileName, workflowID: job.workflowID,
             method: RawPlotFigures.method(workflowID: job.workflowID, harmonics: drawn.plots.map(\.harmonic)),
             device: device(job.facts), temperatureK: TypedConditionAccessor.temperatureK(conditions: job.facts),
+            measuredAt: job.measuredAt, measuredAtOrigin: job.measuredAt == nil ? nil : RawPlotLabelOrigin.of(job.measuredAtOrigin),
             inputs: job.datasets.map { .init(datasetID: $0.datasetID, revision: $0.revision) },
             fingerprint: job.fingerprint, plots: drawn.plots, notDrawn: drawn.notDrawn
         )
@@ -173,7 +179,10 @@ enum RawPlotRun {
                 var context = context(job, facts: job.facts)
                 if case let .notStandardized(code, _)? = job.standardization, let doubt = doubt(code) { context.review.append(doubt) }
                 if stored.droppedRows > 0 { context.review.append("有 \(stored.droppedRows) 行读不出来") }
-                try add(.legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, fileName: job.fileName, context: context, to: &drawn)
+                try add(
+                    .legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, fileName: job.fileName, context: context,
+                    labels: RawPlotLabelOrigin.labels(job.conditions, fileName: job.fileName), to: &drawn
+                )
             } catch let error where isAboutTheFile(error) {
                 drawn.notDrawn.append(error.localizedDescription)
             }
@@ -194,7 +203,10 @@ enum RawPlotRun {
                 continue
             }
             do {
-                try add(resolved.table, number: index + 1, datasetID: entry.datasetID, channels: entry.effectiveChannelIDs, context: context, to: &drawn)
+                try add(
+                    resolved.table, number: index + 1, datasetID: entry.datasetID, channels: entry.effectiveChannelIDs, context: context,
+                    labels: RawPlotLabelOrigin.labels(entry.conditions, fileName: job.fileName), to: &drawn
+                )
             } catch let error as RawPlotTable.ReadError {
                 drawn.notDrawn.append(error.localizedDescription)
             }
@@ -224,7 +236,8 @@ enum RawPlotRun {
     }
 
     private static func add(
-        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, fileName: String? = nil, context: RawPlotFigures.Context, to drawn: inout Drawn
+        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, fileName: String? = nil, context: RawPlotFigures.Context,
+        labels: [String: String], to drawn: inout Drawn
     ) throws {
         var table = try RawPlotTable(table, channels: channels)
         if let fileName { table.nameHarmonic(fromFileName: fileName) }
@@ -234,13 +247,18 @@ enum RawPlotRun {
             let image = try WorkbenchRenderPipeline.render(.init(
                 payload: figure.payload, baseOptions: .init(pixelScale: 1), chartStyleOverrides: ["titleFontSize": "19", "pointRadius": "2.5"]
             )).imageData
+            var origins = labels
+            if figure.x == .temperature { origins["temperature"] = nil } else if figure.held[.temperature] != nil { origins["temperature"] = "file" }
+            if figure.held[.current] != nil { origins["current"] = "file" }
+            origins["harmonic"] = figure.harmonicOrigin
             append(.init(
                 id: "", image: "", datasetID: datasetID, signal: figure.signal, harmonic: figure.harmonic, component: figure.component?.rawValue,
                 xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
                 temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
                 fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
-                points: figure.points, review: figure.review, bytes: 0, sha256: ""
+                points: figure.points, loop: figure.loop, origins: origins, review: figure.review, bytes: 0, sha256: ""
             ), number: number, image: try RawPlotPicture.compact(image), to: &drawn)
+            if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues)) }
         }
     }
 

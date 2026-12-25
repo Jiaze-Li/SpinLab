@@ -56,6 +56,14 @@ struct RawPlotRulesTests {
         #expect(cooling.segments == [.init(x: .temperature, rows: 0..<30)])
     }
 
+    @Test("Two excitation currents are never one curve, in a file as in an unmapped table")
+    func currentsNeverMix() {
+        let field = (0..<20).map { Double($0 < 10 ? $0 : 19 - $0) * 0.1 }
+        let current = [Double](repeating: 1, count: 20) + [Double](repeating: 1.5, count: 20)
+        let split = Split.split(Self.table([.field: field + field, .current: current], sweepable: [.field, .current]))
+        #expect(split.segments == [.init(x: .field, rows: 0..<20), .init(x: .field, rows: 20..<40)])
+    }
+
     @Test("A frequency that jumps for a moment does not cut the sweep and is reported")
     func momentaryJump() {
         var frequency = [Double](repeating: 317.3, count: 40)
@@ -103,7 +111,7 @@ struct RawPlotRulesTests {
         #expect(wide[4].review.contains("第二组列的含义文件里没有说明") && wide[4].review.contains("两台锁相读数相同"))
     }
 
-    @Test("Unknown harmonics take the 2w of the file name and stay marked; any other name leaves them unknown")
+    @Test("Unknown harmonics take the 2w or 3w of the file name and stay marked; any other name leaves them unknown")
     func harmonicFromFileName() throws {
         let context = RawPlotFigures.Context(sampleName: "S", workflowID: "3w", temperatureK: 10)
         func figures(_ name: String) throws -> [RawPlotFigures.Figure] {
@@ -113,7 +121,9 @@ struct RawPlotRulesTests {
         }
         let named = try figures("S_90deg_10K_2w_1mA.lvm")
         #expect(named.count == 4 && named.allSatisfy { $0.harmonic == 2 && $0.review.contains("谐波是按文件名里的 2w 标的，还没确认") })
-        #expect(try figures("S_90deg_10K_3w_1mA.lvm").allSatisfy { $0.harmonic == nil })
+        let third = try figures("S_90deg_10K_3w_1mA.lvm")
+        #expect(third.map(\.harmonic) == [1, 1, 3, 3] && third.allSatisfy { $0.review.contains("谐波是按文件名里的 3w 标的，还没确认") })
+        #expect(try figures("S_90deg_10K_1mA.lvm").allSatisfy { $0.harmonic == nil })
         #expect(try figures("S_90deg_10K_12w.lvm").allSatisfy { $0.harmonic == nil })
     }
 

@@ -103,10 +103,10 @@ enum V2BackupTree {
             || name == "library.sqlite-journal" || name.hasPrefix(".library.sqlite.init-")
     }
 
-    /// Raw-value pictures are drawn again from the measurements (`raw-plots draw`), so a snapshot leaves them out.
+    /// Raw-value pictures and curves are drawn again from the measurements (`raw-plots draw`), so a snapshot leaves them out.
     static func isIgnored(_ relativePath: String) -> Bool {
         (relativePath as NSString).lastPathComponent == ".DS_Store"
-            || relativePath == RawPlotStore.imagesPath || relativePath.hasPrefix(RawPlotStore.imagesPath + "/")
+            || RawPlotStore.derivedPaths.contains { relativePath == $0 || relativePath.hasPrefix($0 + "/") }
     }
 
     struct Listing {

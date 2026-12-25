@@ -8,6 +8,10 @@ struct RawPlotStore {
     static let indexPath = folderPath + "/index"
     /// Not part of a Library backup and not a reason to publish by itself: the record next to it names every picture.
     static let imagesPath = folderPath + "/images"
+    /// The drawn points as numbers, one file beside each record; drawn again like the pictures.
+    static let curvesPath = folderPath + "/curves"
+    /// What the measurements give back at any time: in no backup, and no change of their own.
+    static let derivedPaths = [imagesPath, curvesPath]
 
     let rootURL: URL
     var lease: LibraryWriteLease = .shared
@@ -38,8 +42,9 @@ struct RawPlotStore {
         }
     }
 
-    /// Whether every picture the record names is on disk with its recorded size.
-    func hasAllImages(_ record: RawPlotRecord) throws -> Bool {
+    /// Whether the curves and every picture the record names, with its recorded size, are on disk.
+    func hasAllFiles(_ record: RawPlotRecord) throws -> Bool {
+        guard fileManager.fileExists(atPath: curvesURL(record.sampleUID, record.sourceID).path) else { return false }
         let folder = imagesURL(record.sampleUID, record.sourceID)
         for plot in record.plots {
             let path = folder.appending(path: plot.image).path
@@ -48,8 +53,8 @@ struct RawPlotStore {
         return true
     }
 
-    /// Writes the pictures first and the record last, then removes the pictures the new record no longer names.
-    func save(_ record: RawPlotRecord, images: [String: Data]) throws {
+    /// Writes the pictures and the curves first and the record last, then removes the pictures the new record no longer names.
+    func save(_ record: RawPlotRecord, images: [String: Data], curves: [RawPlotCurves.Curve]) throws {
         guard lease.holdsWritableLease(for: rootURL) else {
             throw AppError.state("this SpinLab does not hold the write lease for the Library")
         }
@@ -59,10 +64,14 @@ struct RawPlotStore {
         let folder = imagesURL(record.sampleUID, record.sourceID)
         if !images.isEmpty { try fileManager.createDirectory(at: folder, withIntermediateDirectories: true) }
         for (name, data) in images { try data.write(to: folder.appending(path: name), options: .atomic) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let curvesURL = curvesURL(record.sampleUID, record.sourceID)
+        try fileManager.createDirectory(at: curvesURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(RawPlotCurves(sourceID: record.sourceID, sampleUID: record.sampleUID, curves: curves)).write(to: curvesURL, options: .atomic)
         let url = recordURL(record.sampleUID, record.sourceID)
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting.insert(.prettyPrinted)
         try encoder.encode(record).write(to: url, options: .atomic)
         guard fileManager.fileExists(atPath: folder.path) else { return }
         for old in try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where images[old.lastPathComponent] == nil {
@@ -79,6 +88,8 @@ struct RawPlotStore {
         for record in stale {
             let folder = imagesURL(record.sampleUID, record.sourceID)
             if fileManager.fileExists(atPath: folder.path) { try fileManager.removeItem(at: folder) }
+            let curves = curvesURL(record.sampleUID, record.sourceID)
+            if fileManager.fileExists(atPath: curves.path) { try fileManager.removeItem(at: curves) }
             try fileManager.removeItem(at: recordURL(record.sampleUID, record.sourceID))
         }
         return stale.count
@@ -88,9 +99,39 @@ struct RawPlotStore {
         rootURL.appending(path: "\(Self.indexPath)/\(sampleUID)/\(sourceID).json", directoryHint: .notDirectory)
     }
 
+    private func curvesURL(_ sampleUID: String, _ sourceID: String) -> URL {
+        rootURL.appending(path: "\(Self.curvesPath)/\(sampleUID)/\(sourceID).json", directoryHint: .notDirectory)
+    }
+
     private func imagesURL(_ sampleUID: String, _ sourceID: String) -> URL {
         rootURL.appending(path: "\(Self.imagesPath)/\(sampleUID)/\(sourceID)", directoryHint: .isDirectory)
     }
+}
+
+/// The points of the plots of one record as numbers, in the order they were recorded.
+struct RawPlotCurves: Codable, Equatable, Sendable {
+    static let schemaName = "spinlab.raw-plot-curves/v1"
+
+    struct Curve: Codable, Equatable, Sendable {
+        /// The plot of the record it belongs to.
+        var id: String
+        /// T, K, degree, mA or Hz; V or Ω. Ten significant digits.
+        var x: [Double]
+        var y: [Double]
+
+        init(id: String, x: [Double], y: [Double]) {
+            self.id = id
+            self.x = x.map(Self.tenDigits)
+            self.y = y.map(Self.tenDigits)
+        }
+
+        private static func tenDigits(_ value: Double) -> Double { Double(String(format: "%.10g", value)) ?? value }
+    }
+
+    var schema = RawPlotCurves.schemaName
+    var sourceID: String
+    var sampleUID: String
+    var curves: [Curve]
 }
 
 /// The raw-value plots of one Source for one Sample, and what of it could not be drawn.
@@ -100,6 +141,21 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
     struct Input: Codable, Equatable, Sendable {
         var datasetID: String
         var revision: Int
+    }
+
+    /// The size of a recorded field loop (`RawPlotLoop`).
+    struct Loop: Codable, Equatable, Sendable {
+        /// ΔR with its sign: half the distance of the two branches at zero field; nil with the reason in `absent`.
+        var height: Double?
+        /// `Ω`, or `V` when the excitation current is not known.
+        var unit: String
+        /// Standard deviation of one reading, in the same unit.
+        var scatter: Double?
+        /// Distance of the two branches divided by the scatter.
+        var ratio: Double?
+        /// Middle between the largest and smallest recorded value, in the unit of the curve: what centring takes away.
+        var centre: Double
+        var absent: String?
     }
 
     struct Plot: Codable, Equatable, Sendable {
@@ -120,6 +176,10 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
         var angleDeg: Double?
         var currentMA: Double?
         var points: Int
+        var loop: Loop?
+        /// Where `device`, `temperature`, `current` and `harmonic` were read: `file` (its columns), `mapping` (the confirmed
+        /// layout), `fileName`, `rule` (the Rules Book, from a folder name or another spelling in the file name), `person` or `guess`. A label that is not known is not listed.
+        var origins: [String: String]?
         /// Why a person should look at it before using it; empty when nothing stood out.
         var review: [String]
         var bytes: Int
@@ -136,6 +196,9 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
     var method: String
     var device: String?
     var temperatureK: Double?
+    /// ISO 8601, with its origin as in `Plot.origins`.
+    var measuredAt: String?
+    var measuredAtOrigin: String?
     var inputs: [Input]
     /// Changes when the drawing rules or anything that was drawn changes.
     var fingerprint: String

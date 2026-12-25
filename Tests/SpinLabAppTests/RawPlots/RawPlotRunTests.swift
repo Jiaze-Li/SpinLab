@@ -61,6 +61,23 @@ struct RawPlotRunTests {
         #expect(try cli(["list"], e).output?.contains(declined) == true)
     }
 
+    @Test("The number table has one row per recorded loop, with ΔR, its unit and its labels; it writes nothing in the Library")
+    func table() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let source = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        _ = try report(["draw", "--all"], e)
+        let before = try ThreeOmegaReadOnlyAnalysisTests().snapshot(e.root)
+        let lines = try #require(try cli(["table"], e).output).split(separator: "\n").map(String.init)
+        #expect(try ThreeOmegaReadOnlyAnalysisTests().snapshot(e.root) == before)
+        #expect(lines.first == "sample,device,temperature_K,harmonic,component,current_mA,delta_R,unit,loop_over_scatter,no_value_because,measured_at,to_review,file,source,plot")
+        #expect(lines.count == 7, "a header and X and Y of three harmonics")
+        let record = try #require(try RawPlotStore(rootURL: e.root).record(sampleUID: e.s.uidA, sourceID: source))
+        let third = try #require(record.plots.first { $0.harmonic == 3 && $0.component == "x" })
+        let row = try #require(lines.first { $0.hasSuffix("\(source),\(third.id)") }).components(separatedBy: ",")
+        #expect(row[1] == "30deg" && row[3] == "3" && row[4] == "x" && row[7] == "Ω")
+        #expect(Double(row[6]) == third.loop?.height && Double(row[8]) == third.loop?.ratio)
+    }
+
     @Test("PPMS: only the Sample's own channel; every channel, marked, while none is confirmed; a dead bridge has no plot")
     func ppmsChannels() throws {
         let header = "Comment,Time Stamp (sec),Status (code),Temperature (K),Magnetic Field (Oe),Sample Position (deg),"

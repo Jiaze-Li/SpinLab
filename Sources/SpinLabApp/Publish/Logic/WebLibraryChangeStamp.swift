@@ -8,8 +8,8 @@ import SpinLabCore
 enum WebLibraryChangeStamp {
     /// Library folders the export does not read: raw files and figures (every change of theirs is also recorded in
     /// the asset database), logs, research topics, which have their own publishing line, the Research Plan,
-    /// which is never exported, and the raw-value pictures (every change of theirs is also in their records).
-    private static let skippedFolders: Set<String> = ["storage", "Logs", "records/research", "records/research-plan", RawPlotStore.imagesPath]
+    /// which is never exported, and the raw-value pictures and curves (every change of theirs is also in their records).
+    private static let skippedFolders: Set<String> = Set(["storage", "Logs", "records/research", "records/research-plan"] + RawPlotStore.derivedPaths)
     /// Written by the publish itself.
     private static let derivedFiles: Set<String> = ["index/\(GrowthProjection.fileName)"]
 

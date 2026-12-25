@@ -8,7 +8,7 @@ enum RawPlotFigures {
     typealias Quantity = RawPlotTable.Quantity
 
     /// Changing how a figure is drawn or marked needs a new number, so that stored figures are drawn again.
-    static let methodVersion = 2
+    static let methodVersion = 3
     static let reviewMark = "待核对"
 
     /// What the Library says about the measurement.
@@ -31,7 +31,13 @@ enum RawPlotFigures {
         var segment: Int
         var segments: Int
         var held: [Quantity: Double]
-        var points: Int
+        /// The drawn points in canonical units (T, K, mA, …; V or Ω), in the order they were recorded.
+        var xValues: [Double]
+        var yValues: [Double]
+        var harmonicOrigin: String?
+        /// Only for a field sweep.
+        var loop: RawPlotRecord.Loop?
+        var points: Int { xValues.count }
         var review: [String]
         var payload: WorkbenchPlotPayload
     }
@@ -52,13 +58,17 @@ enum RawPlotFigures {
                     notDrawn.append("\(signal.name)\(split.segments.count > 1 ? "（第 \(index + 1) 段）" : "") 没有读数")
                     continue
                 }
-                let values = rows.map { signal.values[$0] }
+                let values = rows.map { signal.values[$0] }, sweep = rows.map { table.held[segment.x]![$0] }
                 let reasons = unique(shared + signal.review + review(of: signal, rows: rows, values: values, table: table, context: context))
                 figures.append(Figure(
                     signal: signal.name, harmonic: signal.harmonic, component: signal.component, x: segment.x,
-                    segment: index + 1, segments: split.segments.count, held: held, points: rows.count, review: reasons,
+                    segment: index + 1, segments: split.segments.count, held: held, xValues: sweep, yValues: values,
+                    harmonicOrigin: signal.harmonicOrigin,
+                    loop: segment.x != .field ? nil : RawPlotLoop.measure(
+                        field: sweep, values: values, isVoltage: signal.isVoltage, currentA: held[.current].map { $0 * 1e-3 }
+                    ), review: reasons,
                     payload: payload(
-                        x: rows.map { table.held[segment.x]![$0] }, values: values, quantity: segment.x, signal: signal, held: held,
+                        x: sweep, values: values, quantity: segment.x, signal: signal, held: held,
                         basis: table.currentBasis, context: context, marked: !reasons.isEmpty
                     )
                 ))
@@ -97,9 +107,8 @@ enum RawPlotFigures {
         if values.count > 1, values.allSatisfy({ $0 == values[0] }) { reasons.append("读数全程不变") }
         guard case .voltage = signal.kind, context.recordsHarmonics else { return reasons }
         if signal.harmonic == nil { reasons.append("谐波没有确认") }
-        if signal.instrument == "1st", (signal.harmonic ?? 1) == 1, let amplitude = signal.amplitude {
-            let recorded = rows.map { abs(amplitude[$0]) }.filter(\.isFinite)
-            if !recorded.isEmpty, recorded.reduce(0, +) / Double(recorded.count) < 5e-5 { reasons.append("第 1 台锁相平均不到 50 μV，可能没有录到 1ω") }
+        if signal.instrument == "1st", (signal.harmonic ?? 1) == 1, let amplitude = signal.amplitude, RawPlotTable.isSilent(rows.map { amplitude[$0] }) {
+            reasons.append("第 1 台锁相平均不到 50 μV，可能没有录到 1ω")
         }
         let others = table.signals.filter { $0.component == signal.component && $0.instrument != signal.instrument }
         let same = others.contains { other in
