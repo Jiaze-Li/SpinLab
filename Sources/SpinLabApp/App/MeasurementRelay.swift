@@ -37,10 +37,12 @@ struct MeasurementRelay {
         var alreadyStored = 0
         var plots = 0
         var plotsToReview = 0
-        /// Files without data and stray logs: they stay in the input folder and go nowhere.
+        /// Files without data, stray logs and files the researcher said to skip: they stay in the input folder and go nowhere.
         var leftOut: [String] = []
         /// Stored measurements that have no plot, and why.
         var withoutPlot: [String] = []
+        /// The researcher's answers for this folder as it is now (`relay run --answers`); a changed folder drops them.
+        var answers: InboxAgentAnswers?
         var triedAt: Date?
         var notifiedAt: Date?
 
@@ -132,7 +134,7 @@ struct MeasurementRelay {
                     continue
                 }
                 guard Self.isDue(known, now: now) else { continue }
-                var batch = move(folder, signature: signature, libraryRoot: libraryRoot, archiveRoots: archiveRoots, now: now)
+                var batch = move(folder, signature: signature, libraryRoot: libraryRoot, archiveRoots: archiveRoots, answers: known.answers, now: now)
                 batch.seenAt = known.seenAt
                 if batch.problems == known.problems { batch.notifiedAt = known.notifiedAt }
                 if batch.state != known.state || batch.problems != known.problems { lines.append(batch.line(name)) }
@@ -169,8 +171,8 @@ struct MeasurementRelay {
     // MARK: - One folder
 
     /// Takes one folder through every step it is ready for. Safe to repeat: finished steps are found and only checked again.
-    func move(_ folder: URL, signature: String, libraryRoot: URL, archiveRoots: [String: URL], now: Date) -> Batch {
-        var batch = Batch(signature: signature, seenAt: now, state: "stopped", triedAt: now)
+    func move(_ folder: URL, signature: String, libraryRoot: URL, archiveRoots: [String: URL], answers: InboxAgentAnswers? = nil, now: Date) -> Batch {
+        var batch = Batch(signature: signature, seenAt: now, state: "stopped", answers: answers, triedAt: now)
         do {
             try steps(folder, libraryRoot: libraryRoot, archiveRoots: archiveRoots, batch: &batch)
         } catch {
@@ -183,14 +185,15 @@ struct MeasurementRelay {
         // 1. Download: the whole folder reads without a doubt, or nothing is written at all.
         let request = InboxAgentPreviewService.Request(
             inputRoot: folder, libraryRoot: libraryRoot, archiveRoot: nil, prefixArchiveRoots: archiveRoots,
-            answers: nil, rulesBook: configureRules()
+            answers: batch.answers, rulesBook: configureRules()
         )
         var applier = InboxAgentApplyService(previewService: makeService(), workflowDefinitions: workflowDefinitions(), lease: lease)
         applier.leaseHolder = leaseHolder
         let plan = applier.previewService.preview(request)
-        let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true)
+        let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true, acceptsAnswers: batch.answers != nil)
         batch.measurements = plan.measurements.filter { $0.status != "discard" }.count
         batch.leftOut = (plan.measurements.flatMap(\.files) + plan.otherFiles).filter { $0.discard != nil }.map(\.path)
+            + plan.measurements.filter { $0.status == "skipped" }.map(\.analysisInput)
         guard judgment.autoApply else {
             batch.problems = judgment.problems.map { "\($0.subject): \($0.detail)" }
             return

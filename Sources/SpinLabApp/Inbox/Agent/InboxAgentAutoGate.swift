@@ -23,7 +23,8 @@ enum InboxAgentAutoGate {
 
     /// `keepsInput`: the run copies and never empties the input folder (the relay), so what stays there is no problem, and
     /// a measurement that is stored already only has to be confirmed.
-    static func judge(_ preview: InboxAgentPreview, keepsInput: Bool = false) -> Judgment {
+    /// `acceptsAnswers`: the answers are the researcher's own, given for this folder, so they settle what they answer.
+    static func judge(_ preview: InboxAgentPreview, keepsInput: Bool = false, acceptsAnswers: Bool = false) -> Judgment {
         var problems: [Problem] = []
         func add(_ kind: String, _ subject: String, _ detail: String) { problems.append(.init(kind: kind, subject: subject, detail: detail)) }
 
@@ -42,18 +43,23 @@ enum InboxAgentAutoGate {
         }
         for m in measurements {
             let subject = m.analysisInput
+            if acceptsAnswers, m.status == "skipped" { continue }
             let isStored = keepsInput && m.status == "alreadyInLibrary" && m.library.plan == "reuseExistingSource"
             if m.status != "ready", !isStored {
                 add("measurement", subject, "Its status is \(m.status), not ready" + (m.library.detail.map { ": \($0)" } ?? "."))
             }
-            for warning in m.warnings { add("warning", subject, warning.message) }
-            if m.sample.match != "matched" || m.sample.source == "answer" {
+            // The researcher named the sample with these warnings in the same preview, so they are settled too.
+            let namedByResearcher = acceptsAnswers && (m.sample.match == "answered" || m.sample.source == "answer")
+            for warning in m.warnings where !namedByResearcher { add("warning", subject, warning.message) }
+            if namedByResearcher {
+                // Settled.
+            } else if m.sample.match != "matched" || m.sample.source == "answer" {
                 add("sample", subject, "Its sample is \(m.sample.match) (\(m.sample.name ?? "no name")), not one Library sample found by the rules.")
             } else if m.routeStatus != "library-matched" {
                 add("sample", subject, "The Inbox route needs review (\(m.routeStatus)).")
             }
-            if m.workflow.source == "answer" { add("answer", subject, "Its measurement type was settled by an answer, not by a rule.") }
-            if m.personalArchive.segments.map({ [$0.typeFolder, $0.sampleFolder, $0.deviceFolder].contains { $0.source == "answer" } }) == true {
+            if m.workflow.source == "answer", !acceptsAnswers { add("answer", subject, "Its measurement type was settled by an answer, not by a rule.") }
+            if m.personalArchive.segments.map({ [$0.typeFolder, $0.sampleFolder, $0.deviceFolder].contains { $0.source == "answer" } }) == true, !acceptsAnswers {
                 add("answer", subject, "Its archive folder was settled by an answer, not by a rule.")
             }
             if m.library.plan != "newSource", !isStored {

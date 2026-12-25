@@ -3,9 +3,9 @@ import SpinLabCore
 
 /// `--inbox-agent relay on | off | status | run`: the relay's switch, its record, and one folder moved on right now.
 enum MeasurementRelayCommand {
-    static let usage = "--inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--library <folder>], each with [--out <file>]"
+    static let usage = "--inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--answers <answers.json>] [--library <folder>], each with [--out <file>]"
 
-    /// Exit code: 0 done, 3 when `run` could not start now (the Library is open elsewhere), 4 when the folder stopped.
+    /// Exit code: 0 done, 3 when `run` could not start now (the folder has not settled yet, or the Library is open elsewhere), 4 when the folder stopped.
     static func run(
         arguments: [String], environment: InboxAgentCommandLine.Environment, relay: MeasurementRelay? = nil, now: Date = Date()
     ) throws -> (output: String?, exitCode: Int32) {
@@ -14,7 +14,7 @@ enum MeasurementRelayCommand {
         guard ["on", "off", "status", "run"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "relay needs an action" : "Unknown relay action \(action)") + ". Usage: \(usage)")
         }
-        let allowed: Set<String> = ["on": ["--watch", "--out"], "run": ["--folder", "--library", "--out"]][action] ?? ["--out"]
+        let allowed: Set<String> = ["on": ["--watch", "--out"], "run": ["--folder", "--answers", "--library", "--out"]][action] ?? ["--out"]
         let words = try InboxAgentArguments.parse(arguments, after: index, values: allowed, usage: usage)
         let relay = relay ?? MeasurementRelay(lease: environment.lease, makeService: environment.makeService, workflowDefinitions: environment.workflowDefinitions, configureRules: environment.configureRules)
         let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "relay", words: words, environment: environment)
@@ -41,13 +41,24 @@ enum MeasurementRelayCommand {
             guard let folder = try MeasurementRelay.batchFolders(in: URL(fileURLWithPath: watch, isDirectory: true)).first(where: { $0.lastPathComponent == name }) else {
                 throw AppError.validation("The watched folder has no measurement folder named \(name) (a name starts with its date)")
             }
-            let batch = relay.move(
-                folder, signature: try MeasurementRelay.signature(of: folder), libraryRoot: libraryRoot,
-                archiveRoots: ArchiveRootSettings.urls(environment.settingsStore.load()), now: now
-            )
+            let signature = try MeasurementRelay.signature(of: folder)
+            let known = record.batches[name].flatMap { $0.signature == signature ? $0 : nil }
+            let answers = try words["--answers"].map(InboxAgentCommandLine.answers) ?? known?.answers
+            var batch: MeasurementRelay.Batch
+            if let known, now.timeIntervalSince(known.seenAt) >= MeasurementRelay.quietDelay {
+                batch = relay.move(
+                    folder, signature: signature, libraryRoot: libraryRoot,
+                    archiveRoots: ArchiveRootSettings.urls(environment.settingsStore.load()), answers: answers, now: now
+                )
+                batch.seenAt = known.seenAt
+            } else {
+                // A copy may still be under way, whoever asks: half a file must never reach the archive.
+                batch = known ?? .init(signature: signature, seenAt: now, state: "settling")
+                batch.answers = answers
+            }
             record.batches[name] = batch
             try relay.store.save(record)
-            exitCode = ["done": 0, "waiting": 3][batch.state] ?? 4
+            exitCode = ["done": 0, "waiting": 3, "settling": 3][batch.state] ?? 4
             record.batches = [name: batch]
         default:
             break

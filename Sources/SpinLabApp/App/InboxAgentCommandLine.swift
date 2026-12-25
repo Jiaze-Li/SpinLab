@@ -157,10 +157,7 @@ enum InboxAgentCommandLine {
             }
             var answers: InboxAgentAnswers?
             if let path = value("--answers") {
-                answers = try JSONDecoder().decode(InboxAgentAnswers.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
-                guard answers?.schema == InboxAgentAnswers.schemaName else {
-                    throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
-                }
+                answers = try Self.answers(at: path)
             }
             // Without --archive-root the Library settings' folder of each batch prefix decides (#599).
             let prefixRoots = archive == nil ? ArchiveRootSettings.urls(environment.settingsStore.load()) : [:]
@@ -371,6 +368,14 @@ enum InboxAgentCommandLine {
         guard let output else { return (String(decoding: data, as: UTF8.self), exitCode) }
         try data.write(to: output, options: .atomic)
         return (nil, exitCode)
+    }
+
+    static func answers(at path: String) throws -> InboxAgentAnswers {
+        let answers = try JSONDecoder().decode(InboxAgentAnswers.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        guard answers.schema == InboxAgentAnswers.schemaName else {
+            throw AppError.validation("--answers is not a \(InboxAgentAnswers.schemaName) file")
+        }
+        return answers
     }
 
     static let runUsage = "--inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] [--confirm <planDigest>] [--out <run.json>]"

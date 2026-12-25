@@ -193,6 +193,55 @@ struct MeasurementRelayTests {
         }
     }
 
+    @Test("The researcher's answers let a stopped folder go on, each sample with its own channels; without them it stays stopped")
+    func answersMoveOn() async throws {
+        try await Self.withWorld { world in
+            let file = "RT_1mA_ch1_PN501_STO001_ch2_PN502_STO001_0deg_3w_5K.csv"
+            try world.write(Self.sweep, "\(Self.name)/\(file)")
+            let folder = world.watch.appending(path: Self.name)
+            func move(_ answers: InboxAgentAnswers?) -> MeasurementRelay.Batch {
+                world.relay.move(folder, signature: "s", libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], answers: answers, now: Self.noon)
+            }
+            #expect(move(nil).state == "stopped")
+            let request = InboxAgentPreviewService.Request(inputRoot: folder, libraryRoot: world.scenario.root, archiveRoot: nil, prefixArchiveRoots: ["PN": world.archive], answers: nil, rulesBook: "seeded")
+            var answers = InboxAgentAnswers(answers: [])
+            for _ in 0..<4 {
+                var asking = request
+                asking.answers = answers
+                for question in InboxAgentCommandLine.serviceLikeTheApp().preview(asking).questions {
+                    switch question.kind {
+                    case "channelSamples": answers.answers.append(.init(question: question.id, channelSamples: ["ch1": world.scenario.sampleA.sampleUID ?? "", "ch2": world.scenario.sampleB.sampleUID ?? ""]))
+                    case "workflowUnknown": answers.answers.append(.init(question: question.id, workflowID: "3w"))
+                    default: answers.answers.append(.init(question: question.id, archiveFolder: question.kind == "archiveTypeFolder" ? "3w" : "PN501 001"))
+                    }
+                }
+            }
+            let batch = move(answers)
+            #expect(batch.state == "done" && batch.stored == 2 && batch.answers == answers, "\(batch.problems)")
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 2)
+        }
+    }
+
+    @Test("Asked for by hand, a folder still has to have settled")
+    func runWaitsForQuiet() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            var environment = InboxAgentCommandLine.Environment()
+            environment.configureRules = { "seeded" }
+            environment.isolation = nil
+            environment.settingsStore = LibrarySettingsStore(settingsURL: world.base.appending(path: "library_settings.json"))
+            var settings = environment.settingsStore.load()
+            settings.archiveRootsByPrefix = ["PN": world.archive.path]
+            try environment.settingsStore.save(settings)
+            func run(_ seconds: TimeInterval) throws -> Int32 {
+                try MeasurementRelayCommand.run(arguments: ["SpinLab", "--inbox-agent", "relay", "run", "--folder", Self.name, "--library", world.scenario.root.path], environment: environment, relay: world.relay, now: Self.noon.addingTimeInterval(seconds)).exitCode
+            }
+            #expect(try run(0) == 3 && run(60) == 3)
+            #expect(try world.batch(Self.name)?.state == "settling" && world.storedCount() == 0)
+            #expect(try run(130) == 0)
+        }
+    }
+
     @Test("A measurement type given as an answer reads the conditions of the file name by that type")
     func answeredTypeReadsConditions() async throws {
         try await Self.withWorld { world in

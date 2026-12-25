@@ -23,7 +23,7 @@ SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samp
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> [--library <folder>] [--out <run.json>]
 SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [--out <plots.json>]
-SpinLab --inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--library <folder>], each with [--out <file>]
+SpinLab --inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--answers <answers.json>] [--library <folder>], each with [--out <file>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
         [--confirm <planDigest>] [--out <run.json>]
@@ -304,7 +304,8 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - **Steps.** (1) *download*: the preview, judged by the gate of the one-step run with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. A step starts only when the one before passed; `checked` names the last that did.
 - **Input.** The input folder is only read. Nothing is moved to the Trash: empty measurements and stray logs stay where they are and are listed in `leftOut`. Because nothing is removed, the relay is not tied to the trial record of `run`.
 - **Folder states.** `settling`, `done`, `waiting` (the Library is open elsewhere, tried again at the next run) and `stopped` (`problems` has every reason; one notification, none at night; tried again after ten minutes, so an added Sample or archive folder is picked up). A changed folder starts over; what is archived or stored already is found and not added twice.
-- **Who runs it.** The background run ([PHONE_WRITEBACK_CONTRACT.md](../../PHONE_WRITEBACK_CONTRACT.md#who-collects-on-the-mac)), before it publishes. It also draws stored measurements that have no plot record, however they were imported. `relay run --folder <name>` moves one folder on at once. Exit code of `run`: 0 done, 3 waiting, 4 stopped.
+- **Who runs it.** The background run ([PHONE_WRITEBACK_CONTRACT.md](../../PHONE_WRITEBACK_CONTRACT.md#who-collects-on-the-mac)), before it publishes. It also draws stored measurements that have no plot record, however they were imported. `relay run --folder <name>` moves one folder on without waiting for the next run, but never before its two quiet minutes. Exit code of `run`: 0 done, 3 waiting or settling, 4 stopped.
+- **A folder that stopped with a question** goes on with `relay run --folder <name> --answers <answers.json>`, the researcher's answers in the format of `preview`. They settle only the questions they answer, a remaining doubt still stops the folder, and they are kept with the folder until its files change.
 
 ## Standard 3ω figure set (`analyze figures`, `spinlab.inbox-agent.analyze-figures/v1`)
 
