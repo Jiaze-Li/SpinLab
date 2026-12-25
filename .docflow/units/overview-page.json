@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T11:37:59.449Z",
+  "task": {
+    "id": "overview-page",
+    "branch": "overview-page",
+    "title": "overview-page",
+    "task": "Development branch: overview-page",
+    "started": "2026-12-25T19:37:40+08:00",
+    "status": "In progress",
+    "current": "Show all loops of all samples on one overview page, harmonics side by side with petals below",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-25T19:37:40+08:00",
+        "text": "Write down the overview page's rules as tests that still fail"
+      },
+      {
+        "at": "2026-12-25T19:37:40+08:00",
+        "text": "Export every recorded loop with its labels and curve, and place, compare and order them by label"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "bef0514269d7af2f9dc7a9593c523ce0ebccb622",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T19:37:40+08:00",
+        "message": "Write down the overview page's rules as tests that still fail"
+      },
+      {
+        "sha": "2ea297a2789d4f38bb654c5ecb45f5d928889e14",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T19:37:40+08:00",
+        "message": "Export every recorded loop with its labels and curve, and place, compare and order them by label"
+      },
+      {
+        "sha": "4cddd7263a795217fcb301aa2eaca96bc3e5721a",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T19:37:40+08:00",
+        "message": "Show all loops of all samples on one overview page, harmonics side by side with petals below"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
