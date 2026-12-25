@@ -1,11 +1,13 @@
 """Publishes the raw-value plots SpinLab drew (`_spinlab/raw_plots/`), sorted by Sample, method, temperature and angle.
 
 A picture is addressed by its content, so a publish adds only the pictures that are new and touches no other. Each
-Sample has its own small list, which the page loads only when that Sample is opened. Nothing is drawn or judged here.
+Sample has its own small list, which the page loads only when that Sample is opened. The overview page gets the labels
+of every recorded loop in one file and the curves of each Sample in another. Nothing is drawn, judged or arranged here.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 from pathlib import Path
@@ -15,6 +17,10 @@ from .common import natural_key, read_json, write_json
 
 RECORD_SCHEMA = "spinlab.raw-plots/v1"
 WEB_SCHEMA = "spinlab.raw-plots-web/v1"
+CURVES_SCHEMA = "spinlab.raw-plot-curves/v1"
+OVERVIEW_SCHEMA = "spinlab.raw-plot-overview/v1"
+# The lock-in component that carries a harmonic (docs/architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md, section 1).
+SIGNAL = {1: "x", 2: "y", 3: "x"}
 OUTPUT_NAME = "raw-plots"
 # A Cloudflare Pages site holds at most 20000 files; the rest of the site needs only a few thousand.
 FAIL_RAW_PLOT_COUNT = 15000
@@ -32,9 +38,92 @@ def temperature_group(value: Any) -> float | None:
     return float(nearest) if abs(value - nearest) <= 0.01 * abs(value) else round(float(value), 1)
 
 
+def plot_id(record: dict[str, Any], plot: dict[str, Any]) -> str:
+    return f"{record.get('sourceID')}/{plot.get('id')}"
+
+
+def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] | None:
+    """A lock-in loop for the overview: the signal component of its harmonic, or any component while the harmonic is not known."""
+    loop, component, harmonic = plot.get("loop"), plot.get("component"), plot.get("harmonic")
+    if not isinstance(loop, dict) or component is None or SIGNAL.get(harmonic, component) != component:
+        return None
+    temperature = plot.get("temperatureK")
+    entry = {
+        "id": plot_id(record, plot), "harmonic": harmonic, "component": component, "device": record.get("device"),
+        "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
+        "currentMA": plot.get("currentMA"), "deltaR": loop.get("height"), "unit": loop.get("unit"), "ratio": loop.get("ratio"),
+        "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
+        "review": plot.get("review") or [], "origins": plot.get("origins") or {},
+    }
+    if loop.get("absent"):
+        entry["absent"] = loop["absent"]
+    return entry
+
+
+def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_key: dict[str, str]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """(each published Sample with its loops, the curves of each Sample by UID, what could not be used)."""
+    root = library_root / "_spinlab" / "raw_plots"
+    overview: list[dict[str, Any]] = []
+    curves: dict[str, dict[str, Any]] = {}
+    warnings: list[dict[str, Any]] = []
+    facts = {sample.get("id"): sample for sample in samples if isinstance(sample, dict)}
+    for uid, key in uid_to_key.items():
+        if not _UID.match(uid):
+            continue
+        sample = facts[key]
+        loops: list[dict[str, Any]] = []
+        for path in sorted((root / "index" / uid).glob("*.json")):
+            try:
+                record = read_json(path)
+            except (OSError, ValueError):
+                continue  # reported with its pictures
+            if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid:
+                continue
+            own = [(plot, entry) for plot in record.get("plots") or [] if (entry := _loop_entry(record, plot))]
+            if not own:
+                continue
+            curve_path = root / "curves" / uid / path.name
+            try:
+                stored = read_json(curve_path)
+                points = {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]} if stored.get("schema") == CURVES_SCHEMA else {}
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                points = {}
+            for plot, entry in own:
+                if plot.get("id") not in points:
+                    warnings.append({"code": "raw_plot_curve_missing", "message": "A recorded loop has no curve and is not on the overview page.",
+                                     "asset_key": f"index/{uid}/{path.name}"})
+                    continue
+                loops.append(entry)
+                curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][entry["id"]] = points[plot["id"]]
+        if loops:
+            overview.append({"uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops})
+    return overview, curves, warnings
+
+
+def _write_compact(path: Path, payload: Any) -> None:
+    """Without line breaks: a curve is hundreds of numbers, and a phone loads it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def write_overview(output_dir: Path, overview: list[dict[str, Any]], curves: dict[str, dict[str, Any]]) -> None:
+    target = output_dir / OUTPUT_NAME
+    if not overview:
+        (target / "overview.json").unlink(missing_ok=True)
+        shutil.rmtree(target / "curves", ignore_errors=True)
+        return
+    _write_compact(target / "overview.json", {"schema": OVERVIEW_SCHEMA, "samples": overview})
+    for uid, sample in curves.items():
+        _write_compact(target / "curves" / f"{uid}.json", sample)
+    for path in (target / "curves").glob("*.json"):
+        if path.stem not in curves:
+            path.unlink()
+
+
 def _plot_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any]:
     temperature = plot.get("temperatureK")
     entry = {
+        "id": plot_id(record, plot),
         "image": f"images/{plot['sha256'][:2]}/{plot['sha256']}.png",
         "method": record.get("method") or "unknown",
         "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
