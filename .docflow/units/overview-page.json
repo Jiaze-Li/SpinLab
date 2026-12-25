@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T14:29:39.693Z",
+  "updatedAt": "2026-12-25T14:40:23.967Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -8,7 +8,7 @@
     "task": "Development branch: overview-page",
     "started": "2026-12-25T19:37:40+08:00",
     "status": "In progress",
-    "current": "Run the phone tests when the sample list changes",
+    "current": "Let the sample list browser test wait for the content instead of a fixed time",
     "next": "",
     "history": [
       {
@@ -54,6 +54,10 @@
       {
         "at": "2026-12-25T22:29:17+08:00",
         "text": "Mark plots to review in the list and keep narrow sample cards readable"
+      },
+      {
+        "at": "2026-12-25T22:40:05+08:00",
+        "text": "Run the phone tests when the sample list changes"
       }
     ],
     "commits": [
@@ -128,6 +132,12 @@
         "branch": "overview-page",
         "timestamp": "2026-12-25T22:29:17+08:00",
         "message": "Run the phone tests when the sample list changes"
+      },
+      {
+        "sha": "08f6e3ac52820ba904d983bf98d0282e430b6e51",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T22:40:05+08:00",
+        "message": "Let the sample list browser test wait for the content instead of a fixed time"
       }
     ],
     "pr": {
