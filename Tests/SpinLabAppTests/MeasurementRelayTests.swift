@@ -135,6 +135,21 @@ struct MeasurementRelayTests {
         }
     }
 
+    @Test("The background run reads the Rules Book on the main actor, as the app's own configuration demands")
+    func rulesOnTheMainActor() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let threads = Told()
+            var relay = world.relay
+            relay.configureRules = { threads.add(Thread.isMainThread ? "main" : "other"); return "seeded" }
+            relay.makeService = { threads.add(Thread.isMainThread ? "main" : "other"); return InboxAgentCommandLine.serviceLikeTheApp() }
+            for seconds in [0.0, 180] {
+                _ = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon.addingTimeInterval(seconds))
+            }
+            #expect(threads.all == ["main", "main"])
+        }
+    }
+
     @Test("Another file under the same archive name stops the folder: nothing is replaced and nothing is stored")
     func archiveConflict() async throws {
         try await Self.withWorld { world in
