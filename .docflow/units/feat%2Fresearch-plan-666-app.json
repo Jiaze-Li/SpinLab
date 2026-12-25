@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T04:42:31.359Z",
+  "updatedAt": "2026-12-25T04:42:35.504Z",
   "task": {
     "id": "feat/research-plan-666-app",
     "branch": "feat/research-plan-666-app",
@@ -73,10 +73,10 @@
     "pr": {
       "number": 794,
       "state": "open",
-      "title": "Keep one Markdown Research Plan in the Library and pin it to research updates",
+      "title": "Write one Research Plan for the Library on the web page and pin reports to its version",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/794",
       "merged": false,
-      "updatedAt": "2026-12-25T01:57:14Z"
+      "updatedAt": "2026-12-25T04:42:20Z"
     },
     "completed": null,
     "outcome": null
