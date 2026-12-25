@@ -59,7 +59,8 @@
     const largest = Math.max(0, ...values.map(Math.abs));
     const directions = [...new Set(comparable.map(({ angle }) => direction(angle)))];
     const at = new Map(comparable.map(({ angle, loops: [loop] }) => [((angle % 360) + 360) % 360, loop.deltaR]));
-    const clearness = Math.max(0, ...comparable.map(({ loops: [loop] }) => loop.ratio ?? 0));
+    // The largest value decides the comparison, so its own clearness counts.
+    const clearness = comparable.find(({ loops: [loop] }) => Math.abs(loop.deltaR) === largest)?.loops[0].ratio ?? 0;
     return {
       harmonic: number, angles, largest, directions: directions.length,
       unit: comparable[0]?.loops[0].unit ?? null,

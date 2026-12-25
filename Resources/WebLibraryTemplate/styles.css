@@ -963,7 +963,7 @@ h2 {
 .site-brand { display: none; }
 .has-site-nav .topbar .new-sample-link, .has-site-nav .new-sample-back[href*="view=library"] { display: none; }
 /* Site navigation (site-nav.js): a bottom bar on a phone, a top row on a wide screen. */
-.site-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line-strong); padding-bottom: env(safe-area-inset-bottom); }
+.site-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, auto); background: var(--surface); border-top: 1px solid var(--line-strong); padding-bottom: env(safe-area-inset-bottom); }
 .site-nav a { text-align: center; padding: 12px 4px; min-height: 44px; font-size: 14px; text-decoration: none; color: var(--muted); }
 .site-nav a[aria-current="page"] { color: var(--accent); font-weight: 600; box-shadow: inset 0 3px 0 var(--accent); }
 body.has-site-nav { padding-bottom: 64px; }

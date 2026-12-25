@@ -53,6 +53,17 @@ These stop a publish before or at the push. The page stays as it was, and the up
 
 The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A failed publish is tried again after 10 minutes; a snapshot that was committed but not pushed goes out then.
 
+## Overview
+
+`overview.html` shows every Sample with recorded 1ω, 2ω or 3ω field sweeps on one page, so that angles, harmonics and Samples can be compared. SpinLab draws, measures and labels; the page only arranges.
+
+- The export writes the labels of every loop to `public/raw-plots/overview.json` and the drawn points to `public/raw-plots/curves/<sampleUID>.json`, both unchanged from what `raw-plots draw` stored. 1ω and 3ω show X, 2ω shows Y ([physics](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md)). A loop without a stored curve is reported and left out.
+- `overview-model.js` holds the rules. A loop goes where its harmonic, angle, temperature and current say, so new ones appear by themselves. Loops of different currents are never in one plot. A loop with an unread label is listed at the end of the page with the reason, never guessed. A repeated measurement shows the newest and its count.
+- Petals show ΔR against the angle for a harmonic measured in at least three directions (0° and 180° are one). The other half can be shown as inferred; it is off at the start, takes part in no comparison, and for 2ω it is untested on measured data.
+- The order "Angle difference" puts Samples first whose 1ω is alike and whose 2ω or 3ω differ. A loop close to its scatter and a missing 1ω count less; no Sample is hidden.
+- Centring a loop is display only; the large plot can show the recorded offset, all values and all recorded plots.
+- Only plots near the screen are drawn and only their curves are loaded. Order, temperature and what was already seen are kept in the browser.
+
 ## Raw-value plots
 
 The Sample page shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the method, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.

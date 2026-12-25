@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Overview - SpinLab</title>
+    <link rel="stylesheet" href="./styles.css?v=__ASSET_VERSION__" />
+    <link rel="stylesheet" href="./overview.css?v=__ASSET_VERSION__" />
+  </head>
+  <body class="ov-body">
+    <main id="overview-root">
+      <div class="ov-bar">
+        <input id="ov-search" type="search" placeholder="Find a sample" aria-label="Find a sample" autocomplete="off" />
+        <label><span>Order</span> <select id="ov-sort">
+          <option value="difference">Angle difference</option>
+          <option value="name">Sample</option>
+          <option value="newest">Newest</option>
+        </select></label>
+        <label><span>Temperature</span> <select id="ov-temperature"><option value="">Clearest of each</option></select></label>
+        <label class="ov-check"><input id="ov-infer" type="checkbox" /> Inferred half</label>
+        <span id="ov-count" role="status">Loading…</span>
+        <button type="button" id="ov-seen" hidden></button>
+      </div>
+      <details id="ov-explain"><summary>How to read the plots</summary>
+        <p>Loops: every angle of a harmonic together, each centred on zero. A plot opens large, with the recorded offset and all values.</p>
+        <p>Petals: the direction is the angle, the length is |ΔR| over the largest of that harmonic. Filled is positive, hollow is negative. A dot on the rim marks a measured angle; without one nothing was measured there.</p>
+        <p>Inferred half: directions nobody measured, dashed. The opposite direction is taken as equal for 1ω and 3ω and with the sign turned for 2ω.</p>
+        <p>Angle difference: Samples whose 1ω is alike and whose 2ω or 3ω differs come first. Loops close to the scatter count less, and so do Samples without a 1ω comparison.</p>
+      </details>
+      <div id="ov-list"></div>
+      <section id="ov-unplaced" hidden></section>
+      <p class="ov-foot" hidden>Only field sweeps of 1ω, 2ω and 3ω are here. AHE, RT and all other plots are on the page of each sample, which its name opens.</p>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+    </main>
+    <dialog id="ov-large" aria-labelledby="ov-large-title"></dialog>
+    <script src="./site-nav.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-model.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-draw.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview.js?v=__ASSET_VERSION__" defer></script>
+  </body>
+</html>

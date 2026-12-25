@@ -100,6 +100,10 @@ const tests = {
     assert.equal(by.E_noise.main.standsOut, false);
     assert.deepEqual(plain(M.order(samples, "name").map((s) => s.id))[0], "A_flat");
   },
+  "a large value that is mostly scatter does not borrow the clearness of a small clear one"() {
+    const noisy = one([loop(3, "0deg", { deltaR: 0.1, ratio: 200 }), loop(3, "30deg", { deltaR: 1, ratio: 2 })]);
+    assert.equal(noisy.blocks[0].harmonics[3].weight, 0.2);
+  },
   "the shown temperature has all three harmonics and the largest difference, or else the most complete one"() {
     const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
     assert.equal(one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1), ...at(90, [1, 3], -2)]).main.temperatureK, 50);
