@@ -75,7 +75,7 @@ const server = http.createServer((req, res) => {
   }
   const uid = /^\/raw-plots\/(curves|samples)\/(smp_\d+)\.json$/.exec(path);
   if (uid?.[1] === 'curves') return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: uid[2], curves: curves.get(uid[2]) });
-  if (path.startsWith('/raw-plots/samples/') && pictures[path.slice(19, -5)]) return json({ plots: pictures[path.slice(19, -5)].map(([id, test, signal]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: [] })) });
+  if (path.startsWith('/raw-plots/samples/') && pictures[path.slice(19, -5)]) return json({ plots: pictures[path.slice(19, -5)].map(([id, test, signal]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: id === 'h2/0' ? ['not sure'] : [] })) });
   if (uid) return json({ plots: samples[Number(uid[2].slice(4))].loops.flatMap((l) => [{ id: l.id, test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/a.png', signal: 'X' }, { id: l.id.replace('/0', '/1'), test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/b.png', signal: 'Y' }]) });
   const file = join(template, path.slice(1));
   if (!MIME[extname(path)] || !existsSync(file)) { res.writeHead(404); res.end(); return; }
@@ -259,10 +259,10 @@ try {
       await run(`scrollTo(0, 0); $('#ov-tests [data-test="RT"]').click()`);
       assert.deepEqual((await names()).sort(), ['smp_2', 'smp_rt']);
       await until(`$$('.ov-strip img').length === 5`, 'the pictures');
-      const seen = await run(`const card = ${card('smp_rt')}; const out = { each: $$('.ov-strip img', card).length, title: $('.ov-strip h3', card).innerText, more: $('.ov-strip h3', ${card('smp_2')}).innerText, loops: $$('.ov-card').filter((n) => !n.hidden && $('.ov-block', n)).length,
+      const seen = await run(`const card = ${card('smp_rt')}; const out = { each: $$('.ov-strip img', card).length, title: $('.ov-strip h3', card).innerText, more: $('.ov-strip h3', ${card('smp_2')}).innerText, review: $$('.ov-picture', card).map((n) => Boolean($('.ov-review', n))), loops: $$('.ov-card').filter((n) => !n.hidden && $('.ov-block', n)).length,
           sorts: $$('#ov-sort option').map((n) => n.value), sweeps: $('#ov-temperature').getClientRects().length, wide: document.documentElement.scrollWidth - innerWidth };
         $('.ov-picture', card).click(); out.large = !$('#lightbox').hidden; $('#lightbox-close').click(); return out`);
-      assert.deepEqual({ ...seen, title: '', more: '', wide: 0 }, { each: 2, title: '', more: '', loops: 0, sorts: ['name', 'newest'], sweeps: 0, wide: 0, large: true });
+      assert.deepEqual({ ...seen, title: '', more: '', wide: 0 }, { each: 2, title: '', more: '', review: [false, true], loops: 0, sorts: ['name', 'newest'], sweeps: 0, wide: 0, large: true });
       assert.match(seen.title, /RT.*temperature sweep/);
       assert.match(seen.more, /3 of 5/);
       assert.ok(seen.wide <= 0);

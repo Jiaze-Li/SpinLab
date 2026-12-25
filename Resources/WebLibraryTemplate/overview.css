@@ -57,6 +57,7 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 .ov-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .ov-missing { color: var(--muted); font-size: 13px; padding: 4px 0; }
 .ov-key, .ov-measured-tests { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.ov-measured-tests button { white-space: nowrap; }
 .ov-measured-tests { flex: 0 1 auto; justify-content: flex-end; margin: 0; }
 .ov-key button, .ov-measured-tests button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
 .ov-key i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; background: var(--c); vertical-align: -1px; }

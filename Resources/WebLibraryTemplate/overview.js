@@ -80,7 +80,7 @@
     const inside = document.createElement("div");
     inside.innerHTML = `
       <header>${stars.html(sample.uid)}<h2>${escapeHtml(sample.name)}${seen && sample.stamp && sample.stamp !== seen[sample.uid] ? `<b class="ov-tag ov-new">New data</b>` : ""}</h2>
-          ${opened ? "" : tags}
+          ${opened || choice.view === "test" ? "" : tags}
         <button type="button" class="ov-toggle" aria-expanded="${opened}">${opened ? "Close" : "Open"}</button></header>
       ${stars.problemHtml(sample.uid)}
       ${opened ? `<div class="ov-actions">${tags}${sample.blocks.length ? `<button type="button" class="ov-stack" aria-pressed="${choice.stack}">Stack loops</button>` : ""}
@@ -126,7 +126,8 @@
       if (!shown[at]) { box.innerHTML = `<i class="ov-failed">The plot could not be loaded.</i>`; return; }
       const plot = shown[at], caption = [plot.temperatureK === null ? "" : recorded.temperatureName(plot), plot.device ? recorded.angleName(plot) : "", recorded.signalName(plot)].filter(Boolean).join(" · ");
       box.title = plot.file ?? "";
-      box.innerHTML = `<i><img src="${escapeHtml(recorded.ROOT + plot.image)}" alt="" /></i><span>${escapeHtml(caption)}</span>`;
+      box.innerHTML = `<i><img src="${escapeHtml(recorded.ROOT + plot.image)}" alt="" /></i><span>${plot.review.length ? `<b class="ov-review">to review</b> ` : ""}${escapeHtml(caption)}</span>`;
+      if (plot.review.length) box.title += `: ${plot.review.join("; ")}`;
     });
     drawn.get(element).plots = shown;
   }
