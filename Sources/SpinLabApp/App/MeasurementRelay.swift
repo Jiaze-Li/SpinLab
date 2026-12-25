@@ -120,6 +120,8 @@ struct MeasurementRelay {
 
     /// Looks at every measurement folder, moves on the ones that are ready, and draws stored measurements that have no
     /// plot yet, however they came into the Library. Returns one line per folder something happened to.
+    /// On the main actor, like every agent command: the Rules Book and its loader belong to it.
+    @MainActor
     func runInBackground(libraryRoot: URL, archiveRoots: [String: URL], now: Date) async -> [String] {
         do {
             var record = try store.load()
