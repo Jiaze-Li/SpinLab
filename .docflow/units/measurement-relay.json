@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T09:57:40.463Z",
+  "updatedAt": "2026-12-25T09:57:41.208Z",
   "task": {
     "id": "measurement-relay",
     "branch": "measurement-relay",
@@ -36,7 +36,7 @@
       "title": "Move new measurement folders from download to archive, Library and plots",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/906",
       "merged": false,
-      "updatedAt": "2026-12-25T09:47:40Z"
+      "updatedAt": "2026-12-25T09:57:26Z"
     },
     "completed": null,
     "outcome": null
