@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from web_library_export.measured_kind import field_parity, measured_kind  # noqa: E402
+from web_library_export.measured_kind import field_parity, measured_kind, stray_readings  # noqa: E402
 
 FIELD = [b / 10 for b in range(-30, 31)]
 SWEEP = FIELD + FIELD[::-1]
@@ -107,3 +107,26 @@ def test_parity_ignores_offset_order_and_what_cannot_be_compared() -> None:
     assert field_parity([0, 1, 2, 3], [0, 1, 2, 3]) is None, "one sign of the field only"
     assert field_parity(SWEEP, [1.0] * len(SWEEP)) is None
     assert field_parity([], []) is None
+
+
+def noisy(curve: dict, *strays: tuple[int, float]) -> tuple[list[float], list[float]]:
+    y = [v + 0.01 * ((i * 7919) % 13 - 6) / 6 for i, v in enumerate(curve["y"])]
+    for at, value in strays:
+        y[at] += value
+    return curve["x"], y
+
+
+def test_a_reading_that_jumps_away_is_found() -> None:
+    assert stray_readings(*noisy(HALL)) == []
+    assert stray_readings(*noisy(HALL, (75, 4.0))) == [75]
+    assert stray_readings(*noisy(HALL, (75, -4.0), (90, 3.0))) == [75, 90]
+
+
+def test_what_the_field_does_to_a_loop_is_no_stray_reading() -> None:
+    peak = lambda at: lambda b: 3.0 if abs(b - at) < 0.05 else 0.0  # noqa: E731
+    # A sharp peak of each branch at opposite fields, and one step at the coercive field.
+    assert stray_readings(*noisy(branches(peak(1.0), peak(-1.0)))) == []
+    assert stray_readings(*noisy(branches(lambda b: abs(b), lambda b: abs(b)))) == [], "neither the turn at the largest field nor a kink at zero"
+    # A small jump in a large loop changes nothing that is read from it.
+    assert stray_readings(*noisy(HALL, (75, 0.3))) == []
+    assert stray_readings([], []) == [] and stray_readings([0.0] * 20, [1.0] * 20) == []

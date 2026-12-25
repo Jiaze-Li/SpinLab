@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import natural_key, read_json, write_json
-from .measured_kind import measured_kind
+from .measured_kind import measured_kind, stray_readings
 
 RECORD_SCHEMA = "spinlab.raw-plots/v1"
 WEB_SCHEMA = "spinlab.raw-plots-web/v1"
@@ -58,6 +58,15 @@ def _test(record: dict[str, Any], plot: dict[str, Any], points: dict[str, dict[s
     return {"test": name, **({"testReview": reasons} if reasons else {})}
 
 
+def _stray(entry: dict[str, Any], curve: dict[str, Any]) -> dict[str, Any]:
+    """Marks a loop with a stray reading: the page then leaves its ΔR out of the petals and the order."""
+    found = stray_readings(curve["x"], curve["y"])
+    if not found:
+        return {}
+    where = ", ".join(dict.fromkeys(f"{round(curve['x'][i], 2):g} T" for i in found))
+    return {"stray": True, "review": [*entry["review"], f"A reading jumps away from the loop at {where}, so ΔR is not compared."]}
+
+
 def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] | None:
     """A lock-in loop for the overview: the signal component of its harmonic, or any component while the harmonic is not known."""
     loop, component, harmonic = plot.get("loop"), plot.get("component"), plot.get("harmonic")
@@ -77,7 +86,7 @@ def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] 
 
 
 def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_key: dict[str, str], disk_samples: dict[str, dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """(each published Sample with its loops, the curves of each Sample by UID, what could not be used)."""
+    """(each published Sample that has plots or a star, with its tests and loops, the curves of each Sample by UID, what could not be used)."""
     root = library_root / "_spinlab" / "raw_plots"
     overview: list[dict[str, Any]] = []
     curves: dict[str, dict[str, Any]] = {}
@@ -88,6 +97,9 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
             continue
         sample = facts[key]
         loops: list[dict[str, Any]] = []
+        files: dict[str, set[str]] = {}
+        plot_ids: list[str] = []
+        newest = ""
         for path in sorted((root / "index" / uid).glob("*.json")):
             try:
                 record = read_json(path)
@@ -95,20 +107,28 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 continue  # reported with its pictures
             if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid:
                 continue
-            own = [(plot, entry) for plot in record.get("plots") or [] if (entry := _loop_entry(record, plot))]
-            if not own:
-                continue
             points = _curves(root, uid, path.name)
+            for plot in record.get("plots") or []:
+                files.setdefault(_test(record, plot, {})["test"] or "unknown", set()).add(path.stem)
+                plot_ids.append(plot_id(record, plot))
+                newest = max(newest, record.get("measuredAt") or "")
+            own = [(plot, entry) for plot in record.get("plots") or [] if (entry := _loop_entry(record, plot))]
             for plot, entry in own:
                 if plot.get("id") not in points:
                     warnings.append({"code": "raw_plot_curve_missing", "message": "A recorded loop has no curve and is not on the overview page.",
                                      "asset_key": f"index/{uid}/{path.name}"})
                     continue
-                loops.append(entry | _test(record, plot, points))
+                loops.append(entry | _test(record, plot, points) | _stray(entry, points[plot["id"]]))
                 curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][entry["id"]] = points[plot["id"]]
-        if loops:
-            overview.append({"uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops})
-            if disk_samples.get(uid, {}).get("starred"):
+        starred = bool(disk_samples.get(uid, {}).get("starred"))
+        if files or starred:
+            overview.append({
+                "uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops,
+                # How many files each test has, when the last one was measured, and a mark that changes when a measurement is added.
+                "tests": {name: len(names) for name, names in sorted(files.items())}, "newest": newest,
+                "stamp": hashlib.sha256("\n".join(sorted(plot_ids)).encode()).hexdigest()[:12],
+            })
+            if starred:
                 overview[-1]["starred"] = True
     return overview, curves, warnings
 
