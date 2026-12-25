@@ -34,7 +34,7 @@ TESTS = Path(__file__).resolve().parent / "tests"
 TIMES_FILE = Path.home() / ".cache" / "spinlab" / "python-test-times.json"
 
 # What the phone page tests load: the page, the desktop's side of a phone entry, the export and the harnesses.
-PHONE = re.compile(r"phone|mobile|photo|new.?sample|op-crypto|growth-form|WebLibraryTemplate/(app|index|sw|site-nav|raw-plots)"
+PHONE = re.compile(r"phone|mobile|photo|new.?sample|op-crypto|growth-form|WebLibraryTemplate/(app|index|sw|site-nav|raw-plots|overview)"
                    r"|export_static_library|web_library_export/|start_chrome|web_library_repo", re.I)
 # The private SpinLab-Web-Library checkout stays out of public jobs. Three of the tests also run Swift.
 PRIVATE = "needs the private SpinLab-Web-Library checkout"
