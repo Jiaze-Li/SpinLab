@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T09:15:23.318Z",
+  "updatedAt": "2026-12-25T09:18:34.405Z",
   "task": {
     "id": "raw-standard-plots",
     "branch": "raw-standard-plots",
@@ -8,15 +8,26 @@
     "task": "Development branch: raw-standard-plots",
     "started": "2026-12-25T17:14:46+08:00",
     "status": "In progress",
-    "current": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)",
+    "current": "Redraw a raw plot whose record is damaged and report store failures (#604)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-25T17:18:14+08:00",
+        "text": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)"
+      }
+    ],
     "commits": [
       {
         "sha": "33cf66e3661ce726d0027b57a852e9593d3e28c6",
         "branch": "raw-standard-plots",
         "timestamp": "2026-12-25T17:14:46+08:00",
         "message": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)"
+      },
+      {
+        "sha": "79995387ce77bd03f5eeb0adcc2f93d633433445",
+        "branch": "raw-standard-plots",
+        "timestamp": "2026-12-25T17:18:14+08:00",
+        "message": "Redraw a raw plot whose record is damaged and report store failures (#604)"
       }
     ],
     "pr": {
