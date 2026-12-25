@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T10:09:45.437Z",
+  "updatedAt": "2026-12-25T10:09:48.712Z",
   "task": {
     "id": "raw-plots-web",
     "branch": "raw-plots-web",
@@ -46,7 +46,7 @@
       "title": "Show the raw-value plots on the website, sorted by method, temperature and angle",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/907",
       "merged": false,
-      "updatedAt": "2026-12-25T10:05:26Z"
+      "updatedAt": "2026-12-25T10:09:32Z"
     },
     "completed": null,
     "outcome": null
