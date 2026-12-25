@@ -393,7 +393,7 @@ extension SpinLabAppState {
                 let summary = outcome.summary
                 if let index = summary.lastIndex { applyExistingIndex(index) }
                 // A Result, Note or photo changes the web page too, not only a new sample.
-                if summary.applied > 0 { publishFeatureStore.libraryChanged() }
+                if summary.needsLibraryPublish { publishFeatureStore.libraryChanged() }
                 libraryFeatureStore.growthRevision += 1
                 heldPhoneSubmissions = summary.held
                 if summary.created > 0 || summary.hasProblems || manual {

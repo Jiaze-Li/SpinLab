@@ -24,6 +24,40 @@ struct ResearchTopicCommandTests {
         )
     }
 
+    @Test("A report pins the version read by the agent, even after a newer edit")
+    func researchPlanRevision() throws {
+        let f = try ResearchTopicFixture.make(samples: 10)
+        defer { f.cleanup() }
+        let store = ResearchPlanStore(rootURL: f.root)
+        let first = try store.append("# Direction\nCompare matched loops.", basedOn: 0, lease: f.lease)
+        #expect(first == .saved)
+        let before = try f.snapshot()
+        let result = try run(["plan"], library: f.root, lease: f.lease)
+        let output = try #require(result.output)
+        let plan = try JSONDecoder().decode(ResearchPlanStore.Snapshot.self, from: Data(output.utf8))
+        #expect(plan.revision == 1)
+        #expect(plan.markdown == "# Direction\nCompare matched loops.")
+        #expect(try f.snapshot() == before)
+
+        var draft = f.week1()
+        draft.planRevision = plan.revision
+        _ = try store.append("# Second", basedOn: 1, lease: f.lease)
+        let saved = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
+        let id = try #require(saved.topicID)
+        let topic = try f.service().show(topicID: id)
+        let shown = try #require(topic)
+        #expect(shown.updates.first?.planRevision == 1)
+        #expect(try store.read().revision == 2)
+        // The same text made for another version of the plan is another update, not the stored one.
+        draft.topic = .init(id: id, title: nil, question: nil)
+        draft.planRevision = 2
+        let again = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
+        #expect(again.state == "saved", "\(again.problems)")
+        draft.planRevision = 3
+        let refused = try f.service().save(draft: draft, figuresFolder: nil, filling: ResearchEvidenceStandIn())
+        #expect(refused.state == "refused")
+    }
+
     @Test("save, list and show print Contract v1 JSON; saving again reports the stored update; strict words are refused")
     func saveListShow() throws {
         let f = try ResearchTopicFixture.make(samples: 10); defer { f.cleanup() }

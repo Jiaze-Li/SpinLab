@@ -74,6 +74,7 @@ for required_script in \
   "WebLibraryTemplate/topics.js" \
   "WebLibraryTemplate/research-link.js" \
   "WebLibraryTemplate/topics-news.js" \
+  "WebLibraryTemplate/research-plan.js" \
   "WebLibraryTemplate/site-nav.js" \
   "WebLibraryTemplate/_headers"
 do

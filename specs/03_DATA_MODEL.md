@@ -72,6 +72,8 @@ The number before each rule is for task contracts and code comments to cite.
 
 ## Research Topics
 
+A V2 Library may have one Research Plan, a Markdown description of the research question and desired comparisons. Scope may grow without a fixed Sample list. A confirmed edit adds a revision without changing earlier work or starting an analysis. A plan-guided Research Update records the original positive integer `planRevision`. Independent and historical updates can omit it. The plan grants no authority to operate on data or publish.
+
 A **Research Topic** is defined by the physical question it answers, not by a Sample or Batch. It keeps one stable ID and an ordered list of **Research Updates**. An update is written once and never changed: each carries its own news (what is new, and whether it supports, revises or overturns earlier claims) and the topic's full synthesis at that time (what is known, what is uncertain, conflicts kept as conflicts, what to do next). The topic's current reading is the latest update's synthesis; nothing older is overwritten.
 
 - **A standard figure is one that SpinLab drew.** Each stored figure carries an optional `origin`: `source: "spinlab"`, the command, the method and parameters, the hashes of its picture and data, and a seal that only SpinLab on this Mac can make. A figure without that origin, or whose picture, data or description no longer matches it, is not saved and is not published as a standard figure; a stored figure without it can still be read, but publishing refuses it; an update without figures publishes as before.

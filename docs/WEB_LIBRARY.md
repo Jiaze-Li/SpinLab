@@ -36,7 +36,7 @@ How the static Web Library is built, published and edited as a whole. How resear
 A normal publish asks nobody. It starts:
 
 - **with SpinLab open**, a few seconds after a Library loads or changes, or a Rules Book section the phone page shows is saved (`WebLibraryAutoPublisher`);
-- **with SpinLab closed**, from the background run (`BackgroundPhoneIntake`, once a minute). `WebLibraryChangeStamp` gives one value for the files the export reads: the Library without `storage/`, `Logs/`, research topics and the publish's own projection, and the Rules Book. When it differs from the value of the last publish and has stayed the same for one more run, the site is published, so a burst of changes becomes one publish. Phone submissions are published at once.
+- **with SpinLab closed**, from the background run (`BackgroundPhoneIntake`, once a minute). `WebLibraryChangeStamp` gives one value for the files the export reads: the Library without `storage/`, `Logs/`, research topics, the Research Plan (its files and its lines in the phone journal) and the publish's own projection, and the Rules Book. When it differs from the value of the last publish and has stayed the same for one more run, the site is published, so a burst of changes becomes one publish. Phone submissions are published at once.
 
 `WebLibraryPublishRun` keeps the value of the last publish and the held update in `web_publish_state.json` in SpinLab's own data folder, shared by the app and the background run.
 
@@ -54,6 +54,10 @@ These stop a publish before or at the push. The page stays as it was, and the up
 The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A failed publish is tried again after 10 minutes; a snapshot that was committed but not pushed goes out then.
 
 ## Research topic pages
+
+Research Plan opens the single Library-wide Markdown editor on the Research list and topic pages for a V2 export with a Library ID. Import and optional AI suggestions are previews. Confirm and save queues an edit for SpinLab. Pending edits are labelled separately from the last acknowledged version. Check status to see confirmation or compare a rejected edit. Only the report's optional revision number is part of the published update.
+
+The site needs the matching plan endpoint behind its existing email access policy. People with site access can see and change the plan. An explicit drafting request sends the editor text and the instruction to the configured model. No binding is needed to write Markdown.
 
 `topics.html` (scripts `topics-core.js`, `topics-claims.js`, `topics-news.js`, `topics-figures.js`, `topics-harmonics.js`, `topics.js`, `site-nav.js`, styles `topics.css` and `topics-harmonics.css`) holds three views of the same saved updates: **News** (every update of every topic, newest first), **Research** (one page per physical question) and, through the Library page, **Library** (by Sample). It reads the Contract v1 JSON that sits beside the Library export under `public/research/` (the contract is defined in issue #666); it has no data of its own and publishing is not touched.
 

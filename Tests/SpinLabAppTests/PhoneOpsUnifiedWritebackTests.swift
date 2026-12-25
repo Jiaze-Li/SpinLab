@@ -53,6 +53,48 @@ struct PhoneOpsUnifiedWritebackTests {
         return (rootURL, store, settings)
     }
 
+    @Test("Plan writes use the journal, survive replay and never schedule Library publication")
+    func researchPlanPickup() async throws {
+        let fixture = try ResearchTopicFixture.make(samples: 2)
+        defer { fixture.cleanup() }
+        let root = fixture.root
+        let store = fixture.scenario.store
+        let library = try LibraryIdentityService.ensureLibraryId(rootURL: root, libraryStore: store)
+        let plan = ResearchPlanStore(rootURL: root)
+        #expect(try plan.read().revision == 0)
+        func operation(_ text: String) -> PhonePendingOperation {
+            var op = makeNewSampleOp(id: UUID().uuidString, libraryId: library)
+            op.kind = "researchPlanSet"
+            op.newSampleFields = nil
+            op.envelope = PhoneOperationEnvelope(
+                operationId: op.operationId, kind: op.kind, schemaVersion: 1, targetLibraryId: library,
+                target: [:], baseline: ["revision": .string("0")], payload: ["markdown": .string(text)],
+                operationHash: op.operationHash
+            )
+            return op
+        }
+        let op = operation("# Film\nCompare 1ω and 3ω.")
+        let conflict = operation("Old tab")
+        let ops = MockOpsTransport(ops: [op, op, conflict, operation("  ")])
+        var summary = try await PhoneSamplePickup.pickUpOperations(
+            transport: ops, rootURL: root, libraryStore: store, libraryId: library, lease: fixture.lease,
+            choices: NativeSampleSubstrateChoices(treatments: ["o"], materials: ["STO"], orientations: ["001"], defaultTreatment: "o"),
+            create: { _ in Issue.record("Plan created a sample"); return .failure(error: .invalidInput("Unexpected sample")) }
+        )
+        #expect(summary.applied == 1)
+        #expect(summary.rejected.count == 2)
+        #expect(!summary.needsLibraryPublish)
+        let journal = try PhoneOpsJournal.load(rootURL: root)
+        #expect(journal.entries[conflict.operationId]?.reasonCode == "stale_plan")
+        let replay = try plan.append("# Film\nCompare 1ω and 3ω.", basedOn: 0, lease: fixture.lease)
+        #expect(replay == .saved)
+        #expect(try plan.read().revision == 1)
+        var sample = PhonePickupSummary()
+        sample.applied = 1
+        summary.merge(sample)
+        #expect(summary.needsLibraryPublish)
+    }
+
     private func makeNewSampleOp(
         id: String,
         libraryId: String,

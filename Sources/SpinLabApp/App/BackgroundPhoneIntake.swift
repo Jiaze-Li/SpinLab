@@ -242,7 +242,7 @@ enum BackgroundPhoneIntake {
         record.problems = summary.rejected + summary.failed
             + (summary.markFailures > 0 ? ["\(summary.markFailures) could not be marked received"] : [])
         if let reason = outcome.stopReason { record.problems.append(reason) }
-        if summary.applied > 0 {
+        if summary.needsLibraryPublish {
             record.publishOwed = true
             record.lastAppliedAt = env.now()
             record.lastPublishState = nil

@@ -75,6 +75,7 @@ extension ResearchTopicService {
         }
         guard lines.isEmpty else { return .otherNumbers(lines) }
         let sameRest = draft.kind == stored.kind && draft.author == stored.author && (draft.localOnly != true || stored.localOnly == true)
+            && draft.planRevision == stored.planRevision
             && set.figures == stored.figures && set.coverage == stored.coverage && set.inputs == stored.inputs
             && draft.evidence.map(\.figures) == stored.evidence.map(\.figures)
         return sameRest ? .unchanged : .no

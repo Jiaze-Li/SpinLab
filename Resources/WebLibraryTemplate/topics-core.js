@@ -181,7 +181,11 @@
   R.publishedSet = null;
   R.loadPublished = () => (R.publishedPromise ||= fetch("./data/library.json")
     .then((r) => (r.ok ? r.json() : null))
-    .then((d) => { R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.map((x) => x.id)) : null; return R.publishedSet; })
+    .then((d) => {
+      R.libraryId = d?.layoutVersion === 2 && typeof d.libraryId === "string" ? d.libraryId : null;
+      R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.map((x) => x.id)) : null;
+      return R.publishedSet;
+    })
     .catch(() => null));
   R.isPublished = (id) => R.sampleId(id) && (!R.publishedSet || R.publishedSet.has(id));
 

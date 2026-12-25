@@ -230,3 +230,19 @@
   .rs-report .rs-summary { margin-block: 10px; }
   .rs-report .rs-card-meta { margin-block: 6px; }
 }
+
+/* Research Plan shares the Research type, colours and controls. */
+.rs-plan { width: min(680px, 94vw); max-height: 90dvh; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.rs-plan::backdrop { background: rgb(15 23 42 / 35%); }
+.rs-plan header, .rs-plan footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.rs-plan footer { margin-top: 16px; }
+.rs-plan h2 { font-size: 20px; margin: 0; }
+.rs-plan p { color: var(--muted); font-size: 14px; }
+.rs-plan [role=status] { color: var(--accent); }
+.rs-plan label, .rs-plan summary { font-size: 14px; font-weight: 600; }
+.rs-plan textarea { width: 100%; padding: 12px; display: block; font: inherit; font-size: 16px; line-height: 1.5; margin: 6px 0 12px; resize: vertical; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.rs-plan summary { margin: 12px 0; cursor: pointer; }
+.rs-plan input { max-width: 100%; }
+.rs-plan-open, .rs-plan button { font: inherit; font-weight: 500; background: var(--surface); color: var(--accent); padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.rs-plan [data-save] { background: var(--accent); color: white; }
+.rs-plan button:disabled { opacity: .55; cursor: default; }

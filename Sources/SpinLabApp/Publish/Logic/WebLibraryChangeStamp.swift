@@ -7,8 +7,9 @@ import SpinLabCore
 /// it is cheap enough to take every minute.
 enum WebLibraryChangeStamp {
     /// Library folders the export does not read: raw files and figures (every change of theirs is also recorded in
-    /// the asset database), logs, and research topics, which have their own publishing line.
-    private static let skippedFolders: Set<String> = ["storage", "Logs", "records/research"]
+    /// the asset database), logs, research topics, which have their own publishing line, and the Research Plan,
+    /// which is never exported.
+    private static let skippedFolders: Set<String> = ["storage", "Logs", "records/research", "records/research-plan"]
     /// Written by the publish itself.
     private static let derivedFiles: Set<String> = ["index/\(GrowthProjection.fileName)"]
 
@@ -45,10 +46,22 @@ enum WebLibraryChangeStamp {
             // SQLite's shared-memory file changes when the database is only read; an empty log holds no change.
             if relative.hasSuffix("-shm") || (relative.hasSuffix("-wal") && values.fileSize == 0) { continue }
             if derivedFiles.contains(relative) { continue }
+            if relative == PhoneOpsJournal.relativePath, let entries = journalWithoutPlanEdits(libraryRoot: folder) {
+                lines += entries.map { "\(prefix)/\(relative)\t\($0)\n" }
+                continue
+            }
             let modified = values.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0
             lines.append("\(prefix)/\(relative)\t\(values.fileSize ?? 0)\t\(modified)\n")
         }
         if let failure { throw failure }
         return lines.sorted()
+    }
+
+    /// Every phone operation leaves a line in the journal, a plan edit too, and that one changes nothing on the site.
+    /// nil when the journal cannot be read: then the file itself counts, like any other.
+    private static func journalWithoutPlanEdits(libraryRoot: URL) -> [String]? {
+        guard let journal = try? PhoneOpsJournal.load(rootURL: libraryRoot) else { return nil }
+        return journal.entries.values.filter { $0.kind != PhoneSamplePickup.researchPlanKind }
+            .map { [$0.operationId, $0.status, $0.recordedAt, $0.cloudAckedAt ?? ""].joined(separator: "\t") }
     }
 }

@@ -181,7 +181,7 @@ struct ResearchTopicService {
             synthesis: Self.resolving(draft.synthesis, to: updateID),
             evidence: filled.draft.evidence, samples: validation.samples, inputs: prepared.set.inputs,
             figures: prepared.set.figures, coverage: prepared.set.coverage,
-            localOnly: effectiveLocalOnly ? true : nil
+            localOnly: effectiveLocalOnly ? true : nil, planRevision: draft.planRevision
         )
         var topic: ResearchTopic?
         if existing == nil {

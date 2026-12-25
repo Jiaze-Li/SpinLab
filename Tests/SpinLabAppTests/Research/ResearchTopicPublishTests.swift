@@ -273,7 +273,7 @@ struct ResearchTopicPublishTests {
         let allowedPageFiles: Set<String> = [
             "public/topics.html", "public/topics.css", "public/topics-core.js", "public/topics-claims.js",
             "public/topics-figures.js", "public/topics-harmonics.js", "public/topics-harmonics.css", "public/topics-news.js", "public/topics.js", "public/site-nav.js",
-            "public/research-link.js", "public/mobile-store.js", "public/styles.css", "public/sw.js", "public/_headers",
+            "public/research-link.js", "public/research-plan.js", "public/op-crypto.js", "public/mobile-store.js", "public/styles.css", "public/sw.js", "public/_headers",
         ]
         #expect(!changed.isEmpty && changed.allSatisfy {
             $0 == "public/research/index.json" || $0.hasPrefix("public/research/\(w.topicID)/") || allowedPageFiles.contains($0)

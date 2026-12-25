@@ -230,6 +230,8 @@ struct ResearchUpdate: Codable, Equatable, Sendable {
     /// Optional Contract v1 field (#716): `true` when saved with `localOnly` or without a matching
     /// publish authorization; omitted (`nil`) when eligible for sync (and in updates saved before #716).
     var localOnly: Bool? = nil
+    /// Optional for pre-plan reports and independent work. Never inferred from the latest plan.
+    var planRevision: Int? = nil
 }
 
 // MARK: - What an agent hands in
@@ -254,6 +256,8 @@ struct ResearchDraft: Codable, Equatable, Sendable {
     var evidence: [ResearchEvidence]
     /// When true, the update stays on this Mac (`savedHere`) and is never synced automatically or by a later publish.
     var localOnly: Bool? = nil
+    /// Optional for pre-plan reports and independent work. Never inferred from the latest plan.
+    var planRevision: Int? = nil
 }
 
 /// A prepared folder of figures: `figures.json` next to the files it names (`image`, `data` relative to the folder).

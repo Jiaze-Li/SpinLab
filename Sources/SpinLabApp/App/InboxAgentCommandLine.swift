@@ -24,7 +24,7 @@ import SpinLabCore
 ///     SpinLab --inbox-agent analyze extract [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] --out <table.csv>
 ///             [--only hfe,wa,hc] [--library <folder>]
 ///     SpinLab --inbox-agent analyze recompute --topic <id> [--update <id>] [--library <folder>] [--out <recompute.json>]
-///     SpinLab --inbox-agent topics list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show|set|clear
+///     SpinLab --inbox-agent topics plan | list | show --topic <id> | save --draft <draft.json> [--figures <folder>] | publish --topic <id> | publish-scope show|set|clear
 ///             [--library <folder>] [--out <file>]
 ///
 /// `apply` takes the same inputs as the preview it confirms and runs only while a fresh preview still

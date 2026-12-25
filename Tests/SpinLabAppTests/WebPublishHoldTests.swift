@@ -197,7 +197,7 @@ struct WebPublishHoldTests {
         #expect(try fixture.git("show", "HEAD:public/data/library.json", in: fixture.remote).contains("PN1 step 4"))
     }
 
-    @Test("raw files, logs, research topics and the publish's own file are not a change; a Rules Book file is")
+    @Test("raw files, logs, research topics, plan edits and the publish's own file are not a change; a Rules Book file is")
     func whatCountsAsAChange() throws {
         let fixture = try makeFixture()
         defer { fixture.cleanUp() }
@@ -209,13 +209,26 @@ struct WebPublishHoldTests {
         }
         try add("filename_tokenization.json", in: book)
         let before = try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book)
-        for path in ["storage/src_1/raw.dat", "Logs/today.log", "records/research/topic/update.json", "index/growth_projection.json", "_spinlab/library.sqlite-shm"] {
+        for path in ["storage/src_1/raw.dat", "Logs/today.log", "records/research/topic/update.json", "records/research-plan/1-abc.md", "index/growth_projection.json", "_spinlab/library.sqlite-shm"] {
             try add(path, in: fixture.library)
         }
         #expect(try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book) == before)
+        // The phone journal: a plan edit is not a change of the site, any other operation is.
+        LibraryWriteLease.shared.acquire(rootURL: fixture.library)
+        defer { LibraryWriteLease.shared.release() }
+        func record(_ kind: String) throws {
+            try PhoneOpsJournal.recordOutcome(rootURL: fixture.library, entry: .init(
+                operationId: "op-\(kind)", operationHash: "sha256:0", kind: kind, status: "applied", recordedAt: "2026-01-01T00:00:00Z"
+            ), libraryStore: LibraryStore())
+        }
+        try record("researchPlanSet")
+        #expect(try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book) == before)
+        try record("noteSet")
+        let withNote = try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book)
+        #expect(withNote != before)
         try add("records/samples/smp_1/sample.json", in: fixture.library)
         let withSample = try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book)
-        #expect(withSample != before)
+        #expect(withSample != withNote)
         try add("library_import_rules.json", in: book)
         #expect(try WebLibraryChangeStamp.current(libraryRoot: fixture.library, rulesBook: book) != withSample)
     }

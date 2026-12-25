@@ -19,6 +19,10 @@ extension ResearchTopicService {
             problem("The draft is not a \(ResearchContract.draftSchema) file.")
             return out
         }
+        if let revision = draft.planRevision {
+            let plan = try ResearchPlanStore(rootURL: rootURL).read(revision: revision)
+            if revision <= 0 || plan.revision != revision { problem("Unknown Research Plan revision.") }
+        }
         if draft.title.trimmingCharacters(in: .whitespaces).isEmpty { problem("title is empty.") }
         if draft.summary.trimmingCharacters(in: .whitespaces).isEmpty { problem("summary is empty.") }
         if draft.author.name.trimmingCharacters(in: .whitespaces).isEmpty { problem("author.name is empty.") }
