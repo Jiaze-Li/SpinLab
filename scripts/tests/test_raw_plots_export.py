@@ -57,6 +57,63 @@ def library(tmp_path: Path) -> Path:
     return root
 
 
+def add_loop(library: Path, source: str, harmonic: int | None, component: str, *, uid: str = UID, loop: dict | None = None, **facts) -> dict:
+    """One field sweep with its curve, as `raw-plots draw` stores it."""
+    plot = {"signal": f"{harmonic}w {component}", "component": component, "temperatureK": 10.01, "currentMA": 0.71, "xQuantity": "field",
+            "loop": loop or {"height": -2.5, "unit": "Ω", "scatter": 0.1, "ratio": 50, "centre": 3e-5}, "origins": {"device": "fileName", "harmonic": "mapping"}}
+    if harmonic is not None:
+        plot["harmonic"] = harmonic
+    add_record(library, source, [plot], uid=uid, **{"method": "3w", "device": "30deg", "measuredAt": "2026-01-02T00:00:00Z", **facts})
+    curve = {"id": "0", "x": [1.0, 0.0, -1.0, 0.0, 1.0], "y": [1.25e-5, 2e-5, 3.75e-5, 4e-5, 5e-5]}
+    _write_json(library / "_spinlab" / "raw_plots" / "curves" / uid / f"{source}.json",
+                {"schema": "spinlab.raw-plot-curves/v1", "sourceID": source, "sampleUID": uid, "curves": [curve]})
+    return curve
+
+
+def overview(output: Path) -> dict:
+    return json.loads((output / "raw-plots" / "overview.json").read_text())
+
+
+def test_the_overview_gets_every_loop_with_its_labels_and_unchanged_curve(library: Path, tmp_path: Path) -> None:
+    curves = {(h, c): add_loop(library, f"src_{h}{c}", h, c) for h, c in [(1, "x"), (2, "y"), (3, "x"), (3, "y"), (2, "x")]}
+    add_loop(library, "src_unknown", None, "x")
+    add_loop(library, "src_device", 3, "x", device=None)
+    add_loop(library, "src_other", 3, "x", uid="smp_two", device="0deg")
+    output = tmp_path / "public"
+    export(library, output)
+    samples = {s["uid"]: s for s in overview(output)["samples"]}
+    assert set(samples) == {UID, "smp_two"} and samples[UID]["id"] == "S1" and samples[UID]["name"] == "PN900 - STO(001)" and samples[UID]["batch"] == "PN900"
+    loops = {loop["id"]: loop for loop in samples[UID]["loops"]}
+    # 1ω and 3ω read X, 2ω reads Y; what has no harmonic or device is passed on, not dropped.
+    assert set(loops) == {f"{s}/0" for s in ("src_1x", "src_2y", "src_3x", "src_unknown", "src_device")}
+    third = loops["src_3x/0"]
+    assert (third["harmonic"], third["component"], third["device"], third["temperatureK"], third["currentMA"]) == (3, "x", "30deg", 10.0, 0.71)
+    assert (third["deltaR"], third["unit"], third["ratio"], third["centre"], third["measuredAt"]) == (-2.5, "Ω", 50, 3e-5, "2026-01-02T00:00:00Z")
+    assert third["origins"] == {"device": "fileName", "harmonic": "mapping"} and third["file"] == "src_3x.lvm"
+    assert loops["src_unknown/0"]["harmonic"] is None and loops["src_device/0"]["device"] is None
+    published = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    assert set(published) == set(loops)
+    assert published["src_3x/0"] == {"x": curves[3, "x"]["x"], "y": curves[3, "x"]["y"]}
+    pictures_by_id = {p["id"]: p for p in json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"] if "id" in p}
+    assert set(loops) < set(pictures_by_id), "every loop finds its recorded picture"
+
+
+def test_a_loop_without_its_curve_is_reported_and_new_data_only_adds(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_a", 3, "x")
+    output = tmp_path / "public"
+    export(library, output)
+    before = overview(output)["samples"][0]["loops"]
+    add_loop(library, "src_b", 3, "x", device="77deg", loop={"unit": "V", "centre": 0, "absent": "half a sweep"})
+    export(library, output)
+    after = overview(output)["samples"][0]["loops"]
+    assert [loop for loop in after if loop["id"] == "src_a/0"] == before
+    added = next(loop for loop in after if loop["id"] == "src_b/0")
+    assert added["device"] == "77deg" and added["deltaR"] is None and added["absent"] == "half a sweep"
+    (library / "_spinlab" / "raw_plots" / "curves" / UID / "src_b.json").unlink()
+    assert "raw_plot_curve_missing" in export(library, output)
+    assert [loop["id"] for loop in overview(output)["samples"][0]["loops"]] == ["src_a/0"]
+
+
 def export(library: Path, output: Path) -> str:
     result = _run_export(library, output)
     assert result.returncode == 0, result.stdout + result.stderr
