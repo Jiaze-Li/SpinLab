@@ -1,5 +1,5 @@
 // The recorded data of the page: the files SpinLab published under raw-plots/, and the plots of the open Sample below its
-// charts, sorted by test, then temperature, then angle.
+// charts, sorted by test, then temperature, then angle. What only accompanies the signal is folded, with its number.
 // The list of a Sample is loaded when it is opened, its pictures when they come into view. Everything shown was
 // drawn and sorted by SpinLab; nothing is computed here. Extends the page through registerFeature().
 (function () {
@@ -57,15 +57,26 @@
   const signalName = (plot) => [plot.harmonic ? `${plot.harmonic}ω` : "", plot.signal ?? "", plot.part ? `part ${plot.part[0]} of ${plot.part[1]}` : ""].filter(Boolean).join(" · ");
   const openPictures = (plots, at) => openLightbox(plots.map((plot) => ({ url: ROOT + plot.image, source_file: plot.file })), at);
 
+  // Asked for by "To review only", a plot is shown whatever its signal.
+  const folds = (plot) => Boolean(plot.beside) && !view.reviewOnly;
+
   function cardHtml(plot) {
     const at = shown.push(plot) - 1;
     const signal = signalName(plot);
     const review = plot.review.length ? `<span class="raw-plot-review">To review: ${escapeHtml(plot.review.join("; "))}</span>` : "";
     return `
-      <button type="button" class="chart-card raw-plot-card" title="${escapeHtml(plot.file ?? "")}" data-raw-plot="${at}">
+      <button type="button" class="raw-plot-card${folds(plot) ? " raw-plot-beside" : ""}" title="${escapeHtml(plot.file ?? "")}" data-raw-plot="${at}">
         <img loading="lazy" src="${escapeHtml(ROOT + plot.image)}" alt="${escapeHtml(`${angleName(plot)}, ${temperatureName(plot)}, ${signal}`)}" />
         <span class="raw-plot-signal">${escapeHtml(signal)}</span>${review}
       </button>`;
+  }
+
+  /** The rest of a temperature: how many plots are folded and of which signals. */
+  function foldHtml(items) {
+    const beside = items.filter(folds);
+    if (!beside.length) return "";
+    const signals = [...new Set(beside.map((plot) => signalName({ ...plot, part: null })))].join(", ");
+    return `<button type="button" class="raw-plot-more" data-raw-more aria-expanded="false" data-more="Show ${beside.length} more: ${escapeHtml(signals)}" data-less="Show the main signal only"></button>`;
   }
 
   function sectionHtml(plots) {
@@ -76,6 +87,7 @@
     const toReview = groups[view.test].filter((plot) => plot.review.length);
     const visible = view.reviewOnly ? toReview : groups[view.test];
     const temperatures = groupBy(visible, temperatureName);
+    const { name: testName, sweep: testSweep } = tests.find(({ key }) => key === view.test);
     return `
       <div class="section-title">Recorded data <span class="muted">${plots.length} plots</span></div>
       <div class="raw-plot-bar">
@@ -86,10 +98,11 @@
       ${temperatures.length ? "" : `<div class="muted">Nothing to review here.</div>`}
       ${temperatures.map(([temperature, items], at) => `
         <details class="raw-plot-temperature" ${at === 0 ? "open" : ""}>
-          <summary>${escapeHtml(temperature)} <span class="muted">${escapeHtml(groupBy(items, angleName).map(([angle]) => angle).join(", "))}</span></summary>
-          ${groupBy(items, angleName).map(([angle, cards]) => `
-            <h3>${escapeHtml(angle)}</h3>
-            <div class="chart-gallery">${cards.map(cardHtml).join("")}</div>`).join("")}
+          <summary><b title="${escapeHtml(testSweep)}">${escapeHtml(testName)}</b> · ${escapeHtml(temperature)} <span class="muted">${items.length} plot${items.length === 1 ? "" : "s"} · ${escapeHtml(groupBy(items, angleName).map(([angle]) => angle).join(", "))}</span></summary>
+          ${foldHtml(items)}
+          <div class="raw-plot-angles">${groupBy(items, angleName).map(([angle, cards]) => `
+            <section><h3>${escapeHtml(angle)}</h3>
+            <div class="raw-plot-cards">${cards.map(cardHtml).join("")}</div></section>`).join("")}</div>
         </details>`).join("")}`;
   }
 
@@ -126,8 +139,16 @@
         draw();
         return;
       }
+      const more = event.target.closest("[data-raw-more]");
+      if (more) {
+        more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true"));
+        return;
+      }
       const card = event.target.closest("[data-raw-plot]");
-      if (card) openPictures(shown, Number(card.dataset.rawPlot));
+      if (!card) return;
+      // Going through the pictures passes over the folded ones.
+      const open = [...box.querySelectorAll("[data-raw-plot]")].filter((item) => !item.matches('[aria-expanded="false"] ~ * .raw-plot-beside'));
+      openPictures(open.map((item) => shown[Number(item.dataset.rawPlot)]), open.indexOf(card));
     });
   }
 

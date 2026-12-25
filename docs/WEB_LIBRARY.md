@@ -73,6 +73,8 @@ The Library page (`index.html?view=library`) shows every published Sample in one
 
 An open Sample shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the test, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.
 
+The plots are as small as the loops above them and open large on a click. The signal is shown (1ω X, 2ω Y, 3ω X, the height of an AFM image); what only accompanies it in the same file is folded per temperature behind a button that names the signals and their number. The export marks it (`beside`). Where the labels do not decide, as for a lock-in channel of unknown harmonic or the bridges of the PPMS, nothing is folded.
+
 The export gives every plot and loop a `test` (`scripts/web_library_export/measured_kind.py`, the only place with this rule). What was swept decides: temperature is `RT`, angle `rotation`, current `IV`, position `AFM`, reciprocal space `RSM`. A field sweep is `AHE` (Rxy, with 1ω, 2ω and 3ω as orders of the same test) or `MR` (Rxx) by the method label and the Rxx or Rxy in the file name. The symmetry of a linear loop under field reversal only checks that label. A contradiction is given in `testReview`; without a usable label `test` stays empty.
 
 - `web_library_export/raw_plots.py` reads the records under `_spinlab/raw_plots/` and only sorts them. A recorded temperature within 1 % of a whole number is filed under it.

@@ -44,6 +44,20 @@ def plot_id(record: dict[str, Any], plot: dict[str, Any]) -> str:
     return f"{record.get('sourceID')}/{plot.get('id')}"
 
 
+def _is_signal(plot: dict[str, Any], test: str | None) -> bool:
+    """Whether a plot shows the signal itself: the component of its harmonic, or the height of an AFM image. Without a label that decides, yes."""
+    component = plot.get("component")
+    if test == "AFM":
+        return str(plot.get("signal") or "height").lower().startswith("height")
+    return component is None or SIGNAL.get(plot.get("harmonic"), component) == component
+
+
+def _beside(record: dict[str, Any], plot: dict[str, Any], test: str | None) -> bool:
+    """Whether a plot only accompanies the signal that the same file has as well. The page folds these."""
+    return not _is_signal(plot, test) and any(
+        _is_signal(other, test) for other in record["plots"] if other.get("harmonic") == plot.get("harmonic"))
+
+
 def _curves(root: Path, uid: str, name: str) -> dict[str, dict[str, Any]]:
     """The drawn points of one record by plot; nothing when they are missing or cannot be read."""
     try:
@@ -209,6 +223,8 @@ def collect_raw_plots(library_root: Path, uid_to_key: dict[str, str]) -> tuple[d
                 continue
             pictures.setdefault(sha, source)
             samples.setdefault(uid, {"schema": WEB_SCHEMA, "sampleUID": uid, "plots": []})["plots"].append(_plot_entry(record, plot) | _test(record, plot, points))
+            if _beside(record, plot, samples[uid]["plots"][-1]["test"]):
+                samples[uid]["plots"][-1]["beside"] = True
     for sample in samples.values():
         sample["plots"].sort(key=_order)
     return samples, pictures, warnings

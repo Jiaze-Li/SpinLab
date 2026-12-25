@@ -193,11 +193,16 @@
 
   // MARK: opening in place
 
+  // What stays in view inside an open card stops below its header, which takes two lines on a phone.
+  const heads = new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty("--ov-head", `${target.offsetHeight}px`));
+
   /** Puts the panels of the page into the card of the open Sample, or back beside the list of Compare. */
   function placePanels(card) {
+    heads.disconnect();
     const panels = [".charts-panel", ".metadata-panel"].map((name) => document.querySelector(name));
     document.querySelector(".ov-detail")?.remove();
     if (card) {
+      heads.observe(card.querySelector("header"));
       const detail = document.createElement("div");
       detail.className = "ov-detail";
       detail.append(...panels);

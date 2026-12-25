@@ -105,6 +105,7 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 .ov-detail .charts-panel-head { display: none; }
 .ov-detail .charts-body, .ov-detail .metadata-body { overflow: visible; }
 .ov-detail .raw-plots { scroll-margin-top: calc(var(--ov-bar, 56px) + 52px); }
+.ov-detail .raw-plot-temperature summary { top: calc(var(--ov-bar, 56px) + var(--ov-head, 42px)); }
 
 .ov-large { width: min(920px, 100vw - 16px); max-height: calc(100dvh - 16px); margin: auto; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); overflow: hidden auto; }
 .ov-large::backdrop { background: rgba(0, 0, 0, .5); }
@@ -136,6 +137,7 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
   .has-site-nav .ov-card[data-open] > header { top: calc(var(--ov-bar, 56px) + 48px); }
   html:has(.lib-cards) { scroll-padding-top: calc(var(--ov-bar, 56px) + 54px); }
   .has-site-nav .ov-detail .raw-plots { scroll-margin-top: 52px; }
+  .has-site-nav .ov-detail .raw-plot-temperature summary { top: calc(var(--ov-bar, 56px) + var(--ov-head, 42px) + 48px); }
   /* As many samples side by side as fit; an open one takes the whole width and the next ones fill the gap. */
   #ov-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); }
   .ov-card[data-open], .ov-pictures-only .ov-card[data-open] { grid-column: 1 / -1; }

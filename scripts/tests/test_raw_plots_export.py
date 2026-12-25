@@ -211,6 +211,20 @@ def test_lists_are_sorted_and_only_published_samples_have_one(library: Path, tmp
     assert counts == [5, None]
 
 
+def test_only_what_accompanies_the_signal_of_the_same_file_is_folded(library: Path, tmp_path: Path) -> None:
+    def lockin(harmonic: int | None, component: str) -> dict:
+        return {"signal": f"{harmonic} {component}", "component": component, "xQuantity": "field", **({"harmonic": harmonic} if harmonic else {})}
+    add_record(library, "src_f1", [lockin(n, c) for n in (1, 2, 3, None) for c in "xy"], uid="smp_two", method="3w")
+    add_record(library, "src_f2", [lockin(3, "y")], uid="smp_two", method="3w")
+    add_record(library, "src_f3", [{"signal": name, "xQuantity": "position"} for name in ("HeightRetrace", "PhaseRetrace")], uid="smp_two")
+    add_record(library, "src_f4", [{"signal": name, "xQuantity": "field"} for name in ("Bridge 1", "Bridge 2")], uid="smp_two", method="MR")
+    export(library, tmp_path / "public")
+    plots = json.loads((tmp_path / "public" / "raw-plots" / "samples" / "smp_two.json").read_text())["plots"]
+    assert len(plots) == 13
+    assert sorted((p["file"], p["signal"]) for p in plots if p.get("beside")) == [
+        ("src_f1.lvm", "1 y"), ("src_f1.lvm", "2 x"), ("src_f1.lvm", "3 y"), ("src_f3.lvm", "PhaseRetrace")]
+
+
 def test_a_second_export_adds_only_new_pictures_and_drops_unused_ones(library: Path, tmp_path: Path) -> None:
     output = tmp_path / "public"
     export(library, output)
@@ -290,11 +304,11 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
     seen = page_check.extract_result(dom)
     assert seen, "the page script did not finish"
     assert seen["first"]["methods"] == ["AHE 4", "RT 1"]
-    assert seen["first"]["temperatures"] == ["10 K 30°", "80 K 120°"] and seen["first"]["angles"] == ["30°", "120°"]
+    assert seen["first"]["temperatures"] == ["AHE · 10 K 2 plots · 30°", "AHE · 80 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "120°"]
     assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
     assert seen["first"]["review"] == ["To review: only <3 points"]
     assert seen["empty"] == [] and seen["row"] == ["5"]
     assert seen["lightbox"].startswith("./raw-plots/images/")
-    assert seen["review"]["temperatures"] == ["10 K 30°"] and len(seen["review"]["signals"]) == 1
-    assert seen["rt"]["temperatures"] == ["No fixed temperature Wafer"] and seen["rt"]["signals"] == ["R"]
+    assert seen["review"]["temperatures"] == ["AHE · 10 K 1 plot · 30°"] and len(seen["review"]["signals"]) == 1
+    assert seen["rt"]["temperatures"] == ["RT · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
     assert seen["other"] == {"sections": 0, "text": ["No chart images were exported for this sample."]}

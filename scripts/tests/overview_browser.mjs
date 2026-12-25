@@ -47,7 +47,8 @@ samples[3].loops.push(loop('smp_3', 's3_77', 3, 77, 33, 0.02));
 samples[6].loops.push(loop('smp_6', 's6_stray', 3, 330, 10, 5, { stray: true, review: ['A reading jumps away'] }));
 samples[2].tests.RT = 5; samples[4].tests.MR = 1;
 samples.push({ uid: 'smp_rt', id: 'Y1||A|001', name: 'Y1 - A(001)', batch: 'Y1', loops: [], tests: { RT: 2, AFM: 1 }, newest: '2026-05-01T00:00:00Z', stamp: 'rt' });
-const pictures = { smp_rt: [['h1/0', 'RT', 'Bridge 1'], ['h1/1', 'RT', 'Bridge 2'], ['h2/0', 'RT', 'Bridge 1'], ['f/0', 'AFM', 'HeightRetrace']], smp_2: [0, 1, 2, 3, 4].map((n) => [`r${n}/0`, 'RT', 'Bridge 1']), smp_4: [['m/0', 'MR', 'Bridge 1']] };
+const pictures = { smp_rt: [['h1/0', 'RT', 'Bridge 1'], ['h1/1', 'RT', 'Bridge 2'], ['h2/0', 'RT', 'Bridge 1'], ['f/0', 'AFM', 'HeightRetrace']], smp_2: [0, 1, 2, 3, 4].map((n) => [`r${n}/0`, 'RT', 'Bridge 1']), smp_4: [['m/0', 'MR', 'Bridge 1']],
+  smp_7: [0, 30, 60, 90, 120, 150].flatMap((angle) => [[1, 'X'], [1, 'Y', true], [3, 'X'], [3, 'Y', true]].map(([harmonic, part, beside]) => [`d${angle}/${harmonic}${part}`, 'AHE', part, { harmonic, beside, device: `${angle}deg`, temperatureK: 10 }])) };
 // The Library itself: every sample above and one nothing was measured of.
 const COUNT = LOOPS + 2;
 const library = () => ({ layoutVersion: 2, libraryId: 'lib_test', batches: [], filters: { batchIds: [] }, sourceSummary: { sampleCount: samples.length + 1 }, samples: [...samples, { uid: 'smp_none', id: 'Z1||A|001', name: 'Z1 - A(001)', batch: 'Z1', loops: [] }]
@@ -75,7 +76,7 @@ const server = http.createServer((req, res) => {
   }
   const uid = /^\/raw-plots\/(curves|samples)\/(smp_\d+)\.json$/.exec(path);
   if (uid?.[1] === 'curves') return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: uid[2], curves: curves.get(uid[2]) });
-  if (path.startsWith('/raw-plots/samples/') && pictures[path.slice(19, -5)]) return json({ plots: pictures[path.slice(19, -5)].map(([id, test, signal]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: id === 'h2/0' ? ['not sure'] : [] })) });
+  if (path.startsWith('/raw-plots/samples/') && pictures[path.slice(19, -5)]) return json({ plots: pictures[path.slice(19, -5)].map(([id, test, signal, more]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: id === 'h2/0' ? ['not sure'] : [], ...more })) });
   if (uid) return json({ plots: samples[Number(uid[2].slice(4))].loops.flatMap((l) => [{ id: l.id, test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/a.png', signal: 'X' }, { id: l.id.replace('/0', '/1'), test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/b.png', signal: 'Y' }]) });
   const file = join(template, path.slice(1));
   if (!MIME[extname(path)] || !existsSync(file)) { res.writeHead(404); res.end(); return; }
@@ -292,6 +293,24 @@ try {
       await open();
       assert.match(await run(`return ${card('smp_none')}.innerText`), /No recorded data/);
       assert.equal(await run(`return $$('.ov-card[data-open]').length`), 0);
+    });
+    await check('recorded plots are small, what accompanies the signal is folded with its number, sample and test stay in view', async () => {
+      await run(`$('.ov-toggle', ${card('smp_7')}).click()`);
+      await until(`$('.raw-plot-card', ${card('smp_7')})`, 'the recorded plots');
+      const seen = await run(`const card = ${card('smp_7')}, on = () => $$('.raw-plot-card', card).filter((n) => n.getClientRects().length), more = $('.raw-plot-more', card);
+        const top = (n) => Math.round(n.getBoundingClientRect().top), out = { first: on().length, signals: [...new Set(on().map((n) => $('.raw-plot-signal', n).textContent))], more: getComputedStyle(more, '::after').content };
+        out.perRow = on().filter((n) => top(n) === top(on()[0])).length; out.width = on()[0].offsetWidth; out.loop = $('.ov-loops .ov-panel', card).offsetWidth;
+        on()[1].click(); out.opened = state.lightbox?.index ?? $('#lightbox-image').getAttribute('src'); $('#lightbox-close').click();
+        more.click(); out.all = on().length; scrollBy(0, top(on().at(-1)) - innerHeight + 200); await new Promise((r) => setTimeout(r, 200));
+        const summary = $('.raw-plot-temperature summary', card), head = $('header', card).getBoundingClientRect(); out.head = head.top; out.gap = summary.getBoundingClientRect().top - head.bottom;
+        out.says = summary.innerText; more.click(); out.again = on().length; $('.ov-toggle', card).click(); return out`);
+      assert.deepEqual([seen.first, seen.all, seen.again], [12, 24, 12]);
+      assert.deepEqual(seen.signals, ['1ω · X', '3ω · X']);
+      assert.match(seen.more, /Show 12 more: 1ω · Y, 3ω · Y/);
+      assert.ok(size.name === 'phone' ? seen.perRow === 2 : seen.perRow >= 4, `${seen.perRow} in a row, ${seen.width} px beside loops of ${seen.loop} px`);
+      assert.ok(seen.head >= 0 && Math.abs(seen.gap) < 6, `header at ${seen.head}, the test ${seen.gap} px below it`);
+      assert.match(seen.says, /AHE · 10 K\s+24 plots/);
+      assert.ok(seen.opened, 'a click opens the plot');
     });
     await check('compare is reached from a sample and leads back to it', async () => {
       const visible = () => run(`const on = (s) => $(s).getClientRects().length > 0; return { list: on('#ov-list'), panel: on('.samples-panel'), controls: on('#compare-controls'), sort: on('#ov-sort'), search: on('#search') }`);
