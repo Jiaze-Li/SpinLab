@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T10:21:34.006Z",
+  "task": {
+    "id": "relay-main-actor",
+    "branch": "relay-main-actor",
+    "title": "relay-main-actor",
+    "task": "Development branch: relay-main-actor",
+    "started": "2026-12-25T18:21:13+08:00",
+    "status": "In progress",
+    "current": "Keep the background run alive when the measurement relay reads the Rules Book",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "a2748003b5e561219a62909ae7abe6c280d9f1c3",
+        "branch": "relay-main-actor",
+        "timestamp": "2026-12-25T18:21:13+08:00",
+        "message": "Keep the background run alive when the measurement relay reads the Rules Book"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
