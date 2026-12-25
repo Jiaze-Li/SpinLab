@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T10:21:34.006Z",
+  "updatedAt": "2026-12-25T10:21:38.062Z",
   "task": {
     "id": "relay-main-actor",
     "branch": "relay-main-actor",
@@ -19,7 +19,14 @@
         "message": "Keep the background run alive when the measurement relay reads the Rules Book"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 908,
+      "state": "open",
+      "title": "Keep the background run alive when the measurement relay reads the Rules Book",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/908",
+      "merged": false,
+      "updatedAt": "2026-12-25T10:21:20Z"
+    },
     "completed": null,
     "outcome": null
   }
