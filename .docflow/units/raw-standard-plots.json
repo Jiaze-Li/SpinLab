@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T09:15:10.609Z",
+  "task": {
+    "id": "raw-standard-plots",
+    "branch": "raw-standard-plots",
+    "title": "raw-standard-plots",
+    "task": "Development branch: raw-standard-plots",
+    "started": "2026-12-25T17:14:46+08:00",
+    "status": "In progress",
+    "current": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "33cf66e3661ce726d0027b57a852e9593d3e28c6",
+        "branch": "raw-standard-plots",
+        "timestamp": "2026-12-25T17:14:46+08:00",
+        "message": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
