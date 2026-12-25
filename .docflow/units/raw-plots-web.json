@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T10:09:48.712Z",
+  "updatedAt": "2026-12-25T10:21:55.116Z",
   "task": {
     "id": "raw-plots-web",
     "branch": "raw-plots-web",
@@ -8,7 +8,7 @@
     "task": "Development branch: raw-plots-web",
     "started": "2026-12-25T18:05:22+08:00",
     "status": "In progress",
-    "current": "Run the phone page tests when the raw-value plot section changes",
+    "current": "Record the page template digest with the raw-value plot files in the offline cache",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-25T18:09:29+08:00",
         "text": "Merge remote-tracking branch 'origin/main' into raw-plots-web"
+      },
+      {
+        "at": "2026-12-25T18:21:40+08:00",
+        "text": "Run the phone page tests when the raw-value plot section changes"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "raw-plots-web",
         "timestamp": "2026-12-25T18:09:29+08:00",
         "message": "Run the phone page tests when the raw-value plot section changes"
+      },
+      {
+        "sha": "e0d40fd95edf4a248f7d64ebbe5328d607c9c130",
+        "branch": "raw-plots-web",
+        "timestamp": "2026-12-25T18:21:40+08:00",
+        "message": "Record the page template digest with the raw-value plot files in the offline cache"
       }
     ],
     "pr": {
