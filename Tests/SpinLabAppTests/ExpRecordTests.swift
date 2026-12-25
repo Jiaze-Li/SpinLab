@@ -51,20 +51,32 @@ struct ExpOldQueueTests {
 @Suite("Exp late layout", .layoutNotes)
 struct ExpLateTests {
     struct Late: View {
+        let byTask: Bool
         @State var height: CGFloat = 40
         var body: some View {
             TextField("x", text: .constant("")).frame(width: 100)
                 .padding(.top, height)
-                .task { try? await Task.sleep(for: .milliseconds(120)); height = 80 }
+                .onAppear { if !byTask { Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { _ in MainActor.assumeIsolated { height = 80 } } } }
+                .task { if byTask { try? await Task.sleep(for: .milliseconds(20)); height = 80 } }
         }
     }
-    @Test("A page that grows after the test measured it")
-    func late() {
-        let hosting = NSHostingView(rootView: Late())
+    @Test("A page that grows after the test measured it", arguments: [true, false])
+    func late(byTask: Bool) {
+        let hosting = NSHostingView(rootView: Late(byTask: byTask))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
         for _ in 0..<3 { hosting.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        LayoutNotes.measured(hosting, "late page")
+        LayoutNotes.measured(hosting, byTask ? "grows by task" : "grows by timer")
         #expect(hosting.fittingSize.height > 90)
+    }
+}
+
+@Suite("Exp tasks")
+struct ExpTaskPoolTests {
+    @Test("Other tests hold every thread of the Swift tasks")
+    func pool() {
+        for _ in 0..<64 { Task.detached { Thread.sleep(forTimeInterval: 4) } }
+        Thread.sleep(forTimeInterval: 3)
+        #expect(Bool(false))
     }
 }

@@ -19,13 +19,14 @@ def notes(tag):
         for line in open(f):
             r = line.rstrip("\n").split("\t", 4)
             c[r[2]] += 1
-            if r[2] in ("queue", "tasks", "main", "paused") and not r[4].startswith("waiting"): top[r[2]].append(float(r[4].split()[1]))
+            if r[2] in ("queue", "tasks", "main", "paused", "slept") and not r[4].startswith("waiting"): top[r[2]].append(float(r[4].split()[1]))
             elif r[2] in ("misread", "late", "moved", "redrawn", "still", "screen", "screen-changed", "slept") and c[r[2]] <= 6: print("   ", r[2:], flush=True)
     print("   [NOTES]", tag, dict(c), {k: sorted(v)[-6:] for k, v in top.items()}, flush=True)
 for step in os.environ["EXP"].split():
     t = time.time()
     if step == "queue": print("[EXP] queue", go("queue", ["ExpOldQueueTests"], 1, EXP_FILL="30"), flush=True); show("queue"); notes("queue"); os.system("grep -c . explogs/queue-0.log; tail -5 explogs/queue-0.log")
-    if step == "late": print("[EXP] late", go("late", ["ExpLateTests"], 1), flush=True); show("late"); os.system("tail -5 explogs/late-0.log")
+    if step == "late": print("[EXP] late", go("late", ["ExpLateTests"], 1), flush=True); show("late", 3); os.system("tail -5 explogs/late-0.log")
+    if step == "tasks": print("[EXP] tasks", go("tasks", ["ExpTaskPoolTests"], 1), flush=True); show("tasks"); notes("tasks")
     if step == "taller": print("[EXP] taller", go("taller", ["ControlsSurfaceWorkflowTests"], 1, EXP_TALLER="1"), flush=True); show("taller"); notes("taller")
     if step == "layout":
         hogs = [subprocess.Popen(["nice", "-n", "10", sys.executable, "-c", "while True: pass"]) for _ in range(4)]
@@ -39,8 +40,8 @@ for step in os.environ["EXP"].split():
             e = dict(os.environ, SPINLAB_TEST_WORKERS=os.environ.get("SPINLAB_TEST_WORKERS", "4"))
             if mode == "off": e["EXP_NOTES_OFF"] = "1"
             else: e.update(SPINLAB_WATCHDOG_KEEP_ARTIFACTS="1", SPINLAB_WATCHDOG_ARTIFACT_DIR=os.path.abspath("explogs/art-all"))
-            s = time.time(); r = subprocess.run([sys.executable, "scripts/run_tests_in_parallel.py", "--skip", "ControlsContractGuardTests"], env=e, capture_output=True, text=True)
+            s = time.time(); r = subprocess.run([sys.executable, "scripts/run_tests_in_parallel.py", "--skip", "ControlsContractGuardTests", "--skip", "ExpLateTests", "--skip", "ExpTaskPoolTests", "--skip", "ExpOldQueueTests"], env=e, capture_output=True, text=True)
             print(f"[EXP] all notes {mode}: exit {r.returncode}, {time.time()-s:.0f}s, load {os.getloadavg()[0]:.0f}", flush=True)
-            print("\n".join(l for l in r.stdout.splitlines() if "✘" in l or "record:" in l or "ran" in l)[:9000], flush=True)
+            print("\n".join(l for l in r.stdout.splitlines() if "✘" in l or "record:" in l or "ran" in l or "chunk" in l)[:9000], flush=True)
         notes("all")
     print(f"[EXP] {step} took {time.time()-t:.0f}s", flush=True)

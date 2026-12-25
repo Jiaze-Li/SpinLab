@@ -61,11 +61,15 @@ def test_a_misread_text_field_is_named_with_the_whole_message(tmp_path, monkeypa
                  note(1002, "screen", "1512x982 at 2.0x"),
                  note(1003, "misread", "iv, 300 pt wide: a text field in controls.plot.ranges is 24.0 pt high but asks for 23.0 pt", file),
                  note(1003, "misread", "other, 300 pt wide: a text field is 24.0 pt high but asks for 23.0 pt", "OtherTests.swift"),
-                 note(1018, "still", "0", file))
+                 note(1003, "misread", "afm, 300 pt wide: a text field in controls.specific.bar is 23.0 pt high but asks for 24.0 pt", file),
+                 note(1003, "misread", "rt, 300 pt wide: a text field in controls.plot.ranges is 24.0 pt high but asks for 23.0 pt", file),
+                 note(1003, "left-out", "rt", file),
+                 note(1018, "looked", "0", file))
     assert f'"{LAYOUT}" failed at {file}:107' in text and "2 issues, test took 18.4 s, commit c935d649" in text
     assert "(0.0, 124.0, 290.0, 54.0) vs (0.0, 124.0, 290.0, 52.0)" in text and "also: ↳ .iv Plot differs @364" in text
     [only] = unusual(text)
-    assert "another height than it asks for: iv, 300 pt wide" in only and "other, 300" not in only
+    assert "another height than it asks for: iv, 300 pt wide" in only
+    assert not any(name in only for name in ("other, 300", "afm, 300", "rt, 300")) and "1 other text fields a wrong height" in text
     assert "no surface changed after it had been measured" in text and "text fields: all" not in text
     assert "load 74" in text and "Wide pages fit" in text
 
@@ -82,10 +86,10 @@ def test_work_that_never_got_a_thread_is_named(tmp_path, monkeypatch):
 def test_a_plain_mistake_is_not_blamed_on_the_mac(tmp_path, monkeypatch):
     # Waits before and after the test, short ones, a busy main thread and other tests' layouts say nothing about it.
     text = write(tmp_path, monkeypatch, queue_run(), note(1990.0, "queue", "waited 9.00"), note(2039.0, "queue", "waited 9.00"),
-                 note(2010.0, "tasks", "waited 0.70"), note(2015.0, "main", "waited 3.00"),
+                 note(2010.0, "tasks", "waited 0.70"), note(2015.0, "main", "waited 8.00"),
                  note(2010.0, "late", "sheet: 1 of 3 parts moved", "SheetTests.swift"))
     assert unusual(text) == [] and "Unusual during this test: nothing" in text
-    assert "the main thread: work started within 3.0 s" in text
+    assert "the main thread: work started within 8.0 s, as is usual in a full run" in text
 
 
 def test_without_notes_it_says_that_threads_were_not_measured(tmp_path, monkeypatch):
@@ -112,6 +116,8 @@ def test_the_public_log_never_shows_what_a_test_read_from_his_files(tmp_path, mo
     [saved] = (tmp_path / "records").glob("*.txt")
     assert "1.234" in saved.read_text(encoding="utf-8") and "secret" in saved.read_text(encoding="utf-8")
     assert "1.234" not in record.public(issue) and "AFMRealDataAcceptanceTests.swift:50" in record.public(issue)
+    xctest = f"{Path.home()}/r/AFMRealFileSmokeTests.swift:31: error: -[SpinLabAppTests.A testB] : 1.234 is wrong"
+    assert record.public(xctest).startswith("~/r/AFMRealFileSmokeTests.swift:31") and "1.234" not in record.public(xctest)
     assert record.public(f"✘ {Path.home()}/x") == "✘ ~/x"
     monkeypatch.setenv("SPINLAB_ON_GITHUB_MAC", "1")
     assert "1.234" in record.public(issue)
