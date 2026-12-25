@@ -216,7 +216,7 @@
       });
       return { ok: false, conflict: true, status: 409 };
     }
-    if (record.kind === "researchPlanSet" && [400, 413, 422].includes(response.status)) {
+    if (["researchPlanSet", "starSet"].includes(record.kind) && [400, 403, 413, 422].includes(response.status)) {
       await updateOutboxRecord(record.operation_id, {
         status: "rejected", receipt: { message: "The site refused this edit. Check the text and site version." },
       });

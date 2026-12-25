@@ -19,6 +19,7 @@
         </select></label>
         <label><span>Temperature</span> <select id="ov-temperature"><option value="">Clearest of each</option></select></label>
         <label class="ov-check"><input id="ov-infer" type="checkbox" /> Inferred half</label>
+        <button type="button" id="ov-starred" aria-pressed="false" disabled>★ Starred</button>
         <span id="ov-count" role="status">Loading…</span>
         <button type="button" id="ov-seen" hidden></button>
       </div>
@@ -35,8 +36,11 @@
     </main>
     <dialog id="ov-large" aria-labelledby="ov-large-title"></dialog>
     <script src="./site-nav.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./op-crypto.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./mobile-store.js?v=__ASSET_VERSION__" defer></script>
     <script src="./overview-model.js?v=__ASSET_VERSION__" defer></script>
     <script src="./overview-draw.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-stars.js?v=__ASSET_VERSION__" defer></script>
     <script src="./overview.js?v=__ASSET_VERSION__" defer></script>
   </body>
 </html>

@@ -98,6 +98,17 @@ def test_the_overview_gets_every_loop_with_its_labels_and_unchanged_curve(librar
     assert set(loops) < set(pictures_by_id), "every loop finds its recorded picture"
 
 
+def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_a", 3, "x")
+    add_loop(library, "src_b", 3, "x", uid="smp_two")
+    _write_json(library / "batches" / "PN900" / "samples" / "S1" / "sample.json", {"id": "S1", "sampleUID": UID, "starred": True})
+    _write_json(library / "batches" / "PN900" / "samples" / "S2" / "sample.json", {"id": "S2", "sampleUID": "smp_two"})
+    output = tmp_path / "public"
+    export(library, output)
+    assert {s["uid"]: s.get("starred") for s in overview(output)["samples"]} == {UID: True, "smp_two": None}
+    assert "libraryId" in overview(output)
+
+
 def test_a_loop_without_its_curve_is_reported_and_new_data_only_adds(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_a", 3, "x")
     output = tmp_path / "public"

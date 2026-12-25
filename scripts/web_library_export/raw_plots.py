@@ -60,7 +60,7 @@ def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] 
     return entry
 
 
-def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_key: dict[str, str]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
+def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_key: dict[str, str], disk_samples: dict[str, dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """(each published Sample with its loops, the curves of each Sample by UID, what could not be used)."""
     root = library_root / "_spinlab" / "raw_plots"
     overview: list[dict[str, Any]] = []
@@ -97,6 +97,8 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][entry["id"]] = points[plot["id"]]
         if loops:
             overview.append({"uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops})
+            if disk_samples.get(uid, {}).get("starred"):
+                overview[-1]["starred"] = True
     return overview, curves, warnings
 
 
@@ -106,13 +108,13 @@ def _write_compact(path: Path, payload: Any) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
-def write_overview(output_dir: Path, overview: list[dict[str, Any]], curves: dict[str, dict[str, Any]]) -> None:
+def write_overview(output_dir: Path, overview: list[dict[str, Any]], curves: dict[str, dict[str, Any]], library_id: str | None) -> None:
     target = output_dir / OUTPUT_NAME
     if not overview:
         (target / "overview.json").unlink(missing_ok=True)
         shutil.rmtree(target / "curves", ignore_errors=True)
         return
-    _write_compact(target / "overview.json", {"schema": OVERVIEW_SCHEMA, "samples": overview})
+    _write_compact(target / "overview.json", {"schema": OVERVIEW_SCHEMA, "libraryId": library_id, "samples": overview})
     for uid, sample in curves.items():
         _write_compact(target / "curves" / f"{uid}.json", sample)
     for path in (target / "curves").glob("*.json"):

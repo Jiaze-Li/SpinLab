@@ -47,12 +47,22 @@ samples[3].loops.push(loop('smp_3', 's3_77', 3, 77, 33, 0.02));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css' };
 const requested = [];
 let failing = null;
+// The cloud queue: what the page sent, whether SpinLab has saved it, and when the site was published last.
+let ops = [], applied = false, refuse = false, exportedAt = '2026-02-01T00:00:00Z';
 const server = http.createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   requested.push(path);
   const json = (value) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
   if (path === failing) { res.writeHead(500); res.end(); return; }
-  if (path === '/raw-plots/overview.json') return json({ schema: 'spinlab.raw-plot-overview/v1', samples });
+  if (path === '/raw-plots/overview.json') return json({ schema: 'spinlab.raw-plot-overview/v1', libraryId: 'lib_test', samples });
+  if (path === '/data/export_report.json') return json({ exportedAt });
+  if (path === '/api/ops/status') return json({ operations: ops.map((op) => ({ operation_id: op.operation_id, status: applied ? 'applied' : 'accepted', receipt: applied ? { applied_at: '2026-03-01T00:00:00Z' } : null })) });
+  if (path === '/api/ops') {
+    let body = '';
+    req.on('data', (part) => { body += part; });
+    req.on('end', () => { if (refuse) { res.writeHead(400); res.end('{}'); return; } ops.push(JSON.parse(body)); json({ status: 'accepted' }); });
+    return;
+  }
   const uid = /^\/raw-plots\/(curves|samples)\/(smp_\d+)\.json$/.exec(path);
   if (uid?.[1] === 'curves') return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: uid[2], curves: curves.get(uid[2]) });
   if (uid) return json({ plots: samples[Number(uid[2].slice(4))].loops.flatMap((l) => [{ id: l.id, image: 'images/a.png', signal: 'X' }, { id: l.id.replace('/0', '/1'), image: 'images/b.png', signal: 'Y' }]) });
@@ -85,6 +95,8 @@ try {
   };
   for (const size of [{ name: 'desktop', width: 1440, height: 900, scale: 1 }, { name: 'phone', width: 390, height: 844, scale: 2 }]) {
     failing = null;
+    ops = []; applied = false; refuse = false; exportedAt = '2026-02-01T00:00:00Z';
+    samples.forEach((s) => { delete s.starred; });
     const { browserContextId } = await send('Target.createBrowserContext'); // nothing remembered from the other size
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -230,6 +242,34 @@ try {
       assert.match(text, /2 not placed/);
       assert.match(text, /harmonic not known/);
       assert.match(text, /s2_wafer\.lvm/);
+    });
+    await check('a star is sent as the researcher\'s own, shows at once, survives a reload and filters the list', async () => {
+      const state = () => run(`return { on: $$('.ov-star[aria-pressed="true"]').map((n) => n.closest('.ov-card').dataset.uid), shown: $$('.ov-card').filter((n) => !n.hidden).length, filter: $('#ov-starred').disabled }`);
+      assert.deepEqual(await state(), { on: [], shown: COUNT, filter: true }, 'without a star the whole list shows');
+      await run(`$('.ov-star', ${card('smp_7')}).click()`);
+      await until(`$('.ov-star[aria-pressed="true"]')`, 'the star');
+      for (let i = 0; i < 60 && !ops.length; i += 1) await sleep(50);
+      assert.deepEqual(ops.map((op) => [op.kind, op.target_library_id, op.target, op.baseline, op.payload]), [['starSet', 'lib_test', { sample_uid: 'smp_7' }, {}, { starred: true }]]);
+      await run(`$('#ov-starred').click()`);
+      assert.deepEqual(await state(), { on: ['smp_7'], shown: 1, filter: false });
+      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await until(`$('.ov-star[aria-pressed="true"]')`, 'the star after a reload, before SpinLab published it');
+      assert.equal((await state()).shown, 1, 'the choice is kept');
+      // Saved and published: the page now takes it from the Library, also on another device.
+      applied = true; exportedAt = '2026-04-01T00:00:00Z'; samples[7].starred = true; samples[8].starred = true;
+      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await until(`$$('.ov-star[aria-pressed="true"]').length === 2`, 'the published stars');
+      await run(`$('.ov-star', ${card('smp_8')}).click()`);
+      await until(`$$('.ov-star[aria-pressed="true"]').length === 1`, 'taking a star off');
+      await run(`$('#ov-starred').click()`);
+      assert.equal((await state()).shown, COUNT);
+    });
+    await check('a star the site refuses goes back and says so', async () => {
+      refuse = true;
+      await run(`$('.ov-star', ${card('smp_6')}).click()`);
+      await until(`$('.ov-star-failed', ${card('smp_6')})`, 'the message');
+      assert.equal(await run(`return $('.ov-star', ${card('smp_6')}).getAttribute('aria-pressed')`), 'false');
+      refuse = false;
     });
     await check('new data is marked after the first visit, until the sample is opened', async () => {
       assert.equal(await run(`return $$('.ov-new').length`), 0);

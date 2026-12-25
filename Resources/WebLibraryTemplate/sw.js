@@ -37,6 +37,7 @@ const SHELL_URLS = [
   "./overview.css?v=__ASSET_VERSION__",
   "./overview-model.js?v=__ASSET_VERSION__",
   "./overview-draw.js?v=__ASSET_VERSION__",
+  "./overview-stars.js?v=__ASSET_VERSION__",
   "./overview.js?v=__ASSET_VERSION__",
 ];
 

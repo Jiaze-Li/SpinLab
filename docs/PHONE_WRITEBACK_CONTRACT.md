@@ -1,6 +1,6 @@
 # Phone Write-Back Contract
 
-This document defines the contract for phone writes from the published Web Library (`SpinLab-Web-Library`) back into the desktop `SpinLab` application: new samples, growth, Sample Results, notes and photos. SpinLab owns the canonical field definitions, required-field rules and desktop ingestion semantics. The Cloudflare Pages Functions in `SpinLab-Web-Library` act as transport and storage queues and must remain compatible with this contract.
+This document defines the contract for phone writes from the published Web Library (`SpinLab-Web-Library`) back into the desktop `SpinLab` application: new samples, growth, Sample Results, notes, photos and stars. SpinLab owns the canonical field definitions, required-field rules and desktop ingestion semantics. The Cloudflare Pages Functions in `SpinLab-Web-Library` act as transport and storage queues and must remain compatible with this contract.
 
 ## 1. Operation Queue
 
@@ -16,6 +16,7 @@ records the outcome in `_spinlab/phone_ops_log.json` and ACKs it with `POST /api
 | `newSample`, `addLayer`, `editGrowth` | `PhoneGrowthApplier` (or New Sample create) | Growth / Sample services |
 | `resultSet` | `PhoneResultApplier` | Sample Result service |
 | `noteSet` | `PhoneNoteApplier` | `LibraryNoteService.setNote` (Sample `notes` in `sample.json`) |
+| `starSet` | `PhoneStarApplier` | `starred` in `sample.json`, written only here |
 | `researchPlanSet` | `ResearchPlanStore` | Append Markdown in `records/research-plan/` under the V2 Library lease |
 | `attachmentAdd` | `PhoneAttachmentApplier` | `SampleAttachmentService.add` (same as Desktop Add Photos) |
 
@@ -133,6 +134,7 @@ Growth parameters are sent by Tag ID. The page also fills `growthMaterial`, `sub
 ## 5. Notes and Photos
 
 - **Notes (`noteSet`)**: `target.sample_uid`; `baseline.expected_notes_hash` (the `notesHash` the page showed) and `publish_version`; `payload.note_text`. The desktop writes the Sample's `notes` in `sample.json`; the exporter publishes `notes` and `notesHash` in `library.json`. The templates never call the retired `/api/note` endpoint.
+- **Stars (`starSet`)**: `target.sample_uid`; `baseline` is empty; `payload.starred` is true or false. The last one wins. The cloud takes it only from the signed-in page (`isBrowserSessionRequest`), so a star is always the researcher's own. The exporter publishes it in `raw-plots/overview.json`.
 - **Photos (`attachmentAdd`)**: the phone uploads the bytes first with
 `PUT /api/ops/attachment?operation_id=&sha256=&byte_size=` (kept as sent, JPEG/PNG/HEIC, at most 50 MB),
 then submits the operation; the cloud accepts it only when the upload is there. Desktop downloads with

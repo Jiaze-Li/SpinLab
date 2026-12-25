@@ -3,7 +3,7 @@
 // a Sample load when it comes near. What belongs where is decided in overview-model.js.
 (function () {
   const { build, blockAt, order, petals } = window.SpinLabOverview;
-  const draw = window.SpinLabOverviewDraw;
+  const draw = window.SpinLabOverviewDraw, stars = window.SpinLabOverviewStars;
   const ROOT = "./raw-plots/", KEPT = "spinlab.overview", SEEN = "spinlab.overview.seen";
   const SIGNAL = { 1: "X", 2: "Y", 3: "X" };
   const $ = (id) => document.getElementById(id);
@@ -12,7 +12,7 @@
 
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* a private window keeps nothing */ } };
-  const choice = { sort: "difference", temperature: "", infer: false, stack: false, ...read(KEPT) };
+  const choice = { sort: "difference", temperature: "", infer: false, stack: false, starred: false, ...read(KEPT) };
   let seen = read(SEEN);
   let samples = [], cards = new Map(), blocks = new WeakMap();
 
@@ -135,9 +135,10 @@
     const one = shownBlock(sample), shown = opened ? sample.blocks : [one].filter(Boolean);
     const temperatures = new Set(sample.blocks.map((block) => block.temperatureK)).size;
     card.innerHTML = `
-      <header><h2><a href="./index.html?view=library&amp;sample=${encodeURIComponent(sample.id)}">${escape(sample.name)}</a>${seen && sample.mark !== seen[sample.uid] ? `<b class="ov-tag ov-new">New data</b>` : ""}</h2>
+      <header>${stars.html(sample.uid)}<h2><a href="./index.html?view=library&amp;sample=${encodeURIComponent(sample.id)}">${escape(sample.name)}</a>${seen && sample.mark !== seen[sample.uid] ? `<b class="ov-tag ov-new">New data</b>` : ""}</h2>
         ${opened ? `<button type="button" class="ov-stack" aria-pressed="${choice.stack}">Stack</button>` : ""}
         <button type="button" class="ov-toggle" aria-expanded="${opened}">${opened ? "Close" : `${temperatures} temperature${temperatures === 1 ? "" : "s"}`}</button></header>
+      ${stars.problemHtml(sample.uid)}
       ${shown.length ? `<div class="ov-key" role="group" aria-label="Angles">${keyHtml(shown)}</div>` : `<p class="ov-missing">${sample.blocks.length ? `Not measured at ${escape(choice.temperature)} K.` : "Nothing could be placed; see the list below."}</p>`}
       ${shown.map((block) => blockHtml(sample, block, opened)).join("")}
       ${opened && sample.unplaced.length ? `<details class="ov-lost"><summary>${sample.unplaced.length} not placed</summary><ul>${reasonsHtml(sample.unplaced)}</ul></details>` : ""}`;
@@ -149,10 +150,13 @@
 
   function arrange() {
     const wanted = $("ov-search").value.toLowerCase().split(/\s+/).filter(Boolean);
+    const any = samples.some(({ uid }) => stars.has(uid)), only = any && choice.starred;
+    $("ov-starred").disabled = !any;
+    $("ov-starred").setAttribute("aria-pressed", String(only));
     let found = 0;
     order(samples.map((sample) => ({ ...sample, main: shownBlock(sample) })), choice.sort).forEach(({ uid, id, name, batch }) => {
       const text = `${id} ${name} ${batch}`.toLowerCase(), card = cards.get(uid);
-      card.hidden = !wanted.every((word) => text.includes(word));
+      card.hidden = !wanted.every((word) => text.includes(word)) || (only && !stars.has(uid));
       if (!card.hidden) found += 1;
       list.append(card);
     });
@@ -245,6 +249,7 @@
     const card = event.target.closest(".ov-card");
     if (!card) return;
     const sample = samples.find(({ uid }) => uid === card.dataset.uid);
+    if (event.target.closest(".ov-star")) return void stars.toggle(sample);
     if (event.target.closest(".ov-toggle")) return toggle(sample, card);
     if (event.target.closest(".ov-stack")) {
       choice.stack = !choice.stack;
@@ -260,6 +265,7 @@
     if (event.target === large || event.target.closest(".ov-close")) large.close();
     else pointedOut(event, large);
   });
+  $("ov-starred").addEventListener("click", () => { choice.starred = !choice.starred; keep(KEPT, choice); arrange(); });
   $("ov-search").addEventListener("input", arrange);
   $("ov-sort").addEventListener("change", (event) => { choice.sort = event.target.value; keep(KEPT, choice); arrange(); });
   $("ov-temperature").addEventListener("change", (event) => {
@@ -281,6 +287,15 @@
   async function start() {
     try {
       const overview = await readJSON("overview.json");
+      await stars.start(overview, (uid) => {
+        const card = cards.get(uid);
+        if (card) {
+          card.querySelector(".ov-star")?.replaceWith(document.createRange().createContextualFragment(stars.html(uid)));
+          card.querySelector(".ov-star-failed")?.remove();
+          card.querySelector("header").insertAdjacentHTML("afterend", stars.problemHtml(uid));
+          arrange();
+        }
+      });
       samples = build(overview.samples).map((sample) => ({ ...sample, mark: mark(sample.stamp) }));
     } catch {
       $("ov-count").textContent = "The recorded loops could not be loaded.";

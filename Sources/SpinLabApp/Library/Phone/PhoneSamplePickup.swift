@@ -417,6 +417,8 @@ enum PhoneSamplePickup {
             return PhoneOpOutcome(op, PhoneNoteApplier(rootURL: rootURL, store: libraryStore).apply(op: op, decision: .normal)) { sample in
                 try LibraryNoteService(libraryStore: libraryStore).markPhoneOpCloudAcked(sample: sample, operationId: op.operationId, rootURL: rootURL)
             }
+        case PhoneStarApplier.kind:
+            return PhoneStarApplier(rootURL: rootURL, store: libraryStore).apply(op)
         case PhoneAttachmentApplier.kind:
             return await PhoneAttachmentApplier(rootURL: rootURL, store: libraryStore).apply(op, transport: transport)
         default:

@@ -263,7 +263,7 @@ struct MeasurementRelay {
         for id in sourceIDs.subtracting(records.map(\.sourceID)).sorted() where drawn.failed.allSatisfy({ $0.sourceID != id }) {
             batch.problems.append("\(id): it has no plot record.")
         }
-        for record in records where try !store.hasAllFiles(record) { batch.problems.append("\(record.fileName): a picture is missing.") }
+        for record in records where try !store.hasAllFiles(record) { batch.problems.append("\(record.fileName): a picture or its curve is missing.") }
         guard drawn.state == "done", batch.problems.isEmpty else {
             if batch.problems.isEmpty { batch.problems = ["The plots could not be drawn (\(drawn.state)). " + (drawn.detail ?? "")] }
             return

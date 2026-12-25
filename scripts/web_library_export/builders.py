@@ -293,6 +293,7 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
         record = {
             "sampleUID": sample_uid,
             "results": normalized_results,
+            "starred": sample.get("starred") is True,
             **_resolve_disk_notes(sample, sample_path),
         }
         if sample_uid:

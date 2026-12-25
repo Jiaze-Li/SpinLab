@@ -61,6 +61,7 @@ The Publish page shows what is held and why, whichever process held it. The back
 - `overview-model.js` holds the rules. A loop goes where its harmonic, angle, temperature and current say, so new ones appear by themselves. Loops of different currents are never in one plot. A loop with an unread label is listed at the end of the page with the reason, never guessed. A repeated measurement shows the newest and its count.
 - Petals show ΔR against the angle for a harmonic measured in at least three directions (0° and 180° are one). The other half can be shown as inferred; it is off at the start, takes part in no comparison, and for 2ω it is untested on measured data.
 - The order "Angle difference" puts Samples first whose 1ω is alike and whose 2ω or 3ω differ. A loop close to its scatter and a missing 1ω count less; no Sample is hidden.
+- A star is the researcher's own mark, never set by a script. It is stored in the Sample ([write-back](PHONE_WRITEBACK_CONTRACT.md)), so every device shows the same ones, and "Starred" narrows the list to them.
 - Centring a loop is display only; the large plot can show the recorded offset, all values and all recorded plots.
 - Only plots near the screen are drawn and only their curves are loaded. Order, temperature and what was already seen are kept in the browser.
 
