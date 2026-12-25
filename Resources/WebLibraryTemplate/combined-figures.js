@@ -1,0 +1,850 @@
+// One drawing module for the web Library's combined figures (specs/05_PLOT_RULES.md#combined-figures).
+// Turns recorded curve arrays into standalone SVG strings in two sizes ("full" and "small") with identical
+// colours, order and stack offsets. Pure computation and SVG rendering — no DOM or network calls.
+(function () {
+  const FONT = "Arial, Liberation Sans, sans-serif";
+  const STACK_GAP = 0.3;
+  const ZERO_COLOR = "#9CA3AF";
+  const TEMP_STOPS = ["#1E3A8A", "#2563EB", "#0891B2", "#059669", "#EA580C", "#B91C1C"];
+  const SERIES = ["#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD", "#8C564B", "#E377C2", "#7F7F7F", "#BCBD22", "#17BECF"];
+  const PLUS = "#DC2626";
+  const MINUS = "#2563EB";
+  const SIGNAL = { 1: "x", 2: "y", 3: "x" };
+  const SAME_CURRENT = 0.03;
+
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const num = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : "0");
+
+  function hexToRgb(hex) {
+    const clean = hex.replace("#", "");
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+
+  function rgbToHex(r, g, b) {
+    const to = (c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, "0");
+    return `#${to(r)}${to(g)}${to(b)}`.toUpperCase();
+  }
+
+  function gradientColor(t) {
+    const clamped = Math.max(0, Math.min(1, t));
+    const scaled = clamped * (TEMP_STOPS.length - 1);
+    const lo = Math.floor(scaled);
+    const hi = Math.min(TEMP_STOPS.length - 1, lo + 1);
+    const frac = scaled - lo;
+    const [r0, g0, b0] = hexToRgb(TEMP_STOPS[lo]);
+    const [r1, g1, b1] = hexToRgb(TEMP_STOPS[hi]);
+    return rgbToHex(r0 + (r1 - r0) * frac, g0 + (g1 - g0) * frac, b0 + (b1 - b0) * frac);
+  }
+
+  /** One colour per sorted value (temperature or field), evenly spaced cold-to-warm by rank. */
+  function temperatureColors(values) {
+    const ordered = [...new Set(values.filter((v) => Number.isFinite(v)))].sort((a, b) => a - b);
+    const map = new Map();
+    const denom = Math.max(ordered.length - 1, 1);
+    ordered.forEach((v, i) => map.set(v, gradientColor(i / denom)));
+    return map;
+  }
+
+  /** SpinLab's uniformGapVertical stack rule (gap = 0.3 of the largest peak-to-peak). */
+  function stackOffsets(curves, gap = STACK_GAP) {
+    if (!curves.length) return [];
+    const bounds = curves.map((c) => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const y of c.y) {
+        if (!Number.isFinite(y)) continue;
+        if (y < lo) lo = y;
+        if (y > hi) hi = y;
+      }
+      return { lo: lo === Infinity ? 0 : lo, hi: hi === -Infinity ? 0 : hi };
+    });
+    const maxPP = Math.max(0, ...bounds.map((b) => b.hi - b.lo));
+    const clear = gap * maxPP;
+    const offsets = [0];
+    for (let i = 1; i < curves.length; i += 1) {
+      offsets.push(offsets[i - 1] + bounds[i - 1].hi - bounds[i].lo + clear);
+    }
+    return offsets;
+  }
+
+  function interpSorted(pairs, x0) {
+    if (pairs.length < 2) return null;
+    for (let i = 0; i < pairs.length - 1; i += 1) {
+      const [xa, ya] = pairs[i];
+      const [xb, yb] = pairs[i + 1];
+      if (xa === x0) return ya;
+      if (xb === x0) return yb;
+      if ((xa < x0 && x0 < xb) || (xb < x0 && x0 < xa)) {
+        return ya + ((yb - ya) * (x0 - xa)) / (xb - xa);
+      }
+    }
+    return null;
+  }
+
+  /** Mean of up and down branches linearly interpolated at H = 0; null if zero is not crossed or R(0) == 0. */
+  function computeR0(x, y) {
+    if (!x || !y || x.length < 2 || x.length !== y.length) return null;
+    const up = [];
+    const down = [];
+    for (let i = 1; i < x.length; i += 1) {
+      const dx = x[i] - x[i - 1];
+      if (dx > 0) {
+        if (!up.length) up.push([x[i - 1], y[i - 1]]);
+        up.push([x[i], y[i]]);
+      } else if (dx < 0) {
+        if (!down.length) down.push([x[i - 1], y[i - 1]]);
+        down.push([x[i], y[i]]);
+      }
+    }
+    const vals = [];
+    if (up.length >= 2) {
+      const u = interpSorted(up, 0);
+      if (Number.isFinite(u)) vals.push(u);
+    }
+    if (down.length >= 2) {
+      const d = interpSorted(down, 0);
+      if (Number.isFinite(d)) vals.push(d);
+    }
+    if (!vals.length) {
+      const any = interpSorted(
+        x.map((xi, i) => [xi, y[i]]),
+        0
+      );
+      if (Number.isFinite(any)) vals.push(any);
+    }
+    if (!vals.length) return null;
+    const r0 = vals.reduce((s, v) => s + v, 0) / vals.length;
+    return r0 === 0 ? null : r0;
+  }
+
+  /** MR (%) = 100 * (R(H) - R(0)) / R(0), or recorded resistance with fallback:true if R(0) is unavailable. */
+  function mrPercent(x, y) {
+    const r0 = computeR0(x, y);
+    if (r0 === null) return { y: y.slice(), r0: null, fallback: true };
+    return { y: y.map((v) => (100 * (v - r0)) / r0), r0, fallback: false };
+  }
+
+  function linearFit(x, y) {
+    if (!x || !y || x.length < 2 || x.length !== y.length) return null;
+    const n = x.length;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    let count = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
+      sx += x[i];
+      sy += y[i];
+      sxx += x[i] * x[i];
+      sxy += x[i] * y[i];
+      count += 1;
+    }
+    if (count < 2) return null;
+    const denom = count * sxx - sx * sx;
+    if (Math.abs(denom) < 1e-30) return null;
+    const slope = (count * sxy - sx * sy) / denom;
+    const intercept = (sy - slope * sx) / count;
+    return { slope, intercept };
+  }
+
+  function isSignalComponent(entry) {
+    if (entry.component == null) return true;
+    if (entry.harmonic == null) return true;
+    return SIGNAL[entry.harmonic] === entry.component;
+  }
+
+  function sameCurrent(a, b) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    const aa = Math.abs(a);
+    const bb = Math.abs(b);
+    return Math.abs(aa - bb) <= SAME_CURRENT * Math.max(aa, bb, 1e-12);
+  }
+
+  function angleOf(device) {
+    const m = /^(-?\d+(?:\.\d+)?)deg$/.exec(device ?? "");
+    return m ? Number(m[1]) : null;
+  }
+
+  function sortDevices(entries) {
+    return [...entries].sort((a, b) => {
+      const aa = angleOf(a.device);
+      const bb = angleOf(b.device);
+      if (aa !== null && bb !== null) return aa - bb;
+      if (aa !== null) return -1;
+      if (bb !== null) return 1;
+      return String(a.device ?? "").localeCompare(String(b.device ?? ""), "en", { numeric: true });
+    });
+  }
+
+  function formatTemp(t) {
+    if (!Number.isFinite(t)) return "? K";
+    return Number.isInteger(t) ? `${t} K` : `${Number(t.toFixed(1))} K`;
+  }
+
+  function formatFieldUnit(maxAbsT) {
+    if (Number.isFinite(maxAbsT) && maxAbsT > 0 && maxAbsT < 1) return { factor: 1000, unit: "mT" };
+    return { factor: 1, unit: "T" };
+  }
+
+  function formatSignalUnit(maxAbs, baseUnit = "Ω") {
+    if (baseUnit !== "Ω" && baseUnit !== "V") return { factor: 1, unit: baseUnit };
+    if (maxAbs > 0 && maxAbs < 1e-3) return { factor: 1e6, unit: `μ${baseUnit}` };
+    if (maxAbs > 0 && maxAbs < 1) return { factor: 1e3, unit: `m${baseUnit}` };
+    return { factor: 1, unit: baseUnit };
+  }
+
+  function niceTicks(lo, hi, target = 5) {
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return [lo];
+    const span = hi - lo;
+    const raw = span / Math.max(1, target - 1);
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / mag;
+    const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+    const start = Math.ceil(lo / step - 1e-9) * step;
+    const out = [];
+    for (let v = start; v <= hi + step * 1e-9; v += step) {
+      out.push(Math.abs(v) < step * 1e-9 ? 0 : Number(v.toPrecision(6)));
+    }
+    return out;
+  }
+
+  function extent(lists) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const arr of lists) {
+      for (const v of arr) {
+        if (!Number.isFinite(v)) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    if (lo === Infinity) return [0, 1];
+    if (lo === hi) return [lo - 1, hi + 1];
+    return [lo, hi];
+  }
+
+  function polylinePath(x, y, toX, toY) {
+    const parts = [];
+    for (let i = 0; i < x.length; i += 1) {
+      if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
+      parts.push(`${parts.length ? "L" : "M"}${num(toX(x[i]), 1)} ${num(toY(y[i]), 1)}`);
+    }
+    return parts.join("");
+  }
+
+  function panelDims(size, opts = {}) {
+    const small = size === "small";
+    return {
+      small,
+      w: opts.width ?? (small ? 180 : 420),
+      h: opts.height ?? (small ? 120 : 300),
+      left: small ? 6 : 60,
+      right: small ? 6 : 16,
+      top: small ? 6 : 16,
+      bottom: small ? 6 : 42,
+    };
+  }
+
+  function frameAndTicks(d, x0, x1, y0, y1, opts = {}) {
+    const pw = d.w - d.left - d.right;
+    const ph = d.h - d.top - d.bottom;
+    const toX = (v) => d.left + ((v - x0) / (x1 - x0)) * pw;
+    const toY = (v) => d.h - d.bottom - ((v - y0) / (y1 - y0)) * ph;
+    const parts = [];
+    // Zero dashed lines
+    if (opts.xZero && x0 < 0 && x1 > 0) {
+      parts.push(`<line x1="${num(toX(0), 1)}" y1="${d.top}" x2="${num(toX(0), 1)}" y2="${d.h - d.bottom}" stroke="${ZERO_COLOR}" stroke-width="0.9" stroke-dasharray="3,3"/>`);
+    }
+    if (opts.yZero && y0 < 0 && y1 > 0) {
+      parts.push(`<line x1="${d.left}" y1="${num(toY(0), 1)}" x2="${d.w - d.right}" y2="${num(toY(0), 1)}" stroke="${ZERO_COLOR}" stroke-width="0.9" stroke-dasharray="3,3"/>`);
+    }
+    if (!d.small) {
+      const xt = opts.xTicks ?? niceTicks(x0, x1, 5);
+      const yt = opts.yTicks ?? niceTicks(y0, y1, 5);
+      for (const tx of xt) {
+        if (tx < x0 - 1e-9 || tx > x1 + 1e-9) continue;
+        const px = toX(tx);
+        parts.push(`<line x1="${num(px, 1)}" y1="${d.h - d.bottom}" x2="${num(px, 1)}" y2="${d.h - d.bottom - 4.5}" stroke="#000000" stroke-width="1"/>`);
+        parts.push(`<line x1="${num(px, 1)}" y1="${d.top}" x2="${num(px, 1)}" y2="${d.top + 4.5}" stroke="#000000" stroke-width="1"/>`);
+        parts.push(`<text x="${num(px, 1)}" y="${d.h - d.bottom + 14}" text-anchor="middle" font-family="${FONT}" font-size="9.5" fill="#000000">${esc(tx)}</text>`);
+      }
+      for (const ty of yt) {
+        if (ty < y0 - 1e-9 || ty > y1 + 1e-9) continue;
+        const py = toY(ty);
+        parts.push(`<line x1="${d.left}" y1="${num(py, 1)}" x2="${d.left + 4.5}" y2="${num(py, 1)}" stroke="#000000" stroke-width="1"/>`);
+        parts.push(`<line x1="${d.w - d.right}" y1="${num(py, 1)}" x2="${d.w - d.right - 4.5}" y2="${num(py, 1)}" stroke="#000000" stroke-width="1"/>`);
+        parts.push(`<text x="${d.left - 6}" y="${num(py + 3.2, 1)}" text-anchor="end" font-family="${FONT}" font-size="9.5" fill="#000000">${esc(ty)}</text>`);
+      }
+      if (opts.xLabel) {
+        parts.push(`<text x="${num(d.left + pw / 2, 1)}" y="${d.h - 6}" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#000000">${esc(opts.xLabel)}</text>`);
+      }
+      if (opts.yLabel) {
+        parts.push(`<text transform="translate(14 ${num(d.top + ph / 2, 1)}) rotate(-90)" text-anchor="middle" font-family="${FONT}" font-size="11" fill="#000000">${esc(opts.yLabel)}</text>`);
+      }
+    }
+    // Closed frame
+    parts.push(`<rect x="${d.left}" y="${d.top}" width="${pw}" height="${ph}" fill="none" stroke="#000000" stroke-width="${d.small ? 0.9 : 1.1}"/>`);
+    return { svg: parts.join(""), toX, toY };
+  }
+
+  function wrapSvg(w, h, body, ariaLabel, defs = "") {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(ariaLabel)}">${defs}${body}</svg>`;
+  }
+
+  function arrowDef(id = "slcf-arrow") {
+    return `<defs><marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L7 4L0 7Z" fill="#000000"/></marker></defs>`;
+  }
+
+  function coldestArrows(curve, offset, toX, toY, markerId = "slcf-arrow") {
+    if (!curve || curve.x.length < 6) return "";
+    // Find one rising and one falling segment near mid-field.
+    let rise = null;
+    let fall = null;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const v of curve.y) {
+      if (v < minY) minY = v;
+      if (v > maxY) maxY = v;
+    }
+    const midX = 0.5 * (Math.min(...curve.x) + Math.max(...curve.x));
+    let bestR = Infinity;
+    let bestF = Infinity;
+    for (let i = 1; i < curve.x.length - 1; i += 1) {
+      const dx = curve.x[i + 1] - curve.x[i - 1];
+      const dist = Math.abs(curve.x[i] - midX);
+      if (dx > 0 && dist < bestR) {
+        bestR = dist;
+        rise = i;
+      } else if (dx < 0 && dist < bestF) {
+        bestF = dist;
+        fall = i;
+      }
+    }
+    const parts = [];
+    const spanPx = 26;
+    const nudge = 8;
+    const addArrow = (idx, dir) => {
+      if (idx === null) return;
+      const cx = toX(curve.x[idx]);
+      const cy = toY(curve.y[idx] + offset) + (dir > 0 ? -nudge : nudge);
+      const x1 = cx - (dir * spanPx) / 2;
+      const x2 = cx + (dir * spanPx) / 2;
+      parts.push(`<line x1="${num(x1, 1)}" y1="${num(cy, 1)}" x2="${num(x2, 1)}" y2="${num(cy, 1)}" stroke="#000000" stroke-width="1.1" marker-end="url(#${markerId})"/>`);
+    };
+    addArrow(rise, 1);
+    addArrow(fall, -1);
+    return parts.join("");
+  }
+
+  function endLabel(xPx, yPx, text) {
+    return `<text x="${num(xPx, 1)}" y="${num(yPx - 3, 1)}" text-anchor="end" font-family="${FONT}" font-size="9" fill="#000000">${esc(text)}</text>`;
+  }
+
+  function scaleCurveY(curve, factor) {
+    return { x: curve.x, y: curve.y.map((v) => v * factor) };
+  }
+
+  function renderStackPanel(items, opts = {}) {
+    // items: [{ id, label, curve, color }] sorted bottom->top
+    if (!items.length) return { svg: "", offsets: [], colors: [], missing: opts.missing ?? [] };
+    const d = panelDims(opts.size ?? "full", opts);
+    const [rawX0, rawX1] = extent(items.map((it) => it.curve.x));
+    const maxAbsH = Math.max(Math.abs(rawX0), Math.abs(rawX1));
+    const xUnitInfo = opts.xUnit ? { factor: opts.xFactor ?? 1, unit: opts.xUnit } : formatFieldUnit(maxAbsH);
+    const scaledItems = items.map((it) => ({
+      ...it,
+      x: it.curve.x.map((v) => v * xUnitInfo.factor),
+      y: it.curve.y.slice(),
+    }));
+    const rawOffsets = stackOffsets(scaledItems.map((it) => ({ x: it.x, y: it.y })), STACK_GAP);
+    const yAll = scaledItems.flatMap((it, i) => it.y.map((v) => v + rawOffsets[i]));
+    const maxAbsY = Math.max(Math.abs(Math.min(...yAll)), Math.abs(Math.max(...yAll)));
+    const yUnitInfo = opts.yUnit ? { factor: opts.yFactor ?? 1, unit: opts.yUnit } : formatSignalUnit(maxAbsY, opts.baseUnit ?? "Ω");
+    const yCurves = scaledItems.map((it) => ({ x: it.x, y: it.y.map((v) => v * yUnitInfo.factor) }));
+    const offsets = stackOffsets(yCurves, STACK_GAP);
+    const [x0, x1] = extent(yCurves.map((c) => c.x));
+    let [y0, y1] = extent(yCurves.map((c, i) => c.y.map((v) => v + offsets[i])));
+    const yPad = (y1 - y0 || 1) * (d.small ? 0.06 : 0.1);
+    y0 -= yPad * 0.4;
+    y1 += yPad * (items.length > 1 ? 1.25 : 0.6);
+
+    const frame = frameAndTicks(d, x0, x1, y0, y1, {
+      xZero: opts.xZero !== false,
+      yZero: opts.yZero && items.length === 1,
+      xLabel: opts.xLabel ?? `μ₀H (${xUnitInfo.unit})`,
+      yLabel: opts.yLabel ?? `${opts.yName ?? "R_xy"} (${yUnitInfo.unit})`,
+    });
+    const body = [frame.svg];
+    // Prevent adjacent right-end labels from colliding vertically.
+    const pendingLabels = [];
+    yCurves.forEach((c, i) => {
+      const it = scaledItems[i];
+      const shiftedY = c.y.map((v) => v + offsets[i]);
+      body.push(`<path data-id="${esc(it.id)}" d="${polylinePath(c.x, shiftedY, frame.toX, frame.toY)}" fill="none" stroke="${it.color}" stroke-width="${d.small ? 1.1 : 1.4}"/>`);
+      if (!d.small && it.label) {
+        const rightCut = x0 + 0.72 * (x1 - x0);
+        let topRight = -Infinity;
+        for (let k = 0; k < c.x.length; k += 1) {
+          if (c.x[k] >= rightCut && shiftedY[k] > topRight) topRight = shiftedY[k];
+        }
+        if (topRight === -Infinity) topRight = Math.max(...shiftedY);
+        pendingLabels.push({ x: frame.toX(x1) - 4, y: frame.toY(topRight), text: it.label });
+      }
+    });
+    if (pendingLabels.length) {
+      pendingLabels.sort((a, b) => b.y - a.y); // bottom-most (largest SVG y) first
+      let lastY = Infinity;
+      for (const lbl of pendingLabels) {
+        const placedY = Math.min(lbl.y, lastY - 10);
+        body.push(endLabel(lbl.x, Math.max(d.top + 10, placedY), lbl.text));
+        lastY = Math.max(d.top + 10, placedY);
+      }
+    }
+    let defs = "";
+    if (opts.coldArrows && !d.small && yCurves.length) {
+      defs = arrowDef(opts.markerId ?? "slcf-arrow");
+      body.push(coldestArrows(yCurves[0], offsets[0], frame.toX, frame.toY, opts.markerId ?? "slcf-arrow"));
+    }
+    const colors = items.map((it) => it.color);
+    return {
+      svg: wrapSvg(d.w, d.h, body.join(""), opts.ariaLabel ?? "Stacked figure", defs),
+      offsets: rawOffsets,
+      colors,
+      width: d.w,
+      height: d.h,
+      xUnit: xUnitInfo.unit,
+      yUnit: yUnitInfo.unit,
+    };
+  }
+
+  // 1. AHE of one device, temperatures stacked
+  function aheStack(entries, curves, opts = {}) {
+    const missing = [];
+    const usable = entries
+      .filter((e) => {
+        if (!curves[e.id]) {
+          missing.push(`${e.id}: missing curve`);
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity));
+    if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No AHE curves available." };
+    const tColors = temperatureColors(usable.map((e) => e.temperatureK));
+    const items = usable.map((e) => ({
+      id: e.id,
+      label: formatTemp(e.temperatureK),
+      curve: curves[e.id],
+      color: tColors.get(e.temperatureK) ?? SERIES[0],
+    }));
+    const baseUnit = usable[0].component != null && !Number.isFinite(usable[0].currentMA) ? "V" : "Ω";
+    const panel = renderStackPanel(items, {
+      ...opts,
+      baseUnit,
+      yName: opts.yName ?? "R_xy",
+      coldArrows: true,
+      markerId: `slcf-ahe-${Math.abs(usable.length)}`,
+      ariaLabel: "AHE temperatures stacked",
+    });
+    const shiftNote = usable.length > 1 ? "Curves are shifted vertically for clarity (Gap 0.3)." : "Single curve, unshifted.";
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return { ...panel, missing, caption: `${shiftNote}${missNote}` };
+  }
+
+  // 2. R-T overlay at true values (never shifted)
+  function rtOverlay(entries, curves, opts = {}) {
+    const missing = [];
+    const usable = sortDevices(
+      entries.filter((e) => {
+        if (!curves[e.id]) {
+          missing.push(`${e.id}: missing curve`);
+          return false;
+        }
+        return true;
+      })
+    );
+    if (!usable.length) return { svg: "", colors: [], missing, caption: "No R-T curves available." };
+    const d = panelDims(opts.size ?? "full", opts);
+    const [x0, x1] = extent(usable.map((e) => curves[e.id].x));
+    const [y0Raw, y1Raw] = extent(usable.map((e) => curves[e.id].y));
+    const pad = (y1Raw - y0Raw || 1) * 0.06;
+    const frame = frameAndTicks(d, Math.min(0, x0), x1, y0Raw - pad, y1Raw + pad, {
+      xLabel: "T (K)",
+      yLabel: opts.yLabel ?? "R_xx (Ω)",
+    });
+    const body = [frame.svg];
+    const colors = [];
+    usable.forEach((e, i) => {
+      const color = SERIES[i % SERIES.length];
+      colors.push(color);
+      const c = curves[e.id];
+      body.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, c.y, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${d.small ? 1.1 : 1.4}"/>`);
+    });
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return {
+      svg: wrapSvg(d.w, d.h, body.join(""), "R-T overlay"),
+      colors,
+      missing,
+      width: d.w,
+      height: d.h,
+      caption: `True values, unshifted.${missNote}`,
+    };
+  }
+
+  // 3. MR in % stacked (falls back to recorded resistance when R(0) unavailable)
+  function mrStack(entries, curves, opts = {}) {
+    const missing = [];
+    const usable = entries
+      .filter((e) => {
+        if (!curves[e.id]) {
+          missing.push(`${e.id}: missing curve`);
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity));
+    if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No MR curves available." };
+    const converted = usable.map((e) => {
+      const c = curves[e.id];
+      return { e, res: mrPercent(c.x, c.y), x: c.x };
+    });
+    const anyFallback = converted.some((it) => it.res.fallback);
+    const tColors = temperatureColors(usable.map((e) => e.temperatureK));
+    const items = converted.map(({ e, res, x }) => ({
+      id: e.id,
+      label: formatTemp(e.temperatureK),
+      curve: { x, y: res.y },
+      color: tColors.get(e.temperatureK) ?? SERIES[0],
+    }));
+    const panel = renderStackPanel(items, {
+      ...opts,
+      yUnit: anyFallback ? "Ω" : "%",
+      yFactor: 1,
+      yLabel: anyFallback ? "R_xx (Ω)" : "MR (%)",
+      ariaLabel: anyFallback ? "MR recorded resistance" : "MR percent stacked",
+    });
+    const note = anyFallback
+      ? "R(0) unavailable for one or more curves; showing recorded resistance."
+      : usable.length > 1
+        ? "MR (%) = 100 × (R(H) − R(0)) / R(0), curves shifted vertically (Gap 0.3)."
+        : "MR (%) = 100 × (R(H) − R(0)) / R(0), unshifted.";
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return { ...panel, fallback: anyFallback, missing, caption: `${note}${missNote}` };
+  }
+
+  // 4. XY rotation: Rxx above Rxy, shared angle axis 0-360, tick every 90
+  function xyRotation(entries, curves, opts = {}) {
+    const missing = [];
+    const rxx = entries.filter((e) => e.geometry === "rxx" && curves[e.id]);
+    const rxy = entries.filter((e) => e.geometry === "rxy" && curves[e.id]);
+    if (!rxx.length) missing.push("Rxx panel: missing or unlabelled channel");
+    if (!rxy.length) missing.push("Rxy panel: missing or unlabelled channel");
+    const panels = [
+      { key: "rxx", list: rxx, label: "Rxx (Ω)" },
+      { key: "rxy", list: rxy, label: "Rxy (Ω)" },
+    ].filter((p) => p.list.length > 0);
+    if (!panels.length) return { svg: "", panels: [], missing, caption: `No rotation curves available. ${missing.join("; ")}.` };
+
+    const small = (opts.size ?? "full") === "small";
+    const w = opts.width ?? (small ? 180 : 420);
+    const panelH = small ? 68 : 155;
+    const gap = small ? 6 : 16;
+    const totalH = panels.length * panelH + (panels.length - 1) * gap;
+    const varyField = new Set(entries.map((e) => e.temperatureK)).size <= 1 && new Set(entries.map((e) => e.fieldT)).size > 1;
+    const allRankVals = entries.map((e) => (varyField ? e.fieldT : e.temperatureK));
+    const rColors = temperatureColors(allRankVals);
+
+    const out = [];
+    panels.forEach((p, idx) => {
+      const ordered = [...p.list].sort((a, b) => ((varyField ? a.fieldT : a.temperatureK) ?? Infinity) - ((varyField ? b.fieldT : b.temperatureK) ?? Infinity));
+      const d = {
+        small,
+        w,
+        h: panelH,
+        left: small ? 6 : 60,
+        right: small ? 6 : 16,
+        top: small ? 4 : 10,
+        bottom: small ? 4 : idx === panels.length - 1 ? 36 : 14,
+      };
+      const offsets = varyField ? ordered.map(() => 0) : stackOffsets(ordered.map((e) => curves[e.id]), STACK_GAP);
+      const [y0Raw, y1Raw] = extent(ordered.map((e, i) => curves[e.id].y.map((v) => v + offsets[i])));
+      const pad = (y1Raw - y0Raw || 1) * 0.1;
+      const frame = frameAndTicks(d, 0, 360, y0Raw - pad * 0.5, y1Raw + pad * 1.1, {
+        xTicks: [0, 90, 180, 270, 360],
+        xLabel: idx === panels.length - 1 ? "φ (deg)" : "",
+        yLabel: p.label,
+      });
+      const yOffset = idx * (panelH + gap);
+      const inner = [frame.svg];
+      ordered.forEach((e, i) => {
+        const rv = varyField ? e.fieldT : e.temperatureK;
+        const color = rColors.get(rv) ?? SERIES[i % SERIES.length];
+        const c = curves[e.id];
+        const sy = c.y.map((v) => v + offsets[i]);
+        inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, sy, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+        if (!small) {
+          inner.push(endLabel(frame.toX(360) - 4, frame.toY(sy[sy.length - 1]), varyField ? `${rv} T` : formatTemp(rv)));
+        }
+      });
+      out.push(`<g transform="translate(0 ${yOffset})">${inner.join("")}</g>`);
+    });
+    const modeNote = varyField ? "Fields overlaid." : "Temperatures stacked (Gap 0.3).";
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return { svg: wrapSvg(w, totalH, out.join(""), "XY rotation"), panels: panels.map((p) => p.key), missing, width: w, height: totalH, caption: `${modeNote}${missNote}` };
+  }
+
+  // 5. 1ω, 2ω, 3ω loops of one temperature & current, devices overlaid, one panel per harmonic
+  function harmonicsByAngle(entries, curves, opts = {}) {
+    const missing = [];
+    const targetT = opts.temperatureK;
+    const targetI = opts.currentMA;
+    const filtered = entries.filter((e) => {
+      if (!isSignalComponent(e)) return false;
+      if (targetT !== undefined && e.temperatureK !== targetT) return false;
+      if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+      return Boolean(curves[e.id]);
+    });
+    const panels = [];
+    const deviceAngles = [...new Set(filtered.map((e) => angleOf(e.device)).filter((a) => a !== null))].sort((a, b) => a - b);
+    const devColor = (dev) => {
+      const a = angleOf(dev);
+      const idx = a !== null ? deviceAngles.indexOf(a) : -1;
+      return SERIES[(idx >= 0 ? idx : 0) % SERIES.length];
+    };
+    const small = (opts.size ?? "full") === "small";
+    const pw = opts.panelWidth ?? (small ? 120 : 280);
+    const ph = opts.height ?? (small ? 96 : 220);
+    const gap = small ? 6 : 12;
+
+    const svgParts = [];
+    [1, 2, 3].forEach((h) => {
+      const list = sortDevices(filtered.filter((e) => e.harmonic === h));
+      if (!list.length) {
+        missing.push(`${h}ω panel: not measured`);
+        return;
+      }
+      const xOffset = panels.length * (pw + gap);
+      panels.push(h);
+      const d = { small, w: pw, h: ph, left: small ? 4 : 62, right: small ? 4 : 10, top: small ? 4 : 12, bottom: small ? 4 : 38 };
+      const [x0Raw, x1Raw] = extent(list.map((e) => curves[e.id].x));
+      const xInfo = formatFieldUnit(Math.max(Math.abs(x0Raw), Math.abs(x1Raw)));
+      const yAll = list.flatMap((e) => curves[e.id].y);
+      const baseUnit = list.some((e) => !Number.isFinite(e.currentMA)) ? "V" : "Ω";
+      const yInfo = formatSignalUnit(Math.max(Math.abs(Math.min(...yAll)), Math.abs(Math.max(...yAll))), baseUnit);
+      const [y0, y1] = extent(list.map((e) => curves[e.id].y.map((v) => v * yInfo.factor)));
+      const pad = (y1 - y0 || 1) * 0.08;
+      const frame = frameAndTicks(d, x0Raw * xInfo.factor, x1Raw * xInfo.factor, y0 - pad, y1 + pad, {
+        xZero: true,
+        yZero: true,
+        xLabel: `μ₀H (${xInfo.unit})`,
+        yLabel: `${h}ω R_xy (${yInfo.unit})`,
+      });
+      const inner = [frame.svg];
+      list.forEach((e) => {
+        const c = curves[e.id];
+        inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x.map((v) => v * xInfo.factor), c.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${devColor(e.device)}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+      });
+      svgParts.push(`<g transform="translate(${xOffset} 0)">${inner.join("")}</g>`);
+    });
+    if (!panels.length) return { svg: "", panels: [], missing, caption: `No harmonic loops available. ${missing.join("; ")}.` };
+    const totalW = panels.length * pw + (panels.length - 1) * gap;
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops by angle"), panels, missing, width: totalW, height: ph, caption: `1ω X, 2ω Y, 3ω X overlaid by device.${missNote}` };
+  }
+
+  // 6. 1ω, 2ω, 3ω loops against temperature, one panel per harmonic, each stacked
+  function harmonicsByTemperature(entries, curves, opts = {}) {
+    const missing = [];
+    const targetDev = opts.device;
+    const targetI = opts.currentMA;
+    const filtered = entries.filter((e) => {
+      if (!isSignalComponent(e)) return false;
+      if (targetDev !== undefined && e.device !== targetDev) return false;
+      if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+      return Boolean(curves[e.id]);
+    });
+    const allColors = temperatureColors(filtered.map((e) => e.temperatureK));
+    const small = (opts.size ?? "full") === "small";
+    const pw = opts.panelWidth ?? (small ? 120 : 280);
+    const ph = opts.height ?? (small ? 110 : 260);
+    const gap = small ? 6 : 12;
+    const panels = [];
+    const svgParts = [];
+    [1, 2, 3].forEach((h) => {
+      const list = filtered.filter((e) => e.harmonic === h).sort((a, b) => (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity));
+      if (!list.length) {
+        missing.push(`${h}ω panel: not measured`);
+        return;
+      }
+      const xOffset = panels.length * (pw + gap);
+      panels.push(h);
+      const items = list.map((e) => ({
+        id: e.id,
+        label: formatTemp(e.temperatureK),
+        curve: curves[e.id],
+        color: allColors.get(e.temperatureK) ?? SERIES[0],
+      }));
+      const p = renderStackPanel(items, {
+        size: small ? "small" : "full",
+        width: pw,
+        height: ph,
+        yName: `${h}ω R_xy`,
+        markerId: `slcf-ht-${h}`,
+      });
+      const inner = p.svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+      svgParts.push(`<g transform="translate(${xOffset} 0)">${inner}</g>`);
+    });
+    if (!panels.length) return { svg: "", panels: [], missing, caption: `No harmonic temperature stacks available. ${missing.join("; ")}.` };
+    const totalW = panels.length * pw + (panels.length - 1) * gap;
+    const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
+    return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops against temperature"), panels, missing, width: totalW, height: ph, caption: `Temperatures stacked (Gap 0.3).${missNote}` };
+  }
+
+  // 7. Signed value vs device angle with polar plot beside it (requires >= 3 angles)
+  function angleDependenceWithPolar(points, opts = {}) {
+    const valid = (points ?? []).filter((p) => Number.isFinite(p.angle) && Number.isFinite(p.value)).sort((a, b) => a.angle - b.angle);
+    if (valid.length < 3) {
+      return { svg: "", caption: "Needs at least three angles to draw angle dependence and polar plot." };
+    }
+    const small = (opts.size ?? "full") === "small";
+    const leftW = small ? 110 : 280;
+    const polarW = small ? 96 : 190;
+    const gap = small ? 6 : 16;
+    const h = opts.height ?? (small ? 96 : 210);
+    const totalW = leftW + gap + polarW;
+
+    const d = { small, w: leftW, h, left: small ? 4 : 62, right: small ? 4 : 10, top: small ? 4 : 12, bottom: small ? 4 : 38 };
+    const [rawY0, rawY1] = extent([valid.map((p) => p.value)]);
+    const yInfo = formatSignalUnit(Math.max(Math.abs(rawY0), Math.abs(rawY1)), opts.unit ?? "Ω");
+    const scaledValid = valid.map((p) => ({ angle: p.angle, value: p.value * yInfo.factor }));
+    const [y0Raw, y1Raw] = extent([scaledValid.map((p) => p.value)]);
+    const maxAbs = Math.max(Math.abs(y0Raw), Math.abs(y1Raw), 1e-12);
+    const pad = maxAbs * 0.2;
+    const frame = frameAndTicks(d, 0, 360, Math.min(y0Raw, 0) - pad, Math.max(y1Raw, 0) + pad, {
+      xTicks: [0, 90, 180, 270, 360],
+      yZero: true,
+      xLabel: "Ψ (deg)",
+      yLabel: opts.yLabel ?? `${opts.harmonic ? `${opts.harmonic}ω ` : ""}R_AHE (${yInfo.unit})`,
+    });
+    const parts = [frame.svg];
+    if (opts.fitCurve && opts.fitCurve.x.length >= 2) {
+      parts.push(`<path d="${polylinePath(opts.fitCurve.x, opts.fitCurve.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${PLUS}" stroke-width="1.3"/>`);
+    }
+    scaledValid.forEach((p) => {
+      parts.push(`<circle cx="${num(frame.toX(p.angle), 1)}" cy="${num(frame.toY(p.value), 1)}" r="${small ? 2.4 : 3.6}" fill="#FFFFFF" stroke="#000000" stroke-width="1.1"/>`);
+    });
+
+    // Polar plot of |value| beside signed plot (never alone)
+    const cx = leftW + gap + polarW / 2;
+    const cy = h / 2;
+    const rMax = Math.min(polarW, h) * (small ? 0.38 : 0.36);
+    const polar = [
+      `<circle cx="${num(cx, 1)}" cy="${num(cy, 1)}" r="${num(rMax, 1)}" fill="none" stroke="#000000" stroke-width="0.9"/>`,
+      `<circle cx="${num(cx, 1)}" cy="${num(cy, 1)}" r="${num(rMax * 0.5, 1)}" fill="none" stroke="${ZERO_COLOR}" stroke-width="0.7" stroke-dasharray="2,2"/>`,
+      `<line x1="${num(cx - rMax, 1)}" y1="${num(cy, 1)}" x2="${num(cx + rMax, 1)}" y2="${num(cy, 1)}" stroke="${ZERO_COLOR}" stroke-width="0.7"/>`,
+      `<line x1="${num(cx, 1)}" y1="${num(cy - rMax, 1)}" x2="${num(cx, 1)}" y2="${num(cy + rMax, 1)}" stroke="${ZERO_COLOR}" stroke-width="0.7"/>`,
+    ];
+    valid.forEach((p) => {
+      const rad = (p.angle * Math.PI) / 180;
+      const r = (Math.abs(p.value) / maxAbs) * rMax;
+      const px = cx + r * Math.cos(rad);
+      const py = cy - r * Math.sin(rad);
+      if (p.value >= 0) {
+        polar.push(`<circle cx="${num(px, 1)}" cy="${num(py, 1)}" r="${small ? 2.6 : 4}" fill="${PLUS}" stroke="${PLUS}" stroke-width="1"/>`);
+      } else {
+        polar.push(`<circle cx="${num(px, 1)}" cy="${num(py, 1)}" r="${small ? 2.6 : 4}" fill="#FFFFFF" stroke="${MINUS}" stroke-width="1.2"/>`);
+      }
+    });
+    if (!small) {
+      polar.push(`<text x="${num(cx + rMax + 4, 1)}" y="${num(cy + 3, 1)}" font-family="${FONT}" font-size="8.5" fill="#000000">0°</text>`);
+      polar.push(`<text x="${num(cx, 1)}" y="${num(cy - rMax - 4, 1)}" text-anchor="middle" font-family="${FONT}" font-size="8.5" fill="#000000">90°</text>`);
+    }
+    return {
+      svg: wrapSvg(totalW, h, parts.join("") + polar.join(""), "Angle dependence with polar plot"),
+      width: totalW,
+      height: h,
+      caption: opts.fitCurve ? "Signed values with fit; polar shows |value| (red filled +, blue hollow −)." : "Signed values (no fit); polar shows |value| (red filled +, blue hollow −).",
+    };
+  }
+
+  // 8. Value against temperature: hollow markers joined by a thin line
+  function valueVsTemperature(points, opts = {}) {
+    const valid = (points ?? []).filter((p) => Number.isFinite(p.temperatureK) && Number.isFinite(p.value)).sort((a, b) => a.temperatureK - b.temperatureK);
+    if (!valid.length) return { svg: "", caption: "No temperature points available." };
+    const d = panelDims(opts.size ?? "full", opts);
+    const [x0, x1] = extent([valid.map((p) => p.temperatureK)]);
+    const [y0Raw, y1Raw] = extent([valid.map((p) => p.value)]);
+    const pad = (y1Raw - y0Raw || Math.abs(y1Raw) || 1) * 0.12;
+    const frame = frameAndTicks(d, Math.min(0, x0), x1 + (x1 - x0) * 0.05 || 1, y0Raw - pad, y1Raw + pad, {
+      yZero: y0Raw < 0 && y1Raw > 0,
+      xLabel: "T (K)",
+      yLabel: opts.label ?? "Value",
+    });
+    const color = opts.color ?? SERIES[0];
+    const pts = valid.map((p) => `${num(frame.toX(p.temperatureK), 1)},${num(frame.toY(p.value), 1)}`).join(" ");
+    const parts = [frame.svg, `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="${d.small ? 1 : 1.2}"/>`];
+    valid.forEach((p) => {
+      parts.push(`<circle cx="${num(frame.toX(p.temperatureK), 1)}" cy="${num(frame.toY(p.value), 1)}" r="${d.small ? 2.4 : 3.8}" fill="#FFFFFF" stroke="${color}" stroke-width="1.1"/>`);
+    });
+    return { svg: wrapSvg(d.w, d.h, parts.join(""), "Value against temperature"), width: d.w, height: d.h, caption: "Hollow markers joined by a thin line." };
+  }
+
+  // 9. I-V with black dashed linear fit
+  function ivWithFit(curve, opts = {}) {
+    if (!curve || !curve.x || curve.x.length < 2) return { svg: "", fit: null, caption: "No I-V curve available." };
+    const fit = linearFit(curve.x, curve.y);
+    const d = panelDims(opts.size ?? "full", opts);
+    const [x0, x1] = extent([curve.x]);
+    const [y0Raw, y1Raw] = extent([curve.y]);
+    const pad = (y1Raw - y0Raw || 1) * 0.08;
+    const frame = frameAndTicks(d, x0, x1, y0Raw - pad, y1Raw + pad, {
+      xZero: x0 < 0 && x1 > 0,
+      yZero: y0Raw < 0 && y1Raw > 0,
+      xLabel: `I (${opts.xUnit ?? "mA"})`,
+      yLabel: `V (${opts.yUnit ?? "V"})`,
+    });
+    const parts = [frame.svg];
+    if (fit) {
+      parts.push(
+        `<line x1="${num(frame.toX(x0), 1)}" y1="${num(frame.toY(fit.slope * x0 + fit.intercept), 1)}" x2="${num(frame.toX(x1), 1)}" y2="${num(frame.toY(fit.slope * x1 + fit.intercept), 1)}" stroke="#000000" stroke-width="${d.small ? 1 : 1.2}" stroke-dasharray="4,3"/>`
+      );
+    }
+    const stride = Math.max(1, Math.floor(curve.x.length / 40));
+    for (let i = 0; i < curve.x.length; i += stride) {
+      parts.push(`<circle cx="${num(frame.toX(curve.x[i]), 1)}" cy="${num(frame.toY(curve.y[i]), 1)}" r="${d.small ? 1.8 : 3.2}" fill="#FFFFFF" stroke="${SERIES[0]}" stroke-width="1"/>`);
+    }
+    const slopeText = fit ? ` Linear fit slope = ${fit.slope.toPrecision(3)} ${opts.yUnit ?? "V"}/${opts.xUnit ?? "mA"}.` : "";
+    return { svg: wrapSvg(d.w, d.h, parts.join(""), "I-V with linear fit"), fit, width: d.w, height: d.h, caption: `Recorded points with black dashed linear fit.${slopeText}` };
+  }
+
+  window.SpinLabCombinedFigures = {
+    STACK_GAP,
+    SERIES,
+    TEMP_STOPS,
+    SIGNAL,
+    temperatureColors,
+    stackOffsets,
+    computeR0,
+    mrPercent,
+    linearFit,
+    isSignalComponent,
+    sameCurrent,
+    aheStack,
+    rtOverlay,
+    mrStack,
+    xyRotation,
+    harmonicsByAngle,
+    harmonicsByTemperature,
+    angleDependenceWithPolar,
+    valueVsTemperature,
+    ivWithFit,
+  };
+})();
