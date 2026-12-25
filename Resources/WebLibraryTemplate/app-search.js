@@ -16,6 +16,11 @@ function sampleCharts(sampleKey) {
   return (state.report?.assetStats?.assets ?? []).filter((asset) => asset.sample_key === sampleKey);
 }
 
+// Charts and raw-value plots together: what the reader finds when the Sample is opened.
+function sampleChartCount(sample) {
+  return sampleCharts(sample.id).length + (sample.rawPlotCount ?? 0);
+}
+
 function naturalCompare(left, right) {
   return NATURAL_COLLATOR.compare(String(left ?? ""), String(right ?? ""));
 }
@@ -396,7 +401,7 @@ function sampleMatches(sample) {
   if (state.filters.assetGroup !== "all" && !charts.some((asset) => asset.sample_key === state.filters.assetGroup)) {
     return false;
   }
-  if (state.filters.chartsOnly && charts.length === 0) {
+  if (state.filters.chartsOnly && sampleChartCount(sample) === 0) {
     return false;
   }
   if (!search) {

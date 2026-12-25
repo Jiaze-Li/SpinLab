@@ -54,6 +54,8 @@ WEB_TEMPLATE_FILES = [
     "app-results.js",
     "photo-upload.js",
     "app-photos.js",
+    "raw-plots.js",
+    "raw-plots.css",
     "new-sample.html",
     "new-sample.css",
     "growth-form.js",

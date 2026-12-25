@@ -33,7 +33,7 @@ const els = {};
 // Extension points. A feature (e.g. compare.js) registers an object whose methods wrap the page's own
 // functions; each wrapper receives the original function first. Features never reassign page functions.
 // Hooks: renderSampleList, renderChartsNav, stepSelectedSample, renderMetadataPanel, renderMetadata,
-// attachEvents, reRender.
+// renderChartsPanel, attachEvents, reRender.
 const features = [];
 
 function registerFeature(feature) {
@@ -79,7 +79,8 @@ function renderGlobalCounts() {
   const report = state.report ?? {};
   const assetStats = report.assetStats ?? {};
   const sampleCount = summary.sampleCount ?? state.library?.samples?.length ?? 0;
-  const chartCount = assetStats.chartCount ?? 0;
+  const rawPlots = (state.library?.samples ?? []).reduce((sum, sample) => sum + (sample.rawPlotCount ?? 0), 0);
+  const chartCount = (assetStats.chartCount ?? 0) + rawPlots;
   els.globalCounts.textContent = `${sampleCount} samples · ${chartCount} charts`;
 }
 
@@ -158,7 +159,7 @@ function baseRenderSampleList() {
     groups.get(prefix).push(sample);
   }
   const rowHtml = (sample) => {
-    const chartCount = sampleCharts(sample.id).length;
+    const chartCount = sampleChartCount(sample);
     const selected = sample.id === state.selectedKey;
     return `
         <div class="sample-row${selected ? " selected" : ""}" data-sample-key="${escapeHtml(sample.id)}" role="option" aria-selected="${selected}">
@@ -255,7 +256,7 @@ function stepSelectedSample(delta) {
   return runFeatureHook("stepSelectedSample", baseStepSelectedSample, [delta]);
 }
 
-function renderChartsPanel() {
+function baseRenderChartsPanel() {
   const sample = selectedSample();
   renderChartsNav();
 
@@ -269,7 +270,7 @@ function renderChartsPanel() {
   const charts = sampleCharts(sample.id);
 
   if (charts.length === 0) {
-    els.chartsBody.innerHTML = `<div class="muted">No chart images were exported for this sample.</div>`;
+    els.chartsBody.innerHTML = sample.rawPlotCount ? "" : `<div class="muted">No chart images were exported for this sample.</div>`;
     return;
   }
 
@@ -278,6 +279,10 @@ function renderChartsPanel() {
       ${charts.map((chart, index) => renderChartCard(chart, index)).join("")}
     </div>
   `;
+}
+
+function renderChartsPanel() {
+  return runFeatureHook("renderChartsPanel", baseRenderChartsPanel, []);
 }
 
 function openLightbox(charts, index) {

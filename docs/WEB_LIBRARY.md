@@ -53,6 +53,16 @@ These stop a publish before or at the push. The page stays as it was, and the up
 
 The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A failed publish is tried again after 10 minutes; a snapshot that was committed but not pushed goes out then.
 
+## Raw-value plots
+
+The Sample page shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the method, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.
+
+- `web_library_export/raw_plots.py` reads the records under `_spinlab/raw_plots/` and only sorts them. A recorded temperature within 1 % of a whole number is filed under it.
+- Pictures are named by their content (`public/raw-plots/images/<ab>/<sha256>.png`), so a publish adds only new pictures and leaves the others untouched. Pictures no list names any more are removed. A picture that differs from its record stops the export.
+- Each Sample has its own list (`public/raw-plots/samples/<sampleUID>.json`), loaded when the Sample is opened, and `rawPlotCount` in `library.json`. The pictures load as they come into view.
+- They are not chart assets: the chart limits do not count them. The export stops above 15000 pictures, because a Cloudflare Pages site holds 20000 files.
+- They follow the Library and can be drawn again at any time, so a removed plot does not hold a publish.
+
 ## Research topic pages
 
 Research Plan opens the single Library-wide Markdown editor on the Research list and topic pages for a V2 export with a Library ID. Import and optional AI suggestions are previews. Confirm and save queues an edit for SpinLab. Pending edits are labelled separately from the last acknowledged version. Check status to see confirmation or compare a rejected edit. Only the report's optional revision number is part of the published update.

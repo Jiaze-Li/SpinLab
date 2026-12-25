@@ -207,7 +207,9 @@ def main() -> int:
     tmp = tempfile.mkdtemp(prefix="spinlab-page-check-")
     try:
         serve_dir = Path(tmp) / "site"
-        shutil.copytree(output_dir, serve_dir)
+        # The raw-value pictures are thousands of files no assertion looks at; their lists are copied.
+        raw_pictures = str(output_dir / "raw-plots")
+        shutil.copytree(output_dir, serve_dir, ignore=lambda folder, _: {"images"} if folder == raw_pictures else set())
         page = index.read_text(encoding="utf-8")
         harness = harness_path.read_text(encoding="utf-8")
         page = page.replace("</body>", f"<script>\n{harness}\n</script>\n</body>")
