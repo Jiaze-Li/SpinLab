@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T02:17:05.568Z",
+  "task": {
+    "id": "cloud-test-mac/failure-record",
+    "branch": "cloud-test-mac/failure-record",
+    "title": "cloud-test-mac/failure-record",
+    "task": "Development branch: cloud-test-mac/failure-record",
+    "started": "2026-12-25T02:16:48Z",
+    "status": "In progress",
+    "current": "Scratch: third round (never merge)",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-25T02:16:50Z",
+        "text": "Failure record: measure real Swift tasks, look again after the test, fewer false leads"
+      },
+      {
+        "at": "2026-12-25T02:16:50Z",
+        "text": "Merge branch 'claude/test-failure-record' into exp"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "d7a1267cd2862ba98c6ddf67610e54102e7dd652",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:16:48Z",
+        "message": "Failure record: measure real Swift tasks, look again after the test, fewer false leads"
+      },
+      {
+        "sha": "5f2d067c4c582e68dad459d5792ecb949a618772",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:16:50Z",
+        "message": "Merge branch 'claude/test-failure-record' into exp"
+      },
+      {
+        "sha": "0aa2cabf33ef37921018a4d053e85d583008bcd0",
+        "branch": "cloud-test-mac/failure-record",
+        "timestamp": "2026-12-25T02:16:50Z",
+        "message": "Scratch: third round (never merge)"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
