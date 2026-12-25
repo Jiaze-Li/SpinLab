@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T02:04:15.886Z",
+  "updatedAt": "2026-12-25T02:04:36.704Z",
   "task": {
     "id": "cloud-test-github/failure-record",
     "branch": "cloud-test-github/failure-record",
@@ -8,7 +8,7 @@
     "task": "Development branch: cloud-test-github/failure-record",
     "started": "2026-12-25T01:48:03Z",
     "status": "In progress",
-    "current": "Scratch: second round (never merge)",
+    "current": "Scratch: second round, merged (never merge)",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-25T02:04:01Z",
         "text": "Failure record: name only what bears on the message"
+      },
+      {
+        "at": "2026-12-25T02:04:22Z",
+        "text": "Scratch: second round (never merge)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "cloud-test-github/failure-record",
         "timestamp": "2026-12-25T02:04:01Z",
         "message": "Scratch: second round (never merge)"
+      },
+      {
+        "sha": "680d271df7214225455b99da37c0d6ae502db87b",
+        "branch": "cloud-test-github/failure-record",
+        "timestamp": "2026-12-25T02:04:22Z",
+        "message": "Scratch: second round, merged (never merge)"
       }
     ],
     "pr": null,
