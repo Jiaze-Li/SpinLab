@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T14:20:51.974Z",
+  "updatedAt": "2026-12-25T14:29:39.693Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -8,7 +8,7 @@
     "task": "Development branch: overview-page",
     "started": "2026-12-25T19:37:40+08:00",
     "status": "In progress",
-    "current": "Mark plots to review in the list and keep narrow sample cards readable",
+    "current": "Run the phone tests when the sample list changes",
     "next": "",
     "history": [
       {
@@ -50,6 +50,10 @@
       {
         "at": "2026-12-25T22:20:20+08:00",
         "text": "Make the Library one list of all samples, seen by sample or by test"
+      },
+      {
+        "at": "2026-12-25T22:29:17+08:00",
+        "text": "Mark plots to review in the list and keep narrow sample cards readable"
       }
     ],
     "commits": [
@@ -118,6 +122,12 @@
         "branch": "overview-page",
         "timestamp": "2026-12-25T22:20:20+08:00",
         "message": "Mark plots to review in the list and keep narrow sample cards readable"
+      },
+      {
+        "sha": "d356293cc47cb175dce2a5f975944a058c2919b7",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T22:29:17+08:00",
+        "message": "Run the phone tests when the sample list changes"
       }
     ],
     "pr": {
