@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T01:48:16.357Z",
+  "updatedAt": "2026-12-25T02:04:15.886Z",
   "task": {
     "id": "cloud-test-github/failure-record",
     "branch": "cloud-test-github/failure-record",
@@ -8,15 +8,46 @@
     "task": "Development branch: cloud-test-github/failure-record",
     "started": "2026-12-25T01:48:03Z",
     "status": "In progress",
-    "current": "Scratch: failure record experiments (never merge)",
+    "current": "Scratch: second round (never merge)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-25T01:53:00Z",
+        "text": "Scratch: failure record experiments (never merge)"
+      },
+      {
+        "at": "2026-12-25T02:04:00Z",
+        "text": "Failure record: docs, runner tests"
+      },
+      {
+        "at": "2026-12-25T02:04:01Z",
+        "text": "Failure record: name only what bears on the message"
+      }
+    ],
     "commits": [
       {
         "sha": "28848e7c4ef39127b6292291e499021fe25bf62c",
         "branch": "cloud-test-github/failure-record",
         "timestamp": "2026-12-25T01:48:03Z",
         "message": "Scratch: failure record experiments (never merge)"
+      },
+      {
+        "sha": "182a4773927cc197da9d288ca545d0acd30f3775",
+        "branch": "cloud-test-github/failure-record",
+        "timestamp": "2026-12-25T01:53:00Z",
+        "message": "Failure record: docs, runner tests"
+      },
+      {
+        "sha": "9ae58cbd74437a2cf9b2dd3b49005ac68d1653fb",
+        "branch": "cloud-test-github/failure-record",
+        "timestamp": "2026-12-25T02:04:00Z",
+        "message": "Failure record: name only what bears on the message"
+      },
+      {
+        "sha": "04e61c4a07af6ff26ef89dce588e31219d3ba9f4",
+        "branch": "cloud-test-github/failure-record",
+        "timestamp": "2026-12-25T02:04:01Z",
+        "message": "Scratch: second round (never merge)"
       }
     ],
     "pr": null,
