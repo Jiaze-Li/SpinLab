@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T16:05:36.844Z",
+  "updatedAt": "2026-12-25T16:05:37.900Z",
   "task": {
     "id": "docs/plot-standard-v1",
     "branch": "docs/plot-standard-v1",
@@ -43,10 +43,10 @@
     "pr": {
       "number": 919,
       "state": "open",
-      "title": "docs(specs): add SpinLab Plot Standard v1.0 (Refs #918)",
+      "title": "docs(specs): merge the plot standard into specs/05, checked against papers (Refs #918)",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/919",
       "merged": false,
-      "updatedAt": "2026-12-25T15:40:26Z"
+      "updatedAt": "2026-12-25T16:05:24Z"
     },
     "completed": null,
     "outcome": null
