@@ -1,0 +1,95 @@
+.raw-plots {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.raw-plots .section-title {
+  margin: 6px 0 0;
+}
+
+.raw-plot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.raw-plot-bar label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 6px;
+}
+
+.raw-plot-bar input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.raw-plot-method {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.raw-plot-method span {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-plot-method[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.raw-plot-temperature {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.raw-plot-temperature summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.raw-plot-temperature summary .muted {
+  font-weight: 400;
+}
+
+.raw-plot-temperature h3 {
+  margin: 12px 0 6px;
+  font-size: 13.5px;
+}
+
+.raw-plot-card {
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-min);
+  text-align: left;
+}
+
+.raw-plot-card img {
+  background: #ffffff;
+}
+
+.raw-plot-signal {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.raw-plot-review {
+  display: block;
+  margin-top: 2px;
+  color: var(--warn);
+}

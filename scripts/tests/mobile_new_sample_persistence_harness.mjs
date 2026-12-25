@@ -115,7 +115,9 @@ const cdp = new CDP(wsUrl);
 
 async function waitForPageReady(sessionId, selector = '#batchNumber') {
   for (let i = 0; i < 60; i++) {
-    const ok = await cdp.evalExpr(sessionId, `document.readyState === 'complete' && Boolean(document.querySelector(${JSON.stringify(selector)}))`);
+    // The page may be leaving at this very moment, which cuts the question off: ask the next page.
+    const ok = await cdp.evalExpr(sessionId, `document.readyState === 'complete' && Boolean(document.querySelector(${JSON.stringify(selector)}))`)
+      .catch((error) => { if (!/navigated|context was destroyed/i.test(error.message)) throw error; return false; });
     if (ok) return;
     await new Promise((r) => setTimeout(r, 80));
   }
