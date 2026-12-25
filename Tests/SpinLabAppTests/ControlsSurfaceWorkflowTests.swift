@@ -394,7 +394,7 @@ private enum SurfaceSnapshots {
                     let name = "\(kind)\(attempt > 1 ? ", built again \(attempt - 1)x" : "")"
                     let (perWidth, misread) = await measure(kind, appState, name)
                     table[kind] = perWidth
-                    if !misread { break }
+                    if !misread || ProcessInfo.processInfo.environment["EXP_NO_REBUILD"] == "1" { break }
                 }
             }
         }
@@ -412,7 +412,7 @@ private enum SurfaceSnapshots {
             perWidth[width] = Facts(
                 problems: ControlsGeometry.problems(host.probe, width: width),
                 ids: host.probe.frames.keys.sorted(),
-                common: section(host.probe, "common"), plot: section(host.probe, "plot"),
+                common: section(host.probe, "common"), plot: section(host.probe, "plot").map { ProcessInfo.processInfo.environment["EXP_TALLER"] == "1" && kind == .iv && $0.id == "controls.plot.ranges" ? ($0.id, $0.frame.insetBy(dx: 0, dy: -1)) : $0 },
                 hasSpecific: !d.specific.isEmpty)
         }
         return (perWidth, misread)

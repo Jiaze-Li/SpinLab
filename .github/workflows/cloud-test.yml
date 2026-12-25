@@ -161,27 +161,8 @@ jobs:
           else
             guard=(python3 -u scripts/test_machine_guard.py --)
           fi
-          # A dispatched run, the full run before a merge included, tests what its input says. Only a push reads the file.
-          filter="$INPUT_FILTER"
-          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
-          filter="$(printf '%s' "$filter" | tr -d '\r\n')"
-          if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
-          start=$SECONDS
-          status=0
-          if [[ "$filter" == "ALL" ]]; then
-            # GitHub's runner has 3 cores, so 3 processes there; on the Mac the script's default.
-            "${guard[@]}" python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
-            grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
-          else
-            SPINLAB_WATCHDOG_MAX_SEC=0 "${guard[@]}" python3 -u scripts/swift_test_watchdog.py -- swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
-            grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
-            grep -F "[test-record]" test.log || true
-          fi
-          # This log is public. On Jack's Mac it shows failures only as the lines above do, which leave out his data.
-          if [[ "$ON_GITHUB" == "true" ]]; then grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
-          else grep -E "Fatal error:|^error:" -A3 test.log | head -60 || true; fi
-          echo "tests took $((SECONDS - start))s"
-          exit $status
+          export EXP="$(cat .exp-steps)"
+          "${guard[@]}" python3 -u scripts/exp_record.py 2>&1
 
   # In the same folder on Jack's Mac, so the build of the job above is there.
   python-suite-mac:

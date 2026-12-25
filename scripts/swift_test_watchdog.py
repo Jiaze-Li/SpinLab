@@ -488,7 +488,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
             stderr=subprocess.PIPE,
             start_new_session=True,
             bufsize=0,
-            env=dict(os.environ, SPINLAB_TEST_NOTES=str(notes_path)),
+            env=dict(os.environ) if os.environ.get("EXP_NOTES_OFF") else dict(os.environ, SPINLAB_TEST_NOTES=str(notes_path)),
         )
     except BaseException:
         signal.signal(signal.SIGINT, prev_sigint)
