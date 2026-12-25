@@ -6,6 +6,7 @@
 // starts. Tests share these places, so a test that gave up waiting may have waited for a thread and not for its answer.
 #include "TestFilesBoundary.h"
 #include <dispatch/dispatch.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <pthread/qos.h>
@@ -16,7 +17,6 @@
 
 #define LOOK_EVERY 0.25
 #define WORTH_A_NOTE 0.5
-#define SWIFT_TASK_POOL 4  // the flag with which the Swift runtime asks libdispatch for the threads of its tasks
 
 static int notes = -1;
 
@@ -41,11 +41,14 @@ void spinlab_test_note(const char *kind, const char *test_file, const char *text
 
 struct place {
     const char *kind;
-    dispatch_queue_t queue;
+    dispatch_queue_t queue;  // none: the threads of Swift tasks
     double handed_in;
     bool noted;
     _Atomic double started;  // 0 while the block waits
 };
+
+typedef void (*swift_task)(void *, void (*)(void *));
+static swift_task in_a_swift_task;  // Tests/SpinLabAppTests/Support/LayoutNotes.swift
 
 static void start(void *place) { ((struct place *)place)->started = seconds(CLOCK_UPTIME_RAW); }
 
@@ -53,7 +56,10 @@ static void hand_in(struct place *place) {
     place->started = 0;
     place->noted = false;
     place->handed_in = seconds(CLOCK_UPTIME_RAW);
-    dispatch_async_f(place->queue, place, start);
+    if (place->queue)
+        dispatch_async_f(place->queue, place, start);
+    else
+        in_a_swift_task(place, start);
 }
 
 static void note_seconds(const char *kind, const char *what, double length) {
@@ -64,13 +70,13 @@ static void note_seconds(const char *kind, const char *what, double length) {
 
 static void *look(void *unused) {
     pthread_setname_np("spinlab-test-notes");
-    static struct place places[] = {{.kind = "queue"}, {.kind = "tasks"}, {.kind = "main"}};
+    static struct place places[] = {{.kind = "queue"}, {.kind = "main"}, {.kind = "tasks"}};
     places[0].queue = dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0);
-    places[1].queue = dispatch_get_global_queue(QOS_CLASS_DEFAULT, SWIFT_TASK_POOL);
-    places[2].queue = dispatch_get_main_queue();
-    const int count = sizeof places / sizeof *places;
-    for (int i = 0; i < count; i++)
-        if (places[i].queue) hand_in(&places[i]);
+    places[1].queue = dispatch_get_main_queue();
+    in_a_swift_task = (swift_task)dlsym(RTLD_DEFAULT, "spinlab_start_in_a_swift_task");
+    const int count = in_a_swift_task ? 3 : 2;
+    spinlab_test_note("began", "-", in_a_swift_task ? "queue main tasks" : "queue main");
+    for (int i = 0; i < count; i++) hand_in(&places[i]);
     double asleep = seconds(CLOCK_MONOTONIC_RAW) - seconds(CLOCK_UPTIME_RAW);  // the first clock runs on while the Mac sleeps
     for (;;) {
         double before = seconds(CLOCK_UPTIME_RAW);
@@ -81,7 +87,6 @@ static void *look(void *unused) {
         asleep = sleep_now;
         for (int i = 0; i < count; i++) {
             struct place *place = &places[i];
-            if (!place->queue) continue;
             double started = place->started, waited = (started ? started : now) - place->handed_in;
             if (started) {
                 if (waited >= WORTH_A_NOTE) note_seconds(place->kind, "waited", waited);
@@ -105,6 +110,5 @@ __attribute__((constructor)) static void begin(void) {
     pthread_attr_init(&attributes);
     pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
     pthread_attr_set_qos_class_np(&attributes, QOS_CLASS_USER_INITIATED, 0);
-    if (pthread_create(&thread, &attributes, look, NULL) == 0)
-        spinlab_test_note("began", "-", "measuring");
+    pthread_create(&thread, &attributes, look, NULL);
 }

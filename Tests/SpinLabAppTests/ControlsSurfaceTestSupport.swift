@@ -92,7 +92,10 @@ final class ControlsSurfaceHost<Content: View> {
     }
 
     func resize(to width: CGFloat) {
-        if let moved = LayoutNotes.moved(settled, probe.frames) { LayoutNotes.note("late", "\(name), \(Int(self.width)) pt wide: \(moved)") }
+        // The same width again is how a test asks for a new layout after its own change.
+        if width != self.width, let moved = LayoutNotes.moved(settled, probe.frames) {
+            LayoutNotes.note("late", "\(name), \(Int(self.width)) pt wide: \(moved)")
+        }
         window.setContentSize(NSSize(width: width, height: 900))
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: 900)
         settle()

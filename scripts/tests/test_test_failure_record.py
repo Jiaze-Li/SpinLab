@@ -47,7 +47,7 @@ def note(at: float, kind: str, text: str, file: str = "-") -> str:
 def write(tmp_path, monkeypatch, lines, *notes: str) -> str:
     monkeypatch.setenv("SPINLAB_TEST_FAILURES", str(tmp_path / "records"))
     notes_file = tmp_path / "notes.tsv"
-    notes_file.write_text("".join([note(lines[0][0], "began", "measuring"), *notes]), encoding="utf-8")
+    notes_file.write_text("".join([note(lines[0][0], "began", "queue main tasks"), *notes]), encoding="utf-8")
     return "\n".join(record.save(lines, notes_file, [(at, 74.0) for at, _ in lines], "c935d649aaaa"))
 
 
@@ -58,7 +58,8 @@ def unusual(text: str) -> list[str]:
 def test_a_misread_text_field_is_named_with_the_whole_message(tmp_path, monkeypatch):
     file = "ControlsSurfaceWorkflowTests.swift"
     text = write(tmp_path, monkeypatch, layout_run(),
-                 note(1002, "screen", "1512x982 at 2.0x"),
+                 note(1002, "screen", "screens: 2.0x"), note(1002, "scroll-bars", "scroll bars over the content"),
+                 note(1003, "scroll-bars", "scroll bars always shown"),
                  note(1003, "misread", "iv, 300 pt wide: a text field in controls.plot.ranges is 24.0 pt high but asks for 23.0 pt", file),
                  note(1003, "misread", "other, 300 pt wide: a text field is 24.0 pt high but asks for 23.0 pt", "OtherTests.swift"),
                  note(1003, "misread", "afm, 300 pt wide: a text field in controls.specific.bar is 23.0 pt high but asks for 24.0 pt", file),
@@ -71,7 +72,7 @@ def test_a_misread_text_field_is_named_with_the_whole_message(tmp_path, monkeypa
     assert "another height than it asks for: iv, 300 pt wide" in only
     assert not any(name in only for name in ("other, 300", "afm, 300", "rt, 300")) and "1 other text fields a wrong height" in text
     assert "no surface changed after it had been measured" in text and "text fields: all" not in text
-    assert "load 74" in text and "Wide pages fit" in text
+    assert "load 74" in text and "screens: 2.0x; scroll bars over the content; scroll bars always shown" in text and "Wide pages fit" in text
 
 
 def test_work_that_never_got_a_thread_is_named(tmp_path, monkeypatch):
@@ -135,7 +136,7 @@ def test_old_records_go(tmp_path, monkeypatch):
 @pytest.mark.parametrize("fails", [True, False])
 def test_the_watchdog_saves_and_prints_it_only_after_a_failure(tmp_path, fails):
     program = "import os, sys, time\n" + "".join(f"print({line!r}, file=sys.stderr, flush=True)\n" for _, line in queue_run()) + (
-        "open(os.environ['SPINLAB_TEST_NOTES'], 'a').write(f'7\\t{time.time():.3f}\\tbegan\\t-\\tmeasuring\\n')\n"
+        "open(os.environ['SPINLAB_TEST_NOTES'], 'a').write(f'7\\t{time.time():.3f}\\tbegan\\t-\\tqueue\\n')\n"
         f"sys.exit({int(fails)})")
     env = dict(os.environ, SPINLAB_TEST_FAILURES=str(tmp_path / "records"))
     done = subprocess.run([sys.executable, str(SCRIPTS / "swift_test_watchdog.py"), "--artifact-dir", str(tmp_path / "logs"),

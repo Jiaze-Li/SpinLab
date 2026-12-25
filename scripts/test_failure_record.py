@@ -29,10 +29,9 @@ KEEP = 200
 PRINTED = 5
 MARK = "[test-record] "
 MESSAGE_LINES = 12
-# Seconds that a block waited for a thread before it counts as unusual. In full runs that passed, on Jack's Mac at a
-# load of 215, no block waited half a second on the first two, and up to 8 s for the main thread, which hundreds of
-# tests share.
-UNUSUAL = {"queue": 1.0, "tasks": 1.0, "main": 10.0}
+# Seconds that a block waited for a thread before it counts as unusual. In full runs that passed on Jack's Mac, no block
+# waited half a second for the shared queue, but up to 16 s for the main thread, which hundreds of tests share.
+UNUSUAL = {"queue": 1.0, "tasks": 1.0, "main": 30.0}
 PLACES = {
     "queue": "the shared background queue (DispatchQueue.global)",
     "tasks": "the threads of Swift tasks (Task, async)",
@@ -41,7 +40,7 @@ PLACES = {
 
 NAME = r'Test (?:"(?P<title>.+?)"|(?P<function>[\w`]+\(.*?\)))'
 STARTED = re.compile(rf"(?:^|\s){NAME} started\.")
-ENDED = re.compile(rf"(?:^|\s){NAME} (?:passed|failed) after ([\d.]+) seconds")
+ENDED = re.compile(rf"(?:^|\s){NAME} (?:with \d+ test cases? )?(?:passed|failed) after ([\d.]+) seconds")
 ISSUE = re.compile(rf"(?:^|\s){NAME} recorded an issue(?: with .*?)? at (?P<file>[^\s:]+):(?P<line>\d+):\d+: (?P<message>.*)")
 X_STARTED = re.compile(r"Test Case '-\[\w+\.(?P<title>\w+ \w+)\]' started")
 X_ENDED = re.compile(r"Test Case '-\[\w+\.(?P<title>\w+ \w+)\]' (?:passed|failed) \(([\d.]+) seconds\)")
@@ -172,7 +171,7 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
     if changed := [n for n in notes if n[2] == "screen-changed"]:
         unusual.append("The screen changed during the run: " + "; ".join(f"{clock(n[1])} {n[4]}" for n in changed[:4]))
 
-    measured = any(n[2] == "began" for n in notes)
+    measured = " ".join(n[4] for n in notes if n[2] == "began").split()
     for kind, place in PLACES.items():
         during = [(a, b) for a, b in waits(notes, kind, end) if b > began and a < f.at]
         longest = max(during, key=lambda w: min(w[1], f.at) - w[0], default=None)
@@ -182,7 +181,7 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
                      else f"started {f.at - longest[1]:.1f} s before the failure")
             unusual.append(f"Work waited for a thread: a block handed to {place} waited {length:.1f} s and {state}. A test that "
                            "waits a fixed time for work there gives up before the work begins")
-        elif measured:
+        elif kind in measured:
             usual = ", as is usual in a full run" if length >= 1 else ""
             normal.append(f"{place}: work started within {max(length, 0.5):.1f} s{usual}")
     for kind, text in (("paused", "The test process stood still"), ("slept", "The Mac slept")):
@@ -208,7 +207,8 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
     out.append("Looked at and normal:")
     out += [f"  - {text}" for text in normal]
     load = [value for at, value in loads if began <= at <= f.at + 2] or [loads[-1][1] if loads else 0]
-    out.append(f"Mac: load {max(load):.0f} on {os.cpu_count()} cores; " + (next((n[4] for n in notes if n[2] == "screen"), "") or "screen not read"))
+    screen = list(dict.fromkeys(n[4] for n in notes if n[2] in ("screen", "scroll-bars")))
+    out.append(f"Mac: load {max(load):.0f} on {os.cpu_count()} cores" + "".join(f"; {text}" for text in screen))
     near = [name(m) for at, line in lines if f.at - 2 <= at <= f.at and (m := ENDED.search(line) or X_ENDED.search(line)) and name(m) != f.test]
     if near:
         out.append("Ended in the 2 s before, in the same process: " + "; ".join(near[-6:]))
@@ -229,7 +229,7 @@ def save(lines: list[tuple[float, str]], notes_file: Path, loads: list[tuple[flo
     out: list[str] = []
     for index, f in enumerate(failed):
         stamp = dt.datetime.fromtimestamp(f.at, dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = folder / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}.txt"
+        path = folder / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}-{index}.txt"
         path.write_text("\n".join(describe(f, lines, notes, loads, head, True)) + "\n", encoding="utf-8")
         if index < PRINTED:
             hidden = on_public_log() and reads_real_files(f.file)

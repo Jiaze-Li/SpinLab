@@ -3,13 +3,13 @@ import Testing
 import TestFilesBoundary
 
 /// What the record of a failed layout test needs (scripts/test_failure_record.py): text fields that macOS gave another
-/// height than they ask for, a change of screen or scroll bars, and whether a layout still moved after the test measured
-/// it. Does nothing unless scripts/swift_test_watchdog.py asked for notes.
+/// height than they ask for, the screen and the scroll bars, and whether a layout still moved after the test measured it.
+/// Does nothing unless scripts/swift_test_watchdog.py asked for notes.
 @MainActor
 enum LayoutNotes {
     /// The views a test measured, held until it ends, so that a failure can look at them again. See `.layoutNotes`.
     @TaskLocal static var watch: Watch?
-    private static var screen = ""
+    private static var screen = "", scrollBars = ""
 
     /// Call right where a test reads the layout. `parts` are the named frames it compares, when it has any.
     static func measured(_ view: NSView, _ name: String, parts: (@MainActor () -> [String: CGRect])? = nil) {
@@ -19,7 +19,7 @@ enum LayoutNotes {
         for field in misreadFields(in: view, parts: parts?() ?? [:]) {
             note("misread", "\(name), \(Int(view.bounds.width)) pt wide: \(field)")
         }
-        if let watch, !watch.views.contains(where: { $0.view === view }) { watch.views.append(watched) }
+        watch?.add(watched)
     }
 
     static func note(_ kind: String, _ text: String) {
@@ -59,11 +59,15 @@ enum LayoutNotes {
     }
 
     private static func noteScreen() {
-        let now = NSScreen.screens.map { "\(Int($0.frame.width))x\(Int($0.frame.height)) at \($0.backingScaleFactor)x" }.joined(separator: " + ")
-            + (NSScroller.preferredScrollerStyle == .legacy ? ", scroll bars always shown" : ", scroll bars over the content")
-        guard now != screen else { return }
-        note(screen.isEmpty ? "screen" : "screen-changed", screen.isEmpty ? now : "from \(screen) to \(now)")
-        screen = now
+        let screens = "screens: " + NSScreen.screens.map { "\($0.backingScaleFactor)x" }.joined(separator: " and ")
+        if screens != screen {
+            note(screen.isEmpty ? "screen" : "screen-changed", screen.isEmpty ? screens : "from \(screen) to \(screens)")
+            screen = screens
+        }
+        // macOS decides this from the connected mice, often only a moment after a program has started.
+        let bars = NSScroller.preferredScrollerStyle == .legacy ? "scroll bars always shown" : "scroll bars over the content"
+        if bars != scrollBars { note("scroll-bars", bars) }
+        scrollBars = bars
     }
 
     struct Watched {
@@ -92,8 +96,15 @@ enum LayoutNotes {
 
     @MainActor
     final class Watch {
-        var views: [Watched] = []
+        private var views: [Watched] = []
         private var failed = false
+        /// The layouts after `look()`, as long as the test measures nothing more.
+        private var atFailure: [[String: CGRect]]?
+
+        func add(_ watched: Watched) {
+            atFailure = nil
+            if !views.contains(where: { $0.view === watched.view }) { views.append(watched) }
+        }
 
         /// At the first failure of a test: gives the layout 0.2 s more and says whether anything still moves.
         func look() {
@@ -104,29 +115,28 @@ enum LayoutNotes {
                 views.forEach { $0.view.layoutSubtreeIfNeeded() }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
             }
-            compare(before)
-        }
-
-        /// Once more after a failed test has ended: work handed to the main thread cannot run before that.
-        func lookAgain() async {
-            guard failed, !views.isEmpty else { return }
-            let before = views.map { ($0.frames, $0.picture) }
-            for _ in 0..<10 {
-                try? await Task.sleep(for: .milliseconds(20))
-                views.forEach { $0.view.layoutSubtreeIfNeeded() }
-            }
-            compare(before)
-        }
-
-        private func compare(_ before: [(frames: [String: CGRect], picture: Data?)]) {
-            for (watched, old) in zip(views, before) {
-                if let moved = LayoutNotes.moved(old.frames, watched.frames) {
+            for (watched, (frames, picture)) in zip(views, before) {
+                if let moved = LayoutNotes.moved(frames, watched.frames) {
                     note("moved", "\(watched.name): \(moved)")
-                } else if old.picture != watched.picture {
+                } else if picture != watched.picture {
                     note("redrawn", "\(watched.name): every part stayed in place but the picture changed")
                 }
             }
             note("looked", "\(views.count)")
+            atFailure = views.map(\.frames)
+        }
+
+        /// Once more after a failed test has ended: work handed to the main thread cannot run before that.
+        func lookAgain() async {
+            guard failed else { return }
+            let before = atFailure ?? views.map(\.frames)
+            for _ in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(20))
+                views.forEach { $0.view.layoutSubtreeIfNeeded() }
+            }
+            for (watched, frames) in zip(views, before) {
+                if let moved = LayoutNotes.moved(frames, watched.frames) { note("moved", "\(watched.name): \(moved)") }
+            }
         }
     }
 }
@@ -154,6 +164,13 @@ struct LayoutNotesTrait: SuiteTrait, TestTrait, TestScoping {
             }
         }
     }
+}
+
+/// For Tests/TestFilesBoundary/TestNotes.c, which finds it by name: starts `start` on a thread of the Swift tasks.
+@_cdecl("spinlab_start_in_a_swift_task")
+public func startInASwiftTask(_ place: UnsafeMutableRawPointer, _ start: @escaping @convention(c) (UnsafeMutableRawPointer) -> Void) {
+    let address = UInt(bitPattern: place)
+    Task.detached(priority: .high) { start(UnsafeMutableRawPointer(bitPattern: address)!) }
 }
 
 extension Trait where Self == LayoutNotesTrait {
