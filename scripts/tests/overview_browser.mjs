@@ -114,7 +114,7 @@ try {
     await send('Runtime.enable', {}, sessionId);
     await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.name === 'phone' }, sessionId);
     const run = async (body) => {
-      const out = await send('Runtime.evaluate', { expression: `(async () => { const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]; ${body} })()`, awaitPromise: true, returnByValue: true }, sessionId);
+      const out = await send('Runtime.evaluate', { expression: `(async () => { const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], shown = async (f) => { for (const end = Date.now() + 10000; Date.now() < end && !f(); ) await new Promise((r) => setTimeout(r, 30)); }; ${body} })()`, awaitPromise: true, returnByValue: true }, sessionId);
       if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? 'page error');
       return out.result.value;
     };
@@ -202,11 +202,11 @@ try {
     });
     await check('a plot opens large with the recorded offset, all values and all pictures; closing keeps the place', async () => {
       const seen = await run(`const card = $('.ov-card[data-uid="smp_1"]'); card.scrollIntoView(); for (let i = 0; i < 100 && !$('.ov-line', card); i += 1) await new Promise((r) => setTimeout(r, 30));
-        const at = scrollY; $('.ov-panel[data-harmonic="3"] .ov-enlarge', card).click(); await new Promise((r) => setTimeout(r, 400));
+        const at = scrollY; $('.ov-panel[data-harmonic="3"] .ov-enlarge', card).click(); await shown(() => $('#ov-large .ov-pictures img') && $('#ov-large tbody tr') && $('#ov-large .ov-y-tick'));
         const large = $('#ov-large'); const axis = () => $$('.ov-y-tick', large).map((n) => n.textContent).join(); const centred = axis();
         const out = { open: large.open, rows: $$('tbody tr', large).length, table: $('table', large).innerText, title: $('h2', large).innerText, pictures: $$('.ov-pictures img', large).length, wide: large.scrollWidth - large.clientWidth };
-        $('.ov-offset', large).click(); await new Promise((r) => setTimeout(r, 50)); out.offset = axis() !== centred;
-        $('.ov-close', large).click(); await new Promise((r) => setTimeout(r, 100)); return { ...out, closed: !large.open, same: scrollY === at, key: $('.ov-key button[data-angle="30"]', card).innerText }`);
+        $('.ov-offset', large).click(); await shown(() => axis() !== centred); out.offset = axis() !== centred;
+        $('.ov-close', large).click(); await shown(() => !large.open && scrollY === at); return { ...out, closed: !large.open, same: scrollY === at, key: $('.ov-key button[data-angle="30"]', card).innerText }`);
       assert.ok(seen.open && seen.closed && seen.same && seen.offset, JSON.stringify(seen));
       assert.equal(seen.rows, 7);
       assert.match(seen.table, /s1_again\.lvm/);
@@ -215,7 +215,7 @@ try {
       assert.match(seen.key, /30°\s*×2/);
       assert.ok(seen.wide <= 0);
     });
-    await run(`$('.ov-card').scrollIntoView(); $('.ov-card .ov-enlarge').click(); await new Promise((r) => setTimeout(r, 300))`);
+    await run(`$('.ov-card').scrollIntoView(); $('.ov-card .ov-enlarge').click(); await shown(() => $('#ov-large .ov-pictures img'))`);
     await shot('large');
     await run(`$('.ov-close').click()`);
     await check('a sample with two angles has no empty petal row', async () => {
@@ -321,8 +321,8 @@ try {
       assert.deepEqual(seen.options, ['', '10', '33', '50']);
     });
     await check('the inferred half is off, can be shown, and is drawn as inferred', async () => {
-      const seen = await run(`scrollTo(0, 0); await new Promise((r) => setTimeout(r, 300)); const count = () => $$('.ov-panel .ov-inferred', $('.ov-card')).length;
-        const before = count(); $('#ov-infer').click(); await new Promise((r) => setTimeout(r, 200)); const shown = count(); $('#ov-infer').click(); await new Promise((r) => setTimeout(r, 200)); return [before, shown, count()]`);
+      const seen = await run(`scrollTo(0, 0); await shown(() => $('.ov-line', $('.ov-card'))); const count = () => $$('.ov-panel .ov-inferred', $('.ov-card')).length;
+        const before = count(); $('#ov-infer').click(); await shown(() => count() === 18); const inferred = count(); $('#ov-infer').click(); await shown(() => count() === 0); return [before, inferred, count()]`);
       assert.deepEqual(seen, [0, 18, 0]);
     });
     await check('what could not be placed is listed with the reason', async () => {
