@@ -39,6 +39,7 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     var deviceGeometry: SampleDeviceGeometry? = nil
     /// When the Dataset got its current revision (ISO 8601); `nil` for one that was never revised.
     var revisedAt: String? = nil
+    var measuredAtOrigin: ContextOrigin = .unknown
 
     var effectiveChannelIDs: [String]? { effectiveChannels?.map(\.id) }
 
@@ -60,6 +61,8 @@ struct MeasurementCatalogSourceOnlyEntry: Equatable, Sendable {
     var conditions: [String: ContextConditionValue] = [:]
     /// Confirmed channels of the Source for this Sample; `nil` = unconfirmed.
     var effectiveChannels: [EffectiveChannel]? = nil
+    var measuredAt: String? = nil
+    var measuredAtOrigin: ContextOrigin = .unknown
 }
 
 struct MeasurementCatalog: Equatable, Sendable {
@@ -183,7 +186,7 @@ extension LibraryAssetService {
                    s.asset_id AS source_id, s.original_filename AS file_name, l.sample_uid AS sample_uid,
                    l.effective_channels_json AS channels, dep.signal_locator AS locator,
                    c.workflow_id AS workflow_id, c.workflow_origin AS workflow_origin,
-                   c.conditions_json AS conditions_json, c.measured_at AS measured_at,
+                   c.conditions_json AS conditions_json, c.measured_at AS measured_at, c.measured_at_origin AS measured_origin,
                    o.device_scope AS device_scope, o.mapping_hash AS mapping_hash,
                    \(Self.sharedAcrossSamplesSQL(source: "s", link: "l")) AS shared
             FROM assets d
@@ -229,7 +232,8 @@ extension LibraryAssetService {
                 sampleNumericTags: owner.numericTags.merging(batchNumericTags(owner.batchId)) { _, batch in batch },
                 growthLayers: growthLayers(uid, batchID: owner.batchId), sampleKey: owner.id,
                 deviceGeometry: owner.deviceGeometry,
-                revisedAt: (row.int("revision") ?? 1) > 1 ? row.string("updated_at") : nil
+                revisedAt: (row.int("revision") ?? 1) > 1 ? row.string("updated_at") : nil,
+                measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown
             )
             if query.matches(entry) { datasets.append(entry) }
         }
@@ -239,6 +243,7 @@ extension LibraryAssetService {
             """
             SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.sample_uid AS sample_uid,
                    l.effective_channels_json AS channels, c.workflow_id AS workflow_id, c.conditions_json AS conditions_json,
+                   c.measured_at AS measured_at, c.measured_at_origin AS measured_origin,
                    o.state AS o_state, o.adapter_id AS o_adapter, o.code AS o_code, o.detail AS o_detail
             FROM assets a
             JOIN sample_asset_links l ON l.asset_id = a.asset_id AND l.ownership_status = 'active'
@@ -267,7 +272,8 @@ extension LibraryAssetService {
                 sourceID: sourceID, sampleUID: uid, originalFileName: row.string("file_name") ?? "",
                 workflowID: row.string("workflow_id"), standardization: state, sampleDisplayName: owner.displayName, batchID: owner.batchId,
                 conditions: row.string("conditions_json").flatMap { try? decodeJSON([String: ContextConditionValue].self, $0) } ?? [:],
-                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) }))
+                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                measuredAt: row.string("measured_at"), measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown))
         }
         return MeasurementCatalog(datasets: datasets, sourceOnly: sourceOnly)
     }

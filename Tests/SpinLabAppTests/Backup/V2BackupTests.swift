@@ -53,11 +53,11 @@ struct V2BackupTests {
         _ = try service.verifyBackup(at: snapshot)
     }
 
-    @Test("Raw-value pictures stay out of a snapshot; their record is in it")
+    @Test("Raw-value pictures and curves stay out of a snapshot; their record is in it")
     func rawPlotPicturesAreLeftOut() throws {
         let lib = try S.makeRichLibrary(withPending: false)
         defer { lib.cleanup() }
-        for path in [RawPlotStore.indexPath + "/smp_1/src_1.json", RawPlotStore.imagesPath + "/smp_1/src_1/1-1-x.png"] {
+        for path in [RawPlotStore.indexPath + "/smp_1/src_1.json", RawPlotStore.imagesPath + "/smp_1/src_1/1-1-x.png", "_spinlab/raw_plots/curves/smp_1/src_1.json"] {
             let url = lib.root.appending(path: path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data("x".utf8).write(to: url)
