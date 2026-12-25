@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T10:05:38.405Z",
+  "task": {
+    "id": "raw-plots-web",
+    "branch": "raw-plots-web",
+    "title": "raw-plots-web",
+    "task": "Development branch: raw-plots-web",
+    "started": "2026-12-25T18:05:22+08:00",
+    "status": "In progress",
+    "current": "Show the raw-value plots on the website, sorted by method, temperature and angle",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "ec6ddb2201655f37607578c0babb666a3c4bc325",
+        "branch": "raw-plots-web",
+        "timestamp": "2026-12-25T18:05:22+08:00",
+        "message": "Show the raw-value plots on the website, sorted by method, temperature and angle"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
