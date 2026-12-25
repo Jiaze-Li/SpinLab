@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T09:15:10.609Z",
+  "updatedAt": "2026-12-25T09:15:23.318Z",
   "task": {
     "id": "raw-standard-plots",
     "branch": "raw-standard-plots",
@@ -19,7 +19,14 @@
         "message": "Draw raw-value plots of every stored measurement, doubtful ones marked (#604)"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 905,
+      "state": "open",
+      "title": "Draw raw-value plots of every stored measurement",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/905",
+      "merged": false,
+      "updatedAt": "2026-12-25T09:15:07Z"
+    },
     "completed": null,
     "outcome": null
   }
