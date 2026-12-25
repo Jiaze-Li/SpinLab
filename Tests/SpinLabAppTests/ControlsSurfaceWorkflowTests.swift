@@ -394,12 +394,8 @@ private enum SurfaceSnapshots {
                     let name = "\(kind)\(attempt > 1 ? " (attempt \(attempt))" : "")"
                     let (perWidth, misread) = await measure(kind, appState, name)
                     table[kind] = perWidth
-<<<<<<< HEAD
                     if !misread || ProcessInfo.processInfo.environment["EXP_NO_REBUILD"] == "1" { break }
-=======
-                    if !misread { break }
                     if attempt < 10 { LayoutNotes.note("left-out", name) }
->>>>>>> claude/test-failure-record
                 }
             }
         }
