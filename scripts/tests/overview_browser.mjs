@@ -1,4 +1,4 @@
-// The overview page in real headless Chrome, at computer and phone width, with 400 made-up Samples (#910).
+// The sample list of the Library in real headless Chrome, at computer and phone width, with 400 made-up Samples (#910).
 //   node scripts/tests/overview_browser.mjs <WebLibraryTemplate dir> <captures dir>
 // Nothing leaves this machine.
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const template = resolve(process.argv[2]);
 const captures = resolve(process.argv[3]);
 mkdirSync(captures, { recursive: true });
 const chromePath = process.env.SPINLAB_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const COUNT = 400;
+const LOOPS = 400;
 
 // Sample k: 1ω alike at every angle, 3ω differs more the larger k is, 2ω changes sign but is weak. Every tenth has only two angles.
 const curves = new Map();
@@ -29,20 +29,29 @@ function loop(uid, source, harmonic, angle, temperatureK, deltaR, extra = {}) {
   return { id, harmonic, component: harmonic === 2 ? 'y' : 'x', device: angle === null ? null : `${angle}deg`, temperatureK, currentMA: 1, deltaR, unit: 'Ω',
     ratio: 40, centre: 5e-4, measuredAt: '2026-01-01T00:00:00Z', file: `${source}.lvm`, review: [], origins: { device: 'fileName' }, ...extra };
 }
-const samples = Array.from({ length: COUNT }, (_, k) => {
+const samples = Array.from({ length: LOOPS }, (_, k) => {
   const uid = `smp_${k}`, loops = [];
   const angles = k % 10 === 9 ? [0, 60] : [0, 30, 60, 90, 120, 150];
   for (const temperatureK of [10, 50]) for (const angle of angles) {
     loops.push(loop(uid, `s${k}_${temperatureK}_${angle}_1`, 1, angle, temperatureK, 1));
     loops.push(loop(uid, `s${k}_${temperatureK}_${angle}_2`, 2, angle, temperatureK, 0.1 * Math.cos((angle * Math.PI) / 180), { ratio: 1 }));
-    loops.push(loop(uid, `s${k}_${temperatureK}_${angle}_3`, 3, angle, temperatureK, 0.01 * (1 - (k / COUNT) * (temperatureK === 10 ? 1 : 0.5) * (angle % 60 ? 1 : 0))));
+    loops.push(loop(uid, `s${k}_${temperatureK}_${angle}_3`, 3, angle, temperatureK, 0.01 * (1 - (k / LOOPS) * (temperatureK === 10 ? 1 : 0.5) * (angle % 60 ? 1 : 0))));
   }
-  return { uid, id: `X${k}||A|001`, name: `X${k} - A(001)`, batch: `X${k}`, loops };
+  return { uid, id: `X${k}||A|001`, name: `X${k} - A(001)`, batch: `X${k}`, loops, tests: { AHE: loops.length }, newest: '2026-01-01T00:00:00Z', stamp: `${k}` };
 });
 samples[1].loops.push(loop('smp_1', 's1_again', 3, 30, 10, 0.02, { measuredAt: '2026-02-01T00:00:00Z' }));
 samples[2].loops.push(loop('smp_2', 's2_lost', null, 30, 10, 0.02), loop('smp_2', 's2_wafer', 3, null, 10, 0.02));
 samples[4].loops.filter((l) => l.harmonic === 3).forEach((l) => l.review.push('harmonic taken from the file name'));
 samples[3].loops.push(loop('smp_3', 's3_77', 3, 77, 33, 0.02));
+// One reading far away from everything else, as the instrument sometimes gives.
+samples[6].loops.push(loop('smp_6', 's6_stray', 3, 330, 10, 5, { stray: true, review: ['A reading jumps away'] }));
+samples[2].tests.RT = 5; samples[4].tests.MR = 1;
+samples.push({ uid: 'smp_rt', id: 'Y1||A|001', name: 'Y1 - A(001)', batch: 'Y1', loops: [], tests: { RT: 2, AFM: 1 }, newest: '2026-05-01T00:00:00Z', stamp: 'rt' });
+const pictures = { smp_rt: [['h1/0', 'RT', 'Bridge 1'], ['h1/1', 'RT', 'Bridge 2'], ['h2/0', 'RT', 'Bridge 1'], ['f/0', 'AFM', 'HeightRetrace']], smp_2: [0, 1, 2, 3, 4].map((n) => [`r${n}/0`, 'RT', 'Bridge 1']), smp_4: [['m/0', 'MR', 'Bridge 1']] };
+// The Library itself: every sample above and one nothing was measured of.
+const COUNT = LOOPS + 2;
+const library = () => ({ layoutVersion: 2, libraryId: 'lib_test', batches: [], filters: { batchIds: [] }, sourceSummary: { sampleCount: samples.length + 1 }, samples: [...samples, { uid: 'smp_none', id: 'Z1||A|001', name: 'Z1 - A(001)', batch: 'Z1', loops: [] }]
+  .map((x) => ({ id: x.id, sampleUID: x.uid, displayName: x.name, batchId: x.batch, metadata: { oxygen: '20' }, orderedMetadata: [], numericTags: [], substrateTokens: [], results: [], notes: '', ...(x.tests ? { rawPlotCount: 4 } : {}) })) });
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css' };
 const requested = [];
@@ -56,6 +65,7 @@ const server = http.createServer((req, res) => {
   if (path === failing) { res.writeHead(500); res.end(); return; }
   if (path === '/raw-plots/overview.json') return json({ schema: 'spinlab.raw-plot-overview/v1', libraryId: 'lib_test', samples });
   if (path === '/data/export_report.json') return json({ exportedAt });
+  if (path === '/data/library.json') return json(library());
   if (path === '/api/ops/status') return json({ operations: ops.map((op) => ({ operation_id: op.operation_id, status: applied ? 'applied' : 'accepted', receipt: applied ? { applied_at: '2026-03-01T00:00:00Z' } : null })) });
   if (path === '/api/ops') {
     let body = '';
@@ -65,7 +75,8 @@ const server = http.createServer((req, res) => {
   }
   const uid = /^\/raw-plots\/(curves|samples)\/(smp_\d+)\.json$/.exec(path);
   if (uid?.[1] === 'curves') return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: uid[2], curves: curves.get(uid[2]) });
-  if (uid) return json({ plots: samples[Number(uid[2].slice(4))].loops.flatMap((l) => [{ id: l.id, image: 'images/a.png', signal: 'X' }, { id: l.id.replace('/0', '/1'), image: 'images/b.png', signal: 'Y' }]) });
+  if (path.startsWith('/raw-plots/samples/') && pictures[path.slice(19, -5)]) return json({ plots: pictures[path.slice(19, -5)].map(([id, test, signal]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: [] })) });
+  if (uid) return json({ plots: samples[Number(uid[2].slice(4))].loops.flatMap((l) => [{ id: l.id, test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/a.png', signal: 'X' }, { id: l.id.replace('/0', '/1'), test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/b.png', signal: 'Y' }]) });
   const file = join(template, path.slice(1));
   if (!MIME[extname(path)] || !existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[extname(path)] });
@@ -113,7 +124,7 @@ try {
     };
     const shot = async (label) => writeFileSync(join(captures, `${size.name}-${label}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
     const open = async () => {
-      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
       await until(`$('.ov-line', $('.ov-card'))`, 'the loops of the first sample'); // the curves of another one may come before
     };
     const check = async (label, test) => {
@@ -136,13 +147,13 @@ try {
       assert.deepEqual(seen.lines, [6, 6, 6]);
       assert.deepEqual(seen.petals, [6, 6, 6]);
       assert.deepEqual(seen.dots, [6, 6, 6], 'an angle that was measured shows even when its petal is too small to see');
-      assert.ok(seen.inFirstRow === (size.name === 'phone' ? 1 : 2) && seen.height < 480, `${seen.inFirstRow} in a row, ${seen.height} px high`);
+      assert.ok(seen.inFirstRow === (size.name === 'phone' ? 1 : 2) && seen.height < 500, `${seen.inFirstRow} in a row, ${seen.height} px high`);
       assert.ok(seen.below && seen.wide <= 0, `wider than the screen by ${seen.wide}`);
       assert.match(seen.text, /10 K · 1 mA/);
     });
     await shot('closed');
     await check('text is at least 12 px and targets on a phone are large enough', async () => {
-      const small = await run(`return $$('main *').filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.getClientRects().length && parseFloat(getComputedStyle(n).fontSize) < 12).map((n) => n.className + n.textContent.trim().slice(0, 20)).slice(0, 5)`);
+      const small = await run(`return $$('main *, .site-nav *').filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.getClientRects().length && parseFloat(getComputedStyle(n).fontSize) < 12).map((n) => n.className + n.textContent.trim().slice(0, 20)).slice(0, 5)`);
       assert.deepEqual(small, []);
       const low = await run(`return $$('.ov-card')[0].querySelectorAll('button').length && $$('.ov-toggle, .ov-key button', $('.ov-card')).filter((n) => n.getBoundingClientRect().height < ${size.name === 'phone' ? 32 : 24}).length`);
       assert.equal(low, 0);
@@ -181,9 +192,9 @@ try {
     });
     await check('pointing at an angle stands it out in all three harmonics, loops and petals; again undoes it', async () => {
       const seen = await run(`const card = $$('.ov-card')[0]; await new Promise((r) => setTimeout(r, 300));
-        const lit = () => $$('.ov-line, .ov-petal', card).filter((n) => !n.closest('.ov-dim') && !n.classList.contains('ov-dim')).map((n) => n.dataset.angle);
+        const lit = () => $$('.ov-line, .ov-petal', card).filter((n) => !n.classList.contains('ov-dim')).map((n) => n.dataset.angle).filter(Boolean), legend = () => $$('.ov-legend .ov-dim', card).length;
         const click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        const all = lit().length; click($('.ov-petal[data-angle="30"]', card)); const petal = lit();
+        const all = lit().length; click($('.ov-petal[data-angle="30"]', card)); const petal = lit().concat(Array(legend()).fill('legend'));
         const dialog = $('#ov-large').open; click($('.ov-line[data-angle="30"]', card)); const none = lit().length;
         $('.ov-key button[data-angle="60"]', card).click(); const key = lit(); $('.ov-key button[data-angle="60"]', card).click();
         return { all, petal, dialog, none, key }`);
@@ -215,17 +226,94 @@ try {
       const seen = await run(`return [${card('smp_4')}, ${card('smp_5')}].map((n) => $$('.ov-loops .ov-panel', n).filter((p) => $('.ov-review', p)).map((p) => p.dataset.harmonic + $('.ov-review', p).title))`);
       assert.deepEqual(seen, [['3harmonic taken from the file name'], []]);
     });
+    await check('what is shown and how it is sorted are apart, and every group of plots says which test it is', async () => {
+      const seen = await run(`scrollTo(0, 0); await new Promise((r) => setTimeout(r, 100)); const card = ${card('smp_2')}, block = $('.ov-block', card), top = (s) => $(s).getBoundingClientRect();
+        return { views: $$('.ov-views button').map((n) => n.textContent.trim() + (n.getAttribute('aria-pressed') === 'true' ? '*' : '')), below: top('#ov-sort').top >= top('.ov-views').bottom, label: $('#ov-sort').closest('label').firstChild.textContent.trim(),
+          note: $('#ov-sort-note').innerText, options: $$('#ov-sort option').map((n) => n.textContent), title: $('h3', block).innerText, legend: $('.ov-legend', block).innerText, tests: $$('.ov-measured-tests button', card).map((n) => n.innerText),
+          nav: $$('.site-nav a').map((n) => n.textContent), page: document.body.innerText }`);
+      assert.deepEqual(seen.views, ['By sample*', 'By test', 'Compare']);
+      assert.ok(seen.below && seen.label === 'Sort by', JSON.stringify(seen));
+      assert.match(seen.note, /only the order/);
+      assert.deepEqual(seen.options, ['Strongest angle dependence first', 'Sample name', 'Newest data first']);
+      assert.match(seen.title, /AHE.*field sweep/);
+      assert.match(seen.legend, /ΔR > 0.*ΔR < 0/s);
+      assert.deepEqual(seen.tests, ['AHE 36', 'RT 5']);
+      assert.deepEqual(seen.nav, ['News', 'Research', 'Library', 'New sample']);
+      assert.doesNotMatch(seen.page, /workflow/i);
+    });
+    await check('a loop with a reading that jumps is drawn and marked, and squeezes neither the petals nor the other loops', async () => {
+      const seen = await run(`const card = ${card('smp_6')}; card.scrollIntoView({ block: 'center' }); for (let i = 0; i < 100 && !$('.ov-line', card); i += 1) await new Promise((r) => setTimeout(r, 30));
+        const third = (row) => $(row + ' .ov-panel[data-harmonic="3"]', card);
+        return { petals: $$('.ov-petal', third('.ov-petals')).map((n) => n.dataset.angle), dots: $$('.ov-measured', third('.ov-petals')).length, note: third('.ov-petals').innerText, review: $('.ov-review', third('.ov-loops')).innerText,
+          stray: $$('.ov-line[data-angle="330"]', third('.ov-loops')).length, height: $('.ov-line[data-angle="0"]', third('.ov-loops')).getBBox().height }`);
+      assert.deepEqual(seen.petals, ['0', '30', '60', '90', '120', '150']);
+      assert.equal(seen.dots, 6);
+      assert.match(seen.note, /330° left out/);
+      assert.match(seen.review, /330°/);
+      assert.ok(seen.stray === 1 && seen.height > 60, `${seen.stray} drawn, others ${seen.height} high`);
+    });
+    await check('by test: the same test of every sample together, one picture of each file, enlarged by a click', async () => {
+      await run(`$('[data-view="test"]').click()`);
+      const names = () => run(`return $$('.ov-card').filter((n) => !n.hidden).map((n) => n.dataset.uid)`);
+      assert.deepEqual(await run(`return $$('#ov-tests [data-test]').map((n) => n.innerText)`), ['AHE 400', 'MR 1', 'RT 2', 'AFM 1']);
+      await run(`scrollTo(0, 0); $('#ov-tests [data-test="RT"]').click()`);
+      assert.deepEqual((await names()).sort(), ['smp_2', 'smp_rt']);
+      await until(`$$('.ov-strip img').length === 5`, 'the pictures');
+      const seen = await run(`const card = ${card('smp_rt')}; const out = { each: $$('.ov-strip img', card).length, title: $('.ov-strip h3', card).innerText, more: $('.ov-strip h3', ${card('smp_2')}).innerText, loops: $$('.ov-card').filter((n) => !n.hidden && $('.ov-block', n)).length,
+          sorts: $$('#ov-sort option').map((n) => n.value), sweeps: $('#ov-temperature').getClientRects().length, wide: document.documentElement.scrollWidth - innerWidth };
+        $('.ov-picture', card).click(); out.large = !$('#lightbox').hidden; $('#lightbox-close').click(); return out`);
+      assert.deepEqual({ ...seen, title: '', more: '', wide: 0 }, { each: 2, title: '', more: '', loops: 0, sorts: ['name', 'newest'], sweeps: 0, wide: 0, large: true });
+      assert.match(seen.title, /RT.*temperature sweep/);
+      assert.match(seen.more, /3 of 5/);
+      assert.ok(seen.wide <= 0);
+      await shot('by-test');
+      await run(`$('[data-view="sample"]').click()`);
+      assert.equal((await names()).length, COUNT);
+    });
+    await check('a sample opens in place with its recorded data and record, one at a time', async () => {
+      const visible = (s) => `($('${s}')?.getClientRects().length > 0)`;
+      await run(`$('.ov-measured-tests [data-test="AFM"]', ${card('smp_rt')}).click()`);
+      await until(`$('.raw-plot-test[data-raw-test="AFM"][aria-pressed="true"]')`, 'a test that is not the first one of its sample');
+      await run(`$('.ov-measured-tests [data-test="RT"]', ${card('smp_2')}).click()`);
+      await until(`$('.raw-plot-test[data-raw-test="RT"][aria-pressed="true"]')`, 'the recorded data of the chosen test');
+      const seen = await run(`const card = ${card('smp_2')}, top = (s) => $(s, card).getBoundingClientRect().top; return { inside: card.contains($('.charts-panel')) && card.contains($('#metadata-body')), above: top('.ov-block') < top('.raw-plots') && top('.ov-block') < top('#metadata-body .note-section'),
+        plots: $$('.raw-plots .raw-plot-test').map((n) => n.innerText), wide: document.documentElement.scrollWidth - innerWidth }`);
+      assert.deepEqual({ ...seen, wide: 0 }, { inside: true, above: true, plots: ['RT 5'], wide: 0 });
+      assert.ok(seen.wide <= 0, `wider by ${seen.wide}`);
+      await sleep(200);
+      await shot('open-recorded-data');
+      const other = await run(`$('.ov-toggle', ${card('smp_3')}).click(); return { open: $$('.ov-card[data-open]').map((n) => n.dataset.uid), inside: ${card('smp_3')}.contains($('.charts-panel')) }`);
+      assert.deepEqual(other, { open: ['smp_3'], inside: true });
+      assert.equal(await run(`$('.ov-toggle', ${card('smp_3')}).click(); return ${visible('.charts-panel')} || ${visible('.metadata-panel')}`), false);
+      await send('Page.navigate', { url: `${base}/index.html?sample=${encodeURIComponent('Z1||A|001')}` }, sessionId);
+      await until(`$('.ov-card[data-uid="smp_none"][data-open] #metadata-body .note-section')`, 'the sample a link names');
+      const linked = await run(`await new Promise((r) => setTimeout(r, 200)); const box = ${card('smp_none')}.getBoundingClientRect(); return { seen: box.top >= 0 && box.top < innerHeight, text: ${card('smp_none')}.innerText }`);
+      assert.ok(linked.seen, 'the page is at the sample');
+      await open();
+      assert.match(await run(`return ${card('smp_none')}.innerText`), /No recorded data/);
+      assert.equal(await run(`return $$('.ov-card[data-open]').length`), 0);
+    });
+    await check('compare is reached from a sample and leads back to it', async () => {
+      const visible = () => run(`const on = (s) => $(s).getClientRects().length > 0; return { list: on('#ov-list'), panel: on('.samples-panel'), controls: on('#compare-controls'), sort: on('#ov-sort'), search: on('#search') }`);
+      await run(`$('.ov-toggle', ${card('smp_3')}).click(); $('.ov-compare', ${card('smp_3')}).click(); await new Promise((r) => setTimeout(r, 100))`);
+      assert.deepEqual(await visible(), { list: false, panel: true, controls: true, sort: false, search: true });
+      assert.equal(await run(`return $('[data-view="compare"]').getAttribute('aria-pressed')`), 'true');
+      await shot('compare');
+      await run(`$('[data-view="sample"]').click()`);
+      assert.deepEqual(await visible(), { list: true, panel: false, controls: false, sort: true, search: true });
+      assert.deepEqual(await run(`return $$('.ov-card[data-open]').map((n) => n.dataset.uid)`), ['smp_3']);
+      await run(`$('.ov-toggle', ${card('smp_3')}).click()`);
+    });
     await check('search, order and temperature', async () => {
       const seen = await run(`const names = () => $$('.ov-card').filter((n) => !n.hidden).map((n) => n.dataset.uid);
         const set = async (s, v, e) => { $(s).value = v; $(s).dispatchEvent(new Event(e, { bubbles: true })); await new Promise((r) => setTimeout(r, 250)); };
-        await set('#ov-search', 'x12 ', 'input'); const search = names().sort().slice(0, 2), found = names().length; await set('#ov-search', '', 'input');
+        await set('#search', 'x12 ', 'input'); const search = names(); await set('#search', '', 'input');
         await set('#ov-sort', 'name', 'change'); const byName = names().slice(0, 3);
         await set('#ov-temperature', '50', 'change'); scrollTo(0, 0); await new Promise((r) => setTimeout(r, 200)); const at = $('.ov-card .ov-block').dataset.temperature, all = names().length;
         await set('#ov-temperature', '33', 'change'); const only = $$('.ov-card').filter((n) => $('.ov-block', n)).map((n) => n.dataset.uid), kept = names().length;
         const options = $$('#ov-temperature option').map((n) => n.value);
-        await set('#ov-temperature', '', 'change'); await set('#ov-sort', 'difference', 'change'); return { search, found, byName, at, all, only, kept, options }`);
-      assert.deepEqual(seen.search, ['smp_12', 'smp_120']);
-      assert.equal(seen.found, 11);
+        await set('#ov-temperature', '', 'change'); await set('#ov-sort', 'difference', 'change'); return { search, byName, at, all, only, kept, options }`);
+      assert.deepEqual(seen.search, ['smp_12']);
       assert.deepEqual(seen.byName, ['smp_0', 'smp_1', 'smp_2']);
       assert.equal(seen.at, '50');
       assert.deepEqual(seen.only, ['smp_3'], 'a new temperature is there by itself');
@@ -233,7 +321,7 @@ try {
       assert.deepEqual(seen.options, ['', '10', '33', '50']);
     });
     await check('the inferred half is off, can be shown, and is drawn as inferred', async () => {
-      const seen = await run(`scrollTo(0, 0); await new Promise((r) => setTimeout(r, 300)); const count = () => $$('.ov-petal.ov-inferred', $('.ov-card')).length;
+      const seen = await run(`scrollTo(0, 0); await new Promise((r) => setTimeout(r, 300)); const count = () => $$('.ov-panel .ov-inferred', $('.ov-card')).length;
         const before = count(); $('#ov-infer').click(); await new Promise((r) => setTimeout(r, 200)); const shown = count(); $('#ov-infer').click(); await new Promise((r) => setTimeout(r, 200)); return [before, shown, count()]`);
       assert.deepEqual(seen, [0, 18, 0]);
     });
@@ -252,12 +340,12 @@ try {
       assert.deepEqual(ops.map((op) => [op.kind, op.target_library_id, op.target, op.baseline, op.payload]), [['starSet', 'lib_test', { sample_uid: 'smp_7' }, {}, { starred: true }]]);
       await run(`$('#ov-starred').click()`);
       assert.deepEqual(await state(), { on: ['smp_7'], shown: 1, filter: false });
-      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
       await until(`$('.ov-star[aria-pressed="true"]')`, 'the star after a reload, before SpinLab published it');
       assert.equal((await state()).shown, 1, 'the choice is kept');
       // Saved and published: the page now takes it from the Library, also on another device.
       applied = true; exportedAt = '2026-04-01T00:00:00Z'; samples[7].starred = true; samples[8].starred = true;
-      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
       await until(`$$('.ov-star[aria-pressed="true"]').length === 2`, 'the published stars');
       await run(`$('.ov-star', ${card('smp_8')}).click()`);
       await until(`$$('.ov-star[aria-pressed="true"]').length === 1`, 'taking a star off');
@@ -273,11 +361,11 @@ try {
     });
     await check('new data is marked after the first visit, until the sample is opened', async () => {
       assert.equal(await run(`return $$('.ov-new').length`), 0);
-      samples[5].loops.push(loop('smp_5', 's5_new', 3, 330, 10, 0.02));
+      samples[5].loops.push(loop('smp_5', 's5_new', 3, 330, 10, 0.02)); samples[5].stamp = 'more';
       await open();
       assert.deepEqual(await run(`return $$('.ov-new').map((n) => n.closest('.ov-card').dataset.uid)`), ['smp_5']);
       assert.equal(await run(`const c = ${card('smp_5')}; $('.ov-toggle', c).click(); return $$('.ov-new').length`), 0);
-      samples[5].loops.pop();
+      samples[5].loops.pop(); samples[5].stamp = '5';
     });
     await check('the page does not wait for the storage of the browser', async () => {
       const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: 'indexedDB.open = () => ({});' }, sessionId);
@@ -287,7 +375,7 @@ try {
     });
     await check('curves that do not load say so and come back later', async () => {
       failing = '/raw-plots/curves/smp_398.json';
-      await send('Page.navigate', { url: `${base}/overview.html` }, sessionId);
+      await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
       await until(`$('.ov-card[data-uid="smp_398"] .ov-failed')`, 'the message');
       failing = null;
       await run(`scrollTo(0, 9000); await new Promise((r) => setTimeout(r, 300)); scrollTo(0, 0)`);

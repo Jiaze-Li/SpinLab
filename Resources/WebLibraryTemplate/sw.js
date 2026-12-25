@@ -33,10 +33,10 @@ const SHELL_URLS = [
   "./research-link.js?v=__ASSET_VERSION__",
   "./topics-news.js?v=__ASSET_VERSION__",
   "./site-nav.js?v=__ASSET_VERSION__",
-  "./overview.html",
   "./overview.css?v=__ASSET_VERSION__",
   "./overview-model.js?v=__ASSET_VERSION__",
   "./overview-draw.js?v=__ASSET_VERSION__",
+  "./overview-large.js?v=__ASSET_VERSION__",
   "./overview-stars.js?v=__ASSET_VERSION__",
   "./overview.js?v=__ASSET_VERSION__",
 ];

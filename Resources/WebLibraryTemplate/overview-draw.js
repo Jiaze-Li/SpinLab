@@ -1,4 +1,5 @@
-// The drawings of the overview page as SVG text: loops in one plot or stacked, petals, and the large plot with axes.
+// The drawings of the sample list as SVG text: loops in one plot or stacked, petals, the large plot with axes, and the
+// angle buttons that make one angle stand out in all of them.
 // It shows numbers SpinLab stored. Taking the middle off a loop, so that angles can be compared, is display only.
 (function () {
   const WIDTH = 200, HEIGHT = 140, STACK_HEIGHT = 230, DIAL = 100;
@@ -24,7 +25,9 @@
   function loops(harmonic, curves, stacked) {
     const shown = harmonic.angles.map(({ angle, loops: [loop] }) => ({ angle, loop, curve: curves[loop.id] })).filter(({ curve }) => curve);
     const fieldRange = largest(shown.flatMap(({ curve }) => curve.x));
-    const range = largest(shown.flatMap(({ curve, loop }) => curve.y.map((y) => y - loop.centre)));
+    // A stray reading runs out of the box instead of flattening every other loop.
+    const clean = shown.filter(({ loop }) => !loop.stray), measure = clean.length ? clean : shown;
+    const range = largest(measure.flatMap(({ curve, loop }) => curve.y.map((y) => y - loop.centre)));
     const height = stacked ? STACK_HEIGHT : HEIGHT, lane = height / Math.max(1, shown.length);
     const scale = (stacked ? lane * 0.46 : height * 0.47) / range;
     const toX = (x) => WIDTH / 2 + (x / fieldRange) * WIDTH * 0.48;
@@ -91,5 +94,34 @@
     return { svg, points };
   }
 
-  window.SpinLabOverviewDraw = { loops, dial, large, quantity, slot };
+  const current = (value) => `${Number(value.toPrecision(2))} mA`;
+  const conditions = (block) => `${block.temperatureK} K · ${current(block.currentMA)}`;
+
+  /** A button for every angle of these harmonics; a repeated measurement gives its number. */
+  function keyHtml(harmonics) {
+    const most = new Map();
+    harmonics.forEach(({ angles }) => angles.forEach(({ angle, loops: same }) => most.set(angle, Math.max(most.get(angle) ?? 0, same.length))));
+    return `<div class="ov-key" role="group" aria-label="Angles">${[...most].sort(([a], [b]) => a - b).map(([angle, times]) => `<button type="button" data-angle="${angle}" aria-pressed="false"><i class="${slot(angle)}"></i>${angle}°${times > 1 ? ` <span title="Measured ${times} times; the newest is shown">×${times}</span>` : ""}</button>`).join("")}</div>`;
+  }
+  /** Makes one angle stand out in everything drawn below `root`; without one, all look alike. */
+  function pointOut(root, angle) {
+    if (angle === undefined) delete root.dataset.angle;
+    else root.dataset.angle = angle;
+    root.querySelectorAll(".ov-line, .ov-petal[data-angle]").forEach((item) => item.classList.toggle("ov-dim", angle !== undefined && item.dataset.angle !== angle));
+    root.querySelectorAll(".ov-key button").forEach((item) => item.setAttribute("aria-pressed", item.dataset.angle === angle));
+  }
+  /** True when the click was on an angle. */
+  function pointedOut(event, root) {
+    const item = event.target.closest("[data-angle]");
+    if (!item || item === root) return false;
+    pointOut(root, root.dataset.angle === item.dataset.angle ? undefined : item.dataset.angle);
+    return true;
+  }
+
+  // What the petals mean, drawn with the same shapes.
+  const sign = (shape) => `<svg viewBox="0 0 24 12" aria-hidden="true">${shape}</svg>`;
+  const leaf = (kind) => sign(`<path class="ov-petal${kind}" d="M2 6C8 0 16 0 22 6C16 12 8 12 2 6Z"/>`);
+  const legend = (inferred) => `<p class="ov-legend">Petal length = |ΔR| <span>${leaf("")}ΔR &gt; 0</span> <span>${leaf(" ov-negative")}ΔR &lt; 0</span> <span>${sign(`<circle class="ov-measured" cx="12" cy="6" r="4"/>`)}angle measured</span>${inferred ? ` <span>${leaf(" ov-inferred")}inferred, not measured</span>` : ""}</p>`;
+
+  window.SpinLabOverviewDraw = { loops, dial, large, quantity, current, conditions, keyHtml, pointOut, pointedOut, legend, SIGNAL: { 1: "X", 2: "Y", 3: "X" } };
 })();

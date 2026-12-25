@@ -1,4 +1,4 @@
-// Stars of the overview page. SpinLab keeps them in the Library, so they are the same on every device; a tap goes through
+// Stars of the sample list. SpinLab keeps them in the Library, so they are the same on every device; a tap goes through
 // the site's one queue for edits (mobile-store.js) and shows at once, also after a reload, until SpinLab has published it.
 (function () {
   const store = window.SpinLabMobileStore, KIND = "starSet", CHECK_MS = 10000;
@@ -71,6 +71,7 @@
   /** The stars of the page data are there at once; those still on their way follow, so the page never waits for the browser's storage. */
   function start(overview, onChange) {
     libraryId = overview.libraryId ?? null;
+    published.clear();
     overview.samples.filter((sample) => sample.starred).forEach(({ uid }) => published.add(uid));
     changed = onChange;
     if (libraryId) void resume();

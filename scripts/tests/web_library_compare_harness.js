@@ -8,7 +8,7 @@
   const count = (selector) => document.querySelectorAll(selector).length;
 
   function waitForReady(timeoutMs = 12000) {
-    const isReady = () => Boolean(q("#sample-list .sample-group-head") && q("#library-mode-tabs [data-library-mode]"));
+    const isReady = () => Boolean(q("#sample-list .sample-group-head") && q("#ov-list .ov-card") && q("#library-mode-tabs [data-library-mode]"));
     const isFailed = () => (q("#status")?.textContent || "").includes("Load failed");
     if (isReady() || isFailed()) return Promise.resolve();
     return new Promise((resolve) => {
@@ -33,6 +33,7 @@
 
   function snapshot() {
     return {
+      cards: count("#ov-list .ov-card"),
       groupHeads: count("#sample-list .sample-group-head"),
       groupNames: Array.from(document.querySelectorAll("#sample-list .sample-group-name")).map((n) => n.textContent.trim()),
       flatRows: count("#sample-list > .sample-row:not(.pending)"),
@@ -41,7 +42,7 @@
       compareGroupRows: count("#sample-list [data-compare-sample-key]"),
       overviewCards: count(".compare-overview-card"),
       modeTabs: count("#library-mode-tabs [data-library-mode]"),
-      activeMode: (q("#library-mode-tabs .library-mode-tab.active") || {}).dataset?.libraryMode ?? null,
+      activeMode: (q('#library-mode-tabs [aria-pressed="true"]') || {}).dataset?.libraryMode ?? null,
       syncText: (q("#sync-info") || {}).textContent ?? null,
       syncHidden: q("#sync-info") ? q("#sync-info").hidden : null,
       newSampleHref: (q("a.new-sample-link") || {}).getAttribute?.("href") ?? null,

@@ -116,11 +116,30 @@ const tests = {
     assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].oppositeDiffers, true);
     assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.97 })]).blocks[0].harmonics[3].oppositeDiffers, false);
   },
-  "the newest measurement orders the list and new data changes the stamp"() {
-    const samples = M.build([sample("A_old", [loop(3, "0deg")]), sample("B_new", [loop(3, "0deg", { measuredAt: "2026-03-01T00:00:00Z" })])]);
-    assert.deepEqual(plain(M.order(samples, "newest").map((s) => s.id)), ["B_new", "A_old"]);
-    const first = one([loop(3, "0deg", { id: "x/1" })]), more = one([loop(3, "0deg", { id: "x/1" }), loop(3, "0deg", { id: "y/1" })]);
-    assert.notEqual(first.stamp, more.stamp);
+  "a loop with a stray reading is shown, but neither stretches the petals nor moves the sample up"() {
+    const clean = [1, 3].flatMap((h) => ["0deg", "30deg", "60deg"].map((d) => loop(h, d)));
+    const built = one([...clean, loop(3, "90deg", { deltaR: 50, stray: true })]);
+    const third = built.blocks[0].harmonics[3];
+    assert.deepEqual(angles(built.blocks[0], 3), [0, 30, 60, 90]);
+    assert.equal(third.largest, 1);
+    assert.equal(built.main.score, 0);
+    assert.deepEqual(plain(M.petals(third, true)).map((p) => p.angle), [0, 30, 60, 180, 210, 240]);
+    assert.deepEqual(plain(third.stray), [90]);
+    assert.equal(one([loop(3, "0deg", { stray: true })]).blocks[0].harmonics[3].hasPetals, false);
+  },
+  "samples without field sweeps are in the list, after those that can be compared; the newest data can come first"() {
+    const samples = M.build([{ ...sample("A_heat", []), newest: "2026-03-01T00:00:00Z" }, { ...sample("B_loops", [loop(3, "0deg")]), newest: "2026-01-01T00:00:00Z" }, { ...sample("C_none", []), newest: "" }]);
+    assert.equal(samples[0].main, null);
+    assert.deepEqual(plain(M.order(samples, "difference").map((s) => s.id)), ["B_loops", "A_heat", "C_none"]);
+    assert.deepEqual(plain(M.order(samples, "newest").map((s) => s.id)), ["A_heat", "B_loops", "C_none"]);
+  },
+  "the tests of a sample have one fixed order and a name; the plots shown first are one of each file"() {
+    assert.deepEqual(plain(M.testsOf({ tests: { RT: 2, unknown: 1, AHE: 3 } })).map((t) => [t.key, t.name, t.files]), [["AHE", "AHE", 3], ["RT", "RT", 2], ["unknown", "Not known", 1]]);
+    const plot = (id, test, signal) => ({ id, test, signal });
+    const plots = [plot("a/0", "RT", "1st Y"), plot("a/1", "RT", "1st X"), plot("b/0", "RT", "Bridge 1"), plot("c/0", "AFM", "AmplitudeRetrace"), plot("c/1", "AFM", "HeightRetrace"), plot("d/0", null, "R")];
+    assert.deepEqual(plain(M.onePerFile(plots, "RT")).map((p) => p.id), ["a/1", "b/0"]);
+    assert.deepEqual(plain(M.onePerFile(plots, "AFM")).map((p) => p.id), ["c/1"]);
+    assert.deepEqual(plain(M.onePerFile(plots, "unknown")).map((p) => p.id), ["d/0"]);
   },
 };
 

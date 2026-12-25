@@ -1,4 +1,4 @@
-// The five places of the site, one navigation on every page that loads this file: Overview, News, Research, Library and New sample.
+// The four places of the site, one navigation on every page that loads this file: News, Research, Library and New sample.
 // On a phone it is a bar at the bottom of the screen (one column everywhere); on a wide screen it is a row at the top.
 (function () {
   // The host removes .html and canonicalizes index.html to /. Identify the
@@ -8,8 +8,7 @@
     const route = window.Research.route(window.Research.params());
     here = route === "report" || route === "news" ? "news" : "research";
   } else if (document.getElementById("sample-form")) here = "new";
-  if (document.getElementById("overview-root")) here = "overview";
-  const items = [["overview", "Overview", "./overview.html"], ["news", "News", "./topics.html"], ["research", "Research", "./topics.html?view=research"],
+  const items = [["news", "News", "./topics.html"], ["research", "Research", "./topics.html?view=research"],
     ["library", "Library", "./index.html?view=library"], ["new", "New sample", "./new-sample.html"]];
   const nav = document.createElement("nav");
   nav.className = "site-nav";

@@ -48,11 +48,11 @@ def library(tmp_path: Path) -> Path:
         "samples": [{"id": "S1", "batchId": "PN900", "displayName": "PN900 - STO(001)", "sampleUID": UID},
                     {"id": "S2", "batchId": "PN900", "displayName": "PN900 - STO(111)", "sampleUID": "smp_two"}],
     })
-    x, y = {"signal": "2nd X", "harmonic": 3}, {"signal": "1st X", "harmonic": 1}
+    x, y = {"signal": "2nd X", "harmonic": 3, "xQuantity": "field"}, {"signal": "1st X", "harmonic": 1, "xQuantity": "field"}
     add_record(root, "src_warm", [{**x, "temperatureK": 80.01}, {**y, "temperatureK": 80.01}], method="3w", device="120deg")
     add_record(root, "src_cold", [{**y, "temperatureK": 10.02, "review": ["only <3 points"]}], method="3w", device="30deg")
     add_record(root, "src_cool", [{**y, "temperatureK": None, "segment": 2, "segments": 2}], method="3w", device="30deg", temperatureK=10)
-    add_record(root, "src_rt", [{"signal": "R", "temperatureK": None}], method="RT", device="wafer")
+    add_record(root, "src_rt", [{"signal": "R", "temperatureK": None, "xQuantity": "temperature"}], method="RT", device="wafer")
     add_record(root, "src_gone", [y], uid="smp_unknown", method="3w")
     return root
 
@@ -118,6 +118,38 @@ def test_every_recorded_plot_says_which_test_it_is(library: Path, tmp_path: Path
         assert entries["src_even/0"]["test"] == "AHE" and "reversed" in entries["src_even/0"]["testReview"][0]
 
 
+def test_a_loop_with_a_stray_reading_is_marked_and_its_numbers_stay(library: Path, tmp_path: Path) -> None:
+    for name, stray in (("src_clean", 0.0), ("src_stray", 9.0)):
+        curve = add_loop(library, name, 3, "x")
+        curve["x"] = [b / 10 for b in range(-30, 31)] + [b / 10 for b in range(30, -31, -1)]
+        curve["y"] = [(1 if b > 1 else -1) + 0.01 * ((i * 7919) % 13) for i, b in enumerate(curve["x"])]
+        curve["y"][75] += stray
+        _write_json(library / "_spinlab" / "raw_plots" / "curves" / UID / f"{name}.json",
+                    {"schema": "spinlab.raw-plot-curves/v1", "sourceID": name, "sampleUID": UID, "curves": [curve]})
+    output = tmp_path / "public"
+    export(library, output)
+    loops = {loop["id"]: loop for loop in overview(output)["samples"][0]["loops"]}
+    assert loops["src_stray/0"]["stray"] is True and "1.6 T" in loops["src_stray/0"]["review"][-1]
+    assert "stray" not in loops["src_clean/0"] and loops["src_clean/0"]["review"] == []
+    assert loops["src_stray/0"]["deltaR"] == -2.5
+    assert json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]["src_stray/0"]["y"] == curve["y"]
+
+
+def test_the_overview_names_every_sample_with_plots_and_its_tests(library: Path, tmp_path: Path) -> None:
+    add_record(library, "src_mr", [{"signal": "Bridge 1", "xQuantity": "field"}, {"signal": "Bridge 2", "xQuantity": "field"}], uid="smp_two", method="MR",
+               measuredAt="2026-03-01T00:00:00Z")
+    add_record(library, "src_heat", [{"signal": "Bridge 1", "xQuantity": "temperature"}], uid="smp_two", method="RT", measuredAt="2026-01-01T00:00:00Z")
+    add_record(library, "src_what", [{"signal": "R"}], uid="smp_two", method="unknown")
+    output = tmp_path / "public"
+    export(library, output)
+    two = {s["uid"]: s for s in overview(output)["samples"]}["smp_two"]
+    assert two["tests"] == {"MR": 1, "RT": 1, "unknown": 1} and two["loops"] == [] and two["newest"] == "2026-03-01T00:00:00Z"
+    stamp = two["stamp"]
+    add_record(library, "src_more", [{"signal": "R", "xQuantity": "temperature"}], uid="smp_two", method="RT")
+    export(library, output)
+    assert {s["uid"]: s for s in overview(output)["samples"]}["smp_two"]["stamp"] != stamp
+
+
 def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_a", 3, "x")
     add_loop(library, "src_b", 3, "x", uid="smp_two")
@@ -127,6 +159,15 @@ def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Pat
     export(library, output)
     assert {s["uid"]: s.get("starred") for s in overview(output)["samples"]} == {UID: True, "smp_two": None}
     assert "libraryId" in overview(output)
+
+
+def test_a_star_is_kept_for_a_sample_without_any_plot(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_a", 3, "x")
+    _write_json(library / "batches" / "PN900" / "samples" / "S2" / "sample.json", {"id": "S2", "sampleUID": "smp_two", "starred": True})
+    output = tmp_path / "public"
+    export(library, output)
+    other = {s["uid"]: s for s in overview(output)["samples"]}["smp_two"]
+    assert other["starred"] and other["loops"] == [] and other["tests"] == {} and other["newest"] == ""
 
 
 def test_a_loop_without_its_curve_is_reported_and_new_data_only_adds(library: Path, tmp_path: Path) -> None:
@@ -207,7 +248,7 @@ PAGE_SCRIPT = """
 window.addEventListener("load", async () => {
   const until = async (test) => { for (let i = 0; i < 200 && !test(); i += 1) await new Promise((r) => setTimeout(r, 25)); };
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim().replace(/\\s+/g, " "));
-  const seen = () => ({ methods: texts(".raw-plot-method"), temperatures: texts(".raw-plot-temperature summary"), angles: texts(".raw-plot-temperature h3"), signals: texts(".raw-plot-signal"), review: texts(".raw-plot-review") });
+  const seen = () => ({ methods: texts(".raw-plot-test"), temperatures: texts(".raw-plot-temperature summary"), angles: texts(".raw-plot-temperature h3"), signals: texts(".raw-plot-signal"), review: texts(".raw-plot-review") });
   const out = {};
   await until(() => document.querySelector(".raw-plot-card"));
   out.first = seen();
@@ -218,7 +259,7 @@ window.addEventListener("load", async () => {
   document.querySelector("#lightbox-close").click();
   document.querySelector("[data-raw-review]").click();
   out.review = seen();
-  document.querySelector("[data-raw-method='RT']").click();
+  document.querySelector("[data-raw-test='RT']").click();
   out.rt = seen();
   document.querySelector("[data-sample-key='S2']").click();
   await new Promise((r) => setTimeout(r, 300));
@@ -248,7 +289,7 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
         server.shutdown()
     seen = page_check.extract_result(dom)
     assert seen, "the page script did not finish"
-    assert seen["first"]["methods"] == ["3ω 4", "RT 1"]
+    assert seen["first"]["methods"] == ["AHE 4", "RT 1"]
     assert seen["first"]["temperatures"] == ["10 K 30°", "80 K 120°"] and seen["first"]["angles"] == ["30°", "120°"]
     assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
     assert seen["first"]["review"] == ["To review: only <3 points"]

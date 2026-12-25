@@ -1,4 +1,4 @@
-// The rules of the overview page without any drawing: which loops belong together, which one is shown, what is compared
+// The rules of the sample list without any drawing: the tests of a Sample, which loops belong together, which one is shown, what is compared
 // and in which order the Samples come. Everything follows from the labels SpinLab stored with each loop, so a new
 // temperature, angle or current appears by itself. A loop without a usable label is listed with the reason, never guessed.
 (function () {
@@ -9,6 +9,13 @@
   // A loop this many times larger than the scatter counts fully when Samples are sorted; a smaller one counts less.
   const CLEAR_RATIO = 10;
   const HARMONICS = [1, 2, 3];
+  // Every kind of test with what was swept, in the order the page shows them. SpinLab says which one a plot is.
+  const TESTS = [
+    { key: "AHE", name: "AHE", sweep: "field sweep, Rxy" }, { key: "MR", name: "MR", sweep: "field sweep, Rxx" },
+    { key: "RT", name: "RT", sweep: "temperature sweep" }, { key: "rotation", name: "Rotation", sweep: "angle sweep" },
+    { key: "IV", name: "IV", sweep: "current sweep" }, { key: "AFM", name: "AFM", sweep: "surface image" },
+    { key: "RSM", name: "RSM", sweep: "reciprocal space map" }, { key: "unknown", name: "Not known", sweep: "the file does not say which test this is" },
+  ];
 
   const angleOf = (device) => {
     const match = /^(-?\d+(?:\.\d+)?)deg$/.exec(device ?? "");
@@ -52,7 +59,8 @@
       // The newest first; one without a date is never preferred.
       loops: same.sort((a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? "") || names.compare(b.id, a.id)),
     }));
-    const measured = angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR));
+    // A stray reading changes ΔR, so a loop with one is drawn but takes part in no comparison.
+    const measured = angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR) && !loop.stray);
     // ΔR in volt and in ohm are not one quantity.
     const comparable = new Set(measured.map(({ loops: [loop] }) => loop.unit)).size === 1 ? measured : [];
     const values = comparable.map(({ loops: [loop] }) => loop.deltaR);
@@ -63,6 +71,7 @@
     const clearness = comparable.find(({ loops: [loop] }) => Math.abs(loop.deltaR) === largest)?.loops[0].ratio ?? 0;
     return {
       harmonic: number, angles, largest, directions: directions.length,
+      stray: angles.filter(({ loops: [loop] }) => loop.stray).map(({ angle }) => angle),
       unit: comparable[0]?.loops[0].unit ?? null,
       // 0 = every angle the same; 1 = one angle has none of it; 2 = equal and opposite.
       spread: values.length > 1 && largest > 0 ? (Math.max(...values) - Math.min(...values)) / largest : null,
@@ -118,12 +127,7 @@
       });
       const blocks = [...groups.values()].sort((a, b) => a.temperatureK - b.temperatureK || a.current - b.current)
         .map((group) => block(group.temperatureK, group.current, group.loops));
-      return {
-        ...sample, blocks, unplaced, main: mainBlock(blocks),
-        newest: sample.loops.map((loop) => loop.measuredAt ?? "").sort().pop() ?? "",
-        // Changes when a measurement is added or replaced; the page compares it with what was seen last.
-        stamp: sample.loops.map((loop) => loop.id).sort().join(" "),
-      };
+      return { ...sample, blocks, unplaced, main: mainBlock(blocks) };
     });
   }
 
@@ -143,7 +147,7 @@
   /** One petal per measured angle: its length is |ΔR| over the largest of the harmonic. With `infer`, the opposite
       directions nobody measured are added: turning both current and voltage contacts leaves 1ω and 3ω and turns the sign of 2ω. */
   function petals(item, infer) {
-    const measured = item.angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR)).map(({ angle, loops: [loop] }) => ({
+    const measured = item.angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR) && !loop.stray).map(({ angle, loops: [loop] }) => ({
       angle, length: item.largest ? Math.abs(loop.deltaR) / item.largest : 0, negative: loop.deltaR < 0, inferred: false,
     }));
     if (!infer) return measured;
@@ -152,5 +156,23 @@
       .filter(({ angle }) => !known.has(angle)));
   }
 
-  window.SpinLabOverview = { angleOf, colorSlot, build, blockAt, order, petals };
+  const testOf = (key) => TESTS.find((test) => test.key === key) ?? { key, name: key, sweep: "" };
+  /** The tests a Sample has, in the fixed order, each with its number of files. */
+  function testsOf(sample) {
+    const at = (key) => { const found = TESTS.findIndex((test) => test.key === key); return found < 0 ? TESTS.length : found; };
+    return Object.entries(sample.tests ?? {}).sort(([a], [b]) => at(a) - at(b)).map(([key, files]) => ({ ...testOf(key), files }));
+  }
+
+  /** One plot of every file of a test: the first signal that is not the Y of a lock-in, and the height of an AFM image. */
+  function onePerFile(plots, test) {
+    const rank = ({ signal }) => (/^height/i.test(signal ?? "") ? 0 : /(^|\s)Y$/.test(signal ?? "") ? 2 : 1);
+    const files = new Map();
+    plots.filter((plot) => (plot.test ?? "unknown") === test).forEach((plot) => {
+      const file = plot.id.split("/")[0], kept = files.get(file);
+      if (!kept || rank(plot) < rank(kept)) files.set(file, plot);
+    });
+    return [...files.values()];
+  }
+
+  window.SpinLabOverview = { angleOf, colorSlot, build, blockAt, order, petals, testOf, testsOf, onePerFile };
 })();

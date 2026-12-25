@@ -1,30 +1,39 @@
-// The raw-value plots of the open Sample, below its charts: method, then temperature, then angle.
+// The recorded data of the page: the files SpinLab published under raw-plots/, and the plots of the open Sample below its
+// charts, sorted by test, then temperature, then angle.
 // The list of a Sample is loaded when it is opened, its pictures when they come into view. Everything shown was
 // drawn and sorted by SpinLab; nothing is computed here. Extends the page through registerFeature().
 (function () {
   const ROOT = "./raw-plots/";
-  const METHOD_NAMES = { "3w": "3ω", "2w": "2ω", ahe: "AHE", afm: "AFM", rsm: "RSM", unknown: "Type not known" };
-  const lists = new Map();
-  const view = { sampleUID: null, method: null, reviewOnly: false };
-  let listsStamp = null;
+  const { testsOf } = window.SpinLabOverview;
+  const files = new Map();
+  const view = { sampleUID: null, test: null, reviewOnly: false };
+  let filesStamp = null;
   let shown = [];
 
   async function readJSON(path) {
     const response = await fetch(`${ROOT}${path}`);
     // A host that answers a missing file with the home page has not published it.
-    if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return null;
+    if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) throw new Error(`${path} is not there`);
     return response.json();
   }
 
-  async function load(sampleUID) {
+  /** Kept until SpinLab publishes again; one that failed is asked for again the next time. */
+  function once(path) {
     const stamp = state.report?.exportedAt ?? "";
-    if (stamp !== listsStamp) {
-      listsStamp = stamp;
-      lists.clear();
+    if (stamp !== filesStamp) {
+      filesStamp = stamp;
+      files.clear();
     }
-    if (!lists.has(sampleUID)) lists.set(sampleUID, (await readJSON(`samples/${encodeURIComponent(sampleUID)}.json`))?.plots ?? null);
-    return lists.get(sampleUID);
+    if (!files.has(path)) {
+      const answer = readJSON(path);
+      files.set(path, answer);
+      answer.catch(() => { if (files.get(path) === answer) files.delete(path); });
+    }
+    return files.get(path);
   }
+  const plotsOf = async (sampleUID) => (await once(`samples/${encodeURIComponent(sampleUID)}.json`)).plots;
+  const curvesOf = async (sampleUID) => (await once(`curves/${encodeURIComponent(sampleUID)}.json`)).curves;
+  const overview = () => once("overview.json");
 
   function groupBy(items, key) {
     const groups = new Map();
@@ -36,7 +45,7 @@
     return [...groups];
   }
 
-  const methodName = (method) => METHOD_NAMES[method] ?? method;
+  const testKey = (plot) => plot.test ?? "unknown";
   const temperatureName = (plot) => (plot.temperatureK === null ? "No fixed temperature" : `${plot.temperatureK} K`);
 
   function angleName(plot) {
@@ -45,9 +54,12 @@
     return plot.device ? plot.device[0].toUpperCase() + plot.device.slice(1) : "No angle";
   }
 
+  const signalName = (plot) => [plot.harmonic ? `${plot.harmonic}ω` : "", plot.signal ?? "", plot.part ? `part ${plot.part[0]} of ${plot.part[1]}` : ""].filter(Boolean).join(" · ");
+  const openPictures = (plots, at) => openLightbox(plots.map((plot) => ({ url: ROOT + plot.image, source_file: plot.file })), at);
+
   function cardHtml(plot) {
     const at = shown.push(plot) - 1;
-    const signal = [plot.harmonic ? `${plot.harmonic}ω` : "", plot.signal ?? "", plot.part ? `part ${plot.part[0]} of ${plot.part[1]}` : ""].filter(Boolean).join(" · ");
+    const signal = signalName(plot);
     const review = plot.review.length ? `<span class="raw-plot-review">To review: ${escapeHtml(plot.review.join("; "))}</span>` : "";
     return `
       <button type="button" class="chart-card raw-plot-card" title="${escapeHtml(plot.file ?? "")}" data-raw-plot="${at}">
@@ -58,17 +70,17 @@
 
   function sectionHtml(plots) {
     shown = [];
-    const methods = groupBy(plots, (plot) => plot.method);
-    if (!methods.some(([method]) => method === view.method)) view.method = methods[0][0];
-    const inMethod = methods.find(([method]) => method === view.method)[1];
-    const toReview = inMethod.filter((plot) => plot.review.length);
-    const visible = view.reviewOnly ? toReview : inMethod;
+    const groups = Object.fromEntries(groupBy(plots, testKey));
+    const tests = testsOf({ tests: Object.fromEntries(Object.entries(groups).map(([key, items]) => [key, items.length])) });
+    if (!groups[view.test]) view.test = tests[0].key;
+    const toReview = groups[view.test].filter((plot) => plot.review.length);
+    const visible = view.reviewOnly ? toReview : groups[view.test];
     const temperatures = groupBy(visible, temperatureName);
     return `
       <div class="section-title">Recorded data <span class="muted">${plots.length} plots</span></div>
       <div class="raw-plot-bar">
-        ${methods.map(([method, items]) => `
-          <button type="button" class="raw-plot-method" data-raw-method="${escapeHtml(method)}" aria-pressed="${method === view.method}">${escapeHtml(methodName(method))} <span>${items.length}</span></button>`).join("")}
+        ${tests.map(({ key, name, sweep, files: count }) => `
+          <button type="button" class="raw-plot-test" data-raw-test="${escapeHtml(key)}" title="${escapeHtml(sweep)}" aria-pressed="${key === view.test}">${escapeHtml(name)} <span>${count}</span></button>`).join("")}
         ${toReview.length ? `<label><input type="checkbox" data-raw-review ${view.reviewOnly ? "checked" : ""} /> To review only (${toReview.length})</label>` : ""}
       </div>
       ${temperatures.length ? "" : `<div class="muted">Nothing to review here.</div>`}
@@ -87,10 +99,10 @@
     box.setAttribute("aria-label", "recorded data");
     box.innerHTML = `<div class="section-title">Recorded data</div><div class="muted">Loading…</div>`;
     els.chartsBody.append(box);
-    if (view.sampleUID !== sample.sampleUID) Object.assign(view, { sampleUID: sample.sampleUID, method: null, reviewOnly: false });
+    if (view.sampleUID !== sample.sampleUID) Object.assign(view, { sampleUID: sample.sampleUID, test: null, reviewOnly: false });
     let plots = null;
     try {
-      plots = await load(sample.sampleUID);
+      plots = await plotsOf(sample.sampleUID);
     } catch {
       plots = null;
     }
@@ -108,16 +120,21 @@
       draw();
     });
     box.addEventListener("click", (event) => {
-      const method = event.target.closest("[data-raw-method]");
-      if (method) {
-        Object.assign(view, { method: method.dataset.rawMethod, reviewOnly: false });
+      const test = event.target.closest("[data-raw-test]");
+      if (test) {
+        Object.assign(view, { test: test.dataset.rawTest, reviewOnly: false });
         draw();
         return;
       }
       const card = event.target.closest("[data-raw-plot]");
-      if (card) openLightbox(shown.map((plot) => ({ url: ROOT + plot.image, source_file: plot.file })), Number(card.dataset.rawPlot));
+      if (card) openPictures(shown, Number(card.dataset.rawPlot));
     });
   }
+
+  /** The test the recorded data of this Sample opens with. */
+  const choose = (sampleUID, test) => Object.assign(view, { sampleUID, test, reviewOnly: false });
+
+  window.SpinLabRawPlots = { ROOT, plotsOf, curvesOf, overview, angleName, temperatureName, signalName, openPictures, choose };
 
   registerFeature({
     renderChartsPanel(base) {

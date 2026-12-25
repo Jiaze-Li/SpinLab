@@ -28,7 +28,7 @@
   accent-color: var(--accent);
 }
 
-.raw-plot-method {
+.raw-plot-test {
   min-height: 30px;
   padding: 4px 10px;
   border: 1px solid var(--line-strong);
@@ -40,13 +40,13 @@
   cursor: pointer;
 }
 
-.raw-plot-method span {
+.raw-plot-test span {
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-.raw-plot-method[aria-pressed="true"] {
+.raw-plot-test[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
