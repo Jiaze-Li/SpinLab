@@ -66,6 +66,8 @@ struct PendingImportConfirmationDraft: Equatable {
     var v2Targets: [V2IngestTarget]
     /// A saved draft whose earlier version listed more than one target is not guessed at (design §3.2).
     var v2LegacyTargetsDiscarded: Bool
+    /// Store the original file and never make a Dataset of it: no mapping describes what its columns mean.
+    var originalOnly = false
 
     var isValid: Bool {
         !sampleName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -23,6 +23,7 @@ SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samp
 SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> [--library <folder>] [--out <run.json>]
 SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [--out <plots.json>]
+SpinLab --inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--answers <answers.json>] [--library <folder>], each with [--out <file>]
 SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
 SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
         [--confirm <planDigest>] [--out <run.json>]
@@ -143,6 +144,14 @@ Cloud placeholders (a File Provider file without its content, an iCloud `.name.i
 The Agent writes this file from the researcher's plain-language replies and runs the preview again. Answers hold
 for that batch only and are never saved as rules. An answer that names no active Sample or no Rules Book workflow
 keeps its question open; an answer that matches no question is listed in `unusedAnswers`.
+
+- **Several samples in one file** (`channelSamples`, id `channel-samples:<path>`): when a file name gives its channels to
+  different samples, the question lists the channels and their candidates and is answered with
+  `{"question": "<id>", "channelSamples": {"ch1": "<uid>", "ch2": ""}}`; `""` says the channel belongs to no Library
+  sample. Each sample then gets its own Source of the same bytes, carrying only its own channels.
+- **Keep the original only**: `{"question": "workflow:<…>", "workflowID": "3w", "originalOnly": true}` stores the file as
+  a Source of that type without making a standard Dataset, recorded as declined. It is for a file whose columns no mapping
+  describes (such as a second-harmonic run with both lock-ins on 2ω); its raw-value plots are drawn and marked.
 
 ## Substrate written as SRO001 / SRO110
 
@@ -281,11 +290,22 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 
 - **Input.** A standard Dataset, read as every analysis reads it (`resolveMeasurementInput`). A Source that has none is read from its stored bytes by the same file reader (`StoredSourceTableReader`); its registration does not change. Columns are found by their recorded names (`RawPlotTable`).
 - **Cutting** (`RawPlotSplitter`). The swept quantity is the one that keeps the others still for longest. A new piece starts only where a held condition (field, temperature, angle, current, frequency, harmonic pass) leaves its tolerance; a sweep out and back stays one piece. A frequency or current that jumps for fewer than five rows does not cut.
-- **Doubts** (`RawPlotFigures`). Nothing is left out for its noise. A figure is marked 待核对, with the reasons in its record, when the file is stored only, a layout or channel is not confirmed, the harmonic of a 3ω file is not known, the first lock-in stays under 50 μV, both lock-ins read the same, a signal never changes, the field does not come back, fewer than five points were taken, rows are missing, or the confirmed temperature is not the recorded one.
+- **Doubts** (`RawPlotFigures`). Nothing is left out for its noise. A figure is marked 待核对, with the reasons in its record, when the file is stored only, a layout or channel is not confirmed, the harmonic of a 3ω file is not known or is taken from the `2w` in its file name, the first lock-in stays under 50 μV, both lock-ins read the same, a signal never changes, the field does not come back, fewer than five points were taken, rows are missing, or the confirmed temperature is not the recorded one.
 - **Maps.** Every AFM channel is drawn without levelling, flattening or zero shift; an RSM scan is drawn in its recommended view.
 - **Storage** (`RawPlotStore`, the one writer). `_spinlab/raw_plots/index/<sampleUID>/<sourceID>.json` (`spinlab.raw-plots/v1`: inputs with revisions, each figure's signal, harmonic, conditions, doubts and digest, and what was not drawn and why) and the pictures under `_spinlab/raw_plots/images/`. They are not registered Plots. A Library backup leaves the pictures out.
 - **Repeating.** A record made from the same inputs by the same rules (`fingerprint`) with all its pictures is left alone, so only new or changed measurements are drawn. `--all` also removes the records of Sources no Sample has any more.
 - `draw` takes the write lease and is refused as `readOnly` while another SpinLab holds it. Exit code: 0 `done`, 1 `partial` (a Source could not be read; its earlier plots stay), 3 nothing selected or not writable.
+
+## Measurement relay (`relay`)
+
+`MeasurementRelay` moves a measurement folder from the Download folder to the personal archive, then into the Library, then to its raw-value plots. It is off until `relay on --watch <folder>` names the folder to watch; `relay off` stops it and `relay status` prints its record (`measurement_relay.json` in Application Support). It adds no import logic of its own.
+
+- **What it looks at.** Direct subfolders whose name starts with a date (`20260101_…`), once their files have stayed the same for two minutes. Nothing else in the watched folder is opened.
+- **Steps.** (1) *download*: the preview, judged by the gate of the one-step run with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. A step starts only when the one before passed; `checked` names the last that did.
+- **Input.** The input folder is only read. Nothing is moved to the Trash: empty measurements and stray logs stay where they are and are listed in `leftOut`. Because nothing is removed, the relay is not tied to the trial record of `run`.
+- **Folder states.** `settling`, `done`, `waiting` (the Library is open elsewhere, tried again at the next run) and `stopped` (`problems` has every reason; one notification, none at night; tried again after ten minutes, so an added Sample or archive folder is picked up). A changed folder starts over; what is archived or stored already is found and not added twice.
+- **Who runs it.** The background run ([PHONE_WRITEBACK_CONTRACT.md](../../PHONE_WRITEBACK_CONTRACT.md#who-collects-on-the-mac)), before it publishes. It also draws stored measurements that have no plot record, however they were imported. `relay run --folder <name>` moves one folder on without waiting for the next run, but never before its two quiet minutes. Exit code of `run`: 0 done, 3 waiting or settling, 4 stopped.
+- **A folder that stopped with a question** goes on with `relay run --folder <name> --answers <answers.json>`, the researcher's answers in the format of `preview`. They settle only the questions they answer, a remaining doubt still stops the folder, and they are kept with the folder until its files change.
 
 ## Standard 3ω figure set (`analyze figures`, `spinlab.inbox-agent.analyze-figures/v1`)
 

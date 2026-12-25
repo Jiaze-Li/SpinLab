@@ -67,7 +67,7 @@ struct WebPublishHoldNotifier: Sendable {
         content.title = title
         content.body = body
         do {
-            try await center.add(UNNotificationRequest(identifier: "web-publish-hold", content: content, trigger: nil))
+            try await center.add(UNNotificationRequest(identifier: title, content: content, trigger: nil))
             return true
         } catch {
             AppLogger.shared.warning(.system, "Notification not shown", metadata: ["error": error.localizedDescription])

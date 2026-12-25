@@ -22,6 +22,10 @@ struct RawPlotStore {
         return try JSONDecoder().decode(RawPlotRecord.self, from: data)
     }
 
+    func hasRecord(sampleUID: String, sourceID: String) -> Bool {
+        fileManager.fileExists(atPath: recordURL(sampleUID, sourceID).path)
+    }
+
     private struct Schema: Decodable { let schema: String }
 
     func records() throws -> [RawPlotRecord] {

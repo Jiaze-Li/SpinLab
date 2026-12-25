@@ -48,10 +48,12 @@ extension InboxAgentPreviewService {
     typealias QuestionBook = InboxAgentQuestionBook
 
     func askAboutTarget(
-        _ book: inout QuestionBook, about measurement: inout InboxAgentPreview.Measurement,
+        _ book: inout QuestionBook, about measurement: inout InboxAgentPreview.Measurement, pending: SpinLabDomain.PendingImport,
         snapshot: SpinLabDomain.PendingRoutingSnapshot, library: LoadedLibrary, answers: InboxAgentAnswers?
     ) {
-        if let question = sampleQuestion(for: measurement, snapshot: snapshot, library: library) {
+        if askedAboutChannels(&book, about: &measurement, pending: pending, snapshot: snapshot, library: library, answers: answers) {
+            // Settled there, sample by sample.
+        } else if let question = sampleQuestion(for: measurement, snapshot: snapshot, library: library) {
             let answer = book.ask(question, for: &measurement, answers: answers) { answer in
                 answer.sampleUID.flatMap { library.sample(uid: $0) } != nil
             }
@@ -73,7 +75,7 @@ extension InboxAgentPreviewService {
             why: measurement.workflow.value == nil
                 ? "No Rules Book rule names the measurement type of these files."
                 : "The measurement type \(measurement.workflow.value ?? "") is not one the Rules Book defines.",
-            measurementIDs: [], accepts: ["workflowID", "skip"],
+            measurementIDs: [], accepts: ["workflowID", "originalOnly", "skip"],
             candidates: definitions.map { InboxAgentPreview.Candidate(value: $0.id, label: $0.displayName) }
         )
         let answer = book.ask(question, for: &measurement, answers: answers) { answer in
@@ -83,6 +85,7 @@ extension InboxAgentPreviewService {
             measurement.status = "skipped"
         } else if let id = answer?.workflowID.flatMap { draftBuilder.canonicalWorkflowID(from: $0) } {
             measurement.workflow = .init(value: id, source: "answer", rule: nil)
+            measurement.originalOnly = answer?.originalOnly == true ? true : nil
         }
     }
 
@@ -165,7 +168,7 @@ extension InboxAgentPreviewService {
         }
     }
 
-    private func candidates(near key: String, batch: String?, library: LoadedLibrary) -> [InboxAgentPreview.Candidate] {
+    func candidates(near key: String, batch: String?, library: LoadedLibrary) -> [InboxAgentPreview.Candidate] {
         let needle = key.lowercased()
         let batchNeedle = batch?.lowercased()
         let close = library.samples.filter { sample in
@@ -242,6 +245,8 @@ extension InboxAgentPreviewService {
         struct Item: Encodable {
             var id, analysisInput, measurementName, decision, archive: String
             var archiveDestination, archivePrefix, archiveRootID, workflow, sampleUID, sampleName: String?
+            var channels: [String]?
+            var originalOnly: Bool?
             var files: [File]
             var conditions: [String: String]
         }
@@ -264,7 +269,9 @@ extension InboxAgentPreviewService {
                 archive: ["copy", "alreadyArchived"].contains(m.personalArchive.plan) ? "archive" : m.personalArchive.plan,
                 archiveDestination: m.personalArchive.destination, archivePrefix: m.personalArchive.prefix,
                 archiveRootID: m.personalArchive.rootID, workflow: m.workflow.value,
-                sampleUID: m.sample.sampleUID, sampleName: m.sample.name, files: m.files.map(file),
+                sampleUID: m.sample.sampleUID, sampleName: m.sample.name,
+                channels: m.sample.channelTargets?.map { "\($0.sampleUID):\($0.channels.joined(separator: ","))" },
+                originalOnly: m.originalOnly, files: m.files.map(file),
                 conditions: m.conditions.compactMapValues(\.value)
             )
         }

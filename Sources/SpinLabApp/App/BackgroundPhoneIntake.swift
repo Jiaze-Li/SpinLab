@@ -64,6 +64,8 @@ enum BackgroundPhoneIntake {
         var now: () -> Date = Date.init
         /// After a failed publish the next try waits this long, so a broken web repository is not rebuilt every minute.
         var publishRetryDelay: TimeInterval = 600
+        /// Moves new measurement folders on (nil: the relay's own store and the services of the app).
+        var relay: MeasurementRelay? = nil
         /// A change is published once the Library and the Rules Book have looked the same for this long (the next
         /// run of the agent, normally), so a burst of changes becomes one publish.
         var quietDelay: TimeInterval = 45
@@ -90,6 +92,8 @@ enum BackgroundPhoneIntake {
         var applied = 0
         var held = 0
         var problems: [String] = []
+        /// What the relay did with the measurement folders in this run, one line each.
+        var relay: [String]?
         /// Phone submissions were filed and the web page has not been published since.
         var publishOwed = false
         /// A change that is not published yet: the content seen, and since when it has looked like that.
@@ -106,7 +110,7 @@ enum BackgroundPhoneIntake {
 
         func isNews(after previous: Record?) -> Bool {
             guard let previous else { return true }
-            return applied > 0 || lastPublishAt != previous.lastPublishAt || state != previous.state
+            return applied > 0 || relay != nil || lastPublishAt != previous.lastPublishAt || state != previous.state
                 || detail != previous.detail || problems != previous.problems
         }
     }
@@ -161,6 +165,12 @@ enum BackgroundPhoneIntake {
                 record.detail = error.localizedDescription
                 env.logger.warning(.library, "Background phone collection failed", metadata: ["error": error.localizedDescription])
             }
+        }
+        if record.state != "appOpen" {
+            var relay = env.relay ?? MeasurementRelay(lease: env.lease, notify: env.holdNotifier.post)
+            relay.leaseHolder = .background
+            let lines = await relay.runInBackground(libraryRoot: rootURL, archiveRoots: ArchiveRootSettings.urls(settings), now: env.now())
+            record.relay = lines.isEmpty ? nil : lines
         }
         // Another process (the app, an agent command) took the Library meanwhile: what it writes is published later.
         if record.state != "appOpen" {

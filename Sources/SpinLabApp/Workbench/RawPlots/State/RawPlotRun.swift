@@ -173,7 +173,7 @@ enum RawPlotRun {
                 var context = context(job, facts: job.facts)
                 if case let .notStandardized(code, _)? = job.standardization, let doubt = doubt(code) { context.review.append(doubt) }
                 if stored.droppedRows > 0 { context.review.append("有 \(stored.droppedRows) 行读不出来") }
-                try add(.legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, context: context, to: &drawn)
+                try add(.legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, fileName: job.fileName, context: context, to: &drawn)
             } catch let error where isAboutTheFile(error) {
                 drawn.notDrawn.append(error.localizedDescription)
             }
@@ -224,9 +224,11 @@ enum RawPlotRun {
     }
 
     private static func add(
-        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, context: RawPlotFigures.Context, to drawn: inout Drawn
+        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, fileName: String? = nil, context: RawPlotFigures.Context, to drawn: inout Drawn
     ) throws {
-        let built = RawPlotFigures.build(try RawPlotTable(table, channels: channels), context: context)
+        var table = try RawPlotTable(table, channels: channels)
+        if let fileName { table.nameHarmonic(fromFileName: fileName) }
+        let built = RawPlotFigures.build(table, context: context)
         drawn.notDrawn += built.notDrawn
         for figure in built.figures {
             let image = try WorkbenchRenderPipeline.render(.init(

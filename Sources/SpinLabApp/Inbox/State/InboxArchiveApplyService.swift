@@ -757,7 +757,9 @@ private extension InboxArchiveApplyService {
         return SourceContextInput(
             workflowID: workflow, workflowOrigin: workflowOrigin, conditions: conditions,
             measuredAt: timestamp.value.map { ISO8601DateFormatter().string(from: $0) },
-            measuredAtOrigin: measuredOrigin, interpretation: timestamp.rawText.map { ["measuredAtText": $0] } ?? [:],
+            measuredAtOrigin: measuredOrigin,
+            interpretation: (timestamp.rawText.map { ["measuredAtText": $0] } ?? [:])
+                .merging(draft?.originalOnly == true ? StandardizationDisposition.declinedInterpretation : [:]) { $1 },
             legacyPath: pending.originalFilePath ?? pending.sourceFilePath
         )
     }
