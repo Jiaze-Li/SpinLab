@@ -67,6 +67,7 @@ private final class SheetHarness {
             RunLoop.current.run(until: Date().addingTimeInterval(0.03))
         }
         hosting.layoutSubtreeIfNeeded()
+        LayoutNotes.measured(hosting, "sheet")
     }
 
     var scrollView: NSScrollView? { Self.findScrollView(in: hosting) }
@@ -89,7 +90,7 @@ private final class SheetHarness {
     var chromeHeight: CGFloat { totalHeight - middleHeight }
 }
 
-@Suite("AdaptiveSheet geometry", .serialized)
+@Suite("AdaptiveSheet geometry", .serialized, .layoutNotes)
 @MainActor
 struct AdaptiveSheetGeometryTests {
     private let padding = AppSpacing.xxl * 2

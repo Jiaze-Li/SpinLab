@@ -7,7 +7,7 @@ import Testing
 /// a real SwiftUI layout pass at the representative widths (AC5, AC8). Members come from
 /// `WorkbenchWorkflowKind.allCases`, so a new workflow is covered without editing a list.
 @MainActor
-@Suite("Controls Surface — all workflows (real stores, real layout)", .rulesGlobalState)
+@Suite("Controls Surface — all workflows (real stores, real layout)", .rulesGlobalState, .layoutNotes)
 struct ControlsSurfaceWorkflowTests {
     private typealias F = ControlsSurfaceFixtures
 
@@ -390,18 +390,20 @@ private enum SurfaceSnapshots {
             for kind in WorkbenchWorkflowKind.allCases {
                 // A surface with a misread text field says nothing about the workflow's layout. After ten such
                 // surfaces in a row the last one is compared as it is.
-                for _ in 0..<10 {
-                    let (perWidth, misread) = await measure(kind, appState)
+                for attempt in 1...10 {
+                    let name = "\(kind)\(attempt > 1 ? " (attempt \(attempt))" : "")"
+                    let (perWidth, misread) = await measure(kind, appState, name)
                     table[kind] = perWidth
                     if !misread { break }
+                    if attempt < 10 { LayoutNotes.note("left-out", name) }
                 }
             }
         }
     }
 
-    private static func measure(_ kind: WorkbenchWorkflowKind, _ appState: SpinLabAppState) async -> ([CGFloat: Facts], misread: Bool) {
+    private static func measure(_ kind: WorkbenchWorkflowKind, _ appState: SpinLabAppState, _ name: String) async -> ([CGFloat: Facts], misread: Bool) {
         let d = kind.controlsDescriptor(appState: appState, globalPlotDefaults: .constant([:]))
-        let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0]) { WorkbenchControlsSurface(descriptor: d) }
+        let host = ControlsSurfaceHost(width: ControlsSurfaceFixtures.representativeWidths[0], name: name) { WorkbenchControlsSurface(descriptor: d) }
         await Task.yield()
         var perWidth: [CGFloat: Facts] = [:], misread = false
         for width in ControlsSurfaceFixtures.representativeWidths {

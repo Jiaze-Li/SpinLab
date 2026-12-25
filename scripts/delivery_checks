@@ -15,7 +15,7 @@ import sys
 
 # The programs that run the Swift tests: a mistake in one changes what a full run means.
 SWIFT_RUNNERS = {"run_full_tests.sh", "run_tests_in_parallel.py", "swift_test_watchdog.py", "test_machine_guard.py",
-                 "test_files.py", "test_files_reaper.sh", "delivery_evidence.py", "cloud_full_run.py", "ci_mac.py"}
+                 "test_files.py", "test_files_reaper.sh", "delivery_evidence.py", "cloud_full_run.py", "ci_mac.py", "test_failure_record.py"}
 SCRIPT_CODE = (".py", ".sh", ".js", ".mjs")
 # Files with a test that the Python suite leaves to a daily job (ELSEWHERE in run_python_tests.py).
 NOT_IN_PYTHON_SUITE = {f"scripts/tests/test_{name}.py" for name in (
