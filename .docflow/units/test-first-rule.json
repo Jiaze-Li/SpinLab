@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T12:30:23.685Z",
+  "task": {
+    "id": "test-first-rule",
+    "branch": "test-first-rule",
+    "title": "test-first-rule",
+    "task": "Development branch: test-first-rule",
+    "started": "2026-12-25T20:30:05+08:00",
+    "status": "In progress",
+    "current": "Require a failing test first and a run on copies of real files in the agent rules",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "f4724d7bb6af747dc853dc2e4ee776eefaaab211",
+        "branch": "test-first-rule",
+        "timestamp": "2026-12-25T20:30:05+08:00",
+        "message": "Require a failing test first and a run on copies of real files in the agent rules"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
