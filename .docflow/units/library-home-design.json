@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T16:18:37.352Z",
+  "updatedAt": "2026-12-25T16:18:43.749Z",
   "task": {
     "id": "library-home-design",
     "branch": "library-home-design",
@@ -19,7 +19,14 @@
         "message": "Start the Library home redesign from the Library list draft and the plot standard"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 922,
+      "state": "open",
+      "title": "Redesign the Library home for scanning and checking Samples",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/922",
+      "merged": false,
+      "updatedAt": "2026-12-25T16:18:28Z"
+    },
     "completed": null,
     "outcome": null
   }
