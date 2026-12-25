@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T14:20:46.461Z",
+  "updatedAt": "2026-12-25T14:20:51.974Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -123,10 +123,10 @@
     "pr": {
       "number": 912,
       "state": "open",
-      "title": "Show all recorded loops on one overview page",
+      "title": "Show all samples in one Library list, by sample or by test, with 1ω, 2ω and 3ω together",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/912",
       "merged": false,
-      "updatedAt": "2026-12-25T14:17:46Z"
+      "updatedAt": "2026-12-25T14:20:23Z"
     },
     "completed": null,
     "outcome": null
