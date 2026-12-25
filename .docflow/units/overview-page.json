@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:38:00.505Z",
+  "updatedAt": "2026-12-25T11:56:22.279Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -8,7 +8,7 @@
     "task": "Development branch: overview-page",
     "started": "2026-12-25T19:37:40+08:00",
     "status": "In progress",
-    "current": "Show all loops of all samples on one overview page, harmonics side by side with petals below",
+    "current": "Star a sample on the overview page and keep the star in the Library",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-25T19:37:40+08:00",
         "text": "Export every recorded loop with its labels and curve, and place, compare and order them by label"
+      },
+      {
+        "at": "2026-12-25T19:56:02+08:00",
+        "text": "Show all loops of all samples on one overview page, harmonics side by side with petals below"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "overview-page",
         "timestamp": "2026-12-25T19:37:40+08:00",
         "message": "Show all loops of all samples on one overview page, harmonics side by side with petals below"
+      },
+      {
+        "sha": "3863c589d7be67908cc4a1d9b95cd6768fdb1483",
+        "branch": "overview-page",
+        "timestamp": "2026-12-25T19:56:02+08:00",
+        "message": "Star a sample on the overview page and keep the star in the Library"
       }
     ],
     "pr": {
