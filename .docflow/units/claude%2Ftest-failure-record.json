@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T02:08:13.367Z",
+  "updatedAt": "2026-12-25T02:14:52.966Z",
   "task": {
     "id": "claude/test-failure-record",
     "branch": "claude/test-failure-record",
@@ -30,7 +30,14 @@
         "message": "Failure record: no screen sizes, one file per test"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 902,
+      "state": "open",
+      "title": "Save what was going on when a Swift test fails",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/902",
+      "merged": false,
+      "updatedAt": "2026-12-25T02:14:38Z"
+    },
     "completed": null,
     "outcome": null
   }
