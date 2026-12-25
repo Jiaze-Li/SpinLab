@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:37:59.449Z",
+  "updatedAt": "2026-12-25T11:38:00.505Z",
   "task": {
     "id": "overview-page",
     "branch": "overview-page",
@@ -40,7 +40,14 @@
         "message": "Show all loops of all samples on one overview page, harmonics side by side with petals below"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 912,
+      "state": "open",
+      "title": "Show all recorded loops on one overview page",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/912",
+      "merged": false,
+      "updatedAt": "2026-12-25T11:37:44Z"
+    },
     "completed": null,
     "outcome": null
   }
