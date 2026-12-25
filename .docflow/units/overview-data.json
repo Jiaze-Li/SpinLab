@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T11:07:07.437Z",
+  "task": {
+    "id": "overview-data",
+    "branch": "overview-data",
+    "title": "overview-data",
+    "task": "Development branch: overview-data",
+    "started": "2026-12-25T18:56:58+08:00",
+    "status": "In progress",
+    "current": "Give the recorded loops as a number table and close the test gaps found by breaking the code",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-25T19:06:30+08:00",
+        "text": "Keep the curve, ΔR and the origin of every label beside each raw-value plot"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "9e543ad0204e58be5a5e666fadfac6f016f8477f",
+        "branch": "overview-data",
+        "timestamp": "2026-12-25T18:56:58+08:00",
+        "message": "Keep the curve, ΔR and the origin of every label beside each raw-value plot"
+      },
+      {
+        "sha": "6288f8c7b393a1ee054fb906c9ce3802629fef0d",
+        "branch": "overview-data",
+        "timestamp": "2026-12-25T19:06:30+08:00",
+        "message": "Give the recorded loops as a number table and close the test gaps found by breaking the code"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
