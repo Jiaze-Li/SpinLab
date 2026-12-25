@@ -119,18 +119,23 @@ def test_the_public_log_never_shows_what_a_test_read_from_his_files(tmp_path, mo
     assert "1.234" not in record.public(issue) and "AFMRealDataAcceptanceTests.swift:50" in record.public(issue)
     xctest = f"{Path.home()}/r/AFMRealFileSmokeTests.swift:31: error: -[SpinLabAppTests.A testB] : 1.234 is wrong"
     assert record.public(xctest).startswith("~/r/AFMRealFileSmokeTests.swift:31") and "1.234" not in record.public(xctest)
-    assert record.public(f"✘ {Path.home()}/x") == "✘ ~/x"
+    assert record.public(f"✘ {Path.home()}/x") == "✘ ~/x" and record.public("read /Users/someone/scan.ibw") == "read ~/scan.ibw"
+    # A check in a shared helper is reported at the helper's line; the name of the test then gives it away.
+    title = sorted(t for t in record.real_file_tests()[1] if " " in t)[0]
+    helper = f'✘ Test "{title}" recorded an issue at TestSupport.swift:9:5: Expectation failed: (height → 1.234) == 2'
+    assert "1.234" not in record.public(helper) and "1.234" in record.public(helper.replace(title, "Another test"))
     monkeypatch.setenv("SPINLAB_ON_GITHUB_MAC", "1")
     assert "1.234" in record.public(issue)
 
 
 def test_old_records_go(tmp_path, monkeypatch):
     monkeypatch.setattr(record, "KEEP", 2)
-    for _ in range(4):
+    for age in range(4):
         write(tmp_path, monkeypatch, layout_run())
-        for path in (tmp_path / "records").glob("*.txt"):
-            path.rename(path.with_name("0" + path.name))
-    assert len(list((tmp_path / "records").glob("*.txt"))) == 2
+        [new] = (tmp_path / "records").glob("1970*.txt")
+        new.rename(new.with_name(f"0{age}-{new.name}"))
+    write(tmp_path, monkeypatch, layout_run())
+    assert [p.name[:4] for p in sorted((tmp_path / "records").glob("*.txt"))] == ["03-1", "1970"]
 
 
 @pytest.mark.parametrize("fails", [True, False])

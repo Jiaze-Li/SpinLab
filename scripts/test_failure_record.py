@@ -13,18 +13,18 @@ unusual and what was looked at and was normal. That is evidence, not a verdict: 
 points to the change under test or to a cause that nobody measures yet.
 
 Privacy: the log of a run on Jack's Mac at GitHub is public. There the message of a test that reads his real files
-(a test file with `.onJacksMac`) is left out, and it stays in the file on his Mac. The home folder is always masked.
+(those in a file with `.onJacksMac`) is left out, and it stays in the file on his Mac. The home folder is always masked.
 """
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FOLDER = Path.home() / ".cache" / "spinlab" / "test-failures"
 KEEP = 200
 PRINTED = 5
 MARK = "[test-record] "
@@ -64,18 +64,40 @@ def on_public_log() -> bool:
     return os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("SPINLAB_ON_GITHUB_MAC") != "1"
 
 
-def reads_real_files(file: str) -> bool:
-    """Whether a test file reads Jack's own measurement files. An unknown file counts as one."""
-    found = list((REPO / "Tests").rglob(Path(file).name))
-    return not found or any(".onJacksMac(" in p.read_text(encoding="utf-8", errors="replace") for p in found)
+def folder() -> Path:
+    return Path(os.environ.get("SPINLAB_TEST_FAILURES") or Path.home() / ".cache" / "spinlab" / "test-failures")
+
+
+@functools.lru_cache(maxsize=None)
+def real_file_tests() -> tuple[set[str], set[str]]:
+    """The test files that read Jack's own measurement files, and the names of their tests."""
+    files, tests = set(), set()
+    for path in (REPO / "Tests").rglob("*.swift"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if ".onJacksMac(" in text:
+            files.add(path.name)
+            tests.update(re.findall(r'@Test\(\s*"(.+?)"', text))
+            tests.update(f"{function}(" for function in re.findall(r"\bfunc (\w+)", text))
+    return files, tests
+
+
+def reads_real_files(test: str, file: str) -> bool:
+    """Whether a failure can hold something from Jack's own files. A check in a shared helper is reported at the helper's
+    line, so the name of the test counts as well as the file."""
+    files, tests = real_file_tests()
+    return Path(file).name in files or test in tests or test.split("(")[0] + "(" in tests
+
+
+def mask_home(text: str) -> str:
+    return re.sub(r"/Users/[^/\s]+", "~", text.replace(str(Path.home()), "~"))
 
 
 def public(line: str) -> str:
     """A line of test output as the log of this run may show it."""
-    line = line.replace(str(Path.home()), "~")
+    line = mask_home(line)
     if on_public_log():
         for pattern in (ISSUE, X_ISSUE):
-            if (m := pattern.search(line)) and reads_real_files(m["file"]):
+            if (m := pattern.search(line)) and reads_real_files(name(m), m["file"]):
                 return line[:m.start("message")] + "(message kept on this Mac)"
     return line
 
@@ -212,7 +234,7 @@ def describe(f: Failure, lines, notes, loads, head: str, show_message: bool) -> 
     near = [name(m) for at, line in lines if f.at - 2 <= at <= f.at and (m := ENDED.search(line) or X_ENDED.search(line)) and name(m) != f.test]
     if near:
         out.append("Ended in the 2 s before, in the same process: " + "; ".join(near[-6:]))
-    return [line.replace(str(Path.home()), "~") for line in out]
+    return [mask_home(line) for line in out]
 
 
 def save(lines: list[tuple[float, str]], notes_file: Path, loads: list[tuple[float, float]], head: str) -> list[str]:
@@ -224,19 +246,19 @@ def save(lines: list[tuple[float, str]], notes_file: Path, loads: list[tuple[flo
         notes = read_notes(notes_file.read_text(encoding="utf-8", errors="replace"))
     except OSError:
         notes = []
-    folder = Path(os.environ.get("SPINLAB_TEST_FAILURES") or FOLDER)
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    records = folder()
+    records.mkdir(parents=True, exist_ok=True, mode=0o700)
     out: list[str] = []
     for index, f in enumerate(failed):
         stamp = dt.datetime.fromtimestamp(f.at, dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = folder / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}-{index}.txt"
+        path = records / f"{stamp}-{Path(f.file).stem}-{f.line}-{os.getpid()}-{index}.txt"
         path.write_text("\n".join(describe(f, lines, notes, loads, head, True)) + "\n", encoding="utf-8")
         if index < PRINTED:
-            hidden = on_public_log() and reads_real_files(f.file)
+            hidden = on_public_log() and reads_real_files(f.test, f.file)
             out += describe(f, lines, notes, loads, head, not hidden) + [""]
     if len(failed) > PRINTED:
         out.append(f"{len(failed) - PRINTED} more failed tests have a record")
-    out.append(f"Saved in {str(folder).replace(str(Path.home()), '~')}")
-    for old in sorted(folder.glob("*.txt"))[:-KEEP]:
+    out.append(f"Saved in {mask_home(str(records))}")
+    for old in sorted(records.glob("*.txt"))[:-KEEP]:
         old.unlink(missing_ok=True)
     return out
