@@ -219,7 +219,7 @@ def runner(tmp_path):
     scripts = tmp_path / "scripts"
     tests = scripts / "tests"
     tests.mkdir(parents=True)
-    for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_machine_guard.py",
+    for name in ("run_python_tests.py", "run_tests_in_parallel.py", "test_failure_record.py", "test_machine_guard.py",
                  "delivery_evidence.py", "test_files.py", "test_files_reaper.sh", "cloud_full_run.py", "ci_mac.py"):
         shutil.copy2(Path(mod.__file__).parent / name, scripts / name)
 
