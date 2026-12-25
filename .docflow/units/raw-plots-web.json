@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T10:30:55.184Z",
+  "updatedAt": "2026-12-25T10:43:38.145Z",
   "task": {
     "id": "raw-plots-web",
     "branch": "raw-plots-web",
     "title": "raw-plots-web",
     "task": "Development branch: raw-plots-web",
     "started": "2026-12-25T18:05:22+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let the new-sample page test wait through a page that is just leaving",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 907,
-      "state": "open",
+      "state": "closed",
       "title": "Show the raw-value plots on the website, sorted by method, temperature and angle",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/907",
-      "merged": false,
-      "updatedAt": "2026-12-25T10:30:40Z"
+      "merged": true,
+      "mergedAt": "2026-12-25T10:43:23Z",
+      "closedAt": "2026-12-25T10:43:23Z",
+      "updatedAt": "2026-12-25T10:43:24Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-25T10:43:23Z",
+    "outcome": "Merged"
   }
 }
