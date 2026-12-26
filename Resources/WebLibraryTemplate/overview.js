@@ -979,8 +979,12 @@
     const prevTemp = activeTemp;
     computeActiveTemp(tempPool());
     renderControls();
-    if (activeTemp !== prevTemp) renderClosedCards();
-    else renderCard(sample);
+    if (activeTemp !== prevTemp) {
+      renderClosedCards();
+      if (sample.id === openKey) renderCard(sample);
+    } else {
+      renderCard(sample);
+    }
     arrange();
     if (state.compare.mode === "compare") {
       rebuildCompareGroups();

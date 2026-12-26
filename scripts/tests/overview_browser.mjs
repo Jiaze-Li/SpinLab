@@ -124,6 +124,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const { chrome, wsUrl, output } = await startChrome(chromePath, mkdtempSync(join(tmpdir(), 'spinlab-overview-v2-')));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pending = new Map();
+const pageErrors = [];
 let nextId = 1, ws;
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   const id = nextId++;
@@ -137,6 +138,7 @@ try {
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
+    if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails?.exception?.description ?? msg.params.exceptionDetails?.text ?? 'exception');
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
   };
 
@@ -234,12 +236,15 @@ try {
       await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
       assert.equal(await run(`return $('#ov-fig-lightbox').open`), false);
     });
-    await check('list view renders aligned rows cleanly', async () => {
+    await check('list view renders aligned rows cleanly without overflow', async () => {
       await run(`$('#library-mode-tabs button[data-view="list"]').click();`);
       await sleep(100);
       assert.equal(await run(`return $$('.ov-card:not([hidden])').length`), 4);
+      const overflow = await run(`return document.documentElement.scrollWidth - window.innerWidth`);
+      assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
     });
   }
+  assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
 } finally {
   ws?.close();
   chrome.kill();

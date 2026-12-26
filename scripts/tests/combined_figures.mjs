@@ -356,6 +356,9 @@ const tests = {
   },
 
   "single-panel figures keep comfortable ~4:3 proportions in full and small sizes"() {
+    assert.equal(F.computeR0, undefined, "MR/R0 math stays in SpinLab, not frontend JS");
+    assert.equal(F.mrPercent, undefined, "MR percent math stays in SpinLab, not frontend JS");
+    assert.equal(F.linearFit, undefined, "I-V fit math stays in SpinLab, not frontend JS");
     const rt = F.rtOverlay(
       [{ id: "d0", device: "0deg", test: "RT" }],
       { d0: { x: [5, 100, 300], y: [50, 80, 120] } },
