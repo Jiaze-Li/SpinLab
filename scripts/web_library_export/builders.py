@@ -288,12 +288,49 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
                 entry: dict[str, Any] = {"value": float(val)}
                 if slot.get("updatedAt") is not None:
                     entry["updatedAt"] = slot.get("updatedAt")
+                method = slot.get("method")
+                if isinstance(method, dict) and method:
+                    sanitized_method: dict[str, Any] = {}
+                    if method.get("handEntered") is True:
+                        sanitized_method["handEntered"] = True
+                    for key in ("extraction", "signal"):
+                        if isinstance(method.get(key), str) and method[key]:
+                            sanitized_method[key] = method[key]
+                    alg = method.get("algorithm")
+                    if isinstance(alg, int) and not isinstance(alg, bool):
+                        sanitized_method["algorithm"] = alg
+                    if sanitized_method:
+                        entry["method"] = sanitized_method
+                sources = slot.get("sources")
+                if isinstance(sources, list) and sources:
+                    sanitized_sources = [
+                        {
+                            "sampleUID": src["sampleUID"],
+                            "datasetID": src["datasetID"],
+                            "revision": src["revision"],
+                        }
+                        for src in sources
+                        if isinstance(src, dict)
+                        and isinstance(src.get("sampleUID"), str)
+                        and isinstance(src.get("datasetID"), str)
+                        and isinstance(src.get("revision"), int)
+                        and not isinstance(src.get("revision"), bool)
+                    ]
+                    if sanitized_sources:
+                        entry["sources"] = sanitized_sources
+                confirmations = slot.get("confirmations")
+                if isinstance(confirmations, list) and confirmations:
+                    sanitized_conf = [c for c in confirmations if isinstance(c, str) and c]
+                    if sanitized_conf:
+                        entry["confirmations"] = sanitized_conf
                 normalized_results[def_id] = entry
 
         record = {
             "sampleUID": sample_uid,
             "results": normalized_results,
             "starred": sample.get("starred") is True,
+            "paused": sample.get("paused") is True,
+            "needAngles": sample.get("needAngles") is True,
             **_resolve_disk_notes(sample, sample_path),
         }
         if sample_uid:
@@ -344,10 +381,17 @@ def build_library_export(
                 sample["results"] = disk_entry["results"]
                 sample["notes"] = disk_entry["notes"]
                 sample["notesHash"] = disk_entry["notesHash"]
+                for flag in ("starred", "paused", "needAngles"):
+                    if disk_entry.get(flag) is True:
+                        sample[flag] = True
+                    else:
+                        sample.pop(flag, None)
             else:
                 sample.pop("results", None)
                 sample.pop("notes", None)
                 sample.pop("notesHash", None)
+                for flag in ("starred", "paused", "needAngles"):
+                    sample.pop(flag, None)
         samples.append(sample)
 
     batch_ids = gather_string_list(batch.get("id", "") for batch in batches if batch.get("id"))

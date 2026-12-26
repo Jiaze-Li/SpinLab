@@ -7,7 +7,7 @@ enum RawPlotFigures {
     typealias Quantity = RawPlotTable.Quantity
 
     /// Changing how a figure is drawn needs a new number, so that stored figures are drawn again.
-    static let methodVersion = 4
+    static let methodVersion = 5
 
     /// What the Library says about the measurement.
     struct Context: Sendable {
@@ -31,6 +31,9 @@ enum RawPlotFigures {
         var harmonicOrigin: String?
         /// Only for a field sweep.
         var loop: RawPlotRecord.Loop?
+        var mrR0: Double? = nil
+        var mrPercent: [Double]? = nil
+        var ivFit: RawPlotRecord.LinearFit? = nil
         var points: Int { xValues.count }
         var payload: WorkbenchPlotPayload
     }
@@ -50,6 +53,12 @@ enum RawPlotFigures {
                     continue
                 }
                 let values = rows.map { signal.values[$0] }, sweep = rows.map { table.held[segment.x]![$0] }
+                let isLongitudinalMR: Bool = {
+                    if case .resistance(.longitudinal) = signal.kind { return true }
+                    return WorkflowKey.mr.matches(context.workflowID) && !signal.isVoltage
+                }()
+                let mr = (segment.x == .field && isLongitudinalMR) ? RawPlotLoop.mrPercent(field: sweep, values: values) : nil
+                let ivFit = segment.x == .current ? RawPlotLoop.ivLinearFit(current: sweep, values: values) : nil
                 figures.append(Figure(
                     signal: signal.name, harmonic: signal.harmonic, component: signal.component, x: segment.x,
                     segment: index + 1, segments: split.segments.count, held: held, xValues: sweep, yValues: values,
@@ -57,6 +66,9 @@ enum RawPlotFigures {
                     loop: segment.x != .field ? nil : RawPlotLoop.measure(
                         field: sweep, values: values, isVoltage: signal.isVoltage, currentA: held[.current].map { $0 * 1e-3 }
                     ),
+                    mrR0: mr?.r0,
+                    mrPercent: mr?.percent,
+                    ivFit: ivFit,
                     payload: payload(
                         x: sweep, values: values, quantity: segment.x, signal: signal, held: held,
                         basis: table.currentBasis, context: context

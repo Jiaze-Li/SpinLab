@@ -244,9 +244,9 @@ enum RawPlotRun {
                 xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
                 temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
                 fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
-                points: figure.points, loop: figure.loop, origins: origins, review: [], bytes: 0, sha256: ""
+                points: figure.points, loop: figure.loop, mrR0: figure.mrR0, ivFit: figure.ivFit, origins: origins, review: [], bytes: 0, sha256: ""
             ), number: number, image: try RawPlotPicture.compact(image), to: &drawn)
-            if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues)) }
+            if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues, mr: figure.mrPercent)) }
         }
     }
 

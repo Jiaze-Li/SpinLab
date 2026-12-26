@@ -181,6 +181,57 @@ struct RawPlotRulesTests {
         #expect(try read(small).colorSpace?.model == .indexed)
         #expect(try read(RawPlotPicture.compact(image, maximumSide: 200)).width == 200)
     }
+
+    @Test("RawPlotLoop computes Hc matching ThreeOmegaLoopExtraction, MR%, and I-V linear fit (#936)")
+    func loopHcMrAndIVFit() throws {
+        // Hysteretic field loop: -2 -> +2 -> -2 T with coercive field ~0.4 T
+        let up = (0...40).map { -2.0 + Double($0) * 0.1 }
+        let down = (0...40).map { 2.0 - Double($0) * 0.1 }
+        let field = up + down
+        let values = up.map { tanh(($0 - 0.4) / 0.1) } + down.map { tanh(($0 + 0.4) / 0.1) }
+        let measured = RawPlotLoop.measure(field: field, values: values, isVoltage: false, currentA: nil)
+        let corrected = ThreeOmegaFitUseCase().correctedLoop(field: field, values: values)
+        let expectedHc = ThreeOmegaLoopExtraction.coerciveField(field: field, loop: corrected).value
+        #expect(expectedHc != nil && measured.hcT == expectedHc)
+
+        // MR%: symmetric butterfly with R(0) = 100 Ω
+        let mrUp = [-4.0, -2.0, 0.0, 2.0, 4.0]
+        let mrDown = [4.0, 2.0, 0.0, -2.0, -4.0]
+        let mrField = mrUp + mrDown
+        let mrR = mrField.map { 100.0 + abs($0) }
+        let mr = try #require(RawPlotLoop.mrPercent(field: mrField, values: mrR))
+        #expect(abs(mr.r0 - 100.0) < 1e-9)
+        #expect(abs(mr.percent[0] - 4.0) < 1e-9 && abs(mr.percent[2] - 0.0) < 1e-9)
+        // Average of up and down branch interpolations at H = 0
+        let mrBranch = try #require(RawPlotLoop.mrPercent(field: [-1, 1, 1, -1], values: [10, 20, 24, 14]))
+        #expect(abs(mrBranch.r0 - 17.0) < 1e-9)
+        #expect(RawPlotLoop.mrPercent(field: [0.5, 1.0, 2.0], values: [10, 11, 12]) == nil)
+        #expect(RawPlotLoop.mrPercent(field: [-1, 1], values: [0, 0]) == nil)
+
+        // I-V linear fit skipping non-finite points
+        let fit = try #require(RawPlotLoop.ivLinearFit(current: [0, 1, .nan, 2, 3], values: [2, 5, 99, 8, 11]))
+        #expect(abs(fit.slope - 3.0) < 1e-9 && abs(fit.intercept - 2.0) < 1e-9)
+        #expect(RawPlotLoop.ivLinearFit(current: [1], values: [2]) == nil)
+        #expect(RawPlotLoop.ivLinearFit(current: [1, 1, 1], values: [2, 3, 4]) == nil)
+    }
+
+    @Test("RawPlotFigures emits mrR0/mrPercent for MR sweeps and ivFit for I-V sweeps (#936)")
+    func figuresAttachMrAndIVFit() throws {
+        var mrTable = Self.table([.field: [-2, -1, 0, 1, 2, 1, 0, -1, -2], .temperature: Array(repeating: 10.0, count: 9)])
+        mrTable.signals = [.init(name: "Bridge 1", kind: .resistance(.longitudinal), values: [102, 101, 100, 101, 102, 101, 100, 101, 102], harmonic: nil, component: nil, instrument: "Bridge 1")]
+        let mrBuilt = RawPlotFigures.build(mrTable, context: .init(sampleName: "S", workflowID: "MR"))
+        #expect(mrBuilt.figures.count == 1)
+        #expect(abs((mrBuilt.figures[0].mrR0 ?? 0) - 100.0) < 1e-9)
+        #expect(mrBuilt.figures[0].mrPercent?.count == 9)
+        #expect(abs((mrBuilt.figures[0].mrPercent?.first ?? 0) - 2.0) < 1e-9)
+
+        var ivTable = Self.table([.current: [0, 1, 2, 3], .temperature: Array(repeating: 10.0, count: 4)], sweepable: [.current])
+        ivTable.signals = [.init(name: "1st X", kind: .voltage, values: [0.0, 0.05, 0.1, 0.15], harmonic: 1, component: .x, instrument: "1st")]
+        let ivBuilt = RawPlotFigures.build(ivTable, context: .init(sampleName: "S", workflowID: "IV"))
+        #expect(ivBuilt.figures.count == 1)
+        #expect(abs((ivBuilt.figures[0].ivFit?.slope ?? 0) - 0.05) < 1e-9)
+        #expect(abs((ivBuilt.figures[0].ivFit?.intercept ?? 1) - 0.0) < 1e-9)
+    }
 }
 
 private extension RawPlotTable {
