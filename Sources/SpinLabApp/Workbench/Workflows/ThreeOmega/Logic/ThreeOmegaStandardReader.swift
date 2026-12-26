@@ -185,7 +185,7 @@ struct ThreeOmegaStandardReader {
     }
 
     /// Excitation frequency in Hz when the Dataset records a frequency column.
-    private static func excitationFrequencyHz(_ resolved: ResolvedMeasurement) -> Double? {
+    static func excitationFrequencyHz(_ resolved: ResolvedMeasurement) -> Double? {
         guard let column = try? resolved.matchingColumns(SemanticColumnQuery(quantity: .frequency)).first else { return nil }
         let finite = column.values.filter { $0.isFinite && $0 > 0 }
         guard !finite.isEmpty else { return nil }

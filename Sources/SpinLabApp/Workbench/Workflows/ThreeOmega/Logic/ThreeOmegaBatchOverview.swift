@@ -443,54 +443,14 @@ enum ThreeOmegaBatchOverview {
         var group2HFE: ThreeOmegaSampleComparison.Group? = nil
     }
 
+    /// The conditions of a Dataset whose sweep could not be read, by the standard reader's own reading: what the reader
+    /// refuses stays unknown here too. nil when not even the temperature can be read.
     private static func extractReadFailure(from resolved: ResolvedMeasurement, sourceRef: String) -> AttributedReadFailure? {
-        guard case let .standardized(std) = resolved.table else { return nil }
-        let tempK: Double? = {
-            for origin in [SignalValueOrigin.setpoint, nil] {
-                if let col = std.columns.first(where: {
-                    $0.semantics?.quantity == .temperature
-                        && (origin == nil || $0.semantics?.valueOrigin == origin)
-                        && $0.valueUnit == .temperature(.kelvin)
-                }) {
-                    let finite = col.values.filter(\.isFinite)
-                    if !finite.isEmpty { return mean(finite) }
-                }
-            }
-            if let fallback = TypedConditionAccessor.temperatureK(conditions: resolved.conditions), fallback.isFinite {
-                return fallback
-            }
-            return nil
-        }()
-        guard let temperatureK = tempK else { return nil }
-
-        let currentA: Double? = {
-            guard let col = std.columns.first(where: {
-                $0.semantics?.quantity == .current
-                    && $0.semantics?.role == .excitation
-                    && $0.valueUnit == .current(.milliampere)
-            }) else { return nil }
-            let finite = col.values.filter { $0.isFinite && $0 > 0 }
-            guard !finite.isEmpty else { return nil }
-            let mA = mean(finite)
-            return col.semantics?.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
-        }()
-
-        let frequencyHz: Double? = {
-            guard let col = std.columns.first(where: { $0.semantics?.quantity == .frequency }) else { return nil }
-            let finite = col.values.filter { $0.isFinite && $0 > 0 }
-            guard !finite.isEmpty else { return nil }
-            let avg = mean(finite)
-            switch col.valueUnit {
-            case .frequency(.hertz): return avg
-            case .frequency(.kilohertz): return avg * 1000
-            default: return nil
-            }
-        }()
-
+        guard let temperatureK = try? ThreeOmegaStandardReader.temperature(resolved) else { return nil }
         return AttributedReadFailure(
             temperatureK: temperatureK,
-            currentA: currentA,
-            frequencyHz: frequencyHz,
+            currentA: try? ThreeOmegaStandardReader.excitationRmsAmpere(resolved),
+            frequencyHz: ThreeOmegaStandardReader.excitationFrequencyHz(resolved),
             sourceRef: sourceRef
         )
     }
@@ -762,9 +722,5 @@ enum ThreeOmegaBatchOverview {
             lowAngleValuesNV: loVals, highAngleValuesNV: hiVals, anglesDeg: angles,
             status: .comparable, actualMethod: method, usedFallback: false, sourceRefs: Set((loItems + hiItems).map(\.sourceRef))
         )
-    }
-
-    private static func mean(_ values: [Double]) -> Double {
-        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
     }
 }
