@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:23:44.211Z",
+  "updatedAt": "2026-12-26T09:33:52.867Z",
   "task": {
     "id": "feat/936-rawplots-objective",
     "branch": "feat/936-rawplots-objective",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/936-rawplots-objective",
     "started": "2026-12-26T17:23:08+08:00",
     "status": "In progress",
-    "current": "Remove Layer-1 judgements and review marks from RawPlots and web export",
+    "current": "Update AGENT_CLI raw-plots docs for removed review marks",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T17:33:37+08:00",
+        "text": "Remove Layer-1 judgements and review marks from RawPlots and web export"
+      }
+    ],
     "commits": [
       {
         "sha": "116dd5ce7a6e0c25f1445acd837102c0b80b17d1",
         "branch": "feat/936-rawplots-objective",
         "timestamp": "2026-12-26T17:23:08+08:00",
         "message": "Remove Layer-1 judgements and review marks from RawPlots and web export"
+      },
+      {
+        "sha": "da337d7e8137a02caacc95121932f3668e72a3f5",
+        "branch": "feat/936-rawplots-objective",
+        "timestamp": "2026-12-26T17:33:37+08:00",
+        "message": "Update AGENT_CLI raw-plots docs for removed review marks"
       }
     ],
     "pr": {
