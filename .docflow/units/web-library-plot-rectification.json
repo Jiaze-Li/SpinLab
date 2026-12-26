@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T15:08:36.756Z",
+  "task": {
+    "id": "web-library-plot-rectification",
+    "branch": "web-library-plot-rectification",
+    "title": "web-library-plot-rectification",
+    "task": "Development branch: web-library-plot-rectification",
+    "started": "2026-12-26T22:42:06+08:00",
+    "status": "In progress",
+    "current": "Rectify Web Library filters, stacked plots, lightbox, and temp recovery",
+    "next": "",
+    "history": [
+      {
+        "at": "2026-12-26T23:08:22+08:00",
+        "text": "Sync v2 Web Library template files from deployed snapshot"
+      }
+    ],
+    "commits": [
+      {
+        "sha": "c184878868a34f74d3b9e4ab157482ab2b394c1b",
+        "branch": "web-library-plot-rectification",
+        "timestamp": "2026-12-26T22:42:06+08:00",
+        "message": "Sync v2 Web Library template files from deployed snapshot"
+      },
+      {
+        "sha": "236e4d80e7e0785b68eae5afc487cf0d5a700c19",
+        "branch": "web-library-plot-rectification",
+        "timestamp": "2026-12-26T23:08:22+08:00",
+        "message": "Rectify Web Library filters, stacked plots, lightbox, and temp recovery"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
