@@ -295,6 +295,7 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 }
 @media (max-width: 680px) {
   .ov-open-body { padding: 8px; }
+  .ov-detail { margin: 0 4px 10px; }
   .ov-open-sep, .ov-growth-line { display: none; }
   .ov-inner-3 { grid-template-columns: minmax(0, 1fr); }
   .ov-row-3, .ov-row-3[data-count="1"], .ov-row-3[data-count="2"], .ov-row-3[data-count="4"] { grid-template-columns: minmax(0, 1fr); }

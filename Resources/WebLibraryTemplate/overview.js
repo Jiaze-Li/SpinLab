@@ -541,12 +541,18 @@
     const before = card.querySelector("header").getBoundingClientRect().top;
     if (test) recorded.choose(sample.uid, test);
     if (openKey === sample.id && !test) closeSample();
-    else selectSample(sample.id);
+    else {
+      selectSample(sample.id);
+      if (test) {
+        openState.raw = true;
+        card.querySelector(".ov-drawer-raw")?.setAttribute("aria-expanded", "true");
+        syncDetailVisibility(card);
+      }
+    }
     // The header stays under the pointer: opening happens below it, closing takes away what was scrolled past.
     window.scrollBy(0, card.querySelector("header").getBoundingClientRect().top - before);
-    card.querySelector(".ov-toggle").focus({ preventScroll: true });
-    // The loops of an open Sample come first; every other test is in the recorded data below them.
-    if (test && !(test === "AHE" && sample.blocks.length)) card.querySelector(".raw-plots")?.scrollIntoView();
+    card.querySelector(".ov-toggle")?.focus({ preventScroll: true });
+    if (test) card.querySelector(".raw-plots, .charts-panel")?.scrollIntoView({ block: "nearest" });
   }
 
   function showView(view) {
