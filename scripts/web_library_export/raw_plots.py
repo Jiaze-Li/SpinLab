@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import natural_key, read_json, write_json
-from .measured_kind import measured_kind, stray_readings
+from .measured_kind import channel_geometry, measured_kind, stray_readings
 
 RECORD_SCHEMA = "spinlab.raw-plots/v1"
 WEB_SCHEMA = "spinlab.raw-plots-web/v1"
@@ -58,13 +58,23 @@ def _beside(record: dict[str, Any], plot: dict[str, Any], test: str | None) -> b
         _is_signal(other, test) for other in record["plots"] if other.get("harmonic") == plot.get("harmonic"))
 
 
+def _curves_with_reason(root: Path, uid: str, name: str) -> tuple[dict[str, dict[str, Any]], str | None]:
+    """(drawn points by plot id, warning code when the curve file exists but cannot be read or has wrong schema)."""
+    path = root / "curves" / uid / name
+    if not path.is_file():
+        return {}, None
+    try:
+        stored = read_json(path)
+        if not isinstance(stored, dict) or stored.get("schema") != CURVES_SCHEMA:
+            return {}, "raw_plot_curve_unreadable"
+        return {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]}, None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, "raw_plot_curve_unreadable"
+
+
 def _curves(root: Path, uid: str, name: str) -> dict[str, dict[str, Any]]:
     """The drawn points of one record by plot; nothing when they are missing or cannot be read."""
-    try:
-        stored = read_json(root / "curves" / uid / name)
-        return {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]} if stored.get("schema") == CURVES_SCHEMA else {}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}
+    return _curves_with_reason(root, uid, name)[0]
 
 
 def _test(record: dict[str, Any], plot: dict[str, Any], points: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -81,26 +91,79 @@ def _stray(entry: dict[str, Any], curve: dict[str, Any]) -> dict[str, Any]:
     return {"stray": True, "review": [*entry["review"], f"A reading jumps away from the loop at {where}, so ΔR is not compared."]}
 
 
+def _harmonic_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
 def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] | None:
     """A lock-in loop for the overview: the signal component of its harmonic, or any component while the harmonic is not known."""
-    loop, component, harmonic = plot.get("loop"), plot.get("component"), plot.get("harmonic")
-    if not isinstance(loop, dict) or component is None or SIGNAL.get(harmonic, component) != component:
+    loop, component, harmonic = plot.get("loop"), plot.get("component"), _harmonic_int(plot.get("harmonic"))
+    comp_norm = component.lower() if isinstance(component, str) else component
+    if not isinstance(loop, dict) or comp_norm is None or SIGNAL.get(harmonic, comp_norm) != comp_norm:
         return None
     temperature = plot.get("temperatureK")
     entry = {
-        "id": plot_id(record, plot), "harmonic": harmonic, "component": component, "device": record.get("device"),
+        "id": plot_id(record, plot), "harmonic": harmonic, "component": comp_norm, "device": record.get("device"),
         "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
         "currentMA": plot.get("currentMA"), "deltaR": loop.get("height"), "unit": loop.get("unit"), "ratio": loop.get("ratio"),
         "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
-        "review": plot.get("review") or [], "origins": plot.get("origins") or {},
+        "review": list(plot.get("review") or []), "origins": dict(plot.get("origins") or {}),
     }
     if loop.get("absent"):
         entry["absent"] = loop["absent"]
     return entry
 
 
+def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[str, Any]) -> dict[str, Any] | None:
+    """Any non-map recorded curve for combined figures: lock-in signal components (1x, 2y, 3x) and bridge sweeps."""
+    x_quantity = plot.get("xQuantity")
+    if x_quantity in ("position", "reciprocal", None):
+        return None
+    component, harmonic = plot.get("component"), _harmonic_int(plot.get("harmonic"))
+    comp_norm = component.lower() if isinstance(component, str) else component
+    if comp_norm is not None and SIGNAL.get(harmonic, comp_norm) != comp_norm:
+        return None
+    temperature = plot.get("temperatureK")
+    signal_name = plot.get("signal")
+    geometry = channel_geometry(str(record.get("fileName") or ""), str(signal_name or ""))
+    entry: dict[str, Any] = {
+        "id": plot_id(record, plot),
+        "test": test_info.get("test"),
+        "xQuantity": x_quantity,
+        "signal": signal_name,
+        "harmonic": harmonic,
+        "component": comp_norm,
+        "device": record.get("device"),
+        "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
+        "currentMA": plot.get("currentMA"),
+        "fieldT": plot.get("fieldT"),
+        "geometry": geometry,
+        "measuredAt": record.get("measuredAt"),
+        "file": record.get("fileName"),
+        "review": list(plot.get("review") or []),
+        "origins": dict(plot.get("origins") or {}),
+    }
+    if test_info.get("testReview"):
+        entry["testReview"] = test_info["testReview"]
+    loop = plot.get("loop")
+    if isinstance(loop, dict):
+        entry["deltaR"] = loop.get("height")
+        entry["unit"] = loop.get("unit")
+        entry["ratio"] = loop.get("ratio")
+        entry["centre"] = loop.get("centre")
+        if loop.get("absent"):
+            entry["absent"] = loop["absent"]
+    return entry
+
+
 def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_key: dict[str, str], disk_samples: dict[str, dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """(each published Sample that has plots or a star, with its tests and loops, the curves of each Sample by UID, what could not be used)."""
+    """(each published Sample that has plots or a star, with its tests, loops and series, the curves of each Sample by UID, what could not be used)."""
     root = library_root / "_spinlab" / "raw_plots"
     overview: list[dict[str, Any]] = []
     curves: dict[str, dict[str, Any]] = {}
@@ -111,6 +174,7 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
             continue
         sample = facts[key]
         loops: list[dict[str, Any]] = []
+        series: list[dict[str, Any]] = []
         files: dict[str, set[str]] = {}
         plot_ids: list[str] = []
         newest = ""
@@ -121,23 +185,35 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 continue  # reported with its pictures
             if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid:
                 continue
-            points = _curves(root, uid, path.name)
+            points, curve_error = _curves_with_reason(root, uid, path.name)
+            warned_ids: set[str] = set()
             for plot in record.get("plots") or []:
-                files.setdefault(_test(record, plot, {})["test"] or "unknown", set()).add(path.stem)
+                test_info = _test(record, plot, points)
+                files.setdefault(test_info["test"] or "unknown", set()).add(path.stem)
                 plot_ids.append(plot_id(record, plot))
                 newest = max(newest, record.get("measuredAt") or "")
-            own = [(plot, entry) for plot in record.get("plots") or [] if (entry := _loop_entry(record, plot))]
-            for plot, entry in own:
-                if plot.get("id") not in points:
-                    warnings.append({"code": "raw_plot_curve_missing", "message": "A recorded loop has no curve and is not on the overview page.",
-                                     "asset_key": f"index/{uid}/{path.name}"})
+                loop_entry = _loop_entry(record, plot)
+                series_entry = _series_entry(record, plot, test_info)
+                pid = plot.get("id")
+                if (loop_entry or series_entry) and pid not in points:
+                    if pid not in warned_ids:
+                        warned_ids.add(pid)
+                        code = curve_error or "raw_plot_curve_missing"
+                        message = ("A recorded loop curve file could not be read or has an unexpected schema."
+                                   if curve_error else "A recorded loop has no curve and is not on the overview page.")
+                        warnings.append({"code": code, "message": message, "asset_key": f"index/{uid}/{path.name}"})
                     continue
-                loops.append(entry | _test(record, plot, points) | _stray(entry, points[plot["id"]]))
-                curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][entry["id"]] = points[plot["id"]]
+                if loop_entry:
+                    loops.append(loop_entry | test_info | _stray(loop_entry, points[pid]))
+                    curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][loop_entry["id"]] = points[pid]
+                if series_entry:
+                    extra = _stray(series_entry, points[pid]) if plot.get("xQuantity") == "field" and isinstance(plot.get("loop"), dict) else {}
+                    series.append(series_entry | extra)
+                    curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][series_entry["id"]] = points[pid]
         starred = bool(disk_samples.get(uid, {}).get("starred"))
         if files or starred:
             overview.append({
-                "uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops,
+                "uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops, "series": series,
                 # How many files each test has, when the last one was measured, and a mark that changes when a measurement is added.
                 "tests": {name: len(names) for name, names in sorted(files.items())}, "newest": newest,
                 "stamp": hashlib.sha256("\n".join(sorted(plot_ids)).encode()).hexdigest()[:12],

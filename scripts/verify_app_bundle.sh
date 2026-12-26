@@ -81,6 +81,7 @@ for required_script in \
   "WebLibraryTemplate/overview.css" \
   "WebLibraryTemplate/overview-model.js" \
   "WebLibraryTemplate/overview-draw.js" \
+  "WebLibraryTemplate/combined-figures.js" \
   "WebLibraryTemplate/overview-large.js" \
   "WebLibraryTemplate/overview-stars.js" \
   "WebLibraryTemplate/overview.js" \

@@ -57,6 +57,7 @@ WEB_TEMPLATE_FILES = [
     "overview.css",
     "overview-model.js",
     "overview-draw.js",
+    "combined-figures.js",
     "overview-large.js",
     "overview-stars.js",
     "overview.js",

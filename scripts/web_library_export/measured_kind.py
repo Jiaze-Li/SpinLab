@@ -20,20 +20,28 @@ _PARITY_SHARE = 0.8
 _GRID = 60
 
 
-def _named_in_file(file_name: str, signal: str) -> str | None:
-    """Rxx or Rxy written for the channel of this signal, or once for the whole file."""
+def channel_geometry(file_name: str, signal: str) -> str | None:
+    """`rxx` or `rxy` written for the channel of this signal, or once for the whole file; None when absent or ambiguous."""
     text = file_name.replace("_", " ")
     words = list(_WORD.finditer(text))
     channels = list(_CHANNEL.finditer(text))
     if len(words) == 1 and not any(not text[c.end():words[0].start()].strip(" -") for c in channels if c.end() <= words[0].start()):
-        return _GEOMETRY[words[0].group(1).lower()]
+        return words[0].group(1).lower()
     bridge = re.fullmatch(r"Bridge (\d)", signal)
+    if not bridge:
+        return None
+    own: set[str] = set()
     for number, channel in enumerate(channels):
-        if bridge and channel.group(1) == bridge.group(1):
+        if channel.group(1) == bridge.group(1):
             end = channels[number + 1].start() if number + 1 < len(channels) else len(text)
-            own = {_GEOMETRY[w.group(1).lower()] for w in words if channel.end() <= w.start() < end}
-            return own.pop() if len(own) == 1 else None
-    return None
+            own.update(w.group(1).lower() for w in words if channel.end() <= w.start() < end)
+    return own.pop() if len(own) == 1 else None
+
+
+def _named_in_file(file_name: str, signal: str) -> str | None:
+    """Rxx or Rxy mapped to AHE or MR for the channel of this signal, or once for the whole file."""
+    geometry = channel_geometry(file_name, signal)
+    return _GEOMETRY[geometry] if geometry else None
 
 
 def _at(points: list[tuple[float, float]], x: float) -> float | None:
