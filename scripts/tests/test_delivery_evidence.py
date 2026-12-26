@@ -207,7 +207,7 @@ class CheckupSection(unittest.TestCase):
 
     def test_issue_body_carries_the_section(self):
         batch = [{"number": n, "merged_at": "2026-12-20T00:00:00Z"} for n in range(1, 16)]
-        body = checkup.issue_body({"x": 1}, 1, [batch], [], None, [], delivery="\n## 交付证据缺口（0 个 PR）\n")
+        body = checkup.issue_body({"x": 1}, 1, batch, None, [], delivery="\n## 交付证据缺口（0 个 PR）\n")
         self.assertIn("## 交付证据缺口", body)
         self.assertLess(body.index("## 交付证据缺口"), body.index("## 怎么做"))
 
