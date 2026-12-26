@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// How the automatic AFM plot picks its single channel. Explicit and strict: zero or several matches
 /// mean "skip and say why" — never a fallback to another channel (Task 7 design §2.3-4).
@@ -61,7 +62,7 @@ enum AFMAutoChannelSelector {
 /// `presetVersionID` is a random UUID regenerated on every Apply or enabled change; it is the only
 /// configuration identity (Task 7 design §2.4). Nothing here is a hard-coded research default.
 struct AFMAutoPlotPreset: AutoPlotPresetContent {
-    static let workflowID = "afm"
+    static let workflowID = WorkflowKey.afm.rawValue
     static let currentSchemaVersion = 1
 
     var schemaVersion: Int = Self.currentSchemaVersion

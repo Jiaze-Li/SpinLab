@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Read-only service that scans existing Library indexes and aggregates charts into a
 /// unified, deduplicated Workflow Gallery view.
@@ -128,7 +129,7 @@ struct WorkflowGalleryQueryService: Sendable {
         let filteredItems: [WorkflowGalleryItem]
         if let targetWf = workflowID {
             let targetCanonical = WorkflowClassifier.canonicalID(for: targetWf, definitions: workflowDefinitions)
-            filteredItems = allItems.filter { $0.canonicalWorkflowID.caseInsensitiveCompare(targetCanonical) == .orderedSame }
+            filteredItems = allItems.filter { WorkflowKey.isSame($0.canonicalWorkflowID, targetCanonical) }
         } else {
             filteredItems = allItems
         }

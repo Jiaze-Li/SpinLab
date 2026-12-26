@@ -22,7 +22,7 @@ struct BuildAHEPlotPayloadUseCase {
     /// background-corrected signal and are unaffected by unit choice or stack/gap offsets.
     func executePayloads(
         ingestion: AHEIngestionResult,
-        workflowID: String = "AHE",
+        workflowID: String = AHEPlotComputation.chartWorkflowID,
         workflowDisplayName: String = "AHE",
         title: String,
         styleParams: [String: String] = [:],
@@ -72,7 +72,7 @@ struct BuildAHEPlotPayloadUseCase {
     func payloads(
         plan: SeriesVisualPlan,
         fieldUnit: MagneticFieldUnit,
-        workflowID: String = "AHE",
+        workflowID: String = AHEPlotComputation.chartWorkflowID,
         workflowDisplayName: String = "AHE",
         title: String,
         styleParams: [String: String] = [:],

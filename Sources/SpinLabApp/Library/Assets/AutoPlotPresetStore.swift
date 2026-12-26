@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 import SpinLabCore
 
 // MARK: - Automatic plotting: one preset file and one commit gate per workflow
@@ -144,7 +145,7 @@ struct AutoPlotPresetStore {
         defer { LibraryAssetService.commitLock.unlock() }
         let snapshot = seedGateIfNeeded(rootURL: rootURL, workflowID: workflowID)
         guard snapshot.enabled, !snapshot.presetVersionID.isEmpty else { return nil }
-        let normalized = workflowID.lowercased()
+        let normalized = WorkflowKey.normalized(workflowID)
         return AutoPlotIntent(
             presetVersionID: snapshot.presetVersionID,
             workflowID: normalized == AFMAutoPlotPreset.workflowID ? nil : normalized

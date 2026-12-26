@@ -72,7 +72,7 @@ struct IngestAHESelectionsUseCase {
                     if resolved.isSampleTrashed {
                         throw LibraryAssetError.ownershipViolation("the owning sample of '\(resolved.identity.datasetID)' is in the Trash")
                     }
-                    guard resolved.workflowID?.lowercased() == "ahe" else {
+                    guard WorkflowKey.ahe.matches(resolved.workflowID) else {
                         throw LibraryAssetError.invalidPayload("this file is not confirmed as an AHE measurement")
                     }
                     resolvedMeasurements[path] = resolved

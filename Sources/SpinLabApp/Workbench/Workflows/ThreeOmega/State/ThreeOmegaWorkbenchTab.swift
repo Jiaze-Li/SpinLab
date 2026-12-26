@@ -23,35 +23,46 @@ enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
     /// Tabs shown in the visible 3ω workspace picker.
     /// Legacy RAHE-vs-T tabs stay addressable for restore compatibility, but are hidden from UI.
     static var visibleTabs: [ThreeOmegaWorkbenchTab] {
-        [
-            .rahe,
-            .fieldSweep1omega,
-            .fieldSweep3omega,
-            .rahe1omegaVsDevice,
-            .rahe3omegaVsDevice,
-            .hcVsT,
-            .rtCurve,
-            .scaling,
-            .temperatureDependence
-        ]
+        allCases.filter { $0 != .rahe1omegaVsT && $0 != .rahe3omegaVsT }
     }
 
-    /// Stable identity key for persistence. Hand-written, never derived via reflection.
-    var stableKey: String {
-        switch self {
-        case .rahe:               return "rahe"
-        case .fieldSweep1omega:   return "fieldSweep1omega"
-        case .fieldSweep3omega:   return "fieldSweep3omega"
-        case .rahe1omegaVsT:      return "rahe1omegaVsT"
-        case .rahe3omegaVsT:      return "rahe3omegaVsT"
-        case .rahe1omegaVsDevice: return "rahe1omegaVsDevice"
-        case .rahe3omegaVsDevice: return "rahe3omegaVsDevice"
-        case .hcVsT:              return "hcVsT"
-        case .rtCurve:            return "rtCurve"
-        case .scaling:            return "scaling"
-        case .temperatureDependence: return "temperatureDependence"
+    /// Every tab, in the order the Library keeps.
+    static let allCases = ThreeOmegaTabKey.allCases.map(Self.init)
+
+    init(_ key: ThreeOmegaTabKey) {
+        switch key {
+        case .rahe: self = .rahe
+        case .fieldSweep1omega: self = .fieldSweep1omega
+        case .fieldSweep3omega: self = .fieldSweep3omega
+        case .rahe1omegaVsT: self = .rahe1omegaVsT
+        case .rahe3omegaVsT: self = .rahe3omegaVsT
+        case .rahe1omegaVsDevice: self = .rahe1omegaVsDevice
+        case .rahe3omegaVsDevice: self = .rahe3omegaVsDevice
+        case .hcVsT: self = .hcVsT
+        case .rtCurve: self = .rtCurve
+        case .scaling: self = .scaling
+        case .temperatureDependence: self = .temperatureDependence
         }
     }
+
+    private var key: ThreeOmegaTabKey {
+        switch self {
+        case .rahe: .rahe
+        case .fieldSweep1omega: .fieldSweep1omega
+        case .fieldSweep3omega: .fieldSweep3omega
+        case .rahe1omegaVsT: .rahe1omegaVsT
+        case .rahe3omegaVsT: .rahe3omegaVsT
+        case .rahe1omegaVsDevice: .rahe1omegaVsDevice
+        case .rahe3omegaVsDevice: .rahe3omegaVsDevice
+        case .hcVsT: .hcVsT
+        case .rtCurve: .rtCurve
+        case .scaling: .scaling
+        case .temperatureDependence: .temperatureDependence
+        }
+    }
+
+    /// Stable identity key for persistence.
+    var stableKey: String { key.rawValue }
 
     /// Stable key used when writing new pack state.
     /// Legacy RAHE-vs-T tabs are normalized to the combined RAHE tab so new saves do not

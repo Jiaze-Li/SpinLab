@@ -238,11 +238,8 @@ struct IngestThreeOmegaSelectionsUseCase {
     // MARK: - Private
 
     private func _parseKind(_ canonicalID: String) -> ThreeOmegaFileKind? {
-        switch canonicalID {
-        case "rt", "RT":  return .rtSweep
-        case "3w":        return .fieldSweep
-        default:          return nil
-        }
+        if WorkflowKey.rt.matches(canonicalID) { return .rtSweep }
+        return WorkflowKey.threeOmega.matches(canonicalID) ? .fieldSweep : nil
     }
 }
 

@@ -117,7 +117,7 @@ extension SpinLabAppState {
             ?? canonicalWorkflowID(from: pending.parsedHints.workflowID)
         guard let workflowID,
               let definition = workflowDefinitions.first(where: {
-                  $0.id.caseInsensitiveCompare(workflowID) == .orderedSame
+                  WorkflowKey.isSame($0.id, workflowID)
               }) else {
             return []
         }

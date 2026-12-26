@@ -192,6 +192,23 @@ struct RTPerChannelTests {
         #expect(try P.resolve(e, first).identity.revision == 3 && P.resolve(e, second).identity.revision == 2)
     }
 
+    @Test("The Inbox stores each channel's device for an RT file, in any case of the id, and for no other workflow")
+    func inboxRecordsDevicePerChannel() {
+        let parser = FilenameRuleParser(ruleSet: loadSeededRulesForTest().ruleSet)
+        let hints = parser.parse(from: URL(fileURLWithPath: "/tmp/PN40/RT_ch1_30deg_ch2_60deg.dat"))
+        let pending = SpinLabDomain.PendingImport(id: UUID(), fileName: "x.dat", sourceFilePath: "/tmp/x.dat", parsedHints: hints)
+        func devices(_ workflow: String?, _ channels: [String]) -> [String?]? {
+            InboxArchiveApplyService().effectiveChannels(
+                of: V2IngestTarget(sampleUID: "smp_x", effectiveChannelIDs: channels), pending: pending, workflow: workflow
+            )?.map(\.device)
+        }
+        #expect(devices("RT", ["ch1", "ch2"]) == ["30deg", "60deg"])
+        #expect(devices("rt", ["ch1", "ch2"]) == ["30deg", "60deg"])
+        #expect(devices("RT", ["ch1"]) == [nil])
+        #expect(devices("ahe", ["ch1", "ch2"]) == [nil, nil])
+        #expect(devices(nil, ["ch1", "ch2"]) == [nil, nil])
+    }
+
     @Test("Each channel's device comes from its own part of the file name, never from the channel number")
     func deviceFromFileName() throws {
         let parser = FilenameRuleParser(ruleSet: loadSeededRulesForTest().ruleSet)

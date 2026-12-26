@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// WP1 step ④ for one already stored Source: choose the adapter by container format, remember an
 /// automatic-plot intent *before* standardizing, run the independent standardize step, and hand
@@ -27,7 +28,7 @@ struct V2SourceStandardizationCoordinator {
     ) -> Bool {
         guard let adapter else { return false }
         guard let intentWorkflow = intent.workflowID else { return adapter is AFMIBWStandardizationAdapter }
-        return intentWorkflow.lowercased() == confirmedWorkflowID?.lowercased()
+        return WorkflowKey.isSame(intentWorkflow, confirmedWorkflowID)
     }
 
     /// An already standardized Source never gets a new follow-up: a repeat must not plot again.

@@ -42,7 +42,7 @@ struct RSMFigureInput: Sendable {
         if resolved.isSampleTrashed {
             throw LibraryAssetError.ownershipViolation("the owning sample of '\(datasetID)' is in the Trash")
         }
-        guard resolved.workflowID?.lowercased() == WorkflowKey.rsm.rawValue else {
+        guard WorkflowKey.rsm.matches(resolved.workflowID) else {
             throw LibraryAssetError.invalidPayload("this file is not confirmed as an RSM measurement")
         }
         var warnings: [String] = []

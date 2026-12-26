@@ -280,7 +280,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         return catalog.datasets.compactMap { entry in
             guard entry.sampleUID == sampleUID, sourceIDs.map({ $0.contains(entry.sourceID) }) ?? true,
                   let registration = WorkbenchV2InputRegistry.registration(for: entry),
-                  registration.workflowID.lowercased() == ThreeOmegaAutoPlotPreset.workflowID else { return nil }
+                  WorkflowKey.isSame(registration.workflowID, ThreeOmegaAutoPlotPreset.workflowID) else { return nil }
             return (entry, registration)
         }
     }

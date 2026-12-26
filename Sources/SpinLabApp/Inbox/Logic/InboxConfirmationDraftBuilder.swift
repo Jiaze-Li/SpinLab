@@ -24,6 +24,6 @@ struct InboxConfirmationDraftBuilder {
     /// The workflow definition ID spelled as the Rules Book spells it, or nil when no definition has that ID.
     func canonicalWorkflowID(from rawWorkflow: String?) -> String? {
         guard let raw = rawWorkflow?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        return workflowDefinitions.first(where: { $0.id.caseInsensitiveCompare(raw) == .orderedSame })?.id
+        return workflowDefinitions.first(where: { WorkflowKey.isSame($0.id, raw) })?.id
     }
 }

@@ -236,7 +236,7 @@ final class V2LibraryBuilder {
     }
 
     private static func channels(of source: V1SourceFile) -> [EffectiveChannel]? {
-        guard let sidecar = source.sidecar, !sidecar.channels.isEmpty, sidecar.resolvedWorkflow.lowercased() != "afm" else { return nil }
+        guard let sidecar = source.sidecar, !sidecar.channels.isEmpty, !WorkflowKey.afm.matches(sidecar.resolvedWorkflow) else { return nil }
         return sidecar.channels.map { EffectiveChannel(id: $0) }
     }
 }

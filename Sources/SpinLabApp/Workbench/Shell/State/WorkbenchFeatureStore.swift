@@ -145,14 +145,7 @@ final class WorkbenchFeatureStore {
     /// must switch on the returned kind rather than re-deriving their own `workflowID ==`
     /// comparison chain.
     func workflowKind(for wf: String) -> WorkbenchWorkflowKind? {
-        if wf == aheWorkspace.workflowID        { return .ahe }
-        if wf == threeOmegaWorkspace.workflowID { return .threeOmega }
-        if wf == xyRotationWorkspace.workflowID { return .xyRotation }
-        if wf == ivWorkspace.workflowID         { return .iv }
-        if wf == rsmWorkspace.workflowID        { return .rsm }
-        if wf == rtWorkspace.workflowID         { return .rt }
-        if wf == afmWorkspace.workflowID        { return .afm }
-        return nil
+        WorkflowKey(rawValue: wf).flatMap(WorkbenchWorkflowKind.init)
     }
 
     /// The store of the workflow with this id; nil when the Workbench has no page for it.
@@ -180,17 +173,16 @@ final class WorkbenchFeatureStore {
         let initialWorkflowDefinitions = initialWorkflowLoad.definitions
         let initialConditionOptions = ConditionDefinitionOption.options(from: RuleLoader.shared.loadCached().ruleSet)
 
-        let wfIDs = WorkspaceWorkflowIDResolver(definitions: initialWorkflowDefinitions)
-        self.aheWorkspace        = AHEWorkspaceStore(workflowID: wfIDs.aheID ?? WorkflowKey.ahe.rawValue)
+        self.aheWorkspace        = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         self.threeOmegaWorkspace = ThreeOmegaWorkspaceStore(
-            workflowID: wfIDs.threeOmegaID ?? WorkflowKey.threeOmega.rawValue,
-            relatedRTWorkflowID: wfIDs.rtID ?? WorkflowKey.rt.rawValue
+            workflowID: WorkflowKey.threeOmega.rawValue,
+            relatedRTWorkflowID: WorkflowKey.rt.rawValue
         )
-        self.xyRotationWorkspace = XYRotationWorkspaceStore(workflowID: wfIDs.xyRotationID ?? WorkflowKey.xyRotation.rawValue)
-        self.ivWorkspace         = IVWorkspaceStore(workflowID: wfIDs.ivID ?? WorkflowKey.iv.rawValue)
-        self.rsmWorkspace        = RSMWorkspaceStore(workflowID: wfIDs.rsmID ?? WorkflowKey.rsm.rawValue)
-        self.rtWorkspace         = RTWorkspaceStore(workflowID: wfIDs.rtID ?? WorkflowKey.rt.rawValue)
-        self.afmWorkspace        = AFMWorkspaceStore(workflowID: wfIDs.afmID ?? WorkflowKey.afm.rawValue)
+        self.xyRotationWorkspace = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
+        self.ivWorkspace         = IVWorkspaceStore(workflowID: WorkflowKey.iv.rawValue)
+        self.rsmWorkspace        = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
+        self.rtWorkspace         = RTWorkspaceStore(workflowID: WorkflowKey.rt.rawValue)
+        self.afmWorkspace        = AFMWorkspaceStore(workflowID: WorkflowKey.afm.rawValue)
 
         self.libraryRepository = libraryRepository
         self.dataActor = dataActor
@@ -562,17 +554,7 @@ final class WorkbenchFeatureStore {
 
     private func denominatorHits(for wf: String) -> [WorkflowMeasurementSearchHit] {
         let canonical = mainSearchRuntime.searchResultsList(for: wf)
-        if !canonical.isEmpty { return canonical }
-        switch workflowKind(for: wf) {
-        case .ahe:        return aheWorkspace.cachedSearchResults
-        case .threeOmega: return threeOmegaWorkspace.cachedSearchResults
-        case .xyRotation: return xyRotationWorkspace.cachedSearchResults
-        case .iv:         return ivWorkspace.cachedSearchResults
-        case .rsm:        return rsmWorkspace.cachedSearchResults
-        case .rt:         return rtWorkspace.cachedSearchResults
-        case .afm:        return afmWorkspace.cachedSearchResults
-        case nil:         return []
-        }
+        return canonical.isEmpty ? workspace(for: wf)?.cachedSearchResults ?? [] : canonical
     }
 
     func selectedArchivedRecord() -> SpinLabDomain.ArchivedRecord? {
@@ -586,7 +568,7 @@ final class WorkbenchFeatureStore {
         guard let selectedWorkflowID else {
             return workflowDefinitions.first
         }
-        return workflowDefinitions.first { $0.id.caseInsensitiveCompare(selectedWorkflowID) == .orderedSame }
+        return workflowDefinitions.first { WorkflowKey.isSame($0.id, selectedWorkflowID) }
     }
 
     private func syncGlobalPlotDefaultsToWorkspaces() {
@@ -682,11 +664,7 @@ final class WorkbenchFeatureStore {
         let loadResult = workflowDefinitionStore.loadResult()
         (workflowDefinitions, workflowDefinitionsLoadError) = (loadResult.definitions, loadResult.errorMessage)
         missingWorkflowDefinitionIDs = Self.missingWorkflowDefinitionIDs(in: workflowDefinitions)
-        if let selectedID,
-           workflowDefinitions.contains(where: { $0.id.caseInsensitiveCompare(selectedID) == .orderedSame }) {
-            let resolvedID = workflowDefinitions.first(where: {
-                $0.id.caseInsensitiveCompare(selectedID) == .orderedSame
-            })!.id
+        if let resolvedID = workflowDefinitions.first(where: { WorkflowKey.isSame($0.id, selectedID) })?.id {
             switch currentRoute {
             case .measurements:
                 currentRoute = .measurements

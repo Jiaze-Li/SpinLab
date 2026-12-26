@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 import SpinLabCore
 
 // MARK: - Task 11 P2a — where the mapped route is enabled and where its configuration comes from
@@ -16,7 +17,7 @@ struct MeasurementMappingConfiguration: Sendable {
     /// of `measurement_mappings.default.json` as `measurement_mappings.json` in the active Rules Book;
     /// without a matching profile, enabled workflows stay Source-only with user-facing guidance.
     static let production = MeasurementMappingConfiguration(
-        enabledWorkflows: ["RT", "AHE", "3w"],
+        enabledWorkflows: Set([WorkflowKey.rt, .ahe, .threeOmega].map(\.rawValue)),
         loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL) },
         filenameRules: {
             let loaded = RuleLoader.shared.loadCached()
@@ -44,7 +45,7 @@ struct MeasurementMappingConfiguration: Sendable {
     }
 
     func isEnabled(workflowID: String?) -> Bool {
-        guard let workflowID = workflowID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return false }
-        return enabledWorkflows.contains { $0.lowercased() == workflowID }
+        let workflowID = workflowID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return enabledWorkflows.contains { WorkflowKey.isSame($0, workflowID) }
     }
 }

@@ -63,7 +63,8 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
 
     // MARK: Display cache
 
-    var cachedSampleNumericDisplay: [String: [String: String]] { get }
+    var cachedSampleNumericDisplay: [String: [String: String]] { get set }
+    var cachedSearchResults: [WorkflowMeasurementSearchHit] { get set }
 
     // MARK: Chart access (derived from tabs)
 

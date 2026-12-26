@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - WP3 — public measurement catalog (design-11-wp1-source-ingest §3.4)
 //
@@ -105,7 +106,7 @@ struct MeasurementCatalogQuery: Equatable, Sendable {
         if let workflowID {
             // Only a confirmed workflow can satisfy a workflow filter.
             guard entry.workflowOrigin.isConfirmed,
-                  entry.workflowID?.lowercased() == workflowID.lowercased() else { return false }
+                  WorkflowKey.isSame(entry.workflowID, workflowID) else { return false }
         }
         for (key, wanted) in conditions {
             guard let have = entry.conditions[key], have.origin.isConfirmed,

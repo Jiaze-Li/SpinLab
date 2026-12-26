@@ -92,8 +92,9 @@ struct RTPlotRenderer {
 
     // MARK: - Stored formal Plot
 
-    /// The workflow identity written into a formal RT Plot.
-    static let formalWorkflowID = "rt"
+    /// The workflow identity written into a formal RT Plot: lower case, unlike `WorkflowKey.rt`, as in every
+    /// stored Plot.
+    static let formalWorkflowID = WorkflowKey.normalized(WorkflowKey.rt.rawValue)
 
     /// Redraws a stored RT figure from its curves alone (no Dataset needed): used for PDF export.
     @MainActor

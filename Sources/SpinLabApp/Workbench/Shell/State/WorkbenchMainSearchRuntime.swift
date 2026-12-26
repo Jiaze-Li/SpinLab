@@ -204,7 +204,7 @@ final class WorkbenchMainSearchRuntime {
         )
         searchRunning[wf] = false
 
-        if wf == store.threeOmegaWorkspace.workflowID,
+        if store.workflowKind(for: wf) == .threeOmega,
            let rtPath = store.threeOmegaWorkspace.pendingRTSidecarPath {
             let capturedWorkflowID = store.threeOmegaWorkspace.workflowID
             let capturedRelatedRTWorkflowID = store.threeOmegaWorkspace.relatedRTWorkflowID
@@ -254,47 +254,14 @@ final class WorkbenchMainSearchRuntime {
         _ result: [WorkflowMeasurementSearchHit],
         for wf: String
     ) {
-        if wf == store.aheWorkspace.workflowID {
-            store.aheWorkspace.cachedSearchResults = result
-        } else if wf == store.threeOmegaWorkspace.workflowID {
-            store.threeOmegaWorkspace.cachedSearchResults = result
-        } else if wf == store.xyRotationWorkspace.workflowID {
-            store.xyRotationWorkspace.cachedSearchResults = result
-        } else if wf == store.ivWorkspace.workflowID {
-            store.ivWorkspace.cachedSearchResults = result
-        } else if wf == store.rsmWorkspace.workflowID {
-            store.rsmWorkspace.cachedSearchResults = result
-        } else if wf == store.rtWorkspace.workflowID {
-            store.rtWorkspace.cachedSearchResults = result
-        } else if wf == store.afmWorkspace.workflowID {
-            store.afmWorkspace.cachedSearchResults = result
-        }
+        store.workspace(for: wf)?.cachedSearchResults = result
     }
 
     private func clearSearchMirrors(for wf: String) {
         bumpSearchStateRevision(for: wf)
-        if wf == store.aheWorkspace.workflowID {
-            store.aheWorkspace.cachedSearchResults = []
-            store.aheWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.threeOmegaWorkspace.workflowID {
-            store.threeOmegaWorkspace.cachedSearchResults = []
-            store.threeOmegaWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.xyRotationWorkspace.workflowID {
-            store.xyRotationWorkspace.cachedSearchResults = []
-            store.xyRotationWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.ivWorkspace.workflowID {
-            store.ivWorkspace.cachedSearchResults = []
-            store.ivWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.rsmWorkspace.workflowID {
-            store.rsmWorkspace.cachedSearchResults = []
-            store.rsmWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.rtWorkspace.workflowID {
-            store.rtWorkspace.cachedSearchResults = []
-            store.rtWorkspace.cachedSampleNumericDisplay = [:]
-        } else if wf == store.afmWorkspace.workflowID {
-            store.afmWorkspace.cachedSearchResults = []
-            store.afmWorkspace.cachedSampleNumericDisplay = [:]
-        }
+        let workspace = store.workspace(for: wf)
+        workspace?.cachedSearchResults = []
+        workspace?.cachedSampleNumericDisplay = [:]
     }
 
     private func clearSelectedSearchResults(for wf: String) {
@@ -308,50 +275,13 @@ final class WorkbenchMainSearchRuntime {
         dataActor: (any SpinLabDataActing)?
     ) async {
         projectSearchResults(result, for: wf)
-        store.workspace(for: wf)?.lastLibraryRootPath = libraryRootPath ?? ""
-        if wf == store.aheWorkspace.workflowID {
-            store.aheWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.threeOmegaWorkspace.workflowID {
-            store.threeOmegaWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.xyRotationWorkspace.workflowID {
-            store.xyRotationWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.ivWorkspace.workflowID {
-            store.ivWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.rsmWorkspace.workflowID {
-            store.rsmWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.rtWorkspace.workflowID {
-            store.rtWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        } else if wf == store.afmWorkspace.workflowID {
-            store.afmWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
-                from: result,
-                libraryRootPath: libraryRootPath,
-                dataActor: dataActor
-            )
-        }
+        guard let workspace = store.workspace(for: wf) else { return }
+        workspace.lastLibraryRootPath = libraryRootPath ?? ""
+        workspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
+            from: result,
+            libraryRootPath: libraryRootPath,
+            dataActor: dataActor
+        )
     }
 
     /// Stateless by design (no `self` capture): safe to run to completion even if this
@@ -384,29 +314,8 @@ final class WorkbenchMainSearchRuntime {
     /// could have been deallocated — going through `store.<workspace>` again at that point would
     /// crash. Capturing the workspace object itself sidesteps `store`/`self` entirely for the write.
     private func numericDisplayWriter(for wf: String) -> ((_ cache: [String: [String: String]]) -> Void)? {
-        if wf == store.aheWorkspace.workflowID {
-            let workspace = store.aheWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.threeOmegaWorkspace.workflowID {
-            let workspace = store.threeOmegaWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.xyRotationWorkspace.workflowID {
-            let workspace = store.xyRotationWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.ivWorkspace.workflowID {
-            let workspace = store.ivWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.rsmWorkspace.workflowID {
-            let workspace = store.rsmWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.rtWorkspace.workflowID {
-            let workspace = store.rtWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        } else if wf == store.afmWorkspace.workflowID {
-            let workspace = store.afmWorkspace
-            return { workspace.cachedSampleNumericDisplay = $0 }
-        }
-        return nil
+        guard let workspace = store.workspace(for: wf) else { return nil }
+        return { workspace.cachedSampleNumericDisplay = $0 }
     }
 
     /// The workflow's Library root; without one, the vault's root, which the workflow then keeps

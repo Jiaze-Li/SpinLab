@@ -125,13 +125,11 @@ struct RSMTextStandardizationAdapter: AssetStandardizationAdapter {
 /// never gets a Dataset. An unknown workflow does not block faithful standardization.
 enum StandardizationAdapterRegistry {
     /// Confirmed workflows for which no Dataset is made. MR keeps only the data classification.
-    static let adapterlessWorkflows: Set<String> = ["mr"]
+    static let adapterlessWorkflows: [WorkflowKey] = [.mr]
 
     static func adapter(fileName: String, confirmedWorkflowID: String?) -> (any AssetStandardizationAdapter)? {
-        if let workflow = confirmedWorkflowID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           adapterlessWorkflows.contains(workflow) {
-            return nil
-        }
+        let workflow = confirmedWorkflowID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if adapterlessWorkflows.contains(where: { $0.matches(workflow) }) { return nil }
         switch (fileName as NSString).pathExtension.lowercased() {
         case "ibw": return AFMIBWStandardizationAdapter()
         case "dat": return PPMSDATStandardizationAdapter()

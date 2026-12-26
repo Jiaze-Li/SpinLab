@@ -718,7 +718,7 @@ private extension InboxArchiveApplyService {
         of target: V2IngestTarget, pending: SpinLabDomain.PendingImport, workflow: String?
     ) -> [EffectiveChannel]? {
         guard let ids = target.effectiveChannelIDs else { return nil }
-        let perChannel = ids.count > 1 && workflow?.lowercased() == WorkflowKey.rt.rawValue
+        let perChannel = ids.count > 1 && WorkflowKey.rt.matches(workflow)
         return ids.map { id in
             let device = perChannel ? target.channelDevice(id, hints: pending.parsedHints.channelHints) : ""
             return EffectiveChannel(id: id, device: device.isEmpty ? nil : device)
@@ -753,7 +753,7 @@ private extension InboxArchiveApplyService {
         case .unknown: measuredOrigin = .unknown
         }
         let workflowOrigin: ContextOrigin = workflow == nil ? .unknown
-            : (hints.workflowID?.lowercased() == workflow?.lowercased() ? .rule : .manual)
+            : (WorkflowKey.isSame(hints.workflowID, workflow) ? .rule : .manual)
         return SourceContextInput(
             workflowID: workflow, workflowOrigin: workflowOrigin, conditions: conditions,
             measuredAt: timestamp.value.map { ISO8601DateFormatter().string(from: $0) },

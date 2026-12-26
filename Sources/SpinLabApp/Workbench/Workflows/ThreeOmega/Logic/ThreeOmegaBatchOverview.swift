@@ -137,7 +137,7 @@ enum ThreeOmegaBatchOverview {
         resolve: (MeasurementCatalogEntry) throws -> ResolvedMeasurement
     ) -> Snapshot {
         let threeOmegaEntries = entries.filter {
-            $0.workflowOrigin.isConfirmed && $0.workflowID?.lowercased() == WorkflowKey.threeOmega.rawValue.lowercased()
+            $0.workflowOrigin.isConfirmed && WorkflowKey.threeOmega.matches($0.workflowID)
         }
         guard !threeOmegaEntries.isEmpty else {
             return Snapshot(activeScope: .merged, scopeChoices: [], rows: [])

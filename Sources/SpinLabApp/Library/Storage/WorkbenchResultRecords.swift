@@ -129,6 +129,14 @@ struct WorkbenchRunManifest: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// Keys under which the Library stores the results of the 3ω Workbench tabs, in display order; stored keys
+/// not listed sort after these. The Workbench takes its tab keys and tab order from here. The raw value is
+/// stored: never rename one.
+enum ThreeOmegaTabKey: String, CaseIterable {
+    case rahe, fieldSweep1omega, fieldSweep3omega, rahe1omegaVsT, rahe3omegaVsT
+    case rahe1omegaVsDevice, rahe3omegaVsDevice, hcVsT, rtCurve, scaling, temperatureDependence
+}
+
 struct WorkbenchResultReference: Codable, Hashable, Sendable {
     var chartIdentityKey: String
     var chartImagePath: String
@@ -141,25 +149,21 @@ struct WorkbenchResultReference: Codable, Hashable, Sendable {
     var resolvedTabKey: String? {
         if let tabKey { return tabKey }
         let filename = URL(fileURLWithPath: chartImagePath).lastPathComponent
-        if filename.hasPrefix("R1ω_") || filename.hasPrefix("R1\u{03C9}_")   { return "fieldSweep1omega" }
-        if filename.hasPrefix("R3ω_") || filename.hasPrefix("R3\u{03C9}_")   { return "fieldSweep3omega" }
-        if filename.hasPrefix("RAHE1ω") || filename.hasPrefix("RAHE1\u{03C9}") { return "rahe1omegaVsT" }
-        if filename.hasPrefix("RAHE3ω") || filename.hasPrefix("RAHE3\u{03C9}") { return "rahe3omegaVsT" }
-        if filename.hasPrefix("Hc_")             { return "hcVsT" }
-        if filename.hasPrefix("Rxx_vs_T_") || filename.hasPrefix("RT_") { return "rtCurve" }
-        if filename.hasPrefix("Scaling_Law_")    { return "scaling" }
+        if filename.hasPrefix("R1ω_") || filename.hasPrefix("R1\u{03C9}_")   { return ThreeOmegaTabKey.fieldSweep1omega.rawValue }
+        if filename.hasPrefix("R3ω_") || filename.hasPrefix("R3\u{03C9}_")   { return ThreeOmegaTabKey.fieldSweep3omega.rawValue }
+        if filename.hasPrefix("RAHE1ω") || filename.hasPrefix("RAHE1\u{03C9}") { return ThreeOmegaTabKey.rahe1omegaVsT.rawValue }
+        if filename.hasPrefix("RAHE3ω") || filename.hasPrefix("RAHE3\u{03C9}") { return ThreeOmegaTabKey.rahe3omegaVsT.rawValue }
+        if filename.hasPrefix("Hc_")             { return ThreeOmegaTabKey.hcVsT.rawValue }
+        if filename.hasPrefix("Rxx_vs_T_") || filename.hasPrefix("RT_") { return ThreeOmegaTabKey.rtCurve.rawValue }
+        if filename.hasPrefix("Scaling_Law_")    { return ThreeOmegaTabKey.scaling.rawValue }
         return nil
     }
 }
 
 extension WorkbenchResultReference {
-    /// Tab stable keys in display order: the 3ω Workbench tabs in `ThreeOmegaWorkbenchTab.allCases` order
-    /// (a test keeps the two equal). Keys not listed sort after these.
-    static let tabKeyOrder = [
-        "rahe", "fieldSweep1omega", "fieldSweep3omega", "rahe1omegaVsT", "rahe3omegaVsT",
-        "rahe1omegaVsDevice", "rahe3omegaVsDevice", "hcVsT", "rtCurve", "scaling", "temperatureDependence",
-    ]
-    private static let tabKeyRank = Dictionary(uniqueKeysWithValues: tabKeyOrder.enumerated().map { ($1, $0) })
+    private static let tabKeyRank = Dictionary(
+        uniqueKeysWithValues: ThreeOmegaTabKey.allCases.enumerated().map { ($1.rawValue, $0) }
+    )
 
     /// Canonical sort: tab rank (1ω → 3ω → RAHE → Hc → RT → Scaling), then generatedAt ascending.
     /// Shared by Library detail and Workbench related-charts popover.

@@ -307,7 +307,7 @@ struct FilenameRuleSet: Decodable {
             return exact
         }
         return workflowDeclaredInputs.first {
-            $0.key.caseInsensitiveCompare(workflowID) == .orderedSame
+            WorkflowKey.isSame($0.key, workflowID)
         }?.value ?? []
     }
 

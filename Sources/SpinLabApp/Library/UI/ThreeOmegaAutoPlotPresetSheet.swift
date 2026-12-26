@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 /// The Library-level 3ω automatic plot preset (#452), next to the AFM one and built the same way. The values
 /// come from the 3ω Workbench ("Use current Workbench settings") and take effect only after Apply.
@@ -103,7 +104,7 @@ struct ThreeOmegaAutoPlotPresetSheet: View {
 
     @ViewBuilder
     private var recentBlock: some View {
-        let reports = appState.autoPlotReports.filter { $0.workflowID == "3w" }.suffix(5).reversed()
+        let reports = appState.autoPlotReports.filter { $0.workflowID == WorkflowKey.threeOmega.rawValue }.suffix(5).reversed()
         if !reports.isEmpty {
             GroupBox {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {

@@ -46,7 +46,7 @@ struct AHEPlotSelectionItem: Codable, Hashable, Sendable {
         sourceFilePath: String,
         channel: AHEChannel,
         conditions: [String: String] = [:],
-        workflowID: String = "AHE",
+        workflowID: String = WorkflowKey.ahe.rawValue,
         sampleSubstrate: String = "",
         batchID: String = "",
         hitID: String = "",
