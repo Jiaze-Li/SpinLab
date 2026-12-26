@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T07:07:48.502Z",
+  "task": {
+    "id": "checkup-cadence",
+    "branch": "checkup-cadence",
+    "title": "checkup-cadence",
+    "task": "Development branch: checkup-cadence",
+    "started": "2026-12-26T15:07:32+08:00",
+    "status": "In progress",
+    "current": "Open one checkup for all unchecked PRs, at 20 merges and two days apart",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "776186e069d1785d35c99a71b2bd5fcbd748c330",
+        "branch": "checkup-cadence",
+        "timestamp": "2026-12-26T15:07:32+08:00",
+        "message": "Open one checkup for all unchecked PRs, at 20 merges and two days apart"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
