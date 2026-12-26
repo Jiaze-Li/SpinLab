@@ -12,10 +12,6 @@ enum RawPlotSplitter {
 
     struct Result: Equatable, Sendable {
         var segments: [Segment] = []
-        /// Rows that belong to no sweep, such as settling points between two conditions.
-        var leftover = 0
-        /// Rows whose frequency or current jumped for a moment; they stay in their sweep.
-        var glitches: [Quantity: Int] = [:]
     }
 
     static let minimumRows = 5
@@ -30,7 +26,6 @@ enum RawPlotSplitter {
             var masked = values
             for row in rows { masked[row] = .nan }
             held[quantity] = masked
-            result.glitches[quantity] = rows.count
         }
         let count = table.rowCount
         var start = 0
@@ -46,13 +41,11 @@ enum RawPlotSplitter {
                 result.segments.append(best)
                 start = best.rows.upperBound
             } else {
-                result.leftover += 1
                 start += 1
             }
         }
         if result.segments.isEmpty, let short = shortTable(table, held: held) {
             result.segments = [short]
-            result.leftover = 0
         }
         return result
     }

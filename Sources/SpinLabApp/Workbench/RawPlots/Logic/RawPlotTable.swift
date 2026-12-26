@@ -28,14 +28,11 @@ struct RawPlotTable: Sendable {
         var kind: Kind
         var values: [Double]
         var harmonic: Int?
-        /// Where the harmonic was read: `file`, `mapping` (the confirmed layout of the file) or `fileName`.
+        /// Where the harmonic was read: `file` or `mapping` (the confirmed layout of the file).
         var harmonicOrigin: String?
         var component: SignalComponent?
         /// The lock-in or bridge the signal belongs to.
         var instrument: String
-        /// The recorded amplitude (R) of a lock-in, when the table has it.
-        var amplitude: [Double]?
-        var review: [String] = []
     }
 
     var rowCount: Int
@@ -44,8 +41,6 @@ struct RawPlotTable: Sendable {
     var sweepable: [Quantity]
     var signals: [Signal]
     var currentBasis: AmplitudeBasis?
-    /// Remarks that apply to every plot of the table.
-    var review: [String] = []
 
     enum ReadError: Error, LocalizedError {
         case unknownLayout(String)
@@ -72,23 +67,26 @@ struct RawPlotTable: Sendable {
     init(_ table: DecodedMeasurementTable, channels: [String]?) throws {
         let format: MeasurementFileFormat, names: [String]
         let columns: [Column]
+        let isMapped: Bool
         switch table {
         case let .legacyUnmapped(loaded):
             format = loaded.format
             names = loaded.rawMetadata?.declaredColumnNames ?? []
             columns = loaded.signals.map { .init(index: $0.sourceColumnIndex, name: $0.rawLabel ?? "", values: $0.values, unit: $0.sourceUnit, semantics: nil) }
             rowCount = loaded.rowCount
+            isMapped = false
         case let .standardized(dataset):
             format = dataset.loaderFormat
             names = dataset.rawMetadata?.declaredColumnNames ?? []
             columns = dataset.columns.map { .init(index: $0.sourceColumnIndex, name: $0.rawLabel ?? "", values: $0.values, unit: $0.valueUnit, semantics: $0.semantics) }
             rowCount = dataset.rowCount
+            isMapped = true
         }
         guard rowCount > 0 else { throw ReadError.noRows }
         sweepable = []
         signals = []
         switch format {
-        case .zurichLVM: try readLVM(columns, declared: names)
+        case .zurichLVM: try readLVM(columns, declared: names, isMapped: isMapped)
         case .ppmsDAT: try readPPMS(columns, channels: channels)
         case .delimitedText: try readLockInCSV(columns)
         default: throw ReadError.unknownLayout(format.rawValue)
@@ -107,33 +105,6 @@ struct RawPlotTable: Sendable {
         return nil
     }
 
-    /// Lock-in signals whose harmonic neither the file nor a mapping states take the one the file name says
-    /// marked as not confirmed. `…_2w_…`: both lock-ins read the second harmonic. `…_3w_…`: the first reads 1ω and the
-    /// second 3ω; a first lock-in without a signal stays unknown, because its 1ω was not recorded.
-    mutating func nameHarmonic(fromFileName name: String) {
-        let words = name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-        guard let word = ["2w", "3w"].first(where: { words.contains(Substring($0)) }) else { return }
-        for index in signals.indices where signals[index].harmonic == nil {
-            guard case .voltage = signals[index].kind else { continue }
-            let harmonic: Int
-            switch (word, signals[index].instrument) {
-            case ("2w", _): harmonic = 2
-            case (_, "2nd"): harmonic = 3
-            case (_, "1st") where !Self.isSilent(signals[index].amplitude ?? []): harmonic = 1
-            default: continue
-            }
-            signals[index].harmonic = harmonic
-            signals[index].harmonicOrigin = "fileName"
-            signals[index].review.append("谐波是按文件名里的 \(word) 标的，还没确认")
-        }
-    }
-
-    /// Whether the first lock-in stayed under 50 μV on average: too little for a 1ω that was really connected.
-    static func isSilent(_ amplitude: [Double]) -> Bool {
-        let recorded = amplitude.map(abs).filter(\.isFinite)
-        return !recorded.isEmpty && recorded.reduce(0, +) / Double(recorded.count) < 5e-5
-    }
-
     // MARK: Lock-in text files (.lvm)
 
     private static let lvmNames = [
@@ -144,7 +115,7 @@ struct RawPlotTable: Sendable {
         "current": (.current, .current(.ampere)), "position": (.angle, .angle(.degree)),
     ]
 
-    private mutating func readLVM(_ all: [Column], declared: [String]) throws {
+    private mutating func readLVM(_ all: [Column], declared: [String], isMapped: Bool) throws {
         let columns = Dictionary(all.filter { $0.semantics?.role != .excitation }.map { ($0.index, $0) }, uniquingKeysWith: { a, _ in a })
         let axisName = declared.first ?? ""
         let word = String(axisName.prefix { $0.isLetter }).lowercased()
@@ -155,24 +126,25 @@ struct RawPlotTable: Sendable {
         sweepable = [axis]
         if let frequency = columns[10] { held[.frequency] = Self.canonical(frequency, declared: .frequency(.hertz)) }
 
-        let width = (columns.keys.max() ?? 0) + 1
-        // A second set of the same columns, starting again with the swept quantity.
-        for (set, start) in [0, 11].enumerated() where width >= start + 9 {
-            for (offset, name) in Self.lvmNames.enumerated() where name.hasSuffix(" X") || name.hasSuffix(" Y") {
-                guard let column = columns[start + offset + 1] else { continue }
-                let instrument = String(name.prefix(3))
-                let amplitude = columns[start + (instrument == "1st" ? 3 : 7)]
-                var signal = Signal(
-                    name: set == 0 ? name : "\(name) (set 2)", kind: .voltage,
-                    values: Self.canonical(column, declared: .voltage(.volt)), harmonic: Self.harmonic(column),
-                    harmonicOrigin: Self.harmonic(column) == nil ? nil : "mapping", component: name.hasSuffix("X") ? .x : .y, instrument: set == 0 ? instrument : "\(instrument) (set 2)",
-                    amplitude: amplitude.map { Self.canonical($0, declared: .voltage(.volt)) }
-                )
-                if set > 0 { signal.review.append("第二组列的含义文件里没有说明") }
-                signals.append(signal)
+        // Read only columns 0..10 (set 1); trailing Zurich columns (11..20) are never plotted (#950).
+        for (offset, name) in Self.lvmNames.enumerated() where name.hasSuffix(" X") || name.hasSuffix(" Y") {
+            guard let column = columns[offset + 1] else { continue }
+            if isMapped, column.semantics?.quantity != .voltage { continue }
+            let instrument = String(name.prefix(3))
+            signals.append(Signal(
+                name: name, kind: .voltage,
+                values: Self.canonical(column, declared: .voltage(.volt)), harmonic: Self.harmonic(column),
+                harmonicOrigin: Self.harmonic(column) == nil ? nil : "mapping", component: name.hasSuffix("X") ? .x : .y, instrument: instrument
+            ))
+        }
+        if axis != .current {
+            if let excitation = all.first(where: { $0.semantics?.quantity == .current && $0.semantics?.role == .excitation }) {
+                let mA = Self.canonical(excitation, declared: .current(.milliampere))
+                held[.current] = excitation.semantics?.amplitudeBasis == .peak ? mA.map { $0 / 2.0.squareRoot() } : mA
+            } else {
+                held[.current] = Self.current(columns)
             }
         }
-        if axis != .current { held[.current] = Self.current(columns) }
     }
 
     /// The excitation current is not written in the file; the first lock-in's X divided by its recorded resistance gives it.
@@ -211,8 +183,7 @@ struct RawPlotTable: Sendable {
                 for row in values.indices where current[row].isFinite && abs(current[row]) <= 1e-3 { values[row] = .nan }
             }
             signals.append(Signal(
-                name: "Bridge \(bridge)", kind: .resistance(source.semantics?.role), values: values, instrument: "ch\(bridge)",
-                review: !isConfirmed ? ["样品接在哪个通道还没确认"] : []
+                name: "Bridge \(bridge)", kind: .resistance(source.semantics?.role), values: values, instrument: "ch\(bridge)"
             ))
         }
     }
@@ -244,14 +215,12 @@ struct RawPlotTable: Sendable {
             for component in [SignalComponent.x, .y] {
                 let name = "sr830_\(lockIn)_\(component.rawValue)_v"
                 guard let column = byName[name] else { continue }
-                var signal = Signal(
+                let signal = Signal(
                     name: name, kind: .voltage, values: Self.canonical(column, declared: .voltage(.volt)),
                     harmonic: Self.harmonic(column) ?? (recorded.count == 1 ? recorded.first.map { Int($0) } : nil),
                     harmonicOrigin: recorded.count == 1 ? "file" : Self.harmonic(column) == nil ? nil : "mapping",
-                    component: component, instrument: "sr830_\(lockIn)",
-                    amplitude: byName["sr830_\(lockIn)_r_v"].map { Self.canonical($0, declared: .voltage(.volt)) }
+                    component: component, instrument: "sr830_\(lockIn)"
                 )
-                if signal.harmonic == nil { signal.review.append(recorded.isEmpty ? "文件没有记录谐波" : "谐波在文件中途变化") }
                 signals.append(signal)
             }
         }

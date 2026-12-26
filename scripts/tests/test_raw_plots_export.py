@@ -98,7 +98,7 @@ def test_the_overview_gets_every_loop_with_its_labels_and_unchanged_curve(librar
     assert set(loops) < set(pictures_by_id), "every loop finds its recorded picture"
 
 
-def test_every_recorded_plot_says_which_test_it_is(library: Path, tmp_path: Path) -> None:
+def test_every_recorded_plot_says_which_test_it_is_without_test_review(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_third", 3, "x")
     add_loop(library, "src_open", None, "x", method="unknown")
     even = add_loop(library, "src_even", 1, "x")
@@ -111,14 +111,14 @@ def test_every_recorded_plot_says_which_test_it_is(library: Path, tmp_path: Path
     export(library, output)
     plots = {p["id"]: p for p in json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]}
     loops = {p["id"]: p for p in overview(output)["samples"][0]["loops"]}
-    assert plots["src_heat/0"]["test"] == "RT" and "testReview" not in plots["src_heat/0"]
+    assert plots["src_heat/0"]["test"] == "RT" and "testReview" not in plots["src_heat/0"] and plots["src_heat/0"]["review"] == []
     for entries in (plots, loops):
-        assert entries["src_third/0"]["test"] == "AHE" and "testReview" not in entries["src_third/0"]
-        assert entries["src_open/0"]["test"] is None and entries["src_open/0"]["testReview"]
-        assert entries["src_even/0"]["test"] == "AHE" and "reversed" in entries["src_even/0"]["testReview"][0]
+        assert entries["src_third/0"]["test"] == "AHE" and "testReview" not in entries["src_third/0"] and entries["src_third/0"]["review"] == []
+        assert entries["src_open/0"]["test"] is None and "testReview" not in entries["src_open/0"] and entries["src_open/0"]["review"] == []
+        assert entries["src_even/0"]["test"] == "AHE" and "testReview" not in entries["src_even/0"] and entries["src_even/0"]["review"] == []
 
 
-def test_a_loop_with_a_stray_reading_is_marked_and_its_numbers_stay(library: Path, tmp_path: Path) -> None:
+def test_a_loop_with_a_large_jump_is_exported_unmarked_with_numbers_unchanged(library: Path, tmp_path: Path) -> None:
     for name, stray in (("src_clean", 0.0), ("src_stray", 9.0)):
         curve = add_loop(library, name, 3, "x")
         curve["x"] = [b / 10 for b in range(-30, 31)] + [b / 10 for b in range(30, -31, -1)]
@@ -129,7 +129,7 @@ def test_a_loop_with_a_stray_reading_is_marked_and_its_numbers_stay(library: Pat
     output = tmp_path / "public"
     export(library, output)
     loops = {loop["id"]: loop for loop in overview(output)["samples"][0]["loops"]}
-    assert loops["src_stray/0"]["stray"] is True and "1.6 T" in loops["src_stray/0"]["review"][-1]
+    assert "stray" not in loops["src_stray/0"] and loops["src_stray/0"]["review"] == []
     assert "stray" not in loops["src_clean/0"] and loops["src_clean/0"]["review"] == []
     assert loops["src_stray/0"]["deltaR"] == -2.5
     assert json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]["src_stray/0"]["y"] == curve["y"]
@@ -205,7 +205,7 @@ def test_lists_are_sorted_and_only_published_samples_have_one(library: Path, tmp
         ("3w", 10.0, "30deg", 1, "1st X"), ("3w", 10.0, "30deg", 1, "1st X"),
         ("3w", 80.0, "120deg", 1, "1st X"), ("3w", 80.0, "120deg", 3, "2nd X"), ("RT", None, "wafer", None, "R"),
     ]
-    assert plots[0]["review"] == ["only <3 points"] and plots[1]["part"] == [2, 2]
+    assert plots[0]["review"] == [] and plots[1]["part"] == [2, 2]
     assert all((output / "raw-plots" / p["image"]).is_file() for p in plots) and len(pictures(output)) == 5
     counts = [s.get("rawPlotCount") for s in json.loads((output / "data" / "library.json").read_text())["samples"]]
     assert counts == [5, None]
@@ -271,8 +271,6 @@ window.addEventListener("load", async () => {
   document.querySelector("[data-raw-plot='1']").click();
   out.lightbox = document.querySelector("#lightbox-image").getAttribute("src");
   document.querySelector("#lightbox-close").click();
-  document.querySelector("[data-raw-review]").click();
-  out.review = seen();
   document.querySelector("[data-raw-test='RT']").click();
   out.rt = seen();
   document.querySelector("[data-sample-key='S2']").click();
@@ -306,9 +304,8 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
     assert seen["first"]["methods"] == ["AHE 4", "RT 1"]
     assert seen["first"]["temperatures"] == ["AHE · 10 K 2 plots · 30°", "AHE · 80 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "120°"]
     assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
-    assert seen["first"]["review"] == ["To review: only <3 points"]
+    assert seen["first"]["review"] == []
     assert seen["empty"] == [] and seen["row"] == ["5"]
     assert seen["lightbox"].startswith("./raw-plots/images/")
-    assert seen["review"]["temperatures"] == ["AHE · 10 K 1 plot · 30°"] and len(seen["review"]["signals"]) == 1
     assert seen["rt"]["temperatures"] == ["RT · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
     assert seen["other"] == {"sections": 0, "text": ["No chart images were exported for this sample."]}

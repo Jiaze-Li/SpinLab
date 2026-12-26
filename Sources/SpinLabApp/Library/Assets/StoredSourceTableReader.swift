@@ -6,12 +6,6 @@ import SpinLabDomain
 struct StoredSourceTableReader {
     let service: LibraryAssetService
 
-    struct StoredTable: Sendable {
-        let measurement: LoadedMeasurement
-        /// Data rows the loader could not read.
-        let droppedRows: Int
-    }
-
     /// Reads the stored copy back and says whether it holds exactly these bytes.
     func holds(sha256: String, sourceID: String, rootURL: URL) throws -> Bool {
         try AssetHashing.sha256Hex(content(sourceID: sourceID, rootURL: rootURL).bytes) == sha256
@@ -27,20 +21,18 @@ struct StoredSourceTableReader {
         return try service.readSource(db, sourceID: sourceID, rootURL: rootURL)
     }
 
-    func load(sourceID: String, rootURL: URL) throws -> StoredTable {
+    func load(sourceID: String, rootURL: URL) throws -> LoadedMeasurement {
         let content = try content(sourceID: sourceID, rootURL: rootURL)
         let name = content.originalFileName
-        let measurement: LoadedMeasurement
         switch (name as NSString).pathExtension.lowercased() {
         case "lvm":
             // The adapter refuses wide layouts; the loader itself reads every column of them.
-            measurement = try MeasurementTableAdapterSupport.withTemporaryFile(bytes: content.bytes, originalFileName: name) {
+            return try MeasurementTableAdapterSupport.withTemporaryFile(bytes: content.bytes, originalFileName: name) {
                 try ZurichLVMLoader().load(fileURL: $0)
             }
-        case "dat": measurement = try PPMSDATStandardizationAdapter().load(sourceBytes: content.bytes, originalFileName: name)
-        case "csv": measurement = try DelimitedTextStandardizationAdapter().load(sourceBytes: content.bytes, originalFileName: name)
+        case "dat": return try PPMSDATStandardizationAdapter().load(sourceBytes: content.bytes, originalFileName: name)
+        case "csv": return try DelimitedTextStandardizationAdapter().load(sourceBytes: content.bytes, originalFileName: name)
         default: throw StandardizationRejected(code: "no_adapter", detail: "no table reader for this file type")
         }
-        return StoredTable(measurement: measurement, droppedRows: measurement.diagnostics.filter { $0.code == "malformedRow.dropped" }.count)
     }
 }
