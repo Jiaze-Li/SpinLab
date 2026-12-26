@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T16:20:46.241Z",
+  "task": {
+    "id": "web-library-card-temp-pills",
+    "branch": "web-library-card-temp-pills",
+    "title": "web-library-card-temp-pills",
+    "task": "Development branch: web-library-card-temp-pills",
+    "started": "2026-12-27T00:20:10+08:00",
+    "status": "In progress",
+    "current": "Move AHE temperature switcher from global bar into each overview sample card",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "6707f4d09ada50e22b2bf5fc8c0dc3bd0d70ee81",
+        "branch": "web-library-card-temp-pills",
+        "timestamp": "2026-12-27T00:20:10+08:00",
+        "message": "Move AHE temperature switcher from global bar into each overview sample card"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
