@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:20:15.540Z",
+  "updatedAt": "2026-12-26T06:20:19.964Z",
   "task": {
     "id": "trust-review-closeout",
     "branch": "trust-review-closeout",
@@ -19,7 +19,14 @@
         "message": "Hand checkup Trust findings to the existing task order and follow up triggered ones"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 935,
+      "state": "open",
+      "title": "Hand checkup Trust findings to the existing task order and follow up triggered ones",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/935",
+      "merged": false,
+      "updatedAt": "2026-12-26T06:20:04Z"
+    },
     "completed": null,
     "outcome": null
   }
