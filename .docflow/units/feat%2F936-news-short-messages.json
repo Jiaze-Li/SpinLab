@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T13:19:39.633Z",
+  "updatedAt": "2026-12-26T13:32:19.278Z",
   "task": {
     "id": "feat/936-news-short-messages",
     "branch": "feat/936-news-short-messages",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/936-news-short-messages",
     "started": "2026-12-26T21:19:04+08:00",
     "status": "In progress",
-    "current": "Export short-message News feed and switch News view to pure white",
+    "current": "Unify news thumbnail contract and generatedAt fallback",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T21:32:01+08:00",
+        "text": "Export short-message News feed and switch News view to pure white"
+      }
+    ],
     "commits": [
       {
         "sha": "21a52b8a7b20718275c044ff0d5395cf092918bc",
         "branch": "feat/936-news-short-messages",
         "timestamp": "2026-12-26T21:19:04+08:00",
         "message": "Export short-message News feed and switch News view to pure white"
+      },
+      {
+        "sha": "7ee72536191502b6702c2b1d1d6ff625ecbf8485",
+        "branch": "feat/936-news-short-messages",
+        "timestamp": "2026-12-26T21:32:01+08:00",
+        "message": "Unify news thumbnail contract and generatedAt fallback"
       }
     ],
     "pr": {
