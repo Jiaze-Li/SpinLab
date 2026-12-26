@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:09:38.232Z",
+  "updatedAt": "2026-12-26T07:29:34.897Z",
   "task": {
     "id": "workflow-ids-from-key",
     "branch": "workflow-ids-from-key",
@@ -8,12 +8,20 @@
     "task": "Development branch: workflow-ids-from-key",
     "started": "2026-12-26T15:07:42+08:00",
     "status": "In progress",
-    "current": "Say in the search document that one lookup finds each workflow's store",
+    "current": "Merge branch 'one-library-link' into workflow-ids-from-key",
     "next": "",
     "history": [
       {
         "at": "2026-12-26T15:09:24+08:00",
         "text": "Take every workflow id from WorkflowKey and compare ids in one function"
+      },
+      {
+        "at": "2026-12-26T15:29:14+08:00",
+        "text": "Say in the search document that one lookup finds each workflow's store"
+      },
+      {
+        "at": "2026-12-26T15:29:20+08:00",
+        "text": "Test the RT channel devices through the Inbox and the page of each workflow key"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "workflow-ids-from-key",
         "timestamp": "2026-12-26T15:09:24+08:00",
         "message": "Say in the search document that one lookup finds each workflow's store"
+      },
+      {
+        "sha": "ea598f1f6cc21c32244b6ae43e678099ebf57d66",
+        "branch": "workflow-ids-from-key",
+        "timestamp": "2026-12-26T15:29:14+08:00",
+        "message": "Test the RT channel devices through the Inbox and the page of each workflow key"
+      },
+      {
+        "sha": "bc22354062588124e4c622699cac783f8b66aa86",
+        "branch": "workflow-ids-from-key",
+        "timestamp": "2026-12-26T15:29:20+08:00",
+        "message": "Merge branch 'one-library-link' into workflow-ids-from-key"
       }
     ],
     "pr": null,
