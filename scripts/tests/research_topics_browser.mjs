@@ -293,9 +293,10 @@ try {
     // 1. recent updates
     await open('');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
-    const recent = await run(`({ cards: document.querySelectorAll('.rs-news-list > li').length, badge: !!document.querySelector('.rs-badge'), first: document.querySelector('.rs-cards h3').innerText })`);
+    const recent = await run(`({ cards: document.querySelectorAll('.rs-news-list > li').length, badge: !!document.querySelector('.rs-badge'), readReport: /Read report/i.test(document.body.innerText), first: document.querySelector('.rs-news-list h3').innerText })`);
     assert.equal(recent.cards, 5, "five updates across two topics");
-    assert.ok(recent.badge);
+    assert.equal(recent.badge, false, "News page has no AI draft badge");
+    assert.equal(recent.readReport, false, "News page has no Read report button");
     assert.deepEqual(await run(`Research.readingCopy({title:'1ω, 2ω and 3ω',summary:'The two loops differ by 0.25 mΩ. Repeat the measurement.'})`),
       {headline:'The two loops differ by 0.25 mΩ.', body:'Repeat the measurement.', original:'1ω, 2ω and 3ω'});
     const choices = await run(`(() => {
@@ -632,9 +633,10 @@ try {
       await open('', '/hostile');
       assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
       assert.equal(await run(`window.__xss`), undefined, 'no script from the data ran');
-      assert.match(await text('#topics-root'), /<img src=x onerror=/, 'markup is shown as text');
+      assert.equal(await run(`document.querySelectorAll('#topics-root img[src="x"], #topics-root svg, #topics-root script').length`), 0, 'no markup injected on News');
       await open('?topic=top_xss', '/hostile');
       assert.equal(await run(`window.__xss`), undefined);
+      assert.match(await text('#topics-root'), /<img src=x onerror=/, 'markup is shown as text');
       assert.equal(await run(`document.querySelectorAll('#topics-root img[src="x"], #topics-root svg, #topics-root script').length`), 0);
       assert.match(await text('.rs-error'), /Dataset status could not be checked[\s\S]*damaged/);
       assert.match(await text('#rs-figures'), /not valid|no figure|Show/i, 'an unsafe image path is refused');
@@ -692,9 +694,9 @@ try {
       const imgs = await run(`document.querySelectorAll('.rs-news-list img').length`);
       assert.ok(imgs >= 1 && imgs <= 4 && newsPngs <= imgs, `at most one key figure per entry, none for an update without figures (${imgs} images, ${newsPngs} requested)`);
       assert.equal(await run(`[...document.querySelectorAll('.rs-news-list > li')].filter((li) => !li.querySelector('img')).length >= 1`), true, 'an update without figures still has its entry');
-      assert.equal(await run(`[...document.querySelectorAll('.rs-news-list > li')].every((li) => li.querySelector('h3 a') && li.querySelector('.rs-card-meta a') && li.querySelector('.rs-chip'))`), true, 'title, topic link and kind on every entry');
+      assert.equal(await run(`[...document.querySelectorAll('.rs-news-list > li')].every((li) => li.querySelector('h3 a') && li.querySelector('.rs-news-topic'))`), true, 'title and topic link on every folded research entry');
+      assert.equal(await run(`!document.querySelector('.rs-chip') && !/Read report/i.test(document.body.innerText)`), true, 'no chip pills or Read report button on News');
       assert.match(await text('.rs-news-list'), /PN3-a|PN1-a/, 'the Samples of the batch are named');
-      assert.match(await text('.rs-news-list'), /Corrects an earlier judgement/, 'a correction points back');
       const first = await run(`document.querySelector('.rs-news-list > li').getBoundingClientRect().width`);
       if (sizeName === 'phone') {
         assert.ok(first > size.width - 40, 'single column on a phone');
