@@ -1215,8 +1215,11 @@ struct ThreeOmegaBatchOverviewTests {
         }
     }
 
-    @Test("Known excitation current and missingCurrent read failure remain distinguishable")
-    func unknownCurrentCoexistsWithKnownCurrent() throws {
+    /// Why the standard reader has no excitation current for a Dataset; the overview must say the same.
+    enum UnreadableCurrent: CaseIterable, Sendable { case noColumn, unconfirmedAmplitudeBasis }
+
+    @Test("Known excitation current and a current the reader cannot read remain distinguishable", arguments: UnreadableCurrent.allCases)
+    func unknownCurrentCoexistsWithKnownCurrent(_ unreadable: UnreadableCurrent) throws {
         let knownEntry = Self.makeSyntheticEntry(datasetID: "cur_known", sourceID: "cs1", device: "0deg")
         let missingEntry = Self.makeSyntheticEntry(datasetID: "cur_missing", sourceID: "cs2", device: "30deg")
         let knownResolved = Self.makeSyntheticResolved(
@@ -1227,11 +1230,19 @@ struct ThreeOmegaBatchOverviewTests {
             entry: missingEntry, device: "30deg", temperatureK: 100.0, currentMA: 1.0, frequencyHz: 317.3,
             v2OffsetNV: nil, v3OffsetNV: 25
         )
-        // Strip the excitation current column so ThreeOmegaStandardReader throws .missingCurrent (never filled with 0).
+        // Without the excitation current column, or without its confirmed peak/RMS convention, ThreeOmegaStandardReader
+        // refuses the Dataset: its current is unknown (never filled with 0, never assumed to be RMS).
         let missingResolved: ResolvedMeasurement = {
             guard case let .standardized(std) = baseMissing.table else { return baseMissing }
-            let cols = std.columns.filter {
-                !($0.semantics?.quantity == .current && $0.semantics?.role == .excitation)
+            let cols = std.columns.compactMap { col -> SemanticDatasetColumn? in
+                guard var semantics = col.semantics, semantics.quantity == .current, semantics.role == .excitation else { return col }
+                guard unreadable == .unconfirmedAmplitudeBasis else { return nil }
+                semantics.amplitudeBasis = nil
+                return SemanticDatasetColumn(
+                    stableSourceKey: col.stableSourceKey, sourceColumnIndex: col.sourceColumnIndex, rawLabel: col.rawLabel,
+                    instrumentChannelLabel: col.instrumentChannelLabel, values: col.values,
+                    valueUnit: col.valueUnit, sourceUnit: col.sourceUnit, semantics: semantics
+                )
             }
             let badStd = StandardizedTableDataset(
                 loaderFormat: std.loaderFormat, rowCount: std.rowCount, columns: cols,
