@@ -19,6 +19,7 @@
   let seen = read(SEEN);
   let samples = [], cards = new Map(), drawn = new WeakMap(), published = null, openKey = null;
   let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "" };
+  let nextOpenRaw = false;
   const CF = () => window.SpinLabCombinedFigures ?? null;
   const choose = (change) => { Object.assign(choice, change); keep(KEPT, choice); };
   const comparing = () => state.compare.mode === "compare";
@@ -522,7 +523,8 @@
     }
     if (!opening) return;
     const card = cards.get(opening.uid);
-    openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "" };
+    openState = { details: false, raw: nextOpenRaw, blockKey: "", deviceKey: "", mrChannel: "" };
+    nextOpenRaw = false;
     card.dataset.open = "";
     markSeen([opening]);
     renderCard(opening);
@@ -542,6 +544,7 @@
     if (test) recorded.choose(sample.uid, test);
     if (openKey === sample.id && !test) closeSample();
     else {
+      nextOpenRaw = Boolean(test);
       selectSample(sample.id);
       if (test) {
         openState.raw = true;
