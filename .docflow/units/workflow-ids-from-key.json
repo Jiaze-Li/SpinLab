@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:29:34.897Z",
+  "updatedAt": "2026-12-26T07:39:17.745Z",
   "task": {
     "id": "workflow-ids-from-key",
     "branch": "workflow-ids-from-key",
@@ -8,7 +8,7 @@
     "task": "Development branch: workflow-ids-from-key",
     "started": "2026-12-26T15:07:42+08:00",
     "status": "In progress",
-    "current": "Merge branch 'one-library-link' into workflow-ids-from-key",
+    "current": "Merge remote-tracking branch 'origin/main' into workflow-ids-from-key",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-26T15:29:20+08:00",
         "text": "Test the RT channel devices through the Inbox and the page of each workflow key"
+      },
+      {
+        "at": "2026-12-26T15:38:58+08:00",
+        "text": "Merge branch 'one-library-link' into workflow-ids-from-key"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "workflow-ids-from-key",
         "timestamp": "2026-12-26T15:29:20+08:00",
         "message": "Merge branch 'one-library-link' into workflow-ids-from-key"
+      },
+      {
+        "sha": "2bcafc13a0c5c59ab2f19a541ecb00edc891e157",
+        "branch": "workflow-ids-from-key",
+        "timestamp": "2026-12-26T15:38:58+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into workflow-ids-from-key"
       }
     ],
     "pr": null,
