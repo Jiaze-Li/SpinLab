@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T15:39:00.293Z",
+  "updatedAt": "2026-12-26T15:53:53.664Z",
   "task": {
     "id": "rotation-grouping-scan-layout",
     "branch": "rotation-grouping-scan-layout",
     "title": "rotation-grouping-scan-layout",
     "task": "Development branch: rotation-grouping-scan-layout",
     "started": "2026-12-26T23:38:29+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Isolate rotation planes, merge drifted fields, stack multi-device curves, and align Scan cards",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 974,
-      "state": "open",
+      "state": "closed",
       "title": "Rotation physical grouping, plane cascading filter, and Scan-by-plot card layout",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/974",
-      "merged": false,
-      "updatedAt": "2026-12-26T15:38:41Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T15:53:35Z",
+      "closedAt": "2026-12-26T15:53:35Z",
+      "updatedAt": "2026-12-26T15:53:35Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T15:53:35Z",
+    "outcome": "Merged"
   }
 }
