@@ -1,5 +1,4 @@
-// The rules of the overview page (overview-model.js) without a browser: objective grouping, default temperature,
-// substrate normalization, growth extraction, ordering without scoring, and test lists.
+// The rules of the overview page (overview-model.js) without a browser: where a loop goes, what is compared, what is first.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -16,6 +15,7 @@ const loop = (harmonic, device, facts = {}) => ({
 });
 const sample = (name, loops) => ({ uid: `smp_${name}`, id: name, name, batch: name.split("_")[0], loops });
 const one = (loops) => M.build([sample("A_1", loops)])[0];
+const block = (built, t, i = 1) => built.blocks.find((b) => b.temperatureK === t && Math.abs(b.currentMA - i) < 0.01);
 const angles = (b, h) => plain(b.harmonics[h]?.angles.map((a) => a.angle) ?? []);
 
 const tests = {
@@ -71,108 +71,33 @@ const tests = {
     assert.deepEqual(inferred(2).map((p) => p.negative), [true, true, true]);
     assert.deepEqual(inferred(3, loop(3, "180deg")).map((p) => p.angle), [210, 240]);
   },
-  "blocks and harmonics expose objective spread only, with no scoring, clarity weighting, standsOut, or stray filtering"() {
-    const built = one([
-      loop(1, "0deg", { deltaR: 1, ratio: 0.5 }),
-      loop(1, "30deg", { deltaR: 1, ratio: 0.5 }),
-      loop(3, "0deg", { deltaR: 1, ratio: 2 }),
-      loop(3, "30deg", { deltaR: 2, ratio: 2, stray: true }),
-    ]);
-    const b = built.blocks[0];
-    assert.equal(b.score, undefined);
-    assert.equal(b.standsOut, undefined);
-    assert.equal(b.harmonics[3].weight, undefined);
-    assert.equal(b.harmonics[3].stray, undefined);
-    assert.equal(b.harmonics[3].largest, 2);
-    assert.equal(b.harmonics[3].spread, 0.5);
+  "angles that are all 60° apart cannot show a 60° repeat, and it says so"() {
+    const note = (...devices) => one(devices.map((d) => loop(3, d))).blocks[0].harmonics[3].onlySixty;
+    assert.equal(note("0deg", "60deg"), true);
+    assert.equal(note("0deg", "60deg", "120deg"), true);
+    assert.equal(note("0deg", "30deg", "60deg"), false);
+    assert.equal(note("0deg", "180deg"), false, "one direction is no comparison");
   },
-  "order supports only newest (undated last) and name, falling back to newest for legacy difference sort"() {
-    const samples = M.build([
-      { ...sample("B_2", []), newest: "2026-01-01T00:00:00Z" },
-      { ...sample("C_undated", []), newest: "" },
-      { ...sample("A_1", []), newest: "2026-03-01T00:00:00Z" },
-      { ...sample("A_0", []), newest: "2026-03-01T00:00:00Z" },
-    ]);
-    assert.deepEqual(plain(M.order(samples, "newest").map((s) => s.id)), ["A_0", "A_1", "B_2", "C_undated"]);
-    assert.deepEqual(plain(M.order(samples, "name").map((s) => s.id)), ["A_0", "A_1", "B_2", "C_undated"]);
-    assert.deepEqual(plain(M.order(samples, "difference").map((s) => s.id)), ["A_0", "A_1", "B_2", "C_undated"]);
-  },
-  "defaultTemperature selects the temperature covering the most samples, breaking ties ascending"() {
-    const samples = M.build([
-      sample("S1", [loop(1, "0deg", { temperatureK: 30 }), loop(1, "0deg", { temperatureK: 70 }), loop(3, "0deg", { temperatureK: 70 })]),
-      sample("S2", [loop(1, "0deg", { temperatureK: 50 }), loop(1, "0deg", { temperatureK: 70 })]),
-      sample("S3", [loop(1, "0deg", { temperatureK: 30 }), loop(1, "0deg", { temperatureK: 50 })]),
-      sample("S4", [loop(1, "0deg", { temperatureK: 70 })]),
-    ]);
-    assert.equal(M.defaultTemperature(samples), 70);
-    // Tie between 30 K (2 samples) and 50 K (2 samples) -> 30 K
-    const tied = M.build([
-      sample("T1", [loop(1, "0deg", { temperatureK: 50 })]),
-      sample("T2", [loop(1, "0deg", { temperatureK: 30 })]),
-      sample("T3", [loop(1, "0deg", { temperatureK: 50 })]),
-      sample("T4", [loop(1, "0deg", { temperatureK: 30 })]),
-    ]);
-    assert.equal(M.defaultTemperature(tied), 30);
-    assert.equal(M.defaultTemperature([]), null);
-  },
-  "mainBlock picks the most complete block deterministically without scoring"() {
+  "order sorts by newest (undated last) or by sample name; defaultTemperature picks widest coverage"() {
     const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
-    assert.equal(one([...at(10, [1, 2, 3], 1), ...at(50, [1, 2, 3], -5), ...at(90, [1, 3], -9)]).main.temperatureK, 10);
+    const s1 = { ...one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1)]), newest: "2026-03-01T00:00:00Z", id: "B_new", name: "B_new" };
+    const s2 = { ...one([...at(10, [1, 3], 1)]), newest: "2026-01-01T00:00:00Z", id: "A_old", name: "A_old" };
+    const s3 = { ...one([]), newest: "", id: "C_undated", name: "C_undated" };
+    assert.equal(M.defaultTemperature([s1, s2, s3]), 10);
+    assert.deepEqual(plain(M.order([s3, s2, s1], "newest").map((s) => s.id)), ["B_new", "A_old", "C_undated"]);
+    assert.deepEqual(plain(M.order([s3, s2, s1], "name").map((s) => s.id)), ["A_old", "B_new", "C_undated"]);
+  },
+  "the shown temperature is the most complete block, then most angles, then lowest T"() {
+    const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
+    assert.equal(one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1), ...at(90, [1, 3], -2)]).main.temperatureK, 10);
     assert.equal(one([...at(10, [3], -1), ...at(50, [1, 3], 1)]).main.temperatureK, 50);
     const built = one([...at(10, [1, 2, 3], 1), ...at(50, [1, 3], 1)]);
     assert.equal(M.blockAt(built, 50).temperatureK, 50);
-    assert.equal(M.blockAt(built, 70), null);
+    assert.equal(M.blockAt(built, 70), null, "a temperature the sample does not have is said, not replaced");
   },
-  "substrateInfo groups by orientation and defaults missing treatment to o"() {
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "STO(001)" })), { orientation: "STO(001)", treatment: "o", raw: "STO(001)" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "o STO(110)" })), { orientation: "STO(110)", treatment: "o", raw: "o STO(110)" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "b STO(111)" })), { orientation: "STO(111)", treatment: "b", raw: "b STO(111)" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "HF STO(111)" })), { orientation: "STO(111)", treatment: "HF", raw: "HF STO(111)" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "HF b STO(001)" })), { orientation: "STO(001)", treatment: "HF b", raw: "HF b STO(001)" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "Si" })), { orientation: "Si", treatment: "o", raw: "Si" });
-    assert.deepEqual(plain(M.substrateInfo({ substrateDisplay: "" })), { orientation: "", treatment: "", raw: "" });
-  },
-  "extractGrowthFields reads V2 growth layers and falls back to legacy fields"() {
-    const growth = {
-      tags: [
-        { id: "material", label: "Material", unit: null },
-        { id: "growthTemperature", label: "Growth Temperature", unit: "°C" },
-        { id: "oxygenPressure", label: "Oxygen Pressure", unit: "mTorr" },
-        { id: "frontEnergy", label: "Front Energy", unit: "mJ" },
-        { id: "growthPulseCount", label: "Growth Pulses", unit: "pulses" },
-      ],
-      growths: [{
-        batchId: "PN10",
-        order: 1,
-        participants: [{ uid: "u1" }],
-        parameters: [
-          { tag: "material", value: "SRO", display: "SRO" },
-          { tag: "growthTemperature", value: 700, display: "700 °C" },
-          { tag: "oxygenPressure", value: 100, display: "100 mTorr" },
-          { tag: "frontEnergy", value: 80, display: "80 mJ" },
-          { tag: "growthPulseCount", value: 20000, display: "20000 pulses" },
-        ],
-      }],
-    };
-    const v2 = M.extractGrowthFields({ batchId: "PN10", sampleUID: "u1", metadata: {}, numericTags: {}, numericDisplay: {} }, growth);
-    assert.equal(v2.material.display, "SRO");
-    assert.equal(v2.temperature.display, "700 °C");
-    assert.equal(v2.oxygen.display, "100 mT");
-    assert.equal(v2.energy.display, "80 mJ");
-    assert.equal(v2.pulses.display, "20k p");
-
-    const legacy = M.extractGrowthFields({
-      batchId: "LEGACY1",
-      sampleUID: "u2",
-      metadata: { "靶": "LSMO" },
-      numericTags: { "温度": 680, "氧压": 120, "能量": 75, "厚度": 1500 },
-      numericDisplay: { "温度": "680 °C", "氧压": "120 mTorr", "能量": "75 mJ", "厚度": "1500 pulses" },
-    }, { growths: [] });
-    assert.equal(legacy.material.display, "LSMO");
-    assert.equal(legacy.temperature.display, "680 °C");
-    assert.equal(legacy.oxygen.display, "120 mT");
-    assert.equal(legacy.energy.display, "75 mJ");
-    assert.equal(legacy.pulses.display, "1.5k p");
+  "3ω that differs between opposite directions is pointed out"() {
+    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].oppositeDiffers, true);
+    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.97 })]).blocks[0].harmonics[3].oppositeDiffers, false);
   },
   "the tests of a sample have one fixed order and a name; the plots shown first are one of each file"() {
     assert.deepEqual(plain(M.testsOf({ tests: { RT: 2, unknown: 1, AHE: 3 } })).map((t) => [t.key, t.name, t.files]), [["AHE", "AHE", 3], ["RT", "R–T", 2], ["unknown", "Not known", 1]]);

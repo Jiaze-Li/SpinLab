@@ -30,6 +30,33 @@ WARN_RAW_PLOT_COUNT = 12000
 _UID = re.compile(r"^[A-Za-z0-9_-]+$")
 _IMAGE = re.compile(r"^[A-Za-z0-9._-]+\.png$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
+# Matches explicit filename temperature tokens like `_T_50.000 K_`, `_T_50.003K_`, or `_300K_` without matching kHz/kOhm.
+_TEMP_TOKEN_T = re.compile(r"(?:^|[_\s-])T[_\s=]+(\d+(?:\.\d+)?)\s*K(?:$|[_\s.-])", re.IGNORECASE)
+_TEMP_TOKEN_BARE = re.compile(r"(?:^|[_\s-])(\d+(?:\.\d+)?)\s*K(?:$|[_\s.-])", re.IGNORECASE)
+
+
+def temperature_from_filename(file_name: str | None) -> float | None:
+    """Extracts an explicit Kelvin temperature token from a measurement filename, or None."""
+    if not file_name:
+        return None
+    for pattern in (_TEMP_TOKEN_T, _TEMP_TOKEN_BARE):
+        match = pattern.search(file_name)
+        if match:
+            try:
+                value = float(match.group(1))
+            except ValueError:
+                return None
+            return value if value >= 0 else None
+    return None
+
+
+def _resolved_temperature(record: dict[str, Any], plot: dict[str, Any]) -> float | None:
+    temperature = plot.get("temperatureK")
+    if temperature is None:
+        temperature = record.get("temperatureK")
+    if temperature is None and plot.get("xQuantity") != "temperature":
+        temperature = temperature_from_filename(record.get("fileName"))
+    return temperature_group(temperature)
 
 
 def temperature_group(value: Any) -> float | None:
@@ -98,10 +125,9 @@ def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] 
     comp_norm = component.lower() if isinstance(component, str) else component
     if not isinstance(loop, dict) or comp_norm is None or SIGNAL.get(harmonic, comp_norm) != comp_norm:
         return None
-    temperature = plot.get("temperatureK")
     entry = {
         "id": plot_id(record, plot), "harmonic": harmonic, "component": comp_norm, "device": record.get("device"),
-        "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
+        "temperatureK": _resolved_temperature(record, plot),
         "currentMA": plot.get("currentMA"), "deltaR": loop.get("height"), "unit": loop.get("unit"), "ratio": loop.get("ratio"),
         "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
         "review": [], "origins": dict(plot.get("origins") or {}),
@@ -122,7 +148,6 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
     comp_norm = component.lower() if isinstance(component, str) else component
     if comp_norm is not None and SIGNAL.get(harmonic, comp_norm) != comp_norm:
         return None
-    temperature = plot.get("temperatureK")
     signal_name = plot.get("signal")
     geometry = channel_geometry(str(record.get("fileName") or ""), str(signal_name or ""))
     entry: dict[str, Any] = {
@@ -133,7 +158,7 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         "harmonic": harmonic,
         "component": comp_norm,
         "device": record.get("device"),
-        "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
+        "temperatureK": _resolved_temperature(record, plot),
         "currentMA": plot.get("currentMA"),
         "fieldT": plot.get("fieldT"),
         "geometry": geometry,
@@ -255,12 +280,11 @@ def write_overview(output_dir: Path, overview: list[dict[str, Any]], curves: dic
 
 
 def _plot_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any]:
-    temperature = plot.get("temperatureK")
     entry = {
         "id": plot_id(record, plot),
         "image": f"images/{plot['sha256'][:2]}/{plot['sha256']}.png",
         "method": record.get("method") or "unknown",
-        "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
+        "temperatureK": _resolved_temperature(record, plot),
         "device": record.get("device"),
         "harmonic": plot.get("harmonic"),
         "signal": plot.get("signal"),

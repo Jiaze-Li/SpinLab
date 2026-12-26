@@ -257,6 +257,36 @@ def test_limits_and_temperatures() -> None:
     assert [temperature_group(v) for v in (10.02, 2.5, 1.9, 299.4, None)] == [10.0, 2.5, 1.9, 299.0, None]
 
 
+def test_missing_temperature_is_recovered_from_filename_for_field_sweeps(library: Path, tmp_path: Path) -> None:
+    cases = [
+        ("src_pn80_60", "20260627224321_PN80_001_60deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.000 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
+        ("src_pn80_150", "20260627221526_PN80_001_150deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.003 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
+        ("src_sl136", "AHE_device5_2mA_300K_20251119164332.lvm", "field", 300.0),
+        ("src_no_temp", "AHE_device1_2mA.lvm", "field", None),
+        ("src_rt_name", "RT_sample_300K_sweep.lvm", "temperature", None),
+    ]
+    for source, file_name, x_qty, _ in cases:
+        plot = {"signal": "1w x", "component": "x", "harmonic": 1, "temperatureK": None, "currentMA": 1.0, "xQuantity": x_qty,
+                "loop": {"height": 1.0, "unit": "Ω", "scatter": 0.1, "ratio": 10, "centre": 0.0}}
+        add_record(library, source, [plot], fileName=file_name, method="ahe" if x_qty == "field" else "RT", device="60deg", temperatureK=None)
+        if x_qty == "field":
+            _write_json(library / "_spinlab" / "raw_plots" / "curves" / UID / f"{source}.json",
+                        {"schema": "spinlab.raw-plot-curves/v1", "sourceID": source, "sampleUID": UID,
+                         "curves": [{"id": "0", "x": [-1.0, 0.0, 1.0], "y": [-1.0, 0.0, 1.0]}]})
+    output = tmp_path / "public"
+    export(library, output)
+    sample = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    loops = {l["id"]: l["temperatureK"] for l in sample["loops"]}
+    series = {e["id"]: e["temperatureK"] for e in sample["series"]}
+    plots = {p["id"]: p["temperatureK"] for p in json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]}
+    for source, _, x_qty, expected in cases:
+        pid = f"{source}/0"
+        if x_qty == "field":
+            assert loops[pid] == expected, (source, loops[pid])
+            assert series[pid] == expected, (source, series[pid])
+        assert plots[pid] == expected, (source, plots[pid])
+
+
 PAGE_SCRIPT = """
 <script>
 window.addEventListener("load", async () => {

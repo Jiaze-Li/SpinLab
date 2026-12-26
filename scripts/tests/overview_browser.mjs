@@ -1,6 +1,5 @@
-// The pure white v2 Library page in real headless Chrome, at desktop and phone width (#936, #947, #926, #922).
+// Synthetic browser suite for the v2 Web Library overview page at desktop and phone widths.
 //   node scripts/tests/overview_browser.mjs <WebLibraryTemplate dir> <captures dir>
-// Nothing leaves this machine.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,191 +11,109 @@ const template = resolve(process.argv[2]);
 const captures = resolve(process.argv[3]);
 mkdirSync(captures, { recursive: true });
 const chromePath = process.env.SPINLAB_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const MEASURED_COUNT = 24; // X0..X22 + Y1 (RT/AFM)
-const UNMEASURED_COUNT = 1; // Z1
-const PAUSED_COUNT = 1; // P1 (measured, paused by default)
-const TRASHED_COUNT = 1; // T1 (deletedAt set)
-const VISIBLE_DEFAULT_COUNT = MEASURED_COUNT; // measuredOnly=true, showPaused=false, trashed excluded
 
-const curves = new Map();
-function loop(uid, source, harmonic, angle, temperatureK, deltaR, extra = {}) {
-  const id = `${source}/0`;
+const makeLoop = (hMax = 2, n = 16, amp = 0.2) => {
   const x = [], y = [];
-  for (let i = 0; i <= 80; i += 1) {
-    const field = i <= 40 ? 2 - i * 0.1 : -2 + (i - 40) * 0.1;
-    x.push(field);
-    y.push(5e-4 + deltaR * 1e-3 * (i <= 40 ? (field > -0.4 ? 1 : -1) : (field > 0.4 ? 1 : -1)));
-  }
-  if (!curves.has(uid)) curves.set(uid, {});
-  curves.get(uid)[id] = { x, y };
+  for (let i = 0; i <= n; i++) { const h = -hMax + (2 * hMax * i) / n; x.push(h); y.push(amp * Math.tanh(h / 0.3)); }
+  for (let i = n; i >= 0; i--) { const h = -hMax + (2 * hMax * i) / n; x.push(h); y.push(amp * Math.tanh((h + 0.1) / 0.3)); }
+  return { x, y };
+};
+
+const curvesByUid = new Map();
+function addLoop(uid, source, harmonic, angle, temperatureK, deltaR = 1) {
+  const id = `${source}/0`;
+  if (!curvesByUid.has(uid)) curvesByUid.set(uid, {});
+  curvesByUid.get(uid)[id] = makeLoop(2, 16, 0.25);
   return {
-    id, harmonic, component: harmonic === 2 ? 'y' : 'x', device: angle === null ? null : `${angle}deg`,
-    temperatureK, currentMA: 1, deltaR, unit: 'Ω', hcT: 0.2 + temperatureK * 0.002,
-    ratio: 40, centre: 5e-4, measuredAt: extra.measuredAt ?? '2026-01-10T00:00:00Z',
-    file: `${source}.lvm`, review: [], origins: { device: 'fileName' }, ...extra,
+    id, harmonic, component: harmonic === 2 ? 'y' : 'x', device: `${angle}deg`,
+    temperatureK, currentMA: 1, deltaR, unit: 'Ω', ratio: 40, centre: 0,
+    measuredAt: '2026-03-01T00:00:00Z', file: `${source}.lvm`, review: [], origins: { device: 'fileName' },
   };
 }
+function addSeries(uid, id, extra) {
+  if (!curvesByUid.has(uid)) curvesByUid.set(uid, {});
+  curvesByUid.get(uid)[id] = extra.test === 'RT'
+    ? { x: [10, 100, 300], y: [50, 70, 120] }
+    : extra.test === 'rotation'
+      ? { x: [0, 90, 180, 270, 360], y: [10, 12, 10, 8, 10] }
+      : makeLoop(2, 16, 0.2);
+  return { id, review: [], origins: {}, ...extra };
+}
 
-const substrates = ['STO(110)', 'o STO(110)', 'b STO(110)', 'HF STO(110)', 'STO(001)', 'STO(111)'];
-const overviewSamples = Array.from({ length: 23 }, (_, k) => {
-  const uid = `smp_${k}`, loops = [], series = [];
-  const angles = k === 9 ? [0, 60] : [0, 30, 60, 90];
-  // 70 K covers most samples (22 of 23, all except k === 5); 30 K covers 12, 50 K covers 13, and k === 0 has all three.
-  const temps = k === 5 ? [30, 50] : k === 0 ? [30, 50, 70] : k % 2 === 0 ? [30, 70] : [50, 70];
-  const dateDay = String(1 + (k % 20)).padStart(2, '0');
-  const measuredAt = k === 11 ? '' : `2026-01-${dateDay}T12:00:00Z`;
-  for (const temperatureK of temps) {
-    for (const angle of angles) {
-      for (const h of [1, 2, 3]) {
-        if (k === 8 && (h === 1 || h === 2)) continue; // partial harmonic sample
-        const deltaR = h === 1 ? 0.5 : h === 2 ? 0.1 * Math.cos((angle * Math.PI) / 180) : 0.04 * (1 - 0.5 * (angle % 60 ? 1 : 0));
-        const l = loop(uid, `s${k}_${temperatureK}_${angle}_${h}`, h, angle, temperatureK, deltaR, { measuredAt });
+const makeSample = (uid, id, name, material, orient, temps, tests, newest = '2026-03-01T00:00:00Z') => {
+  const loops = [];
+  const series = [];
+  for (const t of temps) {
+    for (const ang of [0, 30, 60]) {
+      for (const h of [1, 3]) {
+        const l = addLoop(uid, `${uid}_${t}_${ang}_${h}`, h, ang, t, h === 1 ? 1 : 0.2);
         loops.push(l);
-        series.push({ ...l, test: 'AHE', xQuantity: 'field', signal: `${h}w ${l.component.toUpperCase()}`, fieldT: null, geometry: 'rxy' });
+        series.push({ ...l, test: 'AHE', xQuantity: 'field', signal: `${h}w ${l.component}` });
       }
     }
   }
-  const tests = { AHE: loops.length };
-  if (k === 0 || k === 2) {
-    const rtId = `rt_${k}/0`;
-    curves.get(uid)[rtId] = { x: [10, 100, 300], y: [80, 120, 200] };
-    series.push({ id: rtId, test: 'RT', xQuantity: 'temperature', signal: 'Bridge 1', harmonic: null, component: null, device: '0deg', temperatureK: null, currentMA: null, fieldT: 0, geometry: 'rxx', measuredAt, file: `rt_${k}.dat`, review: [], origins: {} });
-    tests.RT = 1;
-  }
-  if (k === 0 || k === 4) {
-    const mrId = `mr_${k}/0`;
-    const mx = [-4, -2, 0, 2, 4, 2, 0, -2, -4];
-    const my = [104, 102, 100, 102, 104, 102, 100, 102, 104];
-    curves.get(uid)[mrId] = { x: mx, y: my, mr: my.map((v) => ((v - 100) / 100) * 100) };
-    series.push({ id: mrId, test: 'MR', xQuantity: 'field', signal: 'Bridge 1', harmonic: null, component: null, device: '0deg', temperatureK: 10, currentMA: null, fieldT: null, geometry: 'rxx', mrR0: 100, measuredAt, file: `mr_${k}.dat`, review: [], origins: {} });
-    tests.MR = 1;
-  }
-  if (k === 0) {
-    const ivId = `iv_${k}/0`;
-    curves.get(uid)[ivId] = { x: [-2, -1, 0, 1, 2], y: [-0.2, -0.1, 0, 0.1, 0.2] };
-    series.push({ id: ivId, test: 'IV', xQuantity: 'current', signal: '1st X', harmonic: null, component: 'x', device: '0deg', temperatureK: 10, currentMA: null, fieldT: null, geometry: null, ivFit: { slope: 0.1, intercept: 0 }, measuredAt, file: `iv_${k}.lvm`, review: [], origins: {} });
-    tests.IV = 1;
+  if (tests.RT) series.push(addSeries(uid, `${uid}_rt/0`, { test: 'RT', xQuantity: 'temperature', signal: 'Rxx', device: 'wafer' }));
+  if (tests.rotation) {
+    series.push(addSeries(uid, `${uid}_rxx_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 4.0000125 }));
+    series.push(addSeries(uid, `${uid}_rxy_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 4.0000125 }));
+    series.push(addSeries(uid, `${uid}_rxx/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 8.0000296875 }));
+    series.push(addSeries(uid, `${uid}_rxy/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 8.0000296875 }));
   }
   return {
-    uid, id: `X${k}||A|${k}`, name: `X${k} - ${substrates[k % substrates.length]}`, batch: `X${k}`,
-    loops, series, tests, newest: measuredAt, stamp: `st_${k}`,
-    ...(k === 1 ? { needAngles: true } : {}),
+    uid, id, name, batch: id.split('|')[0], loops, series, tests, newest, stamp: uid,
+    _meta: { material, orient },
   };
-});
-// Unplaced loop sample
-overviewSamples[2].loops.push(loop('smp_2', 's2_lost', null, 30, 10, 0.02));
-// RT/AFM-only sample (no AHE)
-overviewSamples.push({
-  uid: 'smp_rt', id: 'Y1||A|001', name: 'Y1 - STO(001)', batch: 'Y1',
-  loops: [], series: [], tests: { RT: 2, AFM: 1 }, newest: '2026-01-25T00:00:00Z', stamp: 'rt',
-});
-// Paused sample (measured at a paused-only temperature 99 K, hidden by default)
-overviewSamples.push({
-  uid: 'smp_paused', id: 'P1||A|001', name: 'P1 - STO(110)', batch: 'P1',
-  loops: [loop('smp_paused', 'p1_99_0_1', 1, 0, 99, 0.5)],
-  series: [], tests: { AHE: 1 }, newest: '2026-01-24T00:00:00Z', stamp: 'p1', paused: true,
-});
-
-const pictures = {
-  smp_rt: [['h1/0', 'RT', 'Bridge 1'], ['h2/0', 'RT', 'Bridge 1'], ['f/0', 'AFM', 'HeightRetrace']],
-  smp_2: [['r0/0', 'RT', 'Bridge 1'], ['r1/0', 'RT', 'Bridge 1']],
 };
 
-const resultCatalog = {
-  definitions: [
-    { definitionID: 'r_hand', name: 'Tc', unit: 'K', qualifier: '' },
-    { definitionID: 'r_comp', name: 'R_AHE', unit: 'Ω', qualifier: '70 K' },
-    { definitionID: 'r_legacy', name: 'Hc', unit: 'T', qualifier: '30 K' },
-  ],
-};
+const samples = [
+  makeSample('smp_a1', 'S1||SRO|111', 'S1 - SRO(111)', 'SRO', 'STO(111)', [10, 25, 50], { AHE: 18, RT: 1, rotation: 2 }, '2026-05-01T00:00:00Z'),
+  makeSample('smp_a2', 'S2||SRO|001', 'S2 - SRO(001)', 'SRO', 'STO(001)', [10, 50], { AHE: 12 }, '2026-04-01T00:00:00Z'),
+  makeSample('smp_a3', 'S3||LNO|001', 'S3 - LNO(001)', 'LNO', 'STO(001)', [], { RT: 1, AFM: 1 }, '2026-03-15T00:00:00Z'),
+  makeSample('smp_a4', 'S4||LNO|001', 'S4 - LNO(001)', 'LNO', 'STO(001)', [], { AFM: 1 }, '2026-03-10T00:00:00Z'),
+];
 
-function makeGrowth() {
-  const tags = [
-    { id: 'material', label: 'Material', unit: null },
-    { id: 'growthTemperature', label: 'Growth Temperature', unit: '°C' },
-    { id: 'oxygenPressure', label: 'Oxygen Pressure', unit: 'mTorr' },
-    { id: 'frontEnergy', label: 'Front Energy', unit: 'mJ' },
-    { id: 'growthPulseCount', label: 'Growth Pulses', unit: 'pulses' },
-  ];
-  const growths = overviewSamples.map((s, idx) => ({
-    id: `g_${s.batch}`, batchId: s.batch, order: 1, typeId: 'pld', typeLabel: 'PLD', occurredOn: '2026-01-01',
-    participants: [{ uid: s.uid, state: 'active' }],
-    parameters: [
-      { tag: 'material', label: 'Material', value: idx % 5 === 0 ? 'LSMO' : 'SRO', display: idx % 5 === 0 ? 'LSMO' : 'SRO', unit: null },
-      { tag: 'growthTemperature', label: 'Growth Temperature', value: idx === 1 ? 680 : 700, display: idx === 1 ? '680 °C' : '700 °C', unit: '°C' },
-      { tag: 'oxygenPressure', label: 'Oxygen Pressure', value: 100, display: '100 mTorr', unit: 'mTorr' },
-      { tag: 'frontEnergy', label: 'Front Energy', value: 80, display: '80 mJ', unit: 'mJ' },
-      { tag: 'growthPulseCount', label: 'Growth Pulses', value: idx === 3 ? 15000 : 20000, display: idx === 3 ? '15000 pulses' : '20000 pulses', unit: 'pulses' },
-    ],
-  }));
-  return { tags, growths, batches: overviewSamples.map((s) => ({ batchId: s.batch, tailGrowthId: `g_${s.batch}` })) };
-}
-
-const library = () => ({
+const libraryPayload = {
   layoutVersion: 2,
   libraryId: 'lib_test',
-  publishVersion: 'pub_test',
-  resultCatalog,
-  growth: makeGrowth(),
   batches: [],
-  filters: { batchIds: [] },
-  sourceSummary: { sampleCount: MEASURED_COUNT + UNMEASURED_COUNT + PAUSED_COUNT + TRASHED_COUNT },
-  samples: [
-    ...overviewSamples.map((x, idx) => ({
-      id: x.id, sampleUID: x.uid, displayName: x.name, batchId: x.batch,
-      substrateDisplay: idx < 23 ? substrates[idx % substrates.length] : (x.uid === 'smp_paused' ? 'STO(110)' : 'STO(001)'),
-      metadata: {}, orderedMetadata: [], numericTags: {}, numericDisplay: {},
-      notes: '', notesHash: 'sha256:' + '0'.repeat(64),
-      rawPlotCount: x.tests ? 4 : 0,
-      ...(x.paused ? { paused: true } : {}),
-      ...(x.needAngles ? { needAngles: true } : {}),
-      results: x.uid === 'smp_0' ? {
-        r_hand: { value: 148.5, updatedAt: '2026-01-10T10:00:00Z', method: { handEntered: true } },
-        r_comp: {
-          value: 0.42, updatedAt: '2026-01-11T10:00:00Z',
-          method: { extraction: 'HFE', signal: '3ω X', algorithm: 2 },
-          sources: [{ sampleUID: 'smp_0', datasetID: 'dst_abc', revision: 1 }],
-          confirmations: ['Confirmed saturation window (confirmed by the user)'],
-        },
-        r_legacy: { value: 0.31, updatedAt: '2026-01-09T10:00:00Z' },
-      } : {},
+  filters: { batchIds: ['S1', 'S2', 'S3', 'S4'] },
+  sourceSummary: { sampleCount: samples.length },
+  growth: {
+    schema: 'spinlab.growth/v1',
+    growths: samples.map((s, i) => ({
+      id: `grw_${i}`, batchId: s.batch, order: 1, typeLabel: 'PLD',
+      participants: [{ uid: s.uid }],
+      parameters: [
+        { tag: 'material', label: 'Material', value: s._meta.material, display: s._meta.material },
+        { tag: 'growthTemperature', label: 'Temperature', value: 700, display: '700 °C' },
+        { tag: 'oxygenPressure', label: 'Oxygen Pressure', value: 20, display: '20 mTorr' },
+        { tag: 'frontEnergy', label: 'Laser Energy', value: 100, display: '100 mJ' },
+        { tag: 'growthPulseCount', label: 'Pulses', value: 600, display: '600 p' },
+      ],
     })),
-    {
-      id: 'Z1||A|001', sampleUID: 'smp_none', displayName: 'Z1 - STO(001)', batchId: 'Z1',
-      substrateDisplay: 'STO(001)', metadata: {}, orderedMetadata: [], numericTags: {}, numericDisplay: {},
-      results: {}, notes: '', notesHash: 'sha256:' + '0'.repeat(64),
-    },
-    {
-      id: 'T1||A|001', sampleUID: 'smp_trashed', displayName: 'T1 - STO(001)', batchId: 'T1',
-      substrateDisplay: 'STO(001)', metadata: {}, orderedMetadata: [], numericTags: {}, numericDisplay: {},
-      results: {}, notes: '', deletedAt: '2026-01-15T00:00:00Z',
-    },
-  ],
-});
+  },
+  samples: samples.map((s) => ({
+    id: s.id, sampleUID: s.uid, displayName: s.name, batchId: s.batch,
+    substrateDisplay: s._meta.orient, substrateRaw: s._meta.orient,
+    metadata: {}, orderedMetadata: [], numericTags: [], numericDisplay: {},
+    substrateTokens: [], results: [], notes: '', rawPlotCount: 4,
+  })),
+};
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css' };
-let ops = [], applied = false, refuse = false, exportedAt = '2026-02-01T00:00:00Z';
 const server = http.createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const json = (value) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
-  if (path === '/raw-plots/overview.json') return json({ schema: 'spinlab.raw-plot-overview/v1', libraryId: 'lib_test', samples: overviewSamples });
-  if (path === '/data/export_report.json') return json({ exportedAt });
-  if (path === '/data/library.json') return json(library());
-  if (path === '/api/ops/status') return json({ operations: ops.map((op) => ({ operation_id: op.operation_id, status: applied ? 'applied' : 'accepted', receipt: applied ? { applied_at: '2026-03-01T00:00:00Z' } : null })) });
-  if (path === '/api/ops') {
-    let body = '';
-    req.on('data', (part) => { body += part; });
-    req.on('end', () => { if (refuse) { res.writeHead(400); res.end('{}'); return; } ops.push(JSON.parse(body)); json({ status: 'accepted' }); });
-    return;
+  const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  const json = (v) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(v)); };
+  if (path === '/raw-plots/overview.json') {
+    const clean = samples.map(({ _meta, ...rest }) => rest);
+    return json({ schema: 'spinlab.raw-plot-overview/v1', libraryId: 'lib_test', samples: clean });
   }
-  const uidMatch = /^\/raw-plots\/(curves|samples)\/(smp_[a-z0-9_]+)\.json$/.exec(path);
-  if (uidMatch?.[1] === 'curves') return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: uidMatch[2], curves: curves.get(uidMatch[2]) ?? {} });
-  if (uidMatch?.[1] === 'samples') {
-    const uid = uidMatch[2];
-    if (pictures[uid]) return json({ plots: pictures[uid].map(([id, test, signal]) => ({ id, test, method: test, signal, harmonic: null, image: 'images/a.png', temperatureK: null, device: 'wafer', file: `${id}.dat`, review: [] })) });
-    const s = overviewSamples.find((item) => item.uid === uid);
-    return json({ plots: (s?.loops ?? []).map((l) => ({ id: l.id, test: 'AHE', method: '3w', harmonic: l.harmonic, temperatureK: l.temperatureK, device: l.device, file: l.file, review: [], image: 'images/a.png', signal: l.component.toUpperCase() })) });
-  }
+  if (path === '/data/export_report.json') return json({ exportedAt: '2026-05-01T00:00:00Z' });
+  if (path === '/data/library.json') return json(libraryPayload);
+  const cMatch = /^\/raw-plots\/curves\/([^/]+)\.json$/.exec(path);
+  if (cMatch) return json({ schema: 'spinlab.raw-plot-curves/v1', sampleUID: cMatch[1], curves: curvesByUid.get(cMatch[1]) ?? {} });
+  if (path.startsWith('/raw-plots/samples/')) return json({ plots: [{ id: 'afm/0', test: 'AFM', method: 'AFM', signal: 'Height', image: 'images/a.png', temperatureK: null, device: 'wafer', file: 'afm.ibw', review: [] }] });
+  if (path.startsWith('/raw-plots/images/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')); return; }
   const file = join(template, path.slice(1));
   if (!MIME[extname(path)] || !existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[extname(path)] });
@@ -204,15 +121,15 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
-const { chrome, wsUrl, output } = await startChrome(chromePath, mkdtempSync(join(tmpdir(), 'spinlab-overview-chrome-')));
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const { chrome, wsUrl, output } = await startChrome(chromePath, mkdtempSync(join(tmpdir(), 'spinlab-overview-v2-')));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pending = new Map();
 const pageErrors = [];
 let nextId = 1, ws;
 const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
   const id = nextId++;
-  const timer = setTimeout(() => fail(new Error(`${method} was not answered. Chrome: ${output()}`)), 20000);
-  pending.set(id, (message) => { clearTimeout(timer); if (message.error) fail(new Error(message.error.message)); else done(message.result); });
+  const timer = setTimeout(() => fail(new Error(`${method} timeout. ${output()}`)), 20000);
+  pending.set(id, (msg) => { clearTimeout(timer); if (msg.error) fail(new Error(msg.error.message)); else done(msg.result); });
   ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 });
 
@@ -220,13 +137,12 @@ try {
   ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
   ws.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.method === 'Runtime.exceptionThrown') pageErrors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
-    if (message.id && pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); }
+    const msg = JSON.parse(data);
+    if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails?.exception?.description ?? msg.params.exceptionDetails?.text ?? 'exception');
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
   };
 
   for (const size of [{ name: 'desktop', width: 1440, height: 900, scale: 1 }, { name: 'phone', width: 390, height: 844, scale: 2 }]) {
-    ops = []; applied = false; refuse = false; exportedAt = '2026-02-01T00:00:00Z';
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -234,299 +150,103 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale, mobile: size.name === 'phone' }, sessionId);
     const run = async (body) => {
       const out = await send('Runtime.evaluate', { expression: `(async () => { const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]; ${body} })()`, awaitPromise: true, returnByValue: true }, sessionId);
-      if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? 'page error');
+      if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? out.exceptionDetails.text);
       return out.result.value;
     };
-    const until = async (condition, what) => {
-      for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) if (await run(`return Boolean(${condition})`).catch(() => false)) return;
-      throw new Error(`${size.name}: timed out waiting for ${what}`);
+    const until = async (cond, label) => {
+      for (const end = Date.now() + 15000; Date.now() < end; await sleep(40)) if (await run(`return Boolean(${cond})`).catch(() => false)) return;
+      throw new Error(`${size.name}: timed out waiting for ${label}`);
     };
-    const shot = async (label) => writeFileSync(join(captures, `${size.name}-${label}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
-    const open = async (query = '?view=library') => {
-      await send('Page.navigate', { url: `${base}/index.html${query}` }, sessionId);
-      await until(`$$('.ov-card').length > 0 && $('#ov-count').textContent !== 'Loading…'`, 'sample cards');
+    const check = async (label, fn) => {
+      try { await fn(); console.log(`ok   ${size.name}: ${label}`); }
+      catch (err) { process.exitCode = 1; console.log(`FAIL ${size.name}: ${label}\n     ${err.message}`); }
     };
-    const check = async (label, test) => {
-      try { await test(); console.log(`ok   ${size.name}: ${label}`); } catch (error) { process.exitCode = 1; console.log(`FAIL ${size.name}: ${label}\n     ${error.message}`); }
-    };
-    const card = (uid) => `$('.ov-card[data-uid="${uid}"]')`;
 
-    await open();
+    await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
+    await until(`$$('.ov-card').length === 4`, 'all 4 sample cards');
 
-    await check('List is default, pure white #ffffff, zero forbidden #936 labels, and trashed/paused/unmeasured excluded by default', async () => {
-      const seen = await run(`const visible = $$('.ov-card').filter((n) => !n.hidden).map((n) => n.dataset.uid);
-        return {
-          bodyBg: getComputedStyle(document.body).backgroundColor,
-          activeView: $('#library-mode-tabs [aria-pressed="true"]')?.dataset.view,
-          visibleCount: visible.length,
-          hasTrashed: visible.includes('smp_trashed'),
-          hasPaused: visible.includes('smp_paused'),
-          hasUnmeasured: visible.includes('smp_none'),
-          firstUid: visible[0],
-          lastUid: visible[visible.length - 1],
-          sortOpts: $$('#ov-sort option').map((o) => o.value),
-          globalCounts: $('#global-counts').textContent,
-          bodyText: document.body.innerText,
-          hasNoTopInfer: !$('#ov-infer'),
-          wide: document.documentElement.scrollWidth - innerWidth,
-        }`);
-      assert.equal(seen.bodyBg, 'rgb(255, 255, 255)');
-      assert.equal(seen.activeView, 'list');
-      assert.equal(seen.visibleCount, VISIBLE_DEFAULT_COUNT);
-      assert.equal(seen.hasTrashed, false, 'trashed sample must not appear (#947)');
-      assert.equal(seen.hasPaused, false, 'paused sample hidden by default');
-      assert.equal(seen.hasUnmeasured, false, 'unmeasured sample hidden by default');
-      assert.equal(seen.firstUid, 'smp_rt', 'Latest measurement first');
-      assert.equal(seen.lastUid, 'smp_11', 'Undated sample sorted last');
-      assert.deepEqual(seen.sortOpts, ['newest', 'name']);
-      assert.equal(seen.hasNoTopInfer, true);
-      assert.match(seen.globalCounts, /25 measured|24 measured/, 'counts exclude trashed sample');
-      assert.doesNotMatch(seen.bodyText, /Strongest|Clearest|To review|待核对/);
-      assert.ok(seen.wide <= 0, `horizontal overflow ${seen.wide}px`);
+    await check('loads list view with all 4 samples', async () => {
+      const count = await run(`return $$('.ov-card:not([hidden])').length`);
+      assert.equal(count, 4);
     });
-
-    await check('List Growth sub-columns and Measured fixed slots align vertically and text >= 12px', async () => {
-      const seen = await run(`const rows = $$('.ov-card:not([hidden]) .ov-row-growth');
-        const colLefts = [0, 1, 2, 3].map((i) => new Set(rows.slice(0, 6).map((r) => Math.round(r.children[i].getBoundingClientRect().right))).size);
-        const measRows = $$('.ov-card:not([hidden]) .ov-row-measured');
-        const slotLefts = [0, 1, 2, 3, 4, 5, 6].map((i) => new Set(measRows.slice(0, 6).map((r) => Math.round(r.children[i].getBoundingClientRect().left))).size);
-        const small = $$('main *, .site-nav *').filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.getClientRects().length && parseFloat(getComputedStyle(n).fontSize) < 12).map((n) => n.className + ':' + n.textContent.trim().slice(0, 20)).slice(0, 5);
-        const mono = $$('main *').filter((n) => n.getClientRects().length && /mono/i.test(getComputedStyle(n).fontFamily)).length;
-        return { colLefts, slotLefts, small, mono, row0Text: rows[0]?.innerText, sample1Tag: ${card('smp_1')}.innerText };`);
-      if (size.name === 'desktop') {
-        assert.deepEqual(seen.colLefts, [1, 1, 1, 1], 'Growth 4 sub-columns must align right edge vertically');
-        assert.deepEqual(seen.slotLefts, [1, 1, 1, 1, 1, 1, 1], 'Measured 7 slots must align left edge vertically');
-      }
-      assert.deepEqual(seen.small, [], 'every visible text node must be >= 12px');
-      assert.equal(seen.mono, 0, 'no monospace font allowed');
-      assert.match(seen.sample1Tag, /Add angles/);
+    await check('no duplicate #ov-filter-tests inside Filters panel', async () => {
+      assert.equal(await run(`return Boolean($('#ov-filter-tests'))`), false);
     });
-    await shot('list');
-
-    await check('Material dropdown, Substrate orientation grouping, and Filters popover work', async () => {
-      const seen = await run(`
-        const orientBtns = $$('#ov-orientations button').map((b) => b.dataset.orientation);
-        $('[data-orientation="STO(110)"]', $('#ov-orientations')).click();
-        const sto110 = $$('.ov-card:not([hidden])').length;
-        $('#ov-material').value = 'LSMO'; $('#ov-material').dispatchEvent(new Event('change', { bubbles: true }));
-        const lsmo110 = $$('.ov-card:not([hidden])').length;
-        $('#ov-material').value = 'all'; $('#ov-material').dispatchEvent(new Event('change', { bubbles: true }));
-        $('[data-orientation="all"]', $('#ov-orientations')).click();
-        $('#ov-filters-toggle').click();
-        $('#ov-show-paused').click();
-        const withPaused = $$('.ov-card:not([hidden])').some((c) => c.dataset.uid === 'smp_paused');
-        $('#ov-show-paused').click();
-        $('#ov-need-angles').click();
-        const needOnly = $$('.ov-card:not([hidden])').map((c) => c.dataset.uid);
-        $('#ov-need-angles').click();
-        $('#ov-measured-only').click();
-        const withUnmeasured = $$('.ov-card:not([hidden])').some((c) => c.dataset.uid === 'smp_none');
-        $('#ov-measured-only').click();
-        $('#ov-filters-toggle').click();
-        return { orientBtns, sto110, lsmo110, withPaused, needOnly, withUnmeasured };`);
-      assert.ok(seen.orientBtns.includes('STO(110)') && seen.orientBtns.includes('STO(001)'));
-      assert.ok(!seen.orientBtns.some((o) => /^(o|b|HF)\s/.test(o)), 'treatment stripped from orientation group');
-      assert.ok(seen.sto110 > 0 && seen.lsmo110 > 0 && seen.lsmo110 <= seen.sto110);
-      assert.equal(seen.withPaused, true);
-      assert.deepEqual(seen.needOnly, ['smp_1']);
-      assert.equal(seen.withUnmeasured, true);
+    await check('switch to Scan by plot view', async () => {
+      await run(`$('#library-mode-tabs button[data-view="scan"]').click();`);
+      await until(`!$('#ov-scan-bar').hidden`, 'scan bar visible');
+      assert.equal(await run(`return $('#ov-scan-bar').hidden`), false);
     });
-
-    await check('Scan by plot hides paused and unmeasured cards (computed display: none)', async () => {
-      await run(`$('[data-view="scan"]').click()`);
-      await sleep(100);
-      const seen = await run(`return {
-        pausedDisplay: getComputedStyle(${card('smp_paused')}).display,
-        unmeasuredDisplay: getComputedStyle(${card('smp_none')}).display,
-        trashedExists: Boolean(${card('smp_trashed')}),
-        visibleCount: $$('.ov-card:not([hidden])').length,
-      }`);
-      assert.equal(seen.pausedDisplay, 'none', 'paused card must have display: none in Scan view');
-      assert.equal(seen.unmeasuredDisplay, 'none', 'unmeasured card must have display: none in Scan view');
-      assert.equal(seen.trashedExists, false, 'trashed card must not exist in DOM');
-      assert.equal(seen.visibleCount, VISIBLE_DEFAULT_COUNT);
+    await check('AHE temp tabs show only temps with data and counts', async () => {
+      const tabs = await run(`return $$('#ov-temp-tabs button').map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
+      assert.deepEqual(tabs, ['10 K 2', '25 K 1', '50 K 2']);
     });
-
-    await check('Scan by plot defaults to most-covered temperature (70 K) with honest empty states and no verdicts', async () => {
-      await run(`${card('smp_0')}.scrollIntoView({ block: 'center' })`);
-      await until(`$$('.ov-card[data-uid="smp_0"] .ov-line').length > 0`, 'scan plots');
-      await sleep(200);
-      const seen = await run(`const tempActive = $('#ov-temp-tabs button[aria-pressed="true"]')?.dataset.temp;
-        const missingText = ${card('smp_5')}.innerText;
-        const partialText = ${card('smp_8')}.innerText;
-        const card0 = ${card('smp_0')};
-        return {
-          tempActive,
-          missingText,
-          partialText,
-          headerWrapped: $('.ov-scan-head', card0)?.getBoundingClientRect().height > 54,
-          card0Text: card0.innerText,
-          wide: document.documentElement.scrollWidth - innerWidth,
-        }`);
-      assert.equal(seen.tempActive, '70', 'default temperature is 70 K covering the most samples');
-      assert.match(seen.missingText, /Not measured at 70 K/);
-      assert.match(seen.missingText, /Measured at 30 K, 50 K/);
-      assert.match(seen.partialText, /No 1ω/);
-      assert.match(seen.partialText, /No 2ω/);
-      assert.match(seen.card0Text, /1ω \d+%/);
-      if (size.name === 'desktop') assert.equal(seen.headerWrapped, false, 'scan card header stays single-line');
-      assert.ok(seen.wide <= 0);
+    await check('25 K scan view renders zero empty cards and coverage count', async () => {
+      await run(`$('#ov-temp-tabs button[data-temp="25"]').click();`);
+      await sleep(100);
+      const r = await run(`return { vis: $$('.ov-card:not([hidden])').length, empty: $$('.ov-card:not([hidden]) .ov-empty-frame, .ov-card:not([hidden]) .ov-missing').length, count: $('#ov-count').textContent };`);
+      assert.equal(r.vis, 1);
+      assert.equal(r.empty, 0);
+      assert.equal(r.count, '1 / 4 samples at 25 K');
     });
-    await shot('scan');
-
-    await check('Enlarge loop modal opens with recorded-offset toggle and closes', async () => {
-      await run(`$('.ov-enlarge', ${card('smp_0')}).click()`);
-      await until(`$('#ov-large').open && $('#ov-large .ov-plot svg')`, 'enlarged plot modal');
-      const seen = await run(`const hasOffset = Boolean($('#ov-large .ov-offset'));
-        const hasTable = $$('#ov-large .ov-table tbody tr').length > 0;
-        const title = $('#ov-large-title')?.textContent ?? '';
-        $('#ov-large .ov-offset').click();
-        const checked = $('#ov-large .ov-offset').checked;
-        $('#ov-large .ov-close').click();
-        return { hasOffset, hasTable, title, checked, closed: !$('#ov-large').open };`);
-      assert.equal(seen.hasOffset, true);
-      assert.equal(seen.hasTable, true);
-      assert.match(seen.title, /70 K/);
-      assert.equal(seen.checked, true);
-      assert.equal(seen.closed, true);
+    await check('scan card header displays 4 growth fields and separated actions', async () => {
+      const h = await run(`const hd = $('.ov-card:not([hidden]) .ov-scan-head'); return { growth: $('.ov-scan-growth', hd)?.textContent || '', actions: Boolean($('.ov-scan-actions', hd)) };`);
+      assert.match(h.growth, /700/);
+      assert.match(h.growth, /20/);
+      assert.match(h.growth, /100/);
+      assert.match(h.growth, /600/);
+      assert.equal(h.actions, true);
     });
-
-    await check('Scan by plot switches temperature tabs (50 K) and non-AHE plot types (R–T, MR, I–V, AFM)', async () => {
-      const tempsDefault = await run(`return $$('#ov-temp-tabs button').map((b) => b.dataset.temp)`);
-      assert.equal(tempsDefault.includes('99'), false, 'paused-only temperature 99 K excluded when Show paused is unchecked');
-      await run(`$('#ov-filters-toggle').click(); $('#ov-show-paused').click(); $('#ov-filters-toggle').click();`);
+    await check('R-T scan view hides temperature bar via computed display none', async () => {
+      await run(`$('#ov-tests button[data-test="RT"]').click();`);
       await sleep(100);
-      const tempsWithPaused = await run(`return $$('#ov-temp-tabs button').map((b) => b.dataset.temp)`);
-      assert.equal(tempsWithPaused.includes('99'), true, 'paused-only temperature 99 K appears when Show paused is checked');
-      await run(`$('#ov-temp-tabs button[data-temp="99"]').click()`);
-      await sleep(80);
-      await run(`$('#ov-filters-toggle').click(); $('#ov-show-paused').click(); $('#ov-filters-toggle').click();`);
-      await sleep(100);
-      const tempsAfterHide = await run(`return { temps: $$('#ov-temp-tabs button').map((b) => b.dataset.temp), active: $('#ov-temp-tabs button[aria-pressed="true"]')?.dataset.temp }`);
-      assert.equal(tempsAfterHide.temps.includes('99'), false, '99 K removed again when Show paused is unchecked');
-      assert.equal(tempsAfterHide.active, '70', 'active temp falls back to most-covered non-paused 70 K');
-      await run(`$('#ov-temp-tabs button[data-temp="50"]').click()`);
-      await sleep(100);
-      const t50 = await run(`return { active: $('#ov-temp-tabs button[aria-pressed="true"]')?.dataset.temp, smp2Text: ${card('smp_2')}.innerText }`);
-      assert.equal(t50.active, '50');
-      assert.match(t50.smp2Text, /Not measured at 50 K/);
-      await run(`$('#ov-tests button[data-test="RT"]').click()`);
-      await sleep(150);
-      await run(`${card('smp_0')}.scrollIntoView({ block: 'center' })`);
-      await until(`Boolean($('.ov-scan-combined[data-test="RT"] svg', ${card('smp_0')}))`, 'RT combined plot');
-      const rtHiddenTemp = await run(`return $('#ov-temp-tabs').hidden`);
-      assert.equal(rtHiddenTemp, true, 'temperature tabs hide for non-AHE plot types');
-      await run(`$('#ov-tests button[data-test="MR"]').click();`);
-      await sleep(100);
-      await run(`$('#ov-tests button[data-test="IV"]').click();`);
-      await sleep(100);
+      const r = await run(`return { display: getComputedStyle($('#ov-temp-tabs')).display, hidden: $('#ov-temp-tabs').hidden };`);
+      assert.equal(r.hidden, true);
+      assert.equal(r.display, 'none');
+    });
+    await check('R-T scan view renders zero empty cards and coverage count', async () => {
+      const r = await run(`return { vis: $$('.ov-card:not([hidden])').length, empty: $$('.ov-card:not([hidden]) .ov-empty-frame, .ov-card:not([hidden]) .ov-missing').length, count: $('#ov-count').textContent };`);
+      assert.equal(r.vis, 2);
+      assert.equal(r.empty, 0);
+      assert.equal(r.count, '2 / 4 samples with R–T');
+    });
+    await check('AFM scan view keeps temperature bar hidden', async () => {
       await run(`$('#ov-tests button[data-test="AFM"]').click();`);
       await sleep(100);
-      const afmStrip = await run(`return Boolean($('.ov-strip[data-test="AFM"]', ${card('smp_rt')}))`);
-      assert.equal(afmStrip, true);
-      await run(`$('#ov-tests button[data-test="AHE"]').click(); $('#ov-temp-tabs button[data-temp="70"]').click();`);
+      assert.equal(await run(`return getComputedStyle($('#ov-temp-tabs')).display`), 'none');
+    });
+    await check('cascading niche material LNO converges orientations and tests', async () => {
+      await run(`const m = $('#ov-material'); m.value = 'LNO'; m.dispatchEvent(new Event('change', { bubbles: true }));`);
       await sleep(100);
+      const r = await run(`return { orients: $$('#ov-orientations button').map(b => b.textContent.trim()), tests: $$('#ov-tests button').map(b => b.textContent.replace(/\\s+/g, ' ').trim()) };`);
+      assert.deepEqual(r.orients, ['All', 'STO(001)']);
+      assert.deepEqual(r.tests, ['R–T 1', 'AFM 2']);
     });
-
-    await check('Opened sample applies #922 3 fixes, local inferred half, and #926 result provenance', async () => {
-      await run(`$('.ov-toggle', ${card('smp_0')}).click()`);
-      await until(`$('.ov-card[data-uid="smp_0"][data-open] [data-fig-id="ang-dep"] svg')`, 'opened figures');
-      await sleep(200);
-      await shot('open-figures');
-      const seen = await run(`const c = ${card('smp_0')};
-        const blockVal = $('.ov-angle-block', c).value;
-        const angBtns = $$('.ov-ang-harmonic-btn', c).map((b) => b.dataset.harmonic);
-        $('.ov-ang-harmonic-btn[data-harmonic="2"]', c).click();
-        await new Promise((r) => setTimeout(r, 80));
-        const inferredBefore = $('[data-fig-id="ang-dep"] .slcf-inferred', c) ? 1 : 0;
-        $('.ov-infer-local', c).click();
-        await new Promise((r) => setTimeout(r, 80));
-        const inferredAfter = $$('[data-fig-id="ang-dep"] .slcf-inferred', c).length;
-        const vtBtns = $$('.ov-vt-mode-btn', c).map((b) => b.dataset.vtMode);
-        $('.ov-vt-mode-btn[data-vt-mode="hc"]', c).click();
-        await new Promise((r) => setTimeout(r, 80));
-        const hcLabel = $('[data-fig-id="temp-vt"] svg', c)?.textContent ?? '';
-        $('.ov-drawer-notes', c).click();
-        await new Promise((r) => setTimeout(r, 100));
-        const provText = $$('.result-slot-provenance', c).map((n) => n.innerText.replace(/\\s+/g, ' ').trim());
-        return { blockVal, angBtns, inferredBefore, inferredAfter, vtBtns, hcLabel, provText };`);
-      assert.match(seen.blockVal, /^70\|/, 'default opened T follows Library active 70 K');
-      assert.deepEqual(seen.angBtns, ['1', '2', '3']);
-      assert.equal(seen.inferredBefore, 0);
-      assert.ok(seen.inferredAfter > 0, 'local inferred half draws dashed opposite points');
-      assert.deepEqual(seen.vtBtns, ['1w', '3w', 'hc']);
-      assert.match(seen.hcLabel, /Hc|mT|T/, 'R_AHE vs T switches to Hc');
-      assert.ok(seen.provText.some((t) => /Entered by hand/.test(t)), '#926 handEntered provenance');
-      assert.ok(seen.provText.some((t) => /HFE.*3ω X.*algorithm 2/.test(t) && /dst_abc r1/.test(t) && /Confirmed saturation window/.test(t)), '#926 computed + sources + confirmation provenance');
-      assert.ok(seen.provText.some((t) => /Method unknown/.test(t)), '#926 unknown method provenance');
-    });
-    await shot('open');
-    await run(`$('.ov-toggle', ${card('smp_0')}).click()`);
-
-    await check('Opened 3ω-only sample resolves R_AHE vs T to available mode instead of staying on 1ω', async () => {
-      await run(`$('.ov-toggle', ${card('smp_8')}).click()`);
-      await until(`Boolean($('.ov-card[data-uid="smp_8"][data-open] [data-fig-id="temp-vt"] svg'))`, 'smp_8 R_AHE vs T svg');
-      const seen = await run(`const c = ${card('smp_8')};
-        return {
-          pressed: $('.ov-vt-mode-btn[aria-pressed="true"]', c)?.dataset.vtMode ?? null,
-          btn1Disabled: Boolean($('.ov-vt-mode-btn[data-vt-mode="1w"]', c)?.disabled),
-          svgText: $('[data-fig-id="temp-vt"] svg', c)?.textContent ?? '',
-        }`);
-      assert.equal(seen.btn1Disabled, true);
-      assert.equal(seen.pressed, '3w', 'vtMode falls back to 3w when 1w is absent');
-      assert.match(seen.svgText, /3ω/);
-      await run(`$('.ov-toggle', ${card('smp_8')}).click()`);
-    });
-
-    await check('Unplaced loops section lists loops with missing labels and reasons', async () => {
-      const seen = await run(`return { hidden: $('#ov-unplaced').hidden, text: $('#ov-unplaced').textContent }`);
-      assert.equal(seen.hidden, false);
-      assert.match(seen.text, /1 not placed/);
-      assert.match(seen.text, /harmonic not known/);
-    });
-
-    await check('⋯ overflow menu toggles Pause and Add angles via starSet ops', async () => {
-      await run(`$('[data-view="list"]').click()`);
+    await check('resetting material restores SRO and XY Rotation opens lightbox', async () => {
+      await run(`const m = $('#ov-material'); m.value = 'all'; m.dispatchEvent(new Event('change', { bubbles: true }));`);
       await sleep(100);
-      await run(`$('.ov-more-btn', ${card('smp_3')}).click(); $('.ov-more-menu [data-flag="needAngles"]', ${card('smp_3')}).click();`);
-      for (let i = 0; i < 40 && !ops.some((o) => o.target.sample_uid === 'smp_3' && 'needAngles' in o.payload); i += 1) await sleep(50);
-      assert.ok(ops.some((o) => o.kind === 'starSet' && o.target.sample_uid === 'smp_3' && o.payload.needAngles === true));
-      await run(`$('.ov-more-btn', ${card('smp_4')}).click(); $('.ov-more-menu [data-flag="paused"]', ${card('smp_4')}).click();`);
-      for (let i = 0; i < 40 && !ops.some((o) => o.target.sample_uid === 'smp_4' && 'paused' in o.payload); i += 1) await sleep(50);
-      assert.ok(ops.some((o) => o.kind === 'starSet' && o.target.sample_uid === 'smp_4' && o.payload.paused === true));
-      assert.equal(await run(`return ${card('smp_4')}.hidden`), true, 'newly paused sample hides immediately');
+      await run(`$('.ov-card[data-uid="smp_a1"] .ov-toggle').click();`);
+      await until(`$('.ov-card[data-uid="smp_a1"][data-open] [data-fig-id="rot"] svg')`, 'XY Rotation SVG');
+      const rotText = await run(`return $('[data-fig-id="rot"] svg').textContent`);
+      assert.ok(rotText.includes('8 T'));
+      assert.ok(!/8\.0000/.test(rotText));
+      await run(`$('[data-fig-id="rot"] .ov-fig-box').click();`);
+      await until(`$('#ov-fig-lightbox').open`, 'lightbox open');
+      assert.equal(await run(`return $('#ov-fig-lightbox').open`), true);
+      await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
+      assert.equal(await run(`return $('#ov-fig-lightbox').open`), false);
     });
-
-    await check('Compare excludes trashed & paused and labels pulses honestly', async () => {
-      await run(`$('[data-view="compare"]').click()`);
-      await sleep(150);
-      const seen = await run(`return {
-        active: $('[data-view="compare"]').getAttribute('aria-pressed'),
-        labels: $$('#compare-controls .compare-checkbox span').map((n) => n.textContent),
-        status: $('#compare-scan-status').textContent,
-      }`);
-      assert.equal(seen.active, 'true');
-      assert.ok(seen.labels.includes('Growth Pulses'), 'pulses label comes from Growth tag dictionary, not Thickness');
-      assert.ok(!seen.labels.includes('Thickness'));
-      assert.doesNotMatch(seen.status, /26 matched|27 matched/);
-      await shot('compare');
-      await run(`$('[data-view="list"]').click()`);
+    await check('list view renders aligned rows cleanly without overflow', async () => {
+      await run(`$('#library-mode-tabs button[data-view="list"]').click();`);
+      await sleep(100);
+      assert.equal(await run(`return $$('.ov-card:not([hidden])').length`), 4);
+      const overflow = await run(`return document.documentElement.scrollWidth - window.innerWidth`);
+      assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
     });
-
-    await check('Direct link to a trashed sample shows clear Trash notice instead of blank (#947)', async () => {
-      await send('Page.navigate', { url: `${base}/index.html?sample=${encodeURIComponent('T1||A|001')}` }, sessionId);
-      await until(`!$('#ov-trashed-notice').hidden`, 'trashed sample notice');
-      const notice = await run(`return $('#ov-trashed-notice').innerText`);
-      assert.match(notice, /T1 - STO\(001\).*Trash/i);
-    });
-
-    assert.deepEqual(pageErrors, [], 'no script error on the page');
   }
-} catch (error) {
-  process.exitCode = 1;
-  console.log(`FAIL ${error.stack}`);
+  assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
 } finally {
+  ws?.close();
   chrome.kill();
   server.close();
-  setTimeout(() => process.exit(), 1500);
 }

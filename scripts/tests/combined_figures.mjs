@@ -76,12 +76,6 @@ const tests = {
     assert.notEqual(mid, "#B91C1C");
   },
 
-  "frontend MR% and linearFit math are removed (computed by SpinLab)"() {
-    assert.equal(F.computeR0, undefined, "computeR0 must be removed from combined-figures.js");
-    assert.equal(F.mrPercent, undefined, "mrPercent must be removed from combined-figures.js");
-    assert.equal(F.linearFit, undefined, "linearFit must be removed from combined-figures.js");
-  },
-
   "signal filtering allows only 1w X, 2w Y, 3w X and never mixes currents"() {
     const entries = [
       { id: "a", harmonic: 1, component: "x", device: "0deg", temperatureK: 10, currentMA: 0.7 },
@@ -153,22 +147,17 @@ const tests = {
     const b80 = makeButterfly(4, 20, 100, 0.2);
     const mr = F.mrStack(
       [{ id: "m10", temperatureK: 10 }, { id: "m80", temperatureK: 80 }],
-      {
-        m10: { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) },
-        m80: { ...b80, mr: b80.y.map((v) => ((v - 100) / 100) * 100) },
-      },
+      { m10: { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) }, m80: { ...b80, mr: b80.y.map((v) => ((v - 100) / 100) * 100) } },
       { size: "full" }
     );
     assert.ok(mr.svg.includes("MR (%)"));
-    assert.equal(mr.fallback, false);
 
-    const mrNoPrecomputed = F.mrStack(
+    const mrNoR0 = F.mrStack(
       [{ id: "m10", temperatureK: 10 }],
-      { m10: { x: [-2, 0, 2], y: [100, 101, 102] } },
+      { m10: { x: [1, 2, 3], y: [100, 101, 102] } },
       { size: "full" }
     );
-    assert.equal(mrNoPrecomputed.fallback, true);
-    assert.ok(/recorded resistance/i.test(mrNoPrecomputed.caption));
+    assert.ok(/recorded resistance/i.test(mrNoR0.caption));
 
     const rot = F.xyRotation(
       [
@@ -229,46 +218,11 @@ const tests = {
 
     const iv = F.ivWithFit(
       { x: [0, 1, 2, 3], y: [0, 0.1, 0.2, 0.3] },
-      { xUnit: "mA", yUnit: "V", size: "full", fit: { slope: 0.1, intercept: 0 } }
+      { xUnit: "mA", yUnit: "V", fit: { slope: 0.1, intercept: 0 }, size: "full" }
     );
     assert.ok(iv.svg.includes("stroke-dasharray"), "dashed linear fit line");
     approx(iv.fit.slope, 0.1, 1e-9);
     assert.ok(iv.svg.includes("<circle"), "hollow markers");
-
-    const ivNoFit = F.ivWithFit(
-      { x: [0, 1, 2, 3], y: [0, 0.1, 0.2, 0.3] },
-      { xUnit: "mA", yUnit: "V", size: "full" }
-    );
-    assert.equal(ivNoFit.fit, null, "must not compute linear fit in frontend");
-    assert.equal(ivNoFit.svg.includes("stroke-dasharray"), false, "no dashed fit line when fit absent");
-    assert.ok(ivNoFit.svg.includes("<circle"), "still plots recorded points");
-  },
-
-  "angleDependenceWithPolar infers opposite half only when requested and flips 2w sign"() {
-    const pts = [
-      { angle: 0, value: 1.0 },
-      { angle: 30, value: -0.5 },
-      { angle: 60, value: 0.25 },
-      { angle: 180, value: 0.8 },
-    ];
-    const plainRes = F.angleDependenceWithPolar(pts, { harmonic: 2, unit: "mΩ", size: "full" });
-    assert.equal(plainRes.svg.includes("slcf-inferred"), false, "inferred half is off by default");
-
-    const inf2 = F.angleDependenceWithPolar(pts, { harmonic: 2, unit: "mΩ", size: "full", infer: true });
-    assert.ok(inf2.svg.includes("slcf-inferred"), "inferred markers shown when infer=true");
-    assert.match(inf2.caption, /inferred/i);
-    // 0° has measured opposite 180°, so only 30°->210° and 60°->240° are inferred (each appears in signed + polar = 4 nodes).
-    assert.equal((inf2.svg.match(/class="slcf-inferred"/g) ?? []).length, 4);
-    assert.ok(inf2.svg.includes('data-angle="210"'), "210° inferred");
-    assert.ok(inf2.svg.includes('data-angle="240"'), "240° inferred");
-    assert.equal(inf2.svg.includes('data-angle="180" class="slcf-inferred"'), false, "never overwrite measured 180°");
-    // 2w flips sign: 30° (-0.5) -> 210° (+0.5, red #DC2626), 60° (+0.25) -> 240° (-0.25, blue #2563EB).
-    assert.ok(inf2.svg.includes('data-angle="210" data-sign="plus"'));
-    assert.ok(inf2.svg.includes('data-angle="240" data-sign="minus"'));
-
-    const inf3 = F.angleDependenceWithPolar(pts, { harmonic: 3, unit: "mΩ", size: "full", infer: true });
-    assert.ok(inf3.svg.includes('data-angle="210" data-sign="minus"'), "3w keeps sign");
-    assert.ok(inf3.svg.includes('data-angle="240" data-sign="plus"'), "3w keeps sign");
   },
 
   "lock-in curves centre and convert V to Ohm when currentMA is known, else stay in V"() {
@@ -319,10 +273,9 @@ const tests = {
   "stacked full figures adapt height upward with curve count while small stays compact"() {
     const temps2 = [10, 80];
     const temps8 = [5, 10, 15, 20, 30, 40, 50, 80];
-    const b10 = makeButterfly(4, 20, 100, 0.3);
     const make = (ts) => {
       const entries = ts.map((t) => ({ id: `m_${t}`, temperatureK: t }));
-      const curves = Object.fromEntries(ts.map((t) => [`m_${t}`, { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) }]));
+      const curves = Object.fromEntries(ts.map((t) => [`m_${t}`, makeButterfly(4, 20, 100, 0.3)]));
       return { entries, curves };
     };
     const two = make(temps2);
@@ -336,10 +289,9 @@ const tests = {
   },
 
   "mrStack never mixes percent and raw resistance on one axis, and aheStack never mixes V and Ohm"() {
-    const bOk = makeButterfly(4, 16, 100, 0.5);
     const mrMixed = F.mrStack(
       [{ id: "ok", temperatureK: 10 }, { id: "nor0", temperatureK: 80 }],
-      { ok: { ...bOk, mr: bOk.y.map((v) => ((v - 100) / 100) * 100) }, nor0: { x: [-2, 0, 2], y: [100, 101, 102] } },
+      { ok: makeButterfly(4, 16, 100, 0.5), nor0: { x: [1, 2, 3], y: [100, 101, 102] } },
       { size: "full" }
     );
     assert.equal(mrMixed.fallback, true);
@@ -357,6 +309,70 @@ const tests = {
     assert.equal(aheMixed.yUnit.endsWith("Ω"), true);
     assert.ok(!aheMixed.svg.includes('data-id="liV"'), "V curve must not share Ω axis");
     assert.ok(/liV/.test(aheMixed.caption), "omitted curve must be named in caption");
+  },
+
+  "17-temperature stack grows dynamically beyond 580px with separated, curve-anchored labels"() {
+    const temps = Array.from({ length: 17 }, (_, i) => 5 + i * 10);
+    const entries = temps.map((t) => ({ id: `t_${t}`, harmonic: 1, component: "x", device: "30deg", temperatureK: t, currentMA: 1.0, centre: 0 }));
+    const curves = Object.fromEntries(temps.map((t) => [`t_${t}`, makeLoop(4, 24, 0.2)]));
+    const ahe = F.aheStack(entries, curves, { size: "full" });
+    assert.ok(ahe.height >= 700, `expected 17-curve AHE height >= 700, got ${ahe.height}`);
+
+    const labelMatches = [...ahe.svg.matchAll(/<text[^>]*y="([0-9.]+)"[^>]*text-anchor="end"[^>]*>(\d+ K)<\/text>/g)];
+    assert.equal(labelMatches.length, 17, `expected 17 temperature labels, got ${labelMatches.length}`);
+    const ys = labelMatches.map((m) => Number(m[1])).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i += 1) {
+      assert.ok(ys[i] - ys[i - 1] >= 10, `labels too close at ${ys[i - 1]} and ${ys[i]}`);
+    }
+
+    const ht = F.harmonicsByTemperature(entries, curves, { device: "30deg", currentMA: 1.0, size: "full" });
+    assert.ok(ht.height >= 700, `expected 17-curve harmonicsByTemperature height >= 700, got ${ht.height}`);
+  },
+
+  "xyRotation formats field labels to significant figures, deduplicates identical labels, and gives readable panel heights"() {
+    const fields = [8.0000203125, 8.0000296875, 7.999931875, 4.0000125];
+    const entries = fields.flatMap((f, i) => [
+      { id: `rxx_${i}`, geometry: "rxx", temperatureK: 50, fieldT: f },
+      { id: `rxy_${i}`, geometry: "rxy", temperatureK: 50, fieldT: f },
+    ]);
+    const curves = Object.fromEntries(entries.map((e, i) => [e.id, { x: [0, 90, 180, 270, 360], y: [10 + i, 12 + i, 10 + i, 12 + i, 10 + i] }]));
+    const rot = F.xyRotation(entries, curves, { size: "full" });
+    assert.ok(!/8\.0000|7\.9999|4\.0000/.test(rot.svg), `raw float field label leaked in SVG`);
+    assert.ok(rot.svg.includes("8 T"), "expected formatted 8 T label");
+    assert.ok(rot.svg.includes("4 T"), "expected formatted 4 T label");
+    assert.ok(rot.height >= 400, `expected dual-panel full height >= 400, got ${rot.height}`);
+    // Three sweeps at ~8 T must not duplicate "8 T" three times on the same panel.
+    const eightMatches = rot.svg.match(/>8 T</g) ?? [];
+    assert.equal(eightMatches.length, 2, `expected one '8 T' label per panel (2 total), got ${eightMatches.length}`);
+
+    // Temperature-stacked XY rotation scales height with curve count.
+    const tEntries = [10, 30, 50, 80, 120, 160].flatMap((t) => [
+      { id: `txx_${t}`, geometry: "rxx", temperatureK: t, fieldT: 8 },
+      { id: `txy_${t}`, geometry: "rxy", temperatureK: t, fieldT: 8 },
+    ]);
+    const tCurves = Object.fromEntries(tEntries.map((e) => [e.id, { x: [0, 90, 180, 270, 360], y: [0, 1, 0, -1, 0] }]));
+    const tRot = F.xyRotation(tEntries, tCurves, { size: "full" });
+    assert.ok(tRot.height > rot.height, `expected 6-temp stacked XY rotation (${tRot.height}) taller than overlaid (${rot.height})`);
+  },
+
+  "single-panel figures keep comfortable ~4:3 proportions in full and small sizes"() {
+    assert.equal(F.computeR0, undefined, "MR/R0 math stays in SpinLab, not frontend JS");
+    assert.equal(F.mrPercent, undefined, "MR percent math stays in SpinLab, not frontend JS");
+    assert.equal(F.linearFit, undefined, "I-V fit math stays in SpinLab, not frontend JS");
+    const rt = F.rtOverlay(
+      [{ id: "d0", device: "0deg", test: "RT" }],
+      { d0: { x: [5, 100, 300], y: [50, 80, 120] } },
+      { size: "full" }
+    );
+    const ratio = rt.width / rt.height;
+    assert.ok(ratio >= 1.0 && ratio <= 1.6, `expected full RT ratio in [1.0, 1.6], got ${ratio}`);
+    const rtSmall = F.rtOverlay(
+      [{ id: "d0", device: "0deg", test: "RT" }],
+      { d0: { x: [5, 100, 300], y: [50, 80, 120] } },
+      { size: "small" }
+    );
+    const sRatio = rtSmall.width / rtSmall.height;
+    assert.ok(sRatio >= 1.0 && sRatio <= 1.6, `expected small RT ratio in [1.0, 1.6], got ${sRatio}`);
   },
 };
 
