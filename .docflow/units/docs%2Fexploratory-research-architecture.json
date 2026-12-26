@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T05:54:04.663Z",
+  "updatedAt": "2026-12-26T06:29:05.181Z",
   "task": {
     "id": "docs/exploratory-research-architecture",
     "branch": "docs/exploratory-research-architecture",
@@ -8,15 +8,26 @@
     "task": "Development branch: docs/exploratory-research-architecture",
     "started": "2026-12-26T13:53:24+08:00",
     "status": "In progress",
-    "current": "docs(architecture): draft exploratory research architecture and design language proposal",
+    "current": "Move the Library and News plan from docs into the PR description",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T14:28:44+08:00",
+        "text": "docs(architecture): draft exploratory research architecture and design language proposal"
+      }
+    ],
     "commits": [
       {
         "sha": "0c35debe7e49b7fe115fc0867186052d27b58f11",
         "branch": "docs/exploratory-research-architecture",
         "timestamp": "2026-12-26T13:53:24+08:00",
         "message": "docs(architecture): draft exploratory research architecture and design language proposal"
+      },
+      {
+        "sha": "3489211e9176a8deed7a47ed22649eedee07dac0",
+        "branch": "docs/exploratory-research-architecture",
+        "timestamp": "2026-12-26T14:28:44+08:00",
+        "message": "Move the Library and News plan from docs into the PR description"
       }
     ],
     "pr": {
