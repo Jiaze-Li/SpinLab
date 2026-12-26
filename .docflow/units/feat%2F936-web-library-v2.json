@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T12:59:39.296Z",
+  "updatedAt": "2026-12-26T12:59:40.044Z",
   "task": {
     "id": "feat/936-web-library-v2",
     "branch": "feat/936-web-library-v2",
@@ -36,7 +36,7 @@
       "title": "Objective pure-white Web Library UI with trash filter and result provenance",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/967",
       "merged": false,
-      "updatedAt": "2026-12-26T12:55:25Z"
+      "updatedAt": "2026-12-26T12:59:25Z"
     },
     "completed": null,
     "outcome": null
