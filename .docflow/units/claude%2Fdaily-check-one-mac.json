@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:41:04.285Z",
+  "updatedAt": "2026-12-26T06:41:37.127Z",
   "task": {
     "id": "claude/daily-check-one-mac",
     "branch": "claude/daily-check-one-mac",
@@ -30,7 +30,14 @@
         "message": "Leave the file that picks the Mac as it is; the testing document says who uses it"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 937,
+      "state": "open",
+      "title": "Give the daily check either Mac and ask for one, not two",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/937",
+      "merged": false,
+      "updatedAt": "2026-12-26T06:41:11Z"
+    },
     "completed": null,
     "outcome": null
   }
