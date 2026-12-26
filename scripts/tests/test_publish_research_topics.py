@@ -796,7 +796,9 @@ def _check_page_with_chrome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scr
     folder = tmp_path / "site"
     folder.mkdir()
     (folder / "topics.html").write_text(
-        '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1></main></body></html>', encoding="utf-8")
+        '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1></main><script src="topics.js"></script></body></html>',
+        encoding="utf-8")
+    (folder / "topics.js").write_text("", encoding="utf-8")
     chrome = tmp_path / "chrome"
     chrome.write_text("#!/bin/sh\n" + script)
     chrome.chmod(0o755)
