@@ -19,7 +19,14 @@
         "message": "Read the GitHub Mac's test log with gh 2.105 and with older versions"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 953,
+      "state": "open",
+      "title": "Read the GitHub Mac's test log with gh 2.105 and with older versions",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/953",
+      "merged": false,
+      "updatedAt": "2026-12-26T07:32:56Z"
+    },
     "completed": null,
     "outcome": null
   }
