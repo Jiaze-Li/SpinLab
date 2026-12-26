@@ -77,7 +77,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Context
 
-    var lastLibraryRootPath: String = ""
+    let libraryLink = WorkbenchLibraryLink()
     var cachedSampleNumericDisplay: [String: [String: String]] = [:]
     /// The hit that was actually analyzed (not the search list's first entry): title tokens bind to it.
     var analyzedHit: WorkflowMeasurementSearchHit?
@@ -110,6 +110,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - WorkbenchSaveCoordinating
 
+    /// This workflow shows no related charts.
     func refreshRelatedCharts() {}
 
     func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
@@ -497,10 +498,6 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
     var activePdfData: Data? { renderedPdfData }
     var activeLayout: WorkbenchPlotLayout? { nil }
     var seriesLabelOverrides: [String: String] { [:] }
-    var relatedCharts: [WorkbenchResultReference]? { nil }
-    var libraryRootURL: URL? {
-        lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
-    }
 }
 
 // MARK: - WorkbenchFigurePaging
@@ -582,9 +579,7 @@ extension AFMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
             in: config.cachedSearchResults, file: pack.filePaths.first, sampleKey: pack.sampleKeys.first)
         analyzedNumericDisplay = config.analyzedNumericDisplay
 
-        if lastLibraryRootPath.isEmpty, let vaultRoot = vault?.libraryRootPath, !vaultRoot.isEmpty {
-            lastLibraryRootPath = vaultRoot
-        }
+        adoptLibraryRootIfUnset(from: vault)
 
         seedSelection(Set(config.selectedSearchResultIDs), config.cachedSearchResults)
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)

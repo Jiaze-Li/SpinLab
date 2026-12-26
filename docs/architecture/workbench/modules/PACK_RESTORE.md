@@ -28,7 +28,7 @@ Restore is the one documented exception to the sibling-mutation rule: it may wri
 | Restored state | Workflows |
 |---|---|
 | `cachedSearchResults`; selection via `seedSelection`; canonical search via the `restoreSearchState` callback (message "Restored from analysis pack") | all |
-| `cachedInputFiles`, `cachedSampleKeys` (AHE: `lastRenderedSampleKeys`), `lastLibraryRootPath` from the vault | all |
+| `cachedInputFiles`, `cachedSampleKeys` (AHE: `lastRenderedSampleKeys`), `lastLibraryRootPath` from the vault when unset (`adoptLibraryRootIfUnset`, `Shell/State/WorkbenchLibraryLink.swift`) | all |
 | `tabs` display state (`restoreStates`, `activeTab`, `showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `legendAnchor`), `titleTemplate`, `minGapFraction` | AHE, IV, RT, XY, 3ω |
 | `heatmapDisplayState`; RSM `activeView`; AFM `processingConfiguration`, `scaleBar` | RSM, AFM |
 | Workflow physics settings: IV `ch1Component`, `ch2Component`, `xCurrentBasis`, fit and angular-fit settings, applied before re-render; XY `phiOffsetOverrides`, `centerBaseline`, `linearDetrend`; 3ω `geometry`, `fitRanges`, methods, scaling target, `temperatureDependenceDisplayState`, display units | per workflow |

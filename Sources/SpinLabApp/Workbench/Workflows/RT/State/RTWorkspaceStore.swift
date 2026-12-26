@@ -66,9 +66,9 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored var standardResolverFactory: ((String) -> AnalyzeRTWorkflowUseCase.StandardResolver)?
     var formalPlotSampleNames: [String] { cachedSampleKeys }
 
-    // MARK: - Context from WorkbenchFeatureStore
+    // MARK: - Library root and related charts
 
-    var lastLibraryRootPath: String = ""
+    let libraryLink: WorkbenchLibraryLink
 
     // MARK: - Persistence
 
@@ -79,11 +79,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     var warningLog: WorkbenchWarningLog = WorkbenchWarningLog()
 
-    // MARK: - Related charts
-
-    private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
-
     // MARK: - Analysis Pack
 
     @ObservationIgnored var vault: AnalysisVault?
@@ -92,11 +87,10 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Environment
 
     let workflowID: String
-    @ObservationIgnored private let env: WorkbenchEnvironment
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.env = env
+        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
     }
 
     // MARK: - Private
@@ -106,7 +100,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit {
         analysisTask?.cancel()
-        relatedChartsTask?.cancel()
     }
 
     // MARK: - Save to Library
@@ -136,32 +129,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    // MARK: - Related charts
-
-    func refreshRelatedCharts() {
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-
-        let keys = cachedSampleKeys
-        let rootPath = lastLibraryRootPath
-        guard !keys.isEmpty, !rootPath.isEmpty else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        guard env.fileManager.fileExists(atPath: rootPath) else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        let rootURL = URL(fileURLWithPath: rootPath)
-        relatedChartsTask = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) {
-                LoadRelatedChartsUseCase().execute(sampleKeys: keys, libraryRootURL: rootURL)
-            }.value
-            guard !Task.isCancelled, let self else { return }
-            self.relatedChartsGrouped = result
-        }
-    }
-
     // MARK: - Clear
 
     func clearPlot() {
@@ -180,9 +147,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         openedFormalPlotTarget = nil
         isDisplayRendering = false
         didDisplayRenderFail = false
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-        relatedChartsGrouped = [:]
+        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
@@ -393,9 +358,7 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
         cachedInputFiles = pack.filePaths
         cachedSampleKeys = pack.sampleKeys
 
-        if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
-            lastLibraryRootPath = root
-        }
+        adoptLibraryRootIfUnset(from: vault)
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
@@ -433,19 +396,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
     var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
     var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-
-    var relatedCharts: [WorkbenchResultReference]? {
-        guard let payload = tabs.activeOutput.manifestPayload else { return nil }
-        let inputFiles = payload.series.compactMap(\.sourceRef)
-        guard !inputFiles.isEmpty else { return nil }
-        let key = InputFilesCanonicalKey.make(from: inputFiles)
-        let charts = relatedChartsGrouped[key] ?? []
-        return charts.isEmpty ? nil : charts
-    }
-
-    var libraryRootURL: URL? {
-        lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
-    }
 
     // MARK: - Private helpers
 

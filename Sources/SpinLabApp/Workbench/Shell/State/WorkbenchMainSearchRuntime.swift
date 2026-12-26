@@ -308,6 +308,7 @@ final class WorkbenchMainSearchRuntime {
         dataActor: (any SpinLabDataActing)?
     ) async {
         projectSearchResults(result, for: wf)
+        store.workspace(for: wf)?.lastLibraryRootPath = libraryRootPath ?? ""
         if wf == store.aheWorkspace.workflowID {
             store.aheWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
@@ -321,35 +322,30 @@ final class WorkbenchMainSearchRuntime {
                 dataActor: dataActor
             )
         } else if wf == store.xyRotationWorkspace.workflowID {
-            store.xyRotationWorkspace.lastLibraryRootPath = libraryRootPath ?? ""
             store.xyRotationWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
                 libraryRootPath: libraryRootPath,
                 dataActor: dataActor
             )
         } else if wf == store.ivWorkspace.workflowID {
-            store.ivWorkspace.lastLibraryRootPath = libraryRootPath ?? ""
             store.ivWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
                 libraryRootPath: libraryRootPath,
                 dataActor: dataActor
             )
         } else if wf == store.rsmWorkspace.workflowID {
-            store.rsmWorkspace.lastLibraryRootPath = libraryRootPath ?? ""
             store.rsmWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
                 libraryRootPath: libraryRootPath,
                 dataActor: dataActor
             )
         } else if wf == store.rtWorkspace.workflowID {
-            store.rtWorkspace.lastLibraryRootPath = libraryRootPath ?? ""
             store.rtWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
                 libraryRootPath: libraryRootPath,
                 dataActor: dataActor
             )
         } else if wf == store.afmWorkspace.workflowID {
-            store.afmWorkspace.lastLibraryRootPath = libraryRootPath ?? ""
             store.afmWorkspace.cachedSampleNumericDisplay = await Self.buildNumericDisplayCache(
                 from: result,
                 libraryRootPath: libraryRootPath,
@@ -380,27 +376,6 @@ final class WorkbenchMainSearchRuntime {
         let next = (searchStateRevision[wf] ?? 0) &+ 1
         searchStateRevision[wf] = next
         return next
-    }
-
-    private func lastLibraryRootPath(for wf: String) -> String {
-        if wf == store.aheWorkspace.workflowID { return store.aheWorkspace.lastLibraryRootPath }
-        if wf == store.threeOmegaWorkspace.workflowID { return store.threeOmegaWorkspace.lastLibraryRootPath }
-        if wf == store.xyRotationWorkspace.workflowID { return store.xyRotationWorkspace.lastLibraryRootPath }
-        if wf == store.ivWorkspace.workflowID { return store.ivWorkspace.lastLibraryRootPath }
-        if wf == store.rsmWorkspace.workflowID { return store.rsmWorkspace.lastLibraryRootPath }
-        if wf == store.rtWorkspace.workflowID { return store.rtWorkspace.lastLibraryRootPath }
-        if wf == store.afmWorkspace.workflowID { return store.afmWorkspace.lastLibraryRootPath }
-        return ""
-    }
-
-    private func setLastLibraryRootPath(_ path: String, for wf: String) {
-        if wf == store.aheWorkspace.workflowID { store.aheWorkspace.lastLibraryRootPath = path }
-        else if wf == store.threeOmegaWorkspace.workflowID { store.threeOmegaWorkspace.lastLibraryRootPath = path }
-        else if wf == store.xyRotationWorkspace.workflowID { store.xyRotationWorkspace.lastLibraryRootPath = path }
-        else if wf == store.ivWorkspace.workflowID { store.ivWorkspace.lastLibraryRootPath = path }
-        else if wf == store.rsmWorkspace.workflowID { store.rsmWorkspace.lastLibraryRootPath = path }
-        else if wf == store.rtWorkspace.workflowID { store.rtWorkspace.lastLibraryRootPath = path }
-        else if wf == store.afmWorkspace.workflowID { store.afmWorkspace.lastLibraryRootPath = path }
     }
 
     /// Resolves, right now while `store` is known-alive, a writer closure that captures the
@@ -434,15 +409,14 @@ final class WorkbenchMainSearchRuntime {
         return nil
     }
 
-    /// Resolves the library root for a workflow the same way Pack restore already does
-    /// (`ThreeOmegaWorkspaceStore+Pack.swift` and peers): use the workspace's own cached
-    /// root if set, otherwise fall back to the vault's configured root and persist it back.
+    /// The workflow's Library root; without one, the vault's root, which the workflow then keeps
+    /// (as a pack restore does).
     private func resolvedLibraryRootPath(for wf: String) -> String? {
-        let current = lastLibraryRootPath(for: wf)
-        if !current.isEmpty { return current }
-        guard let fallback = store.analysisVault.libraryRootPath, !fallback.isEmpty else { return nil }
-        setLastLibraryRootPath(fallback, for: wf)
-        return fallback
+        guard let workspace = store.workspace(for: wf) else {
+            return store.analysisVault.libraryRootPath.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        workspace.adoptLibraryRootIfUnset(from: store.analysisVault)
+        return workspace.lastLibraryRootPath.isEmpty ? nil : workspace.lastLibraryRootPath
     }
 
     /// Rebuilds `cachedSampleNumericDisplay` for every unique sampleKey among restored hits.

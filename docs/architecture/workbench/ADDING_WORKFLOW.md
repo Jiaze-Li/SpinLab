@@ -84,7 +84,8 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
    | Typed key | `SpinLabDomain/Workflow/WorkflowKey.swift` |
    | Rule Book entry (canonical id, display name, condition fields) | `SpinLabApp/config/workflow.json`, read by `WorkflowDefinitionStore` |
    | Workbench kind + exhaustive switches | `WorkbenchWorkflowKind` (`Shell/State/WorkbenchWorkflowKind.swift`); the compiler then points at each switch |
-   | Store property + kind mapping | `WorkbenchFeatureStore` (`workflowKind(for:)`) |
+   | Store property + kind mapping | `WorkbenchFeatureStore` (`workflowKind(for:)`, `workspace(for:)`) |
+   | Library root and related charts | The store holds one `WorkbenchLibraryLink` (`Shell/State/WorkbenchLibraryLink.swift`) and keeps no root or loading code of its own |
    | View dispatch | `WorkflowWorkspaceRegistry` `leftContent` / `rightContent` (unknown IDs show `NotImplementedWorkflowView`) |
    | Search mirror projection / clear | `WorkbenchMainSearchRuntime` `projectSearchResults` / `clearSearchMirrors` |
    | Standard Dataset input | `WorkbenchV2InputRegistry` — without it the workflow gets no V2 hits |

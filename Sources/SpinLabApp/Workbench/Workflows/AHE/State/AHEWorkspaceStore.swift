@@ -127,35 +127,9 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var ingestionResult: AHEIngestionResult?
     @ObservationIgnored private(set) var cachedCorrectedSeries: [WorkbenchPlotSeries]?
 
-    // MARK: - Related charts (hover popover)
+    // MARK: - Library root and related charts (hover popover)
 
-    private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
-
-    func refreshRelatedCharts() {
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-
-        let keys = lastRenderedSampleKeys
-        let rootPath = lastLibraryRootPath
-        // TODO(boundary): replace raw root-path probing with a shared library-root access helper.
-        guard !keys.isEmpty, !rootPath.isEmpty else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        let rootURL = URL(fileURLWithPath: rootPath)
-        guard env.fileManager.fileExists(atPath: rootPath) else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        relatedChartsTask = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) {
-                LoadRelatedChartsUseCase().execute(sampleKeys: keys, libraryRootURL: rootURL)
-            }.value
-            guard !Task.isCancelled, let self else { return }
-            self.relatedChartsGrouped = result
-        }
-    }
+    let libraryLink: WorkbenchLibraryLink
 
     // MARK: - Multi-tab render state (shell capability)
 
@@ -184,7 +158,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     /// Updated by WorkbenchFeatureStore when search results change.
     var cachedSearchResults: [WorkflowMeasurementSearchHit] = []
     /// Updated by WorkbenchFeatureStore when a search runs. Required for artifact I/O.
-    var lastLibraryRootPath: String = ""
 
     /// Sample keys snapshot from the render that produced current plot.
     @ObservationIgnored
@@ -208,11 +181,10 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Environment
 
     let workflowID: String
-    @ObservationIgnored private let env: WorkbenchEnvironment
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.env = env
+        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
     }
 
     // MARK: - Private
@@ -223,7 +195,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private var _renderRevision: UInt64 = 0
     deinit {
         plotTask?.cancel()
-        relatedChartsTask?.cancel()
     }
 
     // MARK: - Rerender (style-only, from cached ingestion)
@@ -325,9 +296,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         cachedInputFiles = []
         activePackID = nil
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-        relatedChartsGrouped = [:]
+        libraryLink.clearRelatedCharts()
     }
 
     func clearResults() {
@@ -643,10 +612,7 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
         lastRenderedSampleLabelsByKey = restoredLabels
         lastRenderedConditionsBySampleKey = restoredConditions
 
-        // Restore library root from vault
-        if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
-            lastLibraryRootPath = root
-        }
+        adoptLibraryRootIfUnset(from: vault)
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
 
@@ -859,15 +825,4 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
     var activePdfData: Data? { tabs.activePdfData }
     var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
-    var relatedCharts: [WorkbenchResultReference]? {
-        guard let payload = tabs.activeManifestPayload else { return nil }
-        let inputFiles = payload.series.compactMap(\.sourceRef)
-        guard !inputFiles.isEmpty else { return nil }
-        let key = InputFilesCanonicalKey.make(from: inputFiles)
-        let charts = relatedChartsGrouped[key] ?? []
-        return charts.isEmpty ? nil : charts
-    }
-    var libraryRootURL: URL? {
-        lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
-    }
 }

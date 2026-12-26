@@ -8,7 +8,7 @@
   "func cancelInflightWork()": 2,
   "func clearPlot()": 1,
   "func clearResults()": 5,
-  "func refreshRelatedCharts()": 2,
+  "func refreshRelatedCharts()": 1,
   "func rerenderForStyleChange()": 4,
   "func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot)": 3,
   "func togglePointLabelVisibility(sampleID: String, pointIndex: Int)": 1,
@@ -26,11 +26,9 @@
   "var canReorderSeries: Bool": 3,
   "var hasAnalysisResult: Bool": 3,
   "var id: String": 1,
-  "var libraryRootURL: URL?": 6,
   "var packInputFiles: [String]": 5,
   "var packSampleKeys: [String]": 5,
   "var packSupported: Bool": 2,
   "var packWorkflowID: String": 6,
-  "var relatedCharts: [WorkbenchResultReference]?": 3,
   "var seriesLabelOverrides: [String: String]": 5
 }

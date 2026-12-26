@@ -135,6 +135,7 @@ final class ThreeOmegaWorkspaceStore {
         self.workflowID = workflowID
         self.relatedRTWorkflowID = relatedRTWorkflowID
         self.env = env
+        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
         self._rtQuery = UserDefaults.standard.string(forKey: Self.rtQueryDefaultsKey) ?? ""
     }
 
@@ -270,8 +271,7 @@ final class ThreeOmegaWorkspaceStore {
 
     // MARK: - Persistence
 
-    /// Set by WorkbenchFeatureStore during search; required for artifact I/O.
-    var lastLibraryRootPath: String = ""
+    let libraryLink: WorkbenchLibraryLink
     private(set) var persistenceOutcome: PersistenceOutcome?
 
     func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
@@ -305,21 +305,6 @@ final class ThreeOmegaWorkspaceStore {
     @ObservationIgnored var cachedInputFiles: [String] = []
     /// RT file path snapshot from the analysis run.
     @ObservationIgnored var cachedRTFilePath: String? = nil
-
-    // MARK: - Related charts (hover popover)
-
-    /// Charts grouped by canonical inputFiles key, loaded from library indices.
-    var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored var relatedChartsTask: Task<Void, Never>?
-
-    var relatedCharts: [WorkbenchResultReference]? {
-        let charts = self.relatedCharts(for: tabs.activeTab)
-        return charts.isEmpty ? nil : charts
-    }
-
-    var libraryRootURL: URL? {
-        lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
-    }
 
     // MARK: - Analysis Pack (vault integration)
 
@@ -373,7 +358,6 @@ final class ThreeOmegaWorkspaceStore {
     deinit {
         analysisTask?.cancel()
         scalingTask?.cancel()
-        relatedChartsTask?.cancel()
     }
 
     // MARK: - Field-sweep series order

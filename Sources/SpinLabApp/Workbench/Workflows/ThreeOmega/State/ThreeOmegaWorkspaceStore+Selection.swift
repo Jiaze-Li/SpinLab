@@ -23,9 +23,7 @@ extension ThreeOmegaWorkspaceStore {
         tabs.clearAll()
         warningLog.clear()
         activePackID             = nil
-        relatedChartsTask?.cancel()
-        relatedChartsTask        = nil
-        relatedChartsGrouped     = [:]
+        libraryLink.clearRelatedCharts()
         temperatureDependenceDisplayState = DualAxisDisplayState()
         cachedSampleKeys         = []
         cachedConditionsBySampleKey = [:]

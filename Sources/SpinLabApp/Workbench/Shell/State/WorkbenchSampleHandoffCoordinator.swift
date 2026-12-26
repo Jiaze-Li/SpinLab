@@ -16,7 +16,7 @@ struct WorkbenchSampleHandoffCoordinator {
         guard let rootURL = context.v2LibraryRootURL else { return "No standard Library is open." }
         // The registration id is the Workbench workflow id; a Rule Book id or display name is never used as one.
         guard let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: workflowID),
-              let store = analysisStore(for: registration.workflowID) else {
+              let store = context.workbench.workspace(for: registration.workflowID) else {
             return "This workbench cannot open standard data yet."
         }
         let wf = registration.workflowID
@@ -61,19 +61,5 @@ struct WorkbenchSampleHandoffCoordinator {
         context.workbench.restoreSearchState(results: hits, queryText: workflowID, for: workflowID, message: message)
         context.workbench.seedSelection(ids, hits: hits, for: workflowID)
         context.showWorkbenchWorkflow(id: workflowID)
-    }
-
-    private func analysisStore(for wf: String) -> (any WorkbenchWorkspaceProviding)? {
-        let workbench = context.workbench
-        switch workbench.workflowKind(for: wf) {
-        case .ahe: return workbench.aheWorkspace
-        case .threeOmega: return workbench.threeOmegaWorkspace
-        case .xyRotation: return workbench.xyRotationWorkspace
-        case .iv: return workbench.ivWorkspace
-        case .rsm: return workbench.rsmWorkspace
-        case .rt: return workbench.rtWorkspace
-        case .afm: return workbench.afmWorkspace
-        case nil: return nil
-        }
     }
 }
