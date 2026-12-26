@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:13:08.834Z",
+  "updatedAt": "2026-12-26T08:07:32.960Z",
   "task": {
     "id": "claude/silly-shaw-0a2989",
     "branch": "claude/silly-shaw-0a2989",
     "title": "claude/silly-shaw-0a2989",
     "task": "Development branch: claude/silly-shaw-0a2989",
     "started": "2026-12-26T15:12:33+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let the 3ω screening read conditions through the standard reader",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 946,
-      "state": "open",
+      "state": "closed",
       "title": "Let the 3ω screening read conditions through the standard reader",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/946",
-      "merged": false,
-      "updatedAt": "2026-12-26T07:12:52Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T08:07:12Z",
+      "closedAt": "2026-12-26T08:07:13Z",
+      "updatedAt": "2026-12-26T08:07:13Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T08:07:12Z",
+    "outcome": "Merged"
   }
 }
