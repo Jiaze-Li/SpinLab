@@ -232,6 +232,19 @@ struct InboxAgentApplyService {
         }.map(\.path)
     }
 
+    /// Moves verified input files to the Trash after archive, Library and plots have all been checked (the relay).
+    /// Reuses `InboxAgentInputCleanup.Runner` so every file's archive bytes, Library Source and local SHA-256 are
+    /// checked again immediately before moving it to the Trash.
+    func trashVerifiedInput(
+        _ plan: InboxAgentPreview, request: InboxAgentPreviewService.Request, result: InboxAgentApplyResult
+    ) -> InboxAgentApplyResult.Cleanup {
+        let inputRoot = InboxAgentArchivePlanner.canonical(request.inputRoot)
+        let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request)).byPath
+        return InboxAgentInputCleanup.Runner(
+            inputRoot: inputRoot, writers: writers, remove: trashInputFile, movesToTrash: true
+        ).run(plan: plan, result: result)
+    }
+
     // MARK: - SpinLab Library
 
     /// The Library side of one run: the write lease is held from the first write to the end of the run.

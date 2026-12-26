@@ -1,10 +1,11 @@
 import Foundation
 import SpinLabCore
 
-/// The relay of a measurement folder (#604): Download folder -> personal archive -> Library -> raw-value plots.
+/// The relay of a measurement folder (#604): Download folder -> personal archive -> Library -> raw-value plots -> Trash.
 /// Each step starts only after the one before was checked by reading back what it wrote, and a folder with any doubt
-/// stops as a whole with every reason. The input folder is only read. It adds no import logic: the plan is the Inbox
-/// preview, the gate `InboxAgentAutoGate`, the writes the confirmed run and the drawing `RawPlotRun`.
+/// stops as a whole with every reason. Only after all four checks pass with no skipped, left-out or unreadable file are
+/// the verified input files moved to the macOS Trash. It adds no import logic: the plan is the Inbox preview, the gate
+/// `InboxAgentAutoGate`, the writes and Trash cleanup the confirmed run and the drawing `RawPlotRun`.
 ///
 /// It is off until a folder is chosen with `relay on`. The background run then calls it once a minute.
 struct MeasurementRelay {
@@ -16,6 +17,8 @@ struct MeasurementRelay {
     var configureRules: () -> String = LibraryMigrationRunner.configureRulesLikeTheApp
     /// Tells the researcher that a folder stopped; false when it could not be shown.
     var notify: @Sendable (_ title: String, _ body: String) async -> Bool = { _, _ in false }
+    /// Moves a verified input file to the Trash after all four steps passed; injectable for tests.
+    var trashInputFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     var logger: AppLogger = .shared
 
     /// A folder is taken once it has looked the same for this long, so a copy under way is never read.
@@ -29,7 +32,7 @@ struct MeasurementRelay {
         var seenAt: Date
         /// "settling" (still changing or new), "done", "stopped" (a doubt or a failed check), "waiting" (the Library is open elsewhere).
         var state: String
-        /// The last step that was checked: "download", "archive", "library" or "plots".
+        /// The last step that was checked: "download", "archive", "library", "plots" or "cleaned".
         var checked: String?
         var problems: [String] = []
         var measurements = 0
@@ -37,6 +40,8 @@ struct MeasurementRelay {
         var alreadyStored = 0
         var plots = 0
         var plotsToReview = 0
+        /// Input files moved to the Trash after all four steps passed with no skipped, left-out or unreadable file.
+        var movedToTrash: Int?
         /// Files without data, stray logs and files the researcher said to skip: they stay in the input folder and go nowhere.
         var leftOut: [String] = []
         /// Stored measurements that have no plot, and why.
@@ -47,9 +52,11 @@ struct MeasurementRelay {
         var notifiedAt: Date?
 
         func line(_ name: String) -> String {
-            state == "done"
-                ? "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)"
-                : "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ")
+            if state == "done" {
+                let trashed = (movedToTrash ?? 0) > 0 ? ", \(movedToTrash ?? 0) moved to Trash" : ""
+                return "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)\(trashed)"
+            }
+            return "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ")
         }
     }
 
@@ -191,6 +198,7 @@ struct MeasurementRelay {
         )
         var applier = InboxAgentApplyService(previewService: makeService(), workflowDefinitions: workflowDefinitions(), lease: lease)
         applier.leaseHolder = leaseHolder
+        applier.trashInputFile = trashInputFile
         let plan = applier.previewService.preview(request)
         let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true, acceptsAnswers: batch.answers != nil)
         batch.measurements = plan.measurements.filter { $0.status != "discard" }.count
@@ -272,6 +280,22 @@ struct MeasurementRelay {
         batch.withoutPlot = drawn.withoutPlot.map { "\($0.fileName): " + $0.reasons.joined(separator: " ") }
         batch.checked = "plots"
         batch.state = "done"
+
+        // 5. Safe cleanup: move the input files to the Trash only when all 4 steps passed with no skipped, left-out or unreadable file.
+        guard batch.leftOut.isEmpty,
+              batch.withoutPlot.isEmpty,
+              plan.unreadable.isEmpty,
+              plan.measurements.allSatisfy({ ["apply", "archiveOnly"].contains($0.decisionForRun) }),
+              !plan.inputCleanup.isEmpty,
+              plan.inputCleanup.allSatisfy({ $0.action == "clean" })
+        else { return }
+        let cleaned = applier.trashVerifiedInput(plan, request: request, result: stored)
+        batch.movedToTrash = cleaned.movedToTrash
+        if cleaned.failed > 0 {
+            batch.problems = cleaned.files.filter { $0.outcome == "failed" }.map { "\($0.path): could not move to Trash. " + ($0.reason ?? "") }
+        } else if cleaned.kept == 0, cleaned.movedToTrash > 0 {
+            batch.checked = "cleaned"
+        }
     }
 
     private static func problems(of result: InboxAgentApplyResult, archive: Bool) -> [String] {
