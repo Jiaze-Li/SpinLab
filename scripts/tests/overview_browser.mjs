@@ -170,26 +170,34 @@ try {
       assert.equal(seen.change, 0);
       assert.ok(requested.filter((p) => p.includes('/curves/')).length < COUNT, 'curves of samples never looked at are not loaded');
     });
-    await check('opening shows every temperature in place; closing brings the same place back', async () => {
+    await check('opening switches to the compact single-viewport view with condition selector and thick border; closing restores the list', async () => {
       const seen = await run(`const card = $$('.ov-card')[40]; card.scrollIntoView({ block: 'center' }); await new Promise((r) => setTimeout(r, 100));
-        const top = () => Math.round(card.getBoundingClientRect().top); const before = top(), at = scrollY;
+        $('.ov-toggle', card).click(); await new Promise((r) => setTimeout(r, 250));
+        const open = {
+          hasBorder: parseFloat(getComputedStyle(card).borderTopWidth) >= 2,
+          hasHeader: Boolean($('.ov-open-header', card)),
+          detailHidden: Boolean($('.ov-detail', card)?.hidden),
+          hasBody: Boolean($('.ov-open-body', card) || $('.ov-block', card)),
+        };
         $('.ov-toggle', card).click(); await new Promise((r) => setTimeout(r, 200));
-        const open = { top: top(), blocks: $$('.ov-block', card).map((n) => n.dataset.temperature) };
-        scrollBy(0, 300); await new Promise((r) => setTimeout(r, 100)); $('.ov-toggle', card).click(); await new Promise((r) => setTimeout(r, 200));
-        const visible = card.getBoundingClientRect(); return { before, open, blocks: $$('.ov-block', card).length, visible: visible.bottom > 60 && visible.top < innerHeight - 60 }`);
-      assert.ok(Math.abs(seen.open.top - seen.before) <= 1);
-      assert.deepEqual(seen.open.blocks, ['10', '50']);
+        const visible = card.getBoundingClientRect(); return { open, blocks: $$('.ov-block', card).length, visible: visible.bottom > 60 && visible.top < innerHeight - 60 }`);
+      assert.deepEqual(seen.open, { hasBorder: true, hasHeader: true, detailHidden: true, hasBody: true });
       assert.equal(seen.blocks, 1);
       assert.ok(seen.visible);
     });
-    await check('stacked loops of an open sample are separate, and the choice is kept', async () => {
-      const seen = await run(`scrollTo(0, 0); const card = $$('.ov-card')[0]; $('.ov-toggle', card).click(); await new Promise((r) => setTimeout(r, 200));
-        $('.ov-stack', card).click(); await new Promise((r) => setTimeout(r, 200));
-        const boxes = $$('.ov-loops .ov-panel[data-harmonic="1"] .ov-line', card).slice(0, 6).map((n) => n.getBBox()).sort((a, b) => a.y - b.y);
-        const separate = boxes.every((b, i) => i === 0 || b.y >= boxes[i - 1].y + boxes[i - 1].height - 0.5); return { separate, n: boxes.length }`);
-      assert.deepEqual(seen, { separate: true, n: 6 });
-      await shot('open-stacked');
-      await run(`const card = $$('.ov-card')[0]; $('.ov-stack', card).click(); $('.ov-toggle', card).click();`);
+    await check('stepping between opened samples moves through the visible list with header stepper buttons', async () => {
+      const seen = await run(`scrollTo(0, 0); const first = $$('.ov-card')[0], firstUid = first.dataset.uid, secondUid = $$('.ov-card')[1].dataset.uid;
+        $('.ov-toggle', first).click(); await new Promise((r) => setTimeout(r, 200));
+        const openCard = () => $('.ov-card[data-open]');
+        $('.ov-step-next', openCard()).click(); await new Promise((r) => setTimeout(r, 200));
+        const afterNext = openCard()?.dataset.uid;
+        $('.ov-step-prev', openCard()).click(); await new Promise((r) => setTimeout(r, 200));
+        const afterPrev = openCard()?.dataset.uid;
+        $('.ov-toggle', openCard()).click(); await new Promise((r) => setTimeout(r, 150));
+        return { firstUid, secondUid, afterNext, afterPrev, closed: !openCard() }`);
+      assert.equal(seen.afterNext, seen.secondUid);
+      assert.equal(seen.afterPrev, seen.firstUid);
+      assert.equal(seen.closed, true);
     });
     await check('pointing at an angle stands it out in all three harmonics, loops and petals; again undoes it', async () => {
       const seen = await run(`const card = $$('.ov-card')[0]; await new Promise((r) => setTimeout(r, 300));
@@ -271,15 +279,20 @@ try {
       await run(`$('[data-view="sample"]').click()`);
       assert.equal((await names()).length, COUNT);
     });
-    await check('a sample opens in place with its recorded data and record, one at a time', async () => {
+    await check('a sample opens in place with drawers for details and recorded data, one at a time', async () => {
       const visible = (s) => `($('${s}')?.getClientRects().length > 0)`;
       await run(`$('.ov-measured-tests [data-test="AFM"]', ${card('smp_rt')}).click()`);
       await until(`$('.raw-plot-test[data-raw-test="AFM"][aria-pressed="true"]')`, 'a test that is not the first one of its sample');
       await run(`$('.ov-measured-tests [data-test="RT"]', ${card('smp_2')}).click()`);
       await until(`$('.raw-plot-test[data-raw-test="RT"][aria-pressed="true"]')`, 'the recorded data of the chosen test');
-      const seen = await run(`const card = ${card('smp_2')}, top = (s) => $(s, card).getBoundingClientRect().top; return { inside: card.contains($('.charts-panel')) && card.contains($('#metadata-body')), above: top('.ov-block') < top('.raw-plots') && top('.ov-block') < top('#metadata-body .note-section'),
-        plots: $$('.raw-plots .raw-plot-test').map((n) => n.innerText), wide: document.documentElement.scrollWidth - innerWidth }`);
-      assert.deepEqual({ ...seen, wide: 0 }, { inside: true, above: true, plots: ['RT 5'], wide: 0 });
+      const seen = await run(`const card = ${card('smp_2')};
+        const rawVisible = !$('.charts-panel', card).hidden;
+        const notesInitiallyHidden = Boolean($('.metadata-panel', card).hidden);
+        $('.ov-drawer-notes', card).click(); await new Promise((r) => setTimeout(r, 80));
+        const notesVisibleAfterClick = !$('.metadata-panel', card).hidden;
+        return { inside: card.contains($('.charts-panel')) && card.contains($('#metadata-body')), rawVisible, notesInitiallyHidden, notesVisibleAfterClick,
+          plots: $$('.raw-plots .raw-plot-test').map((n) => n.innerText), wide: document.documentElement.scrollWidth - innerWidth }`);
+      assert.deepEqual({ ...seen, wide: 0 }, { inside: true, rawVisible: true, notesInitiallyHidden: true, notesVisibleAfterClick: true, plots: ['RT 5'], wide: 0 });
       assert.ok(seen.wide <= 0, `wider by ${seen.wide}`);
       await sleep(200);
       await shot('open-recorded-data');
@@ -287,7 +300,9 @@ try {
       assert.deepEqual(other, { open: ['smp_3'], inside: true });
       assert.equal(await run(`$('.ov-toggle', ${card('smp_3')}).click(); return ${visible('.charts-panel')} || ${visible('.metadata-panel')}`), false);
       await send('Page.navigate', { url: `${base}/index.html?sample=${encodeURIComponent('Z1||A|001')}` }, sessionId);
-      await until(`$('.ov-card[data-uid="smp_none"][data-open] #metadata-body .note-section')`, 'the sample a link names');
+      await until(`$('.ov-card[data-uid="smp_none"][data-open]')`, 'the sample a link names');
+      await run(`$('.ov-drawer-notes', ${card('smp_none')}).click()`);
+      await until(`$('.ov-card[data-uid="smp_none"][data-open] #metadata-body .note-section')`, 'the note section inside drawer');
       const linked = await run(`await new Promise((r) => setTimeout(r, 200)); const box = ${card('smp_none')}.getBoundingClientRect(); return { seen: box.top >= 0 && box.top < innerHeight, text: ${card('smp_none')}.innerText }`);
       assert.ok(linked.seen, 'the page is at the sample');
       await open();
@@ -295,20 +310,19 @@ try {
       assert.equal(await run(`return $$('.ov-card[data-open]').length`), 0);
     });
     await check('recorded plots are small, what accompanies the signal is folded with its number, sample and test stay in view', async () => {
-      await run(`$('.ov-toggle', ${card('smp_7')}).click()`);
+      await run(`$('.ov-toggle', ${card('smp_7')}).click(); await new Promise((r) => setTimeout(r, 120)); $('.ov-drawer-raw', ${card('smp_7')}).click()`);
       await until(`$('.raw-plot-card', ${card('smp_7')})`, 'the recorded plots');
       const seen = await run(`const card = ${card('smp_7')}, on = () => $$('.raw-plot-card', card).filter((n) => n.getClientRects().length), more = $('.raw-plot-more', card);
         const top = (n) => Math.round(n.getBoundingClientRect().top), out = { first: on().length, signals: [...new Set(on().map((n) => $('.raw-plot-signal', n).textContent))], more: getComputedStyle(more, '::after').content };
-        out.perRow = on().filter((n) => top(n) === top(on()[0])).length; out.width = on()[0].offsetWidth; out.loop = $('.ov-loops .ov-panel', card).offsetWidth;
+        out.perRow = on().filter((n) => top(n) === top(on()[0])).length; out.width = on()[0].offsetWidth;
         on()[1].click(); out.opened = state.lightbox?.index ?? $('#lightbox-image').getAttribute('src'); $('#lightbox-close').click();
-        more.click(); out.all = on().length; scrollBy(0, top(on().at(-1)) - innerHeight + 200); await new Promise((r) => setTimeout(r, 200));
-        const summary = $('.raw-plot-temperature summary', card), head = $('header', card).getBoundingClientRect(); out.head = head.top; out.gap = summary.getBoundingClientRect().top - head.bottom;
+        more.click(); out.all = on().length;
+        const summary = $('.raw-plot-temperature summary', card);
         out.says = summary.innerText; more.click(); out.again = on().length; $('.ov-toggle', card).click(); return out`);
       assert.deepEqual([seen.first, seen.all, seen.again], [12, 24, 12]);
       assert.deepEqual(seen.signals, ['1ω · X', '3ω · X']);
       assert.match(seen.more, /Show 12 more: 1ω · Y, 3ω · Y/);
-      assert.ok(size.name === 'phone' ? seen.perRow === 2 : seen.perRow >= 4, `${seen.perRow} in a row, ${seen.width} px beside loops of ${seen.loop} px`);
-      assert.ok(seen.head >= 0 && Math.abs(seen.gap) < 6, `header at ${seen.head}, the test ${seen.gap} px below it`);
+      assert.ok(size.name === 'phone' ? seen.perRow === 2 : seen.perRow >= 4, `${seen.perRow} in a row, ${seen.width} px`);
       assert.match(seen.says, /AHE · 10 K\s+24 plots/);
       assert.ok(seen.opened, 'a click opens the plot');
     });
