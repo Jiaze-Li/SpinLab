@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T16:38:32.167Z",
+  "updatedAt": "2026-12-26T16:38:43.663Z",
   "task": {
     "id": "fix/948-909-952-954",
     "branch": "fix/948-909-952-954",
@@ -19,7 +19,14 @@
         "message": "Fix growth rounding, dual-axis half-step ticks, Chrome timeout cleanup, and SIP test"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 978,
+      "state": "open",
+      "title": "Fix #948, #909, #952, and #954",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/978",
+      "merged": false,
+      "updatedAt": "2026-12-26T16:38:26Z"
+    },
     "completed": null,
     "outcome": null
   }
