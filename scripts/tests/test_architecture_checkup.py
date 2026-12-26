@@ -753,22 +753,24 @@ class ReportTests(unittest.TestCase):
 
 
 class CheckupInstructionsTests(unittest.TestCase):
-    def test_checkup_includes_conditional_slim_workflow_review(self):
+    def test_one_path_is_walked_once_under_fault_isolation(self):
         batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(13 * checkup.EVERY)))
         for k in (1, 12, 13):
             with self.subTest(batch=k):
                 body = checkup.issue_body({}, k, batches, remainder, None)
-                self.assertEqual(body.count("Trust 审查"), 1)
-                self.assertIn("允许无新发现", body)
-                self.assertIn("真实流程复盘（按需）", body)
-                self.assertIn("跨模块数据流、科学计算、持久化契约或导出/网页展示变更", body)
-                self.assertIn("与「故障隔离与复用」共用视角", body)
-                self.assertIn("反查", body)
-                self.assertIn("额外耗时", body)
-                self.assertIn("本批无跨模块科研数据流变更，跳过", body)
-                self.assertNotIn("第 8–10 批试行", body)
-                self.assertNotIn("汇总三批", body)
-        self.assertFalse(hasattr(checkup, "open_trial_evaluation"))
+                walk = body.split("## 故障隔离与复用")[1].split("\n## ")[0]
+                self.assertEqual(body.count("真实流程复盘"), 1)
+                for text in ("真实流程复盘", "默认每批走一条", "反查", "区分实测、源码、推测", "起止时间", "跳过", "连续三批"):
+                    self.assertIn(text, walk)
+                self.assertNotIn("写未知", body)
+
+    def test_trust_review_hands_findings_to_the_existing_order(self):
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(13 * checkup.EVERY)))
+        body = checkup.issue_body({}, 13, batches, remainder, {"number": 929})
+        trust = body.split("「Trust 审查」")[1].split("\n- ")[0]
+        for text in ("后果", "科研结果或数据安全", "#323", "由 Jack 决定", "不自行改顺序",
+                     "触发条件", "接手", "卡在哪里", "不能只写「继续观察」"):
+            self.assertIn(text, trust)
 
     def test_regular_checkup_includes_trust_review(self):
         batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(90)))
