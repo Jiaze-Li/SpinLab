@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T13:40:12.350Z",
+  "updatedAt": "2026-12-26T13:53:14.890Z",
   "task": {
     "id": "feat/936-news-short-messages",
     "branch": "feat/936-news-short-messages",
@@ -8,7 +8,7 @@
     "task": "Development branch: feat/936-news-short-messages",
     "started": "2026-12-26T21:19:04+08:00",
     "status": "In progress",
-    "current": "Prevent bytecode writes in bundled validate_web_library.py",
+    "current": "Update research E2E News selector to .rs-news-list",
     "next": "",
     "history": [
       {
@@ -18,6 +18,10 @@
       {
         "at": "2026-12-26T21:39:36+08:00",
         "text": "Unify news thumbnail contract and generatedAt fallback"
+      },
+      {
+        "at": "2026-12-26T21:52:55+08:00",
+        "text": "Prevent bytecode writes in bundled validate_web_library.py"
       }
     ],
     "commits": [
@@ -38,6 +42,12 @@
         "branch": "feat/936-news-short-messages",
         "timestamp": "2026-12-26T21:39:36+08:00",
         "message": "Prevent bytecode writes in bundled validate_web_library.py"
+      },
+      {
+        "sha": "de3f1a5039b896c18cd7f1adcd4e2ca29d05b8bb",
+        "branch": "feat/936-news-short-messages",
+        "timestamp": "2026-12-26T21:52:55+08:00",
+        "message": "Update research E2E News selector to .rs-news-list"
       }
     ],
     "pr": {
