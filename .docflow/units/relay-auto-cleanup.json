@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T16:04:26.099Z",
+  "updatedAt": "2026-12-26T16:04:34.843Z",
   "task": {
     "id": "relay-auto-cleanup",
     "branch": "relay-auto-cleanup",
@@ -19,7 +19,14 @@
         "message": "Move verified measurement relay folders to Trash after plots pass"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 975,
+      "state": "open",
+      "title": "Move verified MeasurementRelay folders to Trash after plots pass",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/975",
+      "merged": false,
+      "updatedAt": "2026-12-26T16:04:17Z"
+    },
     "completed": null,
     "outcome": null
   }
