@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:39:49.423Z",
+  "updatedAt": "2026-12-26T07:55:01.117Z",
   "task": {
     "id": "workflow-ids-from-key",
     "branch": "workflow-ids-from-key",
@@ -8,7 +8,7 @@
     "task": "Development branch: workflow-ids-from-key",
     "started": "2026-12-26T15:07:42+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into workflow-ids-from-key",
+    "current": "Remove the store lookup that the merge duplicated",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-26T15:38:58+08:00",
         "text": "Merge branch 'one-library-link' into workflow-ids-from-key"
+      },
+      {
+        "at": "2026-12-26T15:54:42+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into workflow-ids-from-key"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "workflow-ids-from-key",
         "timestamp": "2026-12-26T15:38:58+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into workflow-ids-from-key"
+      },
+      {
+        "sha": "fe1f95310c66f697908cc70e7743bc5a78d6dca6",
+        "branch": "workflow-ids-from-key",
+        "timestamp": "2026-12-26T15:54:42+08:00",
+        "message": "Remove the store lookup that the merge duplicated"
       }
     ],
     "pr": {
