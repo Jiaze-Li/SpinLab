@@ -1064,17 +1064,17 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
     origin = f"https://127.0.0.1:{server.server_port}"
     args = type("Args", (), dict(site=origin, access=dict(token, site=origin), topic=B, stage=stage,
                                   verify_only=fixture.UPD_B1, verify_seconds=0, verify_interval=0.1))
-    run = subprocess.run
+    run_helper = publisher._run_page_check_helper
 
-    def inspect_command(cmd, **kwargs):
+    def inspect_command(cmd, input_text, timeout):
         assert token["secret"] not in str(cmd)
         assert token["id"] not in str(cmd)
         assert token["secret"] not in Path(cmd[2]).read_text()
-        result = run(cmd, **kwargs)
+        result = run_helper(cmd, input_text, timeout)
         assert token["secret"] not in result.stdout + result.stderr
         return result
 
-    monkeypatch.setattr(subprocess, "run", inspect_command)
+    monkeypatch.setattr(publisher, "_run_page_check_helper", inspect_command)
     try:
         with pytest.raises(urllib.error.HTTPError) as exc:
             urllib.request.urlopen(origin + "/topics.html", context=trusted)
@@ -1088,7 +1088,7 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
         assert any(path.endswith("key.png") for path, _ in requests)
         assert result["changed"] is False
         with monkeypatch.context() as context:
-            context.setattr(subprocess, "run", run)
+            context.setattr(publisher, "_run_page_check_helper", run_helper)
             assert world.remote_head() == head
         assert token["secret"] not in json.dumps(result)
         args.verify_seconds = 30
@@ -1109,6 +1109,55 @@ def test_private_verification_only(world: World, monkeypatch: pytest.MonkeyPatch
             assert token["secret"] not in json.dumps(result)
         assert "/must-not-follow" not in world.site.requests
         assert "/outside-origin" not in world.site.requests
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_verify_page_readable_timeout_cleans_up_chrome_and_profile(monkeypatch) -> None:
+    """A timed-out page check must terminate Chrome and remove its profile directory (#952)."""
+    import tempfile
+    import time
+
+    import publish_research_topics as prt
+
+    class HangingHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            time.sleep(15)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = _HTTPServer(("127.0.0.1", 0), HangingHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(prt, "_probe_topics_html", lambda site, access=None: ("ok", ""))
+    monkeypatch.setattr(prt, "PAGE_CHECK_TIMEOUT_SEC", 4)
+
+    created_profiles: list[Path] = []
+    real_mkdtemp = tempfile.mkdtemp
+
+    def track_mkdtemp(*args, **kwargs):
+        path = Path(real_mkdtemp(*args, **kwargs))
+        if path.name.startswith("spinlab-verify-page-"):
+            created_profiles.append(path)
+        return str(path)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", track_mkdtemp)
+    try:
+        status, reason, checks, ran_chrome = prt.verify_page_readable(
+            f"http://127.0.0.1:{server.server_port}", "top_timeout", "upd_timeout", b"{}", 0, 1
+        )
+        assert status == "notVerified"
+        assert "did not finish" in reason
+        assert checks == {}
+        assert ran_chrome is True
+        assert created_profiles
+        time.sleep(0.3)
+        for profile in created_profiles:
+            assert not profile.exists(), f"leftover profile directory: {profile}"
+            ps = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, check=True).stdout
+            leftover = [line for line in ps.splitlines() if str(profile) in line and "ps -eo" not in line]
+            assert leftover == [], f"leftover Chrome processes: {leftover}"
     finally:
         server.shutdown()
         server.server_close()

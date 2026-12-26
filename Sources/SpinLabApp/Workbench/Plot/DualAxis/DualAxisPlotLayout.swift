@@ -191,11 +191,11 @@ struct DualAxisPlotLayout: Sendable {
         let leftRange = leftYMax - leftYMin
         let rightRange = rightYMax - rightYMin
 
-        let xTicks: [PlotAxisTick] = xTickValues.map { v in
+        let xTickLabels = PlotAxisSpacingCalculator.formatTicks(xTickValues, step: xStep)
+        let xTicks: [PlotAxisTick] = zip(xTickValues, xTickLabels).map { v, label in
             let cgX = xRange > 0
                 ? plotRect.minX + CGFloat((v - xMin) / xRange) * plotRect.width
                 : plotRect.midX
-            let label = formatTick(v, step: xStep)
             return PlotAxisTick(
                 label: label,
                 tickPoint: CGPoint(x: cgX, y: plotRect.minY),
@@ -203,11 +203,11 @@ struct DualAxisPlotLayout: Sendable {
             )
         }
 
-        let leftYTicks: [PlotAxisTick] = leftYTickValues.map { v in
+        let leftYTickLabels = PlotAxisSpacingCalculator.formatTicks(leftYTickValues, step: leftStep)
+        let leftYTicks: [PlotAxisTick] = zip(leftYTickValues, leftYTickLabels).map { v, label in
             let cgY = leftRange > 0
                 ? plotRect.minY + CGFloat((v - leftYMin) / leftRange) * plotRect.height
                 : plotRect.midY
-            let label = formatTick(v, step: leftStep)
             return PlotAxisTick(
                 label: label,
                 tickPoint: CGPoint(x: plotRect.minX, y: cgY),
@@ -215,11 +215,11 @@ struct DualAxisPlotLayout: Sendable {
             )
         }
 
-        let rightYTicks: [PlotAxisTick] = rightYTickValues.map { v in
+        let rightYTickLabels = PlotAxisSpacingCalculator.formatTicks(rightYTickValues, step: rightStep)
+        let rightYTicks: [PlotAxisTick] = zip(rightYTickValues, rightYTickLabels).map { v, label in
             let cgY = rightRange > 0
                 ? plotRect.minY + CGFloat((v - rightYMin) / rightRange) * plotRect.height
                 : plotRect.midY
-            let label = formatTick(v, step: rightStep)
             return PlotAxisTick(
                 label: label,
                 tickPoint: CGPoint(x: plotRect.maxX, y: cgY),
@@ -278,11 +278,11 @@ struct DualAxisPlotLayout: Sendable {
             min: ranges.right.0, max: ranges.right.1, targetCount: style.effectiveTickTargetRightY
         )
         let leftTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
-            leftYTickValues.map { formatTick($0, step: leftStep) },
+            PlotAxisSpacingCalculator.formatTicks(leftYTickValues, step: leftStep),
             fontSize: style.tickLabelFontSize, fontName: style.fontName
         )
         let rightTickLabelWidth = PlotTextMeasurer.maxTickLabelWidth(
-            rightYTickValues.map { formatTick($0, step: rightStep) },
+            PlotAxisSpacingCalculator.formatTicks(rightYTickValues, step: rightStep),
             fontSize: style.tickLabelFontSize, fontName: style.fontName
         )
         let tickLen: CGFloat = 6
@@ -324,19 +324,6 @@ struct DualAxisPlotLayout: Sendable {
         let hi = manualMax?.isFinite == true ? manualMax! : auto.max
         guard hi > lo else { return auto }
         return (lo, hi)
-    }
-
-    static func formatTick(_ value: Double, step: Double) -> String {
-        if abs(value) < 1e-15 { return "0" }
-        if step == 0 { return String(format: "%.3g", value) }
-        if step >= 1e4 || (step > 0 && step < 0.01) {
-            return String(format: "%.2g", value)
-        } else if step >= 100 { return String(format: "%.0f", value) }
-        else if step >= 10    { return String(format: "%.1f", value) }
-        else if step >= 1     { return String(format: "%.0f", value) }
-        else if step >= 0.1   { return String(format: "%.1f", value) }
-        else if step >= 0.01  { return String(format: "%.2f", value) }
-        else                   { return String(format: "%.2g", value) }
     }
 
     /// The line the legend draws for a label. The renderer draws this same line and the box is

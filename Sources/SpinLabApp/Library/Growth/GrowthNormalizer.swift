@@ -225,8 +225,9 @@ enum GrowthNormalizer {
             return .issue("\(tag.label) is out of range.")
         }
         let converted = number * factor
-        let doubleValue = NSDecimalNumber(decimal: converted).doubleValue
-        guard doubleValue.isFinite else { return .issue("\(tag.label) must be a finite number.") }
+        guard let doubleValue = Double(converted.description), doubleValue.isFinite else {
+            return .issue("\(tag.label) must be a finite number.")
+        }
         if !tag.satisfiesMinimum(doubleValue) {
             return .issue("\(tag.label) is below the allowed range.")
         }
