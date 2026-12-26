@@ -18,7 +18,7 @@
   const choice = { view: "sample", test: "AHE", sort: "difference", temperature: "", infer: false, stack: false, starred: false, ...read(KEPT) };
   let seen = read(SEEN);
   let samples = [], cards = new Map(), drawn = new WeakMap(), published = null, openKey = null;
-  let openState = { details: false, raw: false, blockKey: "", deviceKey: "" };
+  let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "" };
   const CF = () => window.SpinLabCombinedFigures ?? null;
   const choose = (change) => { Object.assign(choice, change); keep(KEPT, choice); };
   const comparing = () => state.compare.mode === "compare";
@@ -97,10 +97,21 @@
       pushUnique(`${key} ${val}`);
       if (parts.length >= 6) break;
     }
-    if (parts.length < 6 && Array.isArray(raw.numericTags)) {
-      for (const tag of raw.numericTags) {
-        pushUnique(typeof tag === "string" ? tag : tag?.label ?? tag?.raw ?? "");
-        if (parts.length >= 6) break;
+    if (parts.length < 6) {
+      const numericMap = raw.numericDisplay && Object.keys(raw.numericDisplay).length
+        ? raw.numericDisplay
+        : raw.numericTags;
+      if (Array.isArray(numericMap)) {
+        for (const tag of numericMap) {
+          pushUnique(typeof tag === "string" ? tag : tag?.label ?? tag?.raw ?? "");
+          if (parts.length >= 6) break;
+        }
+      } else if (numericMap && typeof numericMap === "object") {
+        for (const [k, v] of Object.entries(numericMap)) {
+          if (v == null || String(v).trim() === "") continue;
+          pushUnique(`${k} ${v}`);
+          if (parts.length >= 6) break;
+        }
       }
     }
     return parts.join(" · ");
@@ -181,7 +192,19 @@
 
     const row3 = [];
     if (hasRT) row3.push(figTileHtml("rt", "R–T overlay", "true values", "RT", "R–T"));
-    if (hasMR) row3.push(figTileHtml("mr", "MR (%) stacked", "R(0) mean", "MR", "MR"));
+    if (hasMR) {
+      const mrChannels = [...new Set(series.filter((e) => e.test === "MR" && e.signal).map((e) => e.signal))].sort();
+      const activeMr = mrChannels.includes(openState.mrChannel) ? openState.mrChannel : (mrChannels[0] ?? "");
+      const mrCtrl = mrChannels.length > 1
+        ? `<select class="ov-mr-channel" aria-label="MR channel">${mrChannels.map((ch) => `<option value="${escapeHtml(ch)}"${ch === activeMr ? " selected" : ""}>${escapeHtml(ch)}</option>`).join("")}</select>`
+        : `<span>R(0) mean</span>`;
+      row3.push(`<article class="ov-fig-tile ov-stack-tile" data-fig-id="mr" data-drill-test="MR" data-mr-channel="${escapeHtml(activeMr)}">
+        <div class="ov-fig-tile-head"><h4>MR (%) stacked</h4>${mrCtrl}</div>
+        <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for MR (%) stacked">
+          <div class="ov-fig-placeholder">MR</div>
+        </div>
+      </article>`);
+    }
     if (hasRot) row3.push(figTileHtml("rot", "XY Rotation", "Rxx / Rxy", "rotation", "Rotation"));
     if (hasIV) row3.push(figTileHtml("iv", "I–V linear fit", "OLS fit", "IV", "I–V"));
     if (hasAFM) row3.push(figTileHtml("map-afm", "AFM surface map", "existing PNG", "AFM", "AFM"));
@@ -264,7 +287,15 @@
     }
 
     setFig("rt", cf ? cf.renderFigure({ type: "rt", entries: series.filter((e) => e.test === "RT"), curves: curves || {}, options: { size: "full", height: 185 } }) : null);
-    setFig("mr", cf ? cf.renderFigure({ type: "mr", entries: series.filter((e) => e.test === "MR"), curves: curves || {}, options: { size: "full", height: 185 } }) : null);
+    const mrEl = card.querySelector(`[data-fig-id="mr"]`);
+    const mrCh = mrEl?.dataset.mrChannel || "";
+    const mrRaw = series.filter((e) => e.test === "MR" && (!mrCh || e.signal === mrCh));
+    const mrByTemp = new Map();
+    mrRaw.forEach((e) => {
+      const k = Number.isFinite(e.temperatureK) ? e.temperatureK : e.id;
+      if (!mrByTemp.has(k)) mrByTemp.set(k, e);
+    });
+    setFig("mr", cf ? cf.renderFigure({ type: "mr", entries: [...mrByTemp.values()], curves: curves || {}, options: { size: "full" } }) : null);
     setFig("rot", cf ? cf.renderFigure({ type: "rotation", entries: series.filter((e) => e.test === "rotation"), curves: curves || {}, options: { size: "full", height: 185 } }) : null);
     const ivEntry = series.find((e) => e.test === "IV" && curves && curves[e.id]);
     setFig("iv", cf && ivEntry ? cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { xUnit: "mA", yUnit: "V", size: "full", height: 185 } }) : null);
@@ -491,7 +522,7 @@
     }
     if (!opening) return;
     const card = cards.get(opening.uid);
-    openState = { details: false, raw: false, blockKey: "", deviceKey: "" };
+    openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "" };
     card.dataset.open = "";
     markSeen([opening]);
     renderCard(opening);
@@ -680,6 +711,9 @@
         renderCard(sample);
       } else if (event.target.matches(".ov-temp-device")) {
         openState.deviceKey = event.target.value;
+        renderCard(sample);
+      } else if (event.target.matches(".ov-mr-channel")) {
+        openState.mrChannel = event.target.value;
         renderCard(sample);
       }
     });

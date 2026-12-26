@@ -166,11 +166,14 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 }
 
 /* Redesigned opened Sample (#922, Stitch high-density single-viewport layout): monochrome chrome, compact rows, drawers hidden by default. */
-.ov-card[data-open] { padding: 0; border-color: var(--line-strong); overflow: visible; }
+.ov-card[data-open] {
+  padding: 0; border: 2.5px solid var(--text); overflow: visible;
+  box-shadow: 0 8px 28px rgba(17, 24, 39, 0.14), 0 0 0 3px rgba(17, 24, 39, 0.06);
+}
 .ov-card[data-open] > .ov-open-header {
   position: relative; top: auto; z-index: auto;
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 46px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--line);
+  min-height: 46px; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--line-strong);
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .ov-open-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
@@ -198,7 +201,7 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 .ov-row-1 { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .ov-row-2 { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .ov-row-1.ov-single, .ov-row-2.ov-single { grid-template-columns: minmax(0, 1fr); }
-.ov-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ov-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .ov-row-3[data-count="1"] { grid-template-columns: minmax(0, 420px); }
 .ov-row-3[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 420px)); }
 .ov-row-3[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -222,8 +225,10 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; }
 }
 .ov-fig-box:hover { border-color: var(--text); }
 .ov-fig-box svg { display: block; width: 100%; height: auto; max-height: 205px; }
-.ov-row-2 .ov-fig-box svg { max-height: 225px; }
+.ov-row-2 .ov-fig-box svg { max-height: 540px; }
 .ov-row-3 .ov-fig-box svg { max-height: 185px; }
+.ov-fig-tile.ov-stack-tile .ov-fig-box svg { max-height: 540px; }
+.ov-fig-tile-head select { font: inherit; font-size: 11px; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 1px 6px; min-height: 22px; }
 .ov-fig-box img { display: block; width: 100%; height: 175px; object-fit: contain; background: #fff; }
 .ov-fig-placeholder {
   width: 100%; min-height: 110px; border: 1px dashed var(--line-strong); border-radius: 3px;
