@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:23:29.289Z",
+  "updatedAt": "2026-12-26T09:23:44.211Z",
   "task": {
     "id": "feat/936-rawplots-objective",
     "branch": "feat/936-rawplots-objective",
@@ -19,7 +19,14 @@
         "message": "Remove Layer-1 judgements and review marks from RawPlots and web export"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 957,
+      "state": "open",
+      "title": "Remove Layer-1 judgements and review marks from RawPlots and web export",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/957",
+      "merged": false,
+      "updatedAt": "2026-12-26T09:23:15Z"
+    },
     "completed": null,
     "outcome": null
   }
