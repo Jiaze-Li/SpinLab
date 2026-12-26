@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T16:18:43.749Z",
+  "updatedAt": "2026-12-26T04:24:45.536Z",
   "task": {
     "id": "library-home-design",
     "branch": "library-home-design",
@@ -8,15 +8,76 @@
     "task": "Development branch: library-home-design",
     "started": "2026-12-26T00:17:36+08:00",
     "status": "In progress",
-    "current": "Start the Library home redesign from the Library list draft and the plot standard",
+    "current": "Merge remote-tracking branch 'origin/main' into library-home-design",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T10:34:55+08:00",
+        "text": "Start the Library home redesign from the Library list draft and the plot standard"
+      },
+      {
+        "at": "2026-12-26T11:09:55+08:00",
+        "text": "Redesign opened Sample layout with monochrome chrome, drawers, and combined figures (#922)"
+      },
+      {
+        "at": "2026-12-26T11:29:09+08:00",
+        "text": "Apply Stitch single-viewport Sample inspection layout with stepper and compact rows (#922)"
+      },
+      {
+        "at": "2026-12-26T11:33:09+08:00",
+        "text": "Fix open header growth summary alignment and compact Growth details drawer (#922)"
+      },
+      {
+        "at": "2026-12-26T11:38:22+08:00",
+        "text": "Add MR channel selector, thick opened border, and numeric tags in header (#922)"
+      },
+      {
+        "at": "2026-12-26T12:23:39+08:00",
+        "text": "Update overview browser tests for Stitch single-viewport layout (#922)"
+      }
+    ],
     "commits": [
       {
         "sha": "0eccdaace47b906e18ecf39933e4299adfb5ae19",
         "branch": "library-home-design",
         "timestamp": "2026-12-26T00:17:36+08:00",
         "message": "Start the Library home redesign from the Library list draft and the plot standard"
+      },
+      {
+        "sha": "2f6e6659720d4401427ecb6d03c8f54df5d54379",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T10:34:55+08:00",
+        "message": "Redesign opened Sample layout with monochrome chrome, drawers, and combined figures (#922)"
+      },
+      {
+        "sha": "b79058a4a4d9ed9c8b967463785d59ec3aa6177e",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T11:09:55+08:00",
+        "message": "Apply Stitch single-viewport Sample inspection layout with stepper and compact rows (#922)"
+      },
+      {
+        "sha": "8a05c051634aaf6f303d99e4f0a3cbfe3e58a398",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T11:29:09+08:00",
+        "message": "Fix open header growth summary alignment and compact Growth details drawer (#922)"
+      },
+      {
+        "sha": "e7545f6a25105993994b732ff73d18d4e79e99bd",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T11:33:09+08:00",
+        "message": "Add MR channel selector, thick opened border, and numeric tags in header (#922)"
+      },
+      {
+        "sha": "cc230a15e8a3177a61b7b4f1d3568e2fddb89ec6",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T11:38:22+08:00",
+        "message": "Update overview browser tests for Stitch single-viewport layout (#922)"
+      },
+      {
+        "sha": "52a6554a01ba6ece06a04c29927ecd7666aad306",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T12:23:39+08:00",
+        "message": "Merge remote-tracking branch 'origin/main' into library-home-design"
       }
     ],
     "pr": {
