@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T04:30:26.772Z",
+  "updatedAt": "2026-12-26T04:37:36.654Z",
   "task": {
     "id": "library-home-design",
     "branch": "library-home-design",
     "title": "library-home-design",
     "task": "Development branch: library-home-design",
     "started": "2026-12-26T00:17:36+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Include combined-figures.js in phone test watch regex and open raw drawer on first render (#922)",
     "next": "",
     "history": [
@@ -92,13 +92,15 @@
     ],
     "pr": {
       "number": 922,
-      "state": "open",
+      "state": "closed",
       "title": "Redesign the Library home for scanning and checking Samples",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/922",
-      "merged": false,
-      "updatedAt": "2026-12-26T04:29:58Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T04:37:20Z",
+      "closedAt": "2026-12-26T04:37:20Z",
+      "updatedAt": "2026-12-26T04:37:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T04:37:20Z",
+    "outcome": "Merged"
   }
 }
