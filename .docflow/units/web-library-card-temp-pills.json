@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T16:20:46.241Z",
+  "updatedAt": "2026-12-26T16:21:00.744Z",
   "task": {
     "id": "web-library-card-temp-pills",
     "branch": "web-library-card-temp-pills",
@@ -19,7 +19,14 @@
         "message": "Move AHE temperature switcher from global bar into each overview sample card"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 977,
+      "state": "open",
+      "title": "Move AHE temperature switcher into per-sample cards on Web Library overview (#976)",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/977",
+      "merged": false,
+      "updatedAt": "2026-12-26T16:20:42Z"
+    },
     "completed": null,
     "outcome": null
   }
