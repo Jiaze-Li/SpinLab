@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:01:19.021Z",
+  "updatedAt": "2026-12-26T09:11:07.419Z",
   "task": {
     "id": "feat/936-layer1-conversion",
     "branch": "feat/936-layer1-conversion",
     "title": "feat/936-layer1-conversion",
     "task": "Development branch: feat/936-layer1-conversion",
     "started": "2026-12-26T17:00:33+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Make Layer-1 conversion objective with incomplete-scan detection and MR/#950 profiles",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 956,
-      "state": "open",
+      "state": "closed",
       "title": "Make Layer-1 conversion objective with incomplete-scan detection and MR/#950 profiles",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/956",
-      "merged": false,
-      "updatedAt": "2026-12-26T09:01:02Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T09:10:48Z",
+      "closedAt": "2026-12-26T09:10:48Z",
+      "updatedAt": "2026-12-26T09:10:49Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T09:10:48Z",
+    "outcome": "Merged"
   }
 }
