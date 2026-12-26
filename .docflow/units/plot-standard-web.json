@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T16:18:39.113Z",
+  "updatedAt": "2026-12-26T03:36:39.657Z",
   "task": {
     "id": "plot-standard-web",
     "branch": "plot-standard-web",
@@ -8,15 +8,46 @@
     "task": "Development branch: plot-standard-web",
     "started": "2026-12-26T00:17:36+08:00",
     "status": "In progress",
-    "current": "Start the web drawing module from the Library list draft and the plot standard",
+    "current": "Adapt full stacked figure height to curve count for readability (#921)",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T00:38:10+08:00",
+        "text": "Start the web drawing module from the Library list draft and the plot standard"
+      },
+      {
+        "at": "2026-12-26T10:33:08+08:00",
+        "text": "Add combined figures drawing module and curve export for web Library (#921)"
+      },
+      {
+        "at": "2026-12-26T11:32:44+08:00",
+        "text": "Add V-to-Ohm conversion, renderFigure entry point, and register combined-figures.js (#921)"
+      }
+    ],
     "commits": [
       {
         "sha": "a21b7b89bb4fbbfd231cd452912371717097cb7c",
         "branch": "plot-standard-web",
         "timestamp": "2026-12-26T00:17:36+08:00",
         "message": "Start the web drawing module from the Library list draft and the plot standard"
+      },
+      {
+        "sha": "04a4390b22202767564b1b78430b4e1eb26ca287",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T00:38:10+08:00",
+        "message": "Add combined figures drawing module and curve export for web Library (#921)"
+      },
+      {
+        "sha": "343e50af6ec6b5303d22d22eb254e2c0926b6f60",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T10:33:08+08:00",
+        "message": "Add V-to-Ohm conversion, renderFigure entry point, and register combined-figures.js (#921)"
+      },
+      {
+        "sha": "1af08c7ecb3fbfcd5f81d5aaa17448ae6a79d1fb",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T11:32:44+08:00",
+        "message": "Adapt full stacked figure height to curve count for readability (#921)"
       }
     ],
     "pr": {
