@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T05:52:29.496Z",
+  "updatedAt": "2026-12-26T05:52:33.909Z",
   "task": {
     "id": "conditional-workflow-review",
     "branch": "conditional-workflow-review",
@@ -19,7 +19,14 @@
         "message": "Add conditional slim workflow review to architecture checkup template"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 932,
+      "state": "open",
+      "title": "Add conditional slim workflow review to architecture checkup template",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/932",
+      "merged": false,
+      "updatedAt": "2026-12-26T05:52:19Z"
+    },
     "completed": null,
     "outcome": null
   }
