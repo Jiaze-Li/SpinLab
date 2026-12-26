@@ -753,50 +753,22 @@ class ReportTests(unittest.TestCase):
 
 
 class CheckupInstructionsTests(unittest.TestCase):
-    def test_trial_evaluation_once_on_close_without_waiting_for_batch_11(self):
-        replay = LedgerReplay(synthetic_merges(10 * checkup.EVERY))
-        for k in range(1, 11):
-            replay.run()
-            self.assertEqual(len(replay.created()), k)
-            if k < 10:
-                replay.fake.close(replay.checkups()[-1]["number"])
-        last = replay.checkups()[-1]["number"]
-        replay.run()
-        self.assertEqual(len(replay.created()), 10)
-        replay.fake.comment(last, checkup.REPORT_MARKER)
-        replay.fake.close(last)
-        with mock.patch.object(checkup, "gh", replay.fake.gh), mock.patch("builtins.print"):
-            checkup.open_due_checkup(dry=True)
-        self.assertEqual(len(replay.created()), 10)
-        replay.run()
-        evaluation = replay.fake.issues[-1]
-        self.assertEqual(evaluation["labels"], [])
-        for issue in replay.checkups()[-3:]:
-            self.assertIn(f"#{issue['number']}", evaluation["body"])
-        replay.run()
-        replay.fake.close(evaluation["number"])
-        replay.run()
-        self.assertEqual(len(replay.created()), 11)
-
-    def test_evaluation_does_not_delay_a_waiting_checkup(self):
-        replay = LedgerReplay(synthetic_merges(11 * checkup.EVERY))
-        for _ in range(10):
-            replay.run()
-            replay.fake.close(replay.checkups()[-1]["number"])
-        replay.run()
-        self.assertEqual(len(replay.created()), 12)
-        self.assertIn("workflow-trial-evaluation", replay.fake.issues[-2]["body"])
-        self.assertIn("checkup-batch: 11 ", replay.checkups()[-1]["body"])
-
-    def test_trust_workflow_trial_expires_after_three_batches(self):
-        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(11 * checkup.EVERY)))
-        for k in range(7, 12):
+    def test_checkup_includes_conditional_slim_workflow_review(self):
+        batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(13 * checkup.EVERY)))
+        for k in (1, 12, 13):
             with self.subTest(batch=k):
                 body = checkup.issue_body({}, k, batches, remainder, None)
                 self.assertEqual(body.count("Trust 审查"), 1)
                 self.assertIn("允许无新发现", body)
-                self.assertEqual("真实流程复盘" in body, k in (8, 9, 10))
-                self.assertEqual("汇总三批" in body, k == 10)
+                self.assertIn("真实流程复盘（按需）", body)
+                self.assertIn("跨模块数据流、科学计算、持久化契约或导出/网页展示变更", body)
+                self.assertIn("与「故障隔离与复用」共用视角", body)
+                self.assertIn("反查", body)
+                self.assertIn("额外耗时", body)
+                self.assertIn("本批无跨模块科研数据流变更，跳过", body)
+                self.assertNotIn("第 8–10 批试行", body)
+                self.assertNotIn("汇总三批", body)
+        self.assertFalse(hasattr(checkup, "open_trial_evaluation"))
 
     def test_regular_checkup_includes_trust_review(self):
         batches, remainder = checkup.split_batches(checkup.merge_ledger(synthetic_merges(90)))
