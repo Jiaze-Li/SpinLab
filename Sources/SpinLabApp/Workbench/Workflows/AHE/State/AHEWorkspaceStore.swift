@@ -440,7 +440,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             if resolved.isSampleTrashed {
                 throw LibraryAssetError.ownershipViolation("the owning sample of '\(datasetID)' is in the Trash")
             }
-            guard resolved.workflowID?.lowercased() == "ahe" else {
+            guard WorkflowKey.ahe.matches(resolved.workflowID) else {
                 throw LibraryAssetError.invalidPayload("this file is not confirmed as an AHE measurement")
             }
             return resolved

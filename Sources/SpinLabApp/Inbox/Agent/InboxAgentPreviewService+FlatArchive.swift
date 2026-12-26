@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Where a measurement goes in the personal archive (#563, #567):
 /// `<type folder>/<batch face>/<device>/…`, each folder an existing one when there is one.
@@ -65,7 +66,7 @@ extension InboxAgentPreviewService {
                 ? "No folder of the personal archive matches the measurement type \(workflowID)."
                 : "Several archive folders match the measurement type \(workflowID)."
             guard let answered = ask(.init(
-                id: "archive-type:\(workflowID.lowercased())", kind: "archiveTypeFolder", subject: workflowID, why: why,
+                id: "archive-type:\(WorkflowKey.normalized(workflowID))", kind: "archiveTypeFolder", subject: workflowID, why: why,
                 measurementIDs: [], accepts: ["archiveFolder", "skip"],
                 candidates: (typeMatches.isEmpty ? rootFolders : typeMatches).map { .init(value: $0, label: $0) }
             )) else { return pending("The archive folder for the measurement type is not settled yet.") }

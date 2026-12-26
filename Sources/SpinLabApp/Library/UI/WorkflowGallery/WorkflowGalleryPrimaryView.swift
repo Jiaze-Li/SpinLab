@@ -1,4 +1,5 @@
 import SwiftUI
+import SpinLabDomain
 
 struct WorkflowGalleryPrimaryView: View {
     @AppContext private var appState: any LibraryAppContext
@@ -14,10 +15,10 @@ struct WorkflowGalleryPrimaryView: View {
 
     private var workflowDisplayName: String {
         let defs = appState.workflowDefinitions.isEmpty ? appState.workbenchWorkflowDefinitions : appState.workflowDefinitions
-        if let def = defs.first(where: { $0.id.caseInsensitiveCompare(workflowID) == .orderedSame }) {
+        if let def = defs.first(where: { WorkflowKey.isSame($0.id, workflowID) }) {
             return def.displayName.isEmpty ? def.id : def.displayName
         }
-        if workflowID.lowercased() == "3w" { return "3ω" }
+        if WorkflowKey.threeOmega.matches(workflowID) { return "3ω" }
         return workflowID
     }
 

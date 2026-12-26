@@ -62,7 +62,7 @@ struct LibraryMeasurementsDoneSection: View {
     private func resolvedDisplayName(forWorkflow wfID: String) -> String {
         if let name = workflowDisplayNameByID[wfID] { return name }
         if let name = workflowDisplayNameByID.first(where: {
-            $0.key.caseInsensitiveCompare(wfID) == .orderedSame
+            WorkflowKey.isSame($0.key, wfID)
         })?.value { return name }
         // Fallback: use the first measurement's display name
         if let m = measurements.first(where: {
@@ -76,7 +76,7 @@ struct LibraryMeasurementsDoneSection: View {
     private func resolvedConditionOrder(forWorkflow wfID: String) -> [String] {
         if let order = workflowConditionOrderByID[wfID] { return order }
         if let order = workflowConditionOrderByID.first(where: {
-            $0.key.caseInsensitiveCompare(wfID) == .orderedSame
+            WorkflowKey.isSame($0.key, wfID)
         })?.value { return order }
         return []
     }
@@ -159,8 +159,7 @@ struct LibraryMeasurementsDoneSection: View {
         measurementSets: [MeasurementSet]
     ) -> [MeasurementSet] {
         measurementSets.filter {
-            $0.workflow.trimmingCharacters(in: .whitespacesAndNewlines)
-                .caseInsensitiveCompare(workflowID) == .orderedSame
+            WorkflowKey.isSame($0.workflow.trimmingCharacters(in: .whitespacesAndNewlines), workflowID)
         }.sorted { lhs, rhs in
             compareMeasurementSets(lhs, rhs)
         }
@@ -426,7 +425,7 @@ struct LibraryMeasurementsDoneSection: View {
     // MARK: - Level 3: Measurement row
 
     /// Returns `WorkbenchResultReference` objects linked to this measurement via the plot index,
-    /// sorted by tab order (ThreeOmegaWorkbenchTab.allCases), then generatedAt, then original index.
+    /// sorted by tab order (`ThreeOmegaTabKey`), then generatedAt, then original index.
     private func plotRefs(for measurement: AppliedMeasurement) -> [WorkbenchResultReference] {
         guard let plotIndex = measurementPlotIndex,
               let results = workbenchResults else { return [] }
@@ -440,7 +439,7 @@ struct LibraryMeasurementsDoneSection: View {
     private func measurementRow(_ measurement: AppliedMeasurement, workflowID: String, setID: String? = nil) -> some View {
         let conditionOrder = workflowConditionOrderByID[workflowID]
             ?? workflowConditionOrderByID.first(where: {
-                $0.key.caseInsensitiveCompare(workflowID) == .orderedSame
+                WorkflowKey.isSame($0.key, workflowID)
             })?.value
             ?? []
         let orderedConditionPairs = orderedConditions(

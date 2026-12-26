@@ -66,7 +66,7 @@ enum ThreeOmegaReadOnlyAnalysis {
                     conditions: entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
                 )
             }.sorted { ($0.measuredAt ?? "", $0.datasetID) > ($1.measuredAt ?? "", $1.datasetID) },
-            sourcesWithoutDataset: catalog.sourceOnly.filter { $0.workflowID?.lowercased() == "3w" }.map {
+            sourcesWithoutDataset: catalog.sourceOnly.filter { WorkflowKey.threeOmega.matches($0.workflowID) }.map {
                 ListedSource(
                     sourceID: $0.sourceID, sampleUID: $0.sampleUID, sample: $0.sampleDisplayName, batchID: $0.batchID,
                     fileName: $0.originalFileName, state: describe($0.standardization)
@@ -310,7 +310,7 @@ enum ThreeOmegaReadOnlyAnalysis {
                 $0.sampleUID == uid && ($0.workflowID == nil || !$0.workflowOrigin.isConfirmed || isThreeOmega($0)
                     || isFieldSweep($0, rootURL: rootURL, service: service))
             }
-            let sources = catalog.sourceOnly.filter { $0.sampleUID == uid && $0.workflowID?.lowercased() == "3w" }
+            let sources = catalog.sourceOnly.filter { $0.sampleUID == uid && WorkflowKey.threeOmega.matches($0.workflowID) }
             datasets.forEach(choose)
             sources.forEach(settle)
             if datasets.isEmpty, sources.isEmpty {
@@ -327,7 +327,7 @@ enum ThreeOmegaReadOnlyAnalysis {
 
     /// The archive name, for search only: what can be analysed is judged from the columns.
     static func isThreeOmega(_ entry: MeasurementCatalogEntry) -> Bool {
-        WorkbenchV2InputRegistry.registration(for: entry)?.workflowID.lowercased() == "3w"
+        WorkflowKey.threeOmega.matches(WorkbenchV2InputRegistry.registration(for: entry)?.workflowID)
     }
 
     private static func isFieldSweep(_ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService) -> Bool {
@@ -357,7 +357,7 @@ enum ThreeOmegaReadOnlyAnalysis {
             datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID,
             fileName: entry.originalFileName, status: "excluded", datasetRevision: entry.revision
         )
-        guard entry.datasetFormat == MeasurementTableCodec.format, let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: "3w") else {
+        guard entry.datasetFormat == MeasurementTableCodec.format, let registration = WorkbenchV2InputRegistry.registration(forWorkflowID: WorkflowKey.threeOmega.rawValue) else {
             input.reasons = [notATable]
             return (input, [])
         }

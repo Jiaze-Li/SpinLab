@@ -150,7 +150,7 @@ final class WorkbenchSecondaryInputSearchRuntime {
                     settings: settings,
                     query: WorkflowSearchQuery(rawText: query),
                     workflowDefinitions: workflowDefinitions
-                ).filter { $0.inputRef == nil || $0.workflowID.lowercased() == WorkflowKey.rt.rawValue.lowercased() }
+                ).filter { $0.inputRef == nil || WorkflowKey.rt.matches($0.workflowID) }
                 guard searchGenerations[id] == generation else { return }
                 setResults(result, forSlot: id)
                 setMessage(

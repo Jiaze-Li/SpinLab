@@ -132,7 +132,7 @@ struct AnalyzeRTWorkflowUseCase {
         do {
             resolved = try resolve(ref)
             if resolved.isSampleTrashed { return [failed(nil, "the owning sample is in the Trash")] }
-            guard resolved.workflowID?.lowercased() == "rt" else { return [failed(nil, "this file is not confirmed as an RT measurement")] }
+            guard WorkflowKey.rt.matches(resolved.workflowID) else { return [failed(nil, "this file is not confirmed as an RT measurement")] }
         } catch {
             return [failed(nil, error.localizedDescription)]
         }

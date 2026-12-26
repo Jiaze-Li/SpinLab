@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 import SpinLabCore
 
 struct WorkflowRegistryRetirementService {
@@ -81,7 +82,7 @@ struct WorkflowRegistryRetirementService {
         var skippedRegistryOnlyIDs: [String] = []
         for entry in registryEntries {
             if let idx = draft.workflows.firstIndex(where: {
-                $0.id.caseInsensitiveCompare(entry.id) == .orderedSame
+                WorkflowKey.isSame($0.id, entry.id)
             }) {
                 // Same ID: update displayName, preserve matchRules
                 draft.workflows[idx].displayName = entry.displayName

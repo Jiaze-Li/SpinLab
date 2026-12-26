@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - The Library's way to each workflow's automatic-plot preset (`AutoPlotPresetStore`), and AFM's names
 
@@ -6,7 +7,7 @@ typealias AFMAutoPlotPresetLoad = AutoPlotPresetLoad<AFMAutoPlotPreset>
 
 extension LibraryAssetService {
     static func autoPlotPresetRelativePath(workflowID: String) -> String {
-        "_spinlab/\(workflowID.lowercased())_auto_plot_preset.json"
+        "_spinlab/\(WorkflowKey.normalized(workflowID))_auto_plot_preset.json"
     }
 
     var autoPlotPresets: AutoPlotPresetStore { AutoPlotPresetStore(service: self) }
@@ -31,4 +32,3 @@ extension LibraryAssetService {
         try autoPlotPresets.beginAutoPlotRun(AFMAutoPlotPreset.self, rootURL: rootURL)
     }
 }
-

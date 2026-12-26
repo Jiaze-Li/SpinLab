@@ -1,10 +1,11 @@
 import Foundation
+import SpinLabDomain
 
 /// The 3ω automatic-plot preset (#452): which plot each device gets, how the Sample comparison is drawn,
 /// and the plot style, all taken from the 3ω Workbench when the user applies it. Nothing here is a
 /// built-in research default; automation is off until the user applies a preset and switches it on.
 struct ThreeOmegaAutoPlotPreset: AutoPlotPresetContent {
-    static let workflowID = "3w"
+    static let workflowID = WorkflowKey.threeOmega.rawValue
     static let currentSchemaVersion = 1
 
     /// The per-device figure: all field sweeps of one device, stacked.

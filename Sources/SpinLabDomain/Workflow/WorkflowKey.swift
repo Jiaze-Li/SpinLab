@@ -30,6 +30,24 @@ package enum WorkflowKey: String, CaseIterable, Codable, Hashable, Sendable {
 
 }
 
+// MARK: - Comparing workflow ids
+
+extension WorkflowKey {
+    /// The one spelling in which workflow ids are compared. Rules Books, sidecars, the Library and saved
+    /// charts write the same id in different case (`ahe`, `AHE`), so no other code changes case itself.
+    /// Also for Rules Book workflows that have no case here.
+    package static func normalized(_ id: String) -> String { id.lowercased() }
+
+    /// Whether two ids name the same workflow. A missing id names none.
+    package static func isSame(_ lhs: String?, _ rhs: String?) -> Bool {
+        guard let lhs, let rhs else { return false }
+        return normalized(lhs) == normalized(rhs)
+    }
+
+    /// Whether `id` names this workflow.
+    package func matches(_ id: String?) -> Bool { Self.isSame(rawValue, id) }
+}
+
 // MARK: - Domain model bridge
 
 extension WorkflowKey {

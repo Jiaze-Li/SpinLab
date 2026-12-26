@@ -176,7 +176,7 @@ struct AFMAutoPlotPresetSheet: View {
 
     @ViewBuilder
     private var recentBlock: some View {
-        let reports = appState.autoPlotReports.filter { $0.workflowID == "afm" }.suffix(5).reversed()
+        let reports = appState.autoPlotReports.filter { $0.workflowID == AFMAutoPlotPreset.workflowID }.suffix(5).reversed()
         if !reports.isEmpty {
             GroupBox {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {

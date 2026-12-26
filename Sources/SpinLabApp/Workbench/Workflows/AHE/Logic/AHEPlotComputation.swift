@@ -152,6 +152,10 @@ enum AHEPlotComputation {
 
     // MARK: - Plot data
 
+    /// The workflow id written into AHE charts: upper case, unlike `WorkflowKey.ahe`, as in every stored
+    /// chart manifest.
+    static let chartWorkflowID = "AHE"
+
     /// The manifest and the stacked, visible-only display payload.
     static func payloads(
         ingestion: AHEIngestionResult,

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Page-independent AFM analysis: standard matrix + explicit effective configuration -> candidate.
 ///
@@ -20,7 +21,7 @@ enum AFMPlotComputation {
 
         init(
             displayState: HeatmapTabRenderState, scaleBar: AFMScaleBarSetting = .init(),
-            globalPlotDefaults: [String: String] = [:], workflowID: String = "afm"
+            globalPlotDefaults: [String: String] = [:], workflowID: String = WorkflowKey.afm.rawValue
         ) {
             self.displayState = displayState
             self.scaleBar = scaleBar

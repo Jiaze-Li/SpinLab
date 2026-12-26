@@ -17,7 +17,7 @@ struct WorkbenchV2InputRegistration: Sendable {
     func accepts(_ entry: MeasurementCatalogEntry) -> Bool {
         guard entry.datasetFormat == datasetFormat else { return false }
         if requiresConfirmedWorkflow {
-            return entry.workflowOrigin.isConfirmed && entry.workflowID?.lowercased() == workflowID.lowercased()
+            return entry.workflowOrigin.isConfirmed && WorkflowKey.isSame(entry.workflowID, workflowID)
         }
         return true
     }
@@ -31,15 +31,15 @@ struct WorkbenchV2InputRegistration: Sendable {
 enum WorkbenchV2InputRegistry {
     static let registrations: [WorkbenchV2InputRegistration] = [
         WorkbenchV2InputRegistration(
-            workflowID: "afm", defaultDisplayName: "AFM", datasetFormat: AFMDatasetCodec.format,
+            workflowID: WorkflowKey.afm.rawValue, defaultDisplayName: "AFM", datasetFormat: AFMDatasetCodec.format,
             requiresConfirmedWorkflow: false, channelsFromEffectiveChannels: false
         ),
         WorkbenchV2InputRegistration(
-            workflowID: "ahe", defaultDisplayName: "AHE", datasetFormat: MeasurementTableCodec.format,
+            workflowID: WorkflowKey.ahe.rawValue, defaultDisplayName: "AHE", datasetFormat: MeasurementTableCodec.format,
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
         WorkbenchV2InputRegistration(
-            workflowID: "3w", defaultDisplayName: "3ω", datasetFormat: MeasurementTableCodec.format,
+            workflowID: WorkflowKey.threeOmega.rawValue, defaultDisplayName: "3ω", datasetFormat: MeasurementTableCodec.format,
             requiresConfirmedWorkflow: true, channelsFromEffectiveChannels: true
         ),
         WorkbenchV2InputRegistration(
@@ -57,6 +57,6 @@ enum WorkbenchV2InputRegistry {
     }
 
     static func registration(forWorkflowID id: String) -> WorkbenchV2InputRegistration? {
-        registrations.first { $0.workflowID.lowercased() == id.lowercased() }
+        registrations.first { WorkflowKey.isSame($0.workflowID, id) }
     }
 }

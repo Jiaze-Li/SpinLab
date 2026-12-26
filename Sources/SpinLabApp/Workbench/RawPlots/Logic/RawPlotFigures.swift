@@ -20,7 +20,7 @@ enum RawPlotFigures {
         /// Doubts that come with the file itself, for every figure of it.
         var review: [String] = []
 
-        var recordsHarmonics: Bool { workflowID?.lowercased() == "3w" }
+        var recordsHarmonics: Bool { WorkflowKey.threeOmega.matches(workflowID) }
     }
 
     struct Figure: Sendable {
@@ -79,8 +79,8 @@ enum RawPlotFigures {
 
     /// The confirmed workflow; a 3ω file whose highest recorded harmonic is the second is a `2w` one.
     static func method(workflowID: String?, harmonics: [Int?]) -> String {
-        guard workflowID?.lowercased() == "3w" else { return workflowID ?? "unknown" }
-        return harmonics.compactMap { $0 }.max() == 2 ? "2w" : "3w"
+        guard WorkflowKey.threeOmega.matches(workflowID) else { return workflowID ?? "unknown" }
+        return harmonics.compactMap { $0 }.max() == 2 ? "2w" : WorkflowKey.threeOmega.rawValue
     }
 
     // MARK: Doubts
@@ -92,7 +92,7 @@ enum RawPlotFigures {
         if split.leftover * 10 > table.rowCount { reasons.append("有 \(split.leftover) 行不属于任何一次扫描，没有画") }
         if let rows = split.glitches[.frequency] { reasons.append("有 \(rows) 行频率短暂跳变") }
         if let rows = split.glitches[.current] { reasons.append("有 \(rows) 行电流短暂跳变") }
-        if segment.x == .field, ["3w", "ahe"].contains(context.workflowID?.lowercased()), !returns(x) { reasons.append("磁场没有扫回来") }
+        if segment.x == .field, [WorkflowKey.threeOmega, .ahe].contains(where: { $0.matches(context.workflowID) }), !returns(x) { reasons.append("磁场没有扫回来") }
         if let named = context.temperatureK, let measured = held[.temperature], abs(named - measured) > max(1, 0.05 * named) {
             reasons.append("确认的温度是 \(number(named)) K，文件里是 \(number(measured)) K")
         }

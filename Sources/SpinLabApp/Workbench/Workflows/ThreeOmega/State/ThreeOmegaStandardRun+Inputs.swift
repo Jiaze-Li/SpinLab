@@ -248,7 +248,7 @@ extension ThreeOmegaWorkspaceStore {
         }
         let wanted = device.flatMap { SampleDeviceKey(conditionText: $0) }
         let rtEntries = catalog.datasets.filter {
-            $0.sampleUID == uid && $0.workflowOrigin.isConfirmed && $0.workflowID?.lowercased() == WorkflowKey.rt.rawValue.lowercased()
+            $0.sampleUID == uid && $0.workflowOrigin.isConfirmed && WorkflowKey.rt.matches($0.workflowID)
                 && WorkbenchV2InputRegistry.registration(for: $0) != nil
         }
         let same = rtEntries.filter { entry in

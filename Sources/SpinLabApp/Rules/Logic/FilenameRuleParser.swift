@@ -135,7 +135,7 @@ struct FilenameRuleParser {
         let typedConditions = recognition.typedValues
         var conditionValues = typedConditions.mapValues(\.displayText)
         if conditionValues["harmonic"] == nil,
-           conditionsWorkflow == "IV",
+           conditionsWorkflow == WorkflowKey.iv.rawValue,
            let harmonic = harmonicValue(from: fileTokens) {
             conditionValues["harmonic"] = harmonic
         }

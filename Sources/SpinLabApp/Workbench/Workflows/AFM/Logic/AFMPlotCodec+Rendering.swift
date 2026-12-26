@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabDomain
 
 /// Workbench side of `AFMPlotCodec`: encoding a computed AFM candidate and redrawing a stored plot.
 extension AFMPlotCodec {
@@ -57,7 +58,7 @@ extension AFMPlotCodec {
         var display = m.displayState
         display.titleOverride = m.resolvedTitle
         let payload = try AFMHeatmapPayloadBuilder.build(
-            dataset: dataset, processed: channel, options: .init(workflowID: "afm", title: m.resolvedTitle, scaleBar: m.scaleBar)
+            dataset: dataset, processed: channel, options: .init(workflowID: WorkflowKey.afm.rawValue, title: m.resolvedTitle, scaleBar: m.scaleBar)
         )
         return try HeatmapRenderPipeline.render(.init(
             payload: payload, colorScaleMode: display.colorScaleMode, zDomainState: display.zDomainState,

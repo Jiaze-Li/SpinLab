@@ -53,12 +53,14 @@ struct ThreeOmegaCoverageLoader {
         in catalog: MeasurementCatalog, excitation: (MeasurementCatalogEntry) -> (currentMA: Double?, frequencyHz: Double?)
     ) -> [ThreeOmegaCoverageMeasurement] {
         catalog.datasets.compactMap { entry -> ThreeOmegaCoverageMeasurement? in
-            guard entry.workflowOrigin.isConfirmed, let workflow = entry.workflowID?.lowercased() else { return nil }
+            guard entry.workflowOrigin.isConfirmed, let workflow = entry.workflowID else { return nil }
             let kind: ThreeOmegaCoverageMeasurement.Kind
-            switch workflow {
-            case WorkflowKey.threeOmega.rawValue.lowercased(): kind = .fieldSweep
-            case WorkflowKey.rt.rawValue.lowercased(): kind = .rt
-            default: return nil
+            if WorkflowKey.threeOmega.matches(workflow) {
+                kind = .fieldSweep
+            } else if WorkflowKey.rt.matches(workflow) {
+                kind = .rt
+            } else {
+                return nil
             }
             let confirmed = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
             let named = TypedConditionAccessor.deviceName(conditions: confirmed).map { [$0] }

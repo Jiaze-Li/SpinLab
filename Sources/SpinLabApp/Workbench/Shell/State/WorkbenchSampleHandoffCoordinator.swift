@@ -21,7 +21,7 @@ struct WorkbenchSampleHandoffCoordinator {
         }
         let wf = registration.workflowID
         let displayName = context.workbench.workflowDefinitions
-            .first { $0.id.caseInsensitiveCompare(wf) == .orderedSame }?.displayName ?? registration.defaultDisplayName
+            .first { WorkflowKey.isSame($0.id, wf) }?.displayName ?? registration.defaultDisplayName
         let hits: [WorkflowMeasurementSearchHit]
         do {
             let catalog = try LibraryAssetService(libraryStore: context.library.libraryStore).listMeasurementCatalog(rootURL: rootURL)

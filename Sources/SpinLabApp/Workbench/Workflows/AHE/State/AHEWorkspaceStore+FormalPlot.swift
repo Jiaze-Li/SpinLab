@@ -51,7 +51,7 @@ extension AHEWorkspaceStore {
 extension AHEWorkspaceStore: XYCurvesFormalPlotHost {
     var isFigureOutOfDate: Bool { isDisplayRendering }
     var isRunningAnalysis: Bool { isPlotRendering }
-    var formalPlotWorkflowID: String { "ahe" }
+    var formalPlotWorkflowID: String { workflowID }
     var formalPlotWorkflowLabel: String { "AHE" }
     var formalPlotSampleNames: [String] { lastRenderedSampleKeys }
     var formalPlotScience: XYCurvesPlotCodec.ScienceParameters {

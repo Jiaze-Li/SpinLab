@@ -23,7 +23,7 @@ enum WorkflowClassifier {
 
         // Match case-insensitively against active Rule Book definitions
         if let match = definitions.first(where: {
-            $0.id.caseInsensitiveCompare(trimmed) == .orderedSame ||
+            WorkflowKey.isSame($0.id, trimmed) ||
             $0.displayName.caseInsensitiveCompare(trimmed) == .orderedSame
         }) {
             return match.id
@@ -31,7 +31,7 @@ enum WorkflowClassifier {
 
         // Documented historical convention: "3ω" symbol maps to canonical "3w"
         if trimmed == "3ω" || trimmed == "3W" {
-            if let threeOmegaDef = definitions.first(where: { $0.id.caseInsensitiveCompare(WorkflowKey.threeOmega.rawValue) == .orderedSame }) {
+            if let threeOmegaDef = definitions.first(where: { WorkflowKey.threeOmega.matches($0.id) }) {
                 return threeOmegaDef.id
             }
             return WorkflowKey.threeOmega.rawValue

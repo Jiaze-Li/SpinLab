@@ -197,10 +197,17 @@ struct V342WorkbenchResultsReadModelTests {
 
     // MARK: - Tab rank order
 
-    /// The Library sorts stored results by tab key without naming the Workbench's tab type; its key
-    /// order must stay the 3ω tab order.
-    @Test func resultTabKeyOrderMatchesThreeOmegaTabs() {
-        #expect(WorkbenchResultReference.tabKeyOrder == ThreeOmegaWorkbenchTab.allCases.map(\.stableKey))
+    /// The Library owns the 3ω tab keys and their order; the stored spellings must never change.
+    @Test func threeOmegaTabsFollowTheLibraryKeys() {
+        #expect(ThreeOmegaTabKey.allCases.map(\.rawValue) == [
+            "rahe", "fieldSweep1omega", "fieldSweep3omega", "rahe1omegaVsT", "rahe3omegaVsT",
+            "rahe1omegaVsDevice", "rahe3omegaVsDevice", "hcVsT", "rtCurve", "scaling", "temperatureDependence",
+        ])
+        #expect(ThreeOmegaWorkbenchTab.allCases.map(\.stableKey) == ThreeOmegaTabKey.allCases.map(\.rawValue))
+        #expect(ThreeOmegaWorkbenchTab.visibleTabs == [
+            .rahe, .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice,
+            .hcVsT, .rtCurve, .scaling, .temperatureDependence,
+        ])
     }
 
     @Test func sortedByTabRankOrdersByTabThenTime() {

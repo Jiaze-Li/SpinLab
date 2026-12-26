@@ -6,7 +6,7 @@ import SpinLabDomain
 /// Dataset (harmonic, the device dimensions, the RT curve) so a change of one makes it out of date (K10).
 extension ThreeOmegaWorkspaceStore {
 
-    static let formalWorkflowID = "3w"
+    static let formalWorkflowID = WorkflowKey.threeOmega.rawValue
 
     /// Redraws a stored field-sweep figure from its curves alone (no Dataset needed): used for PDF export.
     @MainActor

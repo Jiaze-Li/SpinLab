@@ -74,7 +74,7 @@ struct SearchWorkflowMeasurementsUseCase {
         }
 
         let displayNameByID = Dictionary(
-            workflowDefinitions.map { ($0.id.lowercased(), $0.displayName) },
+            workflowDefinitions.map { (WorkflowKey.normalized($0.id), $0.displayName) },
             uniquingKeysWith: { first, _ in first }
         )
 
@@ -108,7 +108,7 @@ struct SearchWorkflowMeasurementsUseCase {
     static func standardHit(summary: AnalysisDatasetSummary, displayName: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
             sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
-            workflowID: "afm", workflowDisplayName: displayName, workflowCanonicalID: "afm",
+            workflowID: WorkflowKey.afm.rawValue, workflowDisplayName: displayName, workflowCanonicalID: WorkflowKey.afm.rawValue,
             batchID: summary.batchID, sampleKey: summary.sampleKey.isEmpty ? summary.sampleDisplayName : summary.sampleKey, sampleSubstrate: summary.substrate,
             conditions: [:], channels: summary.channelIDs, appliedAt: .distantPast,
             inputRef: .datasetV2(
@@ -250,9 +250,9 @@ struct SearchWorkflowMeasurementsUseCase {
         canonicalID: String,
         displayNameByID: [String: String]
     ) -> String {
-        // Look up from registry definitions (case-insensitive via lowercased key).
-        if let registryName = displayNameByID[workflowID.lowercased()]
-            ?? displayNameByID[canonicalID.lowercased()],
+        // Look up from registry definitions, whatever the case of the id.
+        if let registryName = displayNameByID[WorkflowKey.normalized(workflowID)]
+            ?? displayNameByID[WorkflowKey.normalized(canonicalID)],
            !registryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return registryName
         }

@@ -73,7 +73,7 @@ extension SpinLabAppState {
             case XYCurvesPlotCodec.format:
                 let stored = try XYCurvesPlotCodec.decode(files: loaded.files)
                 switch stored.manifest.workflowID {
-                case "ahe": return try openAHEPlot(stored: stored, target: target, rootURL: rootURL, service: service)
+                case WorkflowKey.ahe.rawValue: return try openAHEPlot(stored: stored, target: target, rootURL: rootURL, service: service)
                 case RTPlotRenderer.formalWorkflowID, ThreeOmegaWorkspaceStore.formalWorkflowID: return try openStoredPlot(stored: stored, target: target, rootURL: rootURL, service: service)
                 default: return "This plot was made by a workflow this version cannot open."
                 }

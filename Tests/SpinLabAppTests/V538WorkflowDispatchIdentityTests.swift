@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// V5.3.8 — Canonical workflow-identity boundary.
 ///
@@ -35,6 +36,39 @@ struct V538WorkflowDispatchIdentityTests {
         let wfs = makeStore()
         #expect(wfs.workflowKind(for: "not-a-real-workflow") == nil)
         #expect(wfs.workflowKind(for: "") == nil)
+    }
+
+    @MainActor
+    @Test("Every workflow id except MR has a page of its own, and the store of that page")
+    func kindsComeFromWorkflowKeys() {
+        let wfs = makeStore()
+        let stores: [WorkflowKey: AnyObject] = [
+            .ahe: wfs.aheWorkspace, .iv: wfs.ivWorkspace, .threeOmega: wfs.threeOmegaWorkspace, .rt: wfs.rtWorkspace,
+            .xyRotation: wfs.xyRotationWorkspace, .rsm: wfs.rsmWorkspace, .afm: wfs.afmWorkspace,
+        ]
+        for key in WorkflowKey.allCases {
+            #expect(wfs.workspace(for: key.rawValue) === stores[key])
+        }
+        #expect(stores.count == WorkbenchWorkflowKind.allCases.count)
+        #expect(Set(WorkflowKey.allCases.compactMap(WorkbenchWorkflowKind.init)) == Set(WorkbenchWorkflowKind.allCases))
+    }
+
+    @Test("Workflow ids are compared without regard to case, and a missing id matches nothing")
+    func comparesIDsInOnePlace() {
+        #expect(WorkflowKey.rt.matches("rt") && WorkflowKey.rt.matches("RT") && WorkflowKey.ahe.matches("AHE"))
+        #expect(!WorkflowKey.rt.matches("ahe") && !WorkflowKey.rt.matches(nil) && !WorkflowKey.isSame(nil, nil))
+        #expect(!WorkflowKey.rt.matches(" rt "))
+    }
+
+    /// Ids written into stored Plots, chart manifests and presets.
+    @Test("Stored workflow id spellings stay as they are")
+    func storedSpellings() {
+        #expect(WorkflowKey.allCases.map(\.rawValue) == ["MR", "ahe", "IV", "3w", "RT", "XY", "rsm", "afm"])
+        #expect(AHEPlotComputation.chartWorkflowID == "AHE")
+        #expect(RTPlotRenderer.formalWorkflowID == "rt")
+        #expect(ThreeOmegaWorkspaceStore.formalWorkflowID == "3w")
+        #expect(ThreeOmegaAutoPlotPreset.workflowID == "3w" && AFMAutoPlotPreset.workflowID == "afm")
+        #expect(LibraryAssetService.autoPlotPresetRelativePath(workflowID: "AFM") == "_spinlab/afm_auto_plot_preset.json")
     }
 
 }

@@ -30,7 +30,7 @@ struct MeasurementMappingContext: Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return AssetHashing.sha256Hex(try encoder.encode(Digest(
-            workflowID: workflowID?.lowercased(), conditions: conditions, effectiveChannels: effectiveChannels
+            workflowID: workflowID.map(WorkflowKey.normalized), conditions: conditions, effectiveChannels: effectiveChannels
         )))
     }
 }
@@ -105,7 +105,7 @@ enum MeasurementMappingSelector {
         return { profile in
             let rules = profile.applicability
             guard rules.containerFormat == measurement.format.rawValue,
-                  rules.requiredWorkflowID.lowercased() == context.workflowID?.lowercased() else { return false }
+                  WorkflowKey.isSame(rules.requiredWorkflowID, context.workflowID) else { return false }
             if let name = rules.firstColumnHeaderName, measurement.rawMetadata?.firstColumnHeaderName != name { return false }
             if let count = rules.expectedDataColumnCount,
                (measurement.rawMetadata?.detectedDataColumnCount ?? measurement.signals.count) != count { return false }
