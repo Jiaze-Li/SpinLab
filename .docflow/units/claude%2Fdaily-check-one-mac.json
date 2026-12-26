@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:41:37.127Z",
+  "updatedAt": "2026-12-26T06:42:42.908Z",
   "task": {
     "id": "claude/daily-check-one-mac",
     "branch": "claude/daily-check-one-mac",
@@ -8,12 +8,16 @@
     "task": "Development branch: claude/daily-check-one-mac",
     "started": "2026-12-26T14:40:04+08:00",
     "status": "In progress",
-    "current": "Leave the file that picks the Mac as it is; the testing document says who uses it",
+    "current": "Drop the separate golden result from the test of the required check",
     "next": "",
     "history": [
       {
         "at": "2026-12-26T14:40:44+08:00",
         "text": "Give the daily check either Mac and ask for one, not two"
+      },
+      {
+        "at": "2026-12-26T14:42:24+08:00",
+        "text": "Leave the file that picks the Mac as it is; the testing document says who uses it"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "claude/daily-check-one-mac",
         "timestamp": "2026-12-26T14:40:44+08:00",
         "message": "Leave the file that picks the Mac as it is; the testing document says who uses it"
+      },
+      {
+        "sha": "75c3cefe766a297ee00a96249e8b33227dd60e08",
+        "branch": "claude/daily-check-one-mac",
+        "timestamp": "2026-12-26T14:42:24+08:00",
+        "message": "Drop the separate golden result from the test of the required check"
       }
     ],
     "pr": {
