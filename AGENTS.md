@@ -66,6 +66,8 @@ The seven global rules in `docs/architecture/INDEX.md` apply to every area autom
 
 Verify changes by command or test by default. Follow [Test Suite Lifecycle](docs/architecture/TESTING_STRATEGY.md#test-suite-lifecycle) for test additions, moves, edits or removals and behavior or contract changes. Review existing coverage and references in the same PR. Retire obsolete checks. Never silently pass unverified tests.
 
+For a new feature or a bug fix, write the test from the requirement first and see it fail, then implement. Before merging a change that reads, moves or plots data, run it on copies of real files and compare the outcome with the original values. Leave the originals untouched and keep the data out of public PRs. Wording and layout changes are exempt from both.
+
 Before fixing tests or changing expectations read `docs/architecture/TESTING_STRATEGY.md`. Identify the failure category, owner module and test tier before editing code. Run only targeted tests during development, following Test Selection Rule for larger runs. Avoid broad architecture work for test failures. For Rules prefer `Tests/SpinLabAppTests/Support/RulesTestHarness.swift` helpers `withBundledRules`, `withTempRulesBook`, `withTempRulesDirectory` and `withUnconfiguredRules`.
 
 Require real desktop GUI acceptance in a PR only when it changes a step in the last row of [Choosing the Minimum Sufficient Verification](scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification): publish authorization or release, adopting a result, or a deletion that cannot be restored. For other interface changes disclose in the PR that the real app was not clicked. The checkup replays all flows. No Cua for non-GUI work.
