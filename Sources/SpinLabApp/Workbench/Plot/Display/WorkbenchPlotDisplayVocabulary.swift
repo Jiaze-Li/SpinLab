@@ -7,7 +7,9 @@ enum WorkbenchDisplayContext: Hashable, Sendable {
     case uiText
 }
 
-enum WorkbenchPhysicalQuantity: Hashable, Sendable, CaseIterable {
+/// The raw value is the key under which saved packs, snapshots and presets store the display unit
+/// (`WorkbenchDisplayUnitSettings.persisted()`). Renaming a case would drop those saved units.
+enum WorkbenchPhysicalQuantity: String, Sendable, CaseIterable {
     case externalMagneticField
     case coerciveField
     case temperature
