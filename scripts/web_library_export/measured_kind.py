@@ -9,10 +9,21 @@ import re
 from typing import Any
 
 _BY_SWEEP = {"temperature": "RT", "angle": "rotation", "current": "IV", "position": "AFM", "reciprocal": "RSM"}
-_BY_METHOD = {"rt": "RT", "xy": "rotation", "iv": "IV", "ahe": "AHE", "3w": "AHE", "2w": "AHE", "mr": "MR", "afm": "AFM", "rsm": "RSM"}
+_BY_METHOD = {"rt": "RT", "xy": "rotation", "yz": "rotation", "xz": "rotation", "iv": "IV", "ahe": "AHE", "3w": "AHE", "2w": "AHE", "mr": "MR", "afm": "AFM", "rsm": "RSM"}
 _GEOMETRY = {"rxy": "AHE", "rxx": "MR"}
 _WORD = re.compile(r"(?<![a-z0-9])(rxx|rxy)(?![a-z0-9])", re.IGNORECASE)
 _CHANNEL = re.compile(r"(?<![a-z0-9])ch(\d)(?![0-9])", re.IGNORECASE)
+_PLANE = re.compile(r"(?<![a-z0-9])(xy|yz|xz)(?![a-z0-9])", re.IGNORECASE)
+
+
+def rotation_plane(method: str | None, file_name: str | None) -> str | None:
+    """Explicit rotation plane (`XY`, `YZ`, `XZ`) from method or file name; None when absent."""
+    for source in (method, file_name):
+        text = str(source or "").replace("_", " ")
+        match = _PLANE.search(text)
+        if match:
+            return match.group(1).upper()
+    return None
 
 
 def channel_geometry(file_name: str, signal: str) -> str | None:

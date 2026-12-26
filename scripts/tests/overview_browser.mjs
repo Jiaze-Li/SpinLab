@@ -54,10 +54,10 @@ const makeSample = (uid, id, name, material, orient, temps, tests, newest = '202
   }
   if (tests.RT) series.push(addSeries(uid, `${uid}_rt/0`, { test: 'RT', xQuantity: 'temperature', signal: 'Rxx', device: 'wafer' }));
   if (tests.rotation) {
-    series.push(addSeries(uid, `${uid}_rxx_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 4.0000125 }));
-    series.push(addSeries(uid, `${uid}_rxy_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 4.0000125 }));
-    series.push(addSeries(uid, `${uid}_rxx/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 8.0000296875 }));
-    series.push(addSeries(uid, `${uid}_rxy/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 8.0000296875 }));
+    series.push(addSeries(uid, `${uid}_rxx_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 4.0000125, plane: 'XY' }));
+    series.push(addSeries(uid, `${uid}_rxy_4/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 4.0000125, plane: 'XY' }));
+    series.push(addSeries(uid, `${uid}_rxx/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxx', signal: 'Rxx', temperatureK: 50, fieldT: 8.0000296875, plane: 'XY' }));
+    series.push(addSeries(uid, `${uid}_rxy/0`, { test: 'rotation', xQuantity: 'angle', geometry: 'rxy', signal: 'Rxy', temperatureK: 50, fieldT: 8.0000296875, plane: 'XY' }));
   }
   return {
     uid, id, name, batch: id.split('|')[0], loops, series, tests, newest, stamp: uid,
@@ -209,6 +209,27 @@ try {
       assert.equal(r.vis, 2);
       assert.equal(r.empty, 0);
       assert.equal(r.count, '2 / 4 samples with R–T');
+    });
+    await check('Scan by plot Rotation renders side-by-side Rxx/Rxy and hides plane tabs when only XY exists', async () => {
+      await run(`$('#ov-tests button[data-test="rotation"]').click();`);
+      await until(`$('.ov-card:not([hidden]) .ov-scan-rot [data-rot-panel="rxx"] svg')`, 'Rotation side-by-side SVG');
+      const info = await run(`
+        const card = $('.ov-card:not([hidden])');
+        const rxx = $('[data-rot-panel="rxx"]', card).getBoundingClientRect();
+        const rxy = $('[data-rot-panel="rxy"]', card).getBoundingClientRect();
+        return {
+          planeHidden: $('#ov-plane-tabs').hidden,
+          planeDisplay: getComputedStyle($('#ov-plane-tabs')).display,
+          sideBySide: rxx.right <= rxy.left + 2 && Math.abs(rxx.top - rxy.top) < 8,
+          foot: $('.ov-scan-rot-foot', card)?.textContent || '',
+          titles: $$('.ov-scan-rot .ov-panel-title', card).map(el => el.textContent.trim()),
+        };
+      `);
+      assert.equal(info.planeHidden, true);
+      assert.equal(info.planeDisplay, 'none');
+      assert.equal(info.sideBySide, true, 'Rxx and Rxy must sit side by side in Scan by plot');
+      assert.deepEqual(info.titles, ['Rxx', 'Rxy']);
+      assert.match(info.foot, /50 K · 4 T–8 T/);
     });
     await check('AFM scan view keeps temperature bar hidden', async () => {
       await run(`$('#ov-tests button[data-test="AFM"]').click();`);

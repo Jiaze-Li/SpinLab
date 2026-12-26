@@ -125,6 +125,35 @@
     return `${Number(val.toPrecision(3))} ${unit}`;
   }
 
+  const ROT_PLANES = ["XY", "YZ", "XZ"];
+  const ROT_PLANE_RE = /(?<![a-z0-9])(xy|yz|xz)(?![a-z0-9])/i;
+
+  function rotationPlane(entry) {
+    const raw = typeof entry?.plane === "string" ? entry.plane.trim().toUpperCase() : "";
+    if (ROT_PLANES.includes(raw)) {
+      return { plane: raw, defaulted: Boolean(entry.planeDefaulted) };
+    }
+    const text = String(entry?.file ?? "").replace(/_/g, " ");
+    const match = ROT_PLANE_RE.exec(text);
+    if (match) return { plane: match[1].toUpperCase(), defaulted: false };
+    return { plane: "XY", defaulted: true };
+  }
+
+  function rotationPlanes(entries) {
+    const present = new Set((entries ?? []).map((e) => rotationPlane(e).plane));
+    return ROT_PLANES.filter((p) => present.has(p));
+  }
+
+  function formatDevice(device) {
+    const a = angleOf(device);
+    if (a !== null) return `${a}°`;
+    return String(device ?? "").trim();
+  }
+
+  function fieldKey(fieldT) {
+    return Number.isFinite(fieldT) ? formatField(fieldT) : null;
+  }
+
   function formatFieldUnit(maxAbsT) {
     if (Number.isFinite(maxAbsT) && maxAbsT > 0 && maxAbsT < 1) return { factor: 1000, unit: "mT" };
     return { factor: 1, unit: "T" };
@@ -513,75 +542,204 @@
     return { ...panel, fallback: anyFallback, missing, caption: `${note}${missNote}` };
   }
 
-  // 4. XY rotation: Rxx above Rxy, shared angle axis 0-360, tick every 90
+  // 4. Rotation (XY / YZ / XZ): plane-isolated, field-tolerance merged, 3 scenarios & vertical/horizontal layouts
   function xyRotation(entries, curves, opts = {}) {
     const missing = [];
-    const rxx = entries.filter((e) => e.geometry === "rxx" && curves[e.id]);
-    const rxy = entries.filter((e) => e.geometry === "rxy" && curves[e.id]);
+    const withCurves = (entries ?? [])
+      .filter((e) => curves[e.id] && (e.geometry === "rxx" || e.geometry === "rxy"))
+      .map((e) => ({ entry: e, planeInfo: rotationPlane(e) }));
+    const availablePlanes = ROT_PLANES.filter((p) => withCurves.some((x) => x.planeInfo.plane === p));
+    const reqPlane = typeof opts.plane === "string" ? opts.plane.trim().toUpperCase() : "";
+    const activePlane = ROT_PLANES.includes(reqPlane) ? reqPlane : (availablePlanes[0] ?? "XY");
+    const planeItems = withCurves.filter((x) => x.planeInfo.plane === activePlane);
+    const hasDefaultedPlane = planeItems.some((x) => x.planeInfo.defaulted);
+    const activeEntries = planeItems.map((x) => x.entry);
+
+    const rxx = activeEntries.filter((e) => e.geometry === "rxx");
+    const rxy = activeEntries.filter((e) => e.geometry === "rxy");
     if (!rxx.length) missing.push("Rxx panel: missing or unlabelled channel");
     if (!rxy.length) missing.push("Rxy panel: missing or unlabelled channel");
     const panels = [
       { key: "rxx", list: rxx, label: "Rxx (Ω)" },
       { key: "rxy", list: rxy, label: "Rxy (Ω)" },
     ].filter((p) => p.list.length > 0);
-    if (!panels.length) return { svg: "", panels: [], missing, caption: `No rotation curves available. ${missing.join("; ")}.` };
+    if (!panels.length) {
+      return {
+        svg: "",
+        panelSvgs: { rxx: "", rxy: "" },
+        panels: [],
+        plane: activePlane,
+        availablePlanes,
+        mode: "temperature",
+        conditionText: "",
+        missing,
+        caption: `No ${activePlane} rotation curves available. ${missing.join("; ")}.`,
+      };
+    }
+
+    // Merge magnetic fields by formatted significant-figure string before scenario detection.
+    const temps = [...new Set(activeEntries.map((e) => e.temperatureK).filter((t) => Number.isFinite(t)))].sort((a, b) => a - b);
+    const mergedFields = new Map();
+    for (const e of activeEntries) {
+      const fk = fieldKey(e.fieldT);
+      if (fk && !mergedFields.has(fk)) mergedFields.set(fk, e.fieldT);
+    }
+    const fieldPairs = [...mergedFields.entries()].sort((a, b) => a[1] - b[1]);
+    const fieldKeys = fieldPairs.map(([k]) => k);
+    const deviceNames = [...new Set(activeEntries.map((e) => String(e.device ?? "").trim()).filter(Boolean))];
+    const sortedDevices = sortDevices(deviceNames.map((d) => ({ device: d }))).map((x) => x.device);
+
+    const mode = temps.length <= 1 && mergedFields.size > 1
+      ? "field"
+      : temps.length <= 1 && mergedFields.size <= 1 && sortedDevices.length > 1
+        ? "device"
+        : "temperature";
+
+    const tempPart = temps.length === 1
+      ? formatTemp(temps[0])
+      : temps.length > 1
+        ? `${formatTemp(temps[0])}–${formatTemp(temps[temps.length - 1])}`
+        : "";
+    const fieldPart = fieldKeys.length === 1
+      ? fieldKeys[0]
+      : fieldKeys.length > 1
+        ? `${fieldKeys[0]}–${fieldKeys[fieldKeys.length - 1]}`
+        : "";
+    const conditionText = [tempPart, fieldPart].filter(Boolean).join(" · ");
+
+    const fieldRep = (e) => {
+      const fk = fieldKey(e.fieldT);
+      return fk ? mergedFields.get(fk) : Infinity;
+    };
+    const fieldColors = temperatureColors(fieldPairs.map(([, v]) => v));
+    const tempColors = temperatureColors(temps);
+    const devColors = new Map(sortedDevices.map((d, i) => [d, SERIES[i % SERIES.length]]));
 
     const small = (opts.size ?? "full") === "small";
-    const w = opts.width ?? (small ? 320 : 440);
-    const varyField = new Set(entries.map((e) => e.temperatureK)).size <= 1 && new Set(entries.map((e) => e.fieldT)).size > 1;
+    const layout = opts.layout === "horizontal" ? "horizontal" : "vertical";
+    const isHorizontal = layout === "horizontal";
+    const panelW = opts.width ?? (small ? (isHorizontal ? 200 : 320) : 440);
     const maxCurves = Math.max(1, ...panels.map((p) => p.list.length));
-    const panelH = opts.panelHeight ?? (small ? 120 : varyField ? 210 : Math.max(210, 64 + maxCurves * 38));
-    const gap = small ? 8 : 20;
-    const totalH = panels.length * panelH + (panels.length - 1) * gap;
-    const allRankVals = entries.map((e) => (varyField ? e.fieldT : e.temperatureK));
-    const rColors = temperatureColors(allRankVals);
+    const panelH = opts.panelHeight ?? (small ? (isHorizontal ? 150 : 120) : mode === "field" ? 210 : Math.max(210, 64 + maxCurves * 38));
+    const gap = small ? (isHorizontal ? 12 : 8) : 20;
 
+    const panelSvgs = { rxx: "", rxy: "" };
     const out = [];
     panels.forEach((p, idx) => {
-      const ordered = [...p.list].sort((a, b) => ((varyField ? a.fieldT : a.temperatureK) ?? Infinity) - ((varyField ? b.fieldT : b.temperatureK) ?? Infinity));
+      const ordered = [...p.list].sort((a, b) => {
+        if (mode === "field") return fieldRep(a) - fieldRep(b);
+        if (mode === "device") {
+          const sa = sortedDevices.indexOf(String(a.device ?? "").trim());
+          const sb = sortedDevices.indexOf(String(b.device ?? "").trim());
+          return (sa < 0 ? 999 : sa) - (sb < 0 ? 999 : sb);
+        }
+        const td = (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity);
+        if (td !== 0) return td;
+        const sa = sortedDevices.indexOf(String(a.device ?? "").trim());
+        const sb = sortedDevices.indexOf(String(b.device ?? "").trim());
+        return (sa < 0 ? 999 : sa) - (sb < 0 ? 999 : sb);
+      });
+      const showBottomXLabel = !small && (isHorizontal || idx === panels.length - 1);
       const d = {
         small,
-        w,
+        w: panelW,
         h: panelH,
         left: small ? 6 : 60,
         right: small ? 6 : 16,
         top: small ? 4 : 12,
-        bottom: small ? 4 : idx === panels.length - 1 ? 38 : 16,
+        bottom: small ? 4 : showBottomXLabel ? 38 : 16,
       };
-      const offsets = varyField ? ordered.map(() => 0) : stackOffsets(ordered.map((e) => curves[e.id]), STACK_GAP);
+      const offsets = mode === "field" ? ordered.map(() => 0) : stackOffsets(ordered.map((e) => curves[e.id]), STACK_GAP);
       const [y0Raw, y1Raw] = extent(ordered.map((e, i) => curves[e.id].y.map((v) => v + offsets[i])));
       const pad = (y1Raw - y0Raw || 1) * 0.1;
-      const frame = frameAndTicks(d, 0, 360, y0Raw - pad * 0.5, y1Raw + pad * 1.1, {
+      const frame = frameAndTicks(d, 0, 360, y0Raw - pad * 0.5, y1Raw + pad * (ordered.length > 1 ? 1.25 : 1.0), {
         xTicks: [0, 90, 180, 270, 360],
-        xLabel: idx === panels.length - 1 ? "φ (deg)" : "",
+        xLabel: showBottomXLabel ? "φ (deg)" : "",
         yLabel: p.label,
       });
-      const yOffset = idx * (panelH + gap);
       const inner = [frame.svg];
-      const seenLabels = new Set();
+      const tempCounts = new Map();
+      if (mode === "temperature") {
+        ordered.forEach((e) => {
+          const tk = Number.isFinite(e.temperatureK) ? e.temperatureK : "?";
+          tempCounts.set(tk, (tempCounts.get(tk) ?? 0) + 1);
+        });
+      }
+      const seenFieldLabels = new Set();
+      const pendingLabels = [];
       ordered.forEach((e, i) => {
-        const rv = varyField ? e.fieldT : e.temperatureK;
-        const color = rColors.get(rv) ?? SERIES[i % SERIES.length];
+        let color;
+        if (mode === "field") color = fieldColors.get(fieldRep(e)) ?? SERIES[i % SERIES.length];
+        else if (mode === "device") color = devColors.get(String(e.device ?? "").trim()) ?? SERIES[i % SERIES.length];
+        else color = tempColors.get(e.temperatureK) ?? SERIES[i % SERIES.length];
         const c = curves[e.id];
         const sy = c.y.map((v) => v + offsets[i]);
-        inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, sy, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${small ? 1.0 : 1.3}"/>`);
+        inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, sy, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${small ? 1.1 : 1.35}"/>`);
         if (!small) {
-          const text = varyField ? formatField(rv) : formatTemp(rv);
-          if (varyField && seenLabels.has(text)) return;
-          seenLabels.add(text);
-          // Place the end label at the point closest to φ = 360° (largest angle), not blindly the last array element.
+          let text = "";
+          if (mode === "field") {
+            text = fieldKey(e.fieldT) ?? "? T";
+            if (seenFieldLabels.has(text)) return;
+            seenFieldLabels.add(text);
+          } else if (mode === "device") {
+            text = formatDevice(e.device);
+          } else {
+            const tk = Number.isFinite(e.temperatureK) ? e.temperatureK : "?";
+            const base = formatTemp(e.temperatureK);
+            const dev = formatDevice(e.device);
+            text = (tempCounts.get(tk) ?? 0) > 1 && dev ? `${base} ${dev}` : base;
+          }
+          if (!text) return;
+          // Anchor at the point closest to φ = 360° (largest finite angle).
           let endIdx = 0;
           for (let k = 1; k < c.x.length; k += 1) {
             if (Number.isFinite(c.x[k]) && (!Number.isFinite(c.x[endIdx]) || c.x[k] > c.x[endIdx])) endIdx = k;
           }
-          inner.push(endLabel(frame.toX(c.x[endIdx]) - 4, frame.toY(sy[endIdx]), text));
+          pendingLabels.push({ x: frame.toX(c.x[endIdx]) - 4, y: frame.toY(sy[endIdx]), text });
         }
       });
-      out.push(`<g transform="translate(0 ${yOffset})">${inner.join("")}</g>`);
+      if (pendingLabels.length) {
+        pendingLabels.sort((a, b) => b.y - a.y);
+        const minY = d.top + 10;
+        const maxY = d.h - d.bottom - 4;
+        let lastY = Infinity;
+        for (const lbl of pendingLabels) {
+          const clamped = Math.max(minY, Math.min(maxY, lbl.y));
+          const placedY = Math.max(minY, Math.min(clamped, lastY - 10));
+          inner.push(endLabel(lbl.x, placedY, lbl.text));
+          lastY = placedY;
+        }
+      }
+      const panelSvgContent = inner.join("");
+      panelSvgs[p.key] = wrapSvg(panelW, panelH, panelSvgContent, `${activePlane} rotation ${p.key.toUpperCase()}`);
+      const tx = isHorizontal ? idx * (panelW + gap) : 0;
+      const ty = isHorizontal ? 0 : idx * (panelH + gap);
+      out.push(`<g transform="translate(${tx} ${ty})">${panelSvgContent}</g>`);
     });
-    const modeNote = varyField ? "Fields overlaid." : "Temperatures stacked (Gap 0.3).";
+
+    const totalW = isHorizontal ? panels.length * panelW + (panels.length - 1) * gap : panelW;
+    const totalH = isHorizontal ? panelH : panels.length * panelH + (panels.length - 1) * gap;
+    const modeNote = mode === "field"
+      ? "Fields overlaid."
+      : mode === "device"
+        ? "Devices stacked (Gap 0.3, 0° first, wafer separated)."
+        : "Temperatures stacked (Gap 0.3).";
+    const planeNote = hasDefaultedPlane ? " Unlabelled legacy files defaulted to XY." : "";
     const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
-    return { svg: wrapSvg(w, totalH, out.join(""), "XY rotation"), panels: panels.map((p) => p.key), missing, width: w, height: totalH, caption: `${modeNote}${missNote}` };
+    const headParts = [`${activePlane} rotation`, conditionText].filter(Boolean).join(" · ");
+    return {
+      svg: wrapSvg(totalW, totalH, out.join(""), `${activePlane} rotation`),
+      panelSvgs,
+      panels: panels.map((p) => p.key),
+      plane: activePlane,
+      availablePlanes,
+      mode,
+      conditionText,
+      missing,
+      width: totalW,
+      height: totalH,
+      caption: `${headParts} · ${modeNote}${planeNote}${missNote}`,
+    };
   }
 
   // 5. 1ω, 2ω, 3ω loops of one temperature & current, devices overlaid, one panel per harmonic
@@ -868,6 +1026,9 @@
     stackOffsets,
     isSignalComponent,
     sameCurrent,
+    formatField,
+    rotationPlane,
+    rotationPlanes,
     toDisplayCurve,
     aheStack,
     rtOverlay,

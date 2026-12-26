@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from test_export_static_library_chart_assets import _run_export, _write_json  # noqa: E402
 from test_raw_plots_export import add_record  # noqa: E402
-from web_library_export.measured_kind import channel_geometry  # noqa: E402
+from web_library_export.measured_kind import channel_geometry, rotation_plane  # noqa: E402
 
 UID = "smp_comb"
 
@@ -41,6 +41,15 @@ def test_channel_geometry_maps_bridge_channels_from_file_name() -> None:
     assert channel_geometry("XY_Rxx_Rxy_10K.dat", "Bridge 1") is None
     assert channel_geometry("plain_sweep_10K.dat", "Bridge 1") is None
     assert channel_geometry("Ch1_Rxx_Ch1_Rxy.dat", "Bridge 1") is None
+
+
+def test_rotation_plane_extracts_explicit_plane_only() -> None:
+    assert rotation_plane("XY", "sample_80K_8T.dat") == "XY"
+    assert rotation_plane("rotation", "XZ_PN69_80K_8T.dat") == "XZ"
+    assert rotation_plane("yz", "scan.dat") == "YZ"
+    # Channel label Rxy must never be confused with plane XY
+    assert rotation_plane("rotation", "sample_Rxy_80K_8T.dat") is None
+    assert rotation_plane("rotation", "wafer_Rxx_Rxy_8T_1mA_80K.lvm") is None
 
 
 def test_overview_exports_series_for_all_non_map_types_and_keeps_loops(tmp_path: Path) -> None:
@@ -134,6 +143,8 @@ def test_overview_exports_series_for_all_non_map_types_and_keeps_loops(tmp_path:
     assert series_by_id["src_xy/0"]["test"] == "rotation"
     assert series_by_id["src_xy/0"]["geometry"] == "rxx"
     assert series_by_id["src_xy/0"]["fieldT"] == 8.0
+    assert series_by_id["src_xy/0"]["plane"] == "XY"
+    assert "planeDefaulted" not in series_by_id["src_xy/0"]
     assert series_by_id["src_xy/1"]["geometry"] == "rxy"
     assert series_by_id["src_iv/0"]["test"] == "IV"
     assert series_by_id["src_iv/0"]["xQuantity"] == "current"

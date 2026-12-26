@@ -13,7 +13,7 @@
   const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
   const savedChoice = read(KEPT) ?? {};
   const choice = {
-    view: "list", test: "AHE", sort: "newest", temperature: null,
+    view: "list", test: "AHE", sort: "newest", temperature: null, plane: null,
     material: "all", orientation: "all", measuredOnly: true,
     minAngles: 0, starred: false, needAngles: false, showPaused: false,
     ...savedChoice,
@@ -25,14 +25,18 @@
   if (choice.sort !== "newest" && choice.sort !== "name") choice.sort = "newest";
   if (choice.temperature === "" || (choice.temperature !== null && !Number.isFinite(Number(choice.temperature)))) choice.temperature = null;
   else if (choice.temperature !== null) choice.temperature = Number(choice.temperature);
+  if (typeof choice.plane === "string" && ["XY", "YZ", "XZ"].includes(choice.plane.toUpperCase())) choice.plane = choice.plane.toUpperCase();
+  else choice.plane = null;
 
   let seen = read(SEEN);
   let samples = [], cards = new Map(), drawn = new WeakMap(), figData = new WeakMap(), published = null, openKey = null;
-  let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
+  let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "", rotPlane: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
   let nextOpenRaw = false;
   let openMenuUid = null;
   let availableTemps = [];
   let activeTemp = null;
+  let availablePlanes = [];
+  let activePlane = null;
   const CF = () => window.SpinLabCombinedFigures ?? null;
   const choose = (change) => { Object.assign(choice, change); keep(KEPT, choice); };
   const comparing = () => state.compare.mode === "compare";
@@ -220,6 +224,15 @@
     const info = tests.find((t) => t.key === testKey);
     if (!info) return `${scanHeaderHtml(sample, "")}<p class="ov-missing">No ${escapeHtml(testOf(testKey).name)} data</p>`;
     const hasSeries = ["RT", "MR", "rotation", "IV"].includes(testKey) && (sample.series ?? []).some((e) => e.test === testKey);
+    if (testKey === "rotation" && hasSeries) {
+      return `${scanHeaderHtml(sample, "")}<div class="ov-scan-combined ov-scan-rot" data-test="rotation" data-drill-test="rotation">
+        <div class="ov-scan-rot-grid">
+          <div class="ov-panel" data-rot-panel="rxx"><div class="ov-panel-head"><span class="ov-panel-title">R<sub>xx</sub></span><span class="ov-panel-unit">φ (deg)</span></div><div class="ov-box ov-fig-box"><div class="ov-fig-placeholder">Loading…</div></div></div>
+          <div class="ov-panel" data-rot-panel="rxy"><div class="ov-panel-head"><span class="ov-panel-title">R<sub>xy</sub></span><span class="ov-panel-unit">φ (deg)</span></div><div class="ov-box ov-fig-box"><div class="ov-fig-placeholder">Loading…</div></div></div>
+        </div>
+        <div class="ov-scan-rot-foot"></div>
+      </div>`;
+    }
     if (hasSeries) {
       return `${scanHeaderHtml(sample, "")}<div class="ov-scan-combined" data-test="${escapeHtml(testKey)}"><div class="ov-fig-box ov-scan-fig-box"><div class="ov-fig-placeholder">Loading…</div></div></div>`;
     }
@@ -347,7 +360,19 @@
         </div>
       </article>`);
     }
-    if (hasRot) row3.push(figTileHtml("rot", "XY Rotation", "Rxx / Rxy", "rotation", "Rotation"));
+    if (hasRot) {
+      const rPlanes = sampleRotationPlanes(sample);
+      const activeDetailPlane = rPlanes.includes(openState.rotPlane) ? openState.rotPlane : (rPlanes[0] ?? "XY");
+      const planeCtrl = rPlanes.length >= 2
+        ? `<div class="ov-seg-mini" role="group" aria-label="Rotation plane">${rPlanes.map((p) => `<button type="button" class="ov-rot-plane-btn" data-plane="${escapeHtml(p)}" aria-pressed="${p === activeDetailPlane}">${escapeHtml(p)}</button>`).join("")}</div>`
+        : `<span>Rxx / Rxy</span>`;
+      row3.push(`<article class="ov-fig-tile" data-fig-id="rot" data-drill-test="rotation" data-rot-plane="${escapeHtml(activeDetailPlane)}">
+        <div class="ov-fig-tile-head"><h4>${escapeHtml(activeDetailPlane)} Rotation</h4>${planeCtrl}</div>
+        <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for ${escapeHtml(activeDetailPlane)} Rotation">
+          <div class="ov-fig-placeholder">Rotation</div>
+        </div>
+      </article>`);
+    }
     if (hasIV) row3.push(figTileHtml("iv", "I–V linear fit", "SpinLab fit", "IV", "I–V"));
     if (hasAFM) row3.push(figTileHtml("map-afm", "AFM surface map", "existing PNG", "AFM", "AFM"));
     if (hasRSM) row3.push(figTileHtml("map-rsm", "RSM map", "existing PNG", "RSM", "RSM"));
@@ -465,7 +490,14 @@
       if (!mrByTemp.has(k)) mrByTemp.set(k, e);
     });
     setFig("mr", cf ? cf.renderFigure({ type: "mr", entries: [...mrByTemp.values()], curves: curves || {}, options: { size: "full" } }) : null, "MR (%) stacked");
-    setFig("rot", cf ? cf.renderFigure({ type: "rotation", entries: series.filter((e) => e.test === "rotation"), curves: curves || {}, options: { size: "full" } }) : null, "XY Rotation");
+    const rotEl = card.querySelector(`[data-fig-id="rot"]`);
+    const rotPlane = rotEl?.dataset.rotPlane || undefined;
+    const rotRes = cf ? cf.renderFigure({ type: "rotation", entries: series.filter((e) => e.test === "rotation"), curves: curves || {}, options: { size: "full", layout: "vertical", plane: rotPlane } }) : null;
+    if (rotEl && rotRes) {
+      const subSpan = rotEl.querySelector(".ov-fig-tile-head > span");
+      if (subSpan && rotRes.conditionText) subSpan.textContent = rotRes.conditionText;
+    }
+    setFig("rot", rotRes, `${rotRes?.plane ?? rotPlane ?? "XY"} Rotation${rotRes?.conditionText ? ` · ${rotRes.conditionText}` : ""}`);
     const ivEntry = series.find((e) => e.test === "IV" && curves && curves[e.id]);
     setFig("iv", cf && ivEntry ? cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { xUnit: "mA", yUnit: "V", fit: ivEntry.ivFit ?? null, size: "full", height: 240 } }) : null, "I–V linear fit");
 
@@ -645,15 +677,50 @@
   async function fillScanCombined(element) {
     const { sample, test } = drawn.get(element);
     const cf = CF();
-    const box = element.querySelector(".ov-fig-box");
     const curves = await recorded.curvesOf(sample.uid).catch(() => null);
     if (!element.isConnected || element.dataset.near === undefined) return;
-    if (!cf || !curves) { box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; return; }
     const entries = (sample.series ?? []).filter((e) => e.test === test);
+    if (test === "rotation") {
+      const rxxBox = element.querySelector('[data-rot-panel="rxx"] .ov-fig-box');
+      const rxyBox = element.querySelector('[data-rot-panel="rxy"] .ov-fig-box');
+      const foot = element.querySelector(".ov-scan-rot-foot");
+      if (!cf || !curves) {
+        [rxxBox, rxyBox].forEach((b) => { if (b) b.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; });
+        return;
+      }
+      const res = cf.renderFigure({
+        type: "rotation",
+        entries,
+        curves,
+        options: { size: "small", layout: "horizontal", width: 200, panelHeight: 150, plane: activePlane || undefined },
+      });
+      const fillPanel = (box, svg, label) => {
+        if (!box) return;
+        if (svg) {
+          box.classList.remove("ov-none");
+          box.innerHTML = svg;
+        } else {
+          box.classList.add("ov-none");
+          box.innerHTML = `No ${label}`;
+        }
+      };
+      fillPanel(rxxBox, res?.panelSvgs?.rxx, "Rxx");
+      fillPanel(rxyBox, res?.panelSvgs?.rxy, "Rxy");
+      if (foot) {
+        const meta = [];
+        if (res?.plane && (res.plane !== "XY" || availablePlanes.length >= 2)) meta.push(res.plane);
+        if (res?.conditionText) meta.push(res.conditionText);
+        const multiTemp = res?.mode === "temperature" && /K–/.test(res?.conditionText ?? "");
+        const modeText = res?.mode === "device" ? "by device" : res?.mode === "field" ? "by field" : multiTemp ? "by T" : "";
+        foot.innerHTML = `<span>${escapeHtml(meta.join(" · ") || "—")}</span>${modeText ? `<span>${escapeHtml(modeText)}</span>` : ""}`;
+      }
+      return;
+    }
+    const box = element.querySelector(".ov-fig-box");
+    if (!cf || !curves) { box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; return; }
     let res = null;
     if (test === "RT") res = cf.renderFigure({ type: "rt", entries, curves, options: { size: "small", width: 360, height: 260 } });
     else if (test === "MR") res = cf.renderFigure({ type: "mr", entries, curves, options: { size: "small", width: 360, height: 260 } });
-    else if (test === "rotation") res = cf.renderFigure({ type: "rotation", entries, curves, options: { size: "small", width: 360 } });
     else if (test === "IV") {
       const ivEntry = entries.find((e) => curves[e.id]);
       if (ivEntry) res = cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { size: "small", width: 360, height: 260, fit: ivEntry.ivFit ?? null } });
@@ -698,11 +765,40 @@
     return samples.filter((s) => found.has(s.id) && matchesBaseFilters(s, applyMeasuredOnly, exclude));
   }
 
+  function sampleRotationPlanes(sample) {
+    const rot = (sample.series ?? []).filter((e) => e.test === "rotation");
+    const withGeom = rot.filter((e) => e.geometry === "rxx" || e.geometry === "rxy");
+    const target = withGeom.length ? withGeom : rot;
+    const cf = CF();
+    if (cf?.rotationPlanes) return cf.rotationPlanes(target);
+    const planes = new Set(target.map((e) => {
+      const raw = typeof e.plane === "string" ? e.plane.trim().toUpperCase() : "";
+      if (["XY", "YZ", "XZ"].includes(raw)) return raw;
+      const m = /(?<![a-z0-9])(xy|yz|xz)(?![a-z0-9])/i.exec(String(e.file ?? "").replace(/_/g, " "));
+      return m ? m[1].toUpperCase() : "XY";
+    }));
+    return ["XY", "YZ", "XZ"].filter((p) => planes.has(p));
+  }
+
+  function computeActivePlane(pool) {
+    const present = new Set(pool.flatMap((s) => sampleRotationPlanes(s)));
+    availablePlanes = ["XY", "YZ", "XZ"].filter((p) => present.has(p));
+    if (choice.plane && availablePlanes.includes(choice.plane)) {
+      activePlane = choice.plane;
+    } else {
+      activePlane = availablePlanes[0] ?? null;
+    }
+  }
+
   function hasScanData(sample) {
     if (choice.test === "AHE") {
       return Boolean(activeTemp !== null ? blockAt(sample, activeTemp) : sample.main);
     }
-    return Boolean(sample.tests?.[choice.test]);
+    if (!sample.tests?.[choice.test]) return false;
+    if (choice.test === "rotation" && availablePlanes.length >= 2 && activePlane) {
+      return sampleRotationPlanes(sample).includes(activePlane);
+    }
+    return true;
   }
 
   function computeActiveTemp(pool) {
@@ -734,7 +830,9 @@
     if (inScan) {
       const label = choice.test === "AHE" && activeTemp !== null
         ? `${activeTemp} K`
-        : testOf(choice.test).name;
+        : choice.test === "rotation" && availablePlanes.length >= 2 && activePlane
+          ? `${activePlane} Rotation`
+          : testOf(choice.test).name;
       const prep = choice.test === "AHE" && activeTemp !== null ? "at" : "with";
       byId("ov-count").textContent = `${count} / ${baseCount} samples ${prep} ${label}`;
     } else {
@@ -794,6 +892,7 @@
       }).join("");
       computeActiveTemp(pool);
       const tempTabs = byId("ov-temp-tabs");
+      const planeTabs = byId("ov-plane-tabs");
       const unitNote = byId("ov-unit-note");
       if (choice.test === "AHE" && availableTemps.length) {
         const aheSamples = pool.filter((s) => (s.blocks ?? []).length > 0);
@@ -809,6 +908,25 @@
         tempTabs.hidden = true;
         tempTabs.innerHTML = "";
         unitNote.hidden = true;
+      }
+      if (choice.test === "rotation") {
+        computeActivePlane(pool);
+        if (availablePlanes.length >= 2) {
+          const rotSamples = pool.filter((s) => sampleRotationPlanes(s).length > 0);
+          planeTabs.hidden = false;
+          planeTabs.innerHTML = availablePlanes.map((p) => {
+            const cov = rotSamples.filter((s) => sampleRotationPlanes(s).includes(p)).length;
+            return `<button type="button" data-plane="${p}" aria-pressed="${p === activePlane}">${p} <span class="ov-temp-cov">${cov}</span></button>`;
+          }).join("");
+        } else {
+          planeTabs.hidden = true;
+          planeTabs.innerHTML = "";
+        }
+      } else {
+        availablePlanes = [];
+        activePlane = null;
+        planeTabs.hidden = true;
+        planeTabs.innerHTML = "";
       }
     }
     byId("ov-unplaced").hidden = comparing() || !byId("ov-unplaced").innerHTML;
@@ -844,7 +962,7 @@
     }
     if (!opening) return;
     const card = cards.get(opening.uid);
-    openState = { details: false, raw: nextOpenRaw, blockKey: "", deviceKey: "", mrChannel: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
+    openState = { details: false, raw: nextOpenRaw, blockKey: "", deviceKey: "", mrChannel: "", rotPlane: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
     nextOpenRaw = false;
     card.dataset.open = "";
     markSeen([opening]);
@@ -1054,6 +1172,12 @@
         renderCard(sample);
         return;
       }
+      const rotPlaneBtn = on(".ov-rot-plane-btn");
+      if (rotPlaneBtn) {
+        openState.rotPlane = rotPlaneBtn.dataset.plane;
+        renderCard(sample);
+        return;
+      }
       if (on(".ov-fig-box")) {
         const figBox = on(".ov-fig-box");
         const figCard = on("[data-drill-test]");
@@ -1176,6 +1300,14 @@
       if (!button) return;
       choose({ temperature: Number(button.dataset.temp) });
       computeActiveTemp(tempPool());
+      renderControls();
+      renderClosedCards();
+      arrange();
+    });
+    byId("ov-plane-tabs").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-plane]");
+      if (!button) return;
+      choose({ plane: button.dataset.plane });
       renderControls();
       renderClosedCards();
       arrange();
