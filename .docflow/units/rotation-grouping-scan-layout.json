@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T15:38:47.775Z",
+  "task": {
+    "id": "rotation-grouping-scan-layout",
+    "branch": "rotation-grouping-scan-layout",
+    "title": "rotation-grouping-scan-layout",
+    "task": "Development branch: rotation-grouping-scan-layout",
+    "started": "2026-12-26T23:38:29+08:00",
+    "status": "In progress",
+    "current": "Isolate rotation planes, merge drifted fields, stack multi-device curves, and align Scan cards",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "331c3613f9e8a3a3a89ee7e7edc3cec126869ff8",
+        "branch": "rotation-grouping-scan-layout",
+        "timestamp": "2026-12-26T23:38:29+08:00",
+        "message": "Isolate rotation planes, merge drifted fields, stack multi-device curves, and align Scan cards"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
