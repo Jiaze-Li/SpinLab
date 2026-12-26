@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T12:55:41.649Z",
+  "updatedAt": "2026-12-26T12:59:39.296Z",
   "task": {
     "id": "feat/936-web-library-v2",
     "branch": "feat/936-web-library-v2",
@@ -8,15 +8,26 @@
     "task": "Development branch: feat/936-web-library-v2",
     "started": "2026-12-26T20:55:04+08:00",
     "status": "In progress",
-    "current": "Deliver objective pure-white Web Library UI with trash filter and result provenance",
+    "current": "Align paused temperature pool and resolve R_AHE vs T fallback mode",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T20:59:22+08:00",
+        "text": "Deliver objective pure-white Web Library UI with trash filter and result provenance"
+      }
+    ],
     "commits": [
       {
         "sha": "cd3299732049518c4a03a4db04b468b785bfa63a",
         "branch": "feat/936-web-library-v2",
         "timestamp": "2026-12-26T20:55:04+08:00",
         "message": "Deliver objective pure-white Web Library UI with trash filter and result provenance"
+      },
+      {
+        "sha": "37a44054412a044b467aaecd828c6b5822027520",
+        "branch": "feat/936-web-library-v2",
+        "timestamp": "2026-12-26T20:59:22+08:00",
+        "message": "Align paused temperature pool and resolve R_AHE vs T fallback mode"
       }
     ],
     "pr": {
