@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T04:07:10.333Z",
+  "updatedAt": "2026-12-26T04:13:42.010Z",
   "task": {
     "id": "plot-standard-web",
     "branch": "plot-standard-web",
@@ -8,7 +8,7 @@
     "task": "Development branch: plot-standard-web",
     "started": "2026-12-26T00:17:36+08:00",
     "status": "In progress",
-    "current": "Address PR #921 review findings and update research template digest",
+    "current": "Distinguish unreadable curve files from missing ones in raw plot export (#921)",
     "next": "",
     "history": [
       {
@@ -26,6 +26,10 @@
       {
         "at": "2026-12-26T12:06:49+08:00",
         "text": "Adapt full stacked figure height to curve count for readability (#921)"
+      },
+      {
+        "at": "2026-12-26T12:13:26+08:00",
+        "text": "Address PR #921 review findings and update research template digest"
       }
     ],
     "commits": [
@@ -58,6 +62,12 @@
         "branch": "plot-standard-web",
         "timestamp": "2026-12-26T12:06:49+08:00",
         "message": "Address PR #921 review findings and update research template digest"
+      },
+      {
+        "sha": "c5dc14e8929e3963cf4e8936d47415171602148a",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T12:13:26+08:00",
+        "message": "Distinguish unreadable curve files from missing ones in raw plot export (#921)"
       }
     ],
     "pr": {
