@@ -75,11 +75,14 @@ struct AHESemanticWorkflowTests {
             .replacingOccurrences(of: "Map 29 ()", with: "Map 29 (),Extra Col")).utf8)
         #expect(try refusal(extraBytes, name: "a_AHE.dat") == "undeclared_columns")
 
-        // Valid zero values are accepted.
+        // Valid zero values in a complete field loop are accepted.
         let zeroHeader = F.ppmsHeader(resistivityUnit: "Ohm").joined(separator: ",")
-        var zeroRow = Array(repeating: "", count: 41)
-        zeroRow[1] = "1"; zeroRow[3] = "10.0"; zeroRow[4] = "0"; zeroRow[20] = "0"
-        let zeroBytes = Data(["[Header]", "BYAPP, Resistivity, 2.1, 1.0", "[Data]", zeroHeader, zeroRow.joined(separator: ",")].joined(separator: "\n").utf8)
+        let zeroRows = [-20000, 0, 20000, 0, -20000].enumerated().map { i, field in
+            var row = Array(repeating: "", count: 41)
+            row[1] = String(i + 1); row[3] = "10.0"; row[4] = String(field); row[20] = "0"
+            return row.joined(separator: ",")
+        }
+        let zeroBytes = Data((["[Header]", "BYAPP, Resistivity, 2.1, 1.0", "[Data]", zeroHeader] + zeroRows).joined(separator: "\n").utf8)
         #expect(try refusal(zeroBytes, name: "zero_AHE.dat") == nil)
     }
 

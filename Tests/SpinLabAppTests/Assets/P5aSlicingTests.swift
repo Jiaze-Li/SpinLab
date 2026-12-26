@@ -174,7 +174,7 @@ struct P5aSlicingTests {
         #expect(cellNotes(second) == Self.fields.count)
     }
 
-    @Test("A harmonic that changes inside a run, or a column that is missing, refuses the Source")
+    @Test("A harmonic that changes inside a run, is missing, or is fractional marks that lock-in unknown with a diagnostic")
     func harmonicInconsistent() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         var bytes = String(decoding: Self.csv([Run()]), as: UTF8.self).components(separatedBy: "\r\n")
@@ -184,12 +184,26 @@ struct P5aSlicingTests {
         cells[index] = "5"
         bytes[Self.fields.count] = cells.joined(separator: ",")
         let (_, result) = try Self.standardize(e, Data(bytes.joined(separator: "\r\n").utf8))
-        #expect(refusalCode(result) == "harmonic_inconsistent")
-        #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE kind = 'dataset';") == 0)
+        let changedID = try #require(result.datasetIDs.first)
+        guard case let .standardized(changedDS) = try P.resolve(e, changedID).table else { Issue.record("not mapped"); return }
+        #expect(changedDS.columns.first { $0.rawLabel == "sr830_8_x_v" }?.semantics?.harmonic == .unknown)
+        #expect(changedDS.columns.first { $0.rawLabel == "sr830_9_x_v" }?.semantics?.harmonic == .order(2))
+        #expect(changedDS.columns.first { $0.rawLabel == "sr830_10_x_v" }?.semantics?.harmonic == .order(3))
+        #expect(changedDS.diagnostics.contains { $0.code == "mapping.harmonicNotConstant" })
+
         let (_, missing) = try Self.standardize(e, Self.csv([Run()], dropColumn: "sr830_9_harmonic"), name: "other.csv")
-        #expect(refusalCode(missing) == "harmonic_inconsistent")
+        let missingID = try #require(missing.datasetIDs.first)
+        guard case let .standardized(missingDS) = try P.resolve(e, missingID).table else { Issue.record("not mapped"); return }
+        #expect(missingDS.columns.first { $0.rawLabel == "sr830_9_x_v" }?.semantics?.harmonic == .unknown)
+        #expect(missingDS.columns.first { $0.rawLabel == "sr830_8_x_v" }?.semantics?.harmonic == .order(1))
+        #expect(missingDS.diagnostics.contains { $0.code == "mapping.harmonicNotConstant" })
+
         let (_, fractional) = try Self.standardize(e, Self.csv([Run(harmonics: ["1", "2.5", "3"])]), name: "third.csv")
-        #expect(refusalCode(fractional) == "harmonic_inconsistent")
+        let fractionalID = try #require(fractional.datasetIDs.first)
+        guard case let .standardized(fractionalDS) = try P.resolve(e, fractionalID).table else { Issue.record("not mapped"); return }
+        #expect(fractionalDS.columns.first { $0.rawLabel == "sr830_9_x_v" }?.semantics?.harmonic == .unknown)
+        #expect(fractionalDS.columns.first { $0.rawLabel == "sr830_10_x_v" }?.semantics?.harmonic == .order(3))
+        #expect(fractionalDS.diagnostics.contains { $0.code == "mapping.harmonicNotConstant" })
     }
 
     @Test("Two harmonic passes at one temperature are two Datasets, each with its own harmonics")
@@ -205,20 +219,24 @@ struct P5aSlicingTests {
         }
     }
 
-    @Test("A condition that comes back later is refused; so is a file whose field does not sweep")
+    @Test("A condition that comes back later splits with a #2 suffix; a file whose field does not sweep is refused")
     func notContiguousAndNotASweep() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
         let back = [Run(temperature: "300"), Run(temperature: "200"), Run(temperature: "300")]
         let (_, again) = try Self.standardize(e, Self.csv(back))
-        #expect(refusalCode(again) == "slice_not_contiguous")
-        // A temperature sweep at one field, one row per temperature.
+        #expect(again.datasetIDs.count == 3)
+        let keys = try Self.sliceKeys(e)
+        #expect(keys.count == 3 && keys[2].hasSuffix("#2"))
+
+        let e2 = try Self.env(); defer { P.cleanup(e2) }
+        // A temperature sweep at one field, one row per temperature (points_per_loop matches row count).
         let rows = ["300", "250", "200", "150", "100", "50"].map { Run(temperature: $0, fields: [100]) }
-        let (_, notSweep) = try Self.standardize(e, Self.csv(rows), name: "tsweep.csv")
+        let (_, notSweep) = try Self.standardize(e2, Self.csv(rows), name: "tsweep.csv")
         #expect(refusalCode(notSweep) == "not_a_field_sweep")
-        // A short last run left by an interrupted program.
-        let (_, short) = try Self.standardize(e, Self.csv([Run(temperature: "300"), Run(temperature: "200", fields: [0, 100])]), name: "cut.csv")
+        // A 2-row run declaring points_per_loop=2 fails field-sweep validation (interrupted runs with fewer rows than points_per_loop are covered in Layer1ObjectiveConversionTests).
+        let (_, short) = try Self.standardize(e2, Self.csv([Run(temperature: "300"), Run(temperature: "200", fields: [0, 100])]), name: "cut.csv")
         #expect(refusalCode(short) == "not_a_field_sweep")
-        #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE kind = 'dataset';") == 0)
+        #expect(try P.count(e2, "SELECT 1 AS x FROM assets WHERE kind = 'dataset';") == 0)
     }
 
     @Test("A missing required signal in one run leaves no Dataset at all")
@@ -249,7 +267,8 @@ struct P5aSlicingTests {
         let (_, duplicate) = try Self.standardize(e, Data("a,a\n1,2\n".utf8), name: "dup.csv")
         #expect(refusalCode(duplicate) == "parse_error")
         let (_, ragged) = try Self.standardize(e, Data("a,b\n1,2\n3\n".utf8), name: "ragged.csv")
-        #expect(refusalCode(ragged) == "parse_error")
+        #expect(refusalCode(ragged) == "mapping_missing")
+        #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE kind = 'dataset';") == 0)
     }
 
     @Test("Nested 123w PPMS/details layout deduplicates slim CSV, reads ancestor sample/device/workflow, and reads swapped harmonics")

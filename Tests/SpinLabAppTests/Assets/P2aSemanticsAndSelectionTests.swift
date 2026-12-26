@@ -293,19 +293,32 @@ struct P2aSemanticsAndSelectionTests {
         #expect(dataset.diagnostics.contains { $0.code == "mapping.missingValuesKept" })
     }
 
-    @Test("Parser findings of an unsupported LVM layout refuse the mapping and keep the Source")
+    @Test("Mixed-width LVM refuses as unsupported_layout; short row and consistency mismatch standardize with diagnostics")
     func unsupportedLayouts() throws {
         let wide = P.lvm(extraRow: Array(repeating: "1", count: 21).joined(separator: "\t"))
         try expectRefusal("unsupported_layout", profiles: [P.lvmProfile()], name: "a_RT.lvm", bytes: wide, channels: nil)
-        try expectRefusal("rows_dropped", profiles: [P.lvmProfile()], name: "a_RT.lvm", bytes: P.lvm(extraRow: "1\t2"), channels: nil)
-        try expectRefusal("consistency_check_failed", profiles: [P.lvmProfile()], name: "a_RT.lvm",
-                          bytes: P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t999"), channels: nil)
+
+        let e1 = try P.makeEnv(profiles: [P.lvmProfile()]); defer { P.cleanup(e1) }
+        let s1 = try P.ingest(e1, name: "short_RT.lvm", bytes: P.lvm(extraRow: "1\t2"), channels: nil)
+        let id1 = try #require(try P.standardize(e1, s1, name: "short_RT.lvm").datasetIDs.first)
+        guard case let .standardized(ds1) = try P.resolve(e1, id1).table else { Issue.record("expected standardized"); return }
+        #expect(ds1.diagnostics.contains { $0.code == "malformedRow.tooFewFields" })
+
+        let e2 = try P.makeEnv(profiles: [P.lvmProfile()]); defer { P.cleanup(e2) }
+        let s2 = try P.ingest(e2, name: "mismatch_RT.lvm", bytes: P.lvm(extraRow: "0.001\t5\t0\t5\t0\t0\t0\t0\t0\t999"), channels: nil)
+        let id2 = try #require(try P.standardize(e2, s2, name: "mismatch_RT.lvm").datasetIDs.first)
+        guard case let .standardized(ds2) = try P.resolve(e2, id2).table else { Issue.record("expected standardized"); return }
+        #expect(ds2.diagnostics.contains { $0.code == "mapping.consistencyNote" })
     }
 
-    @Test("An overlong DAT row refuses the mapping")
+    @Test("An overlong DAT row standardizes with malformedRow.tooManyFields diagnostic")
     func truncatedRows() throws {
         let overlong = Data((String(decoding: P.ppms(), as: UTF8.self) + "\n,4,50,0,4,40,400,extra").utf8)
-        try expectRefusal("unsupported_layout", bytes: overlong)
+        let e = try P.makeEnv(profiles: [P.ppmsProfile()]); defer { P.cleanup(e) }
+        let source = try P.ingest(e, bytes: overlong)
+        let id = try #require(try P.standardize(e, source).datasetIDs.first)
+        guard case let .standardized(ds) = try P.resolve(e, id).table else { Issue.record("expected standardized"); return }
+        #expect(ds.diagnostics.contains { $0.code == "malformedRow.tooManyFields" })
     }
 
     @Test("A broken book touches nothing outside the enabled workflows: other tables, AFM and Source-only files")
@@ -319,7 +332,7 @@ struct P2aSemanticsAndSelectionTests {
         #expect(try P.count(e, "SELECT 1 AS x FROM assets WHERE format != 'measurement_table_v1' AND kind = 'dataset';") == 1)
         let mr = try P.ingest(e, name: "run_MR.dat", bytes: P.ppms(field: ["1", "2", "3"]), workflow: "mr", channels: ["ch1"])
         #expect(refusal(try e.service.standardizeSource(sourceID: mr, adapter: nil, operationID: "mr", rootURL: e.root)) == "no_adapter")
-        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "ahe", "3w"])
+        #expect(MeasurementMappingConfiguration.production.enabledWorkflows == ["RT", "ahe", "3w", "MR"])
     }
 
     // MARK: AC3 — one consumer for DAT, LVM and a format added only in tests

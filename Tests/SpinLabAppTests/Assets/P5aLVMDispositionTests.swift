@@ -12,13 +12,14 @@ struct P5aLVMDispositionTests {
     static let headerLine = "Field 1st X 1st Y 1st R 1st Theta 2nd X 2nd Y 2nd R 2nd Theta 1st R_H Frequency_after is zurich "
         + "Field1st X 1st Y 1st R 1st Theta 2nd X 2nd Y 2nd R 2nd Theta 1st R_H"
 
-    static func lvm(width: Int = 11, firstColumn: String = "Field", rows: Int = 3) -> Data {
+    static func lvm(width: Int = 11, firstColumn: String = "Field", rows: Int = 5) -> Data {
         var header = headerLine
         if firstColumn != "Field" { header = header.replacingOccurrences(of: "Field", with: firstColumn) }
         var lines = [header, " ", " "]
+        let loopFields: [Double] = rows == 5 ? [-10000, 0, 10000, 0, -10000] : (0..<rows).map { Double(-10000 + $0 * 10000) }
         for row in 0..<rows {
             var cells = Array(repeating: "0.002", count: width)
-            cells[0] = String(-10000 + row * 10000)
+            cells[0] = String(Int(loopFields[row]))
             cells[1] = "0.01"; cells[5] = "0.0004"; cells[9] = "120.5"
             if width > 10 { cells[10] = "317.2" }
             lines.append(cells.joined(separator: "\t"))
@@ -38,7 +39,7 @@ struct P5aLVMDispositionTests {
     ) throws -> String {
         let file = try WP1SourceIngestTests.writeFile(bytes, name: name)
         var interpretation: [String: String] = [:]
-        if let disposition { interpretation[StandardizationDisposition.interpretationKey] = { switch disposition { case let .profile(id): "profile:\(id)"; case .declined: "declined" } }() }
+        if let disposition { interpretation[StandardizationDisposition.interpretationKey] = { switch disposition { case let .profile(id): "profile:\(id)"; case .declined: "declined"; case .incomplete: "incomplete" } }() }
         return try e.service.ingestSource(
             SourceIngestRequest(
                 sourceFileURL: file, targetSampleUID: e.s.uidA, operationID: UUID().uuidString,
@@ -118,7 +119,13 @@ struct P5aLVMDispositionTests {
         #expect(offered.map(\.id) == ["threeomega_zurich_lvm_1omega_only"])
         let free = try Self.ingest(e, Self.lvm(), name: "c_3w.lvm")
         let all = try e.service.applicableMappingProfiles(sourceID: free, adapter: ZurichLVMStandardizationAdapter(), rootURL: e.root)
-        #expect(Set(all.map(\.id)) == ["threeomega_zurich_lvm", "threeomega_zurich_lvm_1omega_only"])
+        #expect(Set(all.map(\.id)) == [
+            "threeomega_zurich_lvm",
+            "threeomega_zurich_lvm_1omega_only",
+            "threeomega_zurich_lvm_3omega_only",
+            "threeomega_zurich_lvm_2nd_only_3omega",
+            "threeomega_zurich_lvm_2omega_only"
+        ])
     }
 
     @Test("A source decided not to be standardized stays stored, whatever is asked, and an unreadable decision is not 'no decision'")

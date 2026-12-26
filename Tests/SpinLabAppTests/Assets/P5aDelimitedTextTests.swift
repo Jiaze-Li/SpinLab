@@ -48,14 +48,16 @@ struct P5aDelimitedTextTests {
         #expect(m.signals[0].sourceUnit == .raw("boolean"))
     }
 
-    @Test func refusesEmptyDuplicateRaggedAndMixedFiles() throws {
+    @Test func refusesEmptyDuplicateAndUnterminatedFilesWhileKeepingRaggedAndMixedRows() throws {
         #expect(throws: DelimitedTextLoader.LoadError.empty) { try load(Data()) }
         #expect(throws: DelimitedTextLoader.LoadError.empty) { try load(Data([0xEF, 0xBB, 0xBF])) }
         #expect(throws: DelimitedTextLoader.LoadError.duplicateColumnName("a")) { try load(Self.csv(["a,a", "1,2"])) }
-        #expect(throws: DelimitedTextLoader.LoadError.raggedRow(row: 1, fields: 1, expected: 2)) { try load(Self.csv(["a,b", "1,2", "3"])) }
-        #expect(throws: DelimitedTextLoader.LoadError.self) { try load(Self.csv(["a", "1", "x", "2"])) }
         #expect(throws: DelimitedTextLoader.LoadError.notUTF8) { try load(Data([0xFF, 0xFE, 0x00])) }
         #expect(throws: DelimitedTextLoader.LoadError.unterminatedQuote) { try load(Self.csv(["a", "\"1"])) }
+        let ragged = try load(Self.csv(["a,b", "1,2", "3"]))
+        #expect(ragged.rowCount == 2 && ragged.signals[1].values[1].isNaN)
+        let mixed = try load(Self.csv(["a", "1", "x", "2"]))
+        #expect(mixed.rowCount == 3 && mixed.signals[0].values[1].isNaN)
     }
 
     @Test func adapterRefusesTheUnmappedRouteAndRegistryKnowsCSV() throws {

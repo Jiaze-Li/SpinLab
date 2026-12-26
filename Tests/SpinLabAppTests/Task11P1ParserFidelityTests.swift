@@ -88,14 +88,15 @@ struct Task11P1ParserFidelityTests {
 
         let loaded = try ZurichLVMLoader().load(fileURL: url)
         #expect(loaded.signals.count == 11)
-        #expect(loaded.rowCount == 2)
+        #expect(loaded.rowCount == 3)
         #expect(loaded.signals[1].values[1].isNaN)
+        #expect(loaded.signals[3].values[2].isNaN)
         #expect(loaded.diagnostics.contains { $0.code == "field.nonNumeric" && $0.columnKey == "col1" && $0.rowIndex == 1 })
-        #expect(loaded.diagnostics.contains { $0.code == "malformedRow.dropped" && $0.rowIndex == 2 })
+        #expect(loaded.diagnostics.contains { $0.code == "malformedRow.tooFewFields" && $0.rowIndex == 2 })
         #expect(!loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
     }
 
-    @Test("P1-AC1: 21-column LVM preserves all 21 columns, two-segment 21 header names, and emits layout.unsupportedLayout")
+    @Test("P1-AC1: uniform 21-column LVM preserves all 21 columns and two-segment 21 header names without layout.unsupportedLayout")
     func lvm21ColumnsPreservedAndDiagnosed() throws {
         let header = "Field 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_HFrequency_after is zurichField 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_H"
         let content = "\(header)\n\nTableau:\n\(makeRow(21, start: 0.1))\n\(makeRow(21, start: 0.2))\n"
@@ -109,7 +110,7 @@ struct Task11P1ParserFidelityTests {
         #expect(loaded.rawMetadata?.firstColumnHeaderName == "Field")
         #expect(loaded.rawMetadata?.declaredColumnNames.count == 21)
         #expect(loaded.rawMetadata?.detectedDataColumnCount == 21)
-        #expect(loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
+        #expect(!loaded.diagnostics.contains { $0.code == "layout.unsupportedLayout" })
         for (i, col) in loaded.signals.enumerated() {
             #expect(col.stableSourceKey == "col\(i)")
             #expect(col.sourceUnit == .undeclared)
@@ -186,22 +187,18 @@ struct Task11P1ParserFidelityTests {
 
     // MARK: - P1-AC2: 21-col safety block across V1 & V2
 
-    @Test("P1-AC2: 21-col LVM is rejected by V2 standardization and all V1 LVM parsers/use cases with visible reason")
+    @Test("P1-AC2: 21-col LVM loads cleanly in V2 adapter while V1 LVM parsers/use cases still reject it with visible reason")
     func twentyOneColumnBlockedAcrossAllConsumers() throws {
         let header = "Field 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_HFrequency_after is zurichField 1st X1st Y1st R1st Theta2nd X2nd Y2nd R2nd Theta1st R_H"
         let content = "\(header)\n\nTableau:\n\(makeRow(21, start: 0.1))\n\(makeRow(21, start: 0.2))\n"
         let url = try writeTempFile(name: "S001_3w_293K_1mA.lvm", content: content)
         defer { cleanup(url) }
 
-        // V2 Standardization Adapter
+        // V2 Standardization Adapter preserves uniform 21-column LVM (#936/#950).
         let bytes = try Data(contentsOf: url)
-        do {
-            _ = try ZurichLVMStandardizationAdapter().standardize(sourceBytes: bytes, originalFileName: "S001_3w_293K_1mA.lvm")
-            Issue.record("Expected ZurichLVMStandardizationAdapter to reject 21-column LVM")
-        } catch let rejected as StandardizationRejected {
-            #expect(rejected.code == "unsupported_layout")
-            #expect(rejected.detail.contains("21"))
-        }
+        let loaded = try ZurichLVMStandardizationAdapter().load(sourceBytes: bytes, originalFileName: "S001_3w_293K_1mA.lvm")
+        #expect(loaded.signals.count == 21)
+        #expect(loaded.rowCount == 2)
 
         // V1 Parsers
         #expect(throws: ThreeOmegaLVMParser.ParseError.self) {

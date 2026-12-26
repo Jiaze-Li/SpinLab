@@ -157,7 +157,7 @@ struct ThreeOmegaComparisonCoverageTests {
         let missing = try P5bThreeOmegaRealDataTests.compare(files: [good, bad])
         #expect(missing == ComparisonCounts(files: 2, equal: 1, unreadable: 1))
         #expect(!missing.isComplete)
-        try Fixture.lvm(fields, badRow: 7).write(to: bad)
+        try Fixture.lvm(Array(fields.prefix(4))).write(to: bad)
         let refused = try P5bThreeOmegaRealDataTests.compare(files: [good, bad])
         #expect(refused == ComparisonCounts(files: 2, equal: 1, notStandardized: 1))
         #expect(!refused.isComplete)

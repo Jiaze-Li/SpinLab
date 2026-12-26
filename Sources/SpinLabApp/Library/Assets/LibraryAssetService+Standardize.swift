@@ -143,19 +143,17 @@ extension LibraryAssetService {
         guard mappingProfileID == nil else {
             throw LibraryAssetError.invalidPayload("a mapping profile was chosen for a file whose workflow does not use mappings")
         }
+        if let rejected = StandardizationDisposition.unmappedRefusal(record) {
+            return try recordNotStandardized(db, sourceID: sourceID, adapterID: adapter?.adapterID, operationID: operationID, requestHash: requestHash, code: rejected.code, detail: rejected.detail)
+        }
 
         // Existence, readiness and an intact Library copy are checked through the read contract.
         let content = try readSource(db, sourceID: sourceID, rootURL: rootURL)
 
-        // A standardized Source never gets a second set of Datasets. The same adapter (or an older
-        // development Library without an outcome row) answers with the existing result.
+        // A standardized Source never gets a second set of Datasets; the same adapter answers with the existing result.
         if let adapterID, let existing = try readyDatasets(db, sourceID: sourceID) {
-            let outcome = try db.query(
-                "SELECT adapter_id, mapping_hash FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)]
-            ).first
-            if let outcome, outcome.string("adapter_id") != adapterID || outcome.string("mapping_hash") != nil {
-                throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID)
-            }
+            let outcome = try db.query("SELECT adapter_id, mapping_hash FROM standardization_outcome WHERE source_id = ?;", [.text(sourceID)]).first
+            if let outcome, outcome.string("adapter_id") != adapterID || outcome.string("mapping_hash") != nil { throw LibraryAssetError.alreadyStandardizedWithDifferentMapping(sourceID) }
             return existing
         }
 
@@ -396,10 +394,8 @@ extension LibraryAssetService {
             if profile.deviceScope == .singleDevice, try isSharedAcrossSamples(db, sourceID: sourceID, sampleUID: owner.sampleUID) {
                 throw StandardizationRejected(code: "channel_conflict", detail: "the same file belongs to several Samples, so it is not a single-device file")
             }
-            datasets = try MeasurementStandardizer.standardizeAll(
-                measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp()
-            )
-            notices = MeasurementStandardizer.channelNotices(measurement: measurement, profile: profile, context: context)
+            let built = try MeasurementStandardizer.standardizeAllWithNotices(measurement: measurement, profile: profile, context: context, appliedAt: Self.timestamp())
+            datasets = built.datasets; notices = MeasurementStandardizer.channelNotices(measurement: measurement, profile: profile, context: context) + built.notices
         } catch let rejected as StandardizationRejected {
             return try refuse(rejected)
         }

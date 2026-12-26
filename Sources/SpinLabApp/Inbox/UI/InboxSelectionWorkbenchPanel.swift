@@ -526,7 +526,7 @@ struct InboxSelectionWorkbenchPanel: View {
                     }
                 }
             }
-            if WorkflowKey.rt.matches(draft.workflowID), let ids = target.effectiveChannelIDs, ids.count > 1 {
+            if (WorkflowKey.rt.matches(draft.workflowID) || WorkflowKey.mr.matches(draft.workflowID)), let ids = target.effectiveChannelIDs, ids.count > 1 {
                 InboxChannelDeviceFields(
                     channels: ids, disabled: target.isIngested,
                     wholePiece: draft.conditionValues[ConditionFieldCatalog.deviceID]?.lowercased() == ChannelDataset.wholePieceDevice,

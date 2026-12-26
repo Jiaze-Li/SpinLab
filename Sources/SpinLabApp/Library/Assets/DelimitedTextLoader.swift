@@ -17,8 +17,6 @@ struct DelimitedTextLoader {
         case emptyColumnName(column: Int)
         case duplicateColumnName(String)
         case unterminatedQuote
-        case raggedRow(row: Int, fields: Int, expected: Int)
-        case mixedColumn(name: String, sample: String)
 
         var errorDescription: String? {
             switch self {
@@ -28,8 +26,6 @@ struct DelimitedTextLoader {
             case let .emptyColumnName(column): return "column \(column) has no name in the header"
             case let .duplicateColumnName(name): return "the header names column '\(name)' more than once"
             case .unterminatedQuote: return "a quoted field is not closed"
-            case let .raggedRow(row, fields, expected): return "data row \(row) has \(fields) fields, the header has \(expected)"
-            case let .mixedColumn(name, sample): return "column '\(name)' mixes numbers with text such as '\(sample)'"
             }
         }
     }
@@ -51,18 +47,33 @@ struct DelimitedTextLoader {
             guard !name.isEmpty else { throw LoadError.emptyColumnName(column: index) }
             guard seen.insert(name).inserted else { throw LoadError.duplicateColumnName(name) }
         }
-        let rows = Array(records.dropFirst())
-        for (index, row) in rows.enumerated() where row.count != names.count {
-            throw LoadError.raggedRow(row: index, fields: row.count, expected: names.count)
+        var diagnostics: [MeasurementDiagnostic] = []
+        let rows: [[String]] = Array(records.dropFirst()).enumerated().map { index, rawRow in
+            var row = rawRow
+            if row.count < names.count {
+                diagnostics.append(MeasurementDiagnostic(
+                    code: "malformedRow.tooFewFields",
+                    message: "Data row \(index) had \(row.count) fields, the header has \(names.count); missing fields kept empty.",
+                    columnKey: nil, rowIndex: index
+                ))
+                row += Array(repeating: "", count: names.count - row.count)
+            } else if row.count > names.count {
+                diagnostics.append(MeasurementDiagnostic(
+                    code: "malformedRow.tooManyFields",
+                    message: "Data row \(index) had \(row.count) fields, the header has \(names.count); extra fields ignored.",
+                    columnKey: nil, rowIndex: index
+                ))
+                row = Array(row.prefix(names.count))
+            }
+            return row
         }
 
         var signals: [MeasurementColumn] = []
         var texts: [String: [String]] = [:]
-        var diagnostics: [MeasurementDiagnostic] = []
         for (index, name) in names.enumerated() {
             let cells = rows.map { $0[index].trimmingCharacters(in: .whitespaces) }
             let key = "col\(index)"
-            switch try Self.classify(cells, name: name) {
+            switch Self.classify(cells) {
             case .text:
                 diagnostics.append(MeasurementDiagnostic(
                     code: Self.textColumnDiagnostic,
@@ -101,7 +112,7 @@ struct DelimitedTextLoader {
 
     private static let missingSpellings: Set<String> = ["", "nan", "none", "null"]
 
-    private static func classify(_ cells: [String], name: String) throws -> Kind {
+    private static func classify(_ cells: [String]) -> Kind {
         let present = cells.filter { !missingSpellings.contains($0.lowercased()) }
         if !present.isEmpty, present.allSatisfy({ ["true", "false"].contains($0.lowercased()) }) {
             return .numeric(cells.map { cell in
@@ -114,7 +125,6 @@ struct DelimitedTextLoader {
         }
         let numeric = present.filter { Double($0) != nil }
         if !present.isEmpty, numeric.isEmpty { return .text }
-        if let stray = present.first(where: { Double($0) == nil }) { throw LoadError.mixedColumn(name: name, sample: stray) }
         return .numeric(cells.map { cell in
             guard !missingSpellings.contains(cell.lowercased()), let value = Double(cell) else { return .nan }
             return value.isNaN ? .nan : value

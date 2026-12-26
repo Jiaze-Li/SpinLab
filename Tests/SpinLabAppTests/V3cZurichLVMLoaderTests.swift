@@ -94,7 +94,7 @@ struct V3cZurichLVMLoaderTests {
         }
     }
 
-    @Test("I: rows with fewer than 11 fields are silently skipped, not fatal")
+    @Test("I: rows with fewer than 11 fields are kept in place with NaN padding and diagnostics")
     func shortRowsAreSkipped() throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("short_row_\(Int.random(in: 100_000...999_999)).lvm")
@@ -104,8 +104,11 @@ struct V3cZurichLVMLoaderTests {
         defer { try? FileManager.default.removeItem(at: tmp) }
 
         let loaded = try ZurichLVMLoader().load(fileURL: tmp)
-        #expect(loaded.rowCount == 1)
-        #expect(abs(loaded.signals[0].values[0] - 0.002) < 1e-9)
+        #expect(loaded.rowCount == 2)
+        #expect(abs(loaded.signals[0].values[0] - 0.001) < 1e-9)
+        #expect(loaded.signals[2].values[0].isNaN)
+        #expect(abs(loaded.signals[0].values[1] - 0.002) < 1e-9)
+        #expect(loaded.diagnostics.contains { $0.code == "malformedRow.tooFewFields" && $0.rowIndex == 0 })
     }
 
     // MARK: Corrective pass — width inference must not lock onto a malformed leading row
@@ -123,7 +126,9 @@ struct V3cZurichLVMLoaderTests {
 
         let loaded = try ZurichLVMLoader().load(fileURL: tmp)
         #expect(loaded.signals.count == 11)
-        #expect(loaded.rowCount == 2)
+        #expect(loaded.rowCount == 3)
+        #expect(loaded.signals[10].values[0].isNaN)
+        #expect(loaded.diagnostics.contains { $0.code == "malformedRow.tooFewFields" && $0.rowIndex == 0 })
     }
 
     @Test("corrective: 3ω/XY 10-column files still resolve to width 10")
