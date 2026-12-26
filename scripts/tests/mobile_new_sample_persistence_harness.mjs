@@ -4,7 +4,7 @@ import http from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
-import { startChrome } from './start_chrome.mjs';
+import { startChrome } from '../start_chrome.mjs';
 
 const [legacyPublicDir, v2PublicDir, chromePath] = process.argv.slice(2);
 if (!legacyPublicDir || !v2PublicDir || !chromePath) {

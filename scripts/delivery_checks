@@ -95,7 +95,7 @@ def minimum(base, head, skipped=None):
         research |= (
             path.startswith(("scripts/research_e2e", "Resources/WebLibraryTemplate/topics",
                              "Resources/WebLibraryTemplate/research-link."))
-            or name in {"publish_research_topics.py", "verify_research_page.mjs"}
+            or name in {"publish_research_topics.py", "verify_research_page.mjs", "start_chrome.mjs"}
             or path.startswith(("Sources/", "Tests/")) and name.startswith("Research")
             and name.endswith(".swift")
         )

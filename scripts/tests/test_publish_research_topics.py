@@ -789,6 +789,45 @@ def test_a_figure_folded_away_before_it_loads_is_still_checked(tmp_path: Path, f
         site.close()
 
 
+def _check_page_with_chrome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> tuple[str, str]:
+    """(status, reason) of the page check of a good page when Chrome is replaced by a shell script."""
+    import publish_research_topics as publish
+
+    folder = tmp_path / "site"
+    folder.mkdir()
+    (folder / "topics.html").write_text(
+        '<html><body><main id="topics-root" data-state="ready"><h1>Update Title</h1></main><script src="topics.js"></script></body></html>',
+        encoding="utf-8")
+    (folder / "topics.js").write_text("", encoding="utf-8")
+    chrome = tmp_path / "chrome"
+    chrome.write_text("#!/bin/sh\n" + script)
+    chrome.chmod(0o755)
+    monkeypatch.setenv("SPINLAB_CHROME", str(chrome))
+    site = Site(folder)
+    try:
+        payload = json.dumps({"title": "Update Title", "summary": ""}).encode()
+        # The app tests leave the page check no more time than this; a started check still gets its own limit.
+        status, reason, _, _ = publish.verify_page_readable(site.url, "top_1", "upd_1", payload, 1, 0.1)
+        return status, reason
+    finally:
+        site.close()
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: no headless browser or node")
+def test_a_chrome_that_needs_more_than_five_seconds_to_start_still_checks_the_page(tmp_path, monkeypatch) -> None:
+    """A busy Mac left a published update unverified because Chrome got only 5 s to start (#900)."""
+    real = page_check.find_chrome()
+    status, reason = _check_page_with_chrome(tmp_path, monkeypatch, f"sleep 7\nexec '{real}' \"$@\"\n")
+    assert (status, reason) == ("readable", "")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="NOT RUN: no node")
+def test_a_chrome_that_does_not_start_is_not_verified_and_says_why(tmp_path, monkeypatch) -> None:
+    status, reason = _check_page_with_chrome(tmp_path, monkeypatch, "echo 'no usable display' >&2\nexit 7\n")
+    assert status == "notVerified"
+    assert "did not start" in reason and "code 7" in reason and "no usable display" in reason
+
+
 def test_topic_publish_upgrades_existing_v1_navigation(world: World) -> None:
     from web_library_export.templates import RESEARCH_PAGE_VERSION
 

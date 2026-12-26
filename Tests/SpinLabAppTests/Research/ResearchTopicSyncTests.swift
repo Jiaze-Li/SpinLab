@@ -402,7 +402,7 @@ struct ResearchTopicSyncTests {
             publisher: InboxAgentCommandLine.topicPublisher(library: s.f.root, service: service, environment: env)
         )
         #expect(pub.state == "pageVerified")
-        #expect(pub.syncState == .pageReadable)
+        #expect(pub.syncState == .pageReadable, "\(pub.reason ?? "no reason given")")
         #expect(pub.pageReadable == "readable")
     }
 
@@ -432,7 +432,7 @@ struct ResearchTopicSyncTests {
         let bgRecord = await BackgroundPhoneIntake.run(environment: bgEnv)
         #expect(bgRecord.state == "idle")
         let synced = try #require(try InboxAgentCommandLine.syncStore(s.environment()).record(for: topicID))
-        #expect(synced.syncState == .pageReadable)
+        #expect(synced.syncState == .pageReadable, "\(synced.lastError ?? "no reason recorded")")
         #expect(synced.pageReadableVerified == true)
     }
 
@@ -458,7 +458,7 @@ struct ResearchTopicSyncTests {
         #expect(sub2.exitCode == 0)
         #expect(sub2.result.save?.state == "alreadyStored")
         #expect(sub2.result.state == "pageVerified")
-        #expect(sub2.result.syncState == .pageReadable)
+        #expect(sub2.result.syncState == .pageReadable, "\(sub2.result.reason ?? "no reason given")")
 
         let shown = try s.f.service().show(topicID: topicID)
         #expect(shown?.topic.updateIDs.count == 1)
@@ -586,7 +586,8 @@ struct ResearchTopicSyncTests {
             isolation: nil
         ))
         #expect(after.lastError == nil)
-        #expect(after.syncState == .pageReadable)
+        // The save cleared `lastError`; the submit still says why its page check did not pass.
+        #expect(after.syncState == .pageReadable, "\(sub2.result.reason ?? "no reason given")")
         let waited = ResearchSubmitCommand.waitForAppSync(
             topicID: topicID,
             updateID: upd1,
@@ -866,7 +867,7 @@ struct ResearchTopicSyncTests {
         let failedRec = rec1.lastError != nil ? rec1 : rec2
         let okRec = rec1.lastError == nil ? rec1 : rec2
         #expect(failedRec.lastError?.contains("Injected failure") == true)
-        #expect(okRec.syncState == .pageReadable)
+        #expect(okRec.syncState == .pageReadable, "\(okRec.lastError ?? "no reason recorded")")
     }
 
     // MARK: - Round 3 regression tests (points 1–2)
@@ -1180,7 +1181,7 @@ struct ResearchTopicSyncTests {
         #expect(try Data(contentsOf: updateFile) == updateBytesBefore)
         let record = try #require(try syncStore.record(for: topicID))
         #expect(record.releasedUpdateIDSet.contains(updateID))
-        #expect(record.syncState == .pageReadable)
+        #expect(record.syncState == .pageReadable, "\(record.lastError ?? "no reason recorded")")
         #expect(record.pageReadableVerified == true)
         #expect(record.pageReadableStatus == "readable")
     }
@@ -1219,7 +1220,7 @@ struct ResearchTopicSyncTests {
         #expect(res.state == "pageVerified")
         let after = PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory)
         let rowAfter = try #require(after.rows.first { $0.id == topicID })
-        #expect(rowAfter.syncState == .pageReadable)
+        #expect(rowAfter.syncState == .pageReadable, "\(res.reason ?? "no reason given")")
         #expect(rowAfter.pageReadableVerified == true)
         #expect(rowAfter.pageReadableStatus == "readable")
         #expect(rowAfter.heldUpdates.isEmpty)
@@ -1313,7 +1314,8 @@ struct ResearchTopicSyncTests {
         func row() throws -> PublishResearchTopicRow {
             try #require(PublishResearchSnapshot.load(libraryRootPath: s.f.root.path, publishDirectory: s.publishDirectory).rows.first { $0.id == topicID })
         }
-        #expect(try row().syncState == .pageReadable && row().pageReadableStatus == "readable" && row().directLink != nil)
+        let checked = try row()
+        #expect(checked.syncState == .pageReadable && checked.pageReadableStatus == "readable" && checked.directLink != nil, "\(checked.statusReason ?? "no reason recorded")")
 
         var siteB = siteA
         siteB.site = "https://other.example/"
@@ -1370,7 +1372,7 @@ struct ResearchTopicSyncTests {
         overlapping.stageHook = { point in
             guard point == .updatesCopied else { return }
             let other = try publish(publisher)
-            #expect(other.pageReadable == "readable")
+            #expect(other.pageReadable == "readable", "\(other.reason ?? "no reason given")")
         }
         #expect(try publish(overlapping).pageReadable == "notVerified")
         let kept = try #require(try syncStore.record(for: topicID))
@@ -1495,7 +1497,7 @@ struct ResearchTopicSyncTests {
         )
         #expect(authRetry.state == "pageVerified")
         let record = try #require(try syncStore.record(for: topicID))
-        #expect(record.syncState == .pageReadable)
+        #expect(record.syncState == .pageReadable, "\(record.lastError ?? "no reason recorded")")
         #expect(record.pageReadableStatus == "readable")
 
         // 3. A localOnly draft without a sync record is NEVER bypassed by Retry, even when authorized.

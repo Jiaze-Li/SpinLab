@@ -1,4 +1,4 @@
-"""Tests for scripts/tests/start_chrome.mjs: a Chrome that does not come up says why."""
+"""Tests for scripts/start_chrome.mjs: a Chrome that does not come up says why."""
 import shutil
 import subprocess
 import time
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-HELPER = Path(__file__).resolve().parent / "start_chrome.mjs"
+HELPER = Path(__file__).resolve().parents[1] / "start_chrome.mjs"
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="NOT RUN: no node")
 
 

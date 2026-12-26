@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { startChrome } from './start_chrome.mjs';
+import { startChrome } from '../start_chrome.mjs';
 
 const [publicDir, webRepoDir, chromePath, libDir, repoRoot] = process.argv.slice(2);
 if (!publicDir || !webRepoDir || !chromePath || !libDir || !repoRoot) {

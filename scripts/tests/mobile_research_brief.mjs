@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startChrome } from './start_chrome.mjs';
+import { startChrome } from '../start_chrome.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const demo = resolve(process.argv[2] ?? '');

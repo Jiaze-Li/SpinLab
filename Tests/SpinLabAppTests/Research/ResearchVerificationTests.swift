@@ -34,7 +34,7 @@ struct ResearchVerificationTests {
         let update = try #require(sent.result.updateID)
         let store = ResearchTopicSyncStore(directory: site.publishDirectory)
         let first = try #require(try store.record(for: topic))
-        #expect(first.syncState == .pageReadable)
+        #expect(first.syncState == .pageReadable, "\(first.lastError ?? "no reason recorded")")
         // Any attempt to use git or redeploy would now fail.
         try FileManager.default.moveItem(at: site.remote, to: site.root.appending(path: "offline.git"))
         func verify(_ id: String) throws -> ResearchPublishResult {
@@ -54,7 +54,7 @@ struct ResearchVerificationTests {
         try original.write(to: file)
         let restored = try verify(update)
         #expect(restored.changed == false)
-        #expect(restored.syncState == .pageReadable)
+        #expect(restored.syncState == .pageReadable, "\(restored.reason ?? "no reason given")")
         #expect(try store.record(for: topic)?.pageReadableVerified == true)
         try site.clearAuthorization()
         #expect(try verify(update).state == "localOnly")

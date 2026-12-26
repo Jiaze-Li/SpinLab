@@ -646,7 +646,7 @@ def verify_page_readable(
                     input=json.dumps(access) if access else "",
                     capture_output=True,
                     text=True,
-                    timeout=60,
+                    timeout=90,  # Chrome's start (at most 30 s, start_chrome.mjs) and two pages of 25 s
                 )
                 line = (proc.stdout or "").strip().splitlines()
                 parsed = json.loads(line[-1]) if line else {}
