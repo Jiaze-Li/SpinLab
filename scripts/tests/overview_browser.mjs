@@ -90,10 +90,10 @@ overviewSamples.push({
   uid: 'smp_rt', id: 'Y1||A|001', name: 'Y1 - STO(001)', batch: 'Y1',
   loops: [], series: [], tests: { RT: 2, AFM: 1 }, newest: '2026-01-25T00:00:00Z', stamp: 'rt',
 });
-// Paused sample (measured, hidden by default)
+// Paused sample (measured at a paused-only temperature 99 K, hidden by default)
 overviewSamples.push({
   uid: 'smp_paused', id: 'P1||A|001', name: 'P1 - STO(110)', batch: 'P1',
-  loops: [loop('smp_paused', 'p1_70_0_1', 1, 0, 70, 0.5)],
+  loops: [loop('smp_paused', 'p1_99_0_1', 1, 0, 99, 0.5)],
   series: [], tests: { AHE: 1 }, newest: '2026-01-24T00:00:00Z', stamp: 'p1', paused: true,
 });
 
@@ -392,6 +392,19 @@ try {
     });
 
     await check('Scan by plot switches temperature tabs (50 K) and non-AHE plot types (R–T, MR, I–V, AFM)', async () => {
+      const tempsDefault = await run(`return $$('#ov-temp-tabs button').map((b) => b.dataset.temp)`);
+      assert.equal(tempsDefault.includes('99'), false, 'paused-only temperature 99 K excluded when Show paused is unchecked');
+      await run(`$('#ov-filters-toggle').click(); $('#ov-show-paused').click(); $('#ov-filters-toggle').click();`);
+      await sleep(100);
+      const tempsWithPaused = await run(`return $$('#ov-temp-tabs button').map((b) => b.dataset.temp)`);
+      assert.equal(tempsWithPaused.includes('99'), true, 'paused-only temperature 99 K appears when Show paused is checked');
+      await run(`$('#ov-temp-tabs button[data-temp="99"]').click()`);
+      await sleep(80);
+      await run(`$('#ov-filters-toggle').click(); $('#ov-show-paused').click(); $('#ov-filters-toggle').click();`);
+      await sleep(100);
+      const tempsAfterHide = await run(`return { temps: $$('#ov-temp-tabs button').map((b) => b.dataset.temp), active: $('#ov-temp-tabs button[aria-pressed="true"]')?.dataset.temp }`);
+      assert.equal(tempsAfterHide.temps.includes('99'), false, '99 K removed again when Show paused is unchecked');
+      assert.equal(tempsAfterHide.active, '70', 'active temp falls back to most-covered non-paused 70 K');
       await run(`$('#ov-temp-tabs button[data-temp="50"]').click()`);
       await sleep(100);
       const t50 = await run(`return { active: $('#ov-temp-tabs button[aria-pressed="true"]')?.dataset.temp, smp2Text: ${card('smp_2')}.innerText }`);
@@ -449,6 +462,21 @@ try {
     });
     await shot('open');
     await run(`$('.ov-toggle', ${card('smp_0')}).click()`);
+
+    await check('Opened 3ω-only sample resolves R_AHE vs T to available mode instead of staying on 1ω', async () => {
+      await run(`$('.ov-toggle', ${card('smp_8')}).click()`);
+      await until(`Boolean($('.ov-card[data-uid="smp_8"][data-open] [data-fig-id="temp-vt"] svg'))`, 'smp_8 R_AHE vs T svg');
+      const seen = await run(`const c = ${card('smp_8')};
+        return {
+          pressed: $('.ov-vt-mode-btn[aria-pressed="true"]', c)?.dataset.vtMode ?? null,
+          btn1Disabled: Boolean($('.ov-vt-mode-btn[data-vt-mode="1w"]', c)?.disabled),
+          svgText: $('[data-fig-id="temp-vt"] svg', c)?.textContent ?? '',
+        }`);
+      assert.equal(seen.btn1Disabled, true);
+      assert.equal(seen.pressed, '3w', 'vtMode falls back to 3w when 1w is absent');
+      assert.match(seen.svgText, /3ω/);
+      await run(`$('.ov-toggle', ${card('smp_8')}).click()`);
+    });
 
     await check('Unplaced loops section lists loops with missing labels and reasons', async () => {
       const seen = await run(`return { hidden: $('#ov-unplaced').hidden, text: $('#ov-unplaced').textContent }`);

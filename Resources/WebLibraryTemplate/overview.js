@@ -315,12 +315,10 @@
 
     if (hasTempEvol && activeDevice) {
       const dOpts = tempDevices.map((d) => `<option value="${escapeHtml(d)}"${d === activeDevice ? " selected" : ""}>Device ${escapeHtml(d)}</option>`).join("");
-      const hasVt1 = new Set((sample.loops ?? []).filter((l) => l.harmonic === 1 && l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
-      const hasVt3 = new Set((sample.loops ?? []).filter((l) => l.harmonic === 3 && l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
-      const hasVtHc = new Set((sample.loops ?? []).filter((l) => l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
+      const { hasVt1, hasVt3, hasVtHc, activeVtMode } = resolveVtMode(sample, activeDevice);
       const vtModes = [["1w", "1ω", hasVt1], ["3w", "3ω", hasVt3], ["hc", "Hc", hasVtHc]];
-      const hasAnyVt = hasVt1 || hasVt3 || hasVtHc;
-      const vtBtns = `<div class="ov-seg-mini" role="group" aria-label="Quantity vs T">${vtModes.map(([k, lbl, ok]) => `<button type="button" class="ov-vt-mode-btn" data-vt-mode="${k}" aria-pressed="${openState.vtMode === k}"${ok ? "" : " disabled"}>${lbl}</button>`).join("")}</div>`;
+      const hasAnyVt = Boolean(activeVtMode);
+      const vtBtns = `<div class="ov-seg-mini" role="group" aria-label="Quantity vs T">${vtModes.map(([k, lbl, ok]) => `<button type="button" class="ov-vt-mode-btn" data-vt-mode="${k}" aria-pressed="${activeVtMode === k}"${ok ? "" : " disabled"}>${lbl}</button>`).join("")}</div>`;
       parts.push(`<div class="ov-row-2${hasAnyVt ? "" : " ov-single"} ov-temp-sec" data-device="${escapeHtml(activeDevice)}">
         <section class="ov-group-card" data-fig-id="temp-stack" data-drill-test="AHE">
           <div class="ov-group-head"><h3>Temperature evolution — stacked</h3><select class="ov-temp-device" aria-label="Device">${dOpts}</select></div>
@@ -359,6 +357,18 @@
       parts.push(`<div class="ov-blocks">${blockList}</div>${tests.filter((t) => t.key !== "AHE").map((t) => stripHtml(t)).join("")}`);
     }
     return `<div class="ov-open-body">${parts.join("")}</div>`;
+  }
+
+  function resolveVtMode(sample, dev) {
+    const loops = sample.loops ?? [];
+    const hasVt1 = new Set(loops.filter((l) => l.harmonic === 1 && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+    const hasVt3 = new Set(loops.filter((l) => l.harmonic === 3 && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+    const hasVtHc = new Set(loops.filter((l) => l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
+    const availability = { "1w": hasVt1, "3w": hasVt3, hc: hasVtHc };
+    const activeVtMode = availability[openState.vtMode]
+      ? openState.vtMode
+      : (["1w", "3w", "hc"].find((k) => availability[k]) ?? null);
+    return { hasVt1, hasVt3, hasVtHc, activeVtMode };
   }
 
   function vtPoints(sample, dev, mode) {
@@ -429,9 +439,16 @@
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full", height: 210 } }) : null);
       }
-      const { pts, label } = vtPoints(sample, dev, openState.vtMode);
-      if (pts.length >= 2) {
-        setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: pts, options: { label, size: "full", height: 210 } }) : null);
+      const { activeVtMode } = resolveVtMode(sample, dev);
+      if (activeVtMode) {
+        const { pts, label } = vtPoints(sample, dev, activeVtMode);
+        if (pts.length >= 2) {
+          setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: pts, options: { label, size: "full", height: 210 } }) : null);
+        } else {
+          setFig("temp-vt", null);
+        }
+      } else {
+        setFig("temp-vt", null);
       }
     }
 
@@ -625,12 +642,14 @@
 
   // MARK: filtering, ordering, and controls
 
+  const tempPool = () => (choice.showPaused ? samples : samples.filter((s) => !stars.isPaused(s.uid)));
+
   function computeActiveTemp(pool) {
     availableTemps = [...new Set(pool.flatMap((s) => (s.blocks ?? []).map((b) => b.temperatureK)))].sort((a, b) => a - b);
     if (choice.temperature !== null && availableTemps.includes(choice.temperature)) {
       activeTemp = choice.temperature;
     } else {
-      activeTemp = defaultTemperature(pool) ?? defaultTemperature(samples);
+      activeTemp = defaultTemperature(pool);
     }
   }
 
@@ -701,7 +720,7 @@
       const tempTabs = byId("ov-temp-tabs");
       const unitNote = byId("ov-unit-note");
       if (choice.test === "AHE" && availableTemps.length) {
-        const aheSamples = samples.filter((s) => (s.blocks ?? []).length > 0 && !stars.isPaused(s.uid));
+        const aheSamples = tempPool().filter((s) => (s.blocks ?? []).length > 0);
         tempTabs.hidden = false;
         tempTabs.innerHTML = availableTemps.map((t) => {
           const cov = aheSamples.filter((s) => s.blocks.some((b) => b.temperatureK === t)).length;
@@ -877,7 +896,7 @@
     byId("ov-problem").hidden = !problem;
     byId("ov-problem").textContent = problem;
     stars.start({ libraryId: library.libraryId, samples: overview.samples, librarySamples: live }, flagChanged);
-    computeActiveTemp(samples.filter((s) => !stars.isPaused(s.uid)));
+    computeActiveTemp(tempPool());
     if (!seen && !problem) markSeen(samples);
     seen ??= {};
     list.textContent = "";
@@ -901,7 +920,7 @@
     const sample = samples.find((s) => s.uid === uid);
     if (!sample) return;
     const prevTemp = activeTemp;
-    computeActiveTemp(samples.filter((s) => !stars.isPaused(s.uid)));
+    computeActiveTemp(tempPool());
     renderControls();
     if (activeTemp !== prevTemp) renderClosedCards();
     else renderCard(sample);
@@ -1061,6 +1080,10 @@
     byId("ov-show-paused").addEventListener("change", (event) => {
       choose({ showPaused: event.target.checked });
       state.filters.showPaused = event.target.checked;
+      const prevTemp = activeTemp;
+      computeActiveTemp(tempPool());
+      renderControls();
+      if (activeTemp !== prevTemp) renderClosedCards();
       arrange();
       if (comparing()) { rebuildCompareGroups(); renderSampleList(); }
     });
@@ -1085,7 +1108,7 @@
       const button = event.target.closest("button[data-temp]");
       if (!button) return;
       choose({ temperature: Number(button.dataset.temp) });
-      computeActiveTemp(samples);
+      computeActiveTemp(tempPool());
       renderControls();
       renderClosedCards();
       arrange();
