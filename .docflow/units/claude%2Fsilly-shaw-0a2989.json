@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T07:13:08.834Z",
+  "task": {
+    "id": "claude/silly-shaw-0a2989",
+    "branch": "claude/silly-shaw-0a2989",
+    "title": "claude/silly-shaw-0a2989",
+    "task": "Development branch: claude/silly-shaw-0a2989",
+    "started": "2026-12-26T15:12:33+08:00",
+    "status": "In progress",
+    "current": "Let the 3ω screening read conditions through the standard reader",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b3e74a1f3f2cd5decd0886eaa8ad27e0231c8a5f",
+        "branch": "claude/silly-shaw-0a2989",
+        "timestamp": "2026-12-26T15:12:33+08:00",
+        "message": "Let the 3ω screening read conditions through the standard reader"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
