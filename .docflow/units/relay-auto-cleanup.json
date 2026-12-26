@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T16:04:26.099Z",
+  "task": {
+    "id": "relay-auto-cleanup",
+    "branch": "relay-auto-cleanup",
+    "title": "relay-auto-cleanup",
+    "task": "Development branch: relay-auto-cleanup",
+    "started": "2026-12-27T00:04:04+08:00",
+    "status": "In progress",
+    "current": "Move verified measurement relay folders to Trash after plots pass",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cb78a92302e0b20a7ba51f3200f7997d8a1cc81b",
+        "branch": "relay-auto-cleanup",
+        "timestamp": "2026-12-27T00:04:04+08:00",
+        "message": "Move verified measurement relay folders to Trash after plots pass"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
