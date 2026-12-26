@@ -18,7 +18,7 @@
 | Run-scoped selection | `WorkbenchSelectedHitsSnapshot` | one analysis run | canonical results + selected IDs; never falls back to `cachedSearchResults` |
 | Persistent mirror | workflow-local `cachedSearchResults` (+ `cachedSampleNumericDisplay`) | per store, packed | pack field, select-all denominator, title-token context |
 
-`WorkbenchMainSearchRuntime` owns the workflow-keyed query texts, results, messages and running flags; `WorkbenchFeatureStore` is the facade views call. The runtime projects results into each store's mirror and clears it (`projectSearchResults` / `clearSearchMirrors`, one branch per workflow). The canonical reset for one workflow is `clearWorkflowMeasurementSearch(workflowID:)`; a store's `clearResults` is workflow cleanup, not a search reset (3ω's also clears RT-slot state). Search state survives route switches per workflow.
+`WorkbenchMainSearchRuntime` owns the workflow-keyed query texts, results, messages and running flags; `WorkbenchFeatureStore` is the facade views call. The runtime projects results into each store's mirror and clears it (`projectSearchResults` / `clearSearchMirrors`, through `WorkbenchFeatureStore.workspace(for:)`). The canonical reset for one workflow is `clearWorkflowMeasurementSearch(workflowID:)`; a store's `clearResults` is workflow cleanup, not a search reset (3ω's also clears RT-slot state). Search state survives route switches per workflow.
 
 ## Selection
 
