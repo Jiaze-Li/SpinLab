@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T04:13:54.499Z",
+  "updatedAt": "2026-12-26T04:23:51.799Z",
   "task": {
     "id": "plot-standard-web",
     "branch": "plot-standard-web",
     "title": "plot-standard-web",
     "task": "Development branch: plot-standard-web",
     "started": "2026-12-26T00:17:36+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Distinguish unreadable curve files from missing ones in raw plot export (#921)",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 921,
-      "state": "open",
+      "state": "closed",
       "title": "Draw the Library's combined figures by the plot standard",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/921",
-      "merged": false,
-      "updatedAt": "2026-12-26T04:13:28Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T04:23:20Z",
+      "closedAt": "2026-12-26T04:23:20Z",
+      "updatedAt": "2026-12-26T04:23:20Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T04:23:20Z",
+    "outcome": "Merged"
   }
 }
