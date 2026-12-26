@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T10:53:46.007Z",
+  "updatedAt": "2026-12-26T10:54:01.513Z",
   "task": {
     "id": "feat/936-web-data-foundation",
     "branch": "feat/936-web-data-foundation",
@@ -19,7 +19,14 @@
         "message": "Export sample flags, result provenance, and SpinLab Hc/MR%/IV metrics"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 958,
+      "state": "open",
+      "title": "Export sample flags, result provenance, and SpinLab Hc/MR%/IV metrics",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/958",
+      "merged": false,
+      "updatedAt": "2026-12-26T10:53:45Z"
+    },
     "completed": null,
     "outcome": null
   }
