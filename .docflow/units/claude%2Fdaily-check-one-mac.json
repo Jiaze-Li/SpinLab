@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:40:21.493Z",
+  "updatedAt": "2026-12-26T06:41:04.285Z",
   "task": {
     "id": "claude/daily-check-one-mac",
     "branch": "claude/daily-check-one-mac",
@@ -8,15 +8,26 @@
     "task": "Development branch: claude/daily-check-one-mac",
     "started": "2026-12-26T14:40:04+08:00",
     "status": "In progress",
-    "current": "Give the daily check either Mac and ask for one, not two",
+    "current": "Leave the file that picks the Mac as it is; the testing document says who uses it",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T14:40:44+08:00",
+        "text": "Give the daily check either Mac and ask for one, not two"
+      }
+    ],
     "commits": [
       {
         "sha": "b8c904bc238f98dc5e7d16cfa03b5547c2f8a79b",
         "branch": "claude/daily-check-one-mac",
         "timestamp": "2026-12-26T14:40:04+08:00",
         "message": "Give the daily check either Mac and ask for one, not two"
+      },
+      {
+        "sha": "a00b8e8f0d46e4c723d0e6909525278a8f55c500",
+        "branch": "claude/daily-check-one-mac",
+        "timestamp": "2026-12-26T14:40:44+08:00",
+        "message": "Leave the file that picks the Mac as it is; the testing document says who uses it"
       }
     ],
     "pr": null,
