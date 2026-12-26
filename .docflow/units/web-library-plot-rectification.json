@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T15:13:01.586Z",
+  "updatedAt": "2026-12-26T15:15:22.591Z",
   "task": {
     "id": "web-library-plot-rectification",
     "branch": "web-library-plot-rectification",
@@ -8,7 +8,7 @@
     "task": "Development branch: web-library-plot-rectification",
     "started": "2026-12-26T22:42:06+08:00",
     "status": "In progress",
-    "current": "Align raw plots export tests with merged main schema",
+    "current": "Refresh opened card on flag change and restore JS/browser test guards",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-26T23:12:41+08:00",
         "text": "Merge main into web-library-plot-rectification"
+      },
+      {
+        "at": "2026-12-26T23:15:07+08:00",
+        "text": "Align raw plots export tests with merged main schema"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "web-library-plot-rectification",
         "timestamp": "2026-12-26T23:12:41+08:00",
         "message": "Align raw plots export tests with merged main schema"
+      },
+      {
+        "sha": "6332fc18abceee79aba4bf7b9270fa8e8eaf601f",
+        "branch": "web-library-plot-rectification",
+        "timestamp": "2026-12-26T23:15:07+08:00",
+        "message": "Refresh opened card on flag change and restore JS/browser test guards"
       }
     ],
     "pr": {
