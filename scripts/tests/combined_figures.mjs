@@ -296,6 +296,24 @@ const tests = {
 
     assert.throws(() => F.renderFigure({ type: "nonexistent" }), /unknown figure type/i);
   },
+
+  "stacked full figures adapt height upward with curve count while small stays compact"() {
+    const temps2 = [10, 80];
+    const temps8 = [5, 10, 15, 20, 30, 40, 50, 80];
+    const make = (ts) => {
+      const entries = ts.map((t) => ({ id: `m_${t}`, temperatureK: t }));
+      const curves = Object.fromEntries(ts.map((t) => [`m_${t}`, makeButterfly(4, 20, 100, 0.3)]));
+      return { entries, curves };
+    };
+    const two = make(temps2);
+    const eight = make(temps8);
+    const mr2 = F.mrStack(two.entries, two.curves, { size: "full" });
+    const mr8 = F.mrStack(eight.entries, eight.curves, { size: "full" });
+    const mr8Small = F.mrStack(eight.entries, eight.curves, { size: "small" });
+    assert.ok(mr8.height > mr2.height, `expected 8-curve MR (${mr8.height}) taller than 2-curve (${mr2.height})`);
+    assert.ok(mr8.height >= 340, `expected 8-curve MR height >= 340, got ${mr8.height}`);
+    assert.equal(mr8Small.height, 120, "small scanning figure stays fixed compact height");
+  },
 };
 
 let passed = 0;

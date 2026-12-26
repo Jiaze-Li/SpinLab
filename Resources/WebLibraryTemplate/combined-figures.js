@@ -355,7 +355,11 @@
   function renderStackPanel(items, opts = {}) {
     // items: [{ id, label, curve, color }] sorted bottom->top
     if (!items.length) return { svg: "", offsets: [], colors: [], missing: opts.missing ?? [] };
-    const d = panelDims(opts.size ?? "full", opts);
+    const isSmall = (opts.size ?? "full") === "small";
+    const resolvedOpts = !isSmall && opts.height == null
+      ? { ...opts, height: Math.max(220, Math.min(580, 96 + items.length * 40)) }
+      : opts;
+    const d = panelDims(opts.size ?? "full", resolvedOpts);
     const [rawX0, rawX1] = extent(items.map((it) => it.curve.x));
     const maxAbsH = Math.max(Math.abs(rawX0), Math.abs(rawX1));
     const xUnitInfo = opts.xUnit ? { factor: opts.xFactor ?? 1, unit: opts.xUnit } : formatFieldUnit(maxAbsH);
