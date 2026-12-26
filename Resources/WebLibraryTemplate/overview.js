@@ -77,8 +77,32 @@
   const growthLine = (sample) => {
     const raw = state.library?.samples?.find((s) => s.id === sample.id);
     if (!raw) return "";
-    const m = raw.metadata ?? {};
-    const parts = [raw.batchId, m.substrate || raw.substrateTokens?.join(" "), m.oxygen ? `${m.oxygen} mT` : "", m.energy ? `${m.energy} mJ` : "", m.temperature ? `${m.temperature} °C` : ""].filter(Boolean);
+    const nameLower = String(sample.name || "").toLowerCase();
+    const parts = [];
+    const pushUnique = (text) => {
+      const clean = String(text ?? "").trim();
+      if (!clean) return;
+      if (parts.includes(clean)) return;
+      parts.push(clean);
+    };
+    const meta = Array.isArray(raw.orderedMetadata) && raw.orderedMetadata.length
+      ? raw.orderedMetadata.map((item) => [item.key, item.value])
+      : Object.entries(raw.metadata ?? {});
+    for (const [k, v] of meta) {
+      if (v == null || String(v).trim() === "") continue;
+      const key = String(k).trim();
+      const val = String(v).trim();
+      if (key.toLowerCase() === "batch" || key.toLowerCase() === "sample") continue;
+      if (nameLower.includes(val.toLowerCase()) && val.length >= 3) continue;
+      pushUnique(`${key} ${val}`);
+      if (parts.length >= 6) break;
+    }
+    if (parts.length < 6 && Array.isArray(raw.numericTags)) {
+      for (const tag of raw.numericTags) {
+        pushUnique(typeof tag === "string" ? tag : tag?.label ?? tag?.raw ?? "");
+        if (parts.length >= 6) break;
+      }
+    }
     return parts.join(" · ");
   };
 
