@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:08:21.936Z",
+  "updatedAt": "2026-12-26T07:29:28.379Z",
   "task": {
     "id": "one-library-link",
     "branch": "one-library-link",
@@ -8,15 +8,26 @@
     "task": "Development branch: one-library-link",
     "started": "2026-12-26T14:57:49+08:00",
     "status": "In progress",
-    "current": "Give every Workbench workflow one shared entry for its Library root and related charts",
+    "current": "Drop the deleted 3w related-charts file from the source-scan test",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T15:29:12+08:00",
+        "text": "Give every Workbench workflow one shared entry for its Library root and related charts"
+      }
+    ],
     "commits": [
       {
         "sha": "244402e61ffc7a6df7d6992855e15f557c7143e5",
         "branch": "one-library-link",
         "timestamp": "2026-12-26T14:57:49+08:00",
         "message": "Give every Workbench workflow one shared entry for its Library root and related charts"
+      },
+      {
+        "sha": "5a6a2fab011d2e90de4f4116b239a8533849a163",
+        "branch": "one-library-link",
+        "timestamp": "2026-12-26T15:29:12+08:00",
+        "message": "Drop the deleted 3w related-charts file from the source-scan test"
       }
     ],
     "pr": {
