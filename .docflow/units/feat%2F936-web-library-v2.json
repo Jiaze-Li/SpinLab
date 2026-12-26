@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T12:55:21.811Z",
+  "task": {
+    "id": "feat/936-web-library-v2",
+    "branch": "feat/936-web-library-v2",
+    "title": "feat/936-web-library-v2",
+    "task": "Development branch: feat/936-web-library-v2",
+    "started": "2026-12-26T20:55:04+08:00",
+    "status": "In progress",
+    "current": "Deliver objective pure-white Web Library UI with trash filter and result provenance",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "cd3299732049518c4a03a4db04b468b785bfa63a",
+        "branch": "feat/936-web-library-v2",
+        "timestamp": "2026-12-26T20:55:04+08:00",
+        "message": "Deliver objective pure-white Web Library UI with trash filter and result provenance"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
