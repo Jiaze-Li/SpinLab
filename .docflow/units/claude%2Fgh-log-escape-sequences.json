@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:33:09.142Z",
+  "updatedAt": "2026-12-26T07:58:10.868Z",
   "task": {
     "id": "claude/gh-log-escape-sequences",
     "branch": "claude/gh-log-escape-sequences",
     "title": "claude/gh-log-escape-sequences",
     "task": "Development branch: claude/gh-log-escape-sequences",
     "started": "2026-12-26T15:32:30+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Read the GitHub Mac's test log with gh 2.105 and with older versions",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 953,
-      "state": "open",
+      "state": "closed",
       "title": "Read the GitHub Mac's test log with gh 2.105 and with older versions",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/953",
-      "merged": false,
-      "updatedAt": "2026-12-26T07:32:56Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T07:57:55Z",
+      "closedAt": "2026-12-26T07:57:55Z",
+      "updatedAt": "2026-12-26T07:57:55Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T07:57:55Z",
+    "outcome": "Merged"
   }
 }
