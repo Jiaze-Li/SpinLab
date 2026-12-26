@@ -9,6 +9,13 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature.
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
 
 ABSOLUTE_LOCAL_PATH_RE = re.compile(r"^(?:/|[A-Za-z]:[\\/]|\\\\|file://)", re.IGNORECASE)
 JSON_PATH_RE = re.compile(r'(?i)(?:/|\\\\)[^"\n]*\.(?:dat|lvm)(?=$|[^A-Za-z0-9_])')
@@ -369,6 +376,73 @@ def validate_live_sample_alignment(
                 errors.append(f"Trashed samples present in raw-plots/overview.json: {', '.join(leaked)}")
 
 
+def validate_news_feed(
+    news_data: Any,
+    library_data: Any,
+    output_dir: Path,
+    errors: list[str],
+) -> None:
+    if news_data is None:
+        return
+    if not isinstance(news_data, dict):
+        errors.append("data/news.json must contain a JSON object")
+        return
+    if news_data.get("schema") != "spinlab.news/v1":
+        errors.append("data/news.json schema must be 'spinlab.news/v1'")
+    generated_at = news_data.get("generatedAt")
+    if not isinstance(generated_at, str) or not generated_at.strip():
+        errors.append("data/news.json generatedAt must be a non-empty string")
+    items = news_data.get("items")
+    if not isinstance(items, list):
+        errors.append("data/news.json items must be a list")
+        return
+
+    trashed_uids = {
+        str(s.get("sampleUID")).strip()
+        for s in (library_data.get("samples") or [] if isinstance(library_data, dict) else [])
+        if isinstance(s, dict) and s.get("deletedAt") is not None and isinstance(s.get("sampleUID"), str)
+    }
+    seen_ids: set[str] = set()
+    valid_categories = {"new-data", "analysis-note"}
+    for index, item in enumerate(items):
+        ctx = f"data/news.json items[{index}]"
+        if not isinstance(item, dict):
+            errors.append(f"{ctx} must be an object")
+            continue
+        item_id = item.get("id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            errors.append(f"{ctx}.id must be a non-empty string")
+        elif item_id in seen_ids:
+            errors.append(f"{ctx}.id is duplicate: '{item_id}'")
+        else:
+            seen_ids.add(item_id)
+        category = item.get("category")
+        if category not in valid_categories:
+            errors.append(f"{ctx}.category must be one of {sorted(valid_categories)}")
+        for field in ("createdAt", "message"):
+            val = item.get(field)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"{ctx}.{field} must be a non-empty string")
+        samples = item.get("samples")
+        if not isinstance(samples, list):
+            errors.append(f"{ctx}.samples must be a list")
+        else:
+            for s in samples:
+                uid = s.get("uid") if isinstance(s, dict) else None
+                if isinstance(uid, str) and uid in trashed_uids:
+                    errors.append(f"{ctx} references trashed sample '{uid}'")
+        thumb = item.get("thumbnail")
+        if thumb is not None:
+            from web_library_export import is_safe_news_thumbnail_src
+            src = thumb.get("src") if isinstance(thumb, dict) else None
+            if not is_safe_news_thumbnail_src(src):
+                errors.append(f"{ctx}.thumbnail.src must be a safe relative path under ./raw-plots/images/ or ./research/")
+            elif src.startswith("./raw-plots/"):
+                target = output_dir / src.removeprefix("./")
+                if not target.is_file():
+                    errors.append(f"{ctx}.thumbnail.src file does not exist: {src}")
+
+
 def validate_output_directory(
     output_dir: Path,
     verbose: bool,
@@ -399,6 +473,7 @@ def validate_output_directory(
         validate_live_sample_alignment(output_dir, library_root, library_data, errors)
 
     validate_chart_assets(report_data, errors)
+    validate_news_feed(load_json(output_dir / "data" / "news.json", errors), library_data, output_dir, errors)
     validate_new_sample_form(load_json(output_dir / "data" / "new_sample_form.json", errors), errors)
     validate_frontend(app_js, errors)
     validate_generated_ui_matches_templates(output_dir, errors, source_dir=source_template_dir)
