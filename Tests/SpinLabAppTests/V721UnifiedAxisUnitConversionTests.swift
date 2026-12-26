@@ -178,6 +178,43 @@ struct V721UnifiedAxisUnitConversionTests {
         #expect(result.payload.series[0].y == [1000.0, 2000.0, 3000.0])
     }
 
+    /// The saved spelling of every key. Packs on disk hold these strings, so an entry here may be
+    /// added but never changed.
+    private static let savedUnits: [String: (quantity: WorkbenchPhysicalQuantity, unit: String)] = [
+        "externalMagneticField": (.externalMagneticField, "Oe"),
+        "coerciveField": (.coerciveField, "Oe"),
+        "temperature": (.temperature, "°C"),
+        "deviceAngle": (.deviceAngle, "rad"),
+        "angleOffset": (.angleOffset, "rad"),
+        "resistance1omega": (.resistance1omega, "mΩ"),
+        "resistance3omega": (.resistance3omega, "mΩ"),
+        "rahe1omega": (.rahe1omega, "mΩ"),
+        "rahe3omega": (.rahe3omega, "mΩ"),
+        "raheCombined": (.raheCombined, "mΩ"),
+        "rxx": (.rxx, "mΩ"),
+        "rxy": (.rxy, "mΩ"),
+        "hallResistance": (.hallResistance, "mΩ"),
+        "sigmaXX": (.sigmaXX, "S/cm"),
+        "scalingLawX": (.scalingLawX, "S²/cm²"),
+        "scalingLawY": (.scalingLawY, "Ω·μm³/V²"),
+        "temperatureDependenceERatio": (.temperatureDependenceERatio, "m²/V²"),
+        "current": (.current, "A"),
+        "voltage": (.voltage, "mV"),
+    ]
+
+    @Test("Units saved under the existing keys are read back and saved again unchanged, for every convertible quantity")
+    func savedUnitKeysStayReadable() {
+        let raw = Self.savedUnits.mapValues(\.unit)
+        var settings = WorkbenchDisplayUnitSettings()
+        settings.restore(raw)
+
+        for (key, saved) in Self.savedUnits {
+            #expect(settings.units[saved.quantity] == saved.unit, "\(key)")
+        }
+        #expect(settings.persisted() == raw)
+        #expect(Set(settings.units.keys) == Set(WorkbenchPlotDisplayVocabulary.axisUnitSpecs.keys))
+    }
+
     @Test("Legacy ThreeOmegaPackConfig without displayUnits decodes safely; unknown keys are dropped")
     func legacyDecodeCompatibility() throws {
         let legacyJSON = """

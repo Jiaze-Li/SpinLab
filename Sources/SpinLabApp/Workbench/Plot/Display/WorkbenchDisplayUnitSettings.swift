@@ -8,31 +8,6 @@ import SpinLabDomain
 struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
     private(set) var units: [WorkbenchPhysicalQuantity: String] = [:]
 
-    private static let quantityByKey: [String: WorkbenchPhysicalQuantity] = [
-        "externalMagneticField": .externalMagneticField,
-        "coerciveField": .coerciveField,
-        "temperature": .temperature,
-        "deviceAngle": .deviceAngle,
-        "angleOffset": .angleOffset,
-        "resistance1omega": .resistance1omega,
-        "resistance3omega": .resistance3omega,
-        "rahe1omega": .rahe1omega,
-        "rahe3omega": .rahe3omega,
-        "raheCombined": .raheCombined,
-        "rxx": .rxx,
-        "rxy": .rxy,
-        "hallResistance": .hallResistance,
-        "sigmaXX": .sigmaXX,
-        "scalingLawX": .scalingLawX,
-        "scalingLawY": .scalingLawY,
-        "temperatureDependenceERatio": .temperatureDependenceERatio,
-        "current": .current,
-        "voltage": .voltage,
-    ]
-    private static let keyByQuantity: [WorkbenchPhysicalQuantity: String] = Dictionary(
-        uniqueKeysWithValues: quantityByKey.map { ($1, $0) }
-    )
-
     /// Active display unit for `quantity`. Uses `defaultOverride` when supplied and no user
     /// override is stored (for example, auto-selected `mT`/`T` for magnetic field or `mV` for IV).
     func unit(for quantity: WorkbenchPhysicalQuantity, defaultOverride: String? = nil) -> String {
@@ -41,11 +16,9 @@ struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
         return WorkbenchPlotDisplayVocabulary.defaultDisplayUnit(for: quantity) ?? ""
     }
 
-    /// Persistable form (stable string keys); nil when every axis uses its default.
+    /// Persistable form (keys are `WorkbenchPhysicalQuantity.rawValue`); nil when every axis uses its default.
     func persisted() -> [String: String]? {
-        let raw = Dictionary(uniqueKeysWithValues: units.compactMap { quantity, unit in
-            Self.keyByQuantity[quantity].map { ($0, unit) }
-        })
+        let raw = Dictionary(uniqueKeysWithValues: units.map { ($0.key.rawValue, $0.value) })
         return raw.isEmpty ? nil : raw
     }
 
@@ -63,7 +36,7 @@ struct WorkbenchDisplayUnitSettings: Sendable, Equatable {
     mutating func restore(_ raw: [String: String]?) {
         units = [:]
         for (key, unit) in raw ?? [:] {
-            guard let quantity = Self.quantityByKey[key],
+            guard let quantity = WorkbenchPhysicalQuantity(rawValue: key),
                   let spec = WorkbenchPlotDisplayVocabulary.unitSpec(for: quantity),
                   !unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   case .success(let valid) = spec.validate(unit),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Architecture checkup trigger: one checkup issue per batch of 15 merged PRs,
+"""Architecture checkup trigger: one checkup issue for all merged PRs not checked yet,
 and reminders on open issues carrying ``<!-- review-after-merges: N -->``.
 
 AGENTS.md ("Architecture rules") says the whole project gets a periodic
@@ -7,20 +7,20 @@ architecture checkup. This script makes the trigger a machine step instead of
 something to remember.
 
 Merge ledger: every PR merged into main after ``LEDGER_ORIGIN`` (when checkup
-#524 was opened), ordered by ``(merged_at, number)``, is cut into batches of
-``EVERY``: batch k is items 15(k-1)+1 … 15k; the rest is the remainder. Each new
-checkup issue carries ``<!-- checkup-batch: k first=#A last=#B -->`` naming the
-batch it covers; a checkup opened after the origin but before markers existed
-(``LEGACY_BEFORE``: only #571) claims the lowest unclaimed batch in opening order.
-Any other checkup without a marker (opened by hand) claims nothing and ``--status``
-lists it as not counted. A run opens an issue only
-for the lowest unclaimed full batch, and only while no checkup issue is open,
-so at most one is open and the backlog waits for it. It re-reads the checkup
-issues just before creating one, so a repeated, concurrent or retried run does
-not open a second issue for the same batch. A failed or incomplete read (a page
+#524 was opened), ordered by ``(merged_at, number)``. Each checkup issue carries
+``<!-- checkup-batch: k first=#A last=#B count=N -->`` naming the stretch of the
+ledger it covers; the rest of the ledger is not checked yet. A new checkup opens
+when at least ``EVERY`` PRs are not checked yet, no checkup issue is open and
+``MIN_GAP`` has passed since the last one was closed. It covers all of them, so
+no backlog of batches can build up. Batches 1–13 were opened under an older
+cadence of 15 PRs each and keep their extent (their markers have no count). A
+checkup opened after the origin but before markers existed (``LEGACY_BEFORE``:
+only #571) claims the lowest unclaimed batch. Any other checkup without a marker
+(opened by hand) claims nothing and ``--status`` lists it as not counted. A run
+re-reads the checkup issues just before creating one, so a repeated, concurrent
+or retried run does not open a second issue. A failed or incomplete read (a page
 that errors, or a ledger that disagrees with a batch marker) stops the run with
-an error and opens nothing. The workflow also runs when a checkup issue is
-closed, so the next batch opens without waiting for another merge.
+an error and opens nothing.
 
 ``--status`` (read-only) lists every batch: due, opened, taken (the issue has a
 comment by a person), completed (closed with a report comment: one carrying
@@ -51,8 +51,7 @@ merged HEAD); an incomplete read is listed as unverified.
 ``--replay FILE`` runs the trigger (or ``--status``) against recorded or
 synthetic data in a JSON file instead of GitHub; writes are printed, never sent.
 
-Run by .github/workflows/architecture-checkup.yml after every merge into main and
-when a checkup issue is closed.
+Run by .github/workflows/architecture-checkup.yml after every merge into main.
 Usage: python3 scripts/architecture_checkup.py [--dry-run | --status | --check-overdue] [--replay FILE]
        (needs `gh` unless --replay)
 """
@@ -63,7 +62,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -77,10 +76,13 @@ REVIEW_DUE_MARKER = "<!-- review-due -->"
 REVIEW_DUE_TS_RE = re.compile(r"<!--\s*review-due:\s*([^\s>]+)\s*-->")
 REVIEW_MENTION = "@Jiaze-Li"
 REVIEW_MARKER_RE = re.compile(r"<!--\s*review-after-merges:\s*(\d+)\s*-->")
-EVERY = 15
+EVERY = 20
+MIN_GAP = timedelta(days=2)
+TWO_PATHS_OVER = 30  # merged PRs; a larger checkup walks two real flows
+LEGACY_SIZE = 15  # length of batches 1–13, whose markers have no count
 # Checkup #524 was opened here; the merge ledger counts PRs merged into main after it.
 LEDGER_ORIGIN = "2026-12-15T01:06:43Z"
-BATCH_MARKER_RE = re.compile(r"<!--\s*checkup-batch:\s*(\d+)\s+first=#(\d+)\s+last=#(\d+)\s*-->")
+BATCH_MARKER_RE = re.compile(r"<!--\s*checkup-batch:\s*(\d+)\s+first=#(\d+)\s+last=#(\d+)(?:\s+count=(\d+))?\s*-->")
 # Batch markers were introduced here; an unmarked checkup opened between the origin and
 # this time (only #571) is the legacy one that claims a batch. Later unmarked ones claim none.
 LEGACY_BEFORE = "2026-12-18T00:00:00Z"
@@ -114,11 +116,6 @@ def merge_ledger(merged_prs: list[dict], origin: str = LEDGER_ORIGIN) -> list[di
     return sorted(rows.values(), key=lambda r: (_parse_iso(r["merged_at"]), r["number"]))
 
 
-def split_batches(ledger: list[dict]) -> tuple[list[list[dict]], list[dict]]:
-    full = len(ledger) // EVERY
-    return [ledger[i * EVERY:(i + 1) * EVERY] for i in range(full)], ledger[full * EVERY:]
-
-
 def _created_at(issue: dict) -> str:
     return issue.get("createdAt") or issue["created_at"]
 
@@ -127,34 +124,41 @@ def _is_open(issue: dict) -> bool:
     return issue.get("state", "open").lower() == "open"
 
 
-def assign_batches(checkups: list[dict], batches: list[list[dict]],
-                   origin: str = LEDGER_ORIGIN) -> dict[int, dict]:
-    """Batch number -> the checkup issue that covers it.
+def assign_batches(checkups: list[dict], ledger: list[dict], origin: str = LEDGER_ORIGIN
+                   ) -> tuple[list[list[dict]], list[dict], dict[int, dict]]:
+    """The batches the checkup issues cover, the PRs not checked yet, and batch number -> issue.
 
-    A marked issue claims its batch; an unmarked legacy one (#571, see ``legacy_checkups``)
-    claims the lowest unclaimed batch in opening order; any other unmarked one claims none.
+    A marked issue claims the stretch its marker names; an unmarked legacy one (#571, see
+    ``legacy_checkups``) the lowest unclaimed batch; any other unmarked one claims none.
     Raises LedgerError when a claim does not match the ledger (a page went missing)."""
-    start = _parse_iso(origin)
-    claims: dict[int, dict] = {}
+    marked: dict[int, tuple[dict, tuple[int, int, int]]] = {}
     for issue in sorted(checkups, key=lambda i: (_parse_iso(_created_at(i)), i["number"])):
-        if _parse_iso(_created_at(issue)) <= start:
-            continue
         match = BATCH_MARKER_RE.search(issue.get("body") or "")
-        if not match:
+        if not match or _parse_iso(_created_at(issue)) <= _parse_iso(origin):
             continue
-        k, first, last = (int(g) for g in match.groups())
-        if k > len(batches) or (batches[k - 1][0]["number"], batches[k - 1][-1]["number"]) != (first, last):
-            raise LedgerError(f"checkup #{issue['number']} covers batch {k} (#{first}…#{last}), "
+        k, first, last, count = (int(g or LEGACY_SIZE) for g in match.groups())
+        if marked.setdefault(k, (issue, (first, last, count)))[1] != (first, last, count):
+            raise LedgerError(f"checkup #{issue['number']} and #{marked[k][0]['number']} disagree about batch {k}")
+    legacy = legacy_checkups(checkups, origin)
+    batches: list[list[dict]] = []
+    claims: dict[int, dict] = {}
+    done = 0
+    while marked or legacy:
+        k = len(batches) + 1
+        if k in marked:
+            issue, (first, last, count) = marked.pop(k)
+        elif legacy:
+            issue, first, last, count = legacy.pop(0), None, None, LEGACY_SIZE
+        else:
+            raise LedgerError(f"batch {k} has no checkup issue, but batch {min(marked)} has one")
+        batch = ledger[done:done + count]
+        if len(batch) < count or first and (batch[0]["number"], batch[-1]["number"]) != (first, last):
+            raise LedgerError(f"checkup #{issue['number']} covers batch {k} ({count} PRs, #{first}…#{last}), "
                               f"but the merge ledger read now does not match it")
-        claims.setdefault(k, issue)
-    k = 1
-    for issue in legacy_checkups(checkups, origin):
-        while k in claims:
-            k += 1
-        if k > len(batches):
-            raise LedgerError(f"checkup #{issue['number']} has no full batch in the merge ledger read now")
+        batches.append(batch)
         claims[k] = issue
-    return claims
+        done += count
+    return batches, ledger[done:], claims
 
 
 def _unmarked_after_origin(checkups: list[dict], origin: str) -> list[dict]:
@@ -185,16 +189,20 @@ def is_report(issue: dict, comment: dict) -> bool:
     return not BATCH_MARKER_RE.search(issue.get("body") or "") and bool(LEGACY_REPORT_RE.search(body))
 
 
-def next_batch(batches: list[list[dict]], claims: dict[int, dict], checkups: list[dict]) -> int | None:
-    """The batch to open now: the lowest unclaimed full batch, and only while no checkup is open."""
-    if any(_is_open(issue) for issue in checkups):
-        return None
-    return next((k for k in range(1, len(batches) + 1) if k not in claims), None)
+def hold_reason(pending: list[dict], checkups: list[dict], now: datetime) -> str | None:
+    """Why no checkup opens now, or None when one is due for all of ``pending``."""
+    for issue in checkups:
+        if _is_open(issue):
+            return f"体检单 #{issue['number']} 还没关闭"
+    if len(pending) < EVERY:
+        return f"{len(pending)} 个，不足 {EVERY} 个"
+    ended = max((_parse_iso(i.get("closed_at") or _created_at(i)) for i in checkups), default=None)
+    if ended and now - ended < MIN_GAP:
+        return f"距上次体检关闭不足 {MIN_GAP.days} 天"
+    return None
 
 
-def batch_state(issue: dict | None, comments: list[dict] | None) -> str:
-    if issue is None:
-        return "应查"
+def batch_state(issue: dict, comments: list[dict] | None) -> str:
     if comments is None:
         return "未验证"
     report = any(is_report(issue, c) for c in comments)
@@ -202,6 +210,10 @@ def batch_state(issue: dict | None, comments: list[dict] | None) -> str:
         by_person = any(((c.get("user") or {}).get("type") or "User") != "Bot" for c in comments)
         return "已接手" if by_person or report else "已开单"
     return "已完成" if report else "失败"
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _parse_iso(ts: str) -> datetime:
@@ -450,23 +462,19 @@ def stale_section(candidates: list[dict] | None) -> str:
 
 
 def batch_marker(k: int, batch: list[dict]) -> str:
-    return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} -->"
+    return f"<!-- checkup-batch: {k} first=#{batch[0]['number']} last=#{batch[-1]['number']} count={len(batch)} -->"
 
 
-def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remainder: list[dict],
-               previous: dict | None, stale: list[dict] | None = None,
-               delivery: str = "", logic: str = "未验证。") -> str:
-    """Body of the checkup issue for batch ``k`` (1-based) of the merge ledger."""
+def issue_body(numbers: dict[str, int], k: int, batch: list[dict], previous: dict | None,
+               stale: list[dict] | None = None, delivery: str = "", logic: str = "未验证。") -> str:
+    """Body of the checkup issue for ``batch``, the ``k``-th (1-based) stretch of the merge ledger."""
     table = "\n".join(f"| {name} | {value} |" for name, value in numbers.items())
-    batch = batches[k - 1]
     prs = "、".join(f"#{pr['number']}" for pr in batch)
-    backlog = len(batches) - k
+    paths = 2 if len(batch) > TWO_PATHS_OVER else 1
     since = (f"上次体检：#{previous['number']}（第 {k - 1} 批）。请与它的数字对比。"
              if previous else "这是第一次体检，以下数字就是基线。")
-    queue = (f"之后还积压 {backlog} 个完整批次、余 {len(remainder)} 个 PR；本单关闭后自动开下一批。"
-             if backlog else f"之后余 {len(remainder)} 个 PR，不足一批。")
     return f"""{batch_marker(k, batch)}
-由 `scripts/architecture_checkup.py` 自动开出：从体检 #524 开单起，按合并进 main 的顺序每 {EVERY} 个 PR 一批，本单负责第 {k} 批（#{batch[0]['number']} … #{batch[-1]['number']}，共 {len(batch)} 个）。{since}{queue}
+由 `scripts/architecture_checkup.py` 自动开出：还没查的 PR 满 {EVERY} 个、且距上次体检关闭满 {MIN_GAP.days} 天才开一张，一张覆盖全部还没查的 PR。本单是第 {k} 批（按合并顺序 #{batch[0]['number']} … #{batch[-1]['number']}，共 {len(batch)} 个）。{since}
 
 本批 PR：{prs}
 
@@ -474,7 +482,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 
 从本批改动或已知失败里选相关路径。独立产出能否在另一项失败时保留？换样或取消后会不会混入旧结果？按 `specs/02_STRUCTURE.md` 第 3 节用反例复核，未实测要注明。无需每批遍查全部工作流。
 
-真实流程复盘走同一条路径，不另选：顺着走到可见结果，再从结果反查来源。默认每批走一条，优先选影响科研结果的。整批都没碰 App 的数据、计算、保存或导出/网页展示才写「跳过」，并列出依据。报告写三项：
+真实流程复盘走同一条路径，不另选：顺着走到可见结果，再从结果反查来源。本批走 {paths} 条，优先选影响科研结果的。整批都没碰 App 的数据、计算、保存或导出/网页展示才写「跳过」，并列出依据。报告写三项：
 
 1. 路径：从输入到可见输出，3–5 步。
 2. 反查发现：静默丢字段或吞错、重复规则、两套事实。附代码位置，区分实测、源码、推测。
@@ -497,9 +505,9 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
 {stale_section(stale)}{delivery}
 ## 怎么做
 
-- 用全新上下文、全项目视角，对照 `docs/architecture/INDEX.md` 的 7 条规矩看整个项目，尤其是标为 Checkup 的规矩（没有自动检查的部分）。
-- 对照 `docs/DOCS_MAP.md` 看文档：标为 Checkup 或没有对应代码的文档逐份核对是否还和代码、做法一致；不再起作用的文档提议删除或改角色；「Undescribed code」里每一行的理由是否还成立。
-- 与上次体检的数字对比，说明变好还是变坏、原因是什么。
+- 用全新上下文，对照 `docs/architecture/INDEX.md` 的 7 条规矩，只看本批 PR 改到的代码和它们影响到的地方（可能在别的区域），尤其是标为 Checkup 的规矩（没有自动检查的部分）。上次体检之后没变的不重看。
+- 对照 `docs/DOCS_MAP.md` 看文档，只核对本批改到的、或本批代码改动可能让它过期的：是否还和代码、做法一致；不再起作用的提议删除或改角色；「Undescribed code」里受影响的行，理由是否还成立。
+- 与上次体检的数字对比，只解释变化的：变好还是变坏、原因是什么。没有变化写一句即可。
 - 每个问题开一个 `tech-debt` issue（写明重新考虑的触发条件）；同类问题反复出现，就追问「什么检查本可以拦住它」，提议补一条规矩或检查。
 - 在同一份报告中写一小段「Trust 审查」，汇总上面各项的发现，不另走路径。允许无新发现，不要求每批改动。
   - 找风险：从本批变更或历史失败中找仍靠 AI 自觉或人工留意的重要风险，即使尚未出错也可提出。用证据说明现有保障、能否从设计上消除或用自动检查发现、收益是否值得成本。
@@ -507,7 +515,7 @@ def issue_body(numbers: dict[str, int], k: int, batches: list[list[dict]], remai
   - 核对以往发现：以往体检开出、现在仍开着的 issue，逐个看触发条件到了没有。到了就按 AGENTS.md 接手，或写明卡在哪里、谁来解除，不能只写「继续观察」。用历史反例或同类任务复核上轮改进，记录效果，证据不足写「待验证」。
 - 在当前 `main` 上把全部界面流程在虚拟机里跑一遍，命令和失败处理见 `scripts/gui_validation/README.md` 的「Replay of every flow at each checkup」。报告逐个写结果；虚拟机不可用就写「界面流程未跑」，上一批也没跑就在报告里请 Jack 接上外接盘。
 - 不再起作用的规矩提议删除。
-- 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
+- 上面列出的可能过期的 issue 逐个核对：已经做完、不再需要或重复的，评论一句理由（重复的指向原 issue）后关闭；仍然有效的留着；上次报告已核对、之后没有新情况的，写「无变化」即可。拿不准、或关不关涉及产品方向的，在报告里列出来问 Jack。报告写明关了哪些。
 - 报告作为本 issue 的评论，第一行写 `{REPORT_MARKER}`（`--status` 只认带这一行的评论为报告；没有它，本单关闭后本批记为失败），写完关闭本 issue。
 
 本 issue 排在所有其他任务之前；开出 {DEADLINE_DAYS} 天后仍未关闭，所有 PR 的 Docs Guard 都会失败，直到关闭。
@@ -552,11 +560,9 @@ def fetch_checkups() -> list[dict]:
     return [i for i in items if "pull_request" not in i]
 
 
-def read_ledger() -> tuple[list[list[dict]], list[dict], list[dict], dict[int, dict]]:
-    """Batches, remainder, checkup issues and batch claims, read from GitHub in full."""
-    batches, remainder = split_batches(merge_ledger(fetch_merged_prs_since(LEDGER_ORIGIN)))
-    checkups = fetch_checkups()
-    return batches, remainder, checkups, assign_batches(checkups, batches)
+def read_ledger() -> tuple[list[dict], list[dict]]:
+    """The merge ledger and the checkup issues, read from GitHub in full."""
+    return merge_ledger(fetch_merged_prs_since(LEDGER_ORIGIN)), fetch_checkups()
 
 
 def fetch_stale_candidates(root: Path, since_iso: str | None) -> list[dict]:
@@ -577,7 +583,7 @@ def rework_section(records: list[dict], previous: list[dict]) -> str:
     current = {r["number"]: r["timeline"] for r in records}
     by_file: dict[str, dict[int, str]] = {}
     changes, unknown = [], []
-    remaining = 60  # Bound extra commit lookups in the five-minute checkup job.
+    remaining = 200  # Bound extra commit lookups in the ten-minute checkup job.
     for number in [*current, *(pr["number"] for pr in previous)]:
         timeline = (current[number] if number in current else
                     gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/timeline?per_page=100"))
@@ -614,7 +620,7 @@ def rework_section(records: list[dict], previous: list[dict]) -> str:
     repeated = [(path, prs) for path, prs in by_file.items() if len(prs) >= 2 and current.keys() & prs.keys()]
     lines = ["", "## 返工线索", "",
              "本批首次转正式后的非合并提交（按提交时间，含再次转草稿后的修改）：" + ("、".join(changes) or "未观察到。"),
-             f"最多回看前两批，共看 {len(current) + len(previous)} 个 PR。同一文件涉及至少两个 PR 且本批仍有修改，"
+             f"回看前一批，共看 {len(current) + len(previous)} 个 PR。同一文件涉及至少两个 PR 且本批仍有修改，"
              f"共 {len(repeated)} 个文件，最多列 5 个，每个 PR 链接一例。"]
     if unknown:
         lines.append("无转正式记录或有强推，未计入：" + "、".join(unknown))
@@ -638,7 +644,7 @@ def delivery_section(batch: list[dict], previous: list[dict] | None = None) -> s
     try:
         return body + rework_section(records, previous or [])
     except (subprocess.CalledProcessError, OSError, ValueError, TypeError, KeyError):
-        return body + "\n## 返工线索\n\n未验证：时间线、文件读取不完整或超过 60 次提交，保留上面的交付记录。\n"
+        return body + "\n## 返工线索\n\n未验证：时间线、文件读取不完整或超过 200 次提交，保留上面的交付记录。\n"
 
 
 def check_overdue() -> int:
@@ -723,57 +729,58 @@ def process_review_reminders(dry: bool) -> None:
 
 
 def open_due_checkup(dry: bool) -> int:
-    """Open the checkup issue for the lowest unclaimed full batch, if one is due."""
-    batches, remainder, checkups, claims = read_ledger()
-    k = next_batch(batches, claims, checkups)
-    open_now = [i["number"] for i in checkups if _is_open(i)]
-    print(f"merge ledger: {len(batches)} full batches of {EVERY}, remainder {len(remainder)}; "
-          f"claimed: {sorted(claims)}; open checkup: {open_now or 'none'}; to open: {k or 'none'}")
-    if k is None:
+    """Open one checkup issue for every merged PR not checked yet, if it is due."""
+    ledger, checkups = read_ledger()
+    batches, pending, claims = assign_batches(checkups, ledger)
+    k = len(batches) + 1
+    hold = hold_reason(pending, checkups, _now())
+    print(f"merge ledger: {len(ledger)} PRs, {len(batches)} batches claimed, {len(pending)} not checked yet; "
+          f"to open: {f'none ({hold})' if hold else k}")
+    if hold:
         return 0
-    since = batches[k - 2][-1]["merged_at"] if k > 1 else LEDGER_ORIGIN
-    previous = [pr for batch in batches[max(0, k - 3):k - 1] for pr in batch]
-    body = issue_body(baseline_numbers(ROOT), k, batches, remainder, claims.get(k - 1),
-                      fetch_stale_candidates(ROOT, since), delivery_section(batches[k - 1], previous), logic=logic_review(ROOT))
+    since = batches[-1][-1]["merged_at"] if batches else LEDGER_ORIGIN
+    body = issue_body(baseline_numbers(ROOT), k, pending, claims.get(k - 1), fetch_stale_candidates(ROOT, since),
+                      delivery_section(pending, batches[-1] if batches else []), logic=logic_review(ROOT))
     if dry:
         print(body)
         return 0
     # Re-read just before writing: a concurrent or earlier interrupted run may have opened it.
     fresh = fetch_checkups()
-    if next_batch(batches, assign_batches(fresh, batches), fresh) != k:
+    if len(assign_batches(fresh, ledger)[0]) + 1 != k or hold_reason(pending, fresh, _now()):
         print(f"batch {k}: opened meanwhile or a checkup is open; nothing to do")
         return 0
     gh("label", "create", LABEL, "--force", "--color", "5319E7",
-       "--description", f"Periodic architecture checkup (every {EVERY} merged PRs)")
-    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+       "--description", f"Periodic architecture checkup (at least {EVERY} merged PRs)")
+    date = _now().strftime("%Y-%m-%d")
     print(gh("issue", "create", "--title", f"{TITLE} {date}（第 {k} 批）", "--label", LABEL,
              "--body", body).strip())
     return 0
 
 
 def status() -> int:
-    """Print one line per batch: due, opened, taken, completed, failed or unverified."""
+    """Print one line per batch: opened, taken, completed, failed or unverified; then what is due."""
     try:
-        batches, remainder, checkups, claims = read_ledger()
+        ledger, checkups = read_ledger()
+        batches, pending, claims = assign_batches(checkups, ledger)
     except (LedgerError, subprocess.CalledProcessError, ValueError) as error:
         print(f"未验证：合并或体检记录读取不完整（{error}），不报告任何批次完成。")
         return 1
-    print(f"合并账本：从 #524 开单（{LEDGER_ORIGIN}）起 {len(batches) * EVERY + len(remainder)} 个 PR，"
-          f"{len(batches)} 个完整批次，余 {len(remainder)} 个。")
+    print(f"合并账本：从 #524 开单（{LEDGER_ORIGIN}）起 {len(ledger)} 个 PR，"
+          f"{len(batches)} 批已开单，还没查的 {len(pending)} 个。")
     incomplete = False
     for k, batch in enumerate(batches, 1):
-        issue = claims.get(k)
+        issue = claims[k]
         comments = None
-        if issue is not None:
-            try:
-                comments = gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100")
-            except (subprocess.CalledProcessError, ValueError):
-                incomplete = True
-        state = batch_state(issue, comments)
-        ref = f"#{issue['number']}" if issue else "—"
-        print(f"第 {k} 批  #{batch[0]['number']}…#{batch[-1]['number']}  体检单 {ref}  {state}")
-    if remainder:
-        print("余数：" + "、".join(f"#{pr['number']}" for pr in remainder))
+        try:
+            comments = gh_api_paginated(f"repos/{{owner}}/{{repo}}/issues/{issue['number']}/comments?per_page=100")
+        except (subprocess.CalledProcessError, ValueError):
+            incomplete = True
+        print(f"第 {k} 批  #{batch[0]['number']}…#{batch[-1]['number']}  体检单 #{issue['number']}  "
+              f"{batch_state(issue, comments)}")
+    if pending:
+        hold = hold_reason(pending, checkups, _now())
+        print("还没查：" + "、".join(f"#{pr['number']}" for pr in pending))
+        print(f"第 {len(batches) + 1} 批  {f'未到（{hold}）' if hold else '应查'}")
     for issue in uncounted_checkups(checkups):
         print(f"不计入：体检单 #{issue['number']} 没有 checkup-batch 标记（手动开的），不认领任何批次")
     return 1 if incomplete else 0
@@ -797,6 +804,9 @@ class ReplayGitHub:
             self.failures.remove(what)
             raise subprocess.CalledProcessError(1, ["gh", what])
 
+    def now(self) -> datetime:
+        return _parse_iso(self.clock)
+
     def tick(self, at: str | None = None) -> str:
         current = _parse_iso(self.clock)
         later = _parse_iso(at) if at else current
@@ -808,7 +818,7 @@ class ReplayGitHub:
         self.tick(at)
 
     def close(self, number: int) -> None:
-        self._issue(number)["state"] = "closed"
+        self._issue(number).update(state="closed", closed_at=self.tick())
 
     def comment(self, number: int, body: str, user_type: str = "User") -> None:
         self.comments.setdefault(number, []).append({"body": body, "user": {"type": user_type}})
@@ -864,9 +874,10 @@ class ReplayGitHub:
 
 def run_replay(data: dict, status_only: bool = False) -> int:
     """Run the trigger or --status on replay data; ``steps`` (optional) drive a whole journey."""
-    global gh
+    global gh, _now
     fake = ReplayGitHub(data)
-    real, gh = gh, fake.gh
+    real, gh = (gh, _now), fake.gh
+    _now = fake.now
     rc = 0
     try:
         for step in data.get("steps") or [{"do": "status" if status_only else "run"}]:
@@ -903,7 +914,7 @@ def run_replay(data: dict, status_only: bool = False) -> int:
             else:
                 raise ValueError(f"unknown replay step: {action}")
     finally:
-        gh = real
+        gh, _now = real
     return rc
 
 
