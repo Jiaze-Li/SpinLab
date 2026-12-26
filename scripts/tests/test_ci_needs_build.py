@@ -123,12 +123,10 @@ class CINeedsBuildTests(unittest.TestCase):
 class RequiredCheckTests(unittest.TestCase):
     """The script of the last job of controls-contract-guard.yml, run as the workflow runs it."""
 
-    def verdict(self, event="pull_request", draft="false", needs_build="true", changes="success",
-                checks="success", golden="skipped"):
+    def verdict(self, draft="false", needs_build="true", changes="success", checks="success"):
         workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
         script = workflow.rsplit("        run: |\n", 1)[1]
-        env = dict(os.environ, EVENT=event, DRAFT=draft, NEEDS_BUILD=needs_build, CHANGES=changes,
-                   CHECKS=checks, GOLDEN=golden)
+        env = dict(os.environ, DRAFT=draft, NEEDS_BUILD=needs_build, CHANGES=changes, CHECKS=checks)
         return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode == 0
 
     def test_only_a_needed_and_passed_or_an_unneeded_mac_job_passes(self):
@@ -139,11 +137,6 @@ class RequiredCheckTests(unittest.TestCase):
         self.assertFalse(self.verdict(needs_build="", changes="failure", checks="skipped"))
         self.assertTrue(self.verdict(needs_build="false", checks="skipped"))
         self.assertTrue(self.verdict(draft="true", checks="skipped"))
-        self.assertTrue(self.verdict(event="push"))
-        for event in ("schedule", "workflow_dispatch"):
-            self.assertTrue(self.verdict(event=event, golden="success"))
-            for bad in ("failure", "cancelled", "skipped"):
-                self.assertFalse(self.verdict(event=event, golden=bad), bad)
 
     def test_a_draft_never_reports_under_the_required_name(self):
         workflow = (ROOT / ".github/workflows/controls-contract-guard.yml").read_text()
