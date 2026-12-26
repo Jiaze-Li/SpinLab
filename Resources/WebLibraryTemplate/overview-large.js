@@ -14,9 +14,9 @@
         <label class="ov-check"><input type="checkbox" class="ov-offset" /> Recorded offset</label></div>
       ${draw.keyHtml([harmonic])}
       <div class="ov-plot"></div><p class="ov-readout" role="status">&nbsp;</p>
-      <div class="ov-table"><table><thead><tr><th>Angle</th><th>ΔR</th><th>Loop ÷ scatter</th><th>Measured</th><th>File</th></tr></thead><tbody>${every.map(({ angle, loop, at }) => `
-        <tr><td>${angle}°${at ? " (earlier)" : ""}</td><td title="${escapeHtml(loop.absent ?? "")}">${Number.isFinite(loop.deltaR) ? draw.quantity(loop.deltaR, loop.unit) : "none"}</td><td>${Number.isFinite(loop.ratio) ? Number(loop.ratio.toPrecision(2)) : "–"}</td>
-          <td>${loop.measuredAt ? escapeHtml(loop.measuredAt.slice(0, 10)) : "not known"}</td><td>${escapeHtml(loop.file)}${loop.review.length ? `<br><b class="ov-tag ov-warn">To review: ${escapeHtml(loop.review.join("; "))}</b>` : ""}</td></tr>`).join("")}</tbody></table></div>
+      <div class="ov-table"><table><thead><tr><th>Angle</th><th>ΔR</th><th>Hc</th><th>Loop ÷ scatter</th><th>Measured</th><th>File</th></tr></thead><tbody>${every.map(({ angle, loop, at }) => `
+        <tr><td>${angle}°${at ? " (earlier)" : ""}</td><td title="${escapeHtml(loop.absent ?? "")}">${Number.isFinite(loop.deltaR) ? draw.quantity(loop.deltaR, loop.unit) : "none"}</td><td>${Number.isFinite(loop.hcT) ? draw.quantity(loop.hcT, "T") : "–"}</td><td>${Number.isFinite(loop.ratio) ? Number(loop.ratio.toPrecision(2)) : "–"}</td>
+          <td>${loop.measuredAt ? escapeHtml(loop.measuredAt.slice(0, 10)) : "not known"}</td><td>${escapeHtml(loop.file)}</td></tr>`).join("")}</tbody></table></div>
       <h3>Recorded plots</h3><div class="ov-pictures"><p>Loading…</p></div>`;
     if (!large.open) large.showModal();
     large.scrollTop = 0;

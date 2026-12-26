@@ -154,6 +154,40 @@
     `;
   }
 
+  function renderResultProvenance(slot) {
+    if (!slot || typeof slot.value !== "number" || !Number.isFinite(slot.value)) {
+      return "";
+    }
+    const method = slot.method;
+    let methodText = "Method unknown (not recorded)";
+    if (method && method.handEntered === true) {
+      methodText = "Entered by hand";
+    } else if (method && (method.extraction || method.signal || method.algorithm != null)) {
+      methodText = [
+        method.extraction,
+        method.signal,
+        method.algorithm != null ? `algorithm ${method.algorithm}` : "",
+      ].filter(Boolean).join(" · ");
+    }
+    const lines = [`<div>${escapeHtml(methodText)}</div>`];
+    if (Array.isArray(slot.sources) && slot.sources.length) {
+      const sourceList = slot.sources.map((src) => `${src.datasetID} r${src.revision}`).join(", ");
+      lines.push(`<div>Sources (${slot.sources.length}): ${escapeHtml(sourceList)}</div>`);
+    }
+    if (Array.isArray(slot.confirmations) && slot.confirmations.length) {
+      const confirmed = slot.confirmations.map((item) => {
+        if (typeof item === "string") return item.trim();
+        if (item && typeof item === "object") {
+          const when = item.confirmedAt ? formatReadableTimestamp(item.confirmedAt) : "";
+          return [item.actor || "Confirmed", when].filter(Boolean).join(" · ");
+        }
+        return "";
+      }).filter(Boolean).join("; ");
+      if (confirmed) lines.push(`<div>Confirmed: ${escapeHtml(confirmed)}</div>`);
+    }
+    return `<div class="result-slot-provenance">${lines.join("")}</div>`;
+  }
+
   function renderResultsSection(sample) {
     const lib = state.library;
     const storageReason = storeApi()?.getStorageBlockedReason?.();
@@ -201,7 +235,9 @@
       .map((def) => {
         const defId = def.definitionID;
         const key = resultDraftKey(lib.libraryId, sample.sampleUID, defId);
+        const currentSlot = sample?.results?.[defId] ?? null;
         const currentVal = currentResultValue(sample, defId);
+        const provenanceHtml = renderResultProvenance(currentSlot);
         const cached = draftCache.get(key);
         const inputText = cached?.text !== null && cached?.text !== undefined ? cached.text : formatDisplayValue(currentVal);
         const isBusy = slotBusy.has(key);
@@ -219,6 +255,7 @@
               <div class="result-slot-label">${escapeHtml(formatDefinitionLabel(def))}</div>
               <div class="result-slot-current muted">Current: ${currentVal !== null ? escapeHtml(String(currentVal)) : "—"}</div>
             </div>
+            ${provenanceHtml}
             <div class="result-slot-controls">
               <input
                 type="text"

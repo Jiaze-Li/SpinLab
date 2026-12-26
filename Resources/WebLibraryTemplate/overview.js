@@ -1,58 +1,211 @@
-// The sample list of the Library: one card per Sample, seen by sample or by test, opened in place with everything the
-// Library has of it. The boxes of all plots exist from the start, so nothing moves while scrolling; only those near the
-// screen are drawn or loaded. What belongs where is decided in overview-model.js. Extends the page through
-// registerFeature() and is the last to do so, because it moves the panels the others fill.
+// Pure white v2 sample Library (overview.js): aligned List (default), Scan by plot, Compare, and single-sample view.
+// Objective data only — no scoring, clarity weighting, "Clearest of each sample", or review flags (#936, #947, #926).
 (function () {
-  const { build, blockAt, order, petals, testOf, testsOf, onePerFile } = window.SpinLabOverview;
+  const { build, blockAt, defaultTemperature, order, testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields } = window.SpinLabOverview;
   const draw = window.SpinLabOverviewDraw, stars = window.SpinLabOverviewStars, recorded = window.SpinLabRawPlots;
-  const KEPT = "spinlab.library", SEEN = "spinlab.library.seen", STRIP = 3;
+  const KEPT = "spinlab.library.v2", SEEN = "spinlab.library.seen", STRIP = 3;
+  const FIXED_TESTS = ["AHE", "RT", "MR", "rotation", "IV", "AFM", "RSM"];
+  const SHORT_TEST = { AHE: "AHE", RT: "R–T", MR: "MR", rotation: "Rot", IV: "I–V", AFM: "AFM", RSM: "RSM" };
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const list = byId("ov-list"), workspace = document.querySelector(".workspace");
-  const SORTS = {
-    difference: ["Strongest angle dependence first", "1ω alike at every angle but 2ω or 3ω not: first. Weak or unchecked signals: lower. Changes only the order, not the plots."],
-    name: ["Sample name", "Changes only the order, not the plots."],
-    newest: ["Newest data first", "By the date of the last measurement. Changes only the order, not the plots."],
-  };
 
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-  const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* a private window keeps nothing */ } };
-  const choice = { view: "sample", test: "AHE", sort: "difference", temperature: "", infer: false, stack: false, starred: false, ...read(KEPT) };
+  const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+  const savedChoice = read(KEPT) ?? {};
+  const choice = {
+    view: "list", test: "AHE", sort: "newest", temperature: null,
+    material: "all", orientation: "all", measuredOnly: true,
+    filterTests: [], minAngles: 0, starred: false, needAngles: false, showPaused: false,
+    ...savedChoice,
+  };
+  // Normalize any legacy values persisted from before v2.
+  if (choice.view === "sample") choice.view = "list";
+  if (choice.view === "test") choice.view = "scan";
+  if (choice.view !== "list" && choice.view !== "scan") choice.view = "list";
+  if (choice.sort !== "newest" && choice.sort !== "name") choice.sort = "newest";
+  if (!Array.isArray(choice.filterTests)) choice.filterTests = [];
+  if (choice.temperature === "" || (choice.temperature !== null && !Number.isFinite(Number(choice.temperature)))) choice.temperature = null;
+  else if (choice.temperature !== null) choice.temperature = Number(choice.temperature);
+
   let seen = read(SEEN);
   let samples = [], cards = new Map(), drawn = new WeakMap(), published = null, openKey = null;
-  let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "" };
+  let openState = { details: false, raw: false, blockKey: "", deviceKey: "", mrChannel: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
   let nextOpenRaw = false;
+  let openMenuUid = null;
+  let availableTemps = [];
+  let activeTemp = null;
   const CF = () => window.SpinLabCombinedFigures ?? null;
   const choose = (change) => { Object.assign(choice, change); keep(KEPT, choice); };
   const comparing = () => state.compare.mode === "compare";
+  const isMeasured = (sample) => Object.keys(sample.tests ?? {}).length > 0 || (sample.rawPlotCount ?? 0) > 0;
 
-  // MARK: one card
-
-  function petalNote(harmonic) {
-    if (!harmonic.hasPetals) return harmonic.directions ? `${harmonic.directions} direction${harmonic.directions === 1 ? "" : "s"} only` : "ΔR not available";
-    return [`max ${draw.quantity(harmonic.largest, harmonic.unit)}`, harmonic.stray.length ? `${harmonic.stray.map((angle) => `${angle}°`).join(", ")} left out: a reading jumps` : "",
-      harmonic.oppositeDiffers ? "opposite directions differ" : "", harmonic.onlySixty ? "60° steps only: a 60° repeat cannot show yet" : ""].filter(Boolean).join("<br>");
+  function formatShortDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+    const nowYear = new Date().getFullYear();
+    return d.getFullYear() === nowYear
+      ? `${MONTHS[d.getMonth()]} ${d.getDate()}`
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  /** Says which of the shown loops have something a person has not confirmed yet. */
-  function reviewHtml(harmonic) {
-    const open = harmonic.angles.filter(({ loops: [loop] }) => loop.review.length);
-    if (!open.length) return "";
-    const which = open.length > 2 ? `${open.length} angles` : open.map(({ angle }) => `${angle}°`).join(", ");
-    return ` <b class="ov-review" title="${escapeHtml([...new Set(open.flatMap(({ loops: [loop] }) => loop.review))].join("; "))}">${which} to review</b>`;
+  function sampleCoverage(sample) {
+    const angles = new Set();
+    const temps = new Set();
+    (sample.blocks ?? []).forEach((b) => {
+      temps.add(b.temperatureK);
+      Object.values(b.harmonics).forEach((h) => h.angles.forEach(({ angle }) => angles.add(angle)));
+    });
+    return { angles: angles.size, temps: temps.size };
   }
 
-  function blockHtml(sample, block, opened) {
-    const panel = (number, inside) => `<div class="ov-panel" data-harmonic="${number}">${inside}</div>`;
-    const others = opened ? [] : sample.blocks.filter((other) => other !== block && other.temperatureK === block.temperatureK);
-    const { name, sweep } = testOf("AHE");
-    return `<section class="ov-block${opened && choice.stack ? " ov-stacked" : ""}" data-temperature="${block.temperatureK}" data-current="${block.currentMA}">
-      <h3>${name} <span>${sweep}</span> ${draw.conditions(block)}${others.length ? ` <span>also ${others.map((other) => draw.current(other.currentMA)).join(", ")}</span>` : ""}
-        ${block.standsOut ? `<b class="ov-tag ov-stands-out">1ω alike, higher harmonics differ</b>` : ""}${block.noControl ? `<b class="ov-tag">No 1ω comparison</b>` : ""}</h3>
-      <div class="ov-loops">${[1, 2, 3].map((number) => panel(number, `<h4>${number}ω <span>${draw.SIGNAL[number]}</span>${block.harmonics[number] ? reviewHtml(block.harmonics[number]) : ""}</h4>${block.harmonics[number]
-        ? `<button type="button" class="ov-enlarge" aria-label="Enlarge ${number}ω at ${draw.conditions(block)}">⤢</button><div class="ov-box"></div><p class="ov-scale">&nbsp;</p>`
-        : `<div class="ov-box ov-none">not measured</div><p class="ov-scale">&nbsp;</p>`}`)).join("")}</div>
-      ${Object.values(block.harmonics).some((harmonic) => harmonic.hasPetals) ? `<div class="ov-petals">${[1, 2, 3].map((number) => panel(number, block.harmonics[number]
-        ? `${block.harmonics[number].hasPetals ? `<div class="ov-dial"></div>` : ""}<p>${petalNote(block.harmonics[number])}</p>` : "")).join("")}</div>${draw.legend(choice.infer)}` : ""}
-    </section>`;
+  function needsTreatmentLabel(sample) {
+    const sub = sample.subInfo;
+    if (!sub?.orientation || !sub.treatment) return false;
+    // Show inline treatment when the substrate string itself did not already carry a leading treatment prefix.
+    return !/^(?:(?:HF|b|o)\s+)/i.test(sub.raw);
+  }
+
+  function moreMenuHtml(sample) {
+    const paused = stars.isPaused(sample.uid);
+    const needAng = stars.needsAngles(sample.uid);
+    const menuOpen = openMenuUid === sample.uid;
+    return `<div class="ov-more-wrap">
+      <button type="button" class="ov-more-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded="${menuOpen}">⋯</button>
+      <div class="ov-more-menu" role="menu"${menuOpen ? "" : " hidden"}>
+        <button type="button" role="menuitemcheckbox" aria-checked="${needAng}" data-flag="needAngles">${needAng ? "Remove Add angles" : "Add angles"}</button>
+        <button type="button" role="menuitemcheckbox" aria-checked="${paused}" data-flag="paused">${paused ? "Resume sample" : "Pause sample"}</button>
+      </div>
+    </div>`;
+  }
+
+  function flagTagsHtml(sample) {
+    const parts = [];
+    if (stars.needsAngles(sample.uid)) parts.push(`<span class="ov-flag-inline">· Add angles</span>`);
+    if (stars.isPaused(sample.uid)) parts.push(`<span class="ov-flag-inline ov-flag-paused">· Paused</span>`);
+    return parts.join("");
+  }
+
+  function harmonicTag(sample) {
+    const hs = new Set();
+    (sample.blocks ?? []).forEach((b) => Object.keys(b.harmonics).forEach((h) => hs.add(Number(h))));
+    if (!hs.size) return "";
+    return ` ${[1, 2, 3].filter((h) => hs.has(h)).join("·")}ω`;
+  }
+
+  // MARK: List view (aligned 4 Growth sub-columns + 7 fixed Measured slots)
+
+  function renderListHead() {
+    const head = byId("ov-list-head");
+    const show = !comparing() && choice.view === "list";
+    head.hidden = !show;
+    if (!show) return;
+    head.innerHTML = `
+      <div class="ov-lh-sample">Sample</div>
+      <div class="ov-lh-growth"><span>T</span><span>P_O2</span><span>E</span><span>Pulses</span></div>
+      <div class="ov-lh-measured"><span>AHE</span><span>R–T</span><span>MR</span><span>Rot</span><span>I–V</span><span>AFM</span><span>RSM</span></div>
+      <div class="ov-lh-coverage">Coverage</div>
+      <div class="ov-lh-latest">Latest</div>`;
+  }
+
+  function listRowHtml(sample) {
+    const g = sample.growthFields;
+    const cov = sampleCoverage(sample);
+    const covText = cov.angles || cov.temps
+      ? `${cov.angles} angle${cov.angles === 1 ? "" : "s"} · ${cov.temps} temp${cov.temps === 1 ? "" : "s"}`
+      : "—";
+    const latestText = sample.newest ? formatShortDate(sample.newest) : (isMeasured(sample) ? "No date" : "—");
+    const treat = needsTreatmentLabel(sample) ? `<span class="ov-treat">${escapeHtml(sample.subInfo.treatment)}</span>` : "";
+    const fresh = seen && sample.stamp && sample.stamp !== seen[sample.uid] ? `<span class="ov-new-dot" title="New data">New</span>` : "";
+    const gCell = (field) => field ? `<span title="${escapeHtml(field.fullDisplay)}">${escapeHtml(field.display)}</span>` : `<span class="ov-empty-cell">—</span>`;
+    const mCells = FIXED_TESTS.map((key) => {
+      if (!sample.tests?.[key]) return `<span class="ov-m-slot ov-m-empty" aria-hidden="true"></span>`;
+      const label = key === "AHE" ? `AHE${harmonicTag(sample)}` : SHORT_TEST[key];
+      return `<span class="ov-m-slot">${escapeHtml(label)}</span>`;
+    }).join("");
+    return `<header class="ov-row">
+      <div class="ov-row-sample">
+        ${stars.html(sample.uid)}
+        <h2 class="ov-row-name">${escapeHtml(sample.name)}</h2>
+        ${treat}${fresh}${flagTagsHtml(sample)}
+      </div>
+      <div class="ov-row-growth">${gCell(g.temperature)}${gCell(g.oxygen)}${gCell(g.energy)}${gCell(g.pulses)}</div>
+      <div class="ov-row-measured">${mCells}</div>
+      <div class="ov-row-coverage">${escapeHtml(covText)}</div>
+      <div class="ov-row-latest">
+        <span>${escapeHtml(latestText)}</span>
+        ${moreMenuHtml(sample)}
+        <button type="button" class="ov-toggle ov-row-open" aria-expanded="false" aria-label="Open ${escapeHtml(sample.name)}">›</button>
+      </div>
+    </header>
+    ${stars.problemHtml(sample.uid)}`;
+  }
+
+  // MARK: Scan by plot view
+
+  function compactGrowthLine(sample) {
+    const g = sample.growthFields;
+    return [g.temperature?.display, g.oxygen?.display, g.pulses?.display].filter(Boolean).join(" · ");
+  }
+
+  function scanHeaderHtml(sample, currentText) {
+    const treat = needsTreatmentLabel(sample) ? `<span class="ov-treat">${escapeHtml(sample.subInfo.treatment)}</span>` : "";
+    const gText = compactGrowthLine(sample);
+    return `<header class="ov-scan-head">
+      <div class="ov-scan-left">
+        ${stars.html(sample.uid)}
+        <h2 class="ov-scan-name">${escapeHtml(sample.name)}</h2>
+        ${treat}
+        ${currentText ? `<span class="ov-scan-meta">${escapeHtml(currentText)}</span>` : ""}
+        ${flagTagsHtml(sample)}
+      </div>
+      <div class="ov-scan-right">
+        ${gText ? `<span class="ov-scan-meta">${escapeHtml(gText)}</span>` : ""}
+        ${moreMenuHtml(sample)}
+        <button type="button" class="ov-toggle ov-scan-open" aria-expanded="false" aria-label="Open ${escapeHtml(sample.name)}">›</button>
+      </div>
+    </header>
+    ${stars.problemHtml(sample.uid)}`;
+  }
+
+  function spreadSummary(block) {
+    return [1, 2, 3]
+      .filter((h) => block.harmonics[h]?.spread != null)
+      .map((h) => `${h}ω ${Math.round(block.harmonics[h].spread * 100)}%`)
+      .join(" · ");
+  }
+
+  function scanAheHtml(sample) {
+    const targetT = activeTemp;
+    const block = targetT !== null ? blockAt(sample, targetT) : sample.main;
+    if (!block) {
+      const others = [...new Set((sample.blocks ?? []).map((b) => b.temperatureK))].sort((a, b) => a - b);
+      const heading = targetT !== null ? `Not measured at ${targetT} K` : "No AHE measurements";
+      const sub = others.length ? `Measured at ${others.map((t) => `${t} K`).join(", ")}` : "";
+      return {
+        blocks: [],
+        headerCurrent: "",
+        html: `${scanHeaderHtml(sample, "")}
+          <div class="ov-empty-frame"><p class="ov-empty-title">${escapeHtml(heading)}</p>${sub ? `<p class="ov-empty-sub">${escapeHtml(sub)}</p>` : ""}</div>`,
+      };
+    }
+    const harmonics = Object.values(block.harmonics);
+    const spread = spreadSummary(block);
+    const panels = [1, 2, 3].map((h) => {
+      const item = block.harmonics[h];
+      if (!item) {
+        return `<div class="ov-panel" data-harmonic="${h}"><div class="ov-panel-head"><span class="ov-panel-title ov-muted">${h}ω R<sub>xy</sub></span><span class="ov-panel-unit">μ₀H (T)</span></div><div class="ov-box ov-none">No ${h}ω</div></div>`;
+      }
+      return `<div class="ov-panel" data-harmonic="${h}"><div class="ov-panel-head"><span class="ov-panel-title">${h}ω R<sub>xy</sub></span><span class="ov-panel-unit">μ₀H (T)</span></div><button type="button" class="ov-enlarge" aria-label="Enlarge ${h}ω at ${draw.conditions(block)}">⤢</button><div class="ov-box"></div><p class="ov-scale">&nbsp;</p></div>`;
+    }).join("");
+    return {
+      blocks: [block],
+      html: `${scanHeaderHtml(sample, draw.current(block.currentMA))}
+        <div class="ov-block" data-temperature="${block.temperatureK}" data-current="${block.currentMA}">
+          <div class="ov-loops">${panels}</div>
+          <div class="ov-scan-footer">${harmonics.length ? draw.keyHtml(harmonics) : "<span></span>"}<span class="ov-spread">${escapeHtml(spread)}</span></div>
+        </div>`,
+    };
   }
 
   function stripHtml({ key, name, sweep, files }) {
@@ -61,62 +214,24 @@
       <div class="ov-pictures-row">${`<button type="button" class="ov-picture"><i></i><span>&nbsp;</span></button>`.repeat(boxes)}</div></section>`;
   }
 
-  const shownBlock = (sample) => (choice.temperature === "" ? sample.main : blockAt(sample, Number(choice.temperature)));
-
-  /** What a closed card shows: the chosen test, or else the first one the Sample has. */
-  function bodyHtml(sample, opened) {
-    const tests = testsOf(sample), test = choice.view === "test" ? tests.find(({ key }) => key === choice.test) : tests[0];
-    if (opened) return { blocks: sample.blocks, html: `<div class="ov-blocks">${sample.blocks.map((block) => blockHtml(sample, block, true)).join("")}</div>` };
-    if (!test) return { blocks: [], html: `<p class="ov-missing">No recorded data</p>` };
-    if (test.key !== "AHE" || !sample.blocks.length) return { blocks: [], html: stripHtml(test) };
-    const block = shownBlock(sample);
-    return block ? { blocks: [block], html: blockHtml(sample, block, false) } : { blocks: [], html: `<p class="ov-missing">AHE was not measured at ${escapeHtml(choice.temperature)} K.</p>` };
+  function scanOtherTestHtml(sample, testKey) {
+    const tests = testsOf(sample);
+    const info = tests.find((t) => t.key === testKey);
+    if (!info) return `${scanHeaderHtml(sample, "")}<p class="ov-missing">No ${escapeHtml(testOf(testKey).name)} data</p>`;
+    const hasSeries = ["RT", "MR", "rotation", "IV"].includes(testKey) && (sample.series ?? []).some((e) => e.test === testKey);
+    if (hasSeries) {
+      return `${scanHeaderHtml(sample, "")}<div class="ov-scan-combined" data-test="${escapeHtml(testKey)}"><div class="ov-fig-box ov-scan-fig-box"><div class="ov-fig-placeholder">Loading…</div></div></div>`;
+    }
+    return `${scanHeaderHtml(sample, "")}${stripHtml(info)}`;
   }
 
-  const reasonsHtml = (items) => items.map(({ loop, reasons }) => `<li>${escapeHtml(loop.file)}: ${escapeHtml(reasons.join(", "))}</li>`).join("");
+  // MARK: Single-sample opened view (#922 layout + 3 fixes + local inferred half)
 
-  const growthLine = (sample) => {
-    const raw = state.library?.samples?.find((s) => s.id === sample.id);
-    if (!raw) return "";
-    const nameLower = String(sample.name || "").toLowerCase();
-    const parts = [];
-    const pushUnique = (text) => {
-      const clean = String(text ?? "").trim();
-      if (!clean) return;
-      if (parts.includes(clean)) return;
-      parts.push(clean);
-    };
-    const meta = Array.isArray(raw.orderedMetadata) && raw.orderedMetadata.length
-      ? raw.orderedMetadata.map((item) => [item.key, item.value])
-      : Object.entries(raw.metadata ?? {});
-    for (const [k, v] of meta) {
-      if (v == null || String(v).trim() === "") continue;
-      const key = String(k).trim();
-      const val = String(v).trim();
-      if (key.toLowerCase() === "batch" || key.toLowerCase() === "sample") continue;
-      if (nameLower.includes(val.toLowerCase()) && val.length >= 3) continue;
-      pushUnique(`${key} ${val}`);
-      if (parts.length >= 6) break;
-    }
-    if (parts.length < 6) {
-      const numericMap = raw.numericDisplay && Object.keys(raw.numericDisplay).length
-        ? raw.numericDisplay
-        : raw.numericTags;
-      if (Array.isArray(numericMap)) {
-        for (const tag of numericMap) {
-          pushUnique(typeof tag === "string" ? tag : tag?.label ?? tag?.raw ?? "");
-          if (parts.length >= 6) break;
-        }
-      } else if (numericMap && typeof numericMap === "object") {
-        for (const [k, v] of Object.entries(numericMap)) {
-          if (v == null || String(v).trim() === "") continue;
-          pushUnique(`${k} ${v}`);
-          if (parts.length >= 6) break;
-        }
-      }
-    }
+  function growthLine(sample) {
+    const g = sample.growthFields;
+    const parts = [g.material?.display, sample.subInfo?.raw, g.temperature?.fullDisplay, g.oxygen?.fullDisplay, g.energy?.fullDisplay, g.pulses?.fullDisplay].filter(Boolean);
     return parts.join(" · ");
-  };
+  }
 
   function blockKeyOf(block) { return `${block.temperatureK}|${Number(block.currentMA.toFixed(3))}`; }
 
@@ -138,6 +253,19 @@
     </article>`;
   }
 
+  function preferredBlock(sample) {
+    if (openState.blockKey) {
+      const saved = sample.blocks.find((b) => blockKeyOf(b) === openState.blockKey);
+      if (saved) return saved;
+    }
+    // Fix 1 (#922): follow Library selected temperature (never "clearest").
+    if (activeTemp !== null) {
+      const atTemp = blockAt(sample, activeTemp);
+      if (atTemp) return atTemp;
+    }
+    return sample.blocks[0] ?? null;
+  }
+
   function openedBodyHtml(sample) {
     const series = sample.series ?? [];
     const tests = testsOf(sample);
@@ -152,40 +280,54 @@
     const hasIV = series.some((e) => e.test === "IV");
     const hasAFM = tests.some((t) => t.key === "AFM");
     const hasRSM = tests.some((t) => t.key === "RSM");
-    const activeBlock = sample.blocks.find((b) => blockKeyOf(b) === openState.blockKey) ?? sample.main ?? sample.blocks[0];
+    const activeBlock = preferredBlock(sample);
     const activeDevice = tempDevices.includes(openState.deviceKey) ? openState.deviceKey : (tempDevices[0] ?? "");
     const parts = [];
 
     if (hasAngleComp && activeBlock) {
       const bOpts = sample.blocks.map((b) => `<option value="${escapeHtml(blockKeyOf(b))}"${b === activeBlock ? " selected" : ""}>${escapeHtml(draw.conditions(b))}</option>`).join("");
-      const hasAngDep = [3, 2, 1].some((h) => (activeBlock.harmonics[h]?.angles?.length ?? 0) >= 3);
-      const palette = CF()?.SERIES ?? ["#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD", "#8C564B"];
+      const availableAngH = [1, 2, 3].filter((h) => (activeBlock.harmonics[h]?.angles?.length ?? 0) >= 3);
+      const activeAngH = availableAngH.includes(openState.angHarmonic) ? openState.angHarmonic : (availableAngH[0] ?? null);
+      const palette = CF()?.SERIES ?? ["#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#0F766E", "#8C564B"];
       const angleSet = [...new Set(Object.values(activeBlock.harmonics).flatMap((h) => h.angles.map((a) => a.angle)))].sort((a, b) => a - b);
       const keyHtml = angleSet.length ? `<div class="ov-angle-key">${angleSet.map((a, i) => `<span class="ov-angle-key-item"><i class="ov-angle-key-swatch" style="background:${palette[i % palette.length]}"></i>${escapeHtml(a)}°</span>`).join("")}</div>` : "";
-      parts.push(`<div class="ov-row-1${hasAngDep ? "" : " ov-single"} ov-angle-sec" data-block-key="${escapeHtml(blockKeyOf(activeBlock))}">
+      const angSwitchHtml = availableAngH.length
+        ? `<div class="ov-seg-mini" role="group" aria-label="Harmonic">${availableAngH.map((h) => `<button type="button" class="ov-ang-harmonic-btn" data-harmonic="${h}" aria-pressed="${h === activeAngH}">${h}ω</button>`).join("")}</div>`
+        : "";
+      parts.push(`<div class="ov-row-1${activeAngH ? "" : " ov-single"} ov-angle-sec" data-block-key="${escapeHtml(blockKeyOf(activeBlock))}">
         <section class="ov-group-card">
           <div class="ov-group-head"><h3>Angle comparison — 1ω, 2ω, 3ω</h3><select class="ov-angle-block" aria-label="Condition">${bOpts}</select></div>
           <div class="ov-inner-3">${[1, 2, 3].map((h) => figSlotHtml(`ang-${h}`, `${h}ω (${draw.SIGNAL[h]})`, "AHE", `${h}ω`)).join("")}</div>
           ${keyHtml}
         </section>
-        ${hasAngDep ? `<section class="ov-group-card" data-fig-id="ang-dep" data-drill-test="AHE">
-          <div class="ov-group-head"><h3>Angular Harmonics</h3><span class="ov-group-meta">signed + polar</span></div>
-          <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for Angular Harmonics"><div class="ov-fig-placeholder">Loading…</div></div>
+        ${activeAngH ? `<section class="ov-group-card" data-fig-id="ang-dep" data-drill-test="AHE">
+          <div class="ov-group-head">
+            <h3>Angular dependence</h3>
+            <div class="ov-head-controls">
+              ${angSwitchHtml}
+              <label class="ov-local-infer"><input type="checkbox" class="ov-infer-local"${openState.inferPetals ? " checked" : ""} /> Inferred half</label>
+            </div>
+          </div>
+          <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for Angular dependence"><div class="ov-fig-placeholder">Loading…</div></div>
         </section>` : ""}
       </div>`);
     }
 
     if (hasTempEvol && activeDevice) {
       const dOpts = tempDevices.map((d) => `<option value="${escapeHtml(d)}"${d === activeDevice ? " selected" : ""}>Device ${escapeHtml(d)}</option>`).join("");
-      const vtCount = new Set((sample.loops ?? []).filter((l) => l.harmonic === 1 && l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR) && !l.stray).map((l) => l.temperatureK)).size;
-      const hasVt = vtCount >= 2;
-      parts.push(`<div class="ov-row-2${hasVt ? "" : " ov-single"} ov-temp-sec" data-device="${escapeHtml(activeDevice)}">
+      const hasVt1 = new Set((sample.loops ?? []).filter((l) => l.harmonic === 1 && l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+      const hasVt3 = new Set((sample.loops ?? []).filter((l) => l.harmonic === 3 && l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+      const hasVtHc = new Set((sample.loops ?? []).filter((l) => l.device === activeDevice && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
+      const vtModes = [["1w", "1ω", hasVt1], ["3w", "3ω", hasVt3], ["hc", "Hc", hasVtHc]];
+      const hasAnyVt = hasVt1 || hasVt3 || hasVtHc;
+      const vtBtns = `<div class="ov-seg-mini" role="group" aria-label="Quantity vs T">${vtModes.map(([k, lbl, ok]) => `<button type="button" class="ov-vt-mode-btn" data-vt-mode="${k}" aria-pressed="${openState.vtMode === k}"${ok ? "" : " disabled"}>${lbl}</button>`).join("")}</div>`;
+      parts.push(`<div class="ov-row-2${hasAnyVt ? "" : " ov-single"} ov-temp-sec" data-device="${escapeHtml(activeDevice)}">
         <section class="ov-group-card" data-fig-id="temp-stack" data-drill-test="AHE">
           <div class="ov-group-head"><h3>Temperature evolution — stacked</h3><select class="ov-temp-device" aria-label="Device">${dOpts}</select></div>
           <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for Temperature evolution"><div class="ov-fig-placeholder">Loading…</div></div>
         </section>
-        ${hasVt ? `<section class="ov-group-card" data-fig-id="temp-vt" data-drill-test="AHE">
-          <div class="ov-group-head"><h3>R_AHE vs T</h3><span class="ov-group-meta">${vtCount} temps</span></div>
+        ${hasAnyVt ? `<section class="ov-group-card" data-fig-id="temp-vt" data-drill-test="AHE">
+          <div class="ov-group-head"><h3>R_AHE vs T</h3>${vtBtns}</div>
           <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for R_AHE vs T"><div class="ov-fig-placeholder">Loading…</div></div>
         </section>` : ""}
       </div>`);
@@ -198,7 +340,7 @@
       const activeMr = mrChannels.includes(openState.mrChannel) ? openState.mrChannel : (mrChannels[0] ?? "");
       const mrCtrl = mrChannels.length > 1
         ? `<select class="ov-mr-channel" aria-label="MR channel">${mrChannels.map((ch) => `<option value="${escapeHtml(ch)}"${ch === activeMr ? " selected" : ""}>${escapeHtml(ch)}</option>`).join("")}</select>`
-        : `<span>R(0) mean</span>`;
+        : `<span>SpinLab MR (%)</span>`;
       row3.push(`<article class="ov-fig-tile ov-stack-tile" data-fig-id="mr" data-drill-test="MR" data-mr-channel="${escapeHtml(activeMr)}">
         <div class="ov-fig-tile-head"><h4>MR (%) stacked</h4>${mrCtrl}</div>
         <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for MR (%) stacked">
@@ -207,17 +349,38 @@
       </article>`);
     }
     if (hasRot) row3.push(figTileHtml("rot", "XY Rotation", "Rxx / Rxy", "rotation", "Rotation"));
-    if (hasIV) row3.push(figTileHtml("iv", "I–V linear fit", "OLS fit", "IV", "I–V"));
+    if (hasIV) row3.push(figTileHtml("iv", "I–V linear fit", "SpinLab fit", "IV", "I–V"));
     if (hasAFM) row3.push(figTileHtml("map-afm", "AFM surface map", "existing PNG", "AFM", "AFM"));
     if (hasRSM) row3.push(figTileHtml("map-rsm", "RSM map", "existing PNG", "RSM", "RSM"));
-    if (row3.length) {
-      parts.push(`<div class="ov-row-3" data-count="${row3.length}">${row3.join("")}</div>`);
-    }
+    if (row3.length) parts.push(`<div class="ov-row-3" data-count="${row3.length}">${row3.join("")}</div>`);
 
     if (!parts.length) {
-      parts.push(`<div class="ov-blocks">${sample.blocks.map((block) => blockHtml(sample, block, true)).join("")}</div>${tests.filter((t) => t.key !== "AHE").map((t) => stripHtml(t)).join("")}`);
+      const blockList = sample.blocks.map((block) => `<section class="ov-block" data-temperature="${block.temperatureK}" data-current="${block.currentMA}"><h3>${draw.conditions(block)}</h3><div class="ov-loops">${[1, 2, 3].map((h) => `<div class="ov-panel" data-harmonic="${h}"><div class="ov-panel-head"><span class="ov-panel-title">${h}ω R<sub>xy</sub></span></div>${block.harmonics[h] ? `<div class="ov-box"></div><p class="ov-scale">&nbsp;</p>` : `<div class="ov-box ov-none">No ${h}ω</div>`}</div>`).join("")}</div></section>`).join("");
+      parts.push(`<div class="ov-blocks">${blockList}</div>${tests.filter((t) => t.key !== "AHE").map((t) => stripHtml(t)).join("")}`);
     }
     return `<div class="ov-open-body">${parts.join("")}</div>`;
+  }
+
+  function vtPoints(sample, dev, mode) {
+    const byTemp = new Map();
+    if (mode === "hc") {
+      (sample.loops ?? []).filter((l) => l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).forEach((l) => {
+        const cur = byTemp.get(l.temperatureK);
+        if (!cur || (l.harmonic === 1 && cur.harmonic !== 1)) byTemp.set(l.temperatureK, l);
+      });
+      const raw = [...byTemp.values()].sort((a, b) => a.temperatureK - b.temperatureK);
+      const maxAbs = Math.max(0, ...raw.map((l) => Math.abs(l.hcT)));
+      const useMt = maxAbs > 0 && maxAbs < 1;
+      const factor = useMt ? 1000 : 1;
+      return { pts: raw.map((l) => ({ temperatureK: l.temperatureK, value: l.hcT * factor })), label: `Hc (${useMt ? "mT" : "T"})` };
+    }
+    const targetH = mode === "3w" ? 3 : 1;
+    (sample.loops ?? []).filter((l) => l.harmonic === targetH && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).forEach((l) => {
+      if (!byTemp.has(l.temperatureK)) byTemp.set(l.temperatureK, l);
+    });
+    const raw = [...byTemp.values()].sort((a, b) => a.temperatureK - b.temperatureK);
+    const unit = raw[0]?.unit ?? "Ω";
+    return { pts: raw.map((l) => ({ temperatureK: l.temperatureK, value: l.deltaR })), label: `${targetH}ω R_AHE (${unit})` };
   }
 
   async function fillOpenedFigures(card, sample) {
@@ -228,18 +391,9 @@
       const el = card.querySelector(`[data-fig-id="${id}"]`);
       if (!el) return;
       const box = el.querySelector(".ov-fig-box");
-      if (!cf) {
-        box.innerHTML = `<div class="ov-fig-placeholder">${escapeHtml(id)} (wireframe)</div>`;
-        return;
-      }
-      if (!curves) {
-        box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`;
-        return;
-      }
-      if (!res || !res.svg) {
-        el.hidden = true;
-        return;
-      }
+      if (!cf) { box.innerHTML = `<div class="ov-fig-placeholder">${escapeHtml(id)}</div>`; return; }
+      if (!curves) { box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; return; }
+      if (!res || !res.svg) { el.hidden = true; return; }
       el.hidden = false;
       box.innerHTML = res.svg;
     };
@@ -247,21 +401,20 @@
     const series = sample.series ?? [];
     const angSec = card.querySelector(".ov-angle-sec");
     if (angSec) {
-      const bKey = angSec.dataset.blockKey;
-      const block = sample.blocks.find((b) => blockKeyOf(b) === bKey) ?? sample.main ?? sample.blocks[0];
+      const block = preferredBlock(sample);
       if (block) {
         const subset = series.filter((e) => e.harmonic && e.temperatureK === block.temperatureK && e.currentMA != null && Math.abs(e.currentMA - block.currentMA) <= 0.03 * Math.max(Math.abs(e.currentMA), Math.abs(block.currentMA), 1e-12));
         [1, 2, 3].forEach((h) => {
-          const r = cf ? cf.renderFigure({ type: "harmonicsByAngle", entries: subset.filter((e) => e.harmonic === h), curves: curves || {}, options: { size: "full", panelWidth: 260, height: 185 } }) : null;
-          setFig(`ang-${h}`, r);
+          setFig(`ang-${h}`, cf ? cf.renderFigure({ type: "harmonicsByAngle", entries: subset.filter((e) => e.harmonic === h), curves: curves || {}, options: { size: "full", panelWidth: 260, height: 185 } }) : null);
         });
-        const bestH = [3, 2, 1].find((h) => (block.harmonics[h]?.angles?.length ?? 0) >= 3);
-        if (bestH) {
-          const pts = block.harmonics[bestH].angles
-            .filter(({ loops: [l] }) => l && Number.isFinite(l.deltaR) && !l.stray)
+        const availableAngH = [1, 2, 3].filter((h) => (block.harmonics[h]?.angles?.length ?? 0) >= 3);
+        const activeAngH = availableAngH.includes(openState.angHarmonic) ? openState.angHarmonic : (availableAngH[0] ?? null);
+        if (activeAngH) {
+          const pts = block.harmonics[activeAngH].angles
+            .filter(({ loops: [l] }) => l && Number.isFinite(l.deltaR))
             .map(({ angle, loops: [l] }) => ({ angle, value: l.deltaR }));
-          const unit = block.harmonics[bestH].unit ?? "Ω";
-          setFig("ang-dep", cf ? cf.renderFigure({ type: "angleDependence", points: pts, options: { harmonic: bestH, unit, size: "full", height: 195 } }) : null);
+          const unit = block.harmonics[activeAngH].unit ?? "Ω";
+          setFig("ang-dep", cf ? cf.renderFigure({ type: "angleDependence", points: pts, options: { harmonic: activeAngH, unit, infer: openState.inferPetals, size: "full", height: 195 } }) : null);
         }
       }
     }
@@ -272,18 +425,13 @@
       const lockin = series.filter((e) => e.harmonic && e.device === dev && Number.isFinite(e.temperatureK));
       const bridge = series.filter((e) => e.test === "AHE" && e.component == null && e.device === dev && Number.isFinite(e.temperatureK));
       if (lockin.length) {
-        const firstCur = lockin[0].currentMA;
-        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: lockin, curves: curves || {}, options: { device: dev, currentMA: firstCur, size: "full", panelWidth: 280, height: 210 } }) : null);
+        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: lockin, curves: curves || {}, options: { device: dev, currentMA: lockin[0].currentMA, size: "full", panelWidth: 280, height: 210 } }) : null);
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full", height: 210 } }) : null);
       }
-      const vtPts = (sample.loops ?? [])
-        .filter((l) => l.harmonic === 1 && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR) && !l.stray)
-        .sort((a, b) => a.temperatureK - b.temperatureK)
-        .map((l) => ({ temperatureK: l.temperatureK, value: l.deltaR }));
-      if (vtPts.length >= 2) {
-        const unit = (sample.loops.find((l) => l.harmonic === 1 && l.device === dev) || {}).unit ?? "Ω";
-        setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: vtPts, options: { label: `R_AHE (${unit})`, size: "full", height: 210 } }) : null);
+      const { pts, label } = vtPoints(sample, dev, openState.vtMode);
+      if (pts.length >= 2) {
+        setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: pts, options: { label, size: "full", height: 210 } }) : null);
       }
     }
 
@@ -299,9 +447,8 @@
     setFig("mr", cf ? cf.renderFigure({ type: "mr", entries: [...mrByTemp.values()], curves: curves || {}, options: { size: "full" } }) : null);
     setFig("rot", cf ? cf.renderFigure({ type: "rotation", entries: series.filter((e) => e.test === "rotation"), curves: curves || {}, options: { size: "full", height: 185 } }) : null);
     const ivEntry = series.find((e) => e.test === "IV" && curves && curves[e.id]);
-    setFig("iv", cf && ivEntry ? cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { xUnit: "mA", yUnit: "V", size: "full", height: 185 } }) : null);
+    setFig("iv", cf && ivEntry ? cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { xUnit: "mA", yUnit: "V", fit: ivEntry.ivFit ?? null, size: "full", height: 185 } }) : null);
 
-    // Load first AFM / RSM thumbnail directly into Row 3 tiles (no separate orphan block).
     const afmTile = card.querySelector(`[data-fig-id="map-afm"] .ov-fig-box`);
     const rsmTile = card.querySelector(`[data-fig-id="map-rsm"] .ov-fig-box`);
     if (afmTile || rsmTile) {
@@ -330,23 +477,27 @@
     next.scrollIntoView({ block: "nearest" });
   }
 
+  const reasonsHtml = (items) => items.map(({ loop, reasons }) => `<li>${escapeHtml(loop.file)}: ${escapeHtml(reasons.join(", "))}</li>`).join("");
+
   function renderCard(sample) {
-    const card = cards.get(sample.uid), opened = card.dataset.open !== undefined, detail = card.querySelector(".ov-detail");
-    card.querySelectorAll(".ov-block, .ov-strip").forEach((element) => near.unobserve(element));
-    const { blocks, html } = opened ? { blocks: sample.blocks, html: openedBodyHtml(sample) } : bodyHtml(sample, false);
-    const harmonics = opened ? [] : blocks.flatMap((block) => Object.values(block.harmonics));
-    const tests = testsOf(sample);
-    const rawSample = state.library?.samples?.find((s) => s.id === sample.id);
-    const noteCount = (rawSample?.notes ? 1 : 0) + (rawSample?.results?.length ?? 0);
-    const gLine = opened ? growthLine(sample) : "";
-    const tags = tests.length ? `<div class="ov-measured-tests" role="group" aria-label="Recorded data">${tests.map(({ key, name, files }) => `<button type="button" data-test="${escapeHtml(key)}" title="${files} file${files === 1 ? "" : "s"}">${escapeHtml(name)} <span>${files}</span></button>`).join("")}</div>` : "";
+    const card = cards.get(sample.uid);
+    const opened = card.dataset.open !== undefined;
+    const detail = card.querySelector(".ov-detail");
+    card.querySelectorAll(".ov-block, .ov-strip, .ov-scan-combined").forEach((el) => near.unobserve(el));
+
     const inside = document.createElement("div");
+    let blocks = [];
     if (opened) {
+      const rawSample = liveSamples().find((s) => s.id === sample.id);
+      const noteCount = (rawSample?.notes ? 1 : 0) + (rawSample?.results && !Array.isArray(rawSample.results) ? Object.keys(rawSample.results).length : 0);
+      const gLine = growthLine(sample);
+      const html = openedBodyHtml(sample);
       inside.innerHTML = `
         <header class="ov-open-header">
           <div class="ov-open-left">
             ${stars.html(sample.uid)}
             <h2 class="ov-open-id">${escapeHtml(sample.name)}</h2>
+            ${flagTagsHtml(sample)}
             ${gLine ? `<span class="ov-open-sep"></span><p class="ov-growth-line" title="${escapeHtml(gLine)}">${escapeHtml(gLine)}</p>` : ""}
           </div>
           <div class="ov-open-right">
@@ -354,6 +505,7 @@
               <button type="button" class="ov-drawer-notes" aria-expanded="${openState.details}">Growth details &amp; Notes${noteCount ? `<span class="ov-count-pill">${noteCount}</span>` : ""}</button>
               <button type="button" class="ov-compare">Compare</button>
               <button type="button" class="ov-drawer-raw" aria-expanded="${openState.raw}">Recorded plots</button>
+              ${moreMenuHtml(sample)}
             </div>
             <div class="ov-stepper" role="group" aria-label="Step sample">
               <button type="button" class="ov-step-prev" title="Previous sample (←)">‹</button>
@@ -364,29 +516,37 @@
         </header>
         ${stars.problemHtml(sample.uid)}
         ${html}
-        ${sample.unplaced.length ? `<details class="ov-lost" style="padding:0 12px 10px"><summary>${sample.unplaced.length} not placed</summary><ul>${reasonsHtml(sample.unplaced)}</ul></details>` : ""}`;
+        ${sample.unplaced.length ? `<details class="ov-lost"><summary>${sample.unplaced.length} not placed</summary><ul>${reasonsHtml(sample.unplaced)}</ul></details>` : ""}`;
+    } else if (choice.view === "list") {
+      inside.innerHTML = listRowHtml(sample);
+    } else if (choice.test === "AHE") {
+      const scan = scanAheHtml(sample);
+      blocks = scan.blocks;
+      inside.innerHTML = scan.html;
     } else {
-      inside.innerHTML = `
-        <header>${stars.html(sample.uid)}<h2>${escapeHtml(sample.name)}${seen && sample.stamp && sample.stamp !== seen[sample.uid] ? `<b class="ov-tag ov-new">New data</b>` : ""}</h2>
-            ${choice.view === "test" ? "" : tags}
-          <button type="button" class="ov-toggle" aria-expanded="false">Open</button></header>
-        ${stars.problemHtml(sample.uid)}
-        ${harmonics.length ? draw.keyHtml(harmonics) : ""}
-        ${html}`;
+      inside.innerHTML = scanOtherTestHtml(sample, choice.test);
     }
+
     card.style.setProperty("--ov-pictures", inside.querySelectorAll(".ov-picture").length || 1);
-    // The panels of an open Sample stay where they are: something may be typed in them.
     [...card.children].forEach((child) => { if (child !== detail) child.remove(); });
     if (detail) detail.before(...inside.children);
     else card.append(...inside.children);
+
     if (opened) {
       syncDetailVisibility(card);
       void fillOpenedFigures(card, sample);
+      card.querySelectorAll(".ov-block").forEach((element) => {
+        const match = sample.blocks.find((b) => blockKeyOf(b) === `${element.dataset.temperature}|${Number(Number(element.dataset.current).toFixed(3))}`);
+        if (match) { drawn.set(element, { sample, block: match, card, opened: true }); near.observe(element); }
+      });
     } else {
-      card.querySelectorAll(".ov-block").forEach((element, at) => drawn.set(element, { sample, block: blocks[at], card, opened }));
-      card.querySelectorAll(".ov-block").forEach((element) => near.observe(element));
+      card.querySelectorAll(".ov-block").forEach((element, at) => {
+        drawn.set(element, { sample, block: blocks[at], card, opened: false });
+        near.observe(element);
+      });
     }
     card.querySelectorAll(".ov-strip").forEach((element) => { drawn.set(element, { sample, test: element.dataset.test }); near.observe(element); });
+    card.querySelectorAll(".ov-scan-combined").forEach((element) => { drawn.set(element, { sample, test: element.dataset.test }); near.observe(element); });
   }
 
   function syncDetailVisibility(card) {
@@ -399,21 +559,17 @@
     detail.hidden = !openState.details && !openState.raw;
   }
 
-  // MARK: what is near the screen
+  // MARK: lazy drawing
 
   async function fillBlock(element) {
-    const { sample, block, card, opened } = drawn.get(element);
-    element.querySelectorAll(".ov-dial").forEach((box) => {
-      box.innerHTML = draw.dial(petals(block.harmonics[box.closest(".ov-panel").dataset.harmonic], choice.infer));
-    });
+    const { sample, block, card } = drawn.get(element);
     const curves = await recorded.curvesOf(sample.uid).catch(() => null);
-    // It may have been scrolled away or drawn anew while the curves were loading.
     if (!element.isConnected || element.dataset.near === undefined) return;
     element.querySelectorAll(".ov-box:not(.ov-none)").forEach((box) => {
       if (!curves) { box.innerHTML = `<span class="ov-failed">The curves could not be loaded.</span>`; return; }
-      const { svg, note } = draw.loops(block.harmonics[box.closest(".ov-panel").dataset.harmonic], curves, opened && choice.stack);
+      const { svg, note } = draw.loops(block.harmonics[box.closest(".ov-panel").dataset.harmonic], curves, false);
       box.innerHTML = svg;
-      box.nextElementSibling.textContent = note;
+      if (box.nextElementSibling?.classList.contains("ov-scale")) box.nextElementSibling.textContent = note;
     });
     draw.pointOut(card, card.dataset.angle);
   }
@@ -427,65 +583,160 @@
       if (!shown[at]) { box.innerHTML = `<i class="ov-failed">The plot could not be loaded.</i>`; return; }
       const plot = shown[at], caption = [plot.temperatureK === null ? "" : recorded.temperatureName(plot), plot.device ? recorded.angleName(plot) : "", recorded.signalName(plot)].filter(Boolean).join(" · ");
       box.title = plot.file ?? "";
-      box.innerHTML = `<i><img src="${escapeHtml(recorded.ROOT + plot.image)}" alt="" /></i><span>${plot.review.length ? `<b class="ov-review">to review</b> ` : ""}${escapeHtml(caption)}</span>`;
-      if (plot.review.length) box.title += `: ${plot.review.join("; ")}`;
+      box.innerHTML = `<i><img src="${escapeHtml(recorded.ROOT + plot.image)}" alt="" /></i><span>${escapeHtml(caption)}</span>`;
     });
     drawn.get(element).plots = shown;
   }
 
+  async function fillScanCombined(element) {
+    const { sample, test } = drawn.get(element);
+    const cf = CF();
+    const box = element.querySelector(".ov-fig-box");
+    const curves = await recorded.curvesOf(sample.uid).catch(() => null);
+    if (!element.isConnected || element.dataset.near === undefined) return;
+    if (!cf || !curves) { box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; return; }
+    const entries = (sample.series ?? []).filter((e) => e.test === test);
+    let res = null;
+    if (test === "RT") res = cf.renderFigure({ type: "rt", entries, curves, options: { size: "small", width: 420, height: 150 } });
+    else if (test === "MR") res = cf.renderFigure({ type: "mr", entries, curves, options: { size: "small", width: 420, height: 150 } });
+    else if (test === "rotation") res = cf.renderFigure({ type: "rotation", entries, curves, options: { size: "small", width: 420, height: 150 } });
+    else if (test === "IV") {
+      const ivEntry = entries.find((e) => curves[e.id]);
+      if (ivEntry) res = cf.renderFigure({ type: "iv", curve: curves[ivEntry.id], options: { size: "small", width: 420, height: 150, fit: ivEntry.ivFit ?? null } });
+    }
+    box.innerHTML = res?.svg ? res.svg : `<div class="ov-fig-placeholder">No ${escapeHtml(testOf(test).name)} curves</div>`;
+  }
+
   function clear(element) {
     delete element.dataset.near;
-    element.querySelectorAll(".ov-dial, .ov-box:not(.ov-none), .ov-picture i").forEach((box) => { box.textContent = ""; });
+    element.querySelectorAll(".ov-box:not(.ov-none), .ov-picture i").forEach((box) => { box.textContent = ""; });
   }
 
   function fill(element) {
     element.dataset.near = "";
-    void (element.matches(".ov-strip") ? fillStrip : fillBlock)(element);
+    if (element.matches(".ov-strip")) void fillStrip(element);
+    else if (element.matches(".ov-scan-combined")) void fillScanCombined(element);
+    else void fillBlock(element);
   }
   const near = new IntersectionObserver((changes) => changes.forEach(({ target, isIntersecting }) => {
     if (isIntersecting) fill(target);
     else if (target.dataset.near !== undefined) clear(target);
   }), { rootMargin: "700px 0px" });
 
-  // MARK: which cards, in which order
+  // MARK: filtering, ordering, and controls
 
-  const hasTest = (sample) => choice.view !== "test" || sample.tests?.[choice.test];
-  const showsSweeps = () => choice.view === "sample" || choice.test === "AHE";
+  function computeActiveTemp(pool) {
+    availableTemps = [...new Set(pool.flatMap((s) => (s.blocks ?? []).map((b) => b.temperatureK)))].sort((a, b) => a - b);
+    if (choice.temperature !== null && availableTemps.includes(choice.temperature)) {
+      activeTemp = choice.temperature;
+    } else {
+      activeTemp = defaultTemperature(pool) ?? defaultTemperature(samples);
+    }
+  }
+
+  function matchesV2Filters(sample, applyMeasuredOnly) {
+    if (sample.id === openKey) return true;
+    if (!choice.showPaused && stars.isPaused(sample.uid)) return false;
+    if (applyMeasuredOnly && !isMeasured(sample)) return false;
+    if (choice.material !== "all" && (sample.growthFields.material?.value ?? "") !== choice.material) return false;
+    if (choice.orientation !== "all" && sample.subInfo.orientation !== choice.orientation) return false;
+    if (choice.starred && !stars.has(sample.uid)) return false;
+    if (choice.needAngles && !stars.needsAngles(sample.uid)) return false;
+    if (choice.minAngles > 0 && sampleCoverage(sample).angles < choice.minAngles) return false;
+    if (choice.filterTests.length > 0 && !choice.filterTests.every((t) => Boolean(sample.tests?.[t]))) return false;
+    return true;
+  }
 
   function arrange() {
-    if (!cards.size) return; // still loading
+    if (!cards.size) return;
     const found = new Set(filteredSamples().map(({ id }) => id));
-    const any = samples.some(({ uid }) => stars.has(uid)), only = any && choice.starred;
-    byId("ov-starred").disabled = !any;
-    byId("ov-starred").setAttribute("aria-pressed", String(only));
-    const sort = showsSweeps() || choice.sort !== "difference" ? choice.sort : "name";
-    const inView = samples.filter(hasTest);
+    const applyMeasuredOnly = choice.measuredOnly && samples.some(isMeasured);
     let count = 0;
-    const sorted = order(samples.map((sample) => ({ ...sample, main: shownBlock(sample) })), sort).map((sample) => {
+    const sorted = order(samples, choice.sort).map((sample) => {
       const card = cards.get(sample.uid);
-      card.hidden = !hasTest(sample) || !found.has(sample.id) || (only && !stars.has(sample.uid));
-      if (!card.hidden) count += 1;
+      const visible = found.has(sample.id) && matchesV2Filters(sample, applyMeasuredOnly);
+      card.hidden = !visible;
+      if (visible) count += 1;
       return card;
     });
-    // Moving a card would lose what is typed in it and where it is scrolled to, so only a new order moves any.
     if (sorted.some((card, at) => list.children[at] !== card)) list.append(...sorted);
-    byId("ov-count").textContent = count === inView.length ? `${count} samples` : `${count} of ${inView.length} samples`;
+    byId("ov-count").textContent = `${count}`;
+    list.classList.toggle("ov-view-list", choice.view === "list");
+    list.classList.toggle("ov-view-scan", choice.view === "scan");
+    renderListHead();
   }
 
   function renderControls() {
-    document.querySelectorAll("#library-mode-tabs button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === (comparing() ? "compare" : choice.view))));
-    const counts = {};
-    samples.forEach((sample) => Object.keys(sample.tests ?? {}).forEach((key) => { counts[key] = (counts[key] ?? 0) + 1; }));
-    if (cards.size && choice.view === "test" && !counts[choice.test]) choice.test = testsOf({ tests: counts })[0]?.key ?? "AHE";
-    byId("ov-tests").hidden = comparing() || choice.view !== "test";
-    byId("ov-tests").innerHTML = testsOf({ tests: counts }).map(({ key, name, sweep, files }) => `<button type="button" data-test="${escapeHtml(key)}" title="${escapeHtml(sweep)}" aria-pressed="${key === choice.test}">${escapeHtml(name)} <span>${files}</span></button>`).join("");
-    const sorts = Object.keys(SORTS).filter((key) => key !== "difference" || showsSweeps()), sort = sorts.includes(choice.sort) ? choice.sort : "name";
-    byId("ov-sort").innerHTML = sorts.map((key) => `<option value="${key}">${SORTS[key][0]}</option>`).join("");
-    byId("ov-sort").value = sort;
-    byId("ov-sort-note").textContent = SORTS[sort][1];
-    document.querySelectorAll(".ov-sweeps").forEach((label) => { label.hidden = !showsSweeps(); });
-    list.classList.toggle("ov-pictures-only", !showsSweeps());
-    byId("ov-unplaced").hidden = !showsSweeps() || !byId("ov-unplaced").innerHTML;
+    document.querySelectorAll("#library-mode-tabs button").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.view === (comparing() ? "compare" : choice.view)));
+    });
+    byId("ov-material").value = choice.material;
+    byId("ov-sort").value = choice.sort;
+    byId("ov-measured-only").checked = choice.measuredOnly;
+    byId("ov-starred").checked = choice.starred;
+    byId("ov-need-angles").checked = choice.needAngles;
+    byId("ov-show-paused").checked = choice.showPaused;
+    byId("ov-angle-filter").value = String(choice.minAngles);
+
+    document.querySelectorAll("#ov-orientations button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.orientation === choice.orientation));
+    });
+    document.querySelectorAll("#ov-filter-tests button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(choice.filterTests.includes(btn.dataset.filterTest)));
+    });
+
+    const scanBar = byId("ov-scan-bar");
+    const showScan = !comparing() && choice.view === "scan";
+    scanBar.hidden = !showScan;
+    if (showScan) {
+      const counts = {};
+      samples.forEach((sample) => Object.keys(sample.tests ?? {}).forEach((key) => { counts[key] = (counts[key] ?? 0) + 1; }));
+      const presentTests = [...FIXED_TESTS, ...Object.keys(counts).filter((k) => !FIXED_TESTS.includes(k))]
+        .filter((k) => counts[k] || k === "AHE");
+      if (!presentTests.includes(choice.test)) choice.test = presentTests[0] ?? "AHE";
+      byId("ov-tests").innerHTML = presentTests.map((key) => {
+        const info = testOf(key);
+        return `<button type="button" data-test="${escapeHtml(key)}" title="${escapeHtml(info.sweep)}" aria-pressed="${key === choice.test}">${escapeHtml(info.name)}</button>`;
+      }).join("");
+      const tempTabs = byId("ov-temp-tabs");
+      const unitNote = byId("ov-unit-note");
+      if (choice.test === "AHE" && availableTemps.length) {
+        const aheSamples = samples.filter((s) => (s.blocks ?? []).length > 0 && !stars.isPaused(s.uid));
+        tempTabs.hidden = false;
+        tempTabs.innerHTML = availableTemps.map((t) => {
+          const cov = aheSamples.filter((s) => s.blocks.some((b) => b.temperatureK === t)).length;
+          const label = t === activeTemp ? `${t} K <span class="ov-temp-cov">${cov}/${aheSamples.length}</span>` : `${t} K`;
+          return `<button type="button" data-temp="${t}" aria-pressed="${t === activeTemp}">${label}</button>`;
+        }).join("");
+        unitNote.hidden = false;
+      } else {
+        tempTabs.hidden = true;
+        unitNote.hidden = choice.test !== "AHE";
+      }
+    }
+    byId("ov-unplaced").hidden = comparing() || !byId("ov-unplaced").innerHTML;
+    renderListHead();
+  }
+
+  function populateDynamicFacets() {
+    const mats = [...new Set(samples.map((s) => s.growthFields.material?.value).filter(Boolean))].sort();
+    const matSelect = byId("ov-material");
+    matSelect.innerHTML = `<option value="all">All materials</option>` + mats.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+    if (choice.material !== "all" && !mats.includes(choice.material)) choice.material = "all";
+    matSelect.value = choice.material;
+
+    const orientCounts = new Map();
+    samples.forEach((s) => {
+      const o = s.subInfo.orientation;
+      if (o) orientCounts.set(o, (orientCounts.get(o) ?? 0) + 1);
+    });
+    const orients = [...orientCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(([o]) => o);
+    if (choice.orientation !== "all" && !orients.includes(choice.orientation)) choice.orientation = "all";
+    byId("ov-orientations").innerHTML = [`<button type="button" data-orientation="all" aria-pressed="${choice.orientation === "all"}">All</button>`]
+      .concat(orients.map((o) => `<button type="button" data-orientation="${escapeHtml(o)}" aria-pressed="${choice.orientation === o}">${escapeHtml(o)}</button>`))
+      .join("");
+
+    byId("ov-filter-tests").innerHTML = FIXED_TESTS.map((k) => `<button type="button" data-filter-test="${k}" aria-pressed="${choice.filterTests.includes(k)}">${escapeHtml(SHORT_TEST[k])}</button>`).join("");
   }
 
   function renderClosedCards() {
@@ -494,16 +745,10 @@
 
   // MARK: opening in place
 
-  // What stays in view inside an open card stops below its header, which takes two lines on a phone.
-  const heads = new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty("--ov-head", `${target.offsetHeight}px`));
-
-  /** Puts the panels of the page into the card of the open Sample, or back beside the list of Compare. */
   function placePanels(card) {
-    heads.disconnect();
     const panels = [".charts-panel", ".metadata-panel"].map((name) => document.querySelector(name));
     document.querySelector(".ov-detail")?.remove();
     if (card) {
-      heads.observe(card.querySelector("header"));
       const detail = document.createElement("div");
       detail.className = "ov-detail";
       detail.append(...panels);
@@ -523,7 +768,7 @@
     }
     if (!opening) return;
     const card = cards.get(opening.uid);
-    openState = { details: false, raw: nextOpenRaw, blockKey: "", deviceKey: "", mrChannel: "" };
+    openState = { details: false, raw: nextOpenRaw, blockKey: "", deviceKey: "", mrChannel: "", angHarmonic: null, inferPetals: false, vtMode: "1w" };
     nextOpenRaw = false;
     card.dataset.open = "";
     markSeen([opening]);
@@ -540,7 +785,7 @@
   }
 
   function toggle(sample, card, test) {
-    const before = card.querySelector("header").getBoundingClientRect().top;
+    const before = card.getBoundingClientRect().top;
     if (test) recorded.choose(sample.uid, test);
     if (openKey === sample.id && !test) closeSample();
     else {
@@ -552,8 +797,7 @@
         syncDetailVisibility(card);
       }
     }
-    // The header stays under the pointer: opening happens below it, closing takes away what was scrolled past.
-    window.scrollBy(0, card.querySelector("header").getBoundingClientRect().top - before);
+    window.scrollBy(0, card.getBoundingClientRect().top - before);
     card.querySelector(".ov-toggle")?.focus({ preventScroll: true });
     if (test) card.querySelector(".raw-plots, .charts-panel")?.scrollIntoView({ block: "nearest" });
   }
@@ -569,7 +813,7 @@
     } else renderSampleList();
   }
 
-  // MARK: new data and what could not be placed
+  // MARK: new data, trashed link notice, and unplaced loops
 
   function markSeen(which) {
     seen = { ...seen, ...Object.fromEntries(which.map((sample) => [sample.uid, sample.stamp])) };
@@ -579,14 +823,21 @@
   function showNew() {
     const fresh = samples.filter((sample) => sample.stamp && sample.stamp !== seen[sample.uid]).length;
     byId("ov-seen").hidden = !fresh;
-    byId("ov-seen").textContent = `${fresh} with new data · mark as seen`;
+    byId("ov-seen").textContent = `${fresh} new`;
+  }
+
+  function showTrashedNotice() {
+    const box = byId("ov-trashed-notice");
+    const trashed = state.trashedLinkSample;
+    box.hidden = !trashed;
+    if (!trashed) { box.innerHTML = ""; return; }
+    box.innerHTML = `<strong>${escapeHtml(trashed.displayName || trashed.id)}</strong> is in the Trash and hidden from the Library. Restore it in SpinLab to view it here. <a href="./index.html?view=library">Back to Library</a>`;
   }
 
   function listUnplaced() {
     const all = samples.flatMap((sample) => sample.unplaced.map((item) => ({ ...item, sample })));
     const reasons = new Map();
     all.forEach((item) => { const key = item.reasons.join(", "); reasons.set(key, [...(reasons.get(key) ?? []), item]); });
-    // A file with an unread label gives an X and a Y loop; it is one line here.
     const filesOf = (items) => [...new Map(items.map((item) => [item.loop.id.split("/")[0], item])).values()];
     byId("ov-unplaced").innerHTML = all.length ? `<h2>${all.length} not placed, from ${filesOf(all).length} files</h2><p>A label of these AHE loops could not be read. They are not in any plot above; their own plots are in the recorded data of the sample.</p>${
       [...reasons].map(([reason, items]) => `<details><summary>${escapeHtml(reason)} <span>${filesOf(items).length}</span></summary><ul>${filesOf(items).map(({ sample, loop }) => `<li><a href="./index.html?sample=${encodeURIComponent(sample.id)}">${escapeHtml(sample.name)}</a> ${escapeHtml(loop.file)}</li>`).join("")}</ul></details>`).join("")}` : "";
@@ -600,30 +851,33 @@
 
   // MARK: loading
 
-  /** Every Sample of the Library, with what SpinLab recorded of it. Again after each publish. */
   async function load() {
     const library = state.library;
+    const live = liveSamples();
     published = library;
     let overview = { samples: [] }, problem = "";
-    if (library.samples.some((sample) => sample.rawPlotCount)) {
+    if (live.some((sample) => sample.rawPlotCount)) {
       try { overview = await recorded.overview(); } catch { problem = "The recorded data could not be loaded."; }
     }
-    if (published !== library) return; // published again meanwhile
+    if (published !== library) return;
     const data = new Map(overview.samples.map((sample) => [sample.uid, sample]));
     placePanels(null);
     openKey = null;
-    samples = build(library.samples.map((sample) => {
+    samples = build(live.map((sample) => {
       const uid = sample.sampleUID ?? sample.id;
-      return { loops: [], series: [], tests: {}, newest: "", stamp: "", ...data.get(uid), uid, id: sample.id, name: sample.displayName || sample.id };
+      const ov = data.get(uid);
+      return {
+        loops: [], series: [], tests: {}, newest: "", stamp: "", ...ov,
+        uid, id: sample.id, name: sample.displayName || sample.id,
+        rawPlotCount: sample.rawPlotCount ?? 0,
+        subInfo: substrateInfo(sample),
+        growthFields: extractGrowthFields(sample, library.growth),
+      };
     }));
     byId("ov-problem").hidden = !problem;
     byId("ov-problem").textContent = problem;
-    const temperatures = [...new Set(samples.flatMap((sample) => sample.blocks.map((block) => block.temperatureK)))].sort((a, b) => a - b);
-    byId("ov-temperature").innerHTML = byId("ov-temperature").options[0].outerHTML + temperatures.map((value) => `<option value="${value}">${value} K</option>`).join("");
-    if (!temperatures.includes(Number(choice.temperature))) choice.temperature = "";
-    byId("ov-temperature").value = choice.temperature;
-    byId("ov-infer").checked = choice.infer;
-    // On the first visit everything is new, so nothing is marked.
+    stars.start({ libraryId: library.libraryId, samples: overview.samples, librarySamples: live }, flagChanged);
+    computeActiveTemp(samples.filter((s) => !stars.isPaused(s.uid)));
     if (!seen && !problem) markSeen(samples);
     seen ??= {};
     list.textContent = "";
@@ -633,22 +887,36 @@
       card.dataset.uid = sample.uid;
       return [sample.uid, card];
     }));
-    stars.start({ libraryId: library.libraryId, samples: overview.samples }, starChanged);
-    renderControls(); // settles the test before the cards are drawn
+    populateDynamicFacets();
+    renderControls();
     samples.forEach(renderCard);
     listUnplaced();
+    showTrashedNotice();
     if (!problem) showNew();
     renderSampleList();
     if (openKey) cards.get(samples.find(({ id }) => id === openKey).uid).scrollIntoView();
   }
 
-  function starChanged(uid) {
-    const card = cards.get(uid);
-    if (!card) return; // a Sample that is not published any more
-    card.querySelector(".ov-star").replaceWith(document.createRange().createContextualFragment(stars.html(uid)));
-    card.querySelector(".ov-star-failed")?.remove();
-    card.querySelector("header").insertAdjacentHTML("afterend", stars.problemHtml(uid));
+  function flagChanged(uid) {
+    const sample = samples.find((s) => s.uid === uid);
+    if (!sample) return;
+    const prevTemp = activeTemp;
+    computeActiveTemp(samples.filter((s) => !stars.isPaused(s.uid)));
+    renderControls();
+    if (activeTemp !== prevTemp) renderClosedCards();
+    else renderCard(sample);
     arrange();
+    if (state.compare.mode === "compare") {
+      rebuildCompareGroups();
+      renderSampleList();
+    }
+  }
+
+  function closeMenus() {
+    if (!openMenuUid) return;
+    openMenuUid = null;
+    document.querySelectorAll(".ov-more-menu:not([hidden])").forEach((m) => { m.hidden = true; });
+    document.querySelectorAll(".ov-more-btn[aria-expanded='true']").forEach((b) => b.setAttribute("aria-expanded", "false"));
   }
 
   // MARK: events
@@ -658,7 +926,25 @@
       const card = event.target.closest(".ov-card");
       if (!card || event.target.closest(".ov-detail")) return;
       const sample = samples.find(({ uid }) => uid === card.dataset.uid), on = (selector) => event.target.closest(selector);
-      if (on(".ov-star")) return void stars.toggle(sample);
+      if (on(".ov-star")) { closeMenus(); return void stars.toggle(sample); }
+      const flagBtn = on(".ov-more-menu [data-flag]");
+      if (flagBtn) {
+        const flag = flagBtn.dataset.flag;
+        closeMenus();
+        void stars.toggleFlag(sample, flag);
+        return;
+      }
+      if (on(".ov-more-btn")) {
+        event.stopPropagation();
+        const wasOpen = openMenuUid === sample.uid;
+        closeMenus();
+        if (!wasOpen) {
+          openMenuUid = sample.uid;
+          on(".ov-more-btn").setAttribute("aria-expanded", "true");
+          card.querySelector(".ov-more-menu").hidden = false;
+        }
+        return;
+      }
       if (on(".ov-compare")) return compareSelectedSample();
       if (on(".ov-drawer-notes")) {
         openState.details = !openState.details;
@@ -676,63 +962,118 @@
       }
       if (on(".ov-step-prev")) return stepOpenSample(-1);
       if (on(".ov-step-next")) return stepOpenSample(1);
+      const angHBtn = on(".ov-ang-harmonic-btn");
+      if (angHBtn) {
+        openState.angHarmonic = Number(angHBtn.dataset.harmonic);
+        renderCard(sample);
+        return;
+      }
+      const vtBtn = on(".ov-vt-mode-btn");
+      if (vtBtn && !vtBtn.disabled) {
+        openState.vtMode = vtBtn.dataset.vtMode;
+        renderCard(sample);
+        return;
+      }
       if (on(".ov-fig-box")) {
         const figCard = on("[data-drill-test]");
         const drillTest = figCard?.dataset.drillTest;
         if (drillTest) recorded.choose(sample.uid, drillTest);
-        openState.raw = true;
-        card.querySelector(".ov-drawer-raw")?.setAttribute("aria-expanded", "true");
-        syncDetailVisibility(card);
-        card.querySelector(".raw-plots, .charts-panel")?.scrollIntoView({ block: "nearest" });
-        return;
-      }
-      if (on(".ov-measured-tests button")) {
-        const testKey = on(".ov-measured-tests button").dataset.test;
         if (card.dataset.open !== undefined) {
-          recorded.choose(sample.uid, testKey);
           openState.raw = true;
           card.querySelector(".ov-drawer-raw")?.setAttribute("aria-expanded", "true");
           syncDetailVisibility(card);
           card.querySelector(".raw-plots, .charts-panel")?.scrollIntoView({ block: "nearest" });
-          return;
+        } else {
+          toggle(sample, card, drillTest || choice.test);
         }
-        return toggle(sample, card, testKey);
-      }
-      if (on(".ov-stack")) {
-        choose({ stack: !choice.stack });
-        return renderCard(sample);
+        return;
       }
       if (on(".ov-picture")) {
-        const { plots = [] } = drawn.get(on(".ov-strip")), at = [...on(".ov-strip").querySelectorAll(".ov-picture")].indexOf(on(".ov-picture"));
+        const strip = on(".ov-strip");
+        const { plots = [] } = drawn.get(strip) ?? {};
+        const at = [...strip.querySelectorAll(".ov-picture")].indexOf(on(".ov-picture"));
         return plots[at] ? recorded.openPictures(plots, at) : undefined;
       }
       if (draw.pointedOut(event, card)) return;
-      if (on(".ov-enlarge, .ov-loops .ov-box:not(.ov-none)")) return void window.SpinLabOverviewLarge.open(sample, drawn.get(on(".ov-block")).block, Number(on(".ov-panel").dataset.harmonic));
+      if (on(".ov-enlarge, .ov-loops .ov-box:not(.ov-none)")) {
+        const b = drawn.get(on(".ov-block"))?.block;
+        if (b) return void window.SpinLabOverviewLarge.open(sample, b, Number(on(".ov-panel").dataset.harmonic));
+      }
       if (on(".ov-toggle, .ov-card > header")) toggle(sample, card);
     });
+
     list.addEventListener("change", (event) => {
       const card = event.target.closest(".ov-card");
       if (!card) return;
       const sample = samples.find(({ uid }) => uid === card.dataset.uid);
       if (!sample) return;
-      if (event.target.matches(".ov-angle-block")) {
-        openState.blockKey = event.target.value;
-        renderCard(sample);
-      } else if (event.target.matches(".ov-temp-device")) {
-        openState.deviceKey = event.target.value;
-        renderCard(sample);
-      } else if (event.target.matches(".ov-mr-channel")) {
-        openState.mrChannel = event.target.value;
-        renderCard(sample);
+      if (event.target.matches(".ov-angle-block")) { openState.blockKey = event.target.value; renderCard(sample); }
+      else if (event.target.matches(".ov-temp-device")) { openState.deviceKey = event.target.value; renderCard(sample); }
+      else if (event.target.matches(".ov-mr-channel")) { openState.mrChannel = event.target.value; renderCard(sample); }
+      else if (event.target.matches(".ov-infer-local")) { openState.inferPetals = event.target.checked; renderCard(sample); }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".ov-more-wrap")) closeMenus();
+      const filtersWrap = event.target.closest(".ov-filters-wrap");
+      const panel = byId("ov-filters-panel");
+      if (!filtersWrap && panel && !panel.hidden) {
+        panel.hidden = true;
+        byId("ov-filters-toggle").setAttribute("aria-expanded", "false");
       }
     });
+
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeMenus();
+        const panel = byId("ov-filters-panel");
+        if (panel && !panel.hidden) { panel.hidden = true; byId("ov-filters-toggle").setAttribute("aria-expanded", "false"); }
+        return;
+      }
       if (!openKey || comparing()) return;
       if (event.target.matches("input, select, textarea")) return;
       if (event.key === "ArrowLeft") { event.preventDefault(); stepOpenSample(-1); }
       else if (event.key === "ArrowRight") { event.preventDefault(); stepOpenSample(1); }
     });
-    byId("library-mode-tabs").addEventListener("click", (event) => { if (event.target.dataset.view) showView(event.target.dataset.view); });
+
+    byId("library-mode-tabs").addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-view]");
+      if (btn) showView(btn.dataset.view);
+    });
+    byId("ov-material").addEventListener("change", (event) => { choose({ material: event.target.value }); arrange(); });
+    byId("ov-orientations").addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-orientation]");
+      if (!btn) return;
+      choose({ orientation: btn.dataset.orientation });
+      renderControls();
+      arrange();
+    });
+    byId("ov-sort").addEventListener("change", (event) => { choose({ sort: event.target.value }); arrange(); });
+    byId("ov-filters-toggle").addEventListener("click", () => {
+      const panel = byId("ov-filters-panel");
+      const next = panel.hidden;
+      panel.hidden = !next;
+      byId("ov-filters-toggle").setAttribute("aria-expanded", String(next));
+    });
+    byId("ov-measured-only").addEventListener("change", (event) => { choose({ measuredOnly: event.target.checked }); arrange(); });
+    byId("ov-starred").addEventListener("change", (event) => { choose({ starred: event.target.checked }); arrange(); });
+    byId("ov-need-angles").addEventListener("change", (event) => { choose({ needAngles: event.target.checked }); arrange(); });
+    byId("ov-show-paused").addEventListener("change", (event) => {
+      choose({ showPaused: event.target.checked });
+      state.filters.showPaused = event.target.checked;
+      arrange();
+      if (comparing()) { rebuildCompareGroups(); renderSampleList(); }
+    });
+    byId("ov-angle-filter").addEventListener("change", (event) => { choose({ minAngles: Number(event.target.value) || 0 }); arrange(); });
+    byId("ov-filter-tests").addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-filter-test]");
+      if (!btn) return;
+      const key = btn.dataset.filterTest;
+      const next = choice.filterTests.includes(key) ? choice.filterTests.filter((k) => k !== key) : [...choice.filterTests, key];
+      choose({ filterTests: next });
+      renderControls();
+      arrange();
+    });
     byId("ov-tests").addEventListener("click", (event) => {
       const button = event.target.closest("[data-test]");
       if (!button) return;
@@ -740,32 +1081,27 @@
       renderClosedCards();
       renderSampleList();
     });
-    byId("ov-starred").addEventListener("click", () => { choose({ starred: !choice.starred }); arrange(); });
-    byId("ov-sort").addEventListener("change", (event) => { choose({ sort: event.target.value }); renderControls(); arrange(); });
-    byId("ov-temperature").addEventListener("change", (event) => { choose({ temperature: event.target.value }); renderClosedCards(); arrange(); });
-    byId("ov-infer").addEventListener("change", (event) => {
-      choose({ infer: event.target.checked });
-      document.querySelectorAll(".ov-block").forEach((element) => {
-        const legend = element.querySelector(".ov-legend");
-        if (legend) legend.outerHTML = draw.legend(choice.infer);
-        if (element.dataset.near !== undefined) fill(element);
-      });
+    byId("ov-temp-tabs").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-temp]");
+      if (!button) return;
+      choose({ temperature: Number(button.dataset.temp) });
+      computeActiveTemp(samples);
+      renderControls();
+      renderClosedCards();
+      arrange();
     });
     byId("ov-seen").addEventListener("click", () => {
       markSeen(samples);
-      document.querySelectorAll(".ov-new").forEach((tag) => tag.remove());
+      document.querySelectorAll(".ov-new-dot").forEach((tag) => tag.remove());
     });
-    // The header of an open Sample stops below the bar, whatever height the bar has on this screen.
-    const bar = document.querySelector(".ov-bar");
-    new ResizeObserver(() => document.documentElement.style.setProperty("--ov-bar", `${bar.offsetHeight}px`)).observe(bar);
   }
 
   registerFeature({
     attachEvents(base) {
       base();
+      state.filters.showPaused = Boolean(choice.showPaused);
       attach();
     },
-    // The panels go to their place before the page fills them.
     renderSampleList(base) {
       document.body.classList.toggle("lib-compare", comparing());
       document.body.classList.toggle("lib-cards", !comparing());
@@ -774,6 +1110,7 @@
       renderControls();
       arrange();
       showPending();
+      showTrashedNotice();
     },
     stepSelectedSample(base, delta) {
       if (comparing()) base(delta);
