@@ -9,6 +9,10 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
 
 ABSOLUTE_LOCAL_PATH_RE = re.compile(r"^(?:/|[A-Za-z]:[\\/]|\\\\|file://)", re.IGNORECASE)
 JSON_PATH_RE = re.compile(r'(?i)(?:/|\\\\)[^"\n]*\.(?:dat|lvm)(?=$|[^A-Za-z0-9_])')
@@ -382,6 +386,9 @@ def validate_news_feed(
         return
     if news_data.get("schema") != "spinlab.news/v1":
         errors.append("data/news.json schema must be 'spinlab.news/v1'")
+    generated_at = news_data.get("generatedAt")
+    if not isinstance(generated_at, str) or not generated_at.strip():
+        errors.append("data/news.json generatedAt must be a non-empty string")
     items = news_data.get("items")
     if not isinstance(items, list):
         errors.append("data/news.json items must be a list")
@@ -423,17 +430,10 @@ def validate_news_feed(
                     errors.append(f"{ctx} references trashed sample '{uid}'")
         thumb = item.get("thumbnail")
         if thumb is not None:
+            from web_library_export import is_safe_news_thumbnail_src
             src = thumb.get("src") if isinstance(thumb, dict) else None
-            if (
-                not isinstance(src, str)
-                or not src.strip()
-                or "\\" in src
-                or "/Users/" in src
-                or src.startswith(("/", "http://", "https://", "data:", "javascript:", "file:"))
-                or ".." in src.split("/")
-                or not (src.startswith("./raw-plots/") or src.startswith("./research/"))
-            ):
-                errors.append(f"{ctx}.thumbnail.src must be a safe relative path under ./raw-plots/ or ./research/")
+            if not is_safe_news_thumbnail_src(src):
+                errors.append(f"{ctx}.thumbnail.src must be a safe relative path under ./raw-plots/images/ or ./research/")
             elif src.startswith("./raw-plots/"):
                 target = output_dir / src.removeprefix("./")
                 if not target.is_file():

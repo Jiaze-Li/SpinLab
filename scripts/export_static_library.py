@@ -171,7 +171,7 @@ def main() -> int:
         sample_keys,
         disk_samples,
         raw_pictures,
-        str(index.get("updatedAt") or ""),
+        str(index.get("updatedAt") or index.get("createdAt") or ""),
     )
     overview, overview_curves, overview_warnings = collect_overview(library_root, index.get("samples", []), sample_keys, disk_samples)
     limit_warnings, limit_errors = raw_plot_limits(len(raw_pictures))

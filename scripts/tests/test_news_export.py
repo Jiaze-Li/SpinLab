@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_web_library_page as page_check  # noqa: E402
 import validate_web_library as validator  # noqa: E402
+from web_library_export import is_safe_news_thumbnail_src  # noqa: E402
 from test_export_static_library_chart_assets import _run_export, _write_json  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 
@@ -191,7 +192,7 @@ def test_news_export_groups_new_data_excludes_invalid_and_adds_paused_hint(tmp_p
                     "createdAt": "2026-12-22T12:00:00Z",
                     "message": "Valid note whose unsafe thumbnail is stripped.",
                     "sampleUIDs": ["smp_active"],
-                    "thumbnail": {"src": "../escape.png", "alt": "bad"},
+                    "thumbnail": {"src": "./raw-plots/other.png", "alt": "bad"},
                 },
             ],
         },
@@ -244,12 +245,34 @@ def test_news_export_groups_new_data_excludes_invalid_and_adds_paused_hint(tmp_p
 
 def test_news_notes_malformed_warns_without_failing_export(tmp_path: Path) -> None:
     lib = _make_v2_library(tmp_path)
+    idx_path = lib / "index" / "library_index.json"
+    idx = json.loads(idx_path.read_text(encoding="utf-8"))
+    idx.pop("updatedAt", None)
+    idx.pop("createdAt", None)
+    _write_json(idx_path, idx)
     (lib / "_spinlab" / "news_notes.json").write_text("{not valid json", encoding="utf-8")
     out = tmp_path / "public"
     res = _run_export(lib, out)
     assert res.returncode == 0, res.stdout + res.stderr
     assert "news_notes_unreadable" in res.stdout
-    assert json.loads((out / "data" / "news.json").read_text(encoding="utf-8"))["items"] == []
+    news = json.loads((out / "data" / "news.json").read_text(encoding="utf-8"))
+    assert news["items"] == []
+    assert news["generatedAt"] == "1970-01-01T00:00:00Z"
+    assert validator.validate_output_directory(out, False, library_root=lib) == []
+
+
+def test_is_safe_news_thumbnail_src_contract() -> None:
+    sha = "0" * 64
+    assert is_safe_news_thumbnail_src("./research/t1/updates/u1/fig.png")
+    assert is_safe_news_thumbnail_src(f"./raw-plots/images/00/{sha}.png")
+    for bad in (
+        "./research/",
+        "./research/a/../b.png",
+        "./raw-plots/other.png",
+        " ./research/a.png ",
+        "../outside.png",
+    ):
+        assert not is_safe_news_thumbnail_src(bad), bad
 
 
 def test_validator_rejects_invalid_news_json(tmp_path: Path) -> None:
@@ -263,11 +286,14 @@ def test_validator_rejects_invalid_news_json(tmp_path: Path) -> None:
     news_path.unlink()
     assert any("news.json" in e for e in validator.validate_output_directory(out, False, library_root=lib))
 
-    # Bad schema
-    _write_json(news_path, {**base, "schema": "wrong/v0"})
-    assert any("spinlab.news/v1" in e for e in validator.validate_output_directory(out, False, library_root=lib))
+    # Bad schema and empty generatedAt
+    _write_json(news_path, {**base, "schema": "wrong/v0", "generatedAt": ""})
+    errs_meta = "\n".join(validator.validate_output_directory(out, False, library_root=lib))
+    assert "spinlab.news/v1" in errs_meta
+    assert "generatedat" in errs_meta.lower()
 
-    # Duplicate ID, invalid category, trashed sample, unsafe thumbnail, missing raw-plots thumbnail
+    # Duplicate ID, invalid category, trashed sample, unsafe thumbnails, missing raw-plots thumbnail
+    missing_sha = "0" * 64
     _write_json(
         news_path,
         {
@@ -279,7 +305,7 @@ def test_validator_rejects_invalid_news_json(tmp_path: Path) -> None:
                     "createdAt": "2026-12-26T10:00:00Z",
                     "message": "ok",
                     "samples": [{"uid": "smp_trashed", "id": "PN999-TRASH", "name": "PN999-TRASH"}],
-                    "thumbnail": {"src": "./raw-plots/images/00/missing.png", "alt": "x"},
+                    "thumbnail": {"src": f"./raw-plots/images/00/{missing_sha}.png", "alt": "x"},
                 },
                 {
                     "id": "dup",
@@ -289,6 +315,22 @@ def test_validator_rejects_invalid_news_json(tmp_path: Path) -> None:
                     "samples": [],
                     "thumbnail": {"src": "../outside.png", "alt": "x"},
                 },
+                {
+                    "id": "bad_raw",
+                    "category": "new-data",
+                    "createdAt": "2026-12-26T08:00:00Z",
+                    "message": "bad raw",
+                    "samples": [],
+                    "thumbnail": {"src": "./raw-plots/other.png", "alt": "x"},
+                },
+                {
+                    "id": "bad_research",
+                    "category": "analysis-note",
+                    "createdAt": "2026-12-26T07:00:00Z",
+                    "message": "bad research",
+                    "samples": [],
+                    "thumbnail": {"src": "./research/", "alt": "x"},
+                },
             ],
         },
     )
@@ -297,8 +339,10 @@ def test_validator_rejects_invalid_news_json(tmp_path: Path) -> None:
     assert "duplicate" in joined.lower()
     assert "category" in joined.lower()
     assert "smp_trashed" in joined
-    assert "missing" in joined.lower() or "does not exist" in joined.lower()
-    assert "unsafe" in joined.lower() or "relative" in joined.lower()
+    assert "does not exist" in joined.lower()
+    assert "items[1].thumbnail.src" in joined
+    assert "items[2].thumbnail.src" in joined
+    assert "items[3].thumbnail.src" in joined
 
 
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")

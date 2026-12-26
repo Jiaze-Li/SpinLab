@@ -39,26 +39,47 @@ def _format_num(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else f"{value:g}"
 
 
+def is_safe_news_thumbnail_src(raw: Any) -> bool:
+    """Single shared contract for `data/news.json` thumbnail paths (used by both exporter and validator)."""
+    if not isinstance(raw, str):
+        return False
+    src = raw.strip()
+    if (
+        not src
+        or src != raw
+        or "\\" in src
+        or "/Users/" in src
+        or ":" in src
+        or "?" in src
+        or "#" in src
+        or src.startswith("/")
+        or src.endswith("/")
+    ):
+        return False
+    parts = src.split("/")
+    if any(seg in ("", "..") for seg in parts) or "." in parts[1:]:
+        return False
+    if src.startswith("./raw-plots/"):
+        if len(parts) != 5 or parts[1] != "raw-plots" or parts[2] != "images":
+            return False
+        prefix, filename = parts[3], parts[4]
+        stem = filename[:-4] if filename.endswith(".png") else ""
+        return bool(_SAFE_SHA_RE.match(stem) and prefix == stem[:2])
+    return src.startswith("./research/") and len(parts) >= 3
+
+
 def _safe_thumbnail(raw: Any, raw_pictures: dict[str, Path]) -> dict[str, str] | None:
     if not isinstance(raw, dict):
         return None
-    src = raw.get("src")
-    if not isinstance(src, str):
+    raw_src = raw.get("src")
+    if not isinstance(raw_src, str):
         return None
-    src = src.strip()
-    if (
-        not src
-        or "\\" in src
-        or "/Users/" in src
-        or src.startswith(("/", "http://", "https://", "data:", "javascript:", "file:"))
-        or ".." in src.split("/")
-    ):
-        return None
-    if not (src.startswith("./raw-plots/") or src.startswith("./research/")):
+    src = raw_src.strip()
+    if not is_safe_news_thumbnail_src(src):
         return None
     if src.startswith("./raw-plots/images/"):
         stem = Path(src).stem
-        if not _SAFE_SHA_RE.match(stem) or stem not in raw_pictures:
+        if stem not in raw_pictures:
             return None
     alt = str(raw.get("alt") or "Plot thumbnail").strip()
     return {"src": src, "alt": alt or "Plot thumbnail"}
@@ -335,7 +356,7 @@ def collect_news(
     items.sort(key=lambda it: it["createdAt"], reverse=True)
     # Keep news.json deterministic across no-op re-exports so check_web_library_changes.py does not republish on timestamp churn.
     latest_ts = max((str(it["createdAt"]) for it in items if it.get("createdAt")), default="")
-    generated_at = latest_ts or exported_at
+    generated_at = latest_ts or exported_at or "1970-01-01T00:00:00Z"
     return {"schema": NEWS_SCHEMA, "generatedAt": generated_at, "items": items}, warnings
 
 
