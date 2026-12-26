@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:55:03.617Z",
+  "updatedAt": "2026-12-26T08:17:33.550Z",
   "task": {
     "id": "workflow-ids-from-key",
     "branch": "workflow-ids-from-key",
     "title": "workflow-ids-from-key",
     "task": "Development branch: workflow-ids-from-key",
     "started": "2026-12-26T15:07:42+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Remove the store lookup that the merge duplicated",
     "next": "",
     "history": [
@@ -72,13 +72,15 @@
     ],
     "pr": {
       "number": 955,
-      "state": "open",
+      "state": "closed",
       "title": "Take every workflow id from WorkflowKey and compare ids in one function",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/955",
-      "merged": false,
-      "updatedAt": "2026-12-26T07:54:48Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T08:17:19Z",
+      "closedAt": "2026-12-26T08:17:19Z",
+      "updatedAt": "2026-12-26T08:17:19Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T08:17:19Z",
+    "outcome": "Merged"
   }
 }
