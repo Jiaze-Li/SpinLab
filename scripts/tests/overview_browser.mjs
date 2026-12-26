@@ -67,7 +67,7 @@ const makeSample = (uid, id, name, material, orient, temps, tests, newest = '202
 
 const samples = [
   makeSample('smp_a1', 'S1||SRO|111', 'S1 - SRO(111)', 'SRO', 'STO(111)', [10, 25, 50], { AHE: 18, RT: 1, rotation: 2 }, '2026-05-01T00:00:00Z'),
-  makeSample('smp_a2', 'S2||SRO|001', 'S2 - SRO(001)', 'SRO', 'STO(001)', [10, 50], { AHE: 12 }, '2026-04-01T00:00:00Z'),
+  makeSample('smp_a2', 'S2||SRO|001', 'S2 - SRO(001)', 'SRO', 'STO(001)', [50], { AHE: 6 }, '2026-04-01T00:00:00Z'),
   makeSample('smp_a3', 'S3||LNO|001', 'S3 - LNO(001)', 'LNO', 'STO(001)', [], { RT: 1, AFM: 1 }, '2026-03-15T00:00:00Z'),
   makeSample('smp_a4', 'S4||LNO|001', 'S4 - LNO(001)', 'LNO', 'STO(001)', [], { AFM: 1 }, '2026-03-10T00:00:00Z'),
 ];
@@ -177,17 +177,57 @@ try {
       await until(`!$('#ov-scan-bar').hidden`, 'scan bar visible');
       assert.equal(await run(`return $('#ov-scan-bar').hidden`), false);
     });
-    await check('AHE temp tabs show only temps with data and counts', async () => {
-      const tabs = await run(`return $$('#ov-temp-tabs button').map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
-      assert.deepEqual(tabs, ['10 K 2', '25 K 1', '50 K 2']);
-    });
-    await check('25 K scan view renders zero empty cards and coverage count', async () => {
-      await run(`$('#ov-temp-tabs button[data-temp="25"]').click();`);
-      await sleep(100);
-      const r = await run(`return { vis: $$('.ov-card:not([hidden])').length, empty: $$('.ov-card:not([hidden]) .ov-empty-frame, .ov-card:not([hidden]) .ov-missing').length, count: $('#ov-count').textContent };`);
-      assert.equal(r.vis, 1);
+    await check('global temperature pill bar removed and all AHE samples shown', async () => {
+      const r = await run(`return {
+        hasTempTabs: Boolean($('#ov-temp-tabs')),
+        unitVisible: !$('#ov-unit-note').hidden && getComputedStyle($('#ov-unit-note')).display !== 'none',
+        vis: $$('.ov-card:not([hidden])').length,
+        empty: $$('.ov-card:not([hidden]) .ov-empty-frame, .ov-card:not([hidden]) .ov-missing').length,
+        count: $('#ov-count').textContent,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };`);
+      assert.equal(r.hasTempTabs, false);
+      assert.equal(r.unitVisible, true);
+      assert.equal(r.vis, 2);
       assert.equal(r.empty, 0);
-      assert.equal(r.count, '1 / 4 samples at 25 K');
+      assert.equal(r.count, '2 / 4 samples with AHE');
+      assert.ok(r.overflow <= 0, `horizontal overflow in AHE scan: ${r.overflow}px`);
+    });
+    await check('per-card temp pills switch only the clicked card and feed the lightbox', async () => {
+      const before = await run(`
+        const c1 = $('.ov-card[data-uid="smp_a1"]');
+        const c2 = $('.ov-card[data-uid="smp_a2"]');
+        return {
+          c1Btns: $$('button.ov-card-temp', c1).map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')]),
+          c2Btns: $$('button.ov-card-temp', c2).length,
+          c2Single: $('.ov-card-temp-single', c2)?.textContent.trim() || '',
+          c2Temp: $('.ov-block', c2)?.dataset.temperature || '',
+        };
+      `);
+      assert.deepEqual(before.c1Btns, [['10 K', 'true'], ['25 K', 'false'], ['50 K', 'false']]);
+      assert.equal(before.c2Btns, 0);
+      assert.equal(before.c2Single, '50 K');
+      assert.equal(before.c2Temp, '50');
+      await run(`$('.ov-card[data-uid="smp_a1"] button.ov-card-temp[data-card-temp="25"]').click();`);
+      await sleep(100);
+      const after = await run(`
+        const c1 = $('.ov-card[data-uid="smp_a1"]');
+        const c2 = $('.ov-card[data-uid="smp_a2"]');
+        return {
+          c1Active: $('button.ov-card-temp[aria-pressed="true"]', c1)?.textContent.trim() || '',
+          c1Temp: $('.ov-block', c1)?.dataset.temperature || '',
+          c2Temp: $('.ov-block', c2)?.dataset.temperature || '',
+        };
+      `);
+      assert.equal(after.c1Active, '25 K');
+      assert.equal(after.c1Temp, '25');
+      assert.equal(after.c2Temp, '50');
+      await run(`$('.ov-card[data-uid="smp_a1"] .ov-enlarge').click();`);
+      await until(`$('#ov-large').open`, 'large plot dialog open');
+      const title = await run(`return $('#ov-large-title').textContent`);
+      assert.match(title, /25 K/);
+      await run(`$('#ov-large .ov-close').click();`);
+      assert.equal(await run(`return $('#ov-large').open`), false);
     });
     await check('scan card header displays 4 growth fields and separated actions', async () => {
       const h = await run(`const hd = $('.ov-card:not([hidden]) .ov-scan-head'); return { growth: $('.ov-scan-growth', hd)?.textContent || '', actions: Boolean($('.ov-scan-actions', hd)) };`);
@@ -197,10 +237,10 @@ try {
       assert.match(h.growth, /600/);
       assert.equal(h.actions, true);
     });
-    await check('R-T scan view hides temperature bar via computed display none', async () => {
+    await check('R-T scan view hides unit note via computed display none', async () => {
       await run(`$('#ov-tests button[data-test="RT"]').click();`);
       await sleep(100);
-      const r = await run(`return { display: getComputedStyle($('#ov-temp-tabs')).display, hidden: $('#ov-temp-tabs').hidden };`);
+      const r = await run(`return { display: getComputedStyle($('#ov-unit-note')).display, hidden: $('#ov-unit-note').hidden };`);
       assert.equal(r.hidden, true);
       assert.equal(r.display, 'none');
     });
@@ -231,10 +271,10 @@ try {
       assert.deepEqual(info.titles, ['Rxx', 'Rxy']);
       assert.match(info.foot, /50 K · 4 T–8 T/);
     });
-    await check('AFM scan view keeps temperature bar hidden', async () => {
+    await check('AFM scan view keeps unit note hidden', async () => {
       await run(`$('#ov-tests button[data-test="AFM"]').click();`);
       await sleep(100);
-      assert.equal(await run(`return getComputedStyle($('#ov-temp-tabs')).display`), 'none');
+      assert.equal(await run(`return getComputedStyle($('#ov-unit-note')).display`), 'none');
     });
     await check('cascading niche material LNO converges orientations and tests', async () => {
       await run(`const m = $('#ov-material'); m.value = 'LNO'; m.dispatchEvent(new Event('change', { bubbles: true }));`);
