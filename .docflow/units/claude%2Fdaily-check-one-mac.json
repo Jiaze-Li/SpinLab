@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:42:41.599Z",
+  "updatedAt": "2026-12-26T06:52:03.314Z",
   "task": {
     "id": "claude/daily-check-one-mac",
     "branch": "claude/daily-check-one-mac",
     "title": "claude/daily-check-one-mac",
     "task": "Development branch: claude/daily-check-one-mac",
     "started": "2026-12-26T14:40:04+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Drop the separate golden result from the test of the required check",
     "next": "",
     "history": [
@@ -42,13 +42,15 @@
     ],
     "pr": {
       "number": 937,
-      "state": "open",
+      "state": "closed",
       "title": "Give the daily check either Mac and ask for one, not two",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/937",
-      "merged": false,
-      "updatedAt": "2026-12-26T06:42:27Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T06:51:50Z",
+      "closedAt": "2026-12-26T06:51:50Z",
+      "updatedAt": "2026-12-26T06:51:50Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T06:51:50Z",
+    "outcome": "Merged"
   }
 }
