@@ -18,7 +18,7 @@ SpinLab is used mainly through AI agents and its interface is kept as a fallback
 
 ## Replay of every flow at each checkup
 
-Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), one per 15 merged PRs) replays all queue flows on current `main`, so the fallback interface stays usable although most PRs no longer run it. The number of the checkup issue stands in for the PR number:
+Every architecture checkup ([AGENTS.md](../../AGENTS.md#architecture-rules), at most one every 2 days) replays all queue flows on current `main`, so the fallback interface stays usable although most PRs no longer run it. The number of the checkup issue stands in for the PR number:
 
 ```zsh
 python3 scripts/gui_validation/gui_queue.py enqueue --pr <checkup issue> --sha origin/main --flows every
