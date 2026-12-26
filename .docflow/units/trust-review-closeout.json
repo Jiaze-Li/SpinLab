@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T06:20:15.540Z",
+  "task": {
+    "id": "trust-review-closeout",
+    "branch": "trust-review-closeout",
+    "title": "trust-review-closeout",
+    "task": "Development branch: trust-review-closeout",
+    "started": "2026-12-26T14:19:58+08:00",
+    "status": "In progress",
+    "current": "Hand checkup Trust findings to the existing task order and follow up triggered ones",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "630c2865886fcd22a4895e45559bb06609849669",
+        "branch": "trust-review-closeout",
+        "timestamp": "2026-12-26T14:19:58+08:00",
+        "message": "Hand checkup Trust findings to the existing task order and follow up triggered ones"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
