@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import natural_key, read_json, write_json
-from .measured_kind import channel_geometry, measured_kind
+from .measured_kind import channel_geometry, measured_kind, rotation_plane
 
 RECORD_SCHEMA = "spinlab.raw-plots/v1"
 WEB_SCHEMA = "spinlab.raw-plots-web/v1"
@@ -167,6 +167,11 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         "review": [],
         "origins": dict(plot.get("origins") or {}),
     }
+    if test_info.get("test") == "rotation":
+        plane = rotation_plane(record.get("method"), record.get("fileName"))
+        entry["plane"] = plane or "XY"
+        if plane is None:
+            entry["planeDefaulted"] = True
     loop = plot.get("loop")
     if isinstance(loop, dict):
         entry["deltaR"] = loop.get("height")

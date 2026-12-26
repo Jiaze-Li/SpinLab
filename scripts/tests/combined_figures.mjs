@@ -355,6 +355,62 @@ const tests = {
     assert.ok(tRot.height > rot.height, `expected 6-temp stacked XY rotation (${tRot.height}) taller than overlaid (${rot.height})`);
   },
 
+  "xyRotation isolates planes, merges drifted fields, stacks multi-device with wafer separated, and supports horizontal panelSvgs"() {
+    // 1. Plane isolation + legacy default to XY
+    const mixed = [
+      { id: "xy_xx", geometry: "rxx", temperatureK: 80, fieldT: 8, device: "0deg", file: "XY_PN69_80K_8T.dat" },
+      { id: "xy_xy", geometry: "rxy", temperatureK: 80, fieldT: 8, device: "0deg", file: "XY_PN69_80K_8T.dat" },
+      { id: "leg_xx", geometry: "rxx", temperatureK: 80, fieldT: 8, device: "30deg", file: "legacy_80K_8T.dat" },
+      { id: "xz_xx", geometry: "rxx", temperatureK: 80, fieldT: 8, device: "0deg", file: "XZ_PN69_80K_8T.dat" },
+      { id: "xz_xy", geometry: "rxy", temperatureK: 80, fieldT: 8, device: "0deg", file: "XZ_PN69_80K_8T.dat" },
+    ];
+    const mixedCurves = Object.fromEntries(mixed.map((e) => [e.id, { x: [0, 90, 180, 270, 360], y: [10, 12, 10, 8, 10] }]));
+    const xyOnly = F.xyRotation(mixed, mixedCurves, { size: "full", plane: "XY" });
+    assert.equal(xyOnly.plane, "XY");
+    assert.deepEqual(plain(xyOnly.availablePlanes), ["XY", "XZ"]);
+    assert.ok(xyOnly.svg.includes('data-id="xy_xx"') && xyOnly.svg.includes('data-id="leg_xx"'));
+    assert.ok(!xyOnly.svg.includes('data-id="xz_xx"'), "XZ curve must not mix into XY figure");
+    assert.ok(/defaulted to XY/i.test(xyOnly.caption), "legacy unlabelled file must be noted in caption");
+    const xzOnly = F.xyRotation(mixed, mixedCurves, { size: "full", plane: "XZ" });
+    assert.equal(xzOnly.plane, "XZ");
+    assert.ok(xzOnly.svg.includes('data-id="xz_xx"') && !xzOnly.svg.includes('data-id="xy_xx"'));
+
+    // 2. Field-tolerance merging + Scenario 3 (PN69-like multi-device at 80 K · 8 T)
+    const devs = [
+      ["0deg", 8.00005078125, 839],
+      ["30deg", 8.0000296875, 933],
+      ["60deg", 8.000021875, 865],
+      ["90deg", 8.00005546875, 860],
+      ["120deg", 8.0000203125, 890],
+      ["240deg", 8.0000375, 865],
+      ["wafer", 8.0000265625, 97],
+    ];
+    const pnEntries = devs.flatMap(([dev, f]) => [
+      { id: `${dev}_xx`, geometry: "rxx", temperatureK: 80, fieldT: f, device: dev, plane: "XY" },
+      { id: `${dev}_xy`, geometry: "rxy", temperatureK: 80, fieldT: f, device: dev, plane: "XY" },
+    ]);
+    const pnCurves = {};
+    devs.forEach(([dev, , baseR]) => {
+      pnCurves[`${dev}_xx`] = { x: [0, 90, 180, 270, 360], y: [baseR - 7, baseR + 7, baseR - 7, baseR + 7, baseR - 7] };
+      pnCurves[`${dev}_xy`] = { x: [0, 90, 180, 270, 360], y: [-3, 3, -3, 3, -3] };
+    });
+    const pn = F.xyRotation(pnEntries, pnCurves, { size: "full", layout: "vertical" });
+    assert.equal(pn.mode, "device", "drifted 8.0000x T fields must merge to 8 T and select device mode");
+    assert.equal(pn.conditionText, "80 K · 8 T");
+    for (const lbl of ["0°", "30°", "60°", "90°", "120°", "240°", "wafer"]) {
+      assert.ok(pn.svg.includes(`>${lbl}<`), `expected device label ${lbl}`);
+    }
+    assert.equal((pn.svg.match(/>8 T</g) ?? []).length, 0, "multi-device mode must label devices, not repeat 8 T");
+    // wafer should be last (top) so 0° is first
+    assert.ok(pn.svg.indexOf('data-id="0deg_xx"') < pn.svg.indexOf('data-id="wafer_xx"'));
+
+    // 3. Horizontal layout & standalone panelSvgs
+    const horiz = F.xyRotation(pnEntries, pnCurves, { size: "small", layout: "horizontal", width: 200, panelHeight: 150 });
+    assert.ok(horiz.width > horiz.height, `horizontal rotation (${horiz.width}x${horiz.height}) should be wider than tall`);
+    assert.ok(horiz.panelSvgs.rxx.includes("<svg") && horiz.panelSvgs.rxy.includes("<svg"));
+    assert.equal(/<text\b/.test(horiz.panelSvgs.rxx), false, "small horizontal panelSvgs have no SVG text");
+  },
+
   "single-panel figures keep comfortable ~4:3 proportions in full and small sizes"() {
     assert.equal(F.computeR0, undefined, "MR/R0 math stays in SpinLab, not frontend JS");
     assert.equal(F.mrPercent, undefined, "MR percent math stays in SpinLab, not frontend JS");
