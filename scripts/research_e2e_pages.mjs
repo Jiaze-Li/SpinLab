@@ -4,10 +4,10 @@
 // <page-input.json> is written by scripts/research_e2e.py (the local site's address and the ids it was given). Nothing
 // leaves this machine; screenshots and timings go to <captures dir>.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { startChrome } from './start_chrome.mjs';
 
 const input = JSON.parse(readFileSync(resolve(process.argv[2] ?? ''), 'utf8'));
 const captures = resolve(process.argv[3] ?? '');
@@ -20,8 +20,7 @@ const prefix = (name) => name.split(' ')[0];
 const week2Prefixes = input.names.slice(10, 20).map(prefix).sort();
 
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-e2e-chrome-'));
-const chrome = spawn(chromePath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-  '--disable-background-networking', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const { chrome, wsUrl } = await startChrome(chromePath, profile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let ws;
 const pending = new Map();
@@ -54,11 +53,7 @@ async function until(fn, what, ms = 30000) {
 
 const report = { sizes: {} };
 try {
-  const portFile = join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i += 1) await sleep(100);
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
-  const info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  ws = new WebSocket(info.webSocketDebuggerUrl);
+  ws = new WebSocket(wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);

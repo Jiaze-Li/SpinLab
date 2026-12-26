@@ -50,6 +50,7 @@ for required_script in \
   "scripts/check_web_library_changes.py" \
   "scripts/publish_research_topics.py" \
   "scripts/verify_research_page.mjs" \
+  "scripts/start_chrome.mjs" \
   "scripts/tests/web_library_compare_harness.js" \
   "config/new_sample_form_schema.json" \
   "WebLibraryTemplate/index.html" \

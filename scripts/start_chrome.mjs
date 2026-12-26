@@ -1,4 +1,4 @@
-// Starts headless Chrome for the browser tests and returns it with its DevTools address and `output()`,
+// Starts headless Chrome for the published page check and the browser tests and returns it with its DevTools address and `output()`,
 // the last of what Chrome printed.
 // When Chrome does not come up, the error says whether it exited or was still starting, and shows
 // what Chrome itself printed. It stops waiting as soon as Chrome has exited, and removes the profile.
@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const LOG_CHARS = 4000;
 
 // The limit only ends a start that will never succeed; a busy GitHub machine has needed more than 10 s.
+// publish_research_topics.py counts these 30 s in the time it gives the whole page check.
 export async function startChrome(chromePath, profileDir, ms = 30000) {
   const chrome = spawn(chromePath, [
     '--headless=new',
@@ -29,7 +30,7 @@ export async function startChrome(chromePath, profileDir, ms = 30000) {
   // `close` comes after the last of stderr, so the message below is complete.
   chrome.on('close', (code, signal) => { ended ??= `exited (code ${code}, signal ${signal})`; });
   // Chrome's helper processes can outlive it and keep stderr open, and Node does not end while it is.
-  chrome.on('exit', () => { setTimeout(() => chrome.stderr.destroy(), 1000); });
+  chrome.on('exit', () => { setTimeout(() => chrome.stderr.destroy(), 1000).unref(); });
 
   const portFile = join(profileDir, 'DevToolsActivePort');
   const start = Date.now();

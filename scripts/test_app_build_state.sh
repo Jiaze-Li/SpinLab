@@ -40,7 +40,7 @@ setv 6.1.0
 echo 'package' > Package.swift
 echo icon > Resources/AppIcon.icns
 for f in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py \
-  check_web_library_changes.py publish_research_topics.py verify_research_page.mjs tests/web_library_compare_harness.js web_library_export/common.py; do echo x > "scripts/$f"; done
+  check_web_library_changes.py publish_research_topics.py verify_research_page.mjs start_chrome.mjs tests/web_library_compare_harness.js web_library_export/common.py; do echo x > "scripts/$f"; done
 echo '{}' > Sources/SpinLabApp/config/new_sample_form_schema.json
 echo page > Resources/WebLibraryTemplate/index.html
 save() { git add -A && git commit -qm "$1"; }

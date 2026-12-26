@@ -2,6 +2,7 @@
 // Online readability check for a published SpinLab research topic and update (#711).
 // Usage: node scripts/verify_research_page.mjs <spec.json>
 // Opens the update link and the topic link in headless Chrome via CDP and checks:
+//   - Chrome that does not start -> status: "notVerified", with what start_chrome.mjs says about it
 //   - HTTP 401/403 or login redirect -> status: "notVerified" (never bypass access control)
 //   - missing/blank page, stuck loading, error state, or failed JS/CSS -> status: "notReadable"
 //   - update title/summary rendered in DOM
@@ -9,10 +10,10 @@
 //   - zero-figure updates are judged by rendered text
 // Prints one JSON object to stdout. Exit code 0 always (caller reads status).
 import { get } from 'node:https';
-import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startChrome } from './start_chrome.mjs';
 
 const specPath = process.argv[2];
 if (!specPath || !existsSync(specPath)) {
@@ -113,23 +114,10 @@ if (!chromePath) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const profile = mkdtempSync(join(tmpdir(), 'spinlab-verify-page-'));
-const chrome = spawn(
-  chromePath,
-  [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
+let chrome;
 // On every way out, also process.exit(): Chrome writes its profile until it is gone, so retry.
 process.on('exit', () => {
-  try { chrome.kill('SIGKILL'); } catch {}
+  try { chrome?.kill('SIGKILL'); } catch {}
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch {}
 });
 
@@ -384,15 +372,16 @@ async function checkOnePage(sessionId, url, { expectText = false, checkImages = 
 
 const listeners = new Set();
 try {
-  const portFile = join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile); i += 1) await sleep(50);
-  if (!existsSync(portFile)) {
-    console.log(JSON.stringify({ status: 'notVerified', reason: 'Headless Chrome did not start in time.', checks: {} }));
+  let started;
+  try {
+    started = await startChrome(chromePath, profile);
+  } catch (error) {
+    const why = String(error.message || error).replace(/\s+/g, ' ').slice(0, 500);
+    console.log(JSON.stringify({ status: 'notVerified', reason: `Headless Chrome did not start: ${why}`, checks: {} }));
     process.exit(0);
   }
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
-  const info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  ws = new WebSocket(info.webSocketDebuggerUrl);
+  chrome = started.chrome;
+  ws = new WebSocket(started.wsUrl);
   await new Promise((done, fail) => { ws.onopen = done; ws.onerror = fail; });
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
@@ -452,5 +441,5 @@ try {
   else console.log(JSON.stringify({ status: 'notVerified', reason: `Browser check could not run (${String(error.message || error).slice(0, 200)}).`, checks: {} }));
 } finally {
   try { ws?.close(); } catch {}
-  chrome.kill('SIGKILL');
+  chrome?.kill('SIGKILL');
 }

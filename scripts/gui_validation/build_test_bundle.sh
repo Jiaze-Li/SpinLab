@@ -16,7 +16,7 @@ cp "$BIN_DIR/SpinLabApp" "$OUT/Contents/MacOS/SpinLabGUITest"
 for b in "$BIN_DIR"/*.bundle; do [[ -d $b && $b != *Tests* ]] && cp -R "$b" "$OUT/Contents/Resources/"; done
 PUBLISH_BUNDLE_DIR="$OUT/Contents/Resources/Publish"
 mkdir -p "$PUBLISH_BUNDLE_DIR/scripts/tests" "$PUBLISH_BUNDLE_DIR/config"
-for script_name in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py check_web_library_changes.py publish_research_topics.py verify_research_page.mjs; do
+for script_name in publish_web_library.sh export_static_library.py validate_web_library.py check_web_library_page.py check_web_library_changes.py publish_research_topics.py verify_research_page.mjs start_chrome.mjs; do
   cp "$ROOT/scripts/$script_name" "$PUBLISH_BUNDLE_DIR/scripts/$script_name"
   chmod +x "$PUBLISH_BUNDLE_DIR/scripts/$script_name"
 done

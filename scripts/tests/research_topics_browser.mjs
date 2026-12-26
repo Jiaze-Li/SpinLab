@@ -7,7 +7,7 @@ import http from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
-import { startChrome } from './start_chrome.mjs';
+import { startChrome } from '../start_chrome.mjs';
 
 const site = resolve(process.argv[2] ?? '');
 const captures = resolve(process.argv[3] ?? '');

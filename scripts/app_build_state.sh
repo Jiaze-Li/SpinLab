@@ -30,6 +30,7 @@ inputs=(
   scripts/check_web_library_changes.py
   scripts/publish_research_topics.py
   scripts/verify_research_page.mjs
+  scripts/start_chrome.mjs
   scripts/web_library_export
   scripts/tests/web_library_compare_harness.js
 )
