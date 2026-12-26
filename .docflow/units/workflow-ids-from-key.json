@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:08:09.796Z",
+  "updatedAt": "2026-12-26T07:09:38.232Z",
   "task": {
     "id": "workflow-ids-from-key",
     "branch": "workflow-ids-from-key",
@@ -8,15 +8,26 @@
     "task": "Development branch: workflow-ids-from-key",
     "started": "2026-12-26T15:07:42+08:00",
     "status": "In progress",
-    "current": "Take every workflow id from WorkflowKey and compare ids in one function",
+    "current": "Say in the search document that one lookup finds each workflow's store",
     "next": "",
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-26T15:09:24+08:00",
+        "text": "Take every workflow id from WorkflowKey and compare ids in one function"
+      }
+    ],
     "commits": [
       {
         "sha": "999ea62921acd460a81a1e8a3f169d5f5089f9c4",
         "branch": "workflow-ids-from-key",
         "timestamp": "2026-12-26T15:07:42+08:00",
         "message": "Take every workflow id from WorkflowKey and compare ids in one function"
+      },
+      {
+        "sha": "7c1a0344290c377f7d78a65626e2136ead2a8a74",
+        "branch": "workflow-ids-from-key",
+        "timestamp": "2026-12-26T15:09:24+08:00",
+        "message": "Say in the search document that one lookup finds each workflow's store"
       }
     ],
     "pr": null,
