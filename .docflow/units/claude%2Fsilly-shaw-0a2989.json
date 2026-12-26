@@ -19,7 +19,14 @@
         "message": "Let the 3ω screening read conditions through the standard reader"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 946,
+      "state": "open",
+      "title": "Let the 3ω screening read conditions through the standard reader",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/946",
+      "merged": false,
+      "updatedAt": "2026-12-26T07:12:52Z"
+    },
     "completed": null,
     "outcome": null
   }
