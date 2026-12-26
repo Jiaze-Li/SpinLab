@@ -9,7 +9,6 @@ protocol WorkbenchHeatmapControlsStore: WorkbenchWorkspaceProviding {
     var heatmapDisplayState: HeatmapTabRenderState { get }
     /// The hit that was actually analyzed; title tokens bind to it (never to the search list).
     var analyzedHit: WorkflowMeasurementSearchHit? { get }
-    var cachedSampleNumericDisplay: [String: [String: String]] { get }
     /// Numeric title values frozen when the hit was analyzed; nil only for legacy restored packs.
     var analyzedNumericDisplay: [String: String]? { get }
     /// Value of the `#tab` template token ("AFM" / "RSM").

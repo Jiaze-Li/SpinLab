@@ -39,13 +39,18 @@ struct V538WorkflowDispatchIdentityTests {
     }
 
     @MainActor
-    @Test("Every workflow id except MR has one page, and its store carries that id")
+    @Test("Every workflow id except MR has a page of its own, and the store of that page")
     func kindsComeFromWorkflowKeys() {
         let wfs = makeStore()
+        let stores: [WorkflowKey: AnyObject] = [
+            .ahe: wfs.aheWorkspace, .iv: wfs.ivWorkspace, .threeOmega: wfs.threeOmegaWorkspace, .rt: wfs.rtWorkspace,
+            .xyRotation: wfs.xyRotationWorkspace, .rsm: wfs.rsmWorkspace, .afm: wfs.afmWorkspace,
+        ]
         for key in WorkflowKey.allCases {
-            #expect(wfs.workspace(for: key.rawValue)?.workflowID == (key == .mr ? nil : key.rawValue))
+            #expect(wfs.workspace(for: key.rawValue) === stores[key])
         }
-        #expect(WorkflowKey.allCases.compactMap(WorkbenchWorkflowKind.init).count == WorkbenchWorkflowKind.allCases.count)
+        #expect(stores.count == WorkbenchWorkflowKind.allCases.count)
+        #expect(Set(WorkflowKey.allCases.compactMap(WorkbenchWorkflowKind.init)) == Set(WorkbenchWorkflowKind.allCases))
     }
 
     @Test("Workflow ids are compared without regard to case, and a missing id matches nothing")

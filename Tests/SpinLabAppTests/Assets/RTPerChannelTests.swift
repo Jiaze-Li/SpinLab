@@ -192,21 +192,29 @@ struct RTPerChannelTests {
         #expect(try P.resolve(e, first).identity.revision == 3 && P.resolve(e, second).identity.revision == 2)
     }
 
-    @Test("The Inbox stores each channel's device for an RT file, in any case of the id, and for no other workflow")
-    func inboxRecordsDevicePerChannel() {
-        let parser = FilenameRuleParser(ruleSet: loadSeededRulesForTest().ruleSet)
-        let hints = parser.parse(from: URL(fileURLWithPath: "/tmp/PN40/RT_ch1_30deg_ch2_60deg.dat"))
-        let pending = SpinLabDomain.PendingImport(id: UUID(), fileName: "x.dat", sourceFilePath: "/tmp/x.dat", parsedHints: hints)
-        func devices(_ workflow: String?, _ channels: [String]) -> [String?]? {
-            InboxArchiveApplyService().effectiveChannels(
-                of: V2IngestTarget(sampleUID: "smp_x", effectiveChannelIDs: channels), pending: pending, workflow: workflow
-            )?.map(\.device)
-        }
-        #expect(devices("RT", ["ch1", "ch2"]) == ["30deg", "60deg"])
-        #expect(devices("rt", ["ch1", "ch2"]) == ["30deg", "60deg"])
-        #expect(devices("RT", ["ch1"]) == [nil])
-        #expect(devices("ahe", ["ch1", "ch2"]) == [nil, nil])
-        #expect(devices(nil, ["ch1", "ch2"]) == [nil, nil])
+    @Test(
+        "Confirming a file in the Inbox stores each channel's device for RT, in any case of the id, and for no other workflow",
+        arguments: [("RT", ["ch1=30deg", "ch2=60deg"]), ("rt", ["ch1=30deg", "ch2=60deg"]), ("ahe", ["ch1=-", "ch2=-"])]
+    )
+    func inboxRecordsDevicePerChannel(workflow: String, stored: [String]) throws {
+        let e = try F.makeEnv(); defer { P.cleanup(e) }
+        let file = try WP1SourceIngestTests.writeFile(F.ppms(), name: "RT_ch1_30deg_ch2_60deg.dat")
+        let pending = SpinLabDomain.PendingImport(
+            id: UUID(), fileName: file.lastPathComponent, sourceFilePath: file.path, originalFilePath: file.path,
+            parsedHints: FilenameRuleParser(ruleSet: loadSeededRulesForTest().ruleSet).parse(from: file)
+        )
+        let draft = PendingImportConfirmationDraft(
+            batchName: "", sampleName: "", measurementName: "", workflowID: workflow, conditionValues: [:],
+            selectedExistingProjectName: PendingImportConfirmationDraft.noProjectOption, newProjectName: "",
+            v2Targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "op", effectiveChannelIDs: ["ch1", "ch2"])]
+        )
+        let result = try InboxArchiveApplyService(makeAssetService: { _ in e.service }).apply(
+            pending: pending, targets: [], libraryIndex: try e.s.store.syncIndexFromFilesystem(rootURL: e.root),
+            libraryStore: e.s.store, libraryRootURL: e.root, draft: draft
+        )
+        let source = try #require(result.v2TargetResults.first?.sourceID)
+        let channels = try #require(try e.service.effectiveChannels(sourceID: source, rootURL: e.root))
+        #expect(channels.map { "\($0.id)=\($0.device ?? "-")" } == stored)
     }
 
     @Test("Each channel's device comes from its own part of the file name, never from the channel number")
