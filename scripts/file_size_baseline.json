@@ -4,7 +4,7 @@
   },
   "types": {
     "AHEWorkspaceStore": 980,
-    "LibraryAssetService": 4256,
+    "LibraryAssetService": 4252,
     "LibraryFeatureStore": 1375,
     "LibraryStore": 1817,
     "RulesBootstrapper": 976,

@@ -108,16 +108,20 @@ enum StandardizationDisposition: Equatable, Sendable {
     case profile(String)
     /// The file is kept as a Source and is never turned into a Dataset.
     case declined
+    /// Registered as an incomplete measurement (#936): kept as a Source, never converted, plotted or analysed.
+    case incomplete
 
     static let interpretationKey = "standardization.disposition"
-    /// Stored as `declined` or `profile:<id>`.
+    /// Stored as `declined`, `incomplete` or `profile:<id>`.
     private static let declinedValue = "declined"
+    private static let incompleteValue = "incomplete"
     static let declinedInterpretation = [interpretationKey: declinedValue]
     private static let profilePrefix = "profile:"
 
     init?(interpretation: [String: String]) {
         guard let value = interpretation[Self.interpretationKey] else { return nil }
         if value == Self.declinedValue { self = .declined; return }
+        if value == Self.incompleteValue { self = .incomplete; return }
         guard value.hasPrefix(Self.profilePrefix), value.count > Self.profilePrefix.count else {
             // An unreadable record must not be mistaken for "no decision".
             self = .declined
@@ -126,9 +130,19 @@ enum StandardizationDisposition: Equatable, Sendable {
         self = .profile(String(value.dropFirst(Self.profilePrefix.count)))
     }
 
-    /// Whether this profile may be offered for the Source (a declined Source offers none).
+    /// Whether this profile may be offered for the Source (a declined or incomplete Source offers none).
     static func allows(profileID: String, in record: SourceContextRecord?) -> Bool {
         (try? resolve(record, requested: profileID)) != nil
+    }
+
+    /// Refusal for a Source routed outside the mapping profiles when it is registered `declined` or `incomplete`.
+    static func unmappedRefusal(_ record: SourceContextRecord?) -> StandardizationRejected? {
+        guard let record, let disposition = Self(interpretation: record.interpretation) else { return nil }
+        switch disposition {
+        case .declined: return StandardizationRejected(code: "standardization_declined", detail: "this file was decided not to be standardized")
+        case .incomplete: return StandardizationRejected(code: "incomplete_scan", detail: "this measurement is registered as incomplete")
+        case .profile: return nil
+        }
     }
 
     /// The profile a standardization of this Source may ask for, or a refusal. `requested` is a manual
@@ -138,6 +152,8 @@ enum StandardizationDisposition: Equatable, Sendable {
         switch disposition {
         case .declined:
             throw StandardizationRejected(code: "standardization_declined", detail: "this file was decided not to be standardized")
+        case .incomplete:
+            throw StandardizationRejected(code: "incomplete_scan", detail: "this measurement is registered as incomplete")
         case let .profile(id):
             guard requested == nil || requested == id else {
                 throw StandardizationRejected(code: "mapping_incompatible", detail: "this file is bound to profile '\(id)'")
@@ -301,6 +317,7 @@ enum StandardizationRefusalText {
         case "consistency_check_failed": return "the data contradicts the mapping"
         case "mapping_required": return "this file type is only read through a measurement mapping"
         case "standardization_declined": return "this file was decided not to be standardized"
+        case "incomplete_scan": return "the measurement did not finish"
         case "no_data_rows": return "the file has a header but no data rows"
         case "not_a_field_sweep": return "the file does not contain field sweeps"
         case "slice_not_contiguous": return "a measurement condition comes back later in the file"
@@ -326,6 +343,7 @@ enum StandardizationRefusalText {
         case "not_a_field_sweep", "slice_not_contiguous", "slice_column_missing", "harmonic_inconsistent", "mapping_required":
             return "The file stays stored only. Split or repair the original measurement if it should be analysed."
         case "standardization_declined": return "Recorded when the file was stored; it stays stored only."
+        case "incomplete_scan": return "The original file is kept and not converted, plotted or analysed."
         case "channel_unconfirmed", "missing_required_context":
             return "Use Fill in missing info, then choose Standardize again."
         case "channel_conflict", "missing_required_signal":

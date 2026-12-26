@@ -32,7 +32,14 @@ struct RTDefaultMappingTests {
             "ahe_ppms_resistivity@1 AHE 09497affff5840cea48389ba819174dad795ca9b5d129459760e59867df9d450",
             "threeomega_zurich_lvm@2 3w 48904bc41be02a341e3ffc7fe81a5a8451d097b0c49958e7be34e7b6234bbb7c",
             "threeomega_zurich_lvm_1omega_only@2 3w e5e7ccdd6b7ff5c8a3b3f63d561214ac45f58d70175a0a860b6c348032e908f7",
-            "threeomega_csv_sr830@4 3w c74ebc29b5396741323c8cac2b1da0209d3e9172d7ef32c661d52216f4ed26f1"
+            "threeomega_csv_sr830@4 3w c74ebc29b5396741323c8cac2b1da0209d3e9172d7ef32c661d52216f4ed26f1",
+            "mr_ppms_resistivity@1 MR f30a14a3efd9869e2a7f15d9d739e40cb246637abe5844e35ad2117c1823d1e5",
+            "ahe_zurich_lvm@1 ahe 903d6763e89992fc5c973c42d28cc550341e90a9e9ed46b7892d24cfbad903db",
+            "threeomega_zurich_lvm_3omega_only@1 3w 40b7e8166f695cde00ef510a84adc806eb0277e8c7d36b7fff6a8557d4f47d55",
+            "threeomega_zurich_lvm_2nd_only_3omega@1 3w f4805146fe0783a4ef25b19fbbf2fa658e9daf3a96a0a6d87fd1e6ab73f7dabb",
+            "threeomega_zurich_lvm_2omega_only@1 3w d455bc3d7de96b099b42a9cc6d52356b0e3a14244d5b3bdd60409f9b05be1406",
+            "threeomega_zurich_lvm_21col_3omega_only@1 3w 1d3e95a168c46f95abd9ecc8f00f3748b144905fb28a01f6c3439b280189d226",
+            "threeomega_zurich_lvm_21col_1omega_only@1 3w b066cae386f3d303c63e1f25b9587d3c30d0c59ae3b8894f78b85f273ca37fb2"
         ])
     }
 
@@ -93,7 +100,7 @@ struct RTDefaultMappingTests {
 
     @Test("LVM: 21 columns, a harmonic or transverse marker in the name, another header or no valid Rxx refuse")
     func lvmRefusals() throws {
-        #expect(try refusal(F.lvm(width: 21), name: "a_RT.lvm", channels: nil) == "unsupported_layout")
+        #expect(try refusal(F.lvm(width: 21), name: "a_RT.lvm", channels: nil) == "mapping_missing")
         for name in ["a_2w_RT.lvm", "a_3w_RT.lvm", "a_2ω_RT.lvm", "a_3ω_RT.lvm", "a_Rxy_RT.lvm"] {
             #expect(try refusal(F.lvm(), name: name, channels: nil) == "mapping_missing", "\(name)")
         }

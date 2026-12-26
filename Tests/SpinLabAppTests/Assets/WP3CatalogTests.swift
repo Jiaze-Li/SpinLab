@@ -124,15 +124,15 @@ struct WP3CatalogTests {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
         let ok = try Self.store(e, uid: e.s.uidA)
         let pending = try Self.store(e, uid: e.s.uidA, name: "pending.dat", standardize: false)
-        let mr = try Self.store(e, uid: e.s.uidB, name: "MR_run.dat", workflow: "mr", channels: nil)
+        let refused = try Self.store(e, uid: e.s.uidB, name: "notes.xyz", workflow: "mr", channels: nil)
         var catalog = try e.service.listMeasurementCatalog(rootURL: e.s.root)
         #expect(catalog.datasets.map(\.datasetID) == [ok.datasetIDs[0]])
-        #expect(Set(catalog.sourceOnly.map(\.sourceID)) == [pending.sourceID, mr.sourceID])
+        #expect(Set(catalog.sourceOnly.map(\.sourceID)) == [pending.sourceID, refused.sourceID])
         #expect(catalog.sourceOnly.first { $0.sourceID == pending.sourceID }?.standardization == .pending)
 
         _ = try e.s.store.moveSampleToTrash(sample: e.s.sampleA, rootURL: e.s.root)
         catalog = try e.service.listMeasurementCatalog(rootURL: e.s.root)
-        #expect(catalog.datasets.isEmpty && catalog.sourceOnly.map(\.sourceID) == [mr.sourceID])
+        #expect(catalog.datasets.isEmpty && catalog.sourceOnly.map(\.sourceID) == [refused.sourceID])
     }
 
     // MARK: AC7 — the read seam

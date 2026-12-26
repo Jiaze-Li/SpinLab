@@ -262,11 +262,17 @@ struct P5bThreeOmegaStandardReadTests {
         #expect(Self.close(result.iRms, Self.iRms) && reading.input.concerns.isEmpty)
     }
 
-    @Test("An LVM whose rows do not give one current is not standardized")
+    @Test("An LVM with one outlier current row standardizes using median inliers; zero resistance stays refused")
     func inconsistentCurrent() throws {
         let e = try Self.env(); defer { P.cleanup(e) }
+        let resolved = try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe(), badRow: 7), conditions: Self.conditions())
+        let (result, _) = try Self.v2Result(resolved)
+        #expect(Self.close(result.iRms, Self.iRms))
+        guard case let .standardized(ds) = resolved.table else { Issue.record("expected standardized"); return }
+        #expect(ds.diagnostics.contains { $0.code == "derived.currentOutlierRows" })
+        let other = try Self.env(); defer { P.cleanup(other) }
         #expect(throws: NotStandardized.self) {
-            try Self.dataset(e, lvm: Self.lvm(Self.fieldsOe(), badRow: 7), conditions: Self.conditions())
+            try Self.dataset(other, lvm: Self.lvm(Self.fieldsOe(), currentScale: 0), conditions: Self.conditions())
         }
     }
 

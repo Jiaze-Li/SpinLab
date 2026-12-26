@@ -30,25 +30,45 @@ extension MeasurementStandardizer {
         measurement: LoadedMeasurement, profile: MeasurementMappingProfile, context: MeasurementMappingContext,
         appliedAt: String
     ) throws -> [SlicedStandardizedDataset] {
+        try standardizeAllWithNotices(measurement: measurement, profile: profile, context: context, appliedAt: appliedAt).datasets
+    }
+
+    static func standardizeAllWithNotices(
+        measurement: LoadedMeasurement, profile: MeasurementMappingProfile, context: MeasurementMappingContext,
+        appliedAt: String
+    ) throws -> (datasets: [SlicedStandardizedDataset], notices: [String]) {
         if profile.datasetPerChannel == true, let channels = context.effectiveChannels, channels.count > 1 {
-            return try standardizeChannels(
+            return (try standardizeChannels(
                 measurement: measurement, profile: profile, context: context, channels: channels, appliedAt: appliedAt
-            )
+            ), [])
         }
         guard let sliceBy = profile.sliceBy else {
-            return [SlicedStandardizedDataset(
+            return ([SlicedStandardizedDataset(
                 sliceKey: nil,
                 dataset: try standardize(measurement: measurement, profile: profile, context: context, appliedAt: appliedAt)
-            )]
+            )], [])
         }
         try MeasurementMappingSelector.preflight(measurement)
         let runs = try contiguousRuns(measurement: measurement, sliceBy: sliceBy)
-        return try runs.map { run in
+        var kept: [SlicedStandardizedDataset] = []
+        var skipped: [String] = []
+        for run in runs {
             let part = rows(of: measurement, run.rows)
-            let dataset = try standardize(measurement: part, profile: profile, context: context, appliedAt: appliedAt)
+            let dataset = try standardize(measurement: part, profile: profile, context: context, appliedAt: appliedAt, checkCompleteness: false)
+            if case let .incomplete(reason) = MeasurementCompleteness.checkMappedSlice(dataset, source: part) {
+                skipped.append("skipped incomplete run '\(run.key)': \(reason)")
+                continue
+            }
             try requireFieldSweep(dataset, key: run.key)
-            return SlicedStandardizedDataset(sliceKey: run.key, dataset: dataset)
+            kept.append(SlicedStandardizedDataset(sliceKey: run.key, dataset: dataset))
         }
+        guard !kept.isEmpty else {
+            throw StandardizationRejected(
+                code: "incomplete_scan",
+                detail: skipped.isEmpty ? "all runs were incomplete" : skipped.joined(separator: "; ")
+            )
+        }
+        return (kept, skipped)
     }
 
     /// The one Dataset a correction may remake: the run this Dataset came from, and only if the file still
@@ -83,15 +103,15 @@ extension MeasurementStandardizer {
             return texts
         }
         var runs: [(key: String, rows: Range<Int>)] = []
-        var seen: Set<String> = []
+        var counts: [String: Int] = [:]
         var start = 0
         func key(_ row: Int) -> String { identity(columns.map { $0[row] }, names: sliceBy) }
         for row in 1...measurement.rowCount {
             if row < measurement.rowCount, key(row) == key(start) { continue }
-            let name = key(start)
-            guard seen.insert(name).inserted else {
-                throw StandardizationRejected(code: "slice_not_contiguous", detail: "'\(name)' appears in two separate runs of rows")
-            }
+            let base = key(start)
+            let occurrence = (counts[base] ?? 0) + 1
+            counts[base] = occurrence
+            let name = occurrence == 1 ? base : "\(base)#\(occurrence)"
             runs.append((name, start..<row))
             start = row
         }

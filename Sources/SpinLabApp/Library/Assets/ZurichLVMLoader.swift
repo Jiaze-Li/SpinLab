@@ -129,7 +129,7 @@ struct ZurichLVMLoader {
         var columnValues = Array(repeating: [Double](), count: columnCount)
         var diagnostics: [MeasurementDiagnostic] = []
 
-        if columnCount > Self.maximumColumnCount {
+        if columnCount > Self.maximumColumnCount && columnCount != 21 {
             let declaredDesc = headerMeta.declaredColumnNames.isEmpty
                 ? "none"
                 : "\(headerMeta.declaredColumnNames.count)"
@@ -149,17 +149,17 @@ struct ZurichLVMLoader {
         }
 
         for (lineIndex, line) in dataLines.enumerated() {
-            let parts = line.components(separatedBy: "\t")
+            var parts = line.components(separatedBy: "\t")
                             .map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count >= columnCount else {
-                // The row is dropped exactly as before; the diagnostic makes that fact visible.
+            if parts.count < columnCount {
+                // Keep short rows in place with missing cells stored as NaN (#936).
                 diagnostics.append(MeasurementDiagnostic(
-                    code: "malformedRow.dropped",
-                    message: "Data row \(lineIndex) had \(parts.count) fields, expected \(columnCount); the row was dropped.",
+                    code: "malformedRow.tooFewFields",
+                    message: "Data row \(lineIndex) had \(parts.count) fields, expected \(columnCount); missing fields stored as NaN.",
                     columnKey: nil,
                     rowIndex: lineIndex
                 ))
-                continue
+                parts += Array(repeating: "", count: columnCount - parts.count)
             }
             // A stray trailing tab (empty extra fields only) is not worth a diagnostic per row.
             if parts.count > columnCount, parts[columnCount...].contains(where: { !$0.isEmpty }) {

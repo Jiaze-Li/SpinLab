@@ -89,13 +89,21 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     /// choice belong here; the one kind is excitation current = in-phase voltage / resistance.
     struct DerivedColumn: Codable, Equatable, Sendable {
         var kind: String
-        var voltage: SignalReference
-        var resistance: SignalReference
+        var voltage: SignalReference?
+        var resistance: SignalReference?
 
-        /// The excitation current this gives: same harmonic and (rms) amplitude as the voltage.
-        var semantics: MeasurementColumnSemantics {
-            MeasurementColumnSemantics(
-                quantity: .current, role: .excitation, harmonic: voltage.harmonic ?? .unknown, component: nil,
+        /// The excitation current this gives: `currentFromVoltageOverResistance` yields RMS `V / R`;
+        /// `currentFromContextCondition` carries the confirmed current condition with its declared basis.
+        func resolvedSemantics(conditionAmplitudeBasis: [String: AmplitudeBasis]?) -> MeasurementColumnSemantics {
+            if kind == MeasurementMappingProfile.currentFromContextKind {
+                let basis = conditionAmplitudeBasis?[BuiltInConditionID.current]
+                return MeasurementColumnSemantics(
+                    quantity: .current, role: .excitation, harmonic: basis == .dc ? .dc : .order(1), component: nil,
+                    amplitudeBasis: basis, valueOrigin: .setpoint, channelSlot: measurementFileChannelID
+                )
+            }
+            return MeasurementColumnSemantics(
+                quantity: .current, role: .excitation, harmonic: voltage?.harmonic ?? .unknown, component: nil,
                 amplitudeBasis: .rms, valueOrigin: .instrumentComputed, channelSlot: measurementFileChannelID
             )
         }
@@ -129,12 +137,15 @@ struct MeasurementMappingProfile: Codable, Equatable, Sendable {
     /// (see `MeasurementStandardizer.standardizeChannels`). Changing it needs a higher `version`.
     var datasetPerChannel: Bool? = nil
     var derivedColumns: [DerivedColumn]? = nil
+    /// Columns at or above this index are kept unmapped and ignored by matching/undeclared checks (e.g. 21-column LVM Zurich columns 11..20).
+    var ignoreColumnsFromIndex: Int? = nil
 
     static let channelPlaceholder = "{N}"
     /// Auxiliary entry meaning "bridge columns of the binding template whose channel is not confirmed".
     static let unconfirmedBridgeResistance = "UnconfirmedBridgeResistance"
     static let ratioCheckKind = "resistanceMatchesVoltageOverCurrent"
     static let currentFromRatioKind = "currentFromVoltageOverResistance"
+    static let currentFromContextKind = "currentFromContextCondition"
 
     /// Canonical encoding: the persisted snapshot and the content hash are made from it.
     func canonicalJSON() throws -> String {
@@ -353,19 +364,39 @@ enum MeasurementMappingValidator {
         for key in (profile.conditionAmplitudeBasis ?? [:]).keys where !["current", "voltage"].contains(key) {
             return "conditionAmplitudeBasis only describes 'current' or 'voltage', not '\(key)'"
         }
+        if let limit = profile.ignoreColumnsFromIndex, limit < 0 {
+            return "ignoreColumnsFromIndex must be non-negative"
+        }
         for derived in profile.derivedColumns ?? [] {
-            if derived.kind != MeasurementMappingProfile.currentFromRatioKind { return "unknown derived column '\(derived.kind)'" }
             if profile.deviceScope != .singleDevice { return "derived columns are only for singleDevice profiles" }
-            for (reference, family) in [(derived.voltage, PhysicalQuantityUnitFamily.voltage), (derived.resistance, .resistance)] {
-                if PhysicalQuantityRegistry.unitFamily(for: reference.quantity) != family { return "derived column uses the wrong quantity" }
-                if let problem = referenceProblem(reference, in: candidates) { return problem }
+            if derived.kind == MeasurementMappingProfile.currentFromContextKind {
+                if derived.voltage != nil || derived.resistance != nil {
+                    return "currentFromContextCondition takes no voltage or resistance reference"
+                }
+                guard (profile.requiredContext ?? []).contains(BuiltInConditionID.current) else {
+                    return "currentFromContextCondition needs 'current' in requiredContext"
+                }
+                guard profile.conditionAmplitudeBasis?[BuiltInConditionID.current] != nil else {
+                    return "currentFromContextCondition needs conditionAmplitudeBasis['current']"
+                }
+            } else if derived.kind == MeasurementMappingProfile.currentFromRatioKind {
+                guard let voltageRef = derived.voltage, let resistanceRef = derived.resistance else {
+                    return "currentFromVoltageOverResistance needs voltage and resistance references"
+                }
+                for (reference, family) in [(voltageRef, PhysicalQuantityUnitFamily.voltage), (resistanceRef, .resistance)] {
+                    if PhysicalQuantityRegistry.unitFamily(for: reference.quantity) != family { return "derived column uses the wrong quantity" }
+                    if let problem = referenceProblem(reference, in: candidates) { return problem }
+                }
+                let voltage = candidates.filter {
+                    matches($0, quantity: voltageRef.quantity, role: voltageRef.role, harmonic: voltageRef.harmonic, component: voltageRef.component)
+                }
+                if Set(voltage.map(\.amplitudeBasis)) != [.rms] { return "a current is only derived from an rms voltage" }
+            } else {
+                return "unknown derived column '\(derived.kind)'"
             }
-            let voltage = candidates.filter {
-                matches($0, quantity: derived.voltage.quantity, role: derived.voltage.role, harmonic: derived.voltage.harmonic, component: derived.voltage.component)
-            }
-            if Set(voltage.map(\.amplitudeBasis)) != [.rms] { return "a current is only derived from an rms voltage" }
-            if let violation = derived.semantics.violation { return violation }
-            candidates.append(derived.semantics)
+            let derivedSemantics = derived.resolvedSemantics(conditionAmplitudeBasis: profile.conditionAmplitudeBasis)
+            if let violation = derivedSemantics.violation { return violation }
+            candidates.append(derivedSemantics)
         }
         for requirement in profile.requiredSignals {
             if !["file", "perConfirmedChannel"].contains(requirement.scope) { return "unknown signal scope '\(requirement.scope)'" }

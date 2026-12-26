@@ -17,7 +17,7 @@ struct MeasurementMappingConfiguration: Sendable {
     /// of `measurement_mappings.default.json` as `measurement_mappings.json` in the active Rules Book;
     /// without a matching profile, enabled workflows stay Source-only with user-facing guidance.
     static let production = MeasurementMappingConfiguration(
-        enabledWorkflows: Set([WorkflowKey.rt, .ahe, .threeOmega].map(\.rawValue)),
+        enabledWorkflows: Set([WorkflowKey.rt, .ahe, .threeOmega, .mr].map(\.rawValue)),
         loadBook: { MeasurementMappingBookLoader.load(configDirectoryURL: RuleLoader.currentBookPaths?.configDirectoryURL) },
         filenameRules: {
             let loaded = RuleLoader.shared.loadCached()

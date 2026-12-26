@@ -32,6 +32,9 @@ enum MeasurementTableAdapterSupport {
 
     static func item(from measurement: LoadedMeasurement) throws -> [StandardizedDatasetItem] {
         try MeasurementMappingSelector.requireDataRows(measurement)
+        if case let .incomplete(reason) = MeasurementCompleteness.checkUnmapped(measurement) {
+            throw StandardizationRejected(code: "incomplete_scan", detail: reason)
+        }
         return [StandardizedDatasetItem(content: try MeasurementTableCodec.encode(measurement), signalLocators: [])]
     }
 }
@@ -55,8 +58,8 @@ struct PPMSDATStandardizationAdapter: MeasurementTableLoadingAdapter {
     }
 }
 
-/// Zurich `.lvm`. Any dropped data row refuses the Dataset (P1); truncation and non-numeric
-/// fields are recorded as diagnostics only.
+/// Zurich `.lvm`. Short rows are kept with NaN padding and diagnostics (#936); mixed-width rows
+/// or unsupported widths (>11 other than 21) are refused with `unsupported_layout`.
 struct ZurichLVMStandardizationAdapter: MeasurementTableLoadingAdapter {
     var adapterID: String { "zurich_lvm@1" }
 
@@ -71,27 +74,20 @@ struct ZurichLVMStandardizationAdapter: MeasurementTableLoadingAdapter {
                 try ZurichLVMLoader().load(fileURL: $0)
             }
         } catch let error as ZurichLVMLoader.LoadError {
-            throw StandardizationRejected(code: "unsupported_layout", detail: error.localizedDescription)
+            switch error {
+            case .noDataRows:
+                throw StandardizationRejected(code: "no_data_rows", detail: error.localizedDescription)
+            case .markerNotFound:
+                throw StandardizationRejected(code: "unsupported_layout", detail: error.localizedDescription)
+            }
         } catch let error as MeasurementTableAdapterSupport.TemporaryFileError {
             throw error.underlying   // retryable technical error, not a refusal
         } catch {
             // Unreadable bytes (e.g. not UTF-8) fail the same way on every retry: a refusal, not a retryable error.
             throw StandardizationRejected(code: "parse_error", detail: error.localizedDescription)
         }
-        let dropped = measurement.diagnostics.filter { $0.code == "malformedRow.dropped" }
-        guard dropped.isEmpty else {
-            throw StandardizationRejected(
-                code: "rows_dropped",
-                detail: "\(dropped.count) data row(s) could not be read and would have been dropped; the original file is kept."
-            )
-        }
-        let hasUnsupportedLayout = measurement.diagnostics.contains { $0.code == "layout.unsupportedLayout" }
-            || measurement.signals.count > ZurichLVMLoader.maximumColumnCount
-        guard !hasUnsupportedLayout else {
-            throw StandardizationRejected(
-                code: "unsupported_layout",
-                detail: "Detected \(measurement.signals.count)-column or mixed-width LVM layout (supported: \(ZurichLVMLoader.maximumColumnCount)); this layout is not yet supported for standardization without confirmation. The original file is kept."
-            )
+        if let unsupported = measurement.diagnostics.first(where: { $0.code == "layout.unsupportedLayout" }) {
+            throw StandardizationRejected(code: "unsupported_layout", detail: unsupported.message)
         }
         return measurement
     }
@@ -120,12 +116,11 @@ struct RSMTextStandardizationAdapter: AssetStandardizationAdapter {
     }
 }
 
-/// Chooses the adapter for a stored Source by *container format* (file suffix). The confirmed
-/// workflow only matters to veto: an explicitly confirmed MR (or other adapter-less) classification
-/// never gets a Dataset. An unknown workflow does not block faithful standardization.
+/// Chooses the adapter for a stored Source by *container format* (file suffix). An unknown
+/// workflow does not block faithful standardization, and MR uses the PPMS `.dat` adapter (#936).
 enum StandardizationAdapterRegistry {
-    /// Confirmed workflows for which no Dataset is made. MR keeps only the data classification.
-    static let adapterlessWorkflows: [WorkflowKey] = [.mr]
+    /// Confirmed workflows for which no Dataset is made.
+    static let adapterlessWorkflows: [WorkflowKey] = []
 
     static func adapter(fileName: String, confirmedWorkflowID: String?) -> (any AssetStandardizationAdapter)? {
         let workflow = confirmedWorkflowID?.trimmingCharacters(in: .whitespacesAndNewlines)
