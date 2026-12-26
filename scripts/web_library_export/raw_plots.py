@@ -81,18 +81,29 @@ def _stray(entry: dict[str, Any], curve: dict[str, Any]) -> dict[str, Any]:
     return {"stray": True, "review": [*entry["review"], f"A reading jumps away from the loop at {where}, so ΔR is not compared."]}
 
 
+def _harmonic_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
 def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] | None:
     """A lock-in loop for the overview: the signal component of its harmonic, or any component while the harmonic is not known."""
-    loop, component, harmonic = plot.get("loop"), plot.get("component"), plot.get("harmonic")
-    if not isinstance(loop, dict) or component is None or SIGNAL.get(harmonic, component) != component:
+    loop, component, harmonic = plot.get("loop"), plot.get("component"), _harmonic_int(plot.get("harmonic"))
+    comp_norm = component.lower() if isinstance(component, str) else component
+    if not isinstance(loop, dict) or comp_norm is None or SIGNAL.get(harmonic, comp_norm) != comp_norm:
         return None
     temperature = plot.get("temperatureK")
     entry = {
-        "id": plot_id(record, plot), "harmonic": harmonic, "component": component, "device": record.get("device"),
+        "id": plot_id(record, plot), "harmonic": harmonic, "component": comp_norm, "device": record.get("device"),
         "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
         "currentMA": plot.get("currentMA"), "deltaR": loop.get("height"), "unit": loop.get("unit"), "ratio": loop.get("ratio"),
         "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
-        "review": plot.get("review") or [], "origins": plot.get("origins") or {},
+        "review": list(plot.get("review") or []), "origins": dict(plot.get("origins") or {}),
     }
     if loop.get("absent"):
         entry["absent"] = loop["absent"]
@@ -104,8 +115,9 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
     x_quantity = plot.get("xQuantity")
     if x_quantity in ("position", "reciprocal", None):
         return None
-    component, harmonic = plot.get("component"), plot.get("harmonic")
-    if component is not None and SIGNAL.get(harmonic, component) != component:
+    component, harmonic = plot.get("component"), _harmonic_int(plot.get("harmonic"))
+    comp_norm = component.lower() if isinstance(component, str) else component
+    if comp_norm is not None and SIGNAL.get(harmonic, comp_norm) != comp_norm:
         return None
     temperature = plot.get("temperatureK")
     signal_name = plot.get("signal")
@@ -116,7 +128,7 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         "xQuantity": x_quantity,
         "signal": signal_name,
         "harmonic": harmonic,
-        "component": component,
+        "component": comp_norm,
         "device": record.get("device"),
         "temperatureK": temperature_group(record.get("temperatureK") if temperature is None else temperature),
         "currentMA": plot.get("currentMA"),
@@ -124,8 +136,8 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         "geometry": geometry,
         "measuredAt": record.get("measuredAt"),
         "file": record.get("fileName"),
-        "review": plot.get("review") or [],
-        "origins": plot.get("origins") or {},
+        "review": list(plot.get("review") or []),
+        "origins": dict(plot.get("origins") or {}),
     }
     if test_info.get("testReview"):
         entry["testReview"] = test_info["testReview"]

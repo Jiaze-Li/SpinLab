@@ -459,13 +459,22 @@
     if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No AHE curves available." };
     const tColors = temperatureColors(usable.map((e) => e.temperatureK));
     const displayCurves = usable.map((e) => toDisplayCurve(e, curves[e.id]));
-    const items = usable.map((e, i) => ({
-      id: e.id,
-      label: formatTemp(e.temperatureK),
-      curve: { x: displayCurves[i].x, y: displayCurves[i].y },
-      color: tColors.get(e.temperatureK) ?? SERIES[0],
-    }));
-    const baseUnit = displayCurves.some((c) => c.baseUnit === "V") ? "V" : "Ω";
+    const hasOhm = displayCurves.some((c) => c.baseUnit === "Ω");
+    const hasVolt = displayCurves.some((c) => c.baseUnit === "V");
+    const baseUnit = hasOhm ? "Ω" : "V";
+    const items = [];
+    usable.forEach((e, i) => {
+      if (hasOhm && hasVolt && displayCurves[i].baseUnit !== baseUnit) {
+        missing.push(`${e.id}: omitted (unit ${displayCurves[i].baseUnit} differs from ${baseUnit})`);
+        return;
+      }
+      items.push({
+        id: e.id,
+        label: formatTemp(e.temperatureK),
+        curve: { x: displayCurves[i].x, y: displayCurves[i].y },
+        color: tColors.get(e.temperatureK) ?? SERIES[0],
+      });
+    });
     const panel = renderStackPanel(items, {
       ...opts,
       baseUnit,
@@ -534,14 +543,15 @@
     if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No MR curves available." };
     const converted = usable.map((e) => {
       const c = curves[e.id];
-      return { e, res: mrPercent(c.x, c.y), x: c.x };
+      return { e, res: mrPercent(c.x, c.y), x: c.x, rawY: c.y };
     });
     const anyFallback = converted.some((it) => it.res.fallback);
     const tColors = temperatureColors(usable.map((e) => e.temperatureK));
-    const items = converted.map(({ e, res, x }) => ({
+    // Never mix % and raw Ω on one axis: if any curve lacks R(0), show recorded Ω for all curves.
+    const items = converted.map(({ e, res, x, rawY }) => ({
       id: e.id,
       label: formatTemp(e.temperatureK),
-      curve: { x, y: res.y },
+      curve: { x, y: anyFallback ? rawY : res.y },
       color: tColors.get(e.temperatureK) ?? SERIES[0],
     }));
     const panel = renderStackPanel(items, {
@@ -611,7 +621,12 @@
         const sy = c.y.map((v) => v + offsets[i]);
         inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, sy, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${small ? 1.0 : 1.3}"/>`);
         if (!small) {
-          inner.push(endLabel(frame.toX(360) - 4, frame.toY(sy[sy.length - 1]), varyField ? `${rv} T` : formatTemp(rv)));
+          // Place the end label at the point closest to φ = 360° (largest angle), not blindly the last array element.
+          let endIdx = 0;
+          for (let k = 1; k < c.x.length; k += 1) {
+            if (Number.isFinite(c.x[k]) && (!Number.isFinite(c.x[endIdx]) || c.x[k] > c.x[endIdx])) endIdx = k;
+          }
+          inner.push(endLabel(frame.toX(c.x[endIdx]) - 4, frame.toY(sy[endIdx]), varyField ? `${rv} T` : formatTemp(rv)));
         }
       });
       out.push(`<g transform="translate(0 ${yOffset})">${inner.join("")}</g>`);

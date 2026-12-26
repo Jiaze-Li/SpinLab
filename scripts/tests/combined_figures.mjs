@@ -314,6 +314,29 @@ const tests = {
     assert.ok(mr8.height >= 340, `expected 8-curve MR height >= 340, got ${mr8.height}`);
     assert.equal(mr8Small.height, 120, "small scanning figure stays fixed compact height");
   },
+
+  "mrStack never mixes percent and raw resistance on one axis, and aheStack never mixes V and Ohm"() {
+    const mrMixed = F.mrStack(
+      [{ id: "ok", temperatureK: 10 }, { id: "nor0", temperatureK: 80 }],
+      { ok: makeButterfly(4, 16, 100, 0.5), nor0: { x: [1, 2, 3], y: [100, 101, 102] } },
+      { size: "full" }
+    );
+    assert.equal(mrMixed.fallback, true);
+    assert.equal(mrMixed.yUnit, "Ω");
+    assert.ok(!mrMixed.svg.includes("MR (%)"));
+
+    const aheMixed = F.aheStack(
+      [
+        { id: "br", temperatureK: 10, component: null },
+        { id: "liV", temperatureK: 80, component: "x", harmonic: 1, currentMA: null },
+      ],
+      { br: makeLoop(2, 16, 0.5), liV: makeLoop(2, 16, 1e-3) },
+      { size: "full" }
+    );
+    assert.equal(aheMixed.yUnit.endsWith("Ω"), true);
+    assert.ok(!aheMixed.svg.includes('data-id="liV"'), "V curve must not share Ω axis");
+    assert.ok(/liV/.test(aheMixed.caption), "omitted curve must be named in caption");
+  },
 };
 
 let passed = 0;
