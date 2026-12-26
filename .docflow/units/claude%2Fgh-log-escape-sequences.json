@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T07:33:09.142Z",
+  "task": {
+    "id": "claude/gh-log-escape-sequences",
+    "branch": "claude/gh-log-escape-sequences",
+    "title": "claude/gh-log-escape-sequences",
+    "task": "Development branch: claude/gh-log-escape-sequences",
+    "started": "2026-12-26T15:32:30+08:00",
+    "status": "In progress",
+    "current": "Read the GitHub Mac's test log with gh 2.105 and with older versions",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "0563968aa46848360b866b4d925775c79c027fa6",
+        "branch": "claude/gh-log-escape-sequences",
+        "timestamp": "2026-12-26T15:32:30+08:00",
+        "message": "Read the GitHub Mac's test log with gh 2.105 and with older versions"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
