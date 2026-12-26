@@ -113,13 +113,17 @@ if (!chromePath) {
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const profile = mkdtempSync(join(tmpdir(), 'spinlab-verify-page-'));
+const profile = spec.profileDir && existsSync(spec.profileDir)
+  ? String(spec.profileDir)
+  : mkdtempSync(join(tmpdir(), 'spinlab-verify-page-'));
 let chrome;
 // On every way out, also process.exit(): Chrome writes its profile until it is gone, so retry.
 process.on('exit', () => {
   try { chrome?.kill('SIGKILL'); } catch {}
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch {}
 });
+process.on('SIGTERM', () => process.exit(143));
+process.on('SIGINT', () => process.exit(130));
 
 let ws;
 const pending = new Map();

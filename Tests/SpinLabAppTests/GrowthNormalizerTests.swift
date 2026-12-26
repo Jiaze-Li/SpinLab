@@ -211,4 +211,21 @@ struct GrowthNormalizerTests {
         #expect(normalize([("material", "SRO")], origin: .historical(pldConventions: false), rules: rules).parameters["growthPulseFrequency"] == nil)
         #expect(normalize([("material", "SRO"), ("growthPulseFrequency", "5")], rules: rules).parameters["growthPulseFrequency"] == .double(5))
     }
+
+    @Test("Decimal inputs round to the closest Double instead of keeping NSDecimalNumber tail digits (#948)")
+    func decimalInputsStoreExactDoubles() {
+        let cases: [(String, String, Double)] = [
+            ("rheedGrid", "3.98", 3.98),
+            ("rheedY2", "3.14", 3.14),
+            ("rheedFocus", "5.22", 5.22),
+            ("rheedGrid", "3.93", 3.93),
+            ("rheedY2", "0.07", 0.07),
+            ("oxygenPressure", "0.00398 Torr", 3.98)
+        ]
+        for (tag, raw, expected) in cases {
+            let result = normalize([(tag, raw)])
+            #expect(result.isValid, Comment(rawValue: "\(tag)=\(raw)"))
+            #expect(result.parameters[tag] == .double(expected), Comment(rawValue: "\(tag)=\(raw) got \(String(describing: result.parameters[tag]))"))
+        }
+    }
 }

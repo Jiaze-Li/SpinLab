@@ -437,15 +437,48 @@ private func inkPixelCount(_ png: Data) throws -> Int {
     #expect(output.imageData.count > 0)
 }
 
-// MARK: - DualAxisPlotLayout: formatTick
+// MARK: - DualAxisPlotLayout: half-step tick labels (#909)
+
+@Test func dualAxisLayoutShowsHalfStepTickLabelsOnAllThreeAxes() {
+    let left = DualAxisPlotSeries(label: "L", x: [7.5, 15.0], y: [7.5, 15.0])
+    let right = DualAxisPlotSeries(label: "R", x: [7.5, 15.0], y: [185.375, 185.425])
+    let payload = makePayload(leftSeries: [left], rightSeries: [right])
+    let snapshot = DualAxisDisplayStateSnapshot(
+        axisRangeOverride: DualAxisAxisRangeOverride(
+            xMin: 7.5, xMax: 15.0,
+            leftYMin: 7.5, leftYMax: 15.0,
+            rightYMin: 185.375, rightYMax: 185.425
+        ),
+        showTitle: true
+    )
+    var style = WorkbenchChartStyle()
+    style.tickTargetX = 3
+    style.tickTargetLeftY = 3
+    style.tickTargetRightY = 2
+    let layout = DualAxisPlotLayout.compute(
+        payload: payload,
+        validLeftSeries: [left],
+        validRightSeries: [right],
+        style: style,
+        displayState: snapshot
+    )
+    let xLabels = layout.xTicks.map(\.label)
+    let leftLabels = layout.leftYTicks.map(\.label)
+    let rightLabels = layout.rightYTicks.map(\.label)
+    #expect(xLabels == ["7.5", "10.0", "12.5", "15.0"], "\(xLabels)")
+    #expect(leftLabels == ["7.5", "10.0", "12.5", "15.0"], "\(leftLabels)")
+    #expect(rightLabels == ["185.375", "185.400", "185.425"], "\(rightLabels)")
+}
+
+// MARK: - DualAxisPlotLayout: formatTick (delegated to PlotAxisSpacingCalculator)
 
 @Test func dualAxisLayoutFormatTickZeroReturns0() {
-    #expect(DualAxisPlotLayout.formatTick(0, step: 1) == "0")
-    #expect(DualAxisPlotLayout.formatTick(1e-16, step: 1) == "0")
+    #expect(PlotAxisSpacingCalculator.formatTick(0, step: 1) == "0")
+    #expect(PlotAxisSpacingCalculator.formatTick(1e-16, step: 1) == "0")
 }
 
 @Test func dualAxisLayoutFormatTickLargeStep() {
-    #expect(DualAxisPlotLayout.formatTick(50000, step: 10000) == "5e+04")
+    #expect(PlotAxisSpacingCalculator.formatTick(50000, step: 10000) == "5e4")
 }
 
 // MARK: - Temperature Dependence store-level render path

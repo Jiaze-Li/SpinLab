@@ -329,12 +329,27 @@ esac
         for path, text in (
             (root / "xcrun", f'case "$*" in *platform-path) echo {root} ;; *) echo {tools}/bin/$2 ;; esac'),
             (tools / "bin/xctest", "exit 3"),
-            (self.helper, 'echo "$DYLD_FRAMEWORK_PATH" >> "$HOME/helper-calls"; exec swift test "$@"'),
+            # macOS SIP strips DYLD_* before /bin/bash starts, so record the env arg in the watchdog wrapper below.
+            (self.helper, 'exec swift test "$@"'),
             (self.bundle / "Contents/MacOS/SpinLabPackageTests", ""),
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"#!/bin/bash\n{text}\n")
             path.chmod(0o755)
+        real_watchdog = scripts / "swift_test_watchdog.py"
+        saved_watchdog = scripts / "real_swift_test_watchdog.py"
+        real_watchdog.rename(saved_watchdog)
+        real_watchdog.write_text(f"""#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+args = sys.argv[1:]
+if any(a.endswith("swiftpm-testing-helper") for a in args):
+    dyld = next((a.split("=", 1)[1] for a in args if a.startswith("DYLD_FRAMEWORK_PATH=")), "")
+    with open(Path(os.environ["HOME"]) / "helper-calls", "a") as fh:
+        fh.write(dyld + "\\n")
+os.execv(sys.executable, [sys.executable, {str(saved_watchdog)!r}, *args])
+""")
+        real_watchdog.chmod(0o755)
         (self.repo / ".build/debug").symlink_to("arm64/debug")
         fake_review.install(root)
         self.review = root / "review"

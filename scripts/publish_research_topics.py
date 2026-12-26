@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import ssl
 import subprocess
 import sys
@@ -581,6 +582,36 @@ def _probe_topics_html(site: str, access=None) -> tuple[str, str]:
 
 # An app opened from the Finder or the Dock has a PATH without these folders.
 NODE_FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
+PAGE_CHECK_TIMEOUT_SEC = 90  # Chrome's start (at most 30 s, start_chrome.mjs) and two pages of 25 s
+
+
+def _run_page_check_helper(cmd: list[str], input_text: str, timeout: float) -> subprocess.CompletedProcess[str]:
+    """Run verify_research_page.mjs in its own session so a timeout ends Chrome too (#952)."""
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        stdout, stderr = proc.communicate(input=input_text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.communicate()
+        raise subprocess.TimeoutExpired(cmd, timeout)
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
 
 
 def find_node() -> str | None:
@@ -637,16 +668,16 @@ def verify_page_readable(
                 "timeoutMs": 25000,
             }
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
-                json.dump(spec, tmp)
                 spec_path = Path(tmp.name)
+                profile_dir = Path(tempfile.mkdtemp(prefix="spinlab-verify-page-"))
+                spec["profileDir"] = str(profile_dir)
+                json.dump(spec, tmp)
             try:
                 ran_chrome = True
-                proc = subprocess.run(
+                proc = _run_page_check_helper(
                     [node, str(helper), str(spec_path)] + (["--access-stdin"] if access else []),
-                    input=json.dumps(access) if access else "",
-                    capture_output=True,
-                    text=True,
-                    timeout=90,  # Chrome's start (at most 30 s, start_chrome.mjs) and two pages of 25 s
+                    input_text=json.dumps(access) if access else "",
+                    timeout=PAGE_CHECK_TIMEOUT_SEC,
                 )
                 line = (proc.stdout or "").strip().splitlines()
                 parsed = json.loads(line[-1]) if line else {}
@@ -665,6 +696,7 @@ def verify_page_readable(
                 last_checks = {}
             finally:
                 spec_path.unlink(missing_ok=True)
+                shutil.rmtree(profile_dir, ignore_errors=True)
         if time.monotonic() + interval > end:
             return last_status, last_reason, last_checks, ran_chrome
         time.sleep(interval)
