@@ -77,84 +77,6 @@
     return offsets;
   }
 
-  function interpSorted(pairs, x0) {
-    if (pairs.length < 2) return null;
-    for (let i = 0; i < pairs.length - 1; i += 1) {
-      const [xa, ya] = pairs[i];
-      const [xb, yb] = pairs[i + 1];
-      if (xa === x0) return ya;
-      if (xb === x0) return yb;
-      if ((xa < x0 && x0 < xb) || (xb < x0 && x0 < xa)) {
-        return ya + ((yb - ya) * (x0 - xa)) / (xb - xa);
-      }
-    }
-    return null;
-  }
-
-  /** Mean of up and down branches linearly interpolated at H = 0; null if zero is not crossed or R(0) == 0. */
-  function computeR0(x, y) {
-    if (!x || !y || x.length < 2 || x.length !== y.length) return null;
-    const up = [];
-    const down = [];
-    for (let i = 1; i < x.length; i += 1) {
-      const dx = x[i] - x[i - 1];
-      if (dx > 0) {
-        if (!up.length) up.push([x[i - 1], y[i - 1]]);
-        up.push([x[i], y[i]]);
-      } else if (dx < 0) {
-        if (!down.length) down.push([x[i - 1], y[i - 1]]);
-        down.push([x[i], y[i]]);
-      }
-    }
-    const vals = [];
-    if (up.length >= 2) {
-      const u = interpSorted(up, 0);
-      if (Number.isFinite(u)) vals.push(u);
-    }
-    if (down.length >= 2) {
-      const d = interpSorted(down, 0);
-      if (Number.isFinite(d)) vals.push(d);
-    }
-    if (!vals.length) {
-      const any = interpSorted(
-        x.map((xi, i) => [xi, y[i]]),
-        0
-      );
-      if (Number.isFinite(any)) vals.push(any);
-    }
-    if (!vals.length) return null;
-    const r0 = vals.reduce((s, v) => s + v, 0) / vals.length;
-    return r0 === 0 ? null : r0;
-  }
-
-  /** MR (%) = 100 * (R(H) - R(0)) / R(0), or recorded resistance with fallback:true if R(0) is unavailable. */
-  function mrPercent(x, y) {
-    const r0 = computeR0(x, y);
-    if (r0 === null) return { y: y.slice(), r0: null, fallback: true };
-    return { y: y.map((v) => (100 * (v - r0)) / r0), r0, fallback: false };
-  }
-
-  function linearFit(x, y) {
-    if (!x || !y || x.length < 2 || x.length !== y.length) return null;
-    const n = x.length;
-    let sx = 0, sy = 0, sxx = 0, sxy = 0;
-    let count = 0;
-    for (let i = 0; i < n; i += 1) {
-      if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
-      sx += x[i];
-      sy += y[i];
-      sxx += x[i] * x[i];
-      sxy += x[i] * y[i];
-      count += 1;
-    }
-    if (count < 2) return null;
-    const denom = count * sxx - sx * sx;
-    if (Math.abs(denom) < 1e-30) return null;
-    const slope = (count * sxy - sx * sy) / denom;
-    const intercept = (sy - slope * sx) / count;
-    return { slope, intercept };
-  }
-
   function isSignalComponent(entry) {
     if (entry.component == null) return true;
     if (entry.harmonic == null) return true;
@@ -528,7 +450,7 @@
     };
   }
 
-  // 3. MR in % stacked (falls back to recorded resistance when R(0) unavailable)
+  // 3. MR in % stacked using SpinLab-precomputed curves[id].mr (falls back to recorded resistance when unavailable)
   function mrStack(entries, curves, opts = {}) {
     const missing = [];
     const usable = entries
@@ -541,19 +463,22 @@
       })
       .sort((a, b) => (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity));
     if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No MR curves available." };
-    const converted = usable.map((e) => {
+    const allPrecomputed = usable.every((e) => {
       const c = curves[e.id];
-      return { e, res: mrPercent(c.x, c.y), x: c.x, rawY: c.y };
+      return Array.isArray(c.mr) && c.mr.length === c.x.length;
     });
-    const anyFallback = converted.some((it) => it.res.fallback);
+    const anyFallback = !allPrecomputed;
     const tColors = temperatureColors(usable.map((e) => e.temperatureK));
-    // Never mix % and raw Ω on one axis: if any curve lacks R(0), show recorded Ω for all curves.
-    const items = converted.map(({ e, res, x, rawY }) => ({
-      id: e.id,
-      label: formatTemp(e.temperatureK),
-      curve: { x, y: anyFallback ? rawY : res.y },
-      color: tColors.get(e.temperatureK) ?? SERIES[0],
-    }));
+    // Never mix % and raw Ω on one axis: if any curve lacks precomputed MR (%), show recorded Ω for all curves.
+    const items = usable.map((e) => {
+      const c = curves[e.id];
+      return {
+        id: e.id,
+        label: formatTemp(e.temperatureK),
+        curve: { x: c.x, y: anyFallback ? c.y : c.mr },
+        color: tColors.get(e.temperatureK) ?? SERIES[0],
+      };
+    });
     const panel = renderStackPanel(items, {
       ...opts,
       yUnit: anyFallback ? "Ω" : "%",
@@ -562,10 +487,10 @@
       ariaLabel: anyFallback ? "MR recorded resistance" : "MR percent stacked",
     });
     const note = anyFallback
-      ? "R(0) unavailable for one or more curves; showing recorded resistance."
+      ? "Precomputed MR (%) unavailable for one or more curves; showing recorded resistance."
       : usable.length > 1
-        ? "MR (%) = 100 × (R(H) − R(0)) / R(0), curves shifted vertically (Gap 0.3)."
-        : "MR (%) = 100 × (R(H) − R(0)) / R(0), unshifted.";
+        ? "MR (%) computed by SpinLab, curves shifted vertically (Gap 0.3)."
+        : "MR (%) computed by SpinLab, unshifted.";
     const missNote = missing.length ? ` Missing: ${missing.join("; ")}.` : "";
     return { ...panel, fallback: anyFallback, missing, caption: `${note}${missNote}` };
   }
@@ -746,12 +671,24 @@
     return { svg: wrapSvg(totalW, ph, svgParts.join(""), "1ω, 2ω, 3ω loops against temperature"), panels, missing, width: totalW, height: ph, caption: `Temperatures stacked (Gap 0.3).${missNote}` };
   }
 
-  // 7. Signed value vs device angle with polar plot beside it (requires >= 3 angles)
+  // 7. Signed value vs device angle with polar plot beside it (requires >= 3 angles).
+  // `opts.infer` defaults to false; when true, opposite directions not measured are added dashed (2w flips sign).
   function angleDependenceWithPolar(points, opts = {}) {
-    const valid = (points ?? []).filter((p) => Number.isFinite(p.angle) && Number.isFinite(p.value)).sort((a, b) => a.angle - b.angle);
-    if (valid.length < 3) {
+    const measured = (points ?? []).filter((p) => Number.isFinite(p.angle) && Number.isFinite(p.value)).sort((a, b) => a.angle - b.angle);
+    if (measured.length < 3) {
       return { svg: "", caption: "Needs at least three angles to draw angle dependence and polar plot." };
     }
+    const known = new Set(measured.map((p) => ((p.angle % 360) + 360) % 360));
+    const inferred = opts.infer === true
+      ? measured
+          .map((p) => ({
+            angle: (((p.angle + 180) % 360) + 360) % 360,
+            value: opts.harmonic === 2 ? -p.value : p.value,
+            inferred: true,
+          }))
+          .filter((p) => !known.has(p.angle))
+      : [];
+    const valid = [...measured.map((p) => ({ ...p, inferred: false })), ...inferred].sort((a, b) => a.angle - b.angle);
     const small = (opts.size ?? "full") === "small";
     const leftW = small ? 110 : 280;
     const polarW = small ? 96 : 190;
@@ -762,7 +699,7 @@
     const d = { small, w: leftW, h, left: small ? 4 : 62, right: small ? 4 : 10, top: small ? 4 : 12, bottom: small ? 4 : 38 };
     const [rawY0, rawY1] = extent([valid.map((p) => p.value)]);
     const yInfo = formatSignalUnit(Math.max(Math.abs(rawY0), Math.abs(rawY1)), opts.unit ?? "Ω");
-    const scaledValid = valid.map((p) => ({ angle: p.angle, value: p.value * yInfo.factor }));
+    const scaledValid = valid.map((p) => ({ angle: p.angle, value: p.value * yInfo.factor, inferred: p.inferred }));
     const [y0Raw, y1Raw] = extent([scaledValid.map((p) => p.value)]);
     const maxAbs = Math.max(Math.abs(y0Raw), Math.abs(y1Raw), 1e-12);
     const pad = maxAbs * 0.2;
@@ -777,7 +714,11 @@
       parts.push(`<path d="${polylinePath(opts.fitCurve.x, opts.fitCurve.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${PLUS}" stroke-width="1.3"/>`);
     }
     scaledValid.forEach((p) => {
-      parts.push(`<circle cx="${num(frame.toX(p.angle), 1)}" cy="${num(frame.toY(p.value), 1)}" r="${small ? 2.4 : 3.6}" fill="#FFFFFF" stroke="#000000" stroke-width="1.1"/>`);
+      if (p.inferred) {
+        parts.push(`<circle class="slcf-inferred" data-angle="${esc(p.angle)}" data-sign="${p.value >= 0 ? "plus" : "minus"}" cx="${num(frame.toX(p.angle), 1)}" cy="${num(frame.toY(p.value), 1)}" r="${small ? 2.4 : 3.6}" fill="none" stroke="#6B7280" stroke-width="1.1" stroke-dasharray="2,2"/>`);
+      } else {
+        parts.push(`<circle cx="${num(frame.toX(p.angle), 1)}" cy="${num(frame.toY(p.value), 1)}" r="${small ? 2.4 : 3.6}" fill="#FFFFFF" stroke="#000000" stroke-width="1.1"/>`);
+      }
     });
 
     // Polar plot of |value| beside signed plot (never alone)
@@ -795,7 +736,10 @@
       const r = (Math.abs(p.value) / maxAbs) * rMax;
       const px = cx + r * Math.cos(rad);
       const py = cy - r * Math.sin(rad);
-      if (p.value >= 0) {
+      if (p.inferred) {
+        const stroke = p.value >= 0 ? PLUS : MINUS;
+        polar.push(`<circle class="slcf-inferred" data-angle="${esc(p.angle)}" data-sign="${p.value >= 0 ? "plus" : "minus"}" cx="${num(px, 1)}" cy="${num(py, 1)}" r="${small ? 2.6 : 4}" fill="none" stroke="${stroke}" stroke-width="1.2" stroke-dasharray="2,2"/>`);
+      } else if (p.value >= 0) {
         polar.push(`<circle cx="${num(px, 1)}" cy="${num(py, 1)}" r="${small ? 2.6 : 4}" fill="${PLUS}" stroke="${PLUS}" stroke-width="1"/>`);
       } else {
         polar.push(`<circle cx="${num(px, 1)}" cy="${num(py, 1)}" r="${small ? 2.6 : 4}" fill="#FFFFFF" stroke="${MINUS}" stroke-width="1.2"/>`);
@@ -805,11 +749,12 @@
       polar.push(`<text x="${num(cx + rMax + 4, 1)}" y="${num(cy + 3, 1)}" font-family="${FONT}" font-size="8.5" fill="#000000">0°</text>`);
       polar.push(`<text x="${num(cx, 1)}" y="${num(cy - rMax - 4, 1)}" text-anchor="middle" font-family="${FONT}" font-size="8.5" fill="#000000">90°</text>`);
     }
+    const inferNote = inferred.length ? " Inferred half shown dashed (not measured)." : "";
     return {
       svg: wrapSvg(totalW, h, parts.join("") + polar.join(""), "Angle dependence with polar plot"),
       width: totalW,
       height: h,
-      caption: opts.fitCurve ? "Signed values with fit; polar shows |value| (red filled +, blue hollow −)." : "Signed values (no fit); polar shows |value| (red filled +, blue hollow −).",
+      caption: (opts.fitCurve ? "Signed values with fit; polar shows |value| (red filled +, blue hollow −)." : "Signed values (no fit); polar shows |value| (red filled +, blue hollow −).") + inferNote,
     };
   }
 
@@ -835,10 +780,12 @@
     return { svg: wrapSvg(d.w, d.h, parts.join(""), "Value against temperature"), width: d.w, height: d.h, caption: "Hollow markers joined by a thin line." };
   }
 
-  // 9. I-V with black dashed linear fit
+  // 9. I-V with SpinLab-precomputed black dashed linear fit (never computed in JS)
   function ivWithFit(curve, opts = {}) {
     if (!curve || !curve.x || curve.x.length < 2) return { svg: "", fit: null, caption: "No I-V curve available." };
-    const fit = linearFit(curve.x, curve.y);
+    const fit = opts.fit && Number.isFinite(opts.fit.slope) && Number.isFinite(opts.fit.intercept)
+      ? { slope: opts.fit.slope, intercept: opts.fit.intercept }
+      : null;
     const d = panelDims(opts.size ?? "full", opts);
     const [x0, x1] = extent([curve.x]);
     const [y0Raw, y1Raw] = extent([curve.y]);
@@ -859,8 +806,14 @@
     for (let i = 0; i < curve.x.length; i += stride) {
       parts.push(`<circle cx="${num(frame.toX(curve.x[i]), 1)}" cy="${num(frame.toY(curve.y[i]), 1)}" r="${d.small ? 1.8 : 3.2}" fill="#FFFFFF" stroke="${SERIES[0]}" stroke-width="1"/>`);
     }
-    const slopeText = fit ? ` Linear fit slope = ${fit.slope.toPrecision(3)} ${opts.yUnit ?? "V"}/${opts.xUnit ?? "mA"}.` : "";
-    return { svg: wrapSvg(d.w, d.h, parts.join(""), "I-V with linear fit"), fit, width: d.w, height: d.h, caption: `Recorded points with black dashed linear fit.${slopeText}` };
+    const slopeText = fit ? ` SpinLab fit slope = ${fit.slope.toPrecision(3)} ${opts.yUnit ?? "V"}/${opts.xUnit ?? "mA"}.` : "";
+    return {
+      svg: wrapSvg(d.w, d.h, parts.join(""), "I-V with linear fit"),
+      fit,
+      width: d.w,
+      height: d.h,
+      caption: fit ? `Recorded points with SpinLab linear fit.${slopeText}` : "Recorded points (linear fit unavailable).",
+    };
   }
 
   /** High-level dispatcher so callers ask for a figure by type without knowing helper names. */
@@ -889,9 +842,6 @@
     SIGNAL,
     temperatureColors,
     stackOffsets,
-    computeR0,
-    mrPercent,
-    linearFit,
     isSignalComponent,
     sameCurrent,
     toDisplayCurve,

@@ -73,11 +73,16 @@
 
   // ---- loading: every failure is a message the reader can see -------------------------------------
   let cache = new Map();
+  let dataCache = new Map();
   R.getJson = (rel, schemaPrefix) => {
-    if (!cache.has(rel)) cache.set(rel, loadJson(rel, schemaPrefix));
+    if (!cache.has(rel)) cache.set(rel, loadJson(ROOT, rel, schemaPrefix));
     return cache.get(rel);
   };
-  // Has anything that can change since the page was drawn (the index, a topic's list of updates, a status) changed
+  R.getJsonData = (rel, schemaPrefix) => {
+    if (!dataCache.has(rel)) dataCache.set(rel, loadJson("./", rel, schemaPrefix));
+    return dataCache.get(rel);
+  };
+  // Has anything that can change since the page was drawn (the index, a topic's list of updates, a status, or data/news.json) changed
   // on the site? Updates and figures never change once published, so only these small files are read again. Returns
   // true after forgetting what was loaded, so the next draw reads the site afresh.
   R.dataChanged = async () => {
@@ -87,36 +92,44 @@
     for (const rel of live) {
       const before = await cache.get(rel)?.catch?.(() => null);
       const prefix = rel === "index.json" ? "spinlab.research-index/" : rel.endsWith("topic.json") ? "spinlab.research-topic/" : "spinlab.research-status/";
-      const now = await loadJson(rel, prefix);
+      const now = await loadJson(ROOT, rel, prefix);
       if (!before || before.status !== now.status || JSON.stringify(before.data ?? before.message ?? null) !== JSON.stringify(now.data ?? now.message ?? null)) changed = true;
     }
-    if (changed) cache = new Map();
+    if (dataCache.has("data/news.json")) {
+      const before = await dataCache.get("data/news.json")?.catch?.(() => null);
+      const now = await loadJson("./", "data/news.json", "spinlab.news/");
+      if (!before || before.status !== now.status || JSON.stringify(before.data ?? before.message ?? null) !== JSON.stringify(now.data ?? now.message ?? null)) changed = true;
+    }
+    if (changed) {
+      cache = new Map();
+      dataCache = new Map();
+    }
     return changed;
   };
-  async function loadJson(rel, schemaPrefix) {
+  async function loadJson(rootPrefix, rel, schemaPrefix) {
     let response, text;
     // A connection dropped before or during the answer (a phone changing network) is tried again before it is reported.
     for (let attempt = 0; text === undefined; attempt += 1) {
       try {
-        response = await fetch(ROOT + rel, { cache: "no-cache" });
+        response = await fetch(rootPrefix + rel, { cache: "no-cache" });
         text = await response.text();
       } catch (error) {
-        if (attempt >= 2) return { status: "error", rel, message: `Could not load research/${rel}: ${error.message || "network error"}.` };
+        if (attempt >= 2) return { status: "error", rel, message: `Could not load ${rootPrefix}${rel}: ${error.message || "network error"}.` };
         await new Promise((done) => setTimeout(done, 300 * (attempt + 1)));
       }
     }
     if (response.status === 404) return { status: "missing", rel };
-    if (!response.ok) return { status: "error", rel, message: `Could not load research/${rel}: server answered ${response.status}.` };
+    if (!response.ok) return { status: "error", rel, message: `Could not load ${rootPrefix}${rel}: server answered ${response.status}.` };
     // Some hosts answer an unknown path with the home page; that is "not published", not damage.
     if (text.trimStart().startsWith("<")) return { status: "missing", rel };
     let data;
     try {
       data = JSON.parse(text);
     } catch {
-      return { status: "error", rel, message: `research/${rel} is damaged (not valid JSON).` };
+      return { status: "error", rel, message: `${rootPrefix}${rel} is damaged (not valid JSON).` };
     }
     if (!data || typeof data !== "object" || Array.isArray(data) || (schemaPrefix && !String(data.schema || "").startsWith(schemaPrefix))) {
-      return { status: "error", rel, message: `research/${rel} is not in the expected format.` };
+      return { status: "error", rel, message: `${rootPrefix}${rel} is not in the expected format.` };
     }
     return { status: "ok", rel, data };
   }
@@ -126,6 +139,7 @@
   R.problem = problem;
 
   R.store = {
+    news: () => R.getJsonData("data/news.json", "spinlab.news/"),
     index: () => R.getJson("index.json", "spinlab.research-index/"),
     topic: (id) => R.getJson(`${id}/topic.json`, "spinlab.research-topic/"),
     update: (topicId, id) => R.getJson(`${topicId}/updates/${id}/update.json`, "spinlab.research-update/"),
@@ -183,7 +197,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
       R.libraryId = d?.layoutVersion === 2 && typeof d.libraryId === "string" ? d.libraryId : null;
-      R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.map((x) => x.id)) : null;
+      R.publishedSet = d && Array.isArray(d.samples) ? new Set(d.samples.filter((x) => !x.deletedAt).map((x) => x.id)) : null;
       return R.publishedSet;
     })
     .catch(() => null));

@@ -9,7 +9,7 @@ const COMPARE_DIMENSIONS = [
   { key: "energy", type: "number", growthTags: ["frontEnergy"], legacyTag: "能量" },
   { key: "oxygen", type: "number", growthTags: ["oxygenPressure"], legacyTag: "氧压" },
   { key: "temperature", type: "number", growthTags: ["growthTemperature"], legacyTag: "温度" },
-  { key: "thickness", type: "number", growthTags: ["growthPulseCount"], legacyTag: "厚度" },
+  { key: "thickness", type: "number", growthTags: ["growthPulseCount"], legacyTag: "厚度", legacyName: "Pulse count" },
 ].map((dimension) => ({
   ...dimension,
   get label() {
@@ -192,6 +192,7 @@ function compareScopeSignature() {
     batch: state.filters.batch,
     assetGroup: state.filters.assetGroup,
     chartsOnly: state.filters.chartsOnly,
+    showPaused: Boolean(state.filters.showPaused),
     allowed: COMPARE_DIMENSIONS.filter((dimension) => state.compare.allowed[dimension.key]).map(
       (dimension) => dimension.key,
     ),
@@ -598,7 +599,7 @@ function setCompareMode(mode) {
   if (mode === "compare") {
     rebuildCompareGroups();
     // The groups stand beside a Sample's details, so one is always selected here.
-    if (!selectedSample()) selectSample((state.compare.groups[0]?.samples[0] ?? state.library?.samples?.[0])?.id ?? null);
+    if (!selectedSample()) selectSample((state.compare.groups[0]?.samples[0] ?? liveSamples()[0])?.id ?? null);
   }
   renderSampleList();
   renderMetadata();

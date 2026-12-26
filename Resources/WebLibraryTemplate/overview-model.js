@@ -1,19 +1,17 @@
-// The rules of the sample list without any drawing: the tests of a Sample, which loops belong together, which one is shown, what is compared
-// and in which order the Samples come. Everything follows from the labels SpinLab stored with each loop, so a new
-// temperature, angle or current appears by itself. A loop without a usable label is listed with the reason, never guessed.
+// Objective rules of the Library sample list without any drawing: grouping loops by harmonic, angle, temperature
+// and current, picking the most-covered default temperature, ordering by newest or name, normalizing substrates for
+// orientation grouping, and extracting structured growth summary fields. No scoring, clarity weighting, or verdicts.
 (function () {
   // One colour per device angle on the whole site; the rest is drawn neutral and labelled.
   const COLORED_ANGLES = [0, 30, 60, 90, 120, 150, 180, 330];
   // Readings of one current setting differ by less than this fraction.
   const SAME_CURRENT = 0.03;
-  // A loop this many times larger than the scatter counts fully when Samples are sorted; a smaller one counts less.
-  const CLEAR_RATIO = 10;
   const HARMONICS = [1, 2, 3];
   // Every kind of test with what was swept, in the order the page shows them. SpinLab says which one a plot is.
   const TESTS = [
-    { key: "AHE", name: "AHE", sweep: "field sweep, Rxy" }, { key: "MR", name: "MR", sweep: "field sweep, Rxx" },
-    { key: "RT", name: "RT", sweep: "temperature sweep" }, { key: "rotation", name: "Rotation", sweep: "angle sweep" },
-    { key: "IV", name: "IV", sweep: "current sweep" }, { key: "AFM", name: "AFM", sweep: "surface image" },
+    { key: "AHE", name: "AHE", sweep: "field sweep, Rxy" }, { key: "RT", name: "R–T", sweep: "temperature sweep" },
+    { key: "MR", name: "MR", sweep: "field sweep, Rxx" }, { key: "rotation", name: "Rotation", sweep: "angle sweep" },
+    { key: "IV", name: "I–V", sweep: "current sweep" }, { key: "AFM", name: "AFM", sweep: "surface image" },
     { key: "RSM", name: "RSM", sweep: "reciprocal space map" }, { key: "unknown", name: "Not known", sweep: "the file does not say which test this is" },
   ];
 
@@ -59,23 +57,18 @@
       // The newest first; one without a date is never preferred.
       loops: same.sort((a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? "") || names.compare(b.id, a.id)),
     }));
-    // A stray reading changes ΔR, so a loop with one is drawn but takes part in no comparison.
-    const measured = angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR) && !loop.stray);
+    const measured = angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR));
     // ΔR in volt and in ohm are not one quantity.
     const comparable = new Set(measured.map(({ loops: [loop] }) => loop.unit)).size === 1 ? measured : [];
     const values = comparable.map(({ loops: [loop] }) => loop.deltaR);
     const largest = Math.max(0, ...values.map(Math.abs));
     const directions = [...new Set(comparable.map(({ angle }) => direction(angle)))];
     const at = new Map(comparable.map(({ angle, loops: [loop] }) => [((angle % 360) + 360) % 360, loop.deltaR]));
-    // The largest value decides the comparison, so its own clearness counts.
-    const clearness = comparable.find(({ loops: [loop] }) => Math.abs(loop.deltaR) === largest)?.loops[0].ratio ?? 0;
     return {
       harmonic: number, angles, largest, directions: directions.length,
-      stray: angles.filter(({ loops: [loop] }) => loop.stray).map(({ angle }) => angle),
       unit: comparable[0]?.loops[0].unit ?? null,
-      // 0 = every angle the same; 1 = one angle has none of it; 2 = equal and opposite.
+      // Objective spread only: 0 = every angle identical; 1 = one angle is zero; 2 = equal and opposite.
       spread: values.length > 1 && largest > 0 ? (Math.max(...values) - Math.min(...values)) / largest : null,
-      weight: Math.min(1, clearness / CLEAR_RATIO),
       hasPetals: directions.length >= 3 && largest > 0,
       onlySixty: directions.length > 1 && directions.every((value) => Math.abs((value - directions[0]) % 60) < 0.5),
       oppositeDiffers: number === 3 && [...at].some(([angle, value]) => at.has(turned(angle)) && Math.abs(value - at.get(turned(angle))) > 0.2 * largest),
@@ -88,14 +81,9 @@
       const own = loops.filter((loop) => loop.harmonic === number);
       if (own.length) harmonics[number] = harmonic(number, own);
     });
-    const control = harmonics[1]?.spread ?? null;
-    const differing = Math.max(0, ...[2, 3].map((number) => (harmonics[number]?.spread ?? 0) * (harmonics[number]?.weight ?? 0)));
-    const noControl = control === null;
+    const noControl = harmonics[1]?.spread == null;
     return {
       temperatureK, currentMA, harmonics, noControl,
-      // 1ω alike and 2ω or 3ω different is worth most; without a 1ω comparison it counts half.
-      score: differing * (noControl ? 0.5 : Math.max(0, 1 - control)),
-      standsOut: !noControl && control <= 0.15 && differing >= 0.5,
       complete: HARMONICS.every((number) => harmonics[number]),
       size: Object.values(harmonics).reduce((sum, item) => sum + item.angles.length, 0),
     };
@@ -103,12 +91,23 @@
 
   const first = (items, compare) => [...items].sort(compare)[0] ?? null;
 
-  /** The block a Sample shows when it is closed: all three harmonics and the largest difference, or else the most complete. */
+  /** Deterministic fallback block when no explicit temperature is selected: most complete, most angles, lowest T. */
   function mainBlock(blocks) {
     const complete = blocks.filter((item) => item.complete);
     return complete.length
-      ? first(complete, (a, b) => b.score - a.score || b.size - a.size || a.temperatureK - b.temperatureK)
-      : first(blocks, (a, b) => Object.keys(b.harmonics).length - Object.keys(a.harmonics).length || b.size - a.size || b.score - a.score || a.temperatureK - b.temperatureK);
+      ? first(complete, (a, b) => b.size - a.size || a.temperatureK - b.temperatureK || a.currentMA - b.currentMA)
+      : first(blocks, (a, b) => Object.keys(b.harmonics).length - Object.keys(a.harmonics).length || b.size - a.size || a.temperatureK - b.temperatureK || a.currentMA - b.currentMA);
+  }
+
+  /** Temperature covering the most distinct samples (tie-break ascending); null when none have AHE blocks. */
+  function defaultTemperature(samples) {
+    const counts = new Map();
+    samples.forEach((sample) => {
+      const temps = new Set((sample.blocks ?? []).map((b) => b.temperatureK));
+      temps.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1));
+    });
+    if (!counts.size) return null;
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
   }
 
   function build(samples) {
@@ -131,23 +130,27 @@
     });
   }
 
-  /** The block of one temperature, the most telling current first; null when the Sample was not measured there. */
-  const blockAt = (sample, temperatureK) => mainBlock(sample.blocks.filter((item) => item.temperatureK === temperatureK));
+  /** The block at one temperature; null when the Sample was not measured there. */
+  const blockAt = (sample, temperatureK) => mainBlock((sample.blocks ?? []).filter((item) => item.temperatureK === temperatureK));
 
+  /** Only newest (undated last) and sample name. Legacy "difference" falls back to newest. */
   function order(samples, by) {
     const name = (a, b) => names.compare(a.name, b.name);
-    const compare = {
-      difference: (a, b) => (b.main?.score ?? -1) - (a.main?.score ?? -1) || name(a, b),
-      newest: (a, b) => b.newest.localeCompare(a.newest) || name(a, b),
-      name,
-    }[by];
+    const newest = (a, b) => {
+      const ad = a.newest || "";
+      const bd = b.newest || "";
+      if (ad && !bd) return -1;
+      if (!ad && bd) return 1;
+      return bd.localeCompare(ad) || name(a, b);
+    };
+    const compare = by === "name" ? name : newest;
     return [...samples].sort(compare);
   }
 
-  /** One petal per measured angle: its length is |ΔR| over the largest of the harmonic. With `infer`, the opposite
-      directions nobody measured are added: turning both current and voltage contacts leaves 1ω and 3ω and turns the sign of 2ω. */
+  /** One petal per measured angle: its length is |ΔR| over the largest of the harmonic. With `infer`, opposite
+      directions nobody measured are added (1ω/3ω keep sign, 2ω turns sign). */
   function petals(item, infer) {
-    const measured = item.angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR) && !loop.stray).map(({ angle, loops: [loop] }) => ({
+    const measured = item.angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR)).map(({ angle, loops: [loop] }) => ({
       angle, length: item.largest ? Math.abs(loop.deltaR) / item.largest : 0, negative: loop.deltaR < 0, inferred: false,
     }));
     if (!infer) return measured;
@@ -174,5 +177,87 @@
     return [...files.values()];
   }
 
-  window.SpinLabOverview = { angleOf, colorSlot, build, blockAt, order, petals, testOf, testsOf, onePerFile };
+  /** Strip leading surface treatment prefix (o, b, HF, HF b) for orientation grouping; missing treatment defaults to "o" (#936). */
+  function substrateInfo(sample) {
+    const raw = String(sample?.substrateDisplay ?? "").trim().replace(/\s+/g, " ");
+    if (!raw) return { orientation: "", treatment: "", raw: "" };
+    const match = /^((?:(?:HF|b|o)\s+)+)(.+)$/i.exec(raw);
+    if (match) {
+      const treatment = match[1].trim().split(/\s+/).map((tok) => (tok.toLowerCase() === "hf" ? "HF" : tok.toLowerCase())).join(" ");
+      return { orientation: match[2].trim(), treatment, raw };
+    }
+    return { orientation: raw, treatment: "o", raw };
+  }
+
+  function compactNum(value, suffix, fullUnit) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    const text = Number.isInteger(num) ? String(num) : String(Number(num.toFixed(2)));
+    return { value: num, display: `${text} ${suffix}`.trim(), fullDisplay: `${num.toLocaleString()} ${fullUnit}`.trim() };
+  }
+
+  function compactPulses(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    const display = num >= 1000 ? `${Number((num / 1000).toFixed(num % 1000 === 0 ? 0 : 1))}k p` : `${num} p`;
+    return { value: num, display, fullDisplay: `${num.toLocaleString()} pulses` };
+  }
+
+  /** Extracts material, T, P_O2, E, and Pulses from V2 growth projection (or legacy numeric fields when batch has no Growth records). */
+  function extractGrowthFields(sample, growth) {
+    const empty = { material: null, temperature: null, oxygen: null, energy: null, pulses: null };
+    if (!sample) return empty;
+    const growths = Array.isArray(growth?.growths) ? growth.growths : [];
+    const adopted = growths.some((g) => g.batchId === sample.batchId);
+    if (adopted) {
+      const uid = sample.sampleUID || sample.id;
+      const layers = growths.filter((g) => g.batchId === sample.batchId && (g.participants ?? []).some((p) => p.uid === uid))
+        .sort((a, b) => a.order - b.order);
+      const uniqueFor = (tag) => {
+        const vals = new Map();
+        layers.forEach((layer) => (layer.parameters ?? []).forEach((p) => {
+          if (p.tag === tag && p.value !== null && p.value !== undefined && p.value !== "unknown" && p.value !== "") {
+            vals.set(JSON.stringify(p.value), p.value);
+          }
+        }));
+        return [...vals.values()];
+      };
+      const mats = uniqueFor("material");
+      const temps = uniqueFor("growthTemperature");
+      const oxys = uniqueFor("oxygenPressure");
+      const engs = uniqueFor("frontEnergy");
+      const pls = uniqueFor("growthPulseCount");
+      return {
+        material: mats.length ? { value: mats.join("/"), display: mats.map(String).join("/"), fullDisplay: mats.map(String).join(" / ") } : null,
+        temperature: temps.length === 1 ? compactNum(temps[0], "°C", "°C") : null,
+        oxygen: oxys.length === 1 ? compactNum(oxys[0], "mT", "mTorr") : null,
+        energy: engs.length === 1 ? compactNum(engs[0], "mJ", "mJ") : null,
+        pulses: pls.length === 1 ? compactPulses(pls[0]) : null,
+      };
+    }
+    const rawMat = String(sample.metadata?.["靶"] ?? sample.metadata?.target ?? sample.metadata?.material ?? "").trim();
+    const numTag = (keys) => {
+      for (const k of keys) {
+        const v = sample.numericTags?.[k];
+        if (v !== undefined && v !== null && Number.isFinite(Number(v))) return Number(v);
+      }
+      return null;
+    };
+    const tVal = numTag(["温度", "生长温度"]);
+    const oVal = numTag(["氧压"]);
+    const eVal = numTag(["能量", "镜前能量"]);
+    const pVal = numTag(["厚度", "生长次数"]);
+    return {
+      material: rawMat ? { value: rawMat, display: rawMat, fullDisplay: rawMat } : null,
+      temperature: tVal !== null ? compactNum(tVal, "°C", "°C") : null,
+      oxygen: oVal !== null ? compactNum(oVal, "mT", "mTorr") : null,
+      energy: eVal !== null ? compactNum(eVal, "mJ", "mJ") : null,
+      pulses: pVal !== null ? compactPulses(pVal) : null,
+    };
+  }
+
+  window.SpinLabOverview = {
+    angleOf, colorSlot, build, blockAt, defaultTemperature, order, petals,
+    testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields,
+  };
 })();

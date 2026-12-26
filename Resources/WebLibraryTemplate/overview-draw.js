@@ -15,26 +15,27 @@
     return `${Number((value / size).toPrecision(3))} ${prefix}${unit}`;
   }
 
-  function path(curve, centre, toX, toY) {
-    return curve.x.map((x, i) => `${i ? "L" : "M"}${toX(x).toFixed(1)} ${toY(curve.y[i] - centre).toFixed(1)}`).join("");
+  function path(curve, centre, toX, toY, scaleY = 1) {
+    return curve.x.map((x, i) => `${i ? "L" : "M"}${toX(x).toFixed(1)} ${toY((curve.y[i] - centre) * scaleY).toFixed(1)}`).join("");
   }
 
   const line = (angle, d, extra = "") => `<path class="ov-line ${slot(angle)}${extra}" data-angle="${angle}" d="${d}"/><path class="ov-hit" data-angle="${angle}" d="${d}"/>`;
 
-  /** The newest loop of every angle. `curves` holds the points by loop ID; one that is missing is not drawn. */
+  /** The newest loop of every angle. Converts lock-in V to Ω when currentMA is known (display only). */
   function loops(harmonic, curves, stacked) {
     const shown = harmonic.angles.map(({ angle, loops: [loop] }) => ({ angle, loop, curve: curves[loop.id] })).filter(({ curve }) => curve);
     const fieldRange = largest(shown.flatMap(({ curve }) => curve.x));
-    // A stray reading runs out of the box instead of flattening every other loop.
-    const clean = shown.filter(({ loop }) => !loop.stray), measure = clean.length ? clean : shown;
-    const range = largest(measure.flatMap(({ curve, loop }) => curve.y.map((y) => y - loop.centre)));
+    const allHaveCurrent = shown.length > 0 && shown.every(({ loop }) => Number.isFinite(loop.currentMA) && loop.currentMA !== 0);
+    const unit = allHaveCurrent ? "Ω" : "V";
+    const factor = (loop) => (allHaveCurrent ? 1 / (Math.abs(loop.currentMA) * 1e-3) : 1);
+    const range = largest(shown.flatMap(({ curve, loop }) => curve.y.map((y) => (y - loop.centre) * factor(loop))));
     const height = stacked ? STACK_HEIGHT : HEIGHT, lane = height / Math.max(1, shown.length);
     const scale = (stacked ? lane * 0.46 : height * 0.47) / range;
     const toX = (x) => WIDTH / 2 + (x / fieldRange) * WIDTH * 0.48;
     const middle = (at) => (stacked ? lane * (at + 0.5) : height / 2);
     const svg = `<svg viewBox="0 0 ${WIDTH} ${height}" aria-hidden="true"><path class="ov-zero" d="M${WIDTH / 2} 0V${height}${(stacked ? shown.map((_, at) => middle(at)) : [height / 2]).map((y) => `M0 ${y.toFixed(1)}H${WIDTH}`).join("")}"/>${
-      shown.map(({ angle, loop, curve }, at) => line(angle, path(curve, loop.centre, toX, (y) => middle(at) - y * scale))).join("")}</svg>`;
-    return { svg, note: shown.length ? `±${quantity(range, "V")} · ±${Number(fieldRange.toPrecision(2))} T` : "" };
+      shown.map(({ angle, loop, curve }, at) => line(angle, path(curve, loop.centre, toX, (y) => middle(at) - y * scale, factor(loop)))).join("")}</svg>`;
+    return { svg, note: shown.length ? `±${quantity(range, unit)} · ±${Number(fieldRange.toPrecision(2))} T` : "" };
   }
 
   function petal({ angle, length, negative, inferred }) {

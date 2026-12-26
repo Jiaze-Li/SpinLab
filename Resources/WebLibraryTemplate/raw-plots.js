@@ -6,7 +6,7 @@
   const ROOT = "./raw-plots/";
   const { testsOf } = window.SpinLabOverview;
   const files = new Map();
-  const view = { sampleUID: null, test: null, reviewOnly: false };
+  const view = { sampleUID: null, test: null };
   let filesStamp = null;
   let shown = [];
 
@@ -57,17 +57,15 @@
   const signalName = (plot) => [plot.harmonic ? `${plot.harmonic}ω` : "", plot.signal ?? "", plot.part ? `part ${plot.part[0]} of ${plot.part[1]}` : ""].filter(Boolean).join(" · ");
   const openPictures = (plots, at) => openLightbox(plots.map((plot) => ({ url: ROOT + plot.image, source_file: plot.file })), at);
 
-  // Asked for by "To review only", a plot is shown whatever its signal.
-  const folds = (plot) => Boolean(plot.beside) && !view.reviewOnly;
+  const folds = (plot) => Boolean(plot.beside);
 
   function cardHtml(plot) {
     const at = shown.push(plot) - 1;
     const signal = signalName(plot);
-    const review = plot.review.length ? `<span class="raw-plot-review">To review: ${escapeHtml(plot.review.join("; "))}</span>` : "";
     return `
       <button type="button" class="raw-plot-card${folds(plot) ? " raw-plot-beside" : ""}" title="${escapeHtml(plot.file ?? "")}" data-raw-plot="${at}">
         <img loading="lazy" src="${escapeHtml(ROOT + plot.image)}" alt="${escapeHtml(`${angleName(plot)}, ${temperatureName(plot)}, ${signal}`)}" />
-        <span class="raw-plot-signal">${escapeHtml(signal)}</span>${review}
+        <span class="raw-plot-signal">${escapeHtml(signal)}</span>
       </button>`;
   }
 
@@ -84,8 +82,7 @@
     const groups = Object.fromEntries(groupBy(plots, testKey));
     const tests = testsOf({ tests: Object.fromEntries(Object.entries(groups).map(([key, items]) => [key, items.length])) });
     if (!groups[view.test]) view.test = tests[0].key;
-    const toReview = groups[view.test].filter((plot) => plot.review.length);
-    const visible = view.reviewOnly ? toReview : groups[view.test];
+    const visible = groups[view.test];
     const temperatures = groupBy(visible, temperatureName);
     const { name: testName, sweep: testSweep } = tests.find(({ key }) => key === view.test);
     return `
@@ -93,9 +90,7 @@
       <div class="raw-plot-bar">
         ${tests.map(({ key, name, sweep, files: count }) => `
           <button type="button" class="raw-plot-test" data-raw-test="${escapeHtml(key)}" title="${escapeHtml(sweep)}" aria-pressed="${key === view.test}">${escapeHtml(name)} <span>${count}</span></button>`).join("")}
-        ${toReview.length ? `<label><input type="checkbox" data-raw-review ${view.reviewOnly ? "checked" : ""} /> To review only (${toReview.length})</label>` : ""}
       </div>
-      ${temperatures.length ? "" : `<div class="muted">Nothing to review here.</div>`}
       ${temperatures.map(([temperature, items], at) => `
         <details class="raw-plot-temperature" ${at === 0 ? "open" : ""}>
           <summary><b title="${escapeHtml(testSweep)}">${escapeHtml(testName)}</b> · ${escapeHtml(temperature)} <span class="muted">${items.length} plot${items.length === 1 ? "" : "s"} · ${escapeHtml(groupBy(items, angleName).map(([angle]) => angle).join(", "))}</span></summary>
@@ -112,7 +107,7 @@
     box.setAttribute("aria-label", "recorded data");
     box.innerHTML = `<div class="section-title">Recorded data</div><div class="muted">Loading…</div>`;
     els.chartsBody.append(box);
-    if (view.sampleUID !== sample.sampleUID) Object.assign(view, { sampleUID: sample.sampleUID, test: null, reviewOnly: false });
+    if (view.sampleUID !== sample.sampleUID) Object.assign(view, { sampleUID: sample.sampleUID, test: null });
     let plots = null;
     try {
       plots = await plotsOf(sample.sampleUID);
@@ -127,15 +122,10 @@
     }
     const draw = () => { box.innerHTML = sectionHtml(plots); };
     draw();
-    box.addEventListener("change", (event) => {
-      if (!event.target.matches("[data-raw-review]")) return;
-      view.reviewOnly = event.target.checked;
-      draw();
-    });
     box.addEventListener("click", (event) => {
       const test = event.target.closest("[data-raw-test]");
       if (test) {
-        Object.assign(view, { test: test.dataset.rawTest, reviewOnly: false });
+        Object.assign(view, { test: test.dataset.rawTest });
         draw();
         return;
       }
@@ -153,7 +143,7 @@
   }
 
   /** The test the recorded data of this Sample opens with. */
-  const choose = (sampleUID, test) => Object.assign(view, { sampleUID, test, reviewOnly: false });
+  const choose = (sampleUID, test) => Object.assign(view, { sampleUID, test });
 
   window.SpinLabRawPlots = { ROOT, plotsOf, curvesOf, overview, angleName, temperatureName, signalName, openPictures, choose };
 

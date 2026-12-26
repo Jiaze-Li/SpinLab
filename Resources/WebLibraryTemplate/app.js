@@ -20,7 +20,9 @@ const state = {
     batch: "all",
     assetGroup: "all",
     chartsOnly: false,
+    showPaused: false,
   },
+  trashedLinkSample: null,
   lightbox: {
     open: false,
     charts: [],
@@ -74,14 +76,22 @@ function formatReadableTimestamp(value) {
   return `${year}${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// Central trash filter (#947): every Library view, search, Compare, and count reads live samples only.
+function liveSamples() {
+  return (state.library?.samples ?? []).filter((sample) => !sample.deletedAt);
+}
+
+function trashedSampleByQuery(query) {
+  if (!query) return null;
+  return (state.library?.samples ?? []).find(
+    (sample) => Boolean(sample.deletedAt) && (sample.id === query || sample.sampleUID === query),
+  ) ?? null;
+}
+
 function renderGlobalCounts() {
-  const summary = state.library?.sourceSummary ?? {};
-  const report = state.report ?? {};
-  const assetStats = report.assetStats ?? {};
-  const sampleCount = summary.sampleCount ?? state.library?.samples?.length ?? 0;
-  const rawPlots = (state.library?.samples ?? []).reduce((sum, sample) => sum + (sample.rawPlotCount ?? 0), 0);
-  const chartCount = (assetStats.chartCount ?? 0) + rawPlots;
-  els.globalCounts.textContent = `${sampleCount} samples · ${chartCount} charts`;
+  const live = liveSamples();
+  const measured = live.filter((sample) => (sample.rawPlotCount ?? 0) > 0).length;
+  els.globalCounts.textContent = measured > 0 ? `${measured} measured` : `${live.length} samples`;
 }
 
 function populateFilters() {
@@ -90,9 +100,12 @@ function populateFilters() {
     return;
   }
 
-  const seriesOptions = ["all", ...librarySeriesValues(library.samples ?? [])];
-  const batches = ["all", ...naturalSort(library.filters?.batchIds ?? [])];
-  const sampleIds = new Set((library.samples ?? []).map((sample) => sample.id));
+  const live = liveSamples();
+  const seriesOptions = ["all", ...librarySeriesValues(live)];
+  const liveBatchIds = new Set(live.map((sample) => sample.batchId).filter(Boolean));
+  const rawBatches = library.filters?.batchIds ?? [];
+  const batches = ["all", ...naturalSort(rawBatches.filter((b) => liveBatchIds.has(b)))];
+  const sampleIds = new Set(live.map((sample) => sample.id));
   const assetGroups = ["all", ...naturalSort((state.report?.assetStats?.sampleKeys ?? []).filter((value) => sampleIds.has(value)))];
 
   els.seriesFilter.innerHTML = seriesOptions
@@ -148,7 +161,7 @@ function batchPrefixOf(sample) {
 
 function baseRenderSampleList() {
   const samples = filteredSamples();
-  els.tableCount.textContent = `${samples.length} of ${state.library?.samples?.length ?? 0}`;
+  els.tableCount.textContent = `${samples.length} of ${liveSamples().length}`;
   const searching = Boolean(els.search.value.trim())
     || [els.seriesFilter, els.batchFilter, els.assetFilter].some((select) => select.value !== "all")
     || els.chartOnly.checked;
@@ -212,7 +225,7 @@ function chartFullLabel(chart) {
 }
 
 function selectedSample() {
-  const sample = (state.library?.samples ?? []).find((item) => item.id === state.selectedKey);
+  const sample = liveSamples().find((item) => item.id === state.selectedKey);
   return sample ?? null;
 }
 
@@ -361,7 +374,7 @@ function reRender() {
 
 function selectSample(sampleKey) {
   state.selectedKey = sampleKey;
-  const chosen = state.library?.samples?.find((sample) => sample.id === sampleKey);
+  const chosen = liveSamples().find((sample) => sample.id === sampleKey);
   if (chosen) state.openGroups.add(batchPrefixOf(chosen));
   renderSampleList();
   renderMetadata();
@@ -554,9 +567,14 @@ async function refreshWhenSynced() {
     state.filters.batch = els.batchFilter.value;
     state.filters.assetGroup = els.assetFilter.value;
     let selectionChanged = false;
-    if (state.selectedKey !== null && !state.library.samples?.some((sample) => sample.id === state.selectedKey)) {
+    if (state.selectedKey !== null && !liveSamples().some((sample) => sample.id === state.selectedKey)) {
+      const linkQuery = new URLSearchParams(location.search).get("sample");
+      state.trashedLinkSample = linkQuery ? trashedSampleByQuery(linkQuery) : null;
       state.selectedKey = null;
       selectionChanged = true;
+    } else if (state.trashedLinkSample) {
+      const linkQuery = new URLSearchParams(location.search).get("sample");
+      state.trashedLinkSample = linkQuery ? trashedSampleByQuery(linkQuery) : null;
     }
     renderSyncInfo();
     reRender();
@@ -599,8 +617,12 @@ async function main() {
   try {
     await loadData();
     renderSyncInfo();
-    // A link from the research pages (?sample=<id>) opens that Sample, with its group expanded.
-    const linked = state.library.samples.find((sample) => sample.id === new URLSearchParams(location.search).get("sample"));
+    // A link from the research pages (?sample=<id>) opens that Sample, with its group expanded; trashed links show a notice (#947).
+    const linkQuery = new URLSearchParams(location.search).get("sample");
+    const linked = linkQuery
+      ? liveSamples().find((sample) => sample.id === linkQuery || sample.sampleUID === linkQuery)
+      : null;
+    state.trashedLinkSample = !linked && linkQuery ? trashedSampleByQuery(linkQuery) : null;
     state.selectedKey = linked?.id ?? null;
     if (linked) state.openGroups.add(batchPrefixOf(linked));
     populateFilters();
