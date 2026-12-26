@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:07:52.825Z",
+  "updatedAt": "2026-12-26T07:23:27.211Z",
   "task": {
     "id": "checkup-cadence",
     "branch": "checkup-cadence",
     "title": "checkup-cadence",
     "task": "Development branch: checkup-cadence",
     "started": "2026-12-26T15:07:32+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Open one checkup for all unchecked PRs, at 20 merges and two days apart",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 944,
-      "state": "open",
+      "state": "closed",
       "title": "Open one checkup for all unchecked PRs, at 20 merges and two days apart",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/944",
-      "merged": false,
-      "updatedAt": "2026-12-26T07:07:38Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T07:23:11Z",
+      "closedAt": "2026-12-26T07:23:11Z",
+      "updatedAt": "2026-12-26T07:23:11Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T07:23:11Z",
+    "outcome": "Merged"
   }
 }
