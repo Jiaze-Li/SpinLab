@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T06:58:57.778Z",
+  "task": {
+    "id": "fix/900-chrome-start",
+    "branch": "fix/900-chrome-start",
+    "title": "fix/900-chrome-start",
+    "task": "Development branch: fix/900-chrome-start",
+    "started": "2026-12-26T14:57:05+08:00",
+    "status": "In progress",
+    "current": "Give Chrome 30 s to start in the published page check and say why it did not",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "063527207d5898d63c2f570492d2e9d245ce3bf8",
+        "branch": "fix/900-chrome-start",
+        "timestamp": "2026-12-26T14:57:05+08:00",
+        "message": "Give Chrome 30 s to start in the published page check and say why it did not"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
