@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T09:00:52.313Z",
+  "task": {
+    "id": "feat/936-layer1-conversion",
+    "branch": "feat/936-layer1-conversion",
+    "title": "feat/936-layer1-conversion",
+    "task": "Development branch: feat/936-layer1-conversion",
+    "started": "2026-12-26T17:00:33+08:00",
+    "status": "In progress",
+    "current": "Make Layer-1 conversion objective with incomplete-scan detection and MR/#950 profiles",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "372ec088308549b7d7deeb04e21c1d4bc7812f55",
+        "branch": "feat/936-layer1-conversion",
+        "timestamp": "2026-12-26T17:00:33+08:00",
+        "message": "Make Layer-1 conversion objective with incomplete-scan detection and MR/#950 profiles"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
