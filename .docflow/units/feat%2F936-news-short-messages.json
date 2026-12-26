@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T13:19:20.421Z",
+  "updatedAt": "2026-12-26T13:19:39.633Z",
   "task": {
     "id": "feat/936-news-short-messages",
     "branch": "feat/936-news-short-messages",
@@ -19,7 +19,14 @@
         "message": "Export short-message News feed and switch News view to pure white"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 968,
+      "state": "open",
+      "title": "Export short-message News feed and switch News view to pure white",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/968",
+      "merged": false,
+      "updatedAt": "2026-12-26T13:19:21Z"
+    },
     "completed": null,
     "outcome": null
   }
