@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T05:53:55.513Z",
+  "updatedAt": "2026-12-26T05:54:04.663Z",
   "task": {
     "id": "docs/exploratory-research-architecture",
     "branch": "docs/exploratory-research-architecture",
@@ -19,7 +19,14 @@
         "message": "docs(architecture): draft exploratory research architecture and design language proposal"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 933,
+      "state": "open",
+      "title": "Draft: 探索型科研架构与设计语言整理（轻底座 + 纯消息 News + 独立技能包）",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/933",
+      "merged": false,
+      "updatedAt": "2026-12-26T05:53:49Z"
+    },
     "completed": null,
     "outcome": null
   }
