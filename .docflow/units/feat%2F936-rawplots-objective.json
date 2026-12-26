@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:33:56.025Z",
+  "updatedAt": "2026-12-26T09:41:34.095Z",
   "task": {
     "id": "feat/936-rawplots-objective",
     "branch": "feat/936-rawplots-objective",
     "title": "feat/936-rawplots-objective",
     "task": "Development branch: feat/936-rawplots-objective",
     "started": "2026-12-26T17:23:08+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Update AGENT_CLI raw-plots docs for removed review marks",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 957,
-      "state": "open",
+      "state": "closed",
       "title": "Remove Layer-1 judgements and review marks from RawPlots and web export",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/957",
-      "merged": false,
-      "updatedAt": "2026-12-26T09:33:40Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T09:41:18Z",
+      "closedAt": "2026-12-26T09:41:18Z",
+      "updatedAt": "2026-12-26T09:41:18Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T09:41:18Z",
+    "outcome": "Merged"
   }
 }
