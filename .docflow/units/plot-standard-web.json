@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T03:36:42.790Z",
+  "updatedAt": "2026-12-26T04:07:04.580Z",
   "task": {
     "id": "plot-standard-web",
     "branch": "plot-standard-web",
@@ -8,7 +8,7 @@
     "task": "Development branch: plot-standard-web",
     "started": "2026-12-26T00:17:36+08:00",
     "status": "In progress",
-    "current": "Adapt full stacked figure height to curve count for readability (#921)",
+    "current": "Address PR #921 review findings and update research template digest",
     "next": "",
     "history": [
       {
@@ -22,6 +22,10 @@
       {
         "at": "2026-12-26T11:32:44+08:00",
         "text": "Add V-to-Ohm conversion, renderFigure entry point, and register combined-figures.js (#921)"
+      },
+      {
+        "at": "2026-12-26T12:06:49+08:00",
+        "text": "Adapt full stacked figure height to curve count for readability (#921)"
       }
     ],
     "commits": [
@@ -48,6 +52,12 @@
         "branch": "plot-standard-web",
         "timestamp": "2026-12-26T11:32:44+08:00",
         "message": "Adapt full stacked figure height to curve count for readability (#921)"
+      },
+      {
+        "sha": "cdbc41d34b482accb03518f390d63111b62ff843",
+        "branch": "plot-standard-web",
+        "timestamp": "2026-12-26T12:06:49+08:00",
+        "message": "Address PR #921 review findings and update research template digest"
       }
     ],
     "pr": {
