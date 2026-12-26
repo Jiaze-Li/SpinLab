@@ -162,20 +162,6 @@ final class WorkbenchFeatureStore {
         }
     }
 
-    /// The store of the workflow with this id; nil when the Workbench has no page for it.
-    func workspace(for wf: String) -> (any WorkbenchWorkspaceProviding)? {
-        switch workflowKind(for: wf) {
-        case .ahe: return aheWorkspace
-        case .threeOmega: return threeOmegaWorkspace
-        case .xyRotation: return xyRotationWorkspace
-        case .iv: return ivWorkspace
-        case .rsm: return rsmWorkspace
-        case .rt: return rtWorkspace
-        case .afm: return afmWorkspace
-        case nil: return nil
-        }
-    }
-
     init(
         libraryRepository: LibraryRepository,
         dataActor: any SpinLabDataActing = SpinLabDataActor(),
