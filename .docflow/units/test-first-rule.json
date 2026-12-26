@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T12:30:26.844Z",
+  "updatedAt": "2026-12-26T05:13:28.380Z",
   "task": {
     "id": "test-first-rule",
     "branch": "test-first-rule",
     "title": "test-first-rule",
     "task": "Development branch: test-first-rule",
     "started": "2026-12-25T20:30:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Require a failing test first and a run on copies of real files in the agent rules",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 914,
-      "state": "open",
+      "state": "closed",
       "title": "Require a failing test first and a run on copies of real files",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/914",
-      "merged": false,
-      "updatedAt": "2026-12-25T12:30:13Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T05:13:14Z",
+      "closedAt": "2026-12-26T05:13:14Z",
+      "updatedAt": "2026-12-26T05:13:14Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T05:13:14Z",
+    "outcome": "Merged"
   }
 }
