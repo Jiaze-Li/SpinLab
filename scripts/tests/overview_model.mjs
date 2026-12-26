@@ -78,35 +78,18 @@ const tests = {
     assert.equal(note("0deg", "30deg", "60deg"), false);
     assert.equal(note("0deg", "180deg"), false, "one direction is no comparison");
   },
-  "1ω alike and 3ω different comes first; no 1ω stays in the list; weak loops do not jump ahead; currents are not compared"() {
-    const pair = (h, a, b, facts) => [loop(h, "0deg", { deltaR: a, ...facts }), loop(h, "30deg", { deltaR: b, ...facts })];
-    const samples = M.build([
-      sample("A_flat", [...pair(1, 1, 1), ...pair(3, 1, 1)]),
-      sample("B_special", [...pair(1, 1, 1.01), ...pair(3, 1, -1)]),
-      sample("C_both", [...pair(1, 1, 0.1), ...pair(3, 1, -1)]),
-      sample("D_no_control", pair(3, 1, -1)),
-      sample("E_noise", [...pair(1, 1, 1), ...pair(3, 1, -1, { ratio: 0.5 })]),
-      sample("F_currents", [loop(3, "0deg", { deltaR: 1 }), loop(3, "30deg", { deltaR: -1, currentMA: 2 })]),
-    ]);
-    const order = plain(M.order(samples, "difference").map((s) => s.id));
-    assert.equal(order[0], "B_special");
-    assert.equal(order.length, 6);
-    assert.equal(order[1], "D_no_control");
-    assert.ok(order.indexOf("E_noise") > order.indexOf("D_no_control"));
-    const by = Object.fromEntries(samples.map((s) => [s.id, s]));
-    assert.equal(by.D_no_control.main.noControl, true);
-    assert.equal(by.F_currents.main.score, 0);
-    assert.equal(by.B_special.main.standsOut, true);
-    assert.equal(by.E_noise.main.standsOut, false);
-    assert.deepEqual(plain(M.order(samples, "name").map((s) => s.id))[0], "A_flat");
-  },
-  "a large value that is mostly scatter does not borrow the clearness of a small clear one"() {
-    const noisy = one([loop(3, "0deg", { deltaR: 0.1, ratio: 200 }), loop(3, "30deg", { deltaR: 1, ratio: 2 })]);
-    assert.equal(noisy.blocks[0].harmonics[3].weight, 0.2);
-  },
-  "the shown temperature has all three harmonics and the largest difference, or else the most complete one"() {
+  "order sorts by newest (undated last) or by sample name; defaultTemperature picks widest coverage"() {
     const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
-    assert.equal(one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1), ...at(90, [1, 3], -2)]).main.temperatureK, 50);
+    const s1 = { ...one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1)]), newest: "2026-03-01T00:00:00Z", id: "B_new", name: "B_new" };
+    const s2 = { ...one([...at(10, [1, 3], 1)]), newest: "2026-01-01T00:00:00Z", id: "A_old", name: "A_old" };
+    const s3 = { ...one([]), newest: "", id: "C_undated", name: "C_undated" };
+    assert.equal(M.defaultTemperature([s1, s2, s3]), 10);
+    assert.deepEqual(plain(M.order([s3, s2, s1], "newest").map((s) => s.id)), ["B_new", "A_old", "C_undated"]);
+    assert.deepEqual(plain(M.order([s3, s2, s1], "name").map((s) => s.id)), ["A_old", "B_new", "C_undated"]);
+  },
+  "the shown temperature is the most complete block, then most angles, then lowest T"() {
+    const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
+    assert.equal(one([...at(10, [1, 2, 3], 0.9), ...at(50, [1, 2, 3], -1), ...at(90, [1, 3], -2)]).main.temperatureK, 10);
     assert.equal(one([...at(10, [3], -1), ...at(50, [1, 3], 1)]).main.temperatureK, 50);
     const built = one([...at(10, [1, 2, 3], 1), ...at(50, [1, 3], 1)]);
     assert.equal(M.blockAt(built, 50).temperatureK, 50);
@@ -116,25 +99,8 @@ const tests = {
     assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].oppositeDiffers, true);
     assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.97 })]).blocks[0].harmonics[3].oppositeDiffers, false);
   },
-  "a loop with a stray reading is shown, but neither stretches the petals nor moves the sample up"() {
-    const clean = [1, 3].flatMap((h) => ["0deg", "30deg", "60deg"].map((d) => loop(h, d)));
-    const built = one([...clean, loop(3, "90deg", { deltaR: 50, stray: true })]);
-    const third = built.blocks[0].harmonics[3];
-    assert.deepEqual(angles(built.blocks[0], 3), [0, 30, 60, 90]);
-    assert.equal(third.largest, 1);
-    assert.equal(built.main.score, 0);
-    assert.deepEqual(plain(M.petals(third, true)).map((p) => p.angle), [0, 30, 60, 180, 210, 240]);
-    assert.deepEqual(plain(third.stray), [90]);
-    assert.equal(one([loop(3, "0deg", { stray: true })]).blocks[0].harmonics[3].hasPetals, false);
-  },
-  "samples without field sweeps are in the list, after those that can be compared; the newest data can come first"() {
-    const samples = M.build([{ ...sample("A_heat", []), newest: "2026-03-01T00:00:00Z" }, { ...sample("B_loops", [loop(3, "0deg")]), newest: "2026-01-01T00:00:00Z" }, { ...sample("C_none", []), newest: "" }]);
-    assert.equal(samples[0].main, null);
-    assert.deepEqual(plain(M.order(samples, "difference").map((s) => s.id)), ["B_loops", "A_heat", "C_none"]);
-    assert.deepEqual(plain(M.order(samples, "newest").map((s) => s.id)), ["A_heat", "B_loops", "C_none"]);
-  },
   "the tests of a sample have one fixed order and a name; the plots shown first are one of each file"() {
-    assert.deepEqual(plain(M.testsOf({ tests: { RT: 2, unknown: 1, AHE: 3 } })).map((t) => [t.key, t.name, t.files]), [["AHE", "AHE", 3], ["RT", "RT", 2], ["unknown", "Not known", 1]]);
+    assert.deepEqual(plain(M.testsOf({ tests: { RT: 2, unknown: 1, AHE: 3 } })).map((t) => [t.key, t.name, t.files]), [["AHE", "AHE", 3], ["RT", "R–T", 2], ["unknown", "Not known", 1]]);
     const plot = (id, test, signal) => ({ id, test, signal });
     const plots = [plot("a/0", "RT", "1st Y"), plot("a/1", "RT", "1st X"), plot("b/0", "RT", "Bridge 1"), plot("c/0", "AFM", "AmplitudeRetrace"), plot("c/1", "AFM", "HeightRetrace"), plot("d/0", null, "R")];
     assert.deepEqual(plain(M.onePerFile(plots, "RT")).map((p) => p.id), ["a/1", "b/0"]);

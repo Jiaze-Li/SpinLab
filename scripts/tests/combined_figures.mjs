@@ -76,35 +76,6 @@ const tests = {
     assert.notEqual(mid, "#B91C1C");
   },
 
-  "computeR0 averages interpolated up and down branches at zero field"() {
-    // Up branch passes (-1, 10) -> (1, 20) => at 0: 15
-    // Down branch passes (1, 24) -> (-1, 14) => at 0: 19
-    // Mean R(0) = 17
-    const r0 = F.computeR0([-1, 1, 1, -1], [10, 20, 24, 14]);
-    approx(r0, 17, 1e-9, "mean of up and down at H=0");
-    assert.equal(F.computeR0([0.5, 1.0, 2.0], [10, 11, 12]), null, "no zero crossing");
-    assert.equal(F.computeR0([-1, 1], [0, 0]), null, "R(0)=0 cannot divide");
-  },
-
-  "mrPercent computes 100*(R-R0)/R0 and falls back when R(0) missing"() {
-    const b = makeButterfly(4, 20, 100, 1.0);
-    const res = F.mrPercent(b.x, b.y);
-    assert.equal(res.fallback, false);
-    approx(res.r0, 100, 1e-6, "R(0)");
-    approx(res.y[0], 4.0, 1e-6, "MR at -4T should be 4%");
-
-    const noZero = F.mrPercent([1, 2, 3], [100, 102, 104]);
-    assert.equal(noZero.fallback, true);
-    assert.deepEqual(noZero.y, [100, 102, 104]);
-  },
-
-  "linearFit computes OLS slope and intercept"() {
-    const fit = F.linearFit([0, 1, 2, 3], [2, 5, 8, 11]);
-    approx(fit.slope, 3, 1e-9);
-    approx(fit.intercept, 2, 1e-9);
-    assert.equal(F.linearFit([1], [2]), null);
-  },
-
   "signal filtering allows only 1w X, 2w Y, 3w X and never mixes currents"() {
     const entries = [
       { id: "a", harmonic: 1, component: "x", device: "0deg", temperatureK: 10, currentMA: 0.7 },
@@ -172,9 +143,11 @@ const tests = {
     assert.ok(rt.svg.includes("#1F77B4") && rt.svg.includes("#FF7F0E"));
     assert.equal(rt.fallback, undefined);
 
+    const b10 = makeButterfly(4, 20, 100, 0.5);
+    const b80 = makeButterfly(4, 20, 100, 0.2);
     const mr = F.mrStack(
       [{ id: "m10", temperatureK: 10 }, { id: "m80", temperatureK: 80 }],
-      { m10: makeButterfly(4, 20, 100, 0.5), m80: makeButterfly(4, 20, 100, 0.2) },
+      { m10: { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) }, m80: { ...b80, mr: b80.y.map((v) => ((v - 100) / 100) * 100) } },
       { size: "full" }
     );
     assert.ok(mr.svg.includes("MR (%)"));
@@ -245,7 +218,7 @@ const tests = {
 
     const iv = F.ivWithFit(
       { x: [0, 1, 2, 3], y: [0, 0.1, 0.2, 0.3] },
-      { xUnit: "mA", yUnit: "V", size: "full" }
+      { xUnit: "mA", yUnit: "V", fit: { slope: 0.1, intercept: 0 }, size: "full" }
     );
     assert.ok(iv.svg.includes("stroke-dasharray"), "dashed linear fit line");
     approx(iv.fit.slope, 0.1, 1e-9);
@@ -336,6 +309,67 @@ const tests = {
     assert.equal(aheMixed.yUnit.endsWith("Ω"), true);
     assert.ok(!aheMixed.svg.includes('data-id="liV"'), "V curve must not share Ω axis");
     assert.ok(/liV/.test(aheMixed.caption), "omitted curve must be named in caption");
+  },
+
+  "17-temperature stack grows dynamically beyond 580px with separated, curve-anchored labels"() {
+    const temps = Array.from({ length: 17 }, (_, i) => 5 + i * 10);
+    const entries = temps.map((t) => ({ id: `t_${t}`, harmonic: 1, component: "x", device: "30deg", temperatureK: t, currentMA: 1.0, centre: 0 }));
+    const curves = Object.fromEntries(temps.map((t) => [`t_${t}`, makeLoop(4, 24, 0.2)]));
+    const ahe = F.aheStack(entries, curves, { size: "full" });
+    assert.ok(ahe.height >= 700, `expected 17-curve AHE height >= 700, got ${ahe.height}`);
+
+    const labelMatches = [...ahe.svg.matchAll(/<text[^>]*y="([0-9.]+)"[^>]*text-anchor="end"[^>]*>(\d+ K)<\/text>/g)];
+    assert.equal(labelMatches.length, 17, `expected 17 temperature labels, got ${labelMatches.length}`);
+    const ys = labelMatches.map((m) => Number(m[1])).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i += 1) {
+      assert.ok(ys[i] - ys[i - 1] >= 10, `labels too close at ${ys[i - 1]} and ${ys[i]}`);
+    }
+
+    const ht = F.harmonicsByTemperature(entries, curves, { device: "30deg", currentMA: 1.0, size: "full" });
+    assert.ok(ht.height >= 700, `expected 17-curve harmonicsByTemperature height >= 700, got ${ht.height}`);
+  },
+
+  "xyRotation formats field labels to significant figures, deduplicates identical labels, and gives readable panel heights"() {
+    const fields = [8.0000203125, 8.0000296875, 7.999931875, 4.0000125];
+    const entries = fields.flatMap((f, i) => [
+      { id: `rxx_${i}`, geometry: "rxx", temperatureK: 50, fieldT: f },
+      { id: `rxy_${i}`, geometry: "rxy", temperatureK: 50, fieldT: f },
+    ]);
+    const curves = Object.fromEntries(entries.map((e, i) => [e.id, { x: [0, 90, 180, 270, 360], y: [10 + i, 12 + i, 10 + i, 12 + i, 10 + i] }]));
+    const rot = F.xyRotation(entries, curves, { size: "full" });
+    assert.ok(!/8\.0000|7\.9999|4\.0000/.test(rot.svg), `raw float field label leaked in SVG`);
+    assert.ok(rot.svg.includes("8 T"), "expected formatted 8 T label");
+    assert.ok(rot.svg.includes("4 T"), "expected formatted 4 T label");
+    assert.ok(rot.height >= 400, `expected dual-panel full height >= 400, got ${rot.height}`);
+    // Three sweeps at ~8 T must not duplicate "8 T" three times on the same panel.
+    const eightMatches = rot.svg.match(/>8 T</g) ?? [];
+    assert.equal(eightMatches.length, 2, `expected one '8 T' label per panel (2 total), got ${eightMatches.length}`);
+
+    // Temperature-stacked XY rotation scales height with curve count.
+    const tEntries = [10, 30, 50, 80, 120, 160].flatMap((t) => [
+      { id: `txx_${t}`, geometry: "rxx", temperatureK: t, fieldT: 8 },
+      { id: `txy_${t}`, geometry: "rxy", temperatureK: t, fieldT: 8 },
+    ]);
+    const tCurves = Object.fromEntries(tEntries.map((e) => [e.id, { x: [0, 90, 180, 270, 360], y: [0, 1, 0, -1, 0] }]));
+    const tRot = F.xyRotation(tEntries, tCurves, { size: "full" });
+    assert.ok(tRot.height > rot.height, `expected 6-temp stacked XY rotation (${tRot.height}) taller than overlaid (${rot.height})`);
+  },
+
+  "single-panel figures keep comfortable ~4:3 proportions in full and small sizes"() {
+    const rt = F.rtOverlay(
+      [{ id: "d0", device: "0deg", test: "RT" }],
+      { d0: { x: [5, 100, 300], y: [50, 80, 120] } },
+      { size: "full" }
+    );
+    const ratio = rt.width / rt.height;
+    assert.ok(ratio >= 1.0 && ratio <= 1.6, `expected full RT ratio in [1.0, 1.6], got ${ratio}`);
+    const rtSmall = F.rtOverlay(
+      [{ id: "d0", device: "0deg", test: "RT" }],
+      { d0: { x: [5, 100, 300], y: [50, 80, 120] } },
+      { size: "small" }
+    );
+    const sRatio = rtSmall.width / rtSmall.height;
+    assert.ok(sRatio >= 1.0 && sRatio <= 1.6, `expected small RT ratio in [1.0, 1.6], got ${sRatio}`);
   },
 };
 

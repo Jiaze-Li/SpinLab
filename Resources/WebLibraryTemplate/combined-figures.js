@@ -111,6 +111,20 @@
     return Number.isInteger(t) ? `${t} K` : `${Number(t.toFixed(1))} K`;
   }
 
+  function formatField(fieldT) {
+    if (!Number.isFinite(fieldT)) return "? T";
+    const abs = Math.abs(fieldT);
+    const useMt = abs > 0 && abs < 1;
+    const val = useMt ? fieldT * 1000 : fieldT;
+    const unit = useMt ? "mT" : "T";
+    const nearest = Math.round(val);
+    if (nearest !== 0 && Math.abs(val - nearest) <= 0.005 * Math.abs(nearest)) {
+      return `${nearest} ${unit}`;
+    }
+    if (Math.abs(val) < 1e-6) return `0 ${unit}`;
+    return `${Number(val.toPrecision(3))} ${unit}`;
+  }
+
   function formatFieldUnit(maxAbsT) {
     if (Number.isFinite(maxAbsT) && maxAbsT > 0 && maxAbsT < 1) return { factor: 1000, unit: "mT" };
     return { factor: 1, unit: "T" };
@@ -279,7 +293,7 @@
     if (!items.length) return { svg: "", offsets: [], colors: [], missing: opts.missing ?? [] };
     const isSmall = (opts.size ?? "full") === "small";
     const resolvedOpts = !isSmall && opts.height == null
-      ? { ...opts, height: Math.max(220, Math.min(580, 96 + items.length * 40)) }
+      ? { ...opts, height: Math.max(260, 80 + items.length * 42) }
       : opts;
     const d = panelDims(opts.size ?? "full", resolvedOpts);
     const [rawX0, rawX1] = extent(items.map((it) => it.curve.x));
@@ -326,12 +340,16 @@
       }
     });
     if (pendingLabels.length) {
+      // Anchor each label faithfully to its curve's right-end y; only nudge slightly if two adjacent labels collide.
       pendingLabels.sort((a, b) => b.y - a.y); // bottom-most (largest SVG y) first
+      const minY = d.top + 10;
+      const maxY = d.h - d.bottom - 4;
       let lastY = Infinity;
       for (const lbl of pendingLabels) {
-        const placedY = Math.min(lbl.y, lastY - 10);
-        body.push(endLabel(lbl.x, Math.max(d.top + 10, placedY), lbl.text));
-        lastY = Math.max(d.top + 10, placedY);
+        const clamped = Math.max(minY, Math.min(maxY, lbl.y));
+        const placedY = Math.max(minY, Math.min(clamped, lastY - 10));
+        body.push(endLabel(lbl.x, placedY, lbl.text));
+        lastY = placedY;
       }
     }
     let defs = "";
@@ -509,11 +527,12 @@
     if (!panels.length) return { svg: "", panels: [], missing, caption: `No rotation curves available. ${missing.join("; ")}.` };
 
     const small = (opts.size ?? "full") === "small";
-    const w = opts.width ?? (small ? 180 : 420);
-    const panelH = small ? 68 : 155;
-    const gap = small ? 6 : 16;
-    const totalH = panels.length * panelH + (panels.length - 1) * gap;
+    const w = opts.width ?? (small ? 320 : 440);
     const varyField = new Set(entries.map((e) => e.temperatureK)).size <= 1 && new Set(entries.map((e) => e.fieldT)).size > 1;
+    const maxCurves = Math.max(1, ...panels.map((p) => p.list.length));
+    const panelH = opts.panelHeight ?? (small ? 120 : varyField ? 210 : Math.max(210, 64 + maxCurves * 38));
+    const gap = small ? 8 : 20;
+    const totalH = panels.length * panelH + (panels.length - 1) * gap;
     const allRankVals = entries.map((e) => (varyField ? e.fieldT : e.temperatureK));
     const rColors = temperatureColors(allRankVals);
 
@@ -526,8 +545,8 @@
         h: panelH,
         left: small ? 6 : 60,
         right: small ? 6 : 16,
-        top: small ? 4 : 10,
-        bottom: small ? 4 : idx === panels.length - 1 ? 36 : 14,
+        top: small ? 4 : 12,
+        bottom: small ? 4 : idx === panels.length - 1 ? 38 : 16,
       };
       const offsets = varyField ? ordered.map(() => 0) : stackOffsets(ordered.map((e) => curves[e.id]), STACK_GAP);
       const [y0Raw, y1Raw] = extent(ordered.map((e, i) => curves[e.id].y.map((v) => v + offsets[i])));
@@ -539,6 +558,7 @@
       });
       const yOffset = idx * (panelH + gap);
       const inner = [frame.svg];
+      const seenLabels = new Set();
       ordered.forEach((e, i) => {
         const rv = varyField ? e.fieldT : e.temperatureK;
         const color = rColors.get(rv) ?? SERIES[i % SERIES.length];
@@ -546,12 +566,15 @@
         const sy = c.y.map((v) => v + offsets[i]);
         inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x, sy, frame.toX, frame.toY)}" fill="none" stroke="${color}" stroke-width="${small ? 1.0 : 1.3}"/>`);
         if (!small) {
+          const text = varyField ? formatField(rv) : formatTemp(rv);
+          if (varyField && seenLabels.has(text)) return;
+          seenLabels.add(text);
           // Place the end label at the point closest to φ = 360° (largest angle), not blindly the last array element.
           let endIdx = 0;
           for (let k = 1; k < c.x.length; k += 1) {
             if (Number.isFinite(c.x[k]) && (!Number.isFinite(c.x[endIdx]) || c.x[k] > c.x[endIdx])) endIdx = k;
           }
-          inner.push(endLabel(frame.toX(c.x[endIdx]) - 4, frame.toY(sy[endIdx]), varyField ? `${rv} T` : formatTemp(rv)));
+          inner.push(endLabel(frame.toX(c.x[endIdx]) - 4, frame.toY(sy[endIdx]), text));
         }
       });
       out.push(`<g transform="translate(0 ${yOffset})">${inner.join("")}</g>`);
@@ -634,7 +657,8 @@
     const allColors = temperatureColors(filtered.map((e) => e.temperatureK));
     const small = (opts.size ?? "full") === "small";
     const pw = opts.panelWidth ?? (small ? 120 : 280);
-    const ph = opts.height ?? (small ? 110 : 260);
+    const maxCount = Math.max(1, ...[1, 2, 3].map((h) => filtered.filter((e) => e.harmonic === h).length));
+    const ph = opts.height ?? (small ? 110 : Math.max(260, 80 + maxCount * 42));
     const gap = small ? 6 : 12;
     const panels = [];
     const svgParts = [];

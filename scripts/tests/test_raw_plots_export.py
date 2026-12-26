@@ -257,13 +257,45 @@ def test_limits_and_temperatures() -> None:
     assert [temperature_group(v) for v in (10.02, 2.5, 1.9, 299.4, None)] == [10.0, 2.5, 1.9, 299.0, None]
 
 
+def test_missing_temperature_is_recovered_from_filename_for_field_sweeps(library: Path, tmp_path: Path) -> None:
+    cases = [
+        ("src_pn80_60", "20260627224321_PN80_001_60deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.000 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
+        ("src_pn80_150", "20260627221526_PN80_001_150deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.003 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
+        ("src_sl136", "AHE_device5_2mA_300K_20251119164332.lvm", "field", 300.0),
+        ("src_no_temp", "AHE_device1_2mA.lvm", "field", None),
+        ("src_rt_name", "RT_sample_300K_sweep.lvm", "temperature", None),
+    ]
+    for source, file_name, x_qty, _ in cases:
+        plot = {"signal": "1w x", "component": "x", "harmonic": 1, "temperatureK": None, "currentMA": 1.0, "xQuantity": x_qty,
+                "loop": {"height": 1.0, "unit": "Ω", "scatter": 0.1, "ratio": 10, "centre": 0.0}}
+        add_record(library, source, [plot], fileName=file_name, method="ahe" if x_qty == "field" else "RT", device="60deg", temperatureK=None)
+        if x_qty == "field":
+            _write_json(library / "_spinlab" / "raw_plots" / "curves" / UID / f"{source}.json",
+                        {"schema": "spinlab.raw-plot-curves/v1", "sourceID": source, "sampleUID": UID,
+                         "curves": [{"id": "0", "x": [-1.0, 0.0, 1.0], "y": [-1.0, 0.0, 1.0]}]})
+    output = tmp_path / "public"
+    export(library, output)
+    sample = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    loops = {l["id"]: l["temperatureK"] for l in sample["loops"]}
+    series = {e["id"]: e["temperatureK"] for e in sample["series"]}
+    plots = {p["id"]: p["temperatureK"] for p in json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]}
+    for source, _, x_qty, expected in cases:
+        pid = f"{source}/0"
+        if x_qty == "field":
+            assert loops[pid] == expected, (source, loops[pid])
+            assert series[pid] == expected, (source, series[pid])
+        assert plots[pid] == expected, (source, plots[pid])
+
+
 PAGE_SCRIPT = """
 <script>
 window.addEventListener("load", async () => {
   const until = async (test) => { for (let i = 0; i < 200 && !test(); i += 1) await new Promise((r) => setTimeout(r, 25)); };
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim().replace(/\\s+/g, " "));
-  const seen = () => ({ methods: texts(".raw-plot-test"), temperatures: texts(".raw-plot-temperature summary"), angles: texts(".raw-plot-temperature h3"), signals: texts(".raw-plot-signal"), review: texts(".raw-plot-review") });
+  const seen = () => ({ methods: texts(".raw-plot-test"), temperatures: texts(".raw-plot-temperature summary"), angles: texts(".raw-plot-temperature h3"), signals: texts(".raw-plot-signal") });
   const out = {};
+  await until(() => document.querySelector(".ov-drawer-raw"));
+  document.querySelector(".ov-drawer-raw").click();
   await until(() => document.querySelector(".raw-plot-card"));
   out.first = seen();
   out.empty = texts("#charts-body > .muted");
@@ -271,8 +303,6 @@ window.addEventListener("load", async () => {
   document.querySelector("[data-raw-plot='1']").click();
   out.lightbox = document.querySelector("#lightbox-image").getAttribute("src");
   document.querySelector("#lightbox-close").click();
-  document.querySelector("[data-raw-review]").click();
-  out.review = seen();
   document.querySelector("[data-raw-test='RT']").click();
   out.rt = seen();
   document.querySelector("[data-sample-key='S2']").click();
@@ -303,12 +333,10 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
         server.shutdown()
     seen = page_check.extract_result(dom)
     assert seen, "the page script did not finish"
-    assert seen["first"]["methods"] == ["AHE 4", "RT 1"]
+    assert seen["first"]["methods"] == ["AHE 4", "R–T 1"]
     assert seen["first"]["temperatures"] == ["AHE · 10 K 2 plots · 30°", "AHE · 80 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "120°"]
     assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
-    assert seen["first"]["review"] == ["To review: only <3 points"]
     assert seen["empty"] == [] and seen["row"] == ["5"]
     assert seen["lightbox"].startswith("./raw-plots/images/")
-    assert seen["review"]["temperatures"] == ["AHE · 10 K 1 plot · 30°"] and len(seen["review"]["signals"]) == 1
-    assert seen["rt"]["temperatures"] == ["RT · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
+    assert seen["rt"]["temperatures"] == ["R–T · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
     assert seen["other"] == {"sections": 0, "text": ["No chart images were exported for this sample."]}
