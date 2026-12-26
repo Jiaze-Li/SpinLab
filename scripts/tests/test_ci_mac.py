@@ -1,4 +1,4 @@
-"""scripts/ci_mac.py: the first free Mac does the checks of a pull request."""
+"""scripts/ci_mac.py: the first free Mac does the checks of a pull request and of the daily run."""
 import pathlib
 import re
 import subprocess
@@ -78,14 +78,30 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(sum(step.startswith(ci_mac.FREE + "\n") for step in steps), 1)
         self.assertGreater(len(heavy), 3)
 
-    def test_only_pull_requests_of_this_repository_ask_for_jacks_mac(self):
+    def test_only_this_repository_and_the_daily_run_ask_for_jacks_mac(self):
+        """Never a fork, and not every push to main: those stay with GitHub's Macs."""
         for name, job in self.jobs.items():
             code = re.sub("(?m)#.*$", "", job)
             if name in ("first", "checks-own"):
-                self.assertIn("&& github.event_name == 'pull_request' && "
-                              "github.event.pull_request.head.repo.full_name == github.repository\n", code)
+                asks = " ".join(re.search(r"(?m)^    if: >-\n((?:      .*\n)+)", code).group(1).split())
+                self.assertEqual(asks, "needs.changes.outputs.needs_build == 'true' && !github.event.pull_request.draft && "
+                                 "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || "
+                                 "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)")
             else:
                 self.assertNotIn("spinlab-mac", code, name)
+
+    def test_the_daily_run_needs_one_mac_and_no_job_beside_it(self):
+        """Two jobs asked for two Macs at once, and the one that got none ended the daily run red (#820)."""
+        asking = [name for name, job in self.jobs.items() if f"runs-on: {ci_mac.GITHUB}" in job]
+        self.assertEqual(asking, ["checks"])
+        steps = {step.splitlines()[0]: step for step in self.jobs["checks"].split("      - name: ")[1:]}
+        for name in ("Research Contract v1 golden (daily and by hand)", "D1 migration and Swift test watchdog (daily and by hand)"):
+            self.assertIn("if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}\n", steps[name])
+
+    def test_the_daily_run_starts_without_an_old_build_on_both_macs(self):
+        checks = self.jobs["checks"]
+        self.assertIn("run: git clean -ffdxq ${{ github.event_name != 'schedule' && '-e /.build' || '' }}\n", checks)
+        self.assertIn("if: github.event_name != 'schedule' && runner.environment == 'github-hosted'\n        uses: actions/cache@v4", checks)
 
     def test_the_other_job_is_cancelled_through_its_group(self):
         for name, place in (("checks", "github"), ("checks-own", "own"),
@@ -95,7 +111,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_required_check_reads_the_job_of_the_first_mac(self):
         last = self.jobs["controls-contract"]
-        self.assertIn("needs: [changes, first, checks, checks-own, research-contract]", last)
+        self.assertIn("needs: [changes, first, checks, checks-own]", last)
         self.assertIn("CHECKS: ${{ needs.first.outputs.mac == 'own' && needs.checks-own.result || needs.checks.result }}\n", last)
 
 

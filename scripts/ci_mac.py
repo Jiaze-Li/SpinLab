@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Which Mac does the macOS checks of a Ready pull request: a GitHub Mac or Jack's Mac.
+"""Which Mac does the macOS checks of a Ready pull request or the daily run: a GitHub Mac or Jack's Mac.
 
   ci_mac.py first <run id> <attempt>    waits until one of them can start, and prints `github` or `own`
 
 Controls Contract Guard asks for both Macs at once, with the same steps. The first one that is free does the
 work, and the workflow then cancels the other job. A GitHub Mac is free when the job has a machine. Jack's Mac
-is free when the job has the runner and no other heavy task holds the Mac (the step FREE). Only pull requests
-from this repository reach Jack's Mac: the workflow never asks for it for a fork.
+is free when the job has the runner and no other heavy task holds the Mac (the step FREE). Only this repository
+reaches Jack's Mac: the workflow never asks for it for a fork.
 """
 import contextlib
 import json
