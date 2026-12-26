@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T13:24:29.354Z",
+  "updatedAt": "2026-12-26T13:24:46.160Z",
   "task": {
     "id": "ci/mac-private-web-path",
     "branch": "ci/mac-private-web-path",
@@ -19,7 +19,14 @@
         "message": "Resolve the self-hosted Mac web checkout from the grouped workspace or runner override"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 970,
+      "state": "open",
+      "title": "Resolve the self-hosted Mac web checkout in the grouped workspace",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/970",
+      "merged": false,
+      "updatedAt": "2026-12-26T13:24:32Z"
+    },
     "completed": null,
     "outcome": null
   }
