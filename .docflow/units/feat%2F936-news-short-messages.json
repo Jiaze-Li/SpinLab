@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T13:32:19.278Z",
+  "updatedAt": "2026-12-26T13:39:52.105Z",
   "task": {
     "id": "feat/936-news-short-messages",
     "branch": "feat/936-news-short-messages",
@@ -8,12 +8,16 @@
     "task": "Development branch: feat/936-news-short-messages",
     "started": "2026-12-26T21:19:04+08:00",
     "status": "In progress",
-    "current": "Unify news thumbnail contract and generatedAt fallback",
+    "current": "Prevent bytecode writes in bundled validate_web_library.py",
     "next": "",
     "history": [
       {
         "at": "2026-12-26T21:32:01+08:00",
         "text": "Export short-message News feed and switch News view to pure white"
+      },
+      {
+        "at": "2026-12-26T21:39:36+08:00",
+        "text": "Unify news thumbnail contract and generatedAt fallback"
       }
     ],
     "commits": [
@@ -28,6 +32,12 @@
         "branch": "feat/936-news-short-messages",
         "timestamp": "2026-12-26T21:32:01+08:00",
         "message": "Unify news thumbnail contract and generatedAt fallback"
+      },
+      {
+        "sha": "e98c33f99112bd84dd5900339abaa002cb787cba",
+        "branch": "feat/936-news-short-messages",
+        "timestamp": "2026-12-26T21:39:36+08:00",
+        "message": "Prevent bytecode writes in bundled validate_web_library.py"
       }
     ],
     "pr": {
