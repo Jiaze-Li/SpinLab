@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:29:05.181Z",
+  "updatedAt": "2026-12-26T06:32:45.540Z",
   "task": {
     "id": "docs/exploratory-research-architecture",
     "branch": "docs/exploratory-research-architecture",
     "title": "docs/exploratory-research-architecture",
     "task": "Development branch: docs/exploratory-research-architecture",
     "started": "2026-12-26T13:53:24+08:00",
-    "status": "In progress",
+    "status": "Abandoned",
     "current": "Move the Library and News plan from docs into the PR description",
     "next": "",
     "history": [
@@ -32,13 +32,14 @@
     ],
     "pr": {
       "number": 933,
-      "state": "open",
-      "title": "Draft: 探索型科研架构与设计语言整理（轻底座 + 纯消息 News + 独立技能包）",
+      "state": "closed",
+      "title": "Plan: Library as an objective sample archive, News as short messages",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/933",
       "merged": false,
-      "updatedAt": "2026-12-26T06:28:51Z"
+      "closedAt": "2026-12-26T06:32:31Z",
+      "updatedAt": "2026-12-26T06:32:31Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T06:32:31Z",
+    "outcome": "Closed without merge"
   }
 }
