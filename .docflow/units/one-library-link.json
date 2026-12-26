@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T06:58:07.255Z",
+  "task": {
+    "id": "one-library-link",
+    "branch": "one-library-link",
+    "title": "one-library-link",
+    "task": "Development branch: one-library-link",
+    "started": "2026-12-26T14:57:49+08:00",
+    "status": "In progress",
+    "current": "Give every Workbench workflow one shared entry for its Library root and related charts",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "244402e61ffc7a6df7d6992855e15f557c7143e5",
+        "branch": "one-library-link",
+        "timestamp": "2026-12-26T14:57:49+08:00",
+        "message": "Give every Workbench workflow one shared entry for its Library root and related charts"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
