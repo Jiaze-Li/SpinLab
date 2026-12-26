@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T12:59:40.044Z",
+  "updatedAt": "2026-12-26T13:09:18.019Z",
   "task": {
     "id": "feat/936-web-library-v2",
     "branch": "feat/936-web-library-v2",
     "title": "feat/936-web-library-v2",
     "task": "Development branch: feat/936-web-library-v2",
     "started": "2026-12-26T20:55:04+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Align paused temperature pool and resolve R_AHE vs T fallback mode",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 967,
-      "state": "open",
+      "state": "closed",
       "title": "Objective pure-white Web Library UI with trash filter and result provenance",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/967",
-      "merged": false,
-      "updatedAt": "2026-12-26T12:59:25Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T13:09:01Z",
+      "closedAt": "2026-12-26T13:09:01Z",
+      "updatedAt": "2026-12-26T13:09:01Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T13:09:01Z",
+    "outcome": "Merged"
   }
 }
