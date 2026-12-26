@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T15:15:26.446Z",
+  "updatedAt": "2026-12-26T15:22:01.470Z",
   "task": {
     "id": "web-library-plot-rectification",
     "branch": "web-library-plot-rectification",
     "title": "web-library-plot-rectification",
     "task": "Development branch: web-library-plot-rectification",
     "started": "2026-12-26T22:42:06+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Refresh opened card on flag change and restore JS/browser test guards",
     "next": "",
     "history": [
@@ -62,13 +62,15 @@
     ],
     "pr": {
       "number": 972,
-      "state": "open",
+      "state": "closed",
       "title": "Rectify Web Library cascading filters, adaptive stacked plots, lightbox, and temperature recovery",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/972",
-      "merged": false,
-      "updatedAt": "2026-12-26T15:15:09Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T15:21:44Z",
+      "closedAt": "2026-12-26T15:21:44Z",
+      "updatedAt": "2026-12-26T15:21:44Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T15:21:44Z",
+    "outcome": "Merged"
   }
 }
