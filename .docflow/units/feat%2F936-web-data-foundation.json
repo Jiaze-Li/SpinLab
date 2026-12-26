@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T10:53:46.007Z",
+  "task": {
+    "id": "feat/936-web-data-foundation",
+    "branch": "feat/936-web-data-foundation",
+    "title": "feat/936-web-data-foundation",
+    "task": "Development branch: feat/936-web-data-foundation",
+    "started": "2026-12-26T18:53:26+08:00",
+    "status": "In progress",
+    "current": "Export sample flags, result provenance, and SpinLab Hc/MR%/IV metrics",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "41c76243b5853d74fdd5732615a7a1878bb78e3b",
+        "branch": "feat/936-web-data-foundation",
+        "timestamp": "2026-12-26T18:53:26+08:00",
+        "message": "Export sample flags, result provenance, and SpinLab Hc/MR%/IV metrics"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
