@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T07:06:26.319Z",
+  "updatedAt": "2026-12-26T07:39:26.135Z",
   "task": {
     "id": "fix/900-chrome-start",
     "branch": "fix/900-chrome-start",
     "title": "fix/900-chrome-start",
     "task": "Development branch: fix/900-chrome-start",
     "started": "2026-12-26T14:57:05+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Let the slow-Chrome tests reach Chrome by giving their page its topics.js",
     "next": "",
     "history": [
@@ -32,13 +32,15 @@
     ],
     "pr": {
       "number": 941,
-      "state": "open",
+      "state": "closed",
       "title": "Give Chrome 30 s to start in the published page check and say why it did not",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/941",
-      "merged": false,
-      "updatedAt": "2026-12-26T07:06:12Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T07:39:10Z",
+      "closedAt": "2026-12-26T07:39:10Z",
+      "updatedAt": "2026-12-26T07:39:10Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T07:39:10Z",
+    "outcome": "Merged"
   }
 }
