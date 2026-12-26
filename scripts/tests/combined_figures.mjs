@@ -76,33 +76,10 @@ const tests = {
     assert.notEqual(mid, "#B91C1C");
   },
 
-  "computeR0 averages interpolated up and down branches at zero field"() {
-    // Up branch passes (-1, 10) -> (1, 20) => at 0: 15
-    // Down branch passes (1, 24) -> (-1, 14) => at 0: 19
-    // Mean R(0) = 17
-    const r0 = F.computeR0([-1, 1, 1, -1], [10, 20, 24, 14]);
-    approx(r0, 17, 1e-9, "mean of up and down at H=0");
-    assert.equal(F.computeR0([0.5, 1.0, 2.0], [10, 11, 12]), null, "no zero crossing");
-    assert.equal(F.computeR0([-1, 1], [0, 0]), null, "R(0)=0 cannot divide");
-  },
-
-  "mrPercent computes 100*(R-R0)/R0 and falls back when R(0) missing"() {
-    const b = makeButterfly(4, 20, 100, 1.0);
-    const res = F.mrPercent(b.x, b.y);
-    assert.equal(res.fallback, false);
-    approx(res.r0, 100, 1e-6, "R(0)");
-    approx(res.y[0], 4.0, 1e-6, "MR at -4T should be 4%");
-
-    const noZero = F.mrPercent([1, 2, 3], [100, 102, 104]);
-    assert.equal(noZero.fallback, true);
-    assert.deepEqual(noZero.y, [100, 102, 104]);
-  },
-
-  "linearFit computes OLS slope and intercept"() {
-    const fit = F.linearFit([0, 1, 2, 3], [2, 5, 8, 11]);
-    approx(fit.slope, 3, 1e-9);
-    approx(fit.intercept, 2, 1e-9);
-    assert.equal(F.linearFit([1], [2]), null);
+  "frontend MR% and linearFit math are removed (computed by SpinLab)"() {
+    assert.equal(F.computeR0, undefined, "computeR0 must be removed from combined-figures.js");
+    assert.equal(F.mrPercent, undefined, "mrPercent must be removed from combined-figures.js");
+    assert.equal(F.linearFit, undefined, "linearFit must be removed from combined-figures.js");
   },
 
   "signal filtering allows only 1w X, 2w Y, 3w X and never mixes currents"() {
@@ -172,19 +149,26 @@ const tests = {
     assert.ok(rt.svg.includes("#1F77B4") && rt.svg.includes("#FF7F0E"));
     assert.equal(rt.fallback, undefined);
 
+    const b10 = makeButterfly(4, 20, 100, 0.5);
+    const b80 = makeButterfly(4, 20, 100, 0.2);
     const mr = F.mrStack(
       [{ id: "m10", temperatureK: 10 }, { id: "m80", temperatureK: 80 }],
-      { m10: makeButterfly(4, 20, 100, 0.5), m80: makeButterfly(4, 20, 100, 0.2) },
+      {
+        m10: { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) },
+        m80: { ...b80, mr: b80.y.map((v) => ((v - 100) / 100) * 100) },
+      },
       { size: "full" }
     );
     assert.ok(mr.svg.includes("MR (%)"));
+    assert.equal(mr.fallback, false);
 
-    const mrNoR0 = F.mrStack(
+    const mrNoPrecomputed = F.mrStack(
       [{ id: "m10", temperatureK: 10 }],
-      { m10: { x: [1, 2, 3], y: [100, 101, 102] } },
+      { m10: { x: [-2, 0, 2], y: [100, 101, 102] } },
       { size: "full" }
     );
-    assert.ok(/recorded resistance/i.test(mrNoR0.caption));
+    assert.equal(mrNoPrecomputed.fallback, true);
+    assert.ok(/recorded resistance/i.test(mrNoPrecomputed.caption));
 
     const rot = F.xyRotation(
       [
@@ -245,11 +229,46 @@ const tests = {
 
     const iv = F.ivWithFit(
       { x: [0, 1, 2, 3], y: [0, 0.1, 0.2, 0.3] },
-      { xUnit: "mA", yUnit: "V", size: "full" }
+      { xUnit: "mA", yUnit: "V", size: "full", fit: { slope: 0.1, intercept: 0 } }
     );
     assert.ok(iv.svg.includes("stroke-dasharray"), "dashed linear fit line");
     approx(iv.fit.slope, 0.1, 1e-9);
     assert.ok(iv.svg.includes("<circle"), "hollow markers");
+
+    const ivNoFit = F.ivWithFit(
+      { x: [0, 1, 2, 3], y: [0, 0.1, 0.2, 0.3] },
+      { xUnit: "mA", yUnit: "V", size: "full" }
+    );
+    assert.equal(ivNoFit.fit, null, "must not compute linear fit in frontend");
+    assert.equal(ivNoFit.svg.includes("stroke-dasharray"), false, "no dashed fit line when fit absent");
+    assert.ok(ivNoFit.svg.includes("<circle"), "still plots recorded points");
+  },
+
+  "angleDependenceWithPolar infers opposite half only when requested and flips 2w sign"() {
+    const pts = [
+      { angle: 0, value: 1.0 },
+      { angle: 30, value: -0.5 },
+      { angle: 60, value: 0.25 },
+      { angle: 180, value: 0.8 },
+    ];
+    const plainRes = F.angleDependenceWithPolar(pts, { harmonic: 2, unit: "mΩ", size: "full" });
+    assert.equal(plainRes.svg.includes("slcf-inferred"), false, "inferred half is off by default");
+
+    const inf2 = F.angleDependenceWithPolar(pts, { harmonic: 2, unit: "mΩ", size: "full", infer: true });
+    assert.ok(inf2.svg.includes("slcf-inferred"), "inferred markers shown when infer=true");
+    assert.match(inf2.caption, /inferred/i);
+    // 0° has measured opposite 180°, so only 30°->210° and 60°->240° are inferred (each appears in signed + polar = 4 nodes).
+    assert.equal((inf2.svg.match(/class="slcf-inferred"/g) ?? []).length, 4);
+    assert.ok(inf2.svg.includes('data-angle="210"'), "210° inferred");
+    assert.ok(inf2.svg.includes('data-angle="240"'), "240° inferred");
+    assert.equal(inf2.svg.includes('data-angle="180" class="slcf-inferred"'), false, "never overwrite measured 180°");
+    // 2w flips sign: 30° (-0.5) -> 210° (+0.5, red #DC2626), 60° (+0.25) -> 240° (-0.25, blue #2563EB).
+    assert.ok(inf2.svg.includes('data-angle="210" data-sign="plus"'));
+    assert.ok(inf2.svg.includes('data-angle="240" data-sign="minus"'));
+
+    const inf3 = F.angleDependenceWithPolar(pts, { harmonic: 3, unit: "mΩ", size: "full", infer: true });
+    assert.ok(inf3.svg.includes('data-angle="210" data-sign="minus"'), "3w keeps sign");
+    assert.ok(inf3.svg.includes('data-angle="240" data-sign="plus"'), "3w keeps sign");
   },
 
   "lock-in curves centre and convert V to Ohm when currentMA is known, else stay in V"() {
@@ -300,9 +319,10 @@ const tests = {
   "stacked full figures adapt height upward with curve count while small stays compact"() {
     const temps2 = [10, 80];
     const temps8 = [5, 10, 15, 20, 30, 40, 50, 80];
+    const b10 = makeButterfly(4, 20, 100, 0.3);
     const make = (ts) => {
       const entries = ts.map((t) => ({ id: `m_${t}`, temperatureK: t }));
-      const curves = Object.fromEntries(ts.map((t) => [`m_${t}`, makeButterfly(4, 20, 100, 0.3)]));
+      const curves = Object.fromEntries(ts.map((t) => [`m_${t}`, { ...b10, mr: b10.y.map((v) => ((v - 100) / 100) * 100) }]));
       return { entries, curves };
     };
     const two = make(temps2);
@@ -316,9 +336,10 @@ const tests = {
   },
 
   "mrStack never mixes percent and raw resistance on one axis, and aheStack never mixes V and Ohm"() {
+    const bOk = makeButterfly(4, 16, 100, 0.5);
     const mrMixed = F.mrStack(
       [{ id: "ok", temperatureK: 10 }, { id: "nor0", temperatureK: 80 }],
-      { ok: makeButterfly(4, 16, 100, 0.5), nor0: { x: [1, 2, 3], y: [100, 101, 102] } },
+      { ok: { ...bOk, mr: bOk.y.map((v) => ((v - 100) / 100) * 100) }, nor0: { x: [-2, 0, 2], y: [100, 101, 102] } },
       { size: "full" }
     );
     assert.equal(mrMixed.fallback, true);

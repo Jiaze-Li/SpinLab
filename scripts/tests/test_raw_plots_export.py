@@ -301,11 +301,11 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
         server.shutdown()
     seen = page_check.extract_result(dom)
     assert seen, "the page script did not finish"
-    assert seen["first"]["methods"] == ["AHE 4", "RT 1"]
+    assert seen["first"]["methods"] == ["AHE 4", "R–T 1"]
     assert seen["first"]["temperatures"] == ["AHE · 10 K 2 plots · 30°", "AHE · 80 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "120°"]
     assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
     assert seen["first"]["review"] == []
     assert seen["empty"] == [] and seen["row"] == ["5"]
     assert seen["lightbox"].startswith("./raw-plots/images/")
-    assert seen["rt"]["temperatures"] == ["RT · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
+    assert seen["rt"]["temperatures"] == ["R–T · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
     assert seen["other"] == {"sections": 0, "text": ["No chart images were exported for this sample."]}

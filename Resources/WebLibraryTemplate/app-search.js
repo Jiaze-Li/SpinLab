@@ -389,7 +389,18 @@ function sampleMatchesSeries(sample, series) {
   return sampleSeriesValues(sample).includes(series);
 }
 
+function isSamplePaused(sample) {
+  const uid = sample.sampleUID ?? sample.id;
+  if (typeof window !== "undefined" && typeof window.SpinLabOverviewStars?.isPaused === "function") {
+    return window.SpinLabOverviewStars.isPaused(uid, sample.paused);
+  }
+  return Boolean(sample.paused);
+}
+
 function sampleMatches(sample) {
+  if (!state.filters.showPaused && isSamplePaused(sample) && sample.id !== state.selectedKey) {
+    return false;
+  }
   const search = state.filters.search.trim();
   const charts = sampleCharts(sample.id);
   if (!sampleMatchesSeries(sample, state.filters.series)) {
@@ -411,7 +422,10 @@ function sampleMatches(sample) {
 }
 
 function filteredSamples() {
-  return (state.library?.samples ?? []).filter(sampleMatches).sort(compareSamples);
+  const pool = typeof liveSamples === "function"
+    ? liveSamples()
+    : (state.library?.samples ?? []).filter((sample) => !sample.deletedAt);
+  return pool.filter(sampleMatches).sort(compareSamples);
 }
 
 function assetGroupLabel(sampleKey) {

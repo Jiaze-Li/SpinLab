@@ -1,36 +1,66 @@
-// Stars of the sample list. SpinLab keeps them in the Library, so they are the same on every device; a tap goes through
-// the site's one queue for edits (mobile-store.js) and shows at once, also after a reload, until SpinLab has published it.
+// Researcher sample flags (starred, paused, needAngles). SpinLab keeps them in the Library so every device sees the
+// same values; each toggle goes through the site's one queue for edits (mobile-store.js) independently per (uid, flag).
 (function () {
   const store = window.SpinLabMobileStore, KIND = "starSet", CHECK_MS = 10000;
+  const FLAGS = ["starred", "paused", "needAngles"];
+  const LABELS = {
+    starred: ["Star", "Star off"],
+    paused: ["Pause", "Resume"],
+    needAngles: ["Add angles", "Clear Add angles"],
+  };
   const published = new Set(), waiting = new Map(), refused = new Map();
-  let libraryId = null, changed = () => {}, timer = null;
+  let libraryId = null, started = false, changed = () => {}, timer = null;
 
-  const has = (uid) => waiting.get(uid) ?? published.has(uid);
+  const keyOf = (uid, flag) => `${uid}:${flag}`;
+  const hasFlag = (uid, flag, fallback) => {
+    const k = keyOf(uid, flag);
+    if (waiting.has(k)) return waiting.get(k);
+    if (started) return published.has(k);
+    return Boolean(fallback);
+  };
+  const has = (uid) => hasFlag(uid, "starred");
+  const isPaused = (uid, fallback) => hasFlag(uid, "paused", fallback);
+  const needsAngles = (uid, fallback) => hasFlag(uid, "needAngles", fallback);
   const open = (item) => ["local_confirmed", "accepted", "held"].includes(item.status) || (item.status === "applied" && !item.published_at);
 
-  /** The newest tap of every Sample that the page data does not show yet. */
+  function snapshotSample(uid) {
+    return FLAGS.map((flag) => `${hasFlag(uid, flag)}|${refused.get(keyOf(uid, flag)) ?? ""}`).join(";");
+  }
+
+  /** Tracks the newest op per (sample_uid, flag) independently so consecutive single-flag edits never clobber each other. */
   function read(items) {
-    const before = new Map([...waiting, ...refused].map(([uid]) => [uid, [has(uid), refused.get(uid)].join()]));
+    const touched = new Set([...waiting.keys(), ...refused.keys()].map((k) => k.slice(0, k.lastIndexOf(":"))));
+    const before = new Map([...touched].map((uid) => [uid, snapshotSample(uid)]));
     const newest = new Map();
     items.filter((item) => item.kind === KIND && item.target_library_id === libraryId).forEach((item) => {
-      const uid = item.target.sample_uid;
-      if (!newest.has(uid)) newest.set(uid, item); // the outbox lists the newest first
+      const uid = item.target?.sample_uid;
+      const payload = item.payload ?? {};
+      if (!uid) return;
+      FLAGS.forEach((flag) => {
+        if (typeof payload[flag] === "boolean") {
+          const k = keyOf(uid, flag);
+          if (!newest.has(k)) newest.set(k, { item, uid, flag, value: payload[flag] }); // outbox lists newest first
+        }
+      });
     });
-    newest.forEach((item, uid) => {
+    const notify = new Set();
+    newest.forEach(({ item, uid, flag, value }, k) => {
       if (open(item)) {
-        waiting.set(uid, item.payload.starred);
-        refused.delete(uid);
+        waiting.set(k, value);
+        refused.delete(k);
       } else {
-        // Published while this page is open: its data is older than the star.
-        if (waiting.has(uid) && item.status === "applied") published[item.payload.starred ? "add" : "delete"](uid);
-        waiting.delete(uid);
+        if (waiting.has(k) && item.status === "applied") {
+          published[value ? "add" : "delete"](k);
+        }
+        waiting.delete(k);
         if (["rejected", "conflict", "discarded"].includes(item.status)) {
-          refused.set(uid, item.receipt?.message || "SpinLab did not take it.");
+          refused.set(k, item.receipt?.message || "SpinLab did not take it.");
           void store.removeOutboxRecord(item.operation_id);
         }
       }
-      if (before.get(uid) !== [has(uid), refused.get(uid)].join()) changed(uid);
+      if ((before.get(uid) ?? "") !== snapshotSample(uid)) notify.add(uid);
     });
+    notify.forEach((uid) => changed(uid));
   }
 
   async function check() {
@@ -46,33 +76,48 @@
   const watch = () => { timer ??= setInterval(() => void check(), CHECK_MS); };
 
   async function send(record) {
-    // Offline it stays in the outbox and is sent the next time the page opens.
     try { await store.postOperation(record); } catch { return; }
     read(await store.listOutbox());
     watch();
   }
 
-  async function toggle(sample) {
+  async function toggleFlag(sample, flag) {
+    if (!FLAGS.includes(flag) || !libraryId || !sample?.uid) return;
+    const k = keyOf(sample.uid, flag);
+    const next = !hasFlag(sample.uid, flag);
+    const [onLabel, offLabel] = LABELS[flag];
     try {
       const record = await store.confirmToOutbox({
         operation_id: crypto.randomUUID(), kind: KIND, schema_version: 1, target_library_id: libraryId,
-        target: { sample_uid: sample.uid }, baseline: {}, payload: { starred: !has(sample.uid) },
-      }, null, `${has(sample.uid) ? "Star off" : "Star"}: ${sample.name}`);
-      waiting.set(sample.uid, record.payload.starred);
-      refused.delete(sample.uid);
+        target: { sample_uid: sample.uid }, baseline: {}, payload: { [flag]: next },
+      }, null, `${next ? onLabel : offLabel}: ${sample.name}`);
+      waiting.set(k, next);
+      refused.delete(k);
       changed(sample.uid);
       await send(record);
     } catch (error) {
-      refused.set(sample.uid, `This browser could not keep it (${error.message}).`);
+      refused.set(k, `This browser could not keep it (${error.message}).`);
       changed(sample.uid);
     }
   }
 
-  /** The stars of the page data are there at once; those still on their way follow, so the page never waits for the browser's storage. */
-  function start(overview, onChange) {
-    libraryId = overview.libraryId ?? null;
+  const toggle = (sample) => toggleFlag(sample, "starred");
+
+  function start({ libraryId: libId, samples = [], librarySamples = [] }, onChange) {
+    libraryId = libId ?? null;
+    started = true;
     published.clear();
-    overview.samples.filter((sample) => sample.starred).forEach(({ uid }) => published.add(uid));
+    // Seed from both library.json (includes unmeasured samples) and overview.json.
+    librarySamples.forEach((sample) => {
+      const uid = sample.sampleUID ?? sample.id;
+      if (!uid) return;
+      FLAGS.forEach((flag) => { if (sample[flag]) published.add(keyOf(uid, flag)); });
+    });
+    samples.forEach((sample) => {
+      const uid = sample.uid ?? sample.sampleUID ?? sample.id;
+      if (!uid) return;
+      FLAGS.forEach((flag) => { if (sample[flag]) published.add(keyOf(uid, flag)); });
+    });
     changed = onChange;
     if (libraryId) void resume();
   }
@@ -86,12 +131,15 @@
         watch();
         void check();
       }
-    } catch { /* without the browser's storage the published stars still show */ }
+    } catch { /* without the browser's storage the published flags still show */ }
   }
 
   const html = (uid) => (libraryId ? `<button type="button" class="ov-star" aria-pressed="${has(uid)}" aria-label="Star">${has(uid) ? "★" : "☆"}</button>` : "");
-  const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const problemHtml = (uid) => (refused.has(uid) ? `<p class="ov-failed ov-star-failed">Star not saved: ${escape(refused.get(uid))}</p>` : "");
+  const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const problemHtml = (uid) => {
+    const msgs = FLAGS.filter((flag) => refused.has(keyOf(uid, flag))).map((flag) => `${LABELS[flag][0]} not saved: ${escape(refused.get(keyOf(uid, flag)))}`);
+    return msgs.length ? `<p class="ov-failed ov-star-failed">${msgs.join(" · ")}</p>` : "";
+  };
 
-  window.SpinLabOverviewStars = { start, toggle, has, html, problemHtml };
+  window.SpinLabOverviewStars = { start, toggle, toggleFlag, has, hasFlag, isPaused, needsAngles, html, problemHtml };
 })();
