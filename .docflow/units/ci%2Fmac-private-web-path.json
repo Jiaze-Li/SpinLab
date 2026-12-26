@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T13:24:29.354Z",
+  "task": {
+    "id": "ci/mac-private-web-path",
+    "branch": "ci/mac-private-web-path",
+    "title": "ci/mac-private-web-path",
+    "task": "Development branch: ci/mac-private-web-path",
+    "started": "2026-12-26T21:24:15+08:00",
+    "status": "In progress",
+    "current": "Resolve the self-hosted Mac web checkout from the grouped workspace or runner override",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "13b7caaa788f9921740a27cdac1c3c4ea33353c2",
+        "branch": "ci/mac-private-web-path",
+        "timestamp": "2026-12-26T21:24:15+08:00",
+        "message": "Resolve the self-hosted Mac web checkout from the grouped workspace or runner override"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
