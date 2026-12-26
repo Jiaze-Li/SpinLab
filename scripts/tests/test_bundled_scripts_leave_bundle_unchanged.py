@@ -14,7 +14,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["export_static_library.py", "publish_research_topics.py"])
+@pytest.mark.parametrize("name", ["export_static_library.py", "publish_research_topics.py", "validate_web_library.py"])
 def test_running_a_bundled_script_adds_no_file_next_to_it(tmp_path: Path, name: str) -> None:
     bundled = tmp_path / "Publish" / "scripts"
     bundled.mkdir(parents=True)
@@ -35,4 +35,4 @@ def test_the_app_starts_scripts_only_through_the_place_that_protects_the_bundle(
 
 def test_every_bundled_script_that_imports_the_package_is_covered() -> None:
     importers = {p.name for p in SCRIPTS.glob("*.py") if "from web_library_export" in p.read_text(encoding="utf-8")}
-    assert importers == {"export_static_library.py", "publish_research_topics.py"}
+    assert importers == {"export_static_library.py", "publish_research_topics.py", "validate_web_library.py"}
