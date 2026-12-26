@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T05:52:29.496Z",
+  "task": {
+    "id": "conditional-workflow-review",
+    "branch": "conditional-workflow-review",
+    "title": "conditional-workflow-review",
+    "task": "Development branch: conditional-workflow-review",
+    "started": "2026-12-26T13:52:00+08:00",
+    "status": "In progress",
+    "current": "Add conditional slim workflow review to architecture checkup template",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "3f9bd1d92475505ed7ddfd440421314abc3c2060",
+        "branch": "conditional-workflow-review",
+        "timestamp": "2026-12-26T13:52:00+08:00",
+        "message": "Add conditional slim workflow review to architecture checkup template"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
