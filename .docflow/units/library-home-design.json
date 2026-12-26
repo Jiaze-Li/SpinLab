@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T04:24:45.536Z",
+  "updatedAt": "2026-12-26T04:30:23.421Z",
   "task": {
     "id": "library-home-design",
     "branch": "library-home-design",
@@ -8,7 +8,7 @@
     "task": "Development branch: library-home-design",
     "started": "2026-12-26T00:17:36+08:00",
     "status": "In progress",
-    "current": "Merge remote-tracking branch 'origin/main' into library-home-design",
+    "current": "Include combined-figures.js in phone test watch regex and open raw drawer on first render (#922)",
     "next": "",
     "history": [
       {
@@ -34,6 +34,10 @@
       {
         "at": "2026-12-26T12:23:39+08:00",
         "text": "Update overview browser tests for Stitch single-viewport layout (#922)"
+      },
+      {
+        "at": "2026-12-26T12:29:55+08:00",
+        "text": "Merge remote-tracking branch 'origin/main' into library-home-design"
       }
     ],
     "commits": [
@@ -78,6 +82,12 @@
         "branch": "library-home-design",
         "timestamp": "2026-12-26T12:23:39+08:00",
         "message": "Merge remote-tracking branch 'origin/main' into library-home-design"
+      },
+      {
+        "sha": "eecf7b653d4045e0ab2bd9049341b706c82092fd",
+        "branch": "library-home-design",
+        "timestamp": "2026-12-26T12:29:55+08:00",
+        "message": "Include combined-figures.js in phone test watch regex and open raw drawer on first render (#922)"
       }
     ],
     "pr": {
