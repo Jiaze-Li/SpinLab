@@ -153,8 +153,8 @@ def test_asset_check_flags_unversioned_scripts_placeholder_and_missing_headers(t
 
 GOOD_RESULT = {
     "stage": "done", "errors": [],
-    "samples": {"groupHeads": 2, "flatRows": 0, "syncHidden": False, "syncText": "Synced 11-16 08:00", "newSampleHref": "./new-sample.html"},
-    "compare": {"modeTabs": 2, "activeMode": "compare", "groupHeads": 0, "compareEmpty": 1},
+    "samples": {"cards": 9, "groupHeads": 2, "flatRows": 0, "syncHidden": False, "syncText": "Synced 11-16 08:00", "newSampleHref": "./new-sample.html"},
+    "compare": {"modeTabs": 3, "activeMode": "compare", "groupHeads": 0, "compareEmpty": 1},
     "restored": {"activeMode": "samples", "groupHeads": 2, "flatRows": 0},
 }
 
@@ -162,6 +162,9 @@ GOOD_RESULT = {
 def test_page_check_evaluation_rules() -> None:
     good = GOOD_RESULT
     assert page_check.evaluate(good) == []
+    empty = json.loads(json.dumps(good))
+    empty["samples"]["cards"] = 0
+    assert any("no sample card" in f for f in page_check.evaluate(empty))
     flat = json.loads(json.dumps(good))
     flat["samples"]["groupHeads"] = 0
     flat["samples"]["flatRows"] = 5

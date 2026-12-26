@@ -279,7 +279,7 @@ try {
     const topicURL = `${base}/topics.html?topic=${T1}`;
     assert.deepEqual(links.topics.sort(), [topicURL, `${base}/topics.html?topic=${input.topic2}`].sort());
     assert.ok(links.updates.includes(`${topicURL}&update=${input.week1}`), 'the original update is linked');
-    assert.ok((await run(`document.querySelectorAll('.sample-row').length`)) >= 20, 'the Library lists the Samples');
+    assert.ok((await run(`document.querySelectorAll('.ov-card').length`)) >= 20, 'the Library lists the Samples');
     await shot('10-library-sample');
     await send('Page.navigate', { url: links.topics.find(url => url === topicURL) }, sessionId);
     await until(() => run(`document.getElementById('topics-root')?.dataset.state === 'ready' && !!document.querySelector('#now-h')`), 'back to the topic from the Library');

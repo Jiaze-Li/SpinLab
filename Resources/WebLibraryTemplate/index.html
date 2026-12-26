@@ -10,8 +10,9 @@
     <link rel="stylesheet" href="./compare.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./raw-plots.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./compare-overview.css?v=__ASSET_VERSION__" />
+    <link rel="stylesheet" href="./overview.css?v=__ASSET_VERSION__" />
   </head>
-  <body>
+  <body class="lib-cards">
     <div class="app-shell">
       <header class="topbar">
         <h1>SpinLab Library</h1>
@@ -38,26 +39,52 @@
         </div>
       </header>
 
-      <main class="workspace">
+      <main>
+      <div class="ov-bar">
+        <div class="ov-views" id="library-mode-tabs" role="group" aria-label="What is shown">
+          <button type="button" data-library-mode="samples" data-view="sample" aria-pressed="true">By sample</button>
+          <button type="button" data-library-mode="samples" data-view="test" aria-pressed="false">By test</button>
+          <button type="button" data-library-mode="compare" data-view="compare" aria-pressed="false">Compare</button>
+        </div>
+        <label class="search-field">
+          <span class="sr-only">Search</span>
+          <input id="search" type="search" placeholder="Search samples: sto111 20mt 120mj" autocomplete="off" />
+        </label>
+        <span id="ov-count" role="status">Loading…</span>
+        <button type="button" id="ov-seen" hidden></button>
+      </div>
+      <div id="ov-tests" role="group" aria-label="Test" hidden></div>
+      <div class="ov-tools">
+        <div class="ov-sorting">
+          <label>Sort by <select id="ov-sort"></select></label>
+          <span id="ov-sort-note"></span>
+        </div>
+        <label class="ov-sweeps">AHE temperature <select id="ov-temperature"><option value="">Clearest of each sample</option></select></label>
+        <label class="ov-sweeps ov-check"><input id="ov-infer" type="checkbox" /> Inferred half of the petals</label>
+        <button type="button" id="ov-starred" aria-pressed="false" disabled>★ Starred only</button>
+        <div class="filters-row" aria-label="filters">
+          <select id="series-filter" aria-label="Series"></select>
+          <select id="batch-filter" aria-label="Batch"></select>
+          <select id="asset-filter" aria-label="Chart group"></select>
+          <label class="toggle">
+            <input id="chart-only" type="checkbox" />
+            <span>Has charts</span>
+          </label>
+        </div>
+      </div>
+
+      <section id="overview-root" aria-label="All samples">
+        <p id="ov-pending" hidden></p>
+        <p id="ov-problem" class="ov-failed" hidden></p>
+        <div id="ov-list"></div>
+        <section id="ov-unplaced" hidden></section>
+      </section>
+
+      <div class="workspace">
         <section class="panel samples-panel" aria-label="samples">
           <div class="panel-head">
             <h2>Samples</h2>
             <div id="table-count" class="muted"></div>
-          </div>
-
-          <label class="search-field">
-            <span class="sr-only">Search</span>
-            <input id="search" type="search" placeholder="Search samples: sto111 20mt 120mj" autocomplete="off" />
-          </label>
-
-          <div class="filters-row" aria-label="filters">
-            <select id="series-filter" aria-label="Series"></select>
-            <select id="batch-filter" aria-label="Batch"></select>
-            <select id="asset-filter" aria-label="Chart group"></select>
-            <label class="toggle">
-              <input id="chart-only" type="checkbox" />
-              <span>Has charts</span>
-            </label>
           </div>
 
           <div class="sample-list" id="sample-list" role="listbox" aria-label="sample list"></div>
@@ -81,8 +108,11 @@
           </div>
           <div id="metadata-body" class="metadata-body"></div>
         </aside>
+      </div>
       </main>
     </div>
+
+    <dialog id="ov-large" class="ov-large" aria-labelledby="ov-large-title"></dialog>
 
     <div id="lightbox" class="lightbox" hidden>
       <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">×</button>
@@ -102,8 +132,13 @@
     <script src="./app-results.js?v=__ASSET_VERSION__" defer></script>
     <script src="./photo-upload.js?v=__ASSET_VERSION__" defer></script>
     <script src="./app-photos.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-model.js?v=__ASSET_VERSION__" defer></script>
     <script src="./raw-plots.js?v=__ASSET_VERSION__" defer></script>
     <script src="./research-link.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-draw.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-large.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview-stars.js?v=__ASSET_VERSION__" defer></script>
+    <script src="./overview.js?v=__ASSET_VERSION__" defer></script>
     <script>window.addEventListener("load", function () { if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(function(){}); });</script>
   </body>
 </html>

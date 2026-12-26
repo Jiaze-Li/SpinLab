@@ -554,8 +554,8 @@ async function refreshWhenSynced() {
     state.filters.batch = els.batchFilter.value;
     state.filters.assetGroup = els.assetFilter.value;
     let selectionChanged = false;
-    if (!state.library.samples?.some((sample) => sample.id === state.selectedKey)) {
-      state.selectedKey = state.library.samples?.[0]?.id ?? null;
+    if (state.selectedKey !== null && !state.library.samples?.some((sample) => sample.id === state.selectedKey)) {
+      state.selectedKey = null;
       selectionChanged = true;
     }
     renderSyncInfo();
@@ -601,7 +601,7 @@ async function main() {
     renderSyncInfo();
     // A link from the research pages (?sample=<id>) opens that Sample, with its group expanded.
     const linked = state.library.samples.find((sample) => sample.id === new URLSearchParams(location.search).get("sample"));
-    state.selectedKey = (linked ?? state.library.samples[0])?.id ?? null;
+    state.selectedKey = linked?.id ?? null;
     if (linked) state.openGroups.add(batchPrefixOf(linked));
     populateFilters();
     attachEvents();

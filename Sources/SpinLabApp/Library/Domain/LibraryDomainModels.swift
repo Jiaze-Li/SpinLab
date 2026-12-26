@@ -267,6 +267,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     /// Default dimensions and the device table of this Sample (Task 11 P5a). Written only by
     /// `LibraryDeviceGeometryService`; Sample metadata edits keep it as it is on disk.
     var deviceGeometry: SampleDeviceGeometry? = nil
+    /// True when the researcher starred this Sample on the website; nil otherwise. Written only by `PhoneStarApplier`.
+    var starred: Bool? = nil
 
     var isTrashed: Bool {
         deletedAt != nil
@@ -393,6 +395,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         case notes
         case appliedPhoneOps
         case deviceGeometry
+        case starred
     }
 
     init(from decoder: Decoder) throws {
@@ -424,6 +427,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         appliedPhoneOps = (decodedPhoneOps?.isEmpty == false) ? decodedPhoneOps : nil
         let decodedGeometry = try container.decodeIfPresent(SampleDeviceGeometry.self, forKey: .deviceGeometry)
         deviceGeometry = (decodedGeometry?.isEmpty == false) ? decodedGeometry : nil
+        starred = try container.decodeIfPresent(Bool.self, forKey: .starred)
     }
 }
 

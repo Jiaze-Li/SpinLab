@@ -4,7 +4,8 @@
 The static validator only reads files; it cannot see a feature script overwriting another one at runtime.
 This check serves the export locally, loads it in Chrome (``--headless --dump-dom``) and asserts:
 
-  * the sample list is grouped by prefix (group headers, no flat list)
+  * the list shows a card for the Samples
+  * the sample list beside Compare is grouped by prefix (group headers, no flat list)
   * the "Synced" time is shown
   * the "New sample" entry is present
   * switching to Compare mode shows the compare list, and switching back restores the grouped list
@@ -144,6 +145,8 @@ def evaluate(result: dict) -> list[str]:
     if result.get("errors"):
         failures.append(f"page errors: {result['errors']}")
     samples = result.get("samples") or {}
+    if not samples.get("cards"):
+        failures.append("the list shows no sample card")
     if not samples.get("groupHeads"):
         failures.append("sample list shows no prefix group headers")
     if samples.get("flatRows"):
@@ -153,7 +156,7 @@ def evaluate(result: dict) -> list[str]:
     if not str(samples.get("newSampleHref") or "").endswith("new-sample.html"):
         failures.append(f"New sample entry missing (href={samples.get('newSampleHref')!r})")
     compare = result.get("compare") or {}
-    if compare.get("modeTabs") != 2 or compare.get("activeMode") != "compare":
+    if compare.get("modeTabs") != 3 or compare.get("activeMode") != "compare":
         failures.append(f"Compare mode did not open (tabs={compare.get('modeTabs')}, active={compare.get('activeMode')!r})")
     if compare.get("groupHeads"):
         failures.append("Compare mode still shows the prefix-grouped sample list")

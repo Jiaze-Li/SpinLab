@@ -54,6 +54,13 @@ WEB_TEMPLATE_FILES = [
     "research-link.js",
     "topics-news.js",
     "site-nav.js",
+    "overview.css",
+    "overview-model.js",
+    "overview-draw.js",
+    "combined-figures.js",
+    "overview-large.js",
+    "overview-stars.js",
+    "overview.js",
     "_headers",
 ]
 

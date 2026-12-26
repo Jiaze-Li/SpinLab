@@ -76,6 +76,15 @@ for required_script in \
   "WebLibraryTemplate/topics-news.js" \
   "WebLibraryTemplate/research-plan.js" \
   "WebLibraryTemplate/site-nav.js" \
+  "WebLibraryTemplate/raw-plots.js" \
+  "WebLibraryTemplate/raw-plots.css" \
+  "WebLibraryTemplate/overview.css" \
+  "WebLibraryTemplate/overview-model.js" \
+  "WebLibraryTemplate/overview-draw.js" \
+  "WebLibraryTemplate/combined-figures.js" \
+  "WebLibraryTemplate/overview-large.js" \
+  "WebLibraryTemplate/overview-stars.js" \
+  "WebLibraryTemplate/overview.js" \
   "WebLibraryTemplate/_headers"
 do
   if [[ ! -f "$publish_dir/$required_script" ]]; then

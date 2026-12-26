@@ -29,7 +29,7 @@ How the static Web Library is built, published and edited as a whole. How resear
 - Publish displays the selected Library path, the configured Web Repository path, the bundled script/template version (`AppVersion.current` + short SHA-1 fingerprint), and the last run's outcome, stage, and timestamp.
 - "Pushed to GitHub" is the most the app can know. Whether Cloudflare finished deploying is never checked and is shown as not verified.
 - The script runs: export → validate → real page check in headless Chrome → change check (nothing new, publish, or [hold](#held-updates)) → git commit/push. Both the Library (`SPINLAB_LIBRARY_ROOT` / `--library-root`) and the Web Repository (`SPINLAB_WEB_LIBRARY_DIR` / `--web-repo`) come from SpinLab settings and have no default fallback; if either is unset, missing on disk, or (for the Web Repository) not a Git repository, publishing refuses to start at the launch stage and explains why.
-- The page check (`scripts/check_web_library_page.py`) opens the exported page and asserts the grouped sample list, the Synced time, the New sample entry and Compare mode, and that `topics.html` ends in a plain `empty` or `ready` state. Without Chrome it prints `NOT RUN` (exit 3), never PASS, and publishing continues. If it fails the script stops before git. The check waits only for Chrome itself, not for the updater Chrome starts and leaves running after about 20 s. A page gets 90 s, and once more in a fresh Chrome when that runs out; it normally needs about a second, so running out points to an overloaded Mac. If the second try runs out too, the check ends as `NOT VERIFIED` (exit 4) with the load average, the Publish page shows that sentence, and the script stops before git as well. Do not raise the limit to get past it: a page that never finishes looks the same, and the same result on an idle Mac means the page is at fault.
+- The page check (`scripts/check_web_library_page.py`) opens the exported page and asserts the sample cards, the grouped list beside Compare, the Synced time, the New sample entry and Compare mode, and that `topics.html` ends in a plain `empty` or `ready` state. Without Chrome it prints `NOT RUN` (exit 3), never PASS, and publishing continues. If it fails the script stops before git. The check waits only for Chrome itself, not for the updater Chrome starts and leaves running after about 20 s. A page gets 90 s, and once more in a fresh Chrome when that runs out; it normally needs about a second, so running out points to an overloaded Mac. If the second try runs out too, the check ends as `NOT VERIFIED` (exit 4) with the load average, the Publish page shows that sentence, and the script stops before git as well. Do not raise the limit to get past it: a page that never finishes looks the same, and the same result on an idle Mac means the page is at fault.
 
 ### Automatic publish
 
@@ -53,9 +53,30 @@ These stop a publish before or at the push. The page stays as it was, and the up
 
 The Publish page shows what is held and why, whichever process held it. The background run sends one macOS notification per problem (`WebPublishHoldNotifier`), never between 22:30 and 07:00 Singapore time; it needs the permission macOS asks for when SpinLab opens. A failed publish is tried again after 10 minutes; a snapshot that was committed but not pushed goes out then.
 
+## The sample list
+
+The Library page (`index.html?view=library`) shows every published Sample in one scrolling list. Its purpose is to scan all Samples, find the few that stand out, open one to check it, and compare it with Samples grown alike. SpinLab draws, measures and labels; the page only arranges.
+
+- **What is shown** and **how it is sorted** are separate controls. "By sample" gives one card per Sample with the first of its tests and a button for every other one. "By test" gives one test of all Samples. "Compare" is the grouping by growth conditions (`compare.js`). Sorting never changes a plot, and the page says so.
+- A Sample opens in its place in the list, one at a time: all AHE temperatures, then its recorded data beside its record, notes and results. The panels are those of the page (`app.js` and its features fill them); `overview.js` only moves them into the open card, and back beside the list for Compare. `?sample=<id>` opens the list at that Sample.
+- Every group of plots names its test and what was swept. The tests come from the export (see Raw-value plots), their order and names from `overview-model.js`.
+- `public/raw-plots/overview.json` holds, for every Sample with plots or a star, the number of files of each test, the labels of every lock-in loop, the date of the newest measurement and a mark that changes with new data; `public/raw-plots/curves/<sampleUID>.json` holds the drawn points. Both are unchanged from what `raw-plots draw` stored. 1ω and 3ω show X, 2ω shows Y ([physics](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md)). A loop without a stored curve is reported and left out. Each Sample also carries `series` (all non-map recorded curves: lock-in signal components `1ω X`/`2ω Y`/`3ω X`, bridge AHE, RT, MR, XY rotation with `geometry` from `channel_geometry()` and `fieldT`, and IV).
+- `combined-figures.js` (`window.SpinLabCombinedFigures`) is the single drawing module for [combined figures](../specs/05_PLOT_RULES.md#combined-figures). Call `renderFigure({ type, entries, curves, points, curve, options })` with `type` in `ahe`, `rt`, `mr`, `rotation`, `harmonicsByAngle`, `harmonicsByTemperature`, `angleDependence`, `valueVsTemperature`, `iv` and `options.size` in `"full"` (default) or `"small"` (no ticks or text, identical colours, order and stack offsets). Lock-in curves are centred and converted from V to Ω via `currentMA` when known (`toDisplayCurve`), falling back to V when `currentMA` is missing. Missing curves or panels are omitted and named in `caption` and `missing`.
+- `overview-model.js` holds the rules. A loop goes where its harmonic, angle, temperature and current say, so new ones appear by themselves. Loops of different currents are never in one plot. A loop with an unread label is listed at the end of the page with the reason, never guessed. A repeated measurement shows the newest and its count.
+- Petals show ΔR against the angle for a harmonic measured in at least three directions (0° and 180° are one): filled above zero, hollow below, with the key beside them. The other half can be shown as inferred; it is off at the start, takes part in no comparison, and for 2ω it is untested on measured data.
+- A loop with a stray reading (`stray_readings` in `measured_kind.py`: far outside its neighbours and without a counterpart at the opposite field) is drawn and marked for review. Its ΔR is left out of the petals and the order. The stored readings and ΔR do not change.
+- "Strongest angle dependence first" puts Samples first whose 1ω is alike and whose 2ω or 3ω differ. A loop close to its scatter and a missing 1ω count less; no Sample is hidden.
+- A star is the researcher's own mark, never set by a script. It is stored in the Sample ([write-back](PHONE_WRITEBACK_CONTRACT.md)), so every device shows the same ones, and "Starred only" narrows the list to them.
+- Centring a loop is display only; the large plot can show the recorded offset, all values and all recorded plots.
+- Only plots near the screen are drawn and only their files are loaded. The view, order, temperature and what was already seen are kept in the browser.
+
 ## Raw-value plots
 
-The Sample page shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the method, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.
+An open Sample shows the raw-value plots SpinLab drew ([display rules](../specs/05_PLOT_RULES.md#raw-value-plots)) below its charts, under "Recorded data": first the test, then the temperature, then the angle. A plot marked 待核对 gives its reasons and can be filtered.
+
+The plots are as small as the loops above them and open large on a click. The signal is shown (1ω X, 2ω Y, 3ω X, the height of an AFM image); what only accompanies it in the same file is folded per temperature behind a button that names the signals and their number. The export marks it (`beside`). Where the labels do not decide, as for a lock-in channel of unknown harmonic or the bridges of the PPMS, nothing is folded.
+
+The export gives every plot and loop a `test` (`scripts/web_library_export/measured_kind.py`, the only place with this rule). What was swept decides: temperature is `RT`, angle `rotation`, current `IV`, position `AFM`, reciprocal space `RSM`. A field sweep is `AHE` (Rxy, with 1ω, 2ω and 3ω as orders of the same test) or `MR` (Rxx) by the method label and the Rxx or Rxy in the file name. The symmetry of a linear loop under field reversal only checks that label. A contradiction is given in `testReview`; without a usable label `test` stays empty.
 
 - `web_library_export/raw_plots.py` reads the records under `_spinlab/raw_plots/` and only sorts them. A recorded temperature within 1 % of a whole number is filed under it.
 - Pictures are named by their content (`public/raw-plots/images/<ab>/<sha256>.png`), so a publish adds only new pictures and leaves the others untouched. Pictures no list names any more are removed. A picture that differs from its record stops the export.
@@ -119,15 +140,15 @@ These principles govern the SpinLab Web Library UI (`Resources/WebLibraryTemplat
 
 SpinLab Web Library is a scientific sample library, not a dashboard or figure gallery.
 
-### 2. Three-panel responsibility
+### 2. Scan, check, compare
 
-- **Left**: Which sample?
-- **Center**: What charts belong to it?
-- **Right**: What is it? (metadata + note)
+- **The list** answers which Samples stand out.
+- **An open Sample** answers what was measured of it (left) and what it is (right: metadata and note).
+- **Compare** keeps three panels: the group, the plots of a Sample, its record.
 
 ### 3. One fact, one place
 
-Do not repeat the same information across panels.
+Do not repeat the same information across panels. Controls that change what is shown stay apart from those that change its order.
 
 ### 4. Reduce visual noise, not information
 
@@ -148,7 +169,7 @@ Preserve useful scientific information; simplify presentation instead.
 
 ### 7. Search
 
-- Only one search box, located in the Samples panel.
+- Only one search box, in the bar at the top of the list; it also scopes Compare.
 - It remains the existing global sample/metadata/numeric-tag search.
 
 ### 8. Header
@@ -159,13 +180,13 @@ Preserve useful scientific information; simplify presentation instead.
 
 ### 9. Metadata
 
-- Right panel is the canonical home for sample metadata, numeric tags, and notes.
+- The panel at the right of an open Sample is the canonical home for sample metadata, numeric tags, and notes.
 - Present metadata as clean label/value rows rather than many small cards.
 - Do not repeat metadata already visible elsewhere unless required for identification.
 
 ### 10. Charts
 
-- Center panel is permanently the chart workspace.
+- The panel at the left of an open Sample is the chart workspace.
 - No Charts/Notes tabs.
 - Notes belong in Metadata.
 - Keep chart controls quiet and subordinate to the chart itself.

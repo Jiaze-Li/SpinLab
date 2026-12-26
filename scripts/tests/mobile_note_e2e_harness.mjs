@@ -159,7 +159,7 @@ try {
   // Verify legacy sample note fallback (metadata.note only, never purpose)
   const sampleAState = await cdp.evalExpr(tab1.sessionId, `
     (() => {
-      document.querySelector('[data-sample-key="PN100 - STO"]')?.click();
+      [...document.querySelectorAll('.ov-card:not([data-open])')].find((card) => card.querySelector('h2').textContent === 'PN100 - STO')?.querySelector('.ov-toggle').click();
       return {
         noteText: document.querySelector('.note-text')?.textContent || '',
       };
@@ -204,7 +204,7 @@ try {
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
   }, tab2.sessionId);
-  await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-sample-key="PN100 - STO"]')?.click()`);
+  await cdp.evalExpr(tab2.sessionId, `[...document.querySelectorAll('.ov-card:not([data-open])')].find((card) => card.querySelector('h2').textContent === 'PN100 - STO')?.querySelector('.ov-toggle').click()`);
   await new Promise((r) => setTimeout(r, 200));
   await cdp.evalExpr(tab2.sessionId, `document.querySelector('[data-note-retry]')?.click()`);
   await new Promise((r) => setTimeout(r, 400));

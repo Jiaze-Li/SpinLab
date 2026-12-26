@@ -28,7 +28,7 @@
   accent-color: var(--accent);
 }
 
-.raw-plot-method {
+.raw-plot-test {
   min-height: 30px;
   padding: 4px 10px;
   border: 1px solid var(--line-strong);
@@ -40,13 +40,13 @@
   cursor: pointer;
 }
 
-.raw-plot-method span {
+.raw-plot-test span {
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-.raw-plot-method[aria-pressed="true"] {
+.raw-plot-test[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -57,34 +57,95 @@
   padding-top: 8px;
 }
 
+/* Which sample (the header of the card) and which test and temperature stay in view while the plots go by. */
 .raw-plot-temperature summary {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 4px 0;
+  background: var(--surface);
   cursor: pointer;
-  font-weight: 600;
 }
 
 .raw-plot-temperature summary .muted {
   font-weight: 400;
 }
 
+.raw-plot-more {
+  min-height: 34px;
+  margin: 2px 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.raw-plot-more::after {
+  content: attr(data-more);
+}
+
+.raw-plot-more[aria-expanded="true"]::after {
+  content: attr(data-less);
+}
+
+.raw-plot-more[aria-expanded="false"] ~ * .raw-plot-beside {
+  display: none;
+}
+
+/* As small as the loops above them: angles with few plots share a row, a click opens a plot large. */
+.raw-plot-angles,
+.raw-plot-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.raw-plot-angles {
+  gap: 10px 20px;
+}
+
+.raw-plot-angles section {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .raw-plot-temperature h3 {
-  margin: 12px 0 6px;
+  margin: 4px 0;
   font-size: 13.5px;
 }
 
 .raw-plot-card {
+  flex: 0 0 auto;
+  width: 190px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   font: inherit;
   font-size: var(--font-min);
   text-align: left;
+  cursor: zoom-in;
 }
 
 .raw-plot-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: contain;
   background: #ffffff;
 }
 
 .raw-plot-signal {
   display: block;
-  margin-top: 6px;
+  margin-top: 2px;
   font-weight: 600;
 }
 
@@ -92,4 +153,10 @@
   display: block;
   margin-top: 2px;
   color: var(--warn);
+}
+
+@media (max-width: 600px) {
+  .raw-plot-card {
+    width: calc(50vw - 23px);
+  }
 }

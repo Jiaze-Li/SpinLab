@@ -41,6 +41,7 @@ from web_library_export import (  # noqa: E402
     chart_sort_key,
     clean_generated_output,
     collect_active_chart_sources,
+    collect_overview,
     collect_raw_plots,
     sample_keys_by_uid,
     default_new_sample_schema_path,
@@ -69,6 +70,7 @@ from web_library_export import (  # noqa: E402
     web_asset_version,
     web_library_template_dir,
     write_json,
+    write_overview,
     write_raw_plots,
     write_web_library_templates,
 )
@@ -161,11 +163,12 @@ def main() -> int:
     sample_keys = sample_keys_by_uid(index, disk_samples)
     active_sources, active_warnings = collect_active_chart_sources(library_root, sample_keys)
     raw_samples, raw_pictures, raw_warnings = collect_raw_plots(library_root, sample_keys)
+    overview, overview_curves, overview_warnings = collect_overview(library_root, index.get("samples", []), sample_keys, disk_samples)
     limit_warnings, limit_errors = raw_plot_limits(len(raw_pictures))
     asset_records = build_asset_records(library_root, output_dir, active_sources)
     asset_records = sort_asset_records(library_root, asset_records)
     warnings, errors = build_warnings_and_errors(asset_records)
-    warnings = active_warnings + warnings + raw_warnings + limit_warnings
+    warnings = active_warnings + warnings + raw_warnings + overview_warnings + limit_warnings
     errors = errors + limit_errors
     report = build_report(asset_records, warnings, errors, force, exported_at)
 
@@ -202,6 +205,7 @@ def main() -> int:
     write_json(output_dir / "data" / "new_sample_form.json", new_sample_form)
     write_json(report_path, report)
     raw_added = write_raw_plots(output_dir, raw_samples, raw_pictures)
+    write_overview(output_dir, overview, overview_curves, library_id)
     print(f"[spinlab-export] raw-value plots: {len(raw_pictures)} pictures, {raw_added} new")
     write_web_library_templates(output_dir, template_dir=template_dir)
 

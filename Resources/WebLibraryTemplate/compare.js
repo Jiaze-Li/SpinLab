@@ -343,21 +343,9 @@ function compareSampleValueSummary(sample) {
 
 function ensureCompareUI() {
   const panel = els.sampleList?.closest(".samples-panel");
-  if (!panel || panel.querySelector("#library-mode-tabs")) {
+  if (!panel || panel.querySelector("#compare-controls")) {
     return;
   }
-
-  const panelHead = panel.querySelector(".panel-head");
-  const searchField = els.search.closest(".search-field");
-
-  const tabs = document.createElement("div");
-  tabs.id = "library-mode-tabs";
-  tabs.className = "library-mode-tabs";
-  tabs.innerHTML = `
-    <button type="button" class="library-mode-tab active" data-library-mode="samples">Samples</button>
-    <button type="button" class="library-mode-tab" data-library-mode="compare">Compare</button>
-  `;
-  panel.insertBefore(tabs, panelHead);
 
   const controls = document.createElement("div");
   controls.id = "compare-controls";
@@ -382,7 +370,7 @@ function ensureCompareUI() {
     <div id="compare-scan-status" class="compare-scan-status"></div>
     <div id="compare-selection-summary" class="compare-selection-summary"></div>
   `;
-  panel.insertBefore(controls, searchField);
+  panel.insertBefore(controls, els.sampleList);
 }
 
 function syncCompareChrome() {
@@ -391,21 +379,9 @@ function syncCompareChrome() {
   const isCompare = state.compare.mode === "compare";
   const panelTitle = panel.querySelector(".panel-head h2");
   const controls = panel.querySelector("#compare-controls");
-  const searchField = els.search.closest(".search-field");
-  const filtersRow = els.seriesFilter.closest(".filters-row");
-
-  panel.querySelectorAll("[data-library-mode]").forEach((button) => {
-    const active = button.dataset.libraryMode === state.compare.mode;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
 
   panelTitle.textContent = isCompare ? "Compare" : "Samples";
   controls.hidden = !isCompare;
-  // Search and filters stay visible in Compare mode: they scope which samples are grouped.
-  searchField.hidden = false;
-  filtersRow.hidden = false;
-  els.search.placeholder = "Search samples: sto111 20mt 120mj";
 
   if (!isCompare) {
       els.sampleList.setAttribute("aria-label", "sample list");
@@ -450,8 +426,10 @@ function renderCompareGroupList() {
     return;
   }
 
+  const alone = selectedSample() && !groups.some((group) => group.samples.some((sample) => sample.id === state.selectedKey));
   els.sampleList.innerHTML = `
     <div class="compare-empty">
+      ${alone ? `<strong>${escapeHtml(selectedSample().displayName)} is in no group.</strong><div class="muted">Fewer than ${COMPARE_MIN_GROUP_SIZE} samples match it. Allow more to differ above, or look at another group.</div>` : ""}
       <strong>Select a group on the right.</strong>
       <div class="muted">The Compare overview is the group navigator; this panel will show the selected group's samples.</div>
     </div>
@@ -619,10 +597,24 @@ function setCompareMode(mode) {
   state.compare.mode = mode;
   if (mode === "compare") {
     rebuildCompareGroups();
+    // The groups stand beside a Sample's details, so one is always selected here.
+    if (!selectedSample()) selectSample((state.compare.groups[0]?.samples[0] ?? state.library?.samples?.[0])?.id ?? null);
   }
   renderSampleList();
   renderMetadata();
   renderChartsPanel();
+}
+
+/** From an open Sample: the group of Samples grown alike. All Samples take part, whatever was searched for. */
+function compareSelectedSample() {
+  els.search.value = "";
+  els.chartOnly.checked = false;
+  [els.seriesFilter, els.batchFilter, els.assetFilter].forEach((select) => { select.value = "all"; });
+  Object.assign(state.filters, { search: "", series: "all", batch: "all", assetGroup: "all", chartsOnly: false });
+  state.compare.selectedGroupKey = null;
+  setCompareMode("compare");
+  const group = state.compare.groups.find((item) => item.samples.some((sample) => sample.id === state.selectedKey));
+  if (group) selectCompareGroup(group.id);
 }
 
 function selectCompareGroup(groupId) {
@@ -663,7 +655,8 @@ function handleVerticalSampleNavigation(event) {
   if (state.lightbox.open || isKeyboardNavigationEditable(event.target)) {
     return;
   }
-  if (state.compare.mode === "compare" && !selectedCompareGroup()) {
+  // Outside Compare the arrow keys scroll the page.
+  if (state.compare.mode !== "compare" || !selectedCompareGroup()) {
     return;
   }
   const moved = stepVisibleSample(event.key === "ArrowDown" ? 1 : -1);
@@ -688,12 +681,6 @@ function compareAttachEvents(attachLibraryEvents) {
   const panel = els.sampleList.closest(".samples-panel");
 
   panel.addEventListener("click", (event) => {
-    const modeButton = event.target.closest("[data-library-mode]");
-    if (modeButton) {
-      setCompareMode(modeButton.dataset.libraryMode);
-      return;
-    }
-
     if (handleCompareActionClick(event)) {
       return;
     }

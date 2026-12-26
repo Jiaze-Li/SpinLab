@@ -251,6 +251,64 @@ struct PhoneNoteWritebackTests {
         #expect(mergedSample.notes == "Desktop manual edit + Phone stale edit")
     }
 
+    private func star(_ id: String, _ uid: String, _ starred: AnyCodableValue?) -> PhonePendingOperation {
+        let hash = "sha256:" + String(repeating: "d", count: 64)
+        let envelope = PhoneOperationEnvelope(
+            operationId: id, kind: "starSet", schemaVersion: 1, targetLibraryId: "lib-1", target: ["sample_uid": .string(uid)],
+            baseline: [:], payload: starred.map { ["starred": $0] } ?? [:], operationHash: hash
+        )
+        return PhonePendingOperation(operationId: id, kind: "starSet", schemaVersion: 1, targetLibraryId: "lib-1", operationHash: hash, status: "accepted", envelope: envelope)
+    }
+
+    @Test("A star set on the website is stored with the Sample, survives other edits and a replay, and can be taken off")
+    func starIsStored() throws {
+        let (root, store, sample) = try makeV2Root()
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let uid = try #require(sample.sampleUID)
+        let folder = store.v2SampleDirectoryURL(root, sampleUID: uid)
+        let applier = PhoneStarApplier(rootURL: root, store: store)
+        func stored() throws -> LibrarySample { try store.sampleRecords.read(in: folder) }
+        #expect(try stored().starred == nil)
+
+        guard case .applied = applier.apply(star("op-star-1", uid, .bool(true))) else { Issue.record("not applied"); return }
+        #expect(try stored().starred == true)
+        #expect(try stored().appliedPhoneOps?.map(\.operationId) == ["op-star-1"])
+
+        // Another edit of the Sample keeps it.
+        try LibraryNoteService(libraryStore: store).setNote(sample: stored(), newNotes: "text", expectedNotesHash: nil, rootURL: root)
+        #expect(try stored().starred == true)
+
+        guard case .applied = applier.apply(star("op-star-2", uid, .bool(false))) else { Issue.record("not applied"); return }
+        #expect(try stored().starred == nil)
+        // The first one delivered again changes nothing.
+        guard case .applied = applier.apply(star("op-star-1", uid, .bool(true))) else { Issue.record("not applied"); return }
+        #expect(try stored().starred == nil)
+        #expect(try stored().notes == "text")
+    }
+
+    @Test("A star that names no Sample or no value is rejected and nothing is written")
+    func starRejected() throws {
+        let (root, store, sample) = try makeV2Root()
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let uid = try #require(sample.sampleUID)
+        let applier = PhoneStarApplier(rootURL: root, store: store)
+        for (op, expected) in [
+            (star("op-1", uid, .string("yes")), "invalid_payload"), (star("op-2", uid, nil), "invalid_payload"),
+            (star("op-3", "../x", .bool(true)), "invalid_target"), (star("op-4", "smp_22222222222222222222222222222222", .bool(true)), "target_not_found"),
+        ] {
+            guard case let .rejected(code, _) = applier.apply(op) else { Issue.record("\(op.operationId) was not rejected"); continue }
+            #expect(code == expected)
+        }
+        let kept = try store.sampleRecords.read(in: store.v2SampleDirectoryURL(root, sampleUID: uid))
+        #expect(kept.starred == nil && kept.appliedPhoneOps == nil)
+    }
+
     @Test(
         "Live HTTP noteSet desktop round trip",
         .enabled(
