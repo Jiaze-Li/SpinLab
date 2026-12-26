@@ -149,3 +149,19 @@ def test_series_entry_missing_curve_warns_and_is_omitted(tmp_path: Path) -> None
     assert "raw_plot_curve_missing" in result.stdout
     overview = json.loads((output / "raw-plots" / "overview.json").read_text())
     assert overview["samples"][0]["series"] == []
+
+
+def test_corrupt_or_wrong_schema_curve_file_warns_unreadable(tmp_path: Path) -> None:
+    library = _make_library(tmp_path)
+    output = tmp_path / "public"
+    add_record(library, "src_rt_bad", [{"signal": "Bridge 1", "xQuantity": "temperature"}],
+               uid=UID, method="RT", device="0deg", fileName="RT_Ch1_Rxx.dat")
+    bad_path = library / "_spinlab" / "raw_plots" / "curves" / UID / "src_rt_bad.json"
+    bad_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_path.write_text("{not valid json")
+    result = _run_export(library, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "raw_plot_curve_unreadable" in result.stdout
+    overview = json.loads((output / "raw-plots" / "overview.json").read_text())
+    assert overview["samples"][0]["series"] == []
+    assert overview["samples"][0]["tests"] == {"RT": 1}
