@@ -252,12 +252,60 @@ struct PhoneNoteWritebackTests {
     }
 
     private func star(_ id: String, _ uid: String, _ starred: AnyCodableValue?) -> PhonePendingOperation {
+        flagsOp(id, uid, starred.map { ["starred": $0] } ?? [:])
+    }
+
+    private func flagsOp(_ id: String, _ uid: String, _ payload: [String: AnyCodableValue]) -> PhonePendingOperation {
         let hash = "sha256:" + String(repeating: "d", count: 64)
         let envelope = PhoneOperationEnvelope(
             operationId: id, kind: "starSet", schemaVersion: 1, targetLibraryId: "lib-1", target: ["sample_uid": .string(uid)],
-            baseline: [:], payload: starred.map { ["starred": $0] } ?? [:], operationHash: hash
+            baseline: [:], payload: payload, operationHash: hash
         )
         return PhonePendingOperation(operationId: id, kind: "starSet", schemaVersion: 1, targetLibraryId: "lib-1", operationHash: hash, status: "accepted", envelope: envelope)
+    }
+
+    @Test("Sample flags (starred, paused, needAngles) update independently, survive edits/replays, and clear to nil")
+    func sampleFlagsUpdateIndependently() throws {
+        let (root, store, sample) = try makeV2Root()
+        defer {
+            LibraryWriteLease.shared.release()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let uid = try #require(sample.sampleUID)
+        let folder = store.v2SampleDirectoryURL(root, sampleUID: uid)
+        let applier = PhoneStarApplier(rootURL: root, store: store)
+        func stored() throws -> LibrarySample { try store.sampleRecords.read(in: folder) }
+        #expect(try stored().starred == nil && stored().paused == nil && stored().needAngles == nil)
+
+        guard case .applied = applier.apply(flagsOp("op-f-1", uid, ["paused": .bool(true)])) else { Issue.record("paused not applied"); return }
+        #expect(try stored().paused == true && stored().starred == nil && stored().needAngles == nil)
+
+        guard case .applied = applier.apply(flagsOp("op-f-2", uid, ["needAngles": .bool(true)])) else { Issue.record("needAngles not applied"); return }
+        #expect(try stored().paused == true && stored().needAngles == true && stored().starred == nil)
+
+        guard case .applied = applier.apply(star("op-f-3", uid, .bool(true))) else { Issue.record("starred not applied"); return }
+        #expect(try stored().starred == true && stored().paused == true && stored().needAngles == true)
+
+        guard case .applied = applier.apply(flagsOp("op-f-4", uid, ["paused": .bool(false)])) else { Issue.record("clear paused not applied"); return }
+        #expect(try stored().paused == nil && stored().starred == true && stored().needAngles == true)
+
+        // Unknown key, non-bool value, empty payload, and trashed sample are rejected.
+        for (op, expected) in [
+            (flagsOp("op-bad-1", uid, [:]), "invalid_payload"),
+            (flagsOp("op-bad-2", uid, ["foo": .bool(true)]), "invalid_payload"),
+            (flagsOp("op-bad-3", uid, ["paused": .string("yes")]), "invalid_payload"),
+            (flagsOp("op-bad-4", uid, ["starred": .bool(true), "unknown": .bool(false)]), "invalid_payload"),
+        ] {
+            guard case let .rejected(code, _) = applier.apply(op) else { Issue.record("\(op.operationId) was not rejected"); continue }
+            #expect(code == expected)
+        }
+        #expect(try stored().starred == true && stored().paused == nil && stored().needAngles == true)
+
+        try store.sampleRecords.change(in: folder) { $0.deletedAt = Date() }
+        guard case let .rejected(code, _) = applier.apply(flagsOp("op-trash", uid, ["needAngles": .bool(false)])) else {
+            Issue.record("trashed sample was not rejected"); return
+        }
+        #expect(code == "sample_in_trash")
     }
 
     @Test("A star set on the website is stored with the Sample, survives other edits and a replay, and can be taken off")

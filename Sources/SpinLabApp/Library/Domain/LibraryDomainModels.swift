@@ -267,8 +267,10 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     /// Default dimensions and the device table of this Sample (Task 11 P5a). Written only by
     /// `LibraryDeviceGeometryService`; Sample metadata edits keep it as it is on disk.
     var deviceGeometry: SampleDeviceGeometry? = nil
-    /// True when the researcher starred this Sample on the website; nil otherwise. Written only by `PhoneStarApplier`.
+    /// Researcher-owned sample flags written on the website (`starSet`); nil otherwise. Written only by `PhoneStarApplier`.
     var starred: Bool? = nil
+    var paused: Bool? = nil
+    var needAngles: Bool? = nil
 
     var isTrashed: Bool {
         deletedAt != nil
@@ -396,6 +398,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         case appliedPhoneOps
         case deviceGeometry
         case starred
+        case paused
+        case needAngles
     }
 
     init(from decoder: Decoder) throws {
@@ -428,6 +432,8 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         let decodedGeometry = try container.decodeIfPresent(SampleDeviceGeometry.self, forKey: .deviceGeometry)
         deviceGeometry = (decodedGeometry?.isEmpty == false) ? decodedGeometry : nil
         starred = try container.decodeIfPresent(Bool.self, forKey: .starred)
+        paused = try container.decodeIfPresent(Bool.self, forKey: .paused)
+        needAngles = try container.decodeIfPresent(Bool.self, forKey: .needAngles)
     }
 }
 

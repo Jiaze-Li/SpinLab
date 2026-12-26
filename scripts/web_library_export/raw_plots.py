@@ -67,7 +67,13 @@ def _curves_with_reason(root: Path, uid: str, name: str) -> tuple[dict[str, dict
         stored = read_json(path)
         if not isinstance(stored, dict) or stored.get("schema") != CURVES_SCHEMA:
             return {}, "raw_plot_curve_unreadable"
-        return {curve["id"]: {"x": curve["x"], "y": curve["y"]} for curve in stored["curves"]}, None
+        curves_out: dict[str, dict[str, Any]] = {}
+        for curve in stored["curves"]:
+            entry: dict[str, Any] = {"x": curve["x"], "y": curve["y"]}
+            if isinstance(curve.get("mr"), list):
+                entry["mr"] = curve["mr"]
+            curves_out[curve["id"]] = entry
+        return curves_out, None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}, "raw_plot_curve_unreadable"
 
@@ -100,6 +106,8 @@ def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] 
         "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
         "review": [], "origins": dict(plot.get("origins") or {}),
     }
+    if isinstance(loop.get("hcT"), (int, float)) and not isinstance(loop.get("hcT"), bool):
+        entry["hcT"] = loop["hcT"]
     if loop.get("absent"):
         entry["absent"] = loop["absent"]
     return entry
@@ -140,8 +148,20 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         entry["unit"] = loop.get("unit")
         entry["ratio"] = loop.get("ratio")
         entry["centre"] = loop.get("centre")
+        if isinstance(loop.get("hcT"), (int, float)) and not isinstance(loop.get("hcT"), bool):
+            entry["hcT"] = loop["hcT"]
         if loop.get("absent"):
             entry["absent"] = loop["absent"]
+    mr_r0 = plot.get("mrR0")
+    if isinstance(mr_r0, (int, float)) and not isinstance(mr_r0, bool):
+        entry["mrR0"] = mr_r0
+    iv_fit = plot.get("ivFit")
+    if (
+        isinstance(iv_fit, dict)
+        and isinstance(iv_fit.get("slope"), (int, float)) and not isinstance(iv_fit.get("slope"), bool)
+        and isinstance(iv_fit.get("intercept"), (int, float)) and not isinstance(iv_fit.get("intercept"), bool)
+    ):
+        entry["ivFit"] = {"slope": iv_fit["slope"], "intercept": iv_fit["intercept"]}
     return entry
 
 
@@ -156,6 +176,8 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
         if not _UID.match(uid):
             continue
         sample = facts[key]
+        if sample.get("deletedAt") is not None:
+            continue
         loops: list[dict[str, Any]] = []
         series: list[dict[str, Any]] = []
         files: dict[str, set[str]] = {}
@@ -192,8 +214,11 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 if series_entry:
                     series.append(series_entry)
                     curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][series_entry["id"]] = points[pid]
-        starred = bool(disk_samples.get(uid, {}).get("starred"))
-        if files or starred:
+        disk_entry = disk_samples.get(uid, {})
+        starred = bool(disk_entry.get("starred"))
+        paused = bool(disk_entry.get("paused"))
+        need_angles = bool(disk_entry.get("needAngles"))
+        if files or starred or paused or need_angles:
             overview.append({
                 "uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops, "series": series,
                 # How many files each test has, when the last one was measured, and a mark that changes when a measurement is added.
@@ -202,6 +227,10 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
             })
             if starred:
                 overview[-1]["starred"] = True
+            if paused:
+                overview[-1]["paused"] = True
+            if need_angles:
+                overview[-1]["needAngles"] = True
     return overview, curves, warnings
 
 

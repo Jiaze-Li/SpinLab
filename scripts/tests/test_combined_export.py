@@ -165,3 +165,70 @@ def test_corrupt_or_wrong_schema_curve_file_warns_unreadable(tmp_path: Path) -> 
     overview = json.loads((output / "raw-plots" / "overview.json").read_text())
     assert overview["samples"][0]["series"] == []
     assert overview["samples"][0]["tests"] == {"RT": 1}
+
+
+def test_exports_hct_mr_percent_iv_fit_flags_and_excludes_trashed_from_overview(tmp_path: Path) -> None:
+    library = tmp_path / "library"
+    (library / "_spinlab").mkdir(parents=True)
+    (library / "records" / "samples" / UID).mkdir(parents=True)
+    (library / "records" / "samples" / "smp_flagged").mkdir(parents=True)
+    (library / "records" / "samples" / "smp_trashed").mkdir(parents=True)
+    _write_json(library / "_spinlab" / "layout_version.json", {"version": 2})
+    _write_json(library / "records" / "samples" / UID / "sample.json", {"id": "S1", "sampleUID": UID, "batchId": "PN900", "displayName": "PN900 - STO(001)"})
+    _write_json(library / "records" / "samples" / "smp_flagged" / "sample.json", {
+        "id": "S2", "sampleUID": "smp_flagged", "batchId": "PN900", "displayName": "PN900 - STO(110)",
+        "paused": True, "needAngles": True,
+    })
+    _write_json(library / "records" / "samples" / "smp_trashed" / "sample.json", {
+        "id": "S3", "sampleUID": "smp_trashed", "batchId": "PN900", "displayName": "PN900 - Trash",
+        "deletedAt": "2026-12-20T00:00:00Z", "starred": True, "paused": True,
+    })
+    _write_json(library / "index" / "library_index.json", {
+        "version": 2, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z", "metadataColumnOrder": [],
+        "batches": [{"id": "PN900", "displayName": "PN900", "sampleKeys": ["S1", "S2", "S3"]}],
+        "samples": [
+            {"id": "S1", "batchId": "PN900", "displayName": "PN900 - STO(001)", "sampleUID": UID},
+            {"id": "S2", "batchId": "PN900", "displayName": "PN900 - STO(110)", "sampleUID": "smp_flagged"},
+            {"id": "S3", "batchId": "PN900", "displayName": "PN900 - Trash", "sampleUID": "smp_trashed", "deletedAt": "2026-12-20T00:00:00Z"},
+        ],
+    })
+    add_record(library, "src_ahe", [{
+        "signal": "1st X", "harmonic": 1, "component": "x", "xQuantity": "field", "temperatureK": 70.0, "currentMA": 1.0,
+        "loop": {"height": 1.2, "unit": "Ω", "scatter": 0.01, "ratio": 120, "centre": 0.0, "hcT": 0.35},
+    }], uid=UID, method="3w", device="0deg", fileName="3w_0deg_70K.lvm")
+    _add_curves(library, "src_ahe", [{"id": "0", "x": [-1.0, 0.0, 1.0], "y": [-1.0, 0.0, 1.0]}])
+
+    add_record(library, "src_mr", [{
+        "signal": "Bridge 1", "xQuantity": "field", "temperatureK": 10.0, "mrR0": 100.0,
+    }], uid=UID, method="MR", device="0deg", fileName="MR_Ch1_Rxx_10K.dat")
+    _add_curves(library, "src_mr", [{"id": "0", "x": [-2.0, 0.0, 2.0], "y": [102.0, 100.0, 102.0], "mr": [2.0, 0.0, 2.0]}])
+
+    add_record(library, "src_iv", [{
+        "signal": "1st X", "component": "x", "xQuantity": "current", "temperatureK": 10.0,
+        "ivFit": {"slope": 0.05, "intercept": 0.001},
+    }], uid=UID, method="IV", device="0deg", fileName="IV_10K.lvm")
+    _add_curves(library, "src_iv", [{"id": "0", "x": [0.0, 1.0, 2.0], "y": [0.001, 0.051, 0.101]}])
+
+    add_record(library, "src_trash", [{"signal": "Bridge 1", "xQuantity": "temperature"}],
+               uid="smp_trashed", method="RT", device="0deg", fileName="RT_Ch1_Rxx.dat")
+    _add_curves(library, "src_trash", [{"id": "0", "x": [10.0, 300.0], "y": [50.0, 100.0]}], uid="smp_trashed")
+
+    output = tmp_path / "public"
+    result = _run_export(library, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    overview = json.loads((output / "raw-plots" / "overview.json").read_text())
+    by_uid = {s["uid"]: s for s in overview["samples"]}
+    assert "smp_trashed" not in by_uid
+    assert by_uid["smp_flagged"]["paused"] is True and by_uid["smp_flagged"]["needAngles"] is True
+
+    s1 = by_uid[UID]
+    assert s1["loops"][0]["hcT"] == 0.35
+    series_by_id = {s["id"]: s for s in s1["series"]}
+    assert series_by_id["src_ahe/0"]["hcT"] == 0.35
+    assert series_by_id["src_mr/0"]["mrR0"] == 100.0
+    assert series_by_id["src_iv/0"]["ivFit"] == {"slope": 0.05, "intercept": 0.001}
+
+    curves = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    assert curves["src_mr/0"]["mr"] == [2.0, 0.0, 2.0]
+    assert "mr" not in curves["src_iv/0"]

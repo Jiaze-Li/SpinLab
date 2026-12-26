@@ -668,3 +668,44 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
     assert bundled_res.returncode == 0, bundled_res.stdout + bundled_res.stderr
     assert (web / "public" / "data" / "library.json").is_file()
     assert (web / "public" / "data" / "new_sample_form.json").is_file()
+
+
+def test_validator_checks_live_sample_alignment_against_v2_library(tmp_path: Path) -> None:
+    lib = tmp_path / "lib_v2"
+    _write_json(lib / "_spinlab" / "layout_version.json", {"version": 2})
+    _write_json(lib / "records" / "samples" / "smp_live" / "sample.json", {"id": "PN1-a", "sampleUID": "smp_live", "batchId": "PN1"})
+    _write_json(lib / "records" / "samples" / "smp_trash" / "sample.json", {
+        "id": "PN2-a", "sampleUID": "smp_trash", "batchId": "PN2", "deletedAt": "2026-12-20T00:00:00Z",
+    })
+    _write_json(lib / "index" / "library_index.json", {
+        "version": 2, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z", "metadataColumnOrder": [],
+        "batches": [{"id": "PN1", "displayName": "PN1", "sampleKeys": ["PN1-a"]}, {"id": "PN2", "displayName": "PN2", "sampleKeys": ["PN2-a"]}],
+        "samples": [
+            {"id": "PN1-a", "sampleUID": "smp_live", "batchId": "PN1"},
+            {"id": "PN2-a", "sampleUID": "smp_trash", "batchId": "PN2", "deletedAt": "2026-12-20T00:00:00Z"},
+        ],
+    })
+    out = tmp_path / "public"
+    _export(lib, out)
+    # Valid: trashed stays in library.json with deletedAt, live set matches exactly.
+    assert validator.validate_output_directory(out, False, source_template_dir=TEMPLATE_DIR, library_root=lib) == []
+
+    # Invalid 1: missing live sample in library.json.
+    lib_json = out / "data" / "library.json"
+    data = json.loads(lib_json.read_text(encoding="utf-8"))
+    missing_live = {**data, "samples": [s for s in data["samples"] if s["sampleUID"] != "smp_live"]}
+    _write_json(lib_json, missing_live)
+    errs = validator.validate_output_directory(out, False, source_template_dir=TEMPLATE_DIR, library_root=lib)
+    assert any("smp_live" in e for e in errs)
+
+    # Invalid 2: trashed sample exposed without deletedAt.
+    exposed_trash = {**data, "samples": [{**s, **({"deletedAt": None} if s["sampleUID"] == "smp_trash" else {})} for s in data["samples"]]}
+    _write_json(lib_json, exposed_trash)
+    errs = validator.validate_output_directory(out, False, source_template_dir=TEMPLATE_DIR, library_root=lib)
+    assert any("smp_trash" in e for e in errs)
+
+    # Invalid 3: trashed sample appears in raw-plots/overview.json.
+    _write_json(lib_json, data)
+    _write_json(out / "raw-plots" / "overview.json", {"schema": "spinlab.raw-plot-overview/v1", "samples": [{"uid": "smp_trash"}]})
+    errs = validator.validate_output_directory(out, False, source_template_dir=TEMPLATE_DIR, library_root=lib)
+    assert any("overview.json" in e and "smp_trash" in e for e in errs)
