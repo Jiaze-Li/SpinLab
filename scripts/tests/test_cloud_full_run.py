@@ -59,6 +59,42 @@ class NextStepTests(unittest.TestCase):
                     self.assertEqual(mod.next_step(one, NOW), expected)
 
 
+class JobLogTests(unittest.TestCase):
+    """A job log holds colour codes. gh 2.105 prints those only with a flag that an older gh does not know."""
+
+    def lines(self, gh):
+        with mock.patch.object(mod.subprocess, "run", gh):
+            return mod.test_lines(job())
+
+    def gh(self, knows_flag, error=""):
+        def run(command, **options):
+            flag = "--allow-escape-sequences" in command
+            if error:
+                stderr = error
+            elif flag and not knows_flag:
+                stderr = "unknown flag: --allow-escape-sequences\n\nUsage:  gh api <endpoint> [flags]"
+            elif knows_flag and not flag:
+                stderr = "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway"
+            else:
+                stderr = ""
+            done = subprocess.CompletedProcess(command, int(bool(stderr)), "" if stderr else "\x1b[36;1mbuild\x1b[0m\n" + LOG, stderr)
+            if options.get("check"):
+                done.check_returncode()
+            return done
+        return mock.Mock(side_effect=run)
+
+    def test_new_and_old_gh_both_give_the_log(self):
+        for knows_flag in (True, False):
+            with self.subTest(knows_flag=knows_flag):
+                self.assertIn("[tests] 4680 tests ran", self.lines(self.gh(knows_flag)))
+
+    def test_another_error_is_reported_and_not_tried_again(self):
+        gh = self.gh(True, error="gh: Not Found (HTTP 404)")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.lines(gh)
+        self.assertEqual(gh.call_count, 1)
+
+
 def python_job(conclusion="success", status="completed"):
     return {**job(status, conclusion, label="spinlab-mac"), "name": mod.PYTHON_JOB}
 
@@ -112,7 +148,7 @@ class GitHubTestCase(unittest.TestCase):
             return {"branch": "", "merge-base": "b" * 40}.get(args[0], paths)
 
         def run(command, **_):
-            return subprocess.CompletedProcess(command, 0, log)
+            return subprocess.CompletedProcess(command, 0, log, "")
 
         self.now, self.out = 1000.0, io.StringIO()
 

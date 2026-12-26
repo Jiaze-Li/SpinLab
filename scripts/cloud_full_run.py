@@ -125,8 +125,14 @@ def rerun(run: dict) -> str:
 
 def test_lines(job: dict) -> list[str]:
     """What run_tests_in_parallel.py reported in a job."""
-    log = subprocess.run(["gh", "api", f"repos/{ci_mac.REPO}/actions/jobs/{job['id']}/logs"],
-                         capture_output=True, text=True, errors="replace", check=True).stdout
+    command = ["gh", "api", f"repos/{ci_mac.REPO}/actions/jobs/{job['id']}/logs"]
+    read = {"capture_output": True, "text": True, "errors": "replace"}
+    # The log has colour codes. gh 2.105 refuses to print them without this flag, and an older gh does not know it.
+    done = subprocess.run([*command, "--allow-escape-sequences"], **read)
+    if "unknown flag" in done.stderr:
+        done = subprocess.run(command, **read)
+    done.check_returncode()
+    log = done.stdout
     return [line.split(" ", 1)[-1] for line in log.splitlines() if re.match(r"\S+Z \[tests\] ", line)]
 
 
