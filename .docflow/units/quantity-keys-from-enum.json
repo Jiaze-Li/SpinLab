@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:59:22.328Z",
+  "updatedAt": "2026-12-26T06:59:29.488Z",
   "task": {
     "id": "quantity-keys-from-enum",
     "branch": "quantity-keys-from-enum",
@@ -19,7 +19,14 @@
         "message": "Take the saved display-unit keys from the quantity list itself"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 942,
+      "state": "open",
+      "title": "Take the saved display-unit keys from the quantity list itself",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/942",
+      "merged": false,
+      "updatedAt": "2026-12-26T06:59:11Z"
+    },
     "completed": null,
     "outcome": null
   }
