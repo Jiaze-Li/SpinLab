@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T15:08:36.756Z",
+  "updatedAt": "2026-12-26T15:13:01.586Z",
   "task": {
     "id": "web-library-plot-rectification",
     "branch": "web-library-plot-rectification",
@@ -8,12 +8,20 @@
     "task": "Development branch: web-library-plot-rectification",
     "started": "2026-12-26T22:42:06+08:00",
     "status": "In progress",
-    "current": "Rectify Web Library filters, stacked plots, lightbox, and temp recovery",
+    "current": "Align raw plots export tests with merged main schema",
     "next": "",
     "history": [
       {
         "at": "2026-12-26T23:08:22+08:00",
         "text": "Sync v2 Web Library template files from deployed snapshot"
+      },
+      {
+        "at": "2026-12-26T23:11:03+08:00",
+        "text": "Rectify Web Library filters, stacked plots, lightbox, and temp recovery"
+      },
+      {
+        "at": "2026-12-26T23:12:41+08:00",
+        "text": "Merge main into web-library-plot-rectification"
       }
     ],
     "commits": [
@@ -28,6 +36,18 @@
         "branch": "web-library-plot-rectification",
         "timestamp": "2026-12-26T23:08:22+08:00",
         "message": "Rectify Web Library filters, stacked plots, lightbox, and temp recovery"
+      },
+      {
+        "sha": "fe78cd44edb074c9ead1b42e55ec7831536eedaf",
+        "branch": "web-library-plot-rectification",
+        "timestamp": "2026-12-26T23:11:03+08:00",
+        "message": "Merge main into web-library-plot-rectification"
+      },
+      {
+        "sha": "b988d91a71b6734c548fc9b1f9f33fdf51dd39c7",
+        "branch": "web-library-plot-rectification",
+        "timestamp": "2026-12-26T23:12:41+08:00",
+        "message": "Align raw plots export tests with merged main schema"
       }
     ],
     "pr": null,
