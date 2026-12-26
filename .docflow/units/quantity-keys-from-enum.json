@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T06:59:22.328Z",
+  "task": {
+    "id": "quantity-keys-from-enum",
+    "branch": "quantity-keys-from-enum",
+    "title": "quantity-keys-from-enum",
+    "task": "Development branch: quantity-keys-from-enum",
+    "started": "2026-12-26T14:58:55+08:00",
+    "status": "In progress",
+    "current": "Take the saved display-unit keys from the quantity list itself",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "058dcdb8e82977b1ead077c7c21e449a4201e1ce",
+        "branch": "quantity-keys-from-enum",
+        "timestamp": "2026-12-26T14:58:55+08:00",
+        "message": "Take the saved display-unit keys from the quantity list itself"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
