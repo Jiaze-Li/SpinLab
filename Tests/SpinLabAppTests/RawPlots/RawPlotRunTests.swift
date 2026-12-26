@@ -36,17 +36,17 @@ struct RawPlotRunTests {
         let before = try snapshot(e.root)
 
         let first = try report(["draw", "--all"], e)
-        #expect(first.state == "done" && first.sources == 2 && first.drawn == 2 && first.failed.isEmpty && first.withoutPlot.isEmpty)
+        #expect(first.state == "done" && first.sources == 2 && first.drawn == 2 && first.plotsToReview == 0 && first.failed.isEmpty && first.withoutPlot.isEmpty)
         #expect(try snapshot(e.root) == before)
 
         let store = RawPlotStore(rootURL: e.root)
         let standard = try #require(try store.record(sampleUID: e.s.uidA, sourceID: dataset.identity.sourceID))
         #expect(standard.plots.count == 6 && Set(standard.plots.compactMap(\.harmonic)) == [1, 2, 3])
         #expect(standard.inputs == [.init(datasetID: dataset.identity.datasetID, revision: 1)] && standard.method == "3w")
-        #expect(standard.plots.allSatisfy { $0.segments == 1 && $0.points == R.fieldsOe().count })
+        #expect(standard.plots.allSatisfy { $0.segments == 1 && $0.points == R.fieldsOe().count && $0.review.isEmpty })
         let stored = try #require(try store.record(sampleUID: e.s.uidA, sourceID: declined))
         #expect(stored.inputs.isEmpty && stored.plots.count == 4)
-        #expect(stored.plots.allSatisfy { $0.review.contains("这个文件登记为仅保存原始文件") })
+        #expect(stored.plots.allSatisfy { $0.review.isEmpty })
 
         let again = try report(["draw", "--all"], e)
         #expect(again.drawn == 0 && again.unchanged == 2 && again.plots == first.plots)
@@ -78,7 +78,32 @@ struct RawPlotRunTests {
         #expect(Double(row[6]) == third.loop?.height && Double(row[8]) == third.loop?.ratio)
     }
 
-    @Test("PPMS: only the Sample's own channel; every channel, marked, while none is confirmed; a dead bridge has no plot")
+    @Test("Incomplete scans are skipped by raw-plots and stale records are removed on --all (#936)")
+    func skipsIncompleteScans() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let complete = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        let incomplete = try P5aLVMDispositionTests.ingest(e, R.lvm(Array(R.fieldsOe().prefix(4))), name: "cut_3w.lvm")
+        _ = try P2a.standardize(e, incomplete, name: "cut_3w.lvm", adapter: ZurichLVMStandardizationAdapter())
+
+        // Plant a stale record for the incomplete scan and confirm --all removes it.
+        let staleDir = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)", directoryHint: .isDirectory)
+        let staleURL = staleDir.appending(path: "\(incomplete).json")
+        try FileManager.default.createDirectory(at: staleDir, withIntermediateDirectories: true)
+        let staleRecord = RawPlotRecord(
+            sourceID: incomplete, sampleUID: e.s.uidA, sampleName: "SL1", fileName: "cut_3w.lvm",
+            workflowID: "3w", method: "3w", inputs: [], fingerprint: "stale", plots: [], notDrawn: []
+        )
+        try JSONEncoder().encode(staleRecord).write(to: staleURL)
+
+        let result = try report(["draw", "--all"], e)
+        #expect(result.state == "done" && result.sources == 1 && result.drawn == 1 && result.removed == 1)
+        #expect(result.failed.isEmpty && result.withoutPlot.isEmpty && result.plotsToReview == 0)
+        let store = RawPlotStore(rootURL: e.root)
+        #expect(try store.record(sampleUID: e.s.uidA, sourceID: complete) != nil)
+        #expect(!FileManager.default.fileExists(atPath: staleURL.path))
+    }
+
+    @Test("PPMS: only the Sample's own channel; every channel while none is confirmed; no review marks; a dead bridge has no plot")
     func ppmsChannels() throws {
         let header = "Comment,Time Stamp (sec),Status (code),Temperature (K),Magnetic Field (Oe),Sample Position (deg),"
             + "Bridge 1 Resistivity (Ohm),Bridge 1 Excitation (uA),Bridge 2 Resistivity (Ohm),Bridge 2 Excitation (uA)"
@@ -91,8 +116,8 @@ struct RawPlotRunTests {
         }
         #expect(try figures(["ch2"]).map(\.signal) == ["Bridge 2"])
         #expect(try figures(["ch2"])[0].points == 10)
-        #expect(try figures([measurementFileChannelID]).allSatisfy { $0.review.isEmpty })
-        #expect(try figures(nil).map(\.review) == Array(repeating: ["样品接在哪个通道还没确认"], count: 2))
+        #expect(try figures([measurementFileChannelID]).allSatisfy { !$0.payload.title.contains("待核对") })
+        #expect(try figures(nil).allSatisfy { !$0.payload.title.contains("待核对") })
         #expect(try figures(nil).count == 2)
     }
 

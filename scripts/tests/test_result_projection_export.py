@@ -179,3 +179,87 @@ def test_result_projection_digest_changes_on_catalog_or_value_update(tmp_path: P
     disk["smp_b"]["results"]["rdef_hc"] = {"value": 12.5}
     d3 = result_projection_digest(layout, catalog, disk)
     assert d3 != d1
+    assert d3 != d2
+
+
+def test_preserves_result_provenance_and_sample_flags_for_live_samples_only(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    (lib / "records" / "samples" / "smp_a" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - STO",
+                "sampleUID": "smp_a",
+                "batchId": "PN100",
+                "displayName": "PN100 - STO",
+                "starred": True,
+                "paused": True,
+                "needAngles": True,
+                "results": {
+                    "rdef_rxx": {
+                        "value": 1.5,
+                        "updatedAt": "2026-12-20T10:00:00Z",
+                        "method": {"extraction": "HFE", "signal": "3ω X", "algorithm": 2},
+                        "sources": [{"sampleUID": "smp_a", "datasetID": "dst_1", "revision": 1}],
+                        "confirmations": ["Confirmed saturation window"],
+                    },
+                    "rdef_hc": {
+                        "value": 0.2,
+                        "updatedAt": "2026-12-20T11:00:00Z",
+                        "method": {"handEntered": True},
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (lib / "records" / "samples" / "smp_trashed" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - Trash",
+                "sampleUID": "smp_trashed",
+                "batchId": "PN100",
+                "displayName": "PN100 - Trash",
+                "deletedAt": "2026-12-03T09:00:00Z",
+                "starred": True,
+                "paused": True,
+                "needAngles": True,
+                "results": {"rdef_rxx": {"value": 99.0}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    index = {
+        "version": 2,
+        "batches": [{"id": "PN100", "name": "PN100"}],
+        "samples": [
+            {"id": "PN100 - STO", "sampleUID": "smp_a", "batchId": "PN100", "displayName": "PN100 - STO"},
+            {"id": "PN100 - MgO", "sampleUID": "smp_b", "batchId": "PN100", "displayName": "PN100 - MgO"},
+            {
+                "id": "PN100 - Trash",
+                "sampleUID": "smp_trashed",
+                "batchId": "PN100",
+                "displayName": "PN100 - Trash",
+                "deletedAt": "2026-12-03T09:00:00Z",
+                "starred": True,
+                "paused": True,
+                "needAngles": True,
+            },
+        ],
+    }
+    layout = load_layout_version(lib)
+    catalog = load_result_catalog(lib)
+    disk_samples = load_disk_sample_results(lib, layout)
+    export = build_library_export(index, [], lib, layout_version=layout, result_catalog=catalog, disk_samples_by_id=disk_samples)
+
+    smp_a, smp_b, smp_t = export["samples"]
+    assert smp_a["starred"] is True and smp_a["paused"] is True and smp_a["needAngles"] is True
+    assert smp_a["results"]["rdef_rxx"]["method"] == {"extraction": "HFE", "signal": "3ω X", "algorithm": 2}
+    assert smp_a["results"]["rdef_rxx"]["sources"] == [{"sampleUID": "smp_a", "datasetID": "dst_1", "revision": 1}]
+    assert smp_a["results"]["rdef_rxx"]["confirmations"] == ["Confirmed saturation window"]
+    assert smp_a["results"]["rdef_hc"]["method"] == {"handEntered": True}
+    assert "sources" not in smp_a["results"]["rdef_hc"]
+    assert "confirmations" not in smp_a["results"]["rdef_hc"]
+
+    assert "starred" not in smp_b and "paused" not in smp_b and "needAngles" not in smp_b
+    assert "starred" not in smp_t and "paused" not in smp_t and "needAngles" not in smp_t
+    assert "results" not in smp_t

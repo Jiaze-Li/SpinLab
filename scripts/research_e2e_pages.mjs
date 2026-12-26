@@ -139,7 +139,7 @@ try {
     // 1. recent updates: the newest first, across both topics
     await open('', 'recent');
     assert.equal(await run(`document.getElementById('topics-root').dataset.state`), 'ready');
-    const recent = await run(`[...document.querySelectorAll('.rs-cards')[0].querySelectorAll('h3')].map((h) => h.innerText)`);
+    const recent = await run(`[...document.querySelectorAll('.rs-news-list')[0].querySelectorAll('h3')].map((h) => h.innerText)`);
     assert.equal(recent.length, 4, `four updates across two topics: ${recent}`);
     assert.match(recent[0], /Judgement: Sample 9/, 'the newest update first');
     await quality('recent');

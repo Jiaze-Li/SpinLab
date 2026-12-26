@@ -57,6 +57,7 @@ from .common import (
     utc_now_iso,
     write_json,
 )
+from .news import collect_news, is_safe_news_thumbnail_src, write_news
 from .raw_plots import add_raw_plot_counts, collect_overview, collect_raw_plots, raw_plot_limits, write_overview, write_raw_plots
 from .templates import (
     RETIRED_WEB_TEMPLATE_FILES,
@@ -98,9 +99,12 @@ __all__ = [
     "build_warnings_and_errors",
     "chart_sort_key",
     "add_raw_plot_counts",
+    "collect_news",
+    "is_safe_news_thumbnail_src",
     "collect_overview",
     "collect_raw_plots",
     "raw_plot_limits",
+    "write_news",
     "write_overview",
     "write_raw_plots",
     "clean_generated_output",

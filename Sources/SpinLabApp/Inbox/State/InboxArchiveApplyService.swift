@@ -712,13 +712,13 @@ private extension InboxArchiveApplyService {
         )
     }
 
-    /// The target's confirmed channels. An RT file with several channels of one Sample also records each
+    /// The target's confirmed channels. An RT or MR file with several channels of one Sample also records each
     /// channel's device (specs/03 K7); a single channel keeps using the file's Device condition.
     func effectiveChannels(
         of target: V2IngestTarget, pending: SpinLabDomain.PendingImport, workflow: String?
     ) -> [EffectiveChannel]? {
         guard let ids = target.effectiveChannelIDs else { return nil }
-        let perChannel = ids.count > 1 && WorkflowKey.rt.matches(workflow)
+        let perChannel = ids.count > 1 && (WorkflowKey.rt.matches(workflow) || WorkflowKey.mr.matches(workflow))
         return ids.map { id in
             let device = perChannel ? target.channelDevice(id, hints: pending.parsedHints.channelHints) : ""
             return EffectiveChannel(id: id, device: device.isEmpty ? nil : device)

@@ -1,16 +1,24 @@
 import Foundation
 
-/// Stores the star the researcher gave a Sample on the website (`starSet`) in its `sample.json`. The last one wins:
-/// a star has no earlier value worth asking about.
+/// Stores researcher-owned Sample flags (`starred`, `paused`, `needAngles`) submitted as `starSet` in `sample.json`.
+/// Last write wins per flag; flags omitted from the payload stay as they are on disk.
 struct PhoneStarApplier {
     static let kind = "starSet"
+    static let allowedFlags: Set<String> = ["starred", "paused", "needAngles"]
 
     var rootURL: URL
     var store: LibraryStore
 
     func apply(_ op: PhonePendingOperation, now: Date = Date()) -> PhoneOpOutcome {
-        guard let envelope = op.envelope, case let .bool(starred)? = envelope.payload["starred"] else {
-            return .rejected(reasonCode: "invalid_payload", message: "A star needs starred: true or false.")
+        guard let envelope = op.envelope, !envelope.payload.isEmpty else {
+            return .rejected(reasonCode: "invalid_payload", message: "Sample flags need at least one of starred, paused, or needAngles.")
+        }
+        var updates: [String: Bool] = [:]
+        for (key, value) in envelope.payload {
+            guard Self.allowedFlags.contains(key), case let .bool(flag) = value else {
+                return .rejected(reasonCode: "invalid_payload", message: "Sample flag '\(key)' must be one of starred, paused, or needAngles with a boolean value.")
+            }
+            updates[key] = flag
         }
         guard let uid = envelope.target?["sample_uid"]?.stringValue, SampleIdentityRule.isValidUID(uid) else {
             return .rejected(reasonCode: "invalid_target", message: "Missing or invalid target sample_uid.")
@@ -32,14 +40,16 @@ struct PhoneStarApplier {
                     refused = .rejected(reasonCode: "sample_in_trash", message: "Sample '\(disk.displayName)' is in the Trash.")
                     return
                 }
-                disk.starred = starred ? true : nil
+                if let value = updates["starred"] { disk.starred = value ? true : nil }
+                if let value = updates["paused"] { disk.paused = value ? true : nil }
+                if let value = updates["needAngles"] { disk.needAngles = value ? true : nil }
                 disk.updatedAt = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970))
                 disk.appliedPhoneOps = (disk.appliedPhoneOps ?? []) + [AppliedPhoneOperation(
                     operationId: op.operationId, operationHash: op.operationHash, kind: op.kind, appliedAt: now, cloudAckedAt: nil
                 )]
             }
         } catch {
-            return .failed("Star not saved: \(error.localizedDescription)")
+            return .failed("Sample flags not saved: \(error.localizedDescription)")
         }
         return refused ?? .applied(afterAck: { [store] in
             try store.sampleRecords.change(in: folder) { $0.markPhoneOpCloudAcked(op.operationId, at: Date()) }

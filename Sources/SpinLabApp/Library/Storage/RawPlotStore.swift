@@ -118,11 +118,14 @@ struct RawPlotCurves: Codable, Equatable, Sendable {
         /// T, K, degree, mA or Hz; V or Ω. Ten significant digits.
         var x: [Double]
         var y: [Double]
+        /// Precomputed MR (%) = 100 * (R(H) - R(0)) / R(0) for MR field sweeps when R(0) is finite and non-zero.
+        var mr: [Double]?
 
-        init(id: String, x: [Double], y: [Double]) {
+        init(id: String, x: [Double], y: [Double], mr: [Double]? = nil) {
             self.id = id
             self.x = x.map(Self.tenDigits)
             self.y = y.map(Self.tenDigits)
+            self.mr = mr?.map(Self.tenDigits)
         }
 
         private static func tenDigits(_ value: Double) -> Double { Double(String(format: "%.10g", value)) ?? value }
@@ -155,7 +158,15 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
         var ratio: Double?
         /// Middle between the largest and smallest recorded value, in the unit of the curve: what centring takes away.
         var centre: Double
+        /// Coercive field in Tesla from `ThreeOmegaLoopExtraction.coerciveField`; nil when unavailable.
+        var hcT: Double?
         var absent: String?
+    }
+
+    /// Ordinary least-squares linear fit (`y = slope * x + intercept`) computed by SpinLab.
+    struct LinearFit: Codable, Equatable, Sendable {
+        var slope: Double
+        var intercept: Double
     }
 
     struct Plot: Codable, Equatable, Sendable {
@@ -177,6 +188,10 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
         var currentMA: Double?
         var points: Int
         var loop: Loop?
+        /// Interpolated zero-field resistance R(0) for MR field sweeps, in Ω; nil when zero field is not crossed or R(0) == 0.
+        var mrR0: Double?
+        /// Ordinary least-squares line for I-V sweeps; nil when fewer than 2 finite points or zero current variance.
+        var ivFit: LinearFit?
         /// Where `device`, `temperature`, `current` and `harmonic` were read: `file` (its columns), `mapping` (the confirmed
         /// layout), `fileName`, `rule` (the Rules Book, from a folder name or another spelling in the file name), `person` or `guess`. A label that is not known is not listed.
         var origins: [String: String]?

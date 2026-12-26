@@ -3,8 +3,8 @@ import SpinLabCore
 import SpinLabDomain
 
 /// Draws the raw-value plots of stored measurements and keeps them in the Library (`--inbox-agent raw-plots draw`).
-/// A Dataset is read as every analysis reads it; a Source without one is read from its stored bytes and marked 待核对.
-/// What is already drawn from the same inputs by the same rules is left alone, so a run can be repeated at any time.
+/// A Dataset is read as every analysis reads it; a Source without one is read from its stored bytes without review marks (#936).
+/// Incomplete scans are skipped. What is already drawn from the same inputs by the same rules is left alone.
 enum RawPlotRun {
     /// Map pictures come out at print size; these are for looking through many of them.
     private static let mapSide = 640
@@ -145,6 +145,7 @@ enum RawPlotRun {
             jobs[key] = job
         }
         for entry in catalog.sourceOnly where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
+            if case .notStandardized(code: "incomplete_scan", _) = entry.standardization { continue }
             jobs[[entry.sampleUID, entry.sourceID]] = Job(
                 sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
                 workflowID: entry.workflowID, conditions: entry.conditions, channels: entry.effectiveChannels, standardization: entry.standardization,
@@ -175,12 +176,9 @@ enum RawPlotRun {
         var drawn = Drawn()
         if job.datasets.isEmpty {
             do {
-                let stored = try StoredSourceTableReader(service: service).load(sourceID: job.sourceID, rootURL: rootURL)
-                var context = context(job, facts: job.facts)
-                if case let .notStandardized(code, _)? = job.standardization, let doubt = doubt(code) { context.review.append(doubt) }
-                if stored.droppedRows > 0 { context.review.append("有 \(stored.droppedRows) 行读不出来") }
+                let measurement = try StoredSourceTableReader(service: service).load(sourceID: job.sourceID, rootURL: rootURL)
                 try add(
-                    .legacyUnmapped(stored.measurement), number: 1, datasetID: nil, channels: job.channelIDs, fileName: job.fileName, context: context,
+                    .legacyUnmapped(measurement), number: 1, datasetID: nil, channels: job.channelIDs, context: context(job, facts: job.facts),
                     labels: RawPlotLabelOrigin.labels(job.conditions, fileName: job.fileName), to: &drawn
                 )
             } catch let error where isAboutTheFile(error) {
@@ -226,21 +224,11 @@ enum RawPlotRun {
         )
     }
 
-    /// Why a file without a Dataset needs a look. A kind of file that has no analysis yet is not doubtful for that.
-    private static func doubt(_ code: String) -> String? {
-        switch code {
-        case "no_adapter", "mapping_missing", "channel_unconfirmed": return nil
-        case "standardization_declined": return "这个文件登记为仅保存原始文件"
-        default: return "这个文件没有标准数据：\(StandardizationRefusalText.reason(code))"
-        }
-    }
-
     private static func add(
-        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, fileName: String? = nil, context: RawPlotFigures.Context,
+        _ table: DecodedMeasurementTable, number: Int, datasetID: String?, channels: [String]?, context: RawPlotFigures.Context,
         labels: [String: String], to drawn: inout Drawn
     ) throws {
-        var table = try RawPlotTable(table, channels: channels)
-        if let fileName { table.nameHarmonic(fromFileName: fileName) }
+        let table = try RawPlotTable(table, channels: channels)
         let built = RawPlotFigures.build(table, context: context)
         drawn.notDrawn += built.notDrawn
         for figure in built.figures {
@@ -256,9 +244,9 @@ enum RawPlotRun {
                 xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
                 temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
                 fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
-                points: figure.points, loop: figure.loop, origins: origins, review: figure.review, bytes: 0, sha256: ""
+                points: figure.points, loop: figure.loop, mrR0: figure.mrR0, ivFit: figure.ivFit, origins: origins, review: [], bytes: 0, sha256: ""
             ), number: number, image: try RawPlotPicture.compact(image), to: &drawn)
-            if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues)) }
+            if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues, mr: figure.mrPercent)) }
         }
     }
 

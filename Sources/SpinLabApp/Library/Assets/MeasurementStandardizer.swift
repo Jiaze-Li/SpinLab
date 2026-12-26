@@ -45,15 +45,9 @@ enum MeasurementMappingSelector {
         }
     }
 
-    /// Parser findings that make a table unusable for mapping, whatever profile might apply.
+    /// Parser findings no longer refuse a table (#936); only header-only files stay refused.
     static func preflight(_ measurement: LoadedMeasurement) throws {
         try requireDataRows(measurement)
-        let fatal: Set<String> = [
-            "layout.unsupportedLayout", "malformedRow.dropped", "malformedRow.truncated", "malformedRow.tooManyFields"
-        ]
-        if let diagnostic = measurement.diagnostics.first(where: { fatal.contains($0.code) }) {
-            throw StandardizationRejected(code: "unsupported_layout", detail: diagnostic.message)
-        }
     }
 
     /// Exactly one applicable profile, or a refusal. `requestedProfileID` is the manual choice; it
@@ -136,7 +130,7 @@ enum MeasurementStandardizer {
 
     static func standardize(
         measurement: LoadedMeasurement, profile: MeasurementMappingProfile, context: MeasurementMappingContext,
-        appliedAt: String
+        appliedAt: String, checkCompleteness: Bool = true
     ) throws -> StandardizedTableDataset {
         try MeasurementMappingSelector.preflight(measurement)
         for key in profile.requiredContext ?? [] where context.conditions[key] == nil {
@@ -145,6 +139,7 @@ enum MeasurementStandardizer {
         let channels = try deviceChannels(profile: profile, context: context)
         let names = columnNames(measurement)
         var assigned: [Int: Assigned] = [:]
+        var conversionNotes: [MeasurementDiagnostic] = []
 
         for mapping in profile.columnMappings {
             let expansions: [(channel: String?, slot: String, instrument: Int?)]
@@ -169,7 +164,7 @@ enum MeasurementStandardizer {
             for expansion in expansions {
                 let found = columns(
                     matching: mapping.match, channelID: expansion.channel, instrument: expansion.instrument,
-                    measurement: measurement, names: names
+                    measurement: measurement, names: names, ignoreFrom: profile.ignoreColumnsFromIndex
                 )
                 guard let index = found.first else {
                     if mapping.required {
@@ -192,9 +187,11 @@ enum MeasurementStandardizer {
                 }
                 var semantics = MeasurementMappingValidator.semantics(of: mapping, channelSlot: expansion.slot)
                 if let harmonicTemplate = mapping.harmonicFromColumn, let instrument = expansion.instrument {
-                    semantics.harmonic = try harmonic(
+                    let resolved = harmonic(
                         template: harmonicTemplate, instrument: instrument, measurement: measurement, names: names
                     )
+                    semantics.harmonic = resolved.0
+                    if let note = resolved.1 { conversionNotes.append(note) }
                     if let violation = semantics.violation {
                         throw StandardizationRejected(code: "mapping_invalid", detail: violation)
                     }
@@ -214,7 +211,8 @@ enum MeasurementStandardizer {
             // A derived column is made below, or the whole file is refused there.
             if (profile.derivedColumns ?? []).contains(where: {
                 MeasurementMappingValidator.matches(
-                    $0.semantics, quantity: requirement.quantity, role: requirement.role,
+                    $0.resolvedSemantics(conditionAmplitudeBasis: profile.conditionAmplitudeBasis),
+                    quantity: requirement.quantity, role: requirement.role,
                     harmonic: requirement.harmonic, component: requirement.component
                 )
             }) { continue }
@@ -284,14 +282,16 @@ enum MeasurementStandardizer {
             )
         }
         for (index, derived) in (profile.derivedColumns ?? []).enumerated() {
-            columns.append(try excitationCurrent(derived, columns: columns, number: index))
+            let built = try excitationCurrent(derived, columns: columns, number: index, context: context, profile: profile, rowCount: measurement.rowCount)
+            columns.append(built.0)
+            conversionNotes.append(contentsOf: built.1)
         }
-        try checkConsistency(profile: profile, channels: channels, columns: columns)
+        conversionNotes.append(contentsOf: checkConsistency(profile: profile, channels: channels, columns: columns))
 
         let digest = try context.digest()
-        return StandardizedTableDataset(
+        let dataset = StandardizedTableDataset(
             loaderFormat: measurement.format, rowCount: measurement.rowCount, columns: columns,
-            diagnostics: measurement.diagnostics + missingNotes, rawMetadata: measurement.rawMetadata,
+            diagnostics: measurement.diagnostics + missingNotes + conversionNotes, rawMetadata: measurement.rawMetadata,
             mappingProvenance: MappingProvenanceSnapshot(
                 profileID: profile.id, profileVersion: profile.version, profileContentHash: try profile.contentHash(),
                 profileSnapshotJSON: try profile.canonicalJSON(), contextDigest: digest, appliedAt: appliedAt
@@ -301,6 +301,10 @@ enum MeasurementStandardizer {
                 effectiveChannels: context.effectiveChannels, deviceScope: profile.deviceScope
             )
         )
+        if checkCompleteness, case let .incomplete(reason) = MeasurementCompleteness.checkMappedSlice(dataset, source: measurement) {
+            throw StandardizationRejected(code: "incomplete_scan", detail: reason)
+        }
+        return dataset
     }
 
     /// Printed-value rounding allowed between a row's voltage and current × resistance. Lock-in files
@@ -310,12 +314,28 @@ enum MeasurementStandardizer {
     /// Rows averaged for the current (as the version 1 reader does).
     static let derivedAveragingRows = 20
 
-    /// I = V / R as one constant column. The instrument drove one current, so every row must give it
-    /// within rounding; a row that does not means the file is not what the profile says, and the file
-    /// is refused rather than averaged over.
+    /// Excitation current as one constant column: `V / R` from inliers (outlier rows are noted, not fatal),
+    /// or from the confirmed `current` condition when the profile uses `currentFromContextCondition`.
     private static func excitationCurrent(
-        _ derived: MeasurementMappingProfile.DerivedColumn, columns: [SemanticDatasetColumn], number: Int
-    ) throws -> SemanticDatasetColumn {
+        _ derived: MeasurementMappingProfile.DerivedColumn, columns: [SemanticDatasetColumn], number: Int,
+        context: MeasurementMappingContext, profile: MeasurementMappingProfile, rowCount: Int
+    ) throws -> (SemanticDatasetColumn, [MeasurementDiagnostic]) {
+        let semantics = derived.resolvedSemantics(conditionAmplitudeBasis: profile.conditionAmplitudeBasis)
+        if derived.kind == MeasurementMappingProfile.currentFromContextKind {
+            guard let raw = context.conditions[BuiltInConditionID.current]?.value,
+                  let milliampere = MeasurementCompleteness.parseCurrentMilliampere(raw) else {
+                throw StandardizationRejected(code: "missing_required_context", detail: "confirmed current condition cannot be parsed")
+            }
+            let column = SemanticDatasetColumn(
+                stableSourceKey: "derived\(number)", sourceColumnIndex: columns.count, rawLabel: "Excitation current (confirmed condition)",
+                instrumentChannelLabel: nil, values: Array(repeating: milliampere, count: rowCount),
+                valueUnit: .current(.milliampere), sourceUnit: .current(.milliampere), semantics: semantics
+            )
+            return (column, [])
+        }
+        guard let voltageRef = derived.voltage, let resistanceRef = derived.resistance else {
+            throw StandardizationRejected(code: "mapping_invalid", detail: "derived current needs voltage and resistance references")
+        }
         func values(_ reference: MeasurementMappingProfile.SignalReference) throws -> [Double] {
             let matched = columns.filter { column in
                 column.semantics.map {
@@ -329,33 +349,43 @@ enum MeasurementStandardizer {
             }
             return matched[0].values
         }
-        let voltage = try values(derived.voltage)
-        let resistance = try values(derived.resistance)
+        let voltage = try values(voltageRef)
+        let resistance = try values(resistanceRef)
         let rows = voltage.indices.filter { voltage[$0].isFinite && resistance[$0].isFinite && resistance[$0] != 0 }
         guard !rows.isEmpty else {
             throw StandardizationRejected(code: "missing_required_signal", detail: "the excitation current cannot be computed: no row has a voltage and a non-zero resistance")
         }
         let ratios = rows.map { voltage[$0] / resistance[$0] }
         let typical = ratios.sorted()[ratios.count / 2]
-        let off = rows.filter {
-            abs(voltage[$0] - typical * resistance[$0]) > derivedVoltageRounding + derivedRelativeTolerance * abs(voltage[$0])
+        guard typical > 0 else {
+            throw StandardizationRejected(code: "missing_required_signal", detail: "the excitation current is not positive")
         }
-        guard typical > 0, off.isEmpty else {
-            let example = off.first.map {
-                String(format: " (data row %d gives %.4g mA, the file otherwise %.4g mA)", $0 + 1, voltage[$0] / resistance[$0] * 1e3, typical * 1e3)
-            } ?? ""
-            throw StandardizationRejected(
-                code: "current_inconsistent",
-                detail: "voltage / resistance does not give one excitation current: \(off.count) of \(rows.count) rows disagree\(example)"
-            )
+        var inliers: [Double] = []
+        var offCount = 0
+        for row in rows {
+            if abs(voltage[row] - typical * resistance[row]) > derivedVoltageRounding + derivedRelativeTolerance * abs(voltage[row]) {
+                offCount += 1
+            } else {
+                inliers.append(voltage[row] / resistance[row])
+            }
         }
-        let averaged = ratios.prefix(derivedAveragingRows)
+        let sample = inliers.isEmpty ? ratios : inliers
+        let averaged = sample.prefix(derivedAveragingRows)
         let milliampere = CurrentUnitConverter.convert(averaged.reduce(0, +) / Double(averaged.count), from: .ampere, to: .milliampere)
-        return SemanticDatasetColumn(
+        var notes: [MeasurementDiagnostic] = []
+        if offCount > 0 {
+            notes.append(MeasurementDiagnostic(
+                code: "derived.currentOutlierRows",
+                message: "voltage / resistance disagreed with the median current in \(offCount) of \(rows.count) row(s); used median inliers.",
+                columnKey: "derived\(number)", rowIndex: nil
+            ))
+        }
+        let column = SemanticDatasetColumn(
             stableSourceKey: "derived\(number)", sourceColumnIndex: columns.count, rawLabel: "Excitation current (V / R)",
             instrumentChannelLabel: nil, values: Array(repeating: milliampere, count: voltage.count),
-            valueUnit: .current(.milliampere), sourceUnit: .current(.milliampere), semantics: derived.semantics
+            valueUnit: .current(.milliampere), sourceUnit: .current(.milliampere), semantics: semantics
         )
+        return (column, notes)
     }
 
     /// The channel slots signals are bound to.
@@ -391,29 +421,37 @@ enum MeasurementStandardizer {
         Array(Set(names.compactMap { $0.flatMap { templateNumber($0, template: template) } })).sorted()
     }
 
-    /// The harmonic one instrument reports in this Dataset: its harmonic column must hold a single
-    /// positive whole number in every row, otherwise the column cannot say what the signals are.
+    /// The harmonic one instrument reports in this Dataset; missing or varying values mark it `.unknown` with a diagnostic (#936).
     private static func harmonic(
         template: String, instrument: Int, measurement: LoadedMeasurement, names: [String?]
-    ) throws -> HarmonicSpec {
+    ) -> (HarmonicSpec, MeasurementDiagnostic?) {
         let name = template.replacingOccurrences(of: MeasurementMappingProfile.channelPlaceholder, with: String(instrument))
         let matched = measurement.signals.indices.filter { names[$0] == name }
         guard matched.count == 1 else {
-            throw StandardizationRejected(code: "harmonic_inconsistent", detail: "instrument \(instrument) has no single harmonic column '\(name)'")
+            return (.unknown, MeasurementDiagnostic(
+                code: "mapping.harmonicNotConstant",
+                message: "instrument \(instrument) has no single harmonic column '\(name)'; harmonic kept as unknown.",
+                columnKey: nil, rowIndex: nil
+            ))
         }
         let values = measurement.signals[matched[0]].values
         guard let first = values.first, first.isFinite, first >= 1, first == first.rounded(), first < 1000,
               values.allSatisfy({ $0 == first }) else {
-            throw StandardizationRejected(code: "harmonic_inconsistent", detail: "'\(name)' is not one positive whole number in every row")
+            return (.unknown, MeasurementDiagnostic(
+                code: "mapping.harmonicNotConstant",
+                message: "'\(name)' is not one positive whole number in every row; harmonic kept as unknown.",
+                columnKey: measurement.signals[matched[0]].stableSourceKey, rowIndex: nil
+            ))
         }
-        return .order(Int(first))
+        return (.order(Int(first)), nil)
     }
 
     private static func columns(
         matching match: MeasurementMappingProfile.ColumnMatch, channelID: String?, instrument: Int? = nil,
-        measurement: LoadedMeasurement, names: [String?]
+        measurement: LoadedMeasurement, names: [String?], ignoreFrom: Int? = nil
     ) -> [Int] {
         measurement.signals.indices.filter { index in
+            if let limit = ignoreFrom, index >= limit { return false }
             let column = measurement.signals[index]
             if let label = match.rawLabel { return column.rawLabel == label }
             if let key = match.stableSourceKey { return column.stableSourceKey == key }
@@ -448,7 +486,8 @@ enum MeasurementStandardizer {
             }
         }
         let unknown = measurement.signals.indices.filter { index in
-            !assigned.contains(index) && !(allowed && (names[index].map(isDeclaredAuxiliary) ?? false))
+            if let limit = profile.ignoreColumnsFromIndex, index >= limit { return false }
+            return !assigned.contains(index) && !(allowed && (names[index].map(isDeclaredAuxiliary) ?? false))
         }
         guard unknown.isEmpty else {
             let list = unknown.prefix(5).map { names[$0] ?? "column \($0)" }.joined(separator: ", ")
@@ -475,10 +514,11 @@ enum MeasurementStandardizer {
 
     private static func checkConsistency(
         profile: MeasurementMappingProfile, channels: [String], columns: [SemanticDatasetColumn]
-    ) throws {
+    ) -> [MeasurementDiagnostic] {
+        var notes: [MeasurementDiagnostic] = []
         for check in profile.consistencyChecks ?? [] {
             for slot in channels {
-                func values(_ reference: MeasurementMappingProfile.SignalReference) throws -> [Double] {
+                func values(_ reference: MeasurementMappingProfile.SignalReference) -> [Double]? {
                     let matched = columns.filter { column in
                         guard let semantics = column.semantics,
                               semantics.channelSlot == slot || semantics.channelSlot == measurementFileChannelID else { return false }
@@ -487,27 +527,32 @@ enum MeasurementStandardizer {
                             harmonic: reference.harmonic, component: reference.component
                         )
                     }
-                    guard matched.count == 1 else {
-                        throw StandardizationRejected(code: "consistency_check_failed", detail: "'\(reference.quantity.rawValue)' is not unique on \(slot)")
-                    }
-                    return matched[0].values
+                    return matched.count == 1 ? matched[0].values : nil
                 }
-                let resistance = try values(check.resistance)
-                let voltage = try values(check.voltage)
-                // Canonical current is mA.
-                let current = try values(check.current).map { CurrentUnitConverter.convert($0, from: .milliampere, to: .ampere) }
+                guard let resistance = values(check.resistance),
+                      let voltage = values(check.voltage),
+                      let current = values(check.current)?.map({ CurrentUnitConverter.convert($0, from: .milliampere, to: .ampere) }) else {
+                    notes.append(MeasurementDiagnostic(code: "mapping.consistencyNote", message: "consistency check skipped on \(slot): signal not unique", columnKey: nil, rowIndex: nil))
+                    continue
+                }
                 var compared = 0
+                var mismatched = 0
                 for row in resistance.indices where resistance[row].isFinite && voltage[row].isFinite && current[row].isFinite && current[row] != 0 {
                     let expected = voltage[row] / current[row]
                     compared += 1
                     if abs(resistance[row] - expected) > check.relativeTolerance * max(abs(expected), abs(resistance[row])) {
-                        throw StandardizationRejected(code: "consistency_check_failed", detail: "row \(row) on \(slot): R differs from V/I beyond the tolerance")
+                        mismatched += 1
                     }
                 }
-                guard compared > 0 else {
-                    throw StandardizationRejected(code: "consistency_check_failed", detail: "no row on \(slot) could be checked")
+                if compared == 0 || mismatched > 0 {
+                    notes.append(MeasurementDiagnostic(
+                        code: "mapping.consistencyNote",
+                        message: compared == 0 ? "no row on \(slot) could be checked" : "R differed from V/I beyond tolerance in \(mismatched) of \(compared) row(s) on \(slot)",
+                        columnKey: nil, rowIndex: nil
+                    ))
                 }
             }
         }
+        return notes
     }
 }

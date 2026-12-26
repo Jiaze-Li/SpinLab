@@ -205,7 +205,7 @@ jobs:
           logs="$HOME/.cache/spinlab/python-suite-mac"
           mkdir -p "$logs"
           find "$logs" -name '*.log' -mtime +14 -delete
-          export SPINLAB_PRIVATE_WEB_CHECKOUT="$HOME/Downloads/scripts/SpinLab-Web-Library"
+          export SPINLAB_PRIVATE_WEB_CHECKOUT="${SPINLAB_PRIVATE_WEB_CHECKOUT:-$HOME/Downloads/scripts/SpinLab/SpinLab-Web-Library}"
           # That checkout is part of what is tested, so its commit and local changes belong to the result.
           git -C "$SPINLAB_PRIVATE_WEB_CHECKOUT" log -1 --format='private web checkout: %H' > "$logs/$GITHUB_SHA.log" 2>&1 || true
           git -C "$SPINLAB_PRIVATE_WEB_CHECKOUT" status --short >> "$logs/$GITHUB_SHA.log" 2>&1 || true

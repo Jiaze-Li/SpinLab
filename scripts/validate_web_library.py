@@ -9,6 +9,13 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
+# Runs from inside the signed app bundle: a __pycache__ written there would break its signature.
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
 
 ABSOLUTE_LOCAL_PATH_RE = re.compile(r"^(?:/|[A-Za-z]:[\\/]|\\\\|file://)", re.IGNORECASE)
 JSON_PATH_RE = re.compile(r'(?i)(?:/|\\\\)[^"\n]*\.(?:dat|lvm)(?=$|[^A-Za-z0-9_])')
@@ -85,6 +92,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--template-dir",
         help="Web Library template directory (default: bundled WebLibraryTemplate/ or Resources/WebLibraryTemplate/)",
+    )
+    parser.add_argument(
+        "--library-root",
+        help="Source Library directory; when provided for a V2 Library, verifies live samples match library.json and overview.json excludes trashed samples.",
     )
     parser.add_argument("--verbose", action="store_true", help="Print validation progress")
     return parser.parse_args()
@@ -288,7 +299,156 @@ def validate_asset_versioning(output_dir: Path, errors: list[str]) -> None:
         errors.append("_headers must set Cache-Control: no-cache")
 
 
-def validate_output_directory(output_dir: Path, verbose: bool, source_template_dir: Path | None = None) -> list[str]:
+def validate_live_sample_alignment(
+    output_dir: Path,
+    library_root: Path,
+    library_data: Any,
+    errors: list[str],
+) -> None:
+    """For a V2 Library, checks that live samples in library.json match disk and trashed samples stay hidden."""
+    layout_path = library_root / "_spinlab" / "layout_version.json"
+    if not layout_path.is_file():
+        return
+    try:
+        layout = json.loads(layout_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"Cannot read layout_version.json in {library_root}: {exc}")
+        return
+    if not isinstance(layout, dict) or layout.get("version") != 2:
+        return
+    if not isinstance(library_data, dict):
+        return
+
+    live_uids: set[str] = set()
+    trashed_uids: set[str] = set()
+    for sample_path in sorted((library_root / "records" / "samples").glob("*/sample.json")):
+        try:
+            sample = json.loads(sample_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"Cannot read sample record {sample_path}: {exc}")
+            continue
+        if not isinstance(sample, dict):
+            continue
+        uid = sample.get("sampleUID")
+        if not isinstance(uid, str) or not uid.strip():
+            continue
+        uid = uid.strip()
+        if sample.get("deletedAt") is not None:
+            trashed_uids.add(uid)
+        else:
+            live_uids.add(uid)
+
+    exported_samples = library_data.get("samples")
+    if not isinstance(exported_samples, list):
+        errors.append("data/library.json samples must be a list")
+        return
+
+    exported_live_uids: set[str] = set()
+    for sample in exported_samples:
+        if not isinstance(sample, dict):
+            continue
+        uid = sample.get("sampleUID")
+        if not isinstance(uid, str) or not uid.strip():
+            continue
+        uid = uid.strip()
+        if sample.get("deletedAt") is None:
+            exported_live_uids.add(uid)
+            if uid in trashed_uids:
+                errors.append(f"Trashed sample '{uid}' is exposed without deletedAt in data/library.json")
+
+    missing_live = sorted(live_uids - exported_live_uids)
+    extra_live = sorted(exported_live_uids - live_uids - trashed_uids)
+    if missing_live:
+        errors.append(f"Live samples missing from data/library.json: {', '.join(missing_live)}")
+    if extra_live:
+        errors.append(f"Unexpected non-deleted samples in data/library.json not live in Library: {', '.join(extra_live)}")
+
+    overview_path = output_dir / "raw-plots" / "overview.json"
+    if overview_path.is_file():
+        overview = load_json(overview_path, errors)
+        if isinstance(overview, dict) and isinstance(overview.get("samples"), list):
+            leaked = sorted({
+                str(s.get("uid"))
+                for s in overview["samples"]
+                if isinstance(s, dict) and s.get("uid") in trashed_uids
+            })
+            if leaked:
+                errors.append(f"Trashed samples present in raw-plots/overview.json: {', '.join(leaked)}")
+
+
+def validate_news_feed(
+    news_data: Any,
+    library_data: Any,
+    output_dir: Path,
+    errors: list[str],
+) -> None:
+    if news_data is None:
+        return
+    if not isinstance(news_data, dict):
+        errors.append("data/news.json must contain a JSON object")
+        return
+    if news_data.get("schema") != "spinlab.news/v1":
+        errors.append("data/news.json schema must be 'spinlab.news/v1'")
+    generated_at = news_data.get("generatedAt")
+    if not isinstance(generated_at, str) or not generated_at.strip():
+        errors.append("data/news.json generatedAt must be a non-empty string")
+    items = news_data.get("items")
+    if not isinstance(items, list):
+        errors.append("data/news.json items must be a list")
+        return
+
+    trashed_uids = {
+        str(s.get("sampleUID")).strip()
+        for s in (library_data.get("samples") or [] if isinstance(library_data, dict) else [])
+        if isinstance(s, dict) and s.get("deletedAt") is not None and isinstance(s.get("sampleUID"), str)
+    }
+    seen_ids: set[str] = set()
+    valid_categories = {"new-data", "analysis-note"}
+    for index, item in enumerate(items):
+        ctx = f"data/news.json items[{index}]"
+        if not isinstance(item, dict):
+            errors.append(f"{ctx} must be an object")
+            continue
+        item_id = item.get("id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            errors.append(f"{ctx}.id must be a non-empty string")
+        elif item_id in seen_ids:
+            errors.append(f"{ctx}.id is duplicate: '{item_id}'")
+        else:
+            seen_ids.add(item_id)
+        category = item.get("category")
+        if category not in valid_categories:
+            errors.append(f"{ctx}.category must be one of {sorted(valid_categories)}")
+        for field in ("createdAt", "message"):
+            val = item.get(field)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"{ctx}.{field} must be a non-empty string")
+        samples = item.get("samples")
+        if not isinstance(samples, list):
+            errors.append(f"{ctx}.samples must be a list")
+        else:
+            for s in samples:
+                uid = s.get("uid") if isinstance(s, dict) else None
+                if isinstance(uid, str) and uid in trashed_uids:
+                    errors.append(f"{ctx} references trashed sample '{uid}'")
+        thumb = item.get("thumbnail")
+        if thumb is not None:
+            from web_library_export import is_safe_news_thumbnail_src
+            src = thumb.get("src") if isinstance(thumb, dict) else None
+            if not is_safe_news_thumbnail_src(src):
+                errors.append(f"{ctx}.thumbnail.src must be a safe relative path under ./raw-plots/images/ or ./research/")
+            elif src.startswith("./raw-plots/"):
+                target = output_dir / src.removeprefix("./")
+                if not target.is_file():
+                    errors.append(f"{ctx}.thumbnail.src file does not exist: {src}")
+
+
+def validate_output_directory(
+    output_dir: Path,
+    verbose: bool,
+    source_template_dir: Path | None = None,
+    library_root: Path | None = None,
+) -> list[str]:
     errors: list[str] = []
     if verbose:
         print(f"[validate-web] validating {output_dir}")
@@ -309,8 +469,11 @@ def validate_output_directory(output_dir: Path, verbose: bool, source_template_d
 
     if library_data is not None and not isinstance(library_data, dict):
         errors.append("data/library.json must contain a JSON object")
+    if library_root is not None:
+        validate_live_sample_alignment(output_dir, library_root, library_data, errors)
 
     validate_chart_assets(report_data, errors)
+    validate_news_feed(load_json(output_dir / "data" / "news.json", errors), library_data, output_dir, errors)
     validate_new_sample_form(load_json(output_dir / "data" / "new_sample_form.json", errors), errors)
     validate_frontend(app_js, errors)
     validate_generated_ui_matches_templates(output_dir, errors, source_dir=source_template_dir)
@@ -343,7 +506,8 @@ def main() -> int:
     args = parse_args()
     output_dir = Path(args.output_dir).expanduser().resolve()
     source_template_dir = template_dir(args.template_dir)
-    errors = validate_output_directory(output_dir, args.verbose, source_template_dir=source_template_dir)
+    library_root = Path(args.library_root).expanduser().resolve() if args.library_root else None
+    errors = validate_output_directory(output_dir, args.verbose, source_template_dir=source_template_dir, library_root=library_root)
 
     if errors:
         print("Web Library validation failed:")

@@ -82,7 +82,7 @@ struct RawPlotLabelsTests {
         #expect(try json(e, "index", source)["device"] as? String == "30deg")
     }
 
-    @Test("An old 3ω file without a mapping: the second lock-in is 3ω by the file name and marked; a silent first one is no 1ω")
+    @Test("An unmapped 3ω file keeps harmonics unknown without guessing from file name or amplitude (#936/#950)")
     func oldFiles() throws {
         let e = try R.env(); defer { P2a.cleanup(e) }
         func ingest(_ bytes: Data, _ name: String) throws -> String {
@@ -93,18 +93,13 @@ struct RawPlotLabelsTests {
         let good = try ingest(R.lvm(R.fieldsOe()), "SL1_30deg_3w_10K.lvm")
         let unnamed = try ingest(R.lvm(R.fieldsOe(), v3Scale: 2), "SL1_30deg_10K.lvm")
         try draw(e)
-        let first = try plot(e, good, "1st X"), second = try plot(e, good, "2nd X")
-        #expect(first["harmonic"] as? Int == 1 && second["harmonic"] as? Int == 3)
-        #expect((second["origins"] as? [String: String])?["harmonic"] == "fileName")
-        #expect((second["review"] as? [String])?.contains { $0.contains("文件名") && $0.contains("还没确认") } == true)
-        #expect(try plots(e, unnamed).allSatisfy { $0["harmonic"] == nil }, "without 3w in the name nothing is assumed")
-    }
-
-    @Test("A silent first lock-in of an old 3ω file is never called 1ω")
-    func silentFirstLockIn() throws {
-        var table = try RawPlotTable(.legacyUnmapped(RawPlotRulesTests.lvm(rows: 41, first: 2e-6)), channels: nil)
-        table.nameHarmonic(fromFileName: "S_30deg_3w_10K.lvm")
-        #expect(table.signals.map(\.harmonic) == [nil, nil, 3, 3])
+        for source in [good, unnamed] {
+            let items = try plots(e, source)
+            #expect(items.count == 4)
+            #expect(items.allSatisfy { $0["harmonic"] == nil })
+            #expect(items.allSatisfy { ($0["origins"] as? [String: String])?["harmonic"] == nil })
+            #expect(items.allSatisfy { ($0["review"] as? [String])?.isEmpty == true })
+        }
     }
 
     @Test("The loop is compared with the point-to-point scatter; a half sweep has no ΔR and says why")

@@ -110,18 +110,21 @@ struct WP2StandardizationTests {
 
     // MARK: AC6 — adapters
 
-    @Test("LVM: a dropped data row or truncated non-empty extra fields refuse the Dataset; non-numeric fields are diagnostics only")
+    @Test("LVM: short rows are kept as NaN; mixed-width extra fields refuse the Dataset; non-numeric fields are diagnostics only")
     func lvmPolicy() throws {
         let adapter = ZurichLVMStandardizationAdapter()
-        let dropped = "double header\n\nTableau:\n0.001\t0.01\n\(Self.lvmRow)\n"
-        #expect(throws: StandardizationRejected.self) { try adapter.standardize(sourceBytes: Data(dropped.utf8), originalFileName: "d.lvm") }
-        do { _ = try adapter.standardize(sourceBytes: Data(dropped.utf8), originalFileName: "d.lvm") }
-        catch let rejected as StandardizationRejected { #expect(rejected.code == "rows_dropped") }
+        let shortRow = "double header\n\nTableau:\n0.001\t0.01\n\(Self.lvmRow)\n"
+        let shortItems = try adapter.standardize(sourceBytes: Data(shortRow.utf8), originalFileName: "d.lvm")
+        let shortFiles = Dictionary(uniqueKeysWithValues: shortItems[0].content.files.map { ($0.name, $0.data) })
+        let shortDecoded = try MeasurementTableCodec().decode(files: shortFiles)
+        #expect(shortDecoded.rowCount == 2)
+        #expect(shortDecoded.diagnostics.contains { $0.code == "malformedRow.tooFewFields" })
+        #expect(shortDecoded.signals[9].values[0].isNaN)
 
         let truncated = "double header\n\nTableau:\n\(Self.lvmRow)\t7\t8\n\(Self.lvmRow)\n\(Self.lvmRow)\n"
         do {
             _ = try adapter.standardize(sourceBytes: Data(truncated.utf8), originalFileName: "t.lvm")
-            Issue.record("Expected ZurichLVMStandardizationAdapter to reject truncated non-empty extra fields")
+            Issue.record("Expected ZurichLVMStandardizationAdapter to reject mixed-width extra fields")
         } catch let rejected as StandardizationRejected {
             #expect(rejected.code == "unsupported_layout")
         }
@@ -134,12 +137,14 @@ struct WP2StandardizationTests {
         #expect(decoded.signals[1].values[2].isNaN)
     }
 
-    @Test("Loader diagnostics for LVM never change the returned values")
+    @Test("Loader keeps short LVM rows with NaN padding and diagnostics without changing valid values")
     func lvmValuesUnchanged() throws {
         let text = "double header\n\nTableau:\n\(Self.lvmRow)\n0.5\t0.6\n\(Self.lvmRow)\n"
         let loaded = try load(text, name: "v.lvm") { try ZurichLVMLoader().load(fileURL: $0) }
-        #expect(loaded.rowCount == 2 && loaded.diagnostics.map(\.code) == ["malformedRow.dropped"])
-        #expect(loaded.signals[0].values == [0.001, 0.001])
+        #expect(loaded.rowCount == 3)
+        #expect(loaded.diagnostics.contains { $0.code == "malformedRow.tooFewFields" && $0.rowIndex == 1 })
+        #expect(loaded.signals[0].values == [0.001, 0.5, 0.001])
+        #expect(loaded.signals[9].values[1].isNaN)
     }
 
     @Test("Each adapter refuses with a typed reason instead of throwing technical errors")
@@ -158,14 +163,14 @@ struct WP2StandardizationTests {
         } throws: { ($0 as? StandardizationRejected)?.code == "unsupported_layout" }
     }
 
-    @Test("The registry picks by container; a confirmed MR classification vetoes, an unknown workflow does not")
+    @Test("The registry picks by container; MR uses the PPMS DAT adapter and an unknown workflow does not block")
     func registry() {
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.dat", confirmedWorkflowID: nil)?.adapterID == "ppms_dat@1")
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.DAT", confirmedWorkflowID: "AHE")?.adapterID == "ppms_dat@1")
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.lvm", confirmedWorkflowID: nil)?.adapterID == "zurich_lvm@1")
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.txt", confirmedWorkflowID: nil)?.adapterID == "rsm_text@1")
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.ibw", confirmedWorkflowID: "afm")?.adapterID == "afm_ibw_v5@1")
-        #expect(StandardizationAdapterRegistry.adapter(fileName: "a.dat", confirmedWorkflowID: "MR") == nil)
+        #expect(StandardizationAdapterRegistry.adapter(fileName: "a.dat", confirmedWorkflowID: "MR")?.adapterID == "ppms_dat@1")
         #expect(StandardizationAdapterRegistry.adapter(fileName: "a.xyz", confirmedWorkflowID: nil) == nil)
     }
 
@@ -194,7 +199,7 @@ struct WP2StandardizationTests {
         let cases: [(String, String, (any AssetStandardizationAdapter)?, String)] = [
             (Self.ppms, "mr.dat", nil, "no_adapter"),
             ("H K L Detector\n1 2 x 4\n", "bad.txt", RSMTextStandardizationAdapter(), "parse_error"),
-            ("double header\n\nTableau:\n0.001\t0.01\n\(Self.lvmRow)\n", "drop.lvm", ZurichLVMStandardizationAdapter(), "rows_dropped")
+            ("double header\n\nTableau:\n", "empty.lvm", ZurichLVMStandardizationAdapter(), "no_data_rows")
         ]
         for (index, item) in cases.enumerated() {
             let receipt = try ingested(s, text: item.0, name: item.1)

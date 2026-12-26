@@ -128,7 +128,8 @@ python3 "$publish_root/scripts/export_static_library.py" "${export_args[@]}"
 log "Validating web library snapshot..."
 python3 "$publish_root/scripts/validate_web_library.py" \
     --output-dir "$export_output_dir" \
-    --template-dir "$template_dir"
+    --template-dir "$template_dir" \
+    --library-root "$library_root"
 
 log "Checking the exported page in a headless browser..."
 page_check_status=0

@@ -120,13 +120,18 @@ struct WP1CoordinationTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appending(path: "sample.dat")
         try Data("hello".utf8).write(to: url)
-        // Confirmed MR: no adapter at all. Unknown workflow: adapter by suffix, refuses the layout.
-        for (workflow, expected) in [("MR", "no_adapter"), ("", "unsupported_layout")] {
+        let unknownExt = dir.appending(path: "sample.xyz")
+        try Data("hello".utf8).write(to: unknownExt)
+        // Unknown extension: no adapter at all. Confirmed MR and unknown workflow on .dat: adapter by suffix, refuses the layout.
+        let noAdapter = try apply(e, pending(unknownExt, workflow: nil), draft(workflow: "", targets: [V2IngestTarget(sampleUID: e.s.uidA)]))
+        #expect(!noAdapter.isIncompleteV2 && noAdapter.v2TargetResults[0].standardize == .notStandardized(code: "no_adapter"))
+        #expect(noAdapter.autoPlotTriggers.isEmpty)
+        for workflow in ["MR", ""] {
             let result = try apply(e, pending(url, workflow: nil), draft(workflow: workflow, targets: [V2IngestTarget(sampleUID: e.s.uidA)]))
-            #expect(!result.isIncompleteV2 && result.v2TargetResults[0].standardize == .notStandardized(code: expected))
+            #expect(!result.isIncompleteV2 && result.v2TargetResults[0].standardize == .notStandardized(code: "unsupported_layout"))
             #expect(result.autoPlotTriggers.isEmpty)
         }
-        #expect(try counts(e, e.s.uidA) == (2, 0))
+        #expect(try counts(e, e.s.uidA) == (3, 0))
     }
 
     @Test("Unknown workflow does not stop faithful standardization of a table file")
