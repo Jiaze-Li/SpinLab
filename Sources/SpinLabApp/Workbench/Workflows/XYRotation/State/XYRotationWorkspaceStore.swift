@@ -60,20 +60,15 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
-    // MARK: - Context from WorkbenchFeatureStore
+    // MARK: - Library root and related charts
 
-    var lastLibraryRootPath: String = ""
+    let libraryLink: WorkbenchLibraryLink
 
     // MARK: - Persistence (Save to Library)
 
     private(set) var persistenceOutcome: PersistenceOutcome?
 
     // cachedManifestPayloads now managed by tabs (TabRenderManager)
-
-    // MARK: - Related charts (hover popover)
-
-    private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
-    @ObservationIgnored private var relatedChartsTask: Task<Void, Never>?
 
     // MARK: - Analysis Pack (vault integration)
 
@@ -83,11 +78,10 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     // MARK: - Environment
 
     let workflowID: String
-    @ObservationIgnored private let env: WorkbenchEnvironment
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.env = env
+        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
     }
 
     // MARK: - Private
@@ -97,7 +91,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit {
         analysisTask?.cancel()
-        relatedChartsTask?.cancel()
     }
 
     // MARK: - Computation settings
@@ -194,9 +187,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         warningLog.clear()
         activePackID = nil
         persistenceOutcome = nil
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-        relatedChartsGrouped = [:]
+        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
@@ -205,41 +196,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     func clearResults() {
         cachedSearchResults = []
         cachedSampleNumericDisplay = [:]
-    }
-
-    // MARK: - Related charts
-
-    func refreshRelatedCharts() {
-        relatedChartsTask?.cancel()
-        relatedChartsTask = nil
-
-        let keys = cachedSampleKeys
-        let rootPath = lastLibraryRootPath
-        // TODO(boundary): replace raw root-path probing with a shared library-root access helper.
-        guard !keys.isEmpty, !rootPath.isEmpty else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        let rootURL = URL(fileURLWithPath: rootPath)
-        guard env.fileManager.fileExists(atPath: rootPath) else {
-            relatedChartsGrouped = [:]
-            return
-        }
-        relatedChartsTask = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) {
-                LoadRelatedChartsUseCase().execute(sampleKeys: keys, libraryRootURL: rootURL)
-            }.value
-            guard !Task.isCancelled, let self else { return }
-            self.relatedChartsGrouped = result
-        }
-    }
-
-    func relatedCharts(for tab: XYRotationWorkbenchTab) -> [WorkbenchResultReference] {
-        guard let payload = tabs.output(for: tab).manifestPayload else { return [] }
-        let inputFiles = payload.series.compactMap(\.sourceRef)
-        guard !inputFiles.isEmpty else { return [] }
-        let key = InputFilesCanonicalKey.make(from: inputFiles)
-        return relatedChartsGrouped[key] ?? []
     }
 
     // MARK: - Save to Library
@@ -448,10 +404,7 @@ extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         cachedInputFiles = pack.filePaths
         cachedSampleKeys = pack.sampleKeys
 
-        // Restore library root from vault so persistToLibrary works without a prior search
-        if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
-            lastLibraryRootPath = root
-        }
+        adoptLibraryRootIfUnset(from: vault)
 
         // Bridge: restore search results into WorkbenchFeatureStore
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
@@ -496,15 +449,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
     var activePdfData: Data? { tabs.activePdfData }
     var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
-
-    var relatedCharts: [WorkbenchResultReference]? {
-        let charts = relatedCharts(for: tabs.activeTab)
-        return charts.isEmpty ? nil : charts
-    }
-
-    var libraryRootURL: URL? {
-        lastLibraryRootPath.isEmpty ? nil : URL(fileURLWithPath: lastLibraryRootPath)
-    }
 
     var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
     var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }

@@ -16,7 +16,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
                 "ThreeOmegaWorkspaceStore+DualAxisControls.swift",
                 "ThreeOmegaWorkspaceStore+ManifestCache.swift",
                 "ThreeOmegaWorkspaceStore+Persistence.swift",
-                "ThreeOmegaWorkspaceStore+RelatedCharts.swift",
                 "ThreeOmegaWorkspaceStore+Pack.swift",
                 "ThreeOmegaWorkspaceStore+Plotting.swift",
                 "ThreeOmegaRenderedPlots.swift",

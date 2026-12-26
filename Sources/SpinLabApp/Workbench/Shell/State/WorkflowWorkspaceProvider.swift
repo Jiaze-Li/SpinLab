@@ -18,11 +18,11 @@ protocol ActiveChartProviding: AnyObject {
 /// Unified capability contract for all workflow workspace stores.
 ///
 /// Inherits canvas interaction (`WorkbenchPlottingStore`), pack save/load (`AnalysisPackProviding`),
-/// and chart data (`ActiveChartProviding`).
+/// chart data (`ActiveChartProviding`), and the Library root with its related charts (`WorkbenchLibraryLinked`).
 /// `WorkflowWorkspaceLeftColumn`/`WorkflowWorkspaceRightColumn` render shared UI
 /// against this protocol; workflow-specific content goes into ViewBuilder slots.
 @MainActor
-protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProviding, ActiveChartProviding {
+protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProviding, ActiveChartProviding, WorkbenchLibraryLinked {
 
     // MARK: Execution
 
@@ -73,8 +73,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
     var activeLegendDragGeometry: PlotLegendDragGeometry? { get }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { get }
     var seriesLabelOverrides: [String: String] { get }
-    var relatedCharts: [WorkbenchResultReference]? { get }
-    var libraryRootURL: URL? { get }
 
     // MARK: Series reordering (opt-in)
 
@@ -117,6 +115,12 @@ extension WorkbenchWorkspaceProviding {
     var runTraceDetails: [WorkbenchRunTraceDetail] { [] }
 
     func updateSeriesOrder(_ order: [String]) {}
+
+    /// Charts already saved from the same input files as the active chart; nil when there are none.
+    var relatedCharts: [WorkbenchResultReference]? { libraryLink.relatedCharts(for: activeChartManifestPayload) }
+
+    /// Reloads the charts already saved for the Samples of the current analysis.
+    func refreshRelatedCharts() { libraryLink.refreshRelatedCharts(sampleKeys: packSampleKeys) }
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }

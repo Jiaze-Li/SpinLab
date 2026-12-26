@@ -176,10 +176,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         cachedInputFiles = pack.filePaths
         cachedSampleKeys = pack.sampleKeys
 
-        // Restore library root from vault so persistToLibrary works without a prior search
-        if lastLibraryRootPath.isEmpty, let root = vault?.libraryRootPath {
-            lastLibraryRootPath = root
-        }
+        adoptLibraryRootIfUnset(from: vault)
 
         refreshScalingTargetOptions()
         prefillScalingTarget()

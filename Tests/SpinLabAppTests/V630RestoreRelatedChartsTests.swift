@@ -33,7 +33,7 @@ struct V630RestoreRelatedChartsTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
                               restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.relatedChartsTask != nil)
+        #expect(store.libraryLink.relatedChartsTask != nil)
     }
 
     @Test("IV restoreFromPack starts a related-charts refresh")
@@ -52,7 +52,7 @@ struct V630RestoreRelatedChartsTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
                               restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.relatedChartsTask != nil)
+        #expect(store.libraryLink.relatedChartsTask != nil)
     }
 
     @Test("AHE restoreFromPack with a cached result starts a related-charts refresh")
@@ -82,6 +82,52 @@ struct V630RestoreRelatedChartsTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
                               restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.relatedChartsTask != nil)
+        #expect(store.libraryLink.relatedChartsTask != nil)
+    }
+
+    @Test("The shared link finds a saved chart by its input files, and drops it when cleared or without a Library")
+    func linkFindsSavedChart() async throws {
+        let root = try makeLibraryRoot()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        for folder in ["_spinlab", "charts"] {
+            try FileManager.default.createDirectory(
+                atPath: "\(root)/samples/S1/\(folder)", withIntermediateDirectories: true)
+        }
+        func payload(_ files: [String]) -> WorkbenchPlotPayload {
+            WorkbenchPlotPayload(
+                workflowID: WorkflowKey.iv.rawValue, workflowDisplayName: "IV", title: "Test",
+                axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
+                series: files.map { WorkbenchPlotSeries(label: $0, x: [], y: [], sourceRef: $0, metadata: [:]) },
+                semanticParams: [:]
+            )
+        }
+        let saved = SaveActiveChartToLibraryUseCase().execute(input: SaveActiveChartInput(
+            png: Data([0xFF]), payload: payload(["/a.dat", "/b.dat"]), sampleKeys: ["S1"], libraryRootPath: root))
+        guard case .success = saved else {
+            Issue.record("The chart was not saved: \(saved)")
+            return
+        }
+
+        let link = WorkbenchLibraryLink()
+        func reload() async {
+            link.refreshRelatedCharts(sampleKeys: ["S1"])
+            await link.relatedChartsTask?.value
+        }
+        await reload()
+        #expect(link.relatedCharts(for: payload(["/a.dat", "/b.dat"])) == nil)
+
+        link.rootPath = root
+        await reload()
+        #expect(link.relatedCharts(for: payload(["/b.dat", "/a.dat"]))?.count == 1)
+        #expect(link.relatedCharts(for: payload(["/a.dat"])) == nil)
+        #expect(link.relatedCharts(for: nil) == nil)
+
+        link.clearRelatedCharts()
+        #expect(link.relatedCharts(for: payload(["/a.dat", "/b.dat"])) == nil)
+
+        await reload()
+        link.rootPath = root + "-missing"
+        await reload()
+        #expect(link.relatedChartsGrouped.isEmpty)
     }
 }

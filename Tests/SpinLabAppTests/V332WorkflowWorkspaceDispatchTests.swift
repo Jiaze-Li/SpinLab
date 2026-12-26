@@ -104,6 +104,36 @@ struct V332WorkflowWorkspaceDispatchTests {
         #expect(wfs.isSearchRunning(for: .rt) == false)
     }
 
+    /// After a Library switch, an earlier analysis must not be saved into the new Library.
+    @MainActor
+    @Test("A search keeps the Library root of the other workflows, apart from AHE and 3ω, which follow every search")
+    func searchKeepsLibraryRootOfOtherWorkflows() async throws {
+        let wfs = WorkbenchFeatureStore(
+            libraryRepository: LibraryRepository(persistence: LocalPersistenceStub(archivedRecords: [], projects: [])),
+            dataActor: StubSearchDataActor(stubbedHits: [])
+        )
+        func search(_ workflowID: String, in root: String) async throws {
+            wfs.setSearchQueryText("\(workflowID) run", for: workflowID)
+            wfs.runWorkflowMeasurementSearch(workflowID: workflowID, libraryRootPath: root)
+            try await waitForSearchToFinish(wfs, workflowID: workflowID)
+        }
+
+        for id in [wfs.xyRotationWorkspace.workflowID, wfs.ivWorkspace.workflowID, wfs.rsmWorkspace.workflowID,
+                   wfs.rtWorkspace.workflowID, wfs.afmWorkspace.workflowID] {
+            try await search(id, in: "/tmp/spinlab-library-\(id)")
+        }
+        #expect(wfs.aheWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-afm")
+        try await search(wfs.aheWorkspace.workflowID, in: "/tmp/spinlab-library-other")
+
+        #expect(wfs.xyRotationWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-XY")
+        #expect(wfs.ivWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-IV")
+        #expect(wfs.rsmWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-rsm")
+        #expect(wfs.rtWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-RT")
+        #expect(wfs.afmWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-afm")
+        #expect(wfs.aheWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-other")
+        #expect(wfs.threeOmegaWorkspace.lastLibraryRootPath == "/tmp/spinlab-library-other")
+    }
+
     @MainActor
     @Test("clearWorkflowMeasurementSearch propagates cache-clear to aheWorkspace")
     func clearSearchPropagatestoAHESubStore() async throws {
