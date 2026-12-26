@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:58:07.255Z",
+  "updatedAt": "2026-12-26T07:08:21.936Z",
   "task": {
     "id": "one-library-link",
     "branch": "one-library-link",
@@ -19,7 +19,14 @@
         "message": "Give every Workbench workflow one shared entry for its Library root and related charts"
       }
     ],
-    "pr": null,
+    "pr": {
+      "number": 945,
+      "state": "open",
+      "title": "Give every Workbench workflow one shared entry for its Library root and related charts",
+      "url": "https://github.com/Jiaze-Li/SpinLab/pull/945",
+      "merged": false,
+      "updatedAt": "2026-12-26T07:08:07Z"
+    },
     "completed": null,
     "outcome": null
   }
