@@ -4,8 +4,8 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-/// #604: the relay Download folder -> personal archive -> Library -> raw-value plots: what it moves on, when it stops,
-/// and that it never changes the input. Synthetic folders and test Libraries only.
+/// #604: the relay Download folder -> personal archive -> Library -> raw-value plots -> Trash: what it moves on, when it stops,
+/// and when verified input files are moved to the Trash. Synthetic folders and test Libraries only.
 @Suite("Measurement relay", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct MeasurementRelayTests {
     private struct World {
@@ -14,12 +14,17 @@ struct MeasurementRelayTests {
         var watch: URL { base.appending(path: "Downloads", directoryHint: .isDirectory) }
         var archive: URL { base.appending(path: "Archive", directoryHint: .isDirectory) }
         var told = Told()
+        var trashed = Told()
 
         var relay: MeasurementRelay {
             var relay = MeasurementRelay()
             relay.store = .init(url: base.appending(path: "State/measurement_relay.json"))
             relay.configureRules = { "seeded" }
             relay.notify = { [told] title, body in told.add("\(title): \(body)"); return true }
+            relay.trashInputFile = { [trashed] url in
+                trashed.add(url.lastPathComponent)
+                try FileManager.default.removeItem(at: url)
+            }
             return relay
         }
 
@@ -84,13 +89,13 @@ struct MeasurementRelayTests {
     private static let name = "20260115_first"
     private static let file = "PN501_001_0deg_3w_FT_5K.csv"
 
-    @Test("A folder that settled is archived, stored and drawn; the input stays; a second look does nothing")
+    @Test("A folder that settled is archived, stored, drawn and moved to the Trash; undated folders stay; a second look does nothing")
     func movesOn() async throws {
         try await Self.withWorld { world in
             try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
             try world.write("", "\(Self.name)/stray.log")
             try world.write(Self.sweep, "notes/\(Self.file)")
-            let input = try Self.snapshot(world.watch)
+            let notes = try Self.snapshot(world.watch.appending(path: "notes"))
 
             #expect(await world.run(at: Self.noon).isEmpty)
             #expect(try world.batch(Self.name)?.state == "settling")
@@ -98,16 +103,59 @@ struct MeasurementRelayTests {
             let lines = await world.run(at: Self.noon.addingTimeInterval(180))
 
             let batch = try #require(try world.batch(Self.name))
-            #expect(batch.state == "done" && batch.checked == "plots" && batch.problems.isEmpty, "\(batch.problems)")
-            #expect(batch.stored == 1 && batch.plots > 0 && lines.count == 1)
+            #expect(batch.state == "done" && batch.checked == "cleaned" && batch.problems.isEmpty, "\(batch.problems)")
+            #expect(batch.stored == 1 && batch.plots > 0 && batch.movedToTrash == 2 && lines.count == 1)
             #expect(batch.measurements == 1)
-            #expect(try Self.snapshot(world.watch) == input)
+            #expect(world.trashed.all.sorted() == [Self.file, "stray.log"])
+            #expect(!FileManager.default.fileExists(atPath: world.watch.appending(path: Self.name).path), "empty batch folder is removed")
+            #expect(try Self.snapshot(world.watch.appending(path: "notes")) == notes, "undated folders are untouched")
             #expect(FileManager.default.fileExists(atPath: world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)").path))
             #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
             #expect(try world.relay.store.load().batches.keys.sorted() == [Self.name], "only dated folders are looked into")
 
             #expect(await world.run(at: Self.noon.addingTimeInterval(3600)).isEmpty)
             #expect(try world.storedCount() == 1)
+        }
+    }
+
+    @Test("A folder with a skipped measurement stays in the input folder even after the other measurement passes")
+    func keepsFolderWithSkippedFile() async throws {
+        try await Self.withWorld { world in
+            let skippedFile = "PN999_001_0deg_3w_FT_5K.csv"
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            try world.write(Self.sweep + "\n", "\(Self.name)/\(skippedFile)")
+            let input = try Self.snapshot(world.watch)
+            let folder = world.watch.appending(path: Self.name)
+            let service = InboxAgentCommandLine.serviceLikeTheApp()
+            let request = InboxAgentPreviewService.Request(
+                inputRoot: folder, libraryRoot: world.scenario.root, archiveRoot: nil,
+                prefixArchiveRoots: ["PN": world.archive], answers: nil, rulesBook: "seeded"
+            )
+            let question = try #require(service.preview(request).questions.first { $0.subject.contains("PN999") })
+            let answers = InboxAgentAnswers(answers: [.init(question: question.id, skip: true)])
+            let batch = world.relay.move(folder, signature: "s", libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], answers: answers, now: Self.noon)
+
+            #expect(batch.state == "done" && batch.checked == "plots" && batch.problems.isEmpty, "\(batch.problems)")
+            #expect(!batch.leftOut.isEmpty && batch.movedToTrash == nil)
+            #expect(world.trashed.all.isEmpty, "a batch with a skipped file stays in the input folder")
+            #expect(try Self.snapshot(world.watch) == input)
+        }
+    }
+
+    @Test("A fully verified folder with no skipped or left-out file is moved to the Trash after plots pass")
+    func cleansVerifiedFolderToTrash() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            _ = await world.run(at: Self.noon)
+            let lines = await world.run(at: Self.noon.addingTimeInterval(180))
+
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.state == "done" && batch.checked == "cleaned" && batch.problems.isEmpty, "\(batch.problems)")
+            #expect(batch.movedToTrash == 1 && world.trashed.all == [Self.file])
+            #expect(lines.first?.contains("1 moved to Trash") == true)
+            #expect(!FileManager.default.fileExists(atPath: world.watch.appending(path: Self.name).path), "empty batch folder is removed")
+            #expect(FileManager.default.fileExists(atPath: world.archive.appending(path: "3w/PN501 001/0deg/\(Self.file)").path))
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
         }
     }
 
@@ -125,6 +173,7 @@ struct MeasurementRelayTests {
             #expect([try Self.snapshot(world.archive), try Self.snapshot(world.watch)] == before)
             #expect(try world.storedCount() == 0)
             #expect(world.told.all.count == 1)
+            #expect(world.trashed.all.isEmpty, "a stopped folder is never cleaned")
 
             _ = await world.run(at: Self.noon.addingTimeInterval(900))
             #expect(world.told.all.count == 1, "the same stop is told once")

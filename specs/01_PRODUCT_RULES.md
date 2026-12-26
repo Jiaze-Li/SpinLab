@@ -4,7 +4,7 @@ Import, confirmation and archive behaviour and its safety constraints. The flow 
 
 ## Core workflow contract
 - Parsed metadata is suggestion-only until the user confirms it; user confirmation is the authority before archive/apply.
-- Switching on the measurement relay is the user's standing confirmation for measurement folders without any doubt: every value read by the rules, one matching Sample, no warning, no question. A folder with a doubt stops before anything is written and waits for the user. The relay only reads the input folder.
+- Switching on the measurement relay is the user's standing confirmation for measurement folders without any doubt: every value read by the rules, one matching Sample, no warning, no question. A folder with a doubt stops before anything is written and waits for the user. Only after the archive, Library and raw-value plots all pass verification with no skipped, left-out or unreadable file are the verified input files moved to the macOS Trash.
 - The user decides scientific questions: the app warns about a mismatch or doubt and still does what the user chose (e.g. an RT curve of another device or another Sample). A doubt never stops an analysis or a plot. Writing a result to the Library is where the user confirms it; the doubts shown are recorded with the value.
 - A missing input stops only what needs it: the rest of the analysis and its plots still run, and the missing piece is named (e.g. α/β waits for one device's dimensions while the field sweeps of every device are plotted).
 - Hard refusal is only for data safety (unreadable or changed files, identity and ownership, write permissions), never for scientific judgment.
