@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26T06:40:21.493Z",
+  "task": {
+    "id": "claude/daily-check-one-mac",
+    "branch": "claude/daily-check-one-mac",
+    "title": "claude/daily-check-one-mac",
+    "task": "Development branch: claude/daily-check-one-mac",
+    "started": "2026-12-26T14:40:04+08:00",
+    "status": "In progress",
+    "current": "Give the daily check either Mac and ask for one, not two",
+    "next": "",
+    "history": [],
+    "commits": [
+      {
+        "sha": "b8c904bc238f98dc5e7d16cfa03b5547c2f8a79b",
+        "branch": "claude/daily-check-one-mac",
+        "timestamp": "2026-12-26T14:40:04+08:00",
+        "message": "Give the daily check either Mac and ask for one, not two"
+      }
+    ],
+    "pr": null,
+    "completed": null,
+    "outcome": null
+  }
+}
