@@ -251,6 +251,51 @@ const tests = {
     approx(iv.fit.slope, 0.1, 1e-9);
     assert.ok(iv.svg.includes("<circle"), "hollow markers");
   },
+
+  "lock-in curves centre and convert V to Ohm when currentMA is known, else stay in V"() {
+    // 1 mA = 1e-3 A, so 1e-3 V -> 1 Ω; centre 5e-3 V is subtracted first.
+    const lockinEntry = { id: "li1", harmonic: 1, component: "x", device: "0deg", temperatureK: 10, currentMA: 1.0, centre: 5e-3 };
+    const lockinCurve = { x: [-2, 0, 2], y: [4e-3, 5e-3, 6e-3] };
+    const converted = F.toDisplayCurve(lockinEntry, lockinCurve);
+    assert.equal(converted.baseUnit, "Ω");
+    assert.deepEqual(plain(converted.y.map((v) => Number(v.toFixed(6)))), [-1, 0, 1]);
+
+    // Missing currentMA stays in V (still centred if centre is finite).
+    const noCur = { id: "li2", harmonic: 1, component: "x", device: "0deg", temperatureK: 10, currentMA: null, centre: 5e-3 };
+    const stayedV = F.toDisplayCurve(noCur, lockinCurve);
+    assert.equal(stayedV.baseUnit, "V");
+    approx(stayedV.y[0], -1e-3, 1e-12);
+
+    // Bridge curve (component == null) stays in recorded Ω without dividing or centring.
+    const bridge = { id: "br1", component: null, device: "wafer", temperatureK: 10, centre: 2.0 };
+    const brCurve = { x: [-2, 0, 2], y: [1.5, 2.0, 2.5] };
+    const brOut = F.toDisplayCurve(bridge, brCurve);
+    assert.equal(brOut.baseUnit, "Ω");
+    assert.deepEqual(plain(brOut.y), [1.5, 2.0, 2.5]);
+  },
+
+  "renderFigure dispatches all combined figure types and returns consistent result shape"() {
+    assert.equal(typeof F.renderFigure, "function");
+    const c = makeLoop(2, 16, 0.2);
+    const ahe = F.renderFigure({
+      type: "ahe",
+      entries: [{ id: "a1", temperatureK: 10, device: "wafer", component: null }],
+      curves: { a1: c },
+      options: { size: "full" },
+    });
+    assert.ok(ahe.svg.includes("<svg"));
+    assert.equal(ahe.type, "ahe");
+
+    const iv = F.renderFigure({
+      type: "iv",
+      curve: { x: [0, 1, 2], y: [0, 0.1, 0.2] },
+      options: { size: "small" },
+    });
+    assert.ok(iv.svg.includes("<svg"));
+    assert.equal(/<text\b/.test(iv.svg), false);
+
+    assert.throws(() => F.renderFigure({ type: "nonexistent" }), /unknown figure type/i);
+  },
 };
 
 let passed = 0;

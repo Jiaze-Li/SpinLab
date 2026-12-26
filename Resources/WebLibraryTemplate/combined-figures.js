@@ -425,6 +425,21 @@
     };
   }
 
+  /** Converts a lock-in curve (V) to centred Ω when currentMA is known, else centred V; bridge curves stay as recorded Ω. */
+  function toDisplayCurve(entry, curve) {
+    if (!curve) return null;
+    if (entry.component == null) {
+      return { x: curve.x.slice(), y: curve.y.slice(), baseUnit: "Ω" };
+    }
+    const offset = Number.isFinite(entry.centre) ? entry.centre : 0;
+    const centred = curve.y.map((v) => v - offset);
+    if (Number.isFinite(entry.currentMA) && entry.currentMA !== 0) {
+      const currentA = Math.abs(entry.currentMA) * 1e-3;
+      return { x: curve.x.slice(), y: centred.map((v) => v / currentA), baseUnit: "Ω" };
+    }
+    return { x: curve.x.slice(), y: centred, baseUnit: "V" };
+  }
+
   // 1. AHE of one device, temperatures stacked
   function aheStack(entries, curves, opts = {}) {
     const missing = [];
@@ -439,13 +454,14 @@
       .sort((a, b) => (a.temperatureK ?? Infinity) - (b.temperatureK ?? Infinity));
     if (!usable.length) return { svg: "", offsets: [], colors: [], missing, caption: "No AHE curves available." };
     const tColors = temperatureColors(usable.map((e) => e.temperatureK));
-    const items = usable.map((e) => ({
+    const displayCurves = usable.map((e) => toDisplayCurve(e, curves[e.id]));
+    const items = usable.map((e, i) => ({
       id: e.id,
       label: formatTemp(e.temperatureK),
-      curve: curves[e.id],
+      curve: { x: displayCurves[i].x, y: displayCurves[i].y },
       color: tColors.get(e.temperatureK) ?? SERIES[0],
     }));
-    const baseUnit = usable[0].component != null && !Number.isFinite(usable[0].currentMA) ? "V" : "Ω";
+    const baseUnit = displayCurves.some((c) => c.baseUnit === "V") ? "V" : "Ω";
     const panel = renderStackPanel(items, {
       ...opts,
       baseUnit,
@@ -634,12 +650,13 @@
       const xOffset = panels.length * (pw + gap);
       panels.push(h);
       const d = { small, w: pw, h: ph, left: small ? 4 : 62, right: small ? 4 : 10, top: small ? 4 : 12, bottom: small ? 4 : 38 };
-      const [x0Raw, x1Raw] = extent(list.map((e) => curves[e.id].x));
+      const disp = list.map((e) => ({ e, c: toDisplayCurve(e, curves[e.id]) }));
+      const [x0Raw, x1Raw] = extent(disp.map(({ c }) => c.x));
       const xInfo = formatFieldUnit(Math.max(Math.abs(x0Raw), Math.abs(x1Raw)));
-      const yAll = list.flatMap((e) => curves[e.id].y);
-      const baseUnit = list.some((e) => !Number.isFinite(e.currentMA)) ? "V" : "Ω";
+      const yAll = disp.flatMap(({ c }) => c.y);
+      const baseUnit = disp.some(({ c }) => c.baseUnit === "V") ? "V" : "Ω";
       const yInfo = formatSignalUnit(Math.max(Math.abs(Math.min(...yAll)), Math.abs(Math.max(...yAll))), baseUnit);
-      const [y0, y1] = extent(list.map((e) => curves[e.id].y.map((v) => v * yInfo.factor)));
+      const [y0, y1] = extent(disp.map(({ c }) => c.y.map((v) => v * yInfo.factor)));
       const pad = (y1 - y0 || 1) * 0.08;
       const frame = frameAndTicks(d, x0Raw * xInfo.factor, x1Raw * xInfo.factor, y0 - pad, y1 + pad, {
         xZero: true,
@@ -648,8 +665,7 @@
         yLabel: `${h}ω R_xy (${yInfo.unit})`,
       });
       const inner = [frame.svg];
-      list.forEach((e) => {
-        const c = curves[e.id];
+      disp.forEach(({ e, c }) => {
         inner.push(`<path data-id="${esc(e.id)}" d="${polylinePath(c.x.map((v) => v * xInfo.factor), c.y.map((v) => v * yInfo.factor), frame.toX, frame.toY)}" fill="none" stroke="${devColor(e.device)}" stroke-width="${small ? 1.0 : 1.3}"/>`);
       });
       svgParts.push(`<g transform="translate(${xOffset} 0)">${inner.join("")}</g>`);
@@ -686,16 +702,19 @@
       }
       const xOffset = panels.length * (pw + gap);
       panels.push(h);
-      const items = list.map((e) => ({
+      const disp = list.map((e) => ({ e, c: toDisplayCurve(e, curves[e.id]) }));
+      const baseUnit = disp.some(({ c }) => c.baseUnit === "V") ? "V" : "Ω";
+      const items = disp.map(({ e, c }) => ({
         id: e.id,
         label: formatTemp(e.temperatureK),
-        curve: curves[e.id],
+        curve: { x: c.x, y: c.y },
         color: allColors.get(e.temperatureK) ?? SERIES[0],
       }));
       const p = renderStackPanel(items, {
         size: small ? "small" : "full",
         width: pw,
         height: ph,
+        baseUnit,
         yName: `${h}ω R_xy`,
         markerId: `slcf-ht-${h}`,
       });
@@ -825,6 +844,25 @@
     return { svg: wrapSvg(d.w, d.h, parts.join(""), "I-V with linear fit"), fit, width: d.w, height: d.h, caption: `Recorded points with black dashed linear fit.${slopeText}` };
   }
 
+  /** High-level dispatcher so callers ask for a figure by type without knowing helper names. */
+  function renderFigure(request = {}) {
+    const { type, entries = [], curves = {}, points = [], curve = null, options = {} } = request;
+    let res;
+    switch (type) {
+      case "ahe": res = aheStack(entries, curves, options); break;
+      case "rt": res = rtOverlay(entries, curves, options); break;
+      case "mr": res = mrStack(entries, curves, options); break;
+      case "rotation": res = xyRotation(entries, curves, options); break;
+      case "harmonicsByAngle": res = harmonicsByAngle(entries, curves, options); break;
+      case "harmonicsByTemperature": res = harmonicsByTemperature(entries, curves, options); break;
+      case "angleDependence": res = angleDependenceWithPolar(points, options); break;
+      case "valueVsTemperature": res = valueVsTemperature(points, options); break;
+      case "iv": res = ivWithFit(curve, options); break;
+      default: throw new Error(`Unknown figure type: ${type}`);
+    }
+    return { type, ...res };
+  }
+
   window.SpinLabCombinedFigures = {
     STACK_GAP,
     SERIES,
@@ -837,6 +875,7 @@
     linearFit,
     isSignalComponent,
     sameCurrent,
+    toDisplayCurve,
     aheStack,
     rtOverlay,
     mrStack,
@@ -846,5 +885,6 @@
     angleDependenceWithPolar,
     valueVsTemperature,
     ivWithFit,
+    renderFigure,
   };
 })();
