@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T06:59:29.488Z",
+  "updatedAt": "2026-12-26T07:26:13.948Z",
   "task": {
     "id": "quantity-keys-from-enum",
     "branch": "quantity-keys-from-enum",
     "title": "quantity-keys-from-enum",
     "task": "Development branch: quantity-keys-from-enum",
     "started": "2026-12-26T14:58:55+08:00",
-    "status": "In progress",
+    "status": "Completed",
     "current": "Take the saved display-unit keys from the quantity list itself",
     "next": "",
     "history": [],
@@ -21,13 +21,15 @@
     ],
     "pr": {
       "number": 942,
-      "state": "open",
+      "state": "closed",
       "title": "Take the saved display-unit keys from the quantity list itself",
       "url": "https://github.com/Jiaze-Li/SpinLab/pull/942",
-      "merged": false,
-      "updatedAt": "2026-12-26T06:59:11Z"
+      "merged": true,
+      "mergedAt": "2026-12-26T07:25:58Z",
+      "closedAt": "2026-12-26T07:25:58Z",
+      "updatedAt": "2026-12-26T07:25:58Z"
     },
-    "completed": null,
-    "outcome": null
+    "completed": "2026-12-26T07:25:58Z",
+    "outcome": "Merged"
   }
 }
