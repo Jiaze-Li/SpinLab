@@ -430,6 +430,70 @@ const tests = {
     const sRatio = rtSmall.width / rtSmall.height;
     assert.ok(sRatio >= 1.0 && sRatio <= 1.6, `expected small RT ratio in [1.0, 1.6], got ${sRatio}`);
   },
+
+  "angleDependenceWithPolar scales polar radii accurately across Ω, mΩ, and μΩ (measured and inferred)"() {
+    for (const [label, scale, expectedUnit] of [
+      ["1 Ω", 1, "Ω"],
+      ["2 mΩ", 0.002, "mΩ"],
+      ["5 μΩ", 5e-6, "μΩ"],
+    ]) {
+      const pts = [
+        { angle: 0, value: scale },
+        { angle: 90, value: -0.5 * scale },
+        { angle: 180, value: 0.75 * scale },
+      ];
+      const fig = F.angleDependenceWithPolar(pts, { unit: "Ω", harmonic: 3, size: "full", infer: true });
+      assert.ok(fig.svg.includes(`3ω R_AHE (${expectedUnit})`), `${label}: expected axis unit ${expectedUnit}`);
+
+      const circles = [...fig.svg.matchAll(/<circle([^>]*)>/g)].map((m) => {
+        const attrs = m[1];
+        const numAttr = (name) => Number((attrs.match(new RegExp(`${name}="([^"]+)"`)) ?? [])[1]);
+        const strAttr = (name) => (attrs.match(new RegExp(`${name}="([^"]+)"`)) ?? [])[1];
+        return {
+          cx: numAttr("cx"),
+          cy: numAttr("cy"),
+          r: numAttr("r"),
+          strokeWidth: numAttr("stroke-width"),
+          isInferred: attrs.includes("slcf-inferred"),
+          angle: strAttr("data-angle"),
+        };
+      });
+      const rings = circles.filter((c) => c.r > 20).sort((a, b) => b.r - a.r);
+      assert.ok(rings.length >= 2, `${label}: expected polar reference rings`);
+      const center = rings[0];
+      const rMax = center.r;
+
+      // Polar panel dots sit inside the polar ring region and have r === 4 (full size).
+      const polarDots = circles.filter(
+        (c) => c.r === 4 && Math.hypot(c.cx - center.cx, c.cy - center.cy) <= rMax + 1
+      );
+      // 3 measured (0, 90, 180) + 1 inferred (270; 180 and 360/0 already measured).
+      assert.equal(polarDots.length, 4, `${label}: expected 3 measured + 1 inferred polar dots, got ${polarDots.length}`);
+
+      const expected = [
+        { angle: 0, ratio: 1.0, inferred: false },
+        { angle: 90, ratio: 0.5, inferred: false },
+        { angle: 180, ratio: 0.75, inferred: false },
+        { angle: 270, ratio: 0.5, inferred: true },
+      ];
+      for (const exp of expected) {
+        const rad = (exp.angle * Math.PI) / 180;
+        const expX = center.cx + exp.ratio * rMax * Math.cos(rad);
+        const expY = center.cy - exp.ratio * rMax * Math.sin(rad);
+        const expR = exp.ratio * rMax;
+        const match = polarDots.find(
+          (d) =>
+            d.isInferred === exp.inferred &&
+            Math.hypot(d.cx - expX, d.cy - expY) <= 0.6 &&
+            Math.abs(Math.hypot(d.cx - center.cx, d.cy - center.cy) - expR) <= 0.6
+        );
+        assert.ok(
+          match,
+          `${label} angle ${exp.angle}° (inferred=${exp.inferred}): expected polar dot at (${expX.toFixed(1)}, ${expY.toFixed(1)}) radius ${expR.toFixed(1)}, got ${JSON.stringify(polarDots)}`
+        );
+      }
+    }
+  },
 };
 
 let passed = 0;

@@ -23,6 +23,22 @@ def test_placing_comparing_and_ordering() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_overview_draw_units() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node")
+    result = subprocess.run([node, str(HERE / "overview_draw.mjs")], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_combined_figures_rendering() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node")
+    result = subprocess.run([node, str(HERE / "combined_figures.mjs")], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
 def test_the_page_in_real_chrome_at_computer_and_phone_width(tmp_path: Path) -> None:
     template = HERE.parents[1] / "Resources" / "WebLibraryTemplate"
