@@ -33,18 +33,9 @@ concurrency:
 
 # `changes` decides on Linux whether the change can affect the macOS jobs at all, so a documentation
 # change or an automatic version bump never waits for a Mac.
-# A pull request has one set of macOS checks, once it is Ready, and asks two Macs for it at the same time:
-# `checks` waits for a GitHub Mac and `checks-own` for Jack's. `first` sees which one can start
-# (scripts/ci_mac.py), and `drop` cancels the other. A run where that happened is listed as cancelled, because one
-# of its jobs was; what counts is the required check `Controls Contract` (the last job). It passes only when the
-# job of the first Mac did, or when `changes` said no Mac is needed.
-# The daily run and a run by hand ask both Macs too, and one Mac does everything: with a second job beside `checks`
-# they needed two GitHub Macs at once, and often got only one. A push to main asks only for a GitHub Mac.
-# To repeat a run use "Re-run all jobs": "Re-run failed jobs" also starts the cancelled one again.
-#
-# Safety: Jack's Mac is a runner on a public repository. A fork's pull request asks only for a GitHub
-# Mac, and because a fork could edit this file, the repository setting "Require approval for all
-# external contributors" (Settings > Actions > General) must stay on.
+# A pull request has one set of macOS checks, once it is Ready, on a GitHub Mac. What counts is the required check
+# `Controls Contract` (the last job): it passes only when `checks` did, or when `changes` said no Mac is needed.
+# When GitHub had no Mac for 15 minutes the job ends red; "Re-run failed jobs" asks again.
 jobs:
   changes:
     name: Controls Contract changes
@@ -80,7 +71,7 @@ jobs:
           echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
           echo "needs_build=$needs_build"
 
-      - name: Test the build decision and the choice of Mac
+      - name: Test the build decision and this workflow
         run: python3 -m unittest scripts/tests/test_ci_needs_build.py scripts/tests/test_ci_mac.py
 
       # The records themselves are never rewritten: compared with the parent commit (the base of a
@@ -99,63 +90,19 @@ jobs:
           fi
           python3 -I scripts/check_table_format_record.py --base "$base" --head HEAD
 
-  first:
-    name: The first free Mac
-    needs: changes
-    if: >-
-      needs.changes.outputs.needs_build == 'true' && !github.event.pull_request.draft
-      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    timeout-minutes: 30
-    outputs:
-      mac: ${{ steps.first.outputs.mac }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: first
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mac="$(python3 -I scripts/ci_mac.py first "${{ github.run_id }}" "${{ github.run_attempt }}")"
-          echo "mac=$mac" | tee -a "$GITHUB_OUTPUT"
-
-  # Joining the other job's concurrency group cancels that job, also while it still waits for a machine.
-  drop:
-    name: Give up the other Mac
-    needs: first
-    concurrency:
-      group: controls-contract-${{ needs.first.outputs.mac == 'own' && 'github' || 'own' }}-${{ github.run_id }}
-      cancel-in-progress: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "the first free Mac is ${{ needs.first.outputs.mac }}"
-
   checks:
     name: Controls Contract checks (GitHub Mac)
     needs: changes
     if: needs.changes.outputs.needs_build == 'true' && !github.event.pull_request.draft
     runs-on: macos-latest
-    concurrency:
-      group: controls-contract-github-${{ github.run_id }}
     timeout-minutes: 60
     env:
       SPINLAB_SKIP_MACHINE_GUARD: '1'
-    steps: &checks
+    steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           fetch-depth: 2
-          # Jack's Mac keeps .build between runs (git clean -x would force a cold build).
-          clean: ${{ runner.environment == 'github-hosted' }}
-
-      # The daily run starts without an old build here too, so that a stale one can never hide a problem for long.
-      - name: Remove leftovers of the previous run, except the build
-        if: runner.environment != 'github-hosted'
-        run: git clean -ffdxq ${{ github.event_name != 'schedule' && '-e /.build' || '' }}
 
       # Periphery is pinned (version and checksum) so a new release cannot change the result.
       - name: Install Periphery
@@ -171,13 +118,6 @@ jobs:
           unzip -q "$dir/periphery.zip" -d "$dir"
           echo "PERIPHERY=$dir/periphery" >> "$GITHUB_ENV"
 
-      # The heavy steps on Jack's Mac take turns with local full test runs, wait for Game Mode and run at low
-      # priority (scripts/test_machine_guard.py). Until this step has passed, a GitHub Mac can still take over, so
-      # keep its name (FREE in scripts/ci_mac.py).
-      - name: Wait until this Mac is free
-        if: runner.environment != 'github-hosted'
-        run: python3 -u scripts/test_machine_guard.py -- true
-
       # Xcode is pinned, not latest-stable: the unused-code scan below (rule 6a) gives slightly
       # different results on different Xcode versions, and its baseline
       # (scripts/unused_code_baseline.json) records what this version reports. Upgrade Xcode only
@@ -187,21 +127,19 @@ jobs:
       # (the baseline only shrinks, so new findings cannot be recorded instead). If the runner
       # image drops this version, this step fails: that is the signal to open the upgrade PR.
       - name: Select Xcode
-        if: runner.environment == 'github-hosted'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '26.6'
 
       - name: Record toolchain version for the cache key
         id: toolchain
-        if: runner.environment == 'github-hosted'
         run: echo "swift=$(swift --version 2>&1 | head -n 1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
       # A pull request starts from main's newest build ("-main-" first), not from its own older
       # cache: main's holds the compiled test target (main builds it for rule 4b), so a pull request
       # recompiles only what it changed.
       - name: Cache SwiftPM build output
-        if: github.event_name != 'schedule' && runner.environment == 'github-hosted'
+        if: github.event_name != 'schedule'
         uses: actions/cache@v4
         with:
           path: .build
@@ -211,7 +149,6 @@ jobs:
             controls-contract-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
 
       - name: Restore source timestamps so the cached build is reused
-        if: runner.environment == 'github-hosted'
         run: python3 -I scripts/ci_source_mtimes.py
 
       - name: Guard self-test (must reject deliberate violations)
@@ -279,27 +216,13 @@ jobs:
             scripts/tests/test_migrate_d1_sample_notes.py \
             scripts/tests/test_swift_test_watchdog.py
 
-  checks-own:
-    name: Controls Contract checks (Jack's Mac)
-    needs: changes
-    if: >-
-      needs.changes.outputs.needs_build == 'true' && !github.event.pull_request.draft
-      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, spinlab-mac]
-    concurrency:
-      group: controls-contract-own-${{ github.run_id }}
-    # Long enough to wait on Jack's Mac for a local full run to finish.
-    timeout-minutes: 120
-    steps: *checks
-
-  # The required check. On a pull request that is Ready it passes only when the first Mac's job passed, or when
+  # The required check. On a pull request that is Ready it passes only when the Mac's job passed, or when
   # `changes` succeeded and said that no Mac is needed. A failed, cancelled or never-started job is
   # never taken for a skipped one. On a Draft it reports under another name, so the required check
   # stays missing, neither green nor red, until Ready starts the real run.
   controls-contract:
     name: ${{ github.event.pull_request.draft && 'Controls Contract (Draft, the Mac check starts at Ready)' || 'Controls Contract' }}
-    needs: [changes, first, checks, checks-own]
+    needs: [changes, checks]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -308,10 +231,9 @@ jobs:
           NEEDS_BUILD: ${{ needs.changes.outputs.needs_build }}
           DRAFT: ${{ github.event.pull_request.draft || false }}
           CHANGES: ${{ needs.changes.result }}
-          MAC: ${{ needs.first.outputs.mac }}
-          CHECKS: ${{ needs.first.outputs.mac == 'own' && needs.checks-own.result || needs.checks.result }}
+          CHECKS: ${{ needs.checks.result }}
         run: |
-          echo "changes: $CHANGES (needs_build=$NEEDS_BUILD draft=$DRAFT), checks: $CHECKS (Mac: ${MAC:-github})"
+          echo "changes: $CHANGES (needs_build=$NEEDS_BUILD draft=$DRAFT), checks: $CHECKS"
           checks=success
           if [[ "$NEEDS_BUILD" == "false" || "$DRAFT" == "true" ]]; then checks=skipped; fi
           [[ "$CHANGES" == "success" && "$CHECKS" == "$checks" ]]

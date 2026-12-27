@@ -1,7 +1,7 @@
 """Finds the private SpinLab-Web-Library checkout for the phone tests, which only read it.
 
 It is expected next to the main checkout. A Git worktree lives elsewhere, so its main checkout decides.
-The runner on Jack's Mac has a checkout of its own and names the folder (.github/workflows/cloud-test.yml).
+SPINLAB_PRIVATE_WEB_CHECKOUT names another folder, for example a read-only copy of its functions and migrations.
 """
 import os
 import subprocess

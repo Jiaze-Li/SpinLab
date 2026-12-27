@@ -463,9 +463,9 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
                 print(f"[python-tests] nothing in this change needs Jack's Mac: passed at {expected}", flush=True)
                 return 0
             if shutil.which("swift") is None:
-                import cloud_full_run
-
-                return cloud_full_run.run_python(expected)
+                raise ValueError("GitHub cannot run these tests, and there is no Swift here. NOT VERIFIED until "
+                                 "`python3 scripts/run_python_tests.py --final` has passed for this commit on Jack's Mac:\n  "
+                                 + "\n  ".join(needed))
         print(f"[tests] final {suite} verification at {expected}", flush=True)
         if swift and shutil.which("swift") is None:
             import cloud_full_run

@@ -28,10 +28,10 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 | Where | What runs |
 |---|---|
 | Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
-| macOS job of `Controls Contract` (see [Which Mac](#which-mac)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready, on the first free Mac. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
+| macOS job of `Controls Contract` (see [GitHub's Macs only](#githubs-macs-only)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
 | The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main: once with GitHub's Python and once with the version of Jack's Mac. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
-| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
+| Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. A session without Swift stops too and names the tests that still have to run on Jack's Mac. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
@@ -66,26 +66,20 @@ file that failed and then passes on the same commit as
 [Failure Classification](#failure-classification-before-editing) requires. Other runs write
 `.build/spinlab-python-diagnostic.json` separately.
 
-### Which Mac
+### GitHub's Macs only
 
-A Ready pull request of this repository asks for its `Controls Contract` checks on a GitHub Mac and on
-Jack's Mac, the self-hosted runner `spinlab-mac`, at the same time (`scripts/ci_mac.py`):
+Every job of every workflow runs on a machine of GitHub (`scripts/tests/test_ci_mac.py` checks it). The repository is
+public and its jobs run the code of a branch, so no personal computer may be registered as a runner.
 
-- **The first free Mac does the work,** and the job waiting for the other one is cancelled. Jack's Mac counts as
-  free once no local full run or other heavy task holds it and no game runs. When both come at once, GitHub's does it.
-- **What you see.** The given-up job, and with it the run, is listed as cancelled. The required check
-  `Controls Contract` is the result.
-- **GitHub gives up** a job that had no Mac for 15 minutes. After that only Jack's Mac is left, and the job
-  waits while it is off or asleep. If it goes to sleep during a job (a closed lid on battery), GitHub marks it
-  failed with no failing step.
-- **On Jack's Mac** the checkout keeps `.build`, the heavy steps take turns with local full runs under
-  `scripts/test_machine_guard.py`, and the Mac's own Xcode is used, not the version pinned for GitHub.
-- **The daily run and a run by hand** ask both Macs in the same way, and one Mac does all their checks. The daily run
-  starts without an old build on either Mac.
-- **Only a GitHub Mac** runs the checks of pushes to main and of forks. A push that got none shows as failed with no
-  step run; the next daily run checks the same rules.
-- **To repeat a run** use "Re-run all jobs", which asks for both Macs again. Cancel a run that is still waiting first.
-  "Re-run failed jobs" also starts the given-up job again and waits for it.
+- **GitHub gives up** a job that had no Mac for 15 minutes. The required check is then red with no step run: use
+  "Re-run failed jobs". A push to main that got none is covered by the next daily run, which starts without an old build.
+- **What GitHub cannot run** is run on Jack's Mac by a session there, and never counts as passed elsewhere:
+
+| Tests | Why | Command on Jack's Mac |
+|---|---|---|
+| `.onJacksMac` Swift tests | they read copies of his real AFM files | `./scripts/run_full_tests.sh --final` |
+| `MAC_ONLY` in `scripts/run_python_tests.py` | they need files of the private web repository | `python3 scripts/run_python_tests.py --final` |
+| `ALSO_ON_MAC` there | also run on GitHub's Linux; macOS differs | the same command |
 
 ### Chrome in the page tests
 
@@ -101,28 +95,16 @@ run of that commit, or reports its result.
 - **On Jack's Mac.** When the Mac is free the run starts there at once. While another task holds it, or a game
   runs, the command waits in GitHub's queue as well. The first Mac that is free does the run, and the other
   place is given up. Without GitHub it only waits for the Mac.
-- **In a session without Swift.** GitHub's Mac first. With no GitHub Mac within eight minutes the run moves to
-  Jack's Mac.
+- **In a session without Swift.** GitHub's Mac. When GitHub gives up the run for want of a Mac, the command asks again,
+  four times in all, and then ends without a pass.
 - **Tests that need Jack's Mac.** Those that read his real AFM files carry `.onJacksMac("why")`
-  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). A change to AFM code (`MAC_AREAS` in
-  `scripts/cloud_full_run.py`) therefore runs only on his Mac. For any other change they are not required: a
-  GitHub Mac names them as not run, and every full run on his Mac includes them. Any other skipped test fails
-  the run at GitHub, unless its reason names the `SPINLAB_` setting that turns it on.
+  (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). For a change to AFM code (`MAC_AREAS` in
+  `scripts/cloud_full_run.py`) no run at GitHub counts: elsewhere the command refuses and says that the full run on
+  his Mac is still missing. For any other change they are not required: a GitHub Mac names them as not run, and every
+  full run on his Mac includes them. Any other skipped test fails the run at GitHub, unless its reason names the
+  `SPINLAB_` setting that turns it on.
 - **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
   must match `MAC_AREAS`.
-
-### Python tests on Jack's Mac
-
-A session elsewhere needs no session on Jack's Mac for the Python tests that only his Mac can run. The job
-`python-suite-mac` of Cloud Test runs them there:
-
-- **After a full Swift run** that GitHub started on his Mac, in the same folder, when a changed file calls for them.
-- **Alone, after a build,** when `python3 scripts/run_python_tests.py --final` finds no such run for the commit. It
-  starts one, waits, and reports the result. If the command is cut off, start it again.
-- **Private output.** These tests read the private web checkout, named by `SPINLAB_PRIVATE_WEB_CHECKOUT` in the
-  workflow. They start only by hand or through these commands, never from a pull request, and the token can only
-  read. The public log says only `passed` or `failed`. The details of a failure stay in
-  `~/.cache/spinlab/python-suite-mac/<commit>.log` on his Mac for 14 days.
 
 ### Cloud Test
 
@@ -131,10 +113,7 @@ temporary workflow: push to a branch named `cloud-test/<task>` with the test sel
 `.cloud-test-filter` (empty: build only; `ALL`: every test; otherwise a `swift test --filter` value),
 or dispatch it with the `filter` input. It runs on a GitHub Mac, which reuses main's build cache on a new
 branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes. GitHub
-cancels a run that has had no Mac for 15 minutes. For Jack's Mac, the self-hosted runner labelled
-`spinlab-mac`, push to `cloud-test-mac/<task>` or dispatch with `runner: mac`: its checkout keeps
-`.build` between runs, and its build and tests run under `scripts/test_machine_guard.py` like a local
-full run (one at a time per Mac, waiting for Game Mode). The workflow runs only in this repository and has
+cancels a run that has had no Mac for 15 minutes. The workflow runs only in this repository and has
 no pull request trigger, so a fork cannot start it. A run you start yourself is a development aid, not
 merge evidence; the full run before a merge goes through `--final`, which first checks the review.
 
