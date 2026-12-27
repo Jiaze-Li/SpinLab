@@ -5,7 +5,7 @@
   const large = document.getElementById("ov-large");
 
   async function open(sample, block, number) {
-    let asRecorded = false, points = [];
+    let asRecorded = false, points = [], unit = "V";
     const harmonic = block.harmonics[number];
     const every = harmonic.angles.flatMap(({ angle, loops }) => loops.map((loop, at) => ({ angle, loop, at })));
     large.innerHTML = `
@@ -28,6 +28,7 @@
       const width = Math.max(280, plot.clientWidth), drawn = draw.large(harmonic, curves ?? {}, asRecorded, width, Math.min(460, Math.round(width * 0.72)));
       plot.innerHTML = drawn.svg || `<span class="ov-failed">The curves could not be loaded.</span>`;
       points = drawn.points;
+      unit = drawn.unit || "V";
       draw.pointOut(large, large.dataset.angle);
     };
     delete large.dataset.angle;
@@ -36,7 +37,7 @@
     plot.addEventListener("pointermove", (event) => {
       const box = plot.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
       const point = points.reduce((best, item) => { const far = Math.hypot(item.x - x, item.y - y); return far < best.far ? { far, item } : best; }, { far: 40 }).item;
-      large.querySelector(".ov-readout").textContent = point ? `${point.angle}° · ${Number(point.field.toPrecision(4))} T · ${draw.quantity(point.signal, "V")}` : "\u00a0";
+      large.querySelector(".ov-readout").textContent = point ? `${point.angle}° · ${Number(point.field.toPrecision(4))} T · ${draw.quantity(point.signal, unit)}` : "\u00a0";
     });
     large.querySelectorAll(".ov-harmonic").forEach((button) => button.addEventListener("click", () => void open(sample, block, Number(button.dataset.number))));
     const pictures = large.querySelector(".ov-pictures"), files = new Map(every.map(({ loop, angle }) => [loop.id.split("/")[0], angle]));

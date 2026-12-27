@@ -913,7 +913,7 @@
       `<line x1="${num(cx - rMax, 1)}" y1="${num(cy, 1)}" x2="${num(cx + rMax, 1)}" y2="${num(cy, 1)}" stroke="${ZERO_COLOR}" stroke-width="0.7"/>`,
       `<line x1="${num(cx, 1)}" y1="${num(cy - rMax, 1)}" x2="${num(cx, 1)}" y2="${num(cy + rMax, 1)}" stroke="${ZERO_COLOR}" stroke-width="0.7"/>`,
     ];
-    valid.forEach((p) => {
+    scaledValid.forEach((p) => {
       const rad = (p.angle * Math.PI) / 180;
       const r = (Math.abs(p.value) / maxAbs) * rMax;
       const px = cx + r * Math.cos(rad);

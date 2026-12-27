@@ -21,13 +21,19 @@
 
   const line = (angle, d, extra = "") => `<path class="ov-line ${slot(angle)}${extra}" data-angle="${angle}" d="${d}"/><path class="ov-hit" data-angle="${angle}" d="${d}"/>`;
 
+  function unitTransform(shown) {
+    const allHaveCurrent = shown.length > 0 && shown.every(({ loop }) => Number.isFinite(loop.currentMA) && loop.currentMA !== 0);
+    const unit = allHaveCurrent ? "Ω" : "V";
+    const factor = (loop) => (allHaveCurrent ? 1 / (Math.abs(loop.currentMA) * 1e-3) : 1);
+    const axisTitle = (prefix) => (unit === "Ω" ? `R (${prefix}Ω)` : `Signal (${prefix}V)`);
+    return { unit, factor, axisTitle };
+  }
+
   /** The newest loop of every angle. Converts lock-in V to Ω when currentMA is known (display only). */
   function loops(harmonic, curves, stacked) {
     const shown = harmonic.angles.map(({ angle, loops: [loop] }) => ({ angle, loop, curve: curves[loop.id] })).filter(({ curve }) => curve);
     const fieldRange = largest(shown.flatMap(({ curve }) => curve.x));
-    const allHaveCurrent = shown.length > 0 && shown.every(({ loop }) => Number.isFinite(loop.currentMA) && loop.currentMA !== 0);
-    const unit = allHaveCurrent ? "Ω" : "V";
-    const factor = (loop) => (allHaveCurrent ? 1 / (Math.abs(loop.currentMA) * 1e-3) : 1);
+    const { unit, factor } = unitTransform(shown);
     const range = largest(shown.flatMap(({ curve, loop }) => curve.y.map((y) => (y - loop.centre) * factor(loop))));
     const height = stacked ? STACK_HEIGHT : HEIGHT, lane = height / Math.max(1, shown.length);
     const scale = (stacked ? lane * 0.46 : height * 0.47) / range;
@@ -74,25 +80,33 @@
     const left = 62, right = 10, top = 10, bottom = 40;
     const shown = harmonic.angles.flatMap(({ angle, loops: same }) => same.map((loop, at) => ({ angle, loop, repeat: at > 0, curve: curves[loop.id], centre: asRecorded ? 0 : loop.centre })))
       .filter(({ curve }) => curve).reverse();
-    if (!shown.length) return { svg: "", points: [] };
-    const values = shown.flatMap(({ curve, centre }) => curve.y.map((y) => y - centre)), fields = shown.flatMap(({ curve }) => curve.x);
+    if (!shown.length) return { svg: "", points: [], unit: "V" };
+    const { unit, factor, axisTitle } = unitTransform(shown);
+    const values = shown.flatMap(({ loop, curve, centre }) => curve.y.map((y) => (y - centre) * factor(loop))), fields = shown.flatMap(({ curve }) => curve.x);
+    const peak = values.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
     const bounds = (list) => {
       const low = list.reduce((a, b) => Math.min(a, b)), high = list.reduce((a, b) => Math.max(a, b)), edge = (high - low || Math.abs(high) || 1) * 0.04;
       return [low - edge, high + edge];
     };
     const [x0, x1] = bounds(fields), [y0, y1] = bounds(values);
     const toX = (x) => left + ((x - x0) / (x1 - x0)) * (width - left - right), toY = (y) => height - bottom - ((y - y0) / (y1 - y0)) * (height - top - bottom);
-    const [size, prefix] = PREFIXES.find(([step]) => largest([y0, y1]) >= step) ?? PREFIXES[3];
+    const [size, prefix] = peak === 0 ? PREFIXES[0] : (PREFIXES.find(([step]) => largest([y0, y1]) >= step) ?? PREFIXES[3]);
     const xTicks = ticks(x0, x1), yTicks = ticks(y0 / size, y1 / size);
     const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Signal against field">
       <path class="ov-grid" d="${xTicks.map((x) => `M${toX(x).toFixed(1)} ${top}V${height - bottom}`).join("")}${yTicks.map((y) => `M${left} ${toY(y * size).toFixed(1)}H${width - right}`).join("")}"/>
       ${xTicks.map((x) => `<text class="ov-x-tick" x="${toX(x).toFixed(1)}" y="${height - bottom + 17}">${x}</text>`).join("")}
       ${yTicks.map((y) => `<text class="ov-y-tick" x="${left - 6}" y="${(toY(y * size) + 4).toFixed(1)}">${y}</text>`).join("")}
       <text class="ov-x-tick" x="${(left + width - right) / 2}" y="${height - 5}">Field (T)</text>
-      <text class="ov-x-tick" transform="translate(13 ${(height - bottom + top) / 2}) rotate(-90)">Signal (${prefix}V)</text>
-      ${shown.map(({ angle, curve, centre, repeat }) => line(angle, path(curve, centre, toX, toY), repeat ? " ov-repeat" : "")).join("")}</svg>`;
-    const points = shown.flatMap(({ angle, curve, centre }) => curve.x.map((x, i) => ({ angle, field: x, signal: curve.y[i] - centre, x: toX(x), y: toY(curve.y[i] - centre) })));
-    return { svg, points };
+      <text class="ov-x-tick" transform="translate(13 ${(height - bottom + top) / 2}) rotate(-90)">${axisTitle(prefix)}</text>
+      ${shown.map(({ angle, loop, curve, centre, repeat }) => line(angle, path(curve, centre, toX, toY, factor(loop)), repeat ? " ov-repeat" : "")).join("")}</svg>`;
+    const points = shown.flatMap(({ angle, loop, curve, centre }) => {
+      const f = factor(loop);
+      return curve.x.map((x, i) => {
+        const signal = (curve.y[i] - centre) * f;
+        return { angle, field: x, signal, x: toX(x), y: toY(signal) };
+      });
+    });
+    return { svg, points, unit };
   }
 
   const current = (value) => `${Number(value.toPrecision(2))} mA`;
