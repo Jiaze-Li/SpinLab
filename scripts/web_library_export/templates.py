@@ -11,7 +11,7 @@ from pathlib import Path
 # incompatibly (or update only RESEARCH_PAGE_TEMPLATE_DIGEST after confirming a non-breaking change).
 # An older SpinLab refuses to overwrite a site with a higher version (no downgrade).
 RESEARCH_PAGE_VERSION = 8
-RESEARCH_PAGE_TEMPLATE_DIGEST = "712ee86dc09b31ce0512ff06c9d81e243a69778ea39b4ff7571a904e0ad5bf2a"
+RESEARCH_PAGE_TEMPLATE_DIGEST = "cf9bebef9e2d7b2495d7e9567a5733cd20c862ad5f162fa2870e85c8f537ee96"
 RESEARCH_PAGE_VERSION_META_RE = re.compile(
     r"""<meta[^>]+name=["']spinlab-research-page-version["'][^>]+content=["'](\d+)["']""",
     re.IGNORECASE,

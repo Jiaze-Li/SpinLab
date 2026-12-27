@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
     <title>SpinLab Library</title>
-    <script>if (!location.search && !location.hash && !/index\.html$/.test(location.pathname)) location.replace("./topics.html");</script>
+    <script>if (!location.search && !location.hash && !/index\.html$/.test(location.pathname)) { fetch("./topics.html", { method: "HEAD" }).then(function (r) { if (r.ok) location.replace("./topics.html"); }).catch(function () {}); }</script>
     <link rel="stylesheet" href="./styles.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./compare.css?v=__ASSET_VERSION__" />
     <link rel="stylesheet" href="./raw-plots.css?v=__ASSET_VERSION__" />
