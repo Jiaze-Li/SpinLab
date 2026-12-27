@@ -75,8 +75,8 @@ struct StorageSafetyTests {
         let sidecarURL = measDir.appending(path: "scan_300K.dat.spinlab.json")
         try Data("{not valid json".utf8).write(to: sidecarURL)
 
-        let service = LibrarySidecarService(libraryStore: LibraryStore())
-        let loadResult = SpinLabRuleProvider.shared.loadResult()
+        let service = LibrarySidecarService(libraryStore: LibraryStore(), ruleProvider: FixedRules.bundled)
+        let loadResult = FixedRules.bundled.loadResult()
 
         let stats = service.recomputeSidecars(in: sampleDir, sampleKey: "S1", loadResult: loadResult)
         #expect(stats.failedSidecarCount == 1)
