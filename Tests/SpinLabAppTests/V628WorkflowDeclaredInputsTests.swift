@@ -34,6 +34,20 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(byID["rsm"]?.declaredInputs.isEmpty == true)
     }
 
+    @Test("AHE and MR keep the exact LVM temperature or short token and leave absent temperatures unknown")
+    func aheAndMRTemperatureHints() throws {
+        let parser = FilenameRuleParser(ruleSet: try loadBundledRuleSet())
+        for workflow in ["AHE", "MR"] {
+            let stem = "/tmp/PN101_111_0deg_\(workflow)"
+            let labelled = parser.parse(from: URL(fileURLWithPath: stem + "_80K_T_50.003 K_Iac_0.001 A.lvm"))
+            #expect(labelled.typedConditions["temperature"] == .quantity(50.003, unit: "K"))
+            let short = parser.parse(from: URL(fileURLWithPath: stem + "_300K_scan.lvm"))
+            #expect(short.typedConditions["temperature"] == .quantity(300, unit: "K"))
+            let unknown = parser.parse(from: URL(fileURLWithPath: stem + "_Iac_0.001 A.lvm"))
+            #expect(unknown.typedConditions["temperature"] == nil)
+        }
+    }
+
     @Test("Instrument-labelled values are recognized by label first and masked from short-token scanning")
     func instrumentLabelMaskingAndExactValues() throws {
         let ruleSet = try loadBundledRuleSet()

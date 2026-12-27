@@ -51,10 +51,10 @@ struct SidecarConditionConversionSheet: View {
                 } else if summary.hasUnexpectedLoss {
                     GroupBox {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                            Text("Unexpected Losses (Conversion Blocked)")
+                            Text("Unresolved Conditions (Conversion Blocked)")
                                 .font(AppFontScale.groupHeader)
                                 .foregroundStyle(.red)
-                            Text("The following declared conditions were present before conversion but could not be recognized. Resolve the Rules Book before converting.")
+                            Text("The new rules could not resolve these declared conditions. The original values are still in place. Check the Rules Book before converting.")
                                 .font(.callout)
                                 .foregroundStyle(.red)
                             transitionList(summary.unexpectedLossQuantities, tint: .red)
@@ -96,15 +96,15 @@ struct SidecarConditionConversionSheet: View {
                     }
                 }
 
-                if !summary.byDesignRetiredQuantities.isEmpty {
+                if !summary.retainedQuantities.isEmpty {
                     GroupBox {
                         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                            Text("Retired by Design (#407 — No Longer Read from Filename)")
+                            Text("Existing Conditions Kept")
                                 .font(AppFontScale.groupHeader)
-                            Text("These conditions are now read directly from measurement data files (e.g. 3ω current from V/R, PPMS .dat temperature/field) or retired.")
+                            Text("The new rules found no replacement. Conversion keeps the previous values and their sources.")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
-                            transitionList(summary.byDesignRetiredQuantities)
+                            transitionList(summary.retainedQuantities)
                         }
                     }
                 }

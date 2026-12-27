@@ -9,6 +9,27 @@ import Testing
 struct RawPlotRunTests {
     typealias R = P5bThreeOmegaStandardReadTests
 
+    @Test("AHE and MR plot labels and groups resolve the same temperature and origin")
+    func rawTemperaturePrecedence() {
+        for workflow in ["ahe", "MR"] {
+            var context = RawPlotFigures.Context(sampleName: "Test", workflowID: workflow, device: nil, temperatureK: 50.003)
+            context.temperatureOrigin = "fileName"
+            let fallback = context.fixedTemperature(axis: .field, measured: nil)
+            #expect(fallback.kelvin == 50.003)
+            #expect(fallback.origin == "fileName")
+            let recorded = context.fixedTemperature(axis: .field, measured: 51)
+            #expect(recorded.kelvin == 51)
+            #expect(recorded.origin == "file")
+            context.temperatureOrigin = "person"
+            let manual = context.fixedTemperature(axis: .field, measured: 51)
+            #expect(manual.kelvin == 50.003)
+            #expect(manual.origin == "person")
+            #expect(context.fixedTemperature(axis: .temperature, measured: 51).kelvin == nil)
+            context.temperatureK = nil
+            #expect(context.fixedTemperature(axis: .field, measured: nil).origin == nil)
+        }
+    }
+
     private func cli(_ words: [String], _ e: P2a.Env) throws -> (output: String?, exitCode: Int32) {
         var environment = InboxAgentCommandLine.Environment()
         environment.configureRules = { "seeded" }

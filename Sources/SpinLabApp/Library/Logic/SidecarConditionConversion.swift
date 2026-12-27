@@ -145,6 +145,11 @@ struct SidecarConditionConversion {
 
             do {
                 let outcome = evaluate(sidecar: sidecar, sidecarURL: url, recognizer: recognizer)
+                for key in outcome.retainedKeys.sorted() {
+                    AppLogger.shared.warning(.library, "Condition conversion kept an existing value without a replacement", metadata: [
+                        "path": relPath, "condition": key
+                    ])
+                }
                 for ambiguity in outcome.ambiguities {
                     AppLogger.shared.warning(.library, "Sidecar condition conversion notice", metadata: [
                         "path": relPath,
@@ -259,6 +264,7 @@ struct SidecarConditionConversion {
 
     struct EvaluationOutcome {
         let newSnapshotConditions: [String: SourcedValue]
+        let retainedKeys: Set<String>
         let clearedOverrideKeys: Set<String>
         let didChange: Bool
         let ambiguities: [String]
@@ -307,7 +313,10 @@ struct SidecarConditionConversion {
 
         for (key, override) in sidecar.userOverrides.conditions {
             if let newSnap = newSnapshotConditions[key] {
-                if oldSnapshotConditions[key]?.value == override.value {
+                // AHE/MR have only just gained a temperature declaration. A match
+                // with their old estimate is not proof that a human override is stale.
+                let keepTemperature = key == "temperature" && ["ahe", "mr"].contains(workflowID.lowercased())
+                if !keepTemperature, oldSnapshotConditions[key]?.value == override.value {
                     clearedOverrideKeys.insert(key)
                 } else if newSnap.value != override.value {
                     ambiguities.append("Manual override '\(key)=\(override.value)' differs from new workflow input '\(newSnap.value)'; preserved.")
@@ -315,10 +324,20 @@ struct SidecarConditionConversion {
             }
         }
 
+        // Sidecars do not prove that the instrument recorded a substitute. Preserve
+        // both the value and its original source. Never clear an override on a carry-over.
+        var retainedKeys = Set<String>()
+        for (key, value) in oldSnapshotConditions where newSnapshotConditions[key] == nil {
+            if key == "shift", recognition.typedValues["phiOffset"] != nil { continue }
+            newSnapshotConditions[key] = value
+            retainedKeys.insert(key)
+        }
+
         let didChange = newSnapshotConditions != oldSnapshotConditions || !clearedOverrideKeys.isEmpty
 
         return EvaluationOutcome(
             newSnapshotConditions: newSnapshotConditions,
+            retainedKeys: retainedKeys,
             clearedOverrideKeys: clearedOverrideKeys,
             didChange: didChange,
             ambiguities: ambiguities

@@ -54,7 +54,30 @@
     {
       "displayName": "MR",
       "id": "MR",
-      "inputs": [],
+      "inputs": [
+        {
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
+            "T"
+          ],
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
+        },
+        {
+          "displayName": "Temperature (short token)",
+          "id": "temperature",
+          "matchers": [
+            "K",
+            "C"
+          ],
+          "source": "filenameToken",
+          "unit": "K",
+          "valueKind": "quantity"
+        }
+      ],
       "matchRules": [
         {
           "type": "equals",
@@ -68,7 +91,30 @@
     {
       "displayName": "AHE",
       "id": "ahe",
-      "inputs": [],
+      "inputs": [
+        {
+          "displayName": "Temperature (LVM)",
+          "id": "temperature",
+          "matchers": [
+            "T"
+          ],
+          "source": "instrumentLabel",
+          "sourceUnit": "K",
+          "unit": "K",
+          "valueKind": "quantity"
+        },
+        {
+          "displayName": "Temperature (short token)",
+          "id": "temperature",
+          "matchers": [
+            "K",
+            "C"
+          ],
+          "source": "filenameToken",
+          "unit": "K",
+          "valueKind": "quantity"
+        }
+      ],
       "matchRules": [
         {
           "type": "equals",
