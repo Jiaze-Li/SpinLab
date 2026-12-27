@@ -361,4 +361,123 @@ struct MeasurementRelayTests {
             #expect(plan.measurements.first?.originalOnly == true && plan.planDigest != digest)
         }
     }
+
+    @Test("#961: relay off and updated answers during suspended notify are never undone")
+    func concurrentOffAndAnswersPreserved() async throws {
+        try await Self.withWorld { world in
+            // First: relay off while notify is suspended
+            var record = try world.relay.store.load()
+            record.batches["20260101_stopped"] = .init(
+                signature: "sig-stopped", seenAt: Self.noon, state: "stopped", checked: "download",
+                problems: ["needs attention"], triedAt: Self.noon, notifiedAt: nil
+            )
+            try world.relay.store.save(record)
+
+            var relayOff = world.relay
+            let store = world.relay.store
+            relayOff.notify = { _, _ in
+                try? store.mutate { fresh in fresh.watchFolder = nil }
+                return true
+            }
+            _ = await relayOff.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon)
+            let afterOff = try store.load()
+            #expect(afterOff.watchFolder == nil, "relay off during notify must never be undone")
+            #expect(afterOff.batches["20260101_stopped"]?.notifiedAt == nil, "do not mutate notification state for old watch folder")
+
+            // Second: switch watchFolder and save answers while notify is suspended
+            let otherWatch = world.base.appending(path: "other-watch", directoryHint: .isDirectory).path
+            try store.mutate { fresh in fresh.watchFolder = world.watch.path }
+            var relaySwitch = world.relay
+            relaySwitch.notify = { _, _ in
+                try? store.mutate { fresh in
+                    fresh.watchFolder = otherWatch
+                    fresh.batches["20260101_stopped"]?.answers = .init(answers: [.init(question: "q1", workflowID: "3w")])
+                }
+                return true
+            }
+            _ = await relaySwitch.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon)
+            let afterSwitch = try store.load()
+            #expect(afterSwitch.watchFolder == otherWatch)
+            #expect(afterSwitch.batches["20260101_stopped"]?.answers?.answers.count == 1)
+        }
+    }
+
+    @Test("#962: an unreadable measurement directory does not block healthy siblings, notifications, or missing plots")
+    func unreadableFolderDoesNotBlockSiblings() async throws {
+        try await Self.withWorld { world in
+            // Unreadable folder sorted alphabetically before the healthy folder
+            let badName = "20260101_a_unreadable"
+            let badFolder = world.watch.appending(path: badName, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: badFolder, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: badFolder.appending(path: "file.csv"))
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: badFolder.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: badFolder.path) }
+
+            // Healthy sibling folder
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+
+            // Pending notification on another stopped batch
+            let stoppedName = "20260101_pending_notify"
+            try world.relay.store.mutate { fresh in
+                fresh.batches[stoppedName] = .init(
+                    signature: "sig-pending", seenAt: Self.noon, state: "stopped", checked: "download",
+                    problems: ["earlier issue"], triedAt: Self.noon, notifiedAt: nil
+                )
+            }
+
+            let notified = Box(0)
+            var relay = world.relay
+            relay.notify = { _, _ in notified.value += 1; return true }
+
+            // First run: failing folder marked stopped, healthy folder starts settling, pending notification sent
+            _ = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon)
+            #expect(try world.batch(badName)?.state == "stopped")
+            #expect(try world.batch(Self.name)?.state == "settling")
+            #expect(notified.value == 2)
+            #expect(try world.batch(badName)?.notifiedAt != nil)
+            #expect(try world.batch(stoppedName)?.notifiedAt != nil)
+
+            // Second run after quiet delay: healthy folder finishes done despite failing folder still unreadable
+            _ = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon.addingTimeInterval(180))
+            #expect(try world.batch(badName)?.state == "stopped")
+            #expect(try world.batch(Self.name)?.state == "done")
+            #expect(try world.storedCount() == 1)
+
+            // Delete raw plots and verify drawMissing still runs despite the unreadable folder
+            try FileManager.default.removeItem(at: world.scenario.root.appending(path: RawPlotStore.folderPath))
+            let lines = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon.addingTimeInterval(900))
+            #expect(lines.contains { $0.contains("plot") || $0.contains("drawn") || $0.contains("Drew") || $0.contains("1") } || ((try? RawPlotStore(rootURL: world.scenario.root).records().count) ?? 0) == 1)
+            #expect(try RawPlotStore(rootURL: world.scenario.root).records().count == 1)
+        }
+    }
+
+    @Test("Cleanup failure is reported accurately as cleanupFailed without causing re-ingest")
+    func cleanupFailureReportedWithoutReingest() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            var relay = world.relay
+            relay.trashInputFile = { _ in throw AppError.io("simulated trash failure") }
+
+            _ = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon)
+            _ = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon.addingTimeInterval(180))
+
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.state == "done")
+            #expect(batch.checked == "cleanupFailed")
+            #expect(!batch.problems.isEmpty)
+            #expect(batch.line(Self.name).contains("cleanup failed"))
+            #expect(try world.storedCount() == 1)
+
+            // Re-running after retryDelay must NOT re-ingest a done batch
+            let later = await relay.runInBackground(libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], now: Self.noon.addingTimeInterval(1000))
+            #expect(later.isEmpty)
+            #expect(try world.storedCount() == 1)
+            #expect(try world.batch(Self.name)?.checked == "cleanupFailed")
+        }
+    }
+}
+
+private final class Box<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
 }

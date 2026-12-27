@@ -32,7 +32,7 @@ struct MeasurementRelay {
         var seenAt: Date
         /// "settling" (still changing or new), "done", "stopped" (a doubt or a failed check), "waiting" (the Library is open elsewhere).
         var state: String
-        /// The last step that was checked: "download", "archive", "library", "plots" or "cleaned".
+        /// The last step that was checked: "download", "archive", "library", "plots", "cleanupFailed" or "cleaned".
         var checked: String?
         var problems: [String] = []
         var measurements = 0
@@ -54,7 +54,8 @@ struct MeasurementRelay {
         func line(_ name: String) -> String {
             if state == "done" {
                 let trashed = (movedToTrash ?? 0) > 0 ? ", \(movedToTrash ?? 0) moved to Trash" : ""
-                return "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)\(trashed)"
+                let cleanupNote = problems.isEmpty ? "" : "; cleanup failed: " + problems.joined(separator: " ")
+                return "\(name): done, \(stored) stored, \(alreadyStored) stored before, \(plots) plots (\(plotsToReview) to review)\(trashed)\(cleanupNote)"
             }
             return "\(name): \(state) after \(checked ?? "nothing"): " + problems.joined(separator: " ")
         }
@@ -88,6 +89,27 @@ struct MeasurementRelay {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try encoder.encode(record).write(to: url, options: .atomic)
         }
+
+        /// Loads, edits, and saves under a cross-process advisory lock so background runs and CLI commands never overwrite each other.
+        @discardableResult
+        func mutate<T>(_ edit: (inout Record) throws -> T) throws -> T {
+            let lockURL = url.appendingPathExtension("lock")
+            try FileManager.default.createDirectory(at: lockURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o644)
+            guard fd >= 0 else {
+                throw AppError.io("cannot open relay lock file at \(lockURL.path)")
+            }
+            defer { close(fd) }
+            guard flock(fd, LOCK_EX) == 0 else {
+                throw AppError.io("cannot lock relay record at \(lockURL.path)")
+            }
+            defer { _ = flock(fd, LOCK_UN) }
+            var record = try load()
+            let before = record
+            let result = try edit(&record)
+            if record != before { try save(record) }
+            return result
+        }
     }
 
     // MARK: - Which folders
@@ -98,13 +120,34 @@ struct MeasurementRelay {
         name.range(of: #"^20\d{6}[_ -]"#, options: .regularExpression) != nil
     }
 
-    static func batchFolders(in watch: URL) throws -> [URL] {
-        try FileManager.default.contentsOfDirectory(at: watch, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles)
-            .filter { url in
+    static func scanBatchFolders(in watch: URL) throws -> (folders: [URL], errors: [(name: String, reason: String)]) {
+        let entries = try FileManager.default.contentsOfDirectory(
+            at: watch,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: .skipsHiddenFiles
+        )
+        var folders: [URL] = []
+        var errors: [(name: String, reason: String)] = []
+        for url in entries {
+            let name = url.lastPathComponent
+            do {
                 let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                return values.isDirectory == true && values.isSymbolicLink != true && isBatchName(url.lastPathComponent)
+                if values.isDirectory == true, values.isSymbolicLink != true, isBatchName(name) {
+                    folders.append(url)
+                }
+            } catch {
+                if isBatchName(name) {
+                    errors.append((name: name, reason: error.localizedDescription))
+                }
             }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        }
+        folders.sort { $0.lastPathComponent < $1.lastPathComponent }
+        errors.sort { $0.name < $1.name }
+        return (folders, errors)
+    }
+
+    static func batchFolders(in watch: URL) throws -> [URL] {
+        try scanBatchFolders(in: watch).folders
     }
 
     static func signature(of folder: URL) throws -> String {
@@ -131,15 +174,53 @@ struct MeasurementRelay {
     @MainActor
     func runInBackground(libraryRoot: URL, archiveRoots: [String: URL], now: Date) async -> [String] {
         do {
-            var record = try store.load()
-            guard let watch = record.watchFolder else { return [] }
-            let before = record
+            let initial = try store.load()
+            guard let watch = initial.watchFolder else { return [] }
             var lines: [String] = []
-            for folder in try Self.batchFolders(in: URL(fileURLWithPath: watch, isDirectory: true)) {
+            var batchesSnapshot = initial.batches
+
+            func persistBatch(_ name: String, _ batch: Batch, preserveAnswers: Bool = true) throws {
+                try store.mutate { fresh in
+                    guard fresh.watchFolder == watch else { return }
+                    var updated = batch
+                    if preserveAnswers,
+                       let existing = fresh.batches[name],
+                       existing.signature == updated.signature,
+                       updated.answers == nil {
+                        updated.answers = existing.answers
+                    }
+                    fresh.batches[name] = updated
+                    batchesSnapshot[name] = updated
+                }
+            }
+
+            let scanned = try Self.scanBatchFolders(in: URL(fileURLWithPath: watch, isDirectory: true))
+            for err in scanned.errors {
+                let known = batchesSnapshot[err.name]
+                let problems = ["\(err.name): \(err.reason)"]
+                var batch = Batch(signature: known?.signature ?? "", seenAt: known?.seenAt ?? now, state: "stopped", checked: "download", problems: problems, triedAt: now)
+                if known?.problems == problems { batch.notifiedAt = known?.notifiedAt }
+                if known?.state != batch.state || known?.problems != batch.problems { lines.append(batch.line(err.name)) }
+                try persistBatch(err.name, batch, preserveAnswers: false)
+            }
+
+            for folder in scanned.folders {
                 let name = folder.lastPathComponent
-                let signature = try Self.signature(of: folder)
-                guard let known = record.batches[name], known.signature == signature else {
-                    record.batches[name] = Batch(signature: signature, seenAt: now, state: "settling")
+                let signature: String
+                do {
+                    signature = try Self.signature(of: folder)
+                } catch {
+                    let known = batchesSnapshot[name]
+                    let problems = ["\(name): \(error.localizedDescription)"]
+                    var batch = Batch(signature: known?.signature ?? "", seenAt: known?.seenAt ?? now, state: "stopped", checked: "download", problems: problems, triedAt: now)
+                    if known?.problems == problems { batch.notifiedAt = known?.notifiedAt }
+                    if known?.state != batch.state || known?.problems != batch.problems { lines.append(batch.line(name)) }
+                    try persistBatch(name, batch, preserveAnswers: false)
+                    continue
+                }
+                guard let known = batchesSnapshot[name], known.signature == signature else {
+                    let settling = Batch(signature: signature, seenAt: now, state: "settling")
+                    try persistBatch(name, settling, preserveAnswers: false)
                     continue
                 }
                 guard Self.isDue(known, now: now) else { continue }
@@ -147,19 +228,32 @@ struct MeasurementRelay {
                 batch.seenAt = known.seenAt
                 if batch.problems == known.problems { batch.notifiedAt = known.notifiedAt }
                 if batch.state != known.state || batch.problems != known.problems { lines.append(batch.line(name)) }
-                record.batches[name] = batch
-                try store.save(record)
+                try persistBatch(name, batch)
             }
-            for (name, batch) in record.batches where batch.state == "stopped" && batch.notifiedAt == nil && !WebPublishHoldNotifier.isQuiet(now) {
+
+            for (name, batch) in batchesSnapshot where batch.state == "stopped" && batch.notifiedAt == nil && !WebPublishHoldNotifier.isQuiet(now) {
                 let body = "\(name): " + (batch.problems.first ?? "") + (batch.problems.count > 1 ? " (\(batch.problems.count - 1) more)" : "")
-                if await notify("A measurement folder stopped", body) { record.batches[name]?.notifiedAt = now }
+                if await notify("A measurement folder stopped", body) {
+                    try store.mutate { fresh in
+                        guard fresh.watchFolder == watch,
+                              fresh.batches[name]?.signature == batch.signature else { return }
+                        fresh.batches[name]?.notifiedAt = now
+                    }
+                }
             }
-            if record.drewMissingAt.map({ now.timeIntervalSince($0) >= Self.retryDelay }) ?? true,
-               let line = try drawMissing(libraryRoot: libraryRoot) {
-                record.drewMissingAt = now
-                lines.append(line)
+
+            let freshForMissing = try store.load()
+            if freshForMissing.drewMissingAt.map({ now.timeIntervalSince($0) >= Self.retryDelay }) ?? true {
+                do {
+                    if let line = try drawMissing(libraryRoot: libraryRoot) {
+                        try store.mutate { fresh in fresh.drewMissingAt = now }
+                        lines.append(line)
+                    }
+                } catch {
+                    logger.warning(.library, "Measurement relay could not draw missing plots", metadata: ["error": error.localizedDescription])
+                    lines.append("Missing plots could not be drawn: \(error.localizedDescription)")
+                }
             }
-            if record != before { try store.save(record) }
             for line in lines { logger.info(.library, "Measurement relay", metadata: ["result": line]) }
             return lines
         } catch {
@@ -292,6 +386,7 @@ struct MeasurementRelay {
         let cleaned = applier.trashVerifiedInput(plan, request: request, result: stored)
         batch.movedToTrash = cleaned.movedToTrash
         if cleaned.failed > 0 {
+            batch.checked = "cleanupFailed"
             batch.problems = cleaned.files.filter { $0.outcome == "failed" }.map { "\($0.path): could not move to Trash. " + ($0.reason ?? "") }
         } else if cleaned.kept == 0, cleaned.movedToTrash > 0 {
             batch.checked = "cleaned"
