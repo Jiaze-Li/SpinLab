@@ -185,6 +185,17 @@
       }).filter(Boolean).join("; ");
       if (confirmed) lines.push(`<div>Confirmed: ${escapeHtml(confirmed)}</div>`);
     }
+    if (slot.staleness && typeof slot.staleness === "object") {
+      const status = slot.staleness.status;
+      const reasonText = Array.isArray(slot.staleness.reasons)
+        ? slot.staleness.reasons.filter((r) => typeof r === "string" && r.trim()).join("; ")
+        : "";
+      if (status === "stale") {
+        lines.push(`<div class="result-slot-staleness result-slot-stale">Outdated${reasonText ? `: ${escapeHtml(reasonText)}` : ""}</div>`);
+      } else if (status === "unverified") {
+        lines.push(`<div class="result-slot-staleness result-slot-unverified">Unverified provenance${reasonText ? `: ${escapeHtml(reasonText)}` : ""}</div>`);
+      }
+    }
     return `<div class="result-slot-provenance">${lines.join("")}</div>`;
   }
 

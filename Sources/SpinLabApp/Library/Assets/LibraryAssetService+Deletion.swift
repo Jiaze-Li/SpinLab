@@ -490,7 +490,7 @@ extension LibraryAssetService {
             guard libraryStore.isPathContained(sampleURL, within: samplesRoot) else {
                 throw LibraryAssetError.unsafePath(sampleURL.path)
             }
-            do { try libraryStore.sampleRecords.remove(at: sampleURL) } catch {
+            do { try libraryStore.sampleRecords.remove(at: sampleURL); try RawPlotStore(rootURL: rootURL, fileManager: fileManager).removeSample(sampleUID: sampleUID) } catch {
                 throw LibraryAssetError.cleanupFailed("sample record: \(error.localizedDescription)")
             }
         }
