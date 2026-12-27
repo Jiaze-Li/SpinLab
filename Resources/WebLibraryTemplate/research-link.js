@@ -3,6 +3,7 @@
 // published research mentions says so. Extends the page through registerFeature(), nothing is replaced.
 registerFeature({
   renderMetadataPanel(base, sample) {
+    if (!window.Research) return base(sample);
     queueMicrotask(() => fillResearch(sample));
     return `${base(sample)}
       <div class="detail-section" data-research-for="${escapeHtml(sample.id)}">
@@ -15,7 +16,8 @@ registerFeature({
 async function fillResearch(sample) {
   const R = window.Research;
   const box = [...document.querySelectorAll("[data-research-for]")].find((el) => el.dataset.researchFor === sample.id);
-  if (!box || !R) return;
+  if (!box) return;
+  if (!R) { box.remove(); return; }
   const more = `<p><a href="./topics.html?sample=${encodeURIComponent(sample.id)}">All research on ${escapeHtml(sample.displayName || sample.id)}</a></p>`;
   const index = await R.store.index();
   if (index.status !== "ok") {

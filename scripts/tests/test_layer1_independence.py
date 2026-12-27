@@ -1,0 +1,258 @@
+"""Stage 8: verifies Layer 1 (Library, Overview, Compare, New Data News) works identically when Layer 2 (Research) is absent."""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
+EXPORT_SCRIPT = ROOT / "scripts" / "export_static_library.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_new_sample_form import _rules_book  # noqa: E402
+
+
+def _write_json(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _png() -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"layer1-independence-fixture"
+
+
+def _make_v2_library(tmp_path: Path) -> Path:
+    lib = tmp_path / "lib"
+    uid = "smp_11111111111141118111111111111111"
+    _write_json(lib / "_spinlab" / "layout_version.json", {"version": 2})
+    _write_json(lib / "_spinlab" / "library_identity.json", {"schemaVersion": 1, "libraryId": "lib-test-1"})
+    _write_json(lib / "index" / "result_definitions.json", {"version": 1, "definitions": []})
+    _write_json(
+        lib / "records" / "samples" / uid / "sample.json",
+        {
+            "id": "S1",
+            "sampleUID": uid,
+            "batchId": "PN1",
+            "displayName": "PN1-STO",
+            "substrateDisplay": "STO(001)",
+            "results": {},
+        },
+    )
+    _write_json(
+        lib / "index" / "library_index.json",
+        {
+            "version": 2,
+            "batches": [{"id": "PN1", "displayName": "PN1"}],
+            "samples": [{"id": "S1", "sampleUID": uid, "batchId": "PN1", "displayName": "PN1-STO", "substrateDisplay": "STO(001)"}],
+        },
+    )
+    png = _png()
+    sha = hashlib.sha256(png).hexdigest()
+    img_path = lib / "_spinlab" / "raw_plots" / "images" / uid / "src_1" / "1-1-x.png"
+    img_path.parent.mkdir(parents=True, exist_ok=True)
+    img_path.write_bytes(png)
+    _write_json(
+        lib / "_spinlab" / "raw_plots" / "index" / uid / "src_1.json",
+        {
+            "schema": "spinlab.raw-plots/v1",
+            "sourceID": "src_1",
+            "sampleUID": uid,
+            "sampleName": "PN1-STO",
+            "fileName": "3w_0deg_10K.lvm",
+            "workflowID": "3w",
+            "method": "AHE",
+            "device": "0deg",
+            "temperatureK": 10.0,
+            "measuredAt": "2026-12-26T12:00:00Z",
+            "inputs": [],
+            "fingerprint": "fp1",
+            "plots": [
+                {
+                    "id": "1-1-x",
+                    "image": "1-1-x.png",
+                    "signal": "3ω X",
+                    "harmonic": 3,
+                    "component": "x",
+                    "xQuantity": "field",
+                    "segment": 1,
+                    "segments": 1,
+                    "temperatureK": 10.0,
+                    "currentMA": 1.0,
+                    "frequencyHz": 13.7,
+                    "points": 2,
+                    "loop": {"height": 1.25, "unit": "Ω", "ratio": 5.0, "centre": 0.0, "hcT": 0.1},
+                    "origins": {"harmonic": "file", "temperature": "file", "current": "file", "frequency": "file"},
+                    "review": [],
+                    "bytes": len(png),
+                    "sha256": sha,
+                }
+            ],
+            "notDrawn": [],
+        },
+    )
+    _write_json(
+        lib / "_spinlab" / "raw_plots" / "curves" / uid / "src_1.json",
+        {
+            "schema": "spinlab.raw-plot-curves/v1",
+            "sourceID": "src_1",
+            "sampleUID": uid,
+            "curves": [{"id": "1-1-x", "x": [-1.0, 1.0], "y": [-0.625, 0.625]}],
+        },
+    )
+    _write_json(
+        lib / "_spinlab" / "raw_plots" / "groups" / f"{uid}.json",
+        {
+            "schema": "spinlab.raw-plots-groups/v1",
+            "sampleUID": uid,
+            "methodVersion": 6,
+            "sourceFingerprints": {"src_1": "fp1"},
+            "groups": [
+                {
+                    "groupID": "g_0",
+                    "excitationGroupID": "ex_0",
+                    "temperatureK": 10.0,
+                    "currentMA": 1.0,
+                    "frequencyHz": 13.7,
+                    "plotIDs": ["src_1/1-1-x"],
+                    "harmonics": {"3": {"harmonic": 3, "unit": "Ω", "spread": None}},
+                }
+            ],
+            "unplaced": [],
+        },
+    )
+    return lib
+
+
+def _make_rules_dir(tmp_path: Path) -> Path:
+    rules = tmp_path / "rules"
+    rules.mkdir(parents=True, exist_ok=True)
+    return _rules_book(rules, [{"displayName": "o"}])
+
+
+def _run_export(lib: Path, out: Path, rules: Path) -> None:
+    res = subprocess.run(
+        [sys.executable, str(EXPORT_SCRIPT), "--library-root", str(lib), "--output-dir", str(out), "--rules-book-dir", str(rules)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_layer1_outputs_identical_with_and_without_layer2(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    rules = _make_rules_dir(tmp_path)
+
+    out_with_l2 = tmp_path / "public_with_l2"
+    _write_json(
+        out_with_l2 / "research" / "index.json",
+        {"schema": "spinlab.research-index/v1", "topics": [{"id": "t1", "title": "Topic 1", "question": "Q?", "updates": []}]},
+    )
+    _run_export(lib, out_with_l2, rules)
+
+    out_no_l2 = tmp_path / "public_no_l2"
+    _run_export(lib, out_no_l2, rules)
+    (out_no_l2 / "topics.html").unlink(missing_ok=True)
+    assert not (out_no_l2 / "research").exists()
+
+    lib_with = json.loads((out_with_l2 / "data" / "library.json").read_text(encoding="utf-8"))
+    lib_without = json.loads((out_no_l2 / "data" / "library.json").read_text(encoding="utf-8"))
+    for d in (lib_with, lib_without):
+        d.pop("exportedAt", None)
+        if "sourceSummary" in d:
+            d["sourceSummary"].pop("exportedAt", None)
+    assert lib_with == lib_without
+
+    assert (out_with_l2 / "raw-plots" / "overview.json").read_text(encoding="utf-8") == (out_no_l2 / "raw-plots" / "overview.json").read_text(encoding="utf-8")
+    for rel in ["raw-plots/curves", "raw-plots/samples"]:
+        with_files = sorted(p.relative_to(out_with_l2) for p in (out_with_l2 / rel).rglob("*.json"))
+        without_files = sorted(p.relative_to(out_no_l2) for p in (out_no_l2 / rel).rglob("*.json"))
+        assert with_files == without_files and with_files
+        for f in with_files:
+            assert (out_with_l2 / f).read_text(encoding="utf-8") == (out_no_l2 / f).read_text(encoding="utf-8")
+
+    news_with = json.loads((out_with_l2 / "data" / "news.json").read_text(encoding="utf-8"))
+    news_without = json.loads((out_no_l2 / "data" / "news.json").read_text(encoding="utf-8"))
+    assert [it for it in news_with["items"] if it["category"] == "new-data"] == [
+        it for it in news_without["items"] if it["category"] == "new-data"
+    ]
+
+
+def test_index_html_checks_topics_availability_before_redirect() -> None:
+    html = (TEMPLATE_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'fetch("./topics.html", { method: "HEAD" })' in html
+    assert 'if (r.ok) location.replace("./topics.html")' in html
+    assert 'href="./topics.html"' in html
+    assert 'href="./topics.html?view=research"' in html
+
+
+def test_research_link_noop_when_research_absent() -> None:
+    script = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const code = fs.readFileSync(process.argv[1], 'utf8');
+
+function runWith(researchObj) {
+  let registered = null;
+  const ctx = {
+    window: researchObj ? { Research: researchObj } : {},
+    document: { querySelectorAll: () => [] },
+    escapeHtml: (s) => String(s),
+    queueMicrotask: () => {},
+    registerFeature: (f) => { registered = f; },
+  };
+  vm.runInNewContext(code, ctx);
+  return registered.renderMetadataPanel(() => '<base/>', { id: 'S1', displayName: 'S1' });
+}
+
+const withoutL2 = runWith(null);
+if (withoutL2 !== '<base/>') throw new Error('expected bare base without Research, got: ' + withoutL2);
+const withL2 = runWith({ store: { index: async () => ({ status: 'missing' }) }, safeId: () => true });
+if (!withL2.includes('data-research-for="S1"')) throw new Error('expected Research section when Research is loaded, got: ' + withL2);
+"""
+    res = subprocess.run(["node", "-e", script, str(TEMPLATE_DIR / "research-link.js")], capture_output=True, text=True)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_news_renders_new_data_when_research_index_missing() -> None:
+    script = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const code = fs.readFileSync(process.argv[1], 'utf8');
+
+(async () => {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const R = {
+    esc,
+    params: () => new URLSearchParams(''),
+    isPublished: () => true,
+    libraryHref: (id) => './index.html?view=library&sample=' + encodeURIComponent(id),
+    href: (patch) => './topics.html',
+    store: {
+      news: async () => ({
+        status: 'ok',
+        data: { items: [{ id: 'newdata/smp_1/2026-12-26', category: 'new-data', createdAt: '2026-12-26T12:00:00Z', message: 'S1 added 0° harmonic loops at 10 K.', samples: [{ uid: 'smp_1', id: 'S1', name: 'S1' }] }] },
+      }),
+      index: async () => ({ status: 'missing' }),
+    },
+  };
+  const root = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+  let finalState = null;
+  const ctx = { window: { Research: R }, location: { search: '' }, localStorage: { getItem: () => null, setItem: () => {} }, URLSearchParams, Date, Set, Map, Number, String, Array, Math, JSON };
+  vm.runInNewContext(code, ctx);
+  await R.renderNews({
+    root,
+    state: (s) => { finalState = s; },
+    alertBox: (m) => '<alert>' + m + '</alert>',
+    setTitle: () => {},
+    rerender: () => {},
+  });
+  if (finalState !== 'ready') throw new Error('expected ready, got: ' + finalState);
+  if (!root.innerHTML.includes('S1 added 0° harmonic loops at 10 K.')) throw new Error('missing new-data item');
+  if (root.innerHTML.includes('<alert>')) throw new Error('unexpected error banner when research/index.json is missing');
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+    res = subprocess.run(["node", "-e", script, str(TEMPLATE_DIR / "topics-news.js")], capture_output=True, text=True)
+    assert res.returncode == 0, res.stdout + res.stderr
