@@ -128,6 +128,7 @@ struct BatchRecordStore {
     /// Removes the folder a failed creation made, unless something is in it.
     func removeEmptyFolder(_ batchURL: URL) throws {
         try SampleRecordStore.lock.withLock {
+            try LibraryWriteLease.shared.ensureWritable(batchURL)
             guard library.fileManager.fileExists(atPath: batchURL.path),
                   try library.fileManager.contentsOfDirectory(atPath: batchURL.path).isEmpty else { return }
             try library.fileManager.removeItem(at: batchURL)

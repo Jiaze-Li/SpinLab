@@ -69,6 +69,7 @@ struct MeasurementCatalogSourceOnlyEntry: Equatable, Sendable {
 struct MeasurementCatalog: Equatable, Sendable {
     var datasets: [MeasurementCatalogEntry]
     var sourceOnly: [MeasurementCatalogSourceOnlyEntry]
+    var decodeIssues: [String] = []
 }
 
 /// Filters of a catalog read. Every field is optional; a set field must match exactly.
@@ -163,11 +164,20 @@ extension LibraryAssetService {
             return tags
         }
 
+        var decodeIssues: [String] = []
         var growthRecordCache: [String: GrowthBatchRecord?] = [:]
         func growthLayers(_ uid: String, batchID: String) -> [[String: Double]]? {
             let record: GrowthBatchRecord?
             if let cached = growthRecordCache[batchID] { record = cached } else {
-                record = try? libraryStore.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
+                do {
+                    record = try libraryStore.loadGrowthRecord(batchID: batchID, rootURL: rootURL)
+                } catch {
+                    let message = "growth record decode failed for batch '\(batchID)': \(error.localizedDescription)"
+                    libraryStore.logger.error(.library, "MeasurementCatalog growth record decode failed",
+                                              metadata: ["batchID": batchID, "reason": error.localizedDescription])
+                    decodeIssues.append(message)
+                    record = nil
+                }
                 growthRecordCache[batchID] = record
             }
             // A Batch without any Growth record has not adopted the contract: legacy values still answer.
@@ -205,12 +215,40 @@ extension LibraryAssetService {
         for row in datasetRows {
             guard let datasetID = row.string("dataset_id"), let sourceID = row.string("source_id"),
                   let uid = row.string("sample_uid"), let owner = sample(uid) else { continue }
-            var conditions = (try? decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")) ?? [:]
+            var conditions: [String: ContextConditionValue]
+            do {
+                conditions = try decodeJSON([String: ContextConditionValue].self, row.string("conditions_json") ?? "{}")
+            } catch {
+                let message = "conditions_json decode failed for dataset '\(datasetID)': \(error.localizedDescription)"
+                libraryStore.logger.error(.library, "MeasurementCatalog conditions_json decode failed",
+                                          metadata: ["datasetID": datasetID, "sourceID": sourceID, "reason": error.localizedDescription])
+                decodeIssues.append(message)
+                conditions = [:]
+            }
             // A mapped Dataset was made from stated facts only; a guess must not come back as one of its conditions.
             if row.string("mapping_hash") != nil { conditions = conditions.filter { $0.value.origin.isScientificFact } }
-            let datasetChannelIDs = Self.decodeChannelIDList(row.string("locator"))
+            let datasetChannelIDs = Self.decodeChannelIDList(row.string("locator")) { reason in
+                let message = "locator decode failed for dataset '\(datasetID)': \(reason)"
+                self.libraryStore.logger.error(.library, "MeasurementCatalog locator decode failed",
+                                               metadata: ["datasetID": datasetID, "sourceID": sourceID, "reason": reason])
+                decodeIssues.append(message)
+            }
+            let storedChannels: [EffectiveChannel]?
+            if let channelsJSON = row.string("channels") {
+                do {
+                    storedChannels = try decodeJSON([EffectiveChannel].self, channelsJSON)
+                } catch {
+                    let message = "effective_channels_json decode failed for dataset '\(datasetID)': \(error.localizedDescription)"
+                    libraryStore.logger.error(.library, "MeasurementCatalog effective_channels_json decode failed",
+                                              metadata: ["datasetID": datasetID, "sourceID": sourceID, "reason": error.localizedDescription])
+                    decodeIssues.append(message)
+                    storedChannels = nil
+                }
+            } else {
+                storedChannels = nil
+            }
             let effectiveChannels = Self.resolvedChannelsForDataset(
-                storedChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                storedChannels: storedChannels,
                 datasetChannelIDs: datasetChannelIDs,
                 deviceScope: row.string("device_scope"), hasExclusiveActiveOwner: row.int("shared") == 0
             )
@@ -239,7 +277,7 @@ extension LibraryAssetService {
             if query.matches(entry) { datasets.append(entry) }
         }
 
-        guard includeSourceOnly else { return MeasurementCatalog(datasets: datasets, sourceOnly: []) }
+        guard includeSourceOnly else { return MeasurementCatalog(datasets: datasets, sourceOnly: [], decodeIssues: decodeIssues) }
         let sourceOnlyRows = try db.query(
             """
             SELECT a.asset_id AS source_id, a.original_filename AS file_name, l.sample_uid AS sample_uid,
@@ -269,19 +307,55 @@ extension LibraryAssetService {
             case "not_standardized": state = .notStandardized(code: row.string("o_code") ?? "", detail: row.string("o_detail") ?? "")
             default: state = .pending
             }
+            let sourceConditions: [String: ContextConditionValue]
+            if let conditionsJSON = row.string("conditions_json") {
+                do {
+                    sourceConditions = try decodeJSON([String: ContextConditionValue].self, conditionsJSON)
+                } catch {
+                    let message = "conditions_json decode failed for source '\(sourceID)': \(error.localizedDescription)"
+                    libraryStore.logger.error(.library, "MeasurementCatalog conditions_json decode failed",
+                                              metadata: ["sourceID": sourceID, "reason": error.localizedDescription])
+                    decodeIssues.append(message)
+                    sourceConditions = [:]
+                }
+            } else {
+                sourceConditions = [:]
+            }
+            let sourceChannels: [EffectiveChannel]?
+            if let channelsJSON = row.string("channels") {
+                do {
+                    sourceChannels = try decodeJSON([EffectiveChannel].self, channelsJSON)
+                } catch {
+                    let message = "effective_channels_json decode failed for source '\(sourceID)': \(error.localizedDescription)"
+                    libraryStore.logger.error(.library, "MeasurementCatalog effective_channels_json decode failed",
+                                              metadata: ["sourceID": sourceID, "reason": error.localizedDescription])
+                    decodeIssues.append(message)
+                    sourceChannels = nil
+                }
+            } else {
+                sourceChannels = nil
+            }
             sourceOnly.append(MeasurementCatalogSourceOnlyEntry(
                 sourceID: sourceID, sampleUID: uid, originalFileName: row.string("file_name") ?? "",
                 workflowID: row.string("workflow_id"), standardization: state, sampleDisplayName: owner.displayName, batchID: owner.batchId,
-                conditions: row.string("conditions_json").flatMap { try? decodeJSON([String: ContextConditionValue].self, $0) } ?? [:],
-                effectiveChannels: row.string("channels").flatMap { try? decodeJSON([EffectiveChannel].self, $0) },
+                conditions: sourceConditions,
+                effectiveChannels: sourceChannels,
                 measuredAt: row.string("measured_at"), measuredAtOrigin: ContextOrigin(rawValue: row.string("measured_origin") ?? "") ?? .unknown))
         }
-        return MeasurementCatalog(datasets: datasets, sourceOnly: sourceOnly)
+        return MeasurementCatalog(datasets: datasets, sourceOnly: sourceOnly, decodeIssues: decodeIssues)
     }
 
-    static func decodeChannelIDList(_ json: String?) -> [String] {
-        guard let json, let data = json.data(using: .utf8),
-              let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
-        return ids
+    static func decodeChannelIDList(_ json: String?, onError: ((String) -> Void)? = nil) -> [String] {
+        guard let json else { return [] }
+        guard let data = json.data(using: .utf8) else {
+            onError?("invalid UTF-8")
+            return []
+        }
+        do {
+            return try JSONDecoder().decode([String].self, from: data)
+        } catch {
+            onError?(error.localizedDescription)
+            return []
+        }
     }
 }

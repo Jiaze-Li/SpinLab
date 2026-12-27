@@ -217,6 +217,7 @@ struct RecomputePreviewPanel: View {
             case .ruleRemoved:    return (.red, "规则未命中")
             case .manualOverride: return (.purple, "手动覆盖保留")
             case .noChange:       return (.secondary, "无变化")
+            case .readFailed:     return (.red, "Read failed")
             }
         }()
         Text(text)

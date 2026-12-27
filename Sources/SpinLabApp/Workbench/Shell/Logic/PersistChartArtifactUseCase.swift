@@ -92,7 +92,7 @@ struct PersistChartArtifactUseCase {
         }()
         for sk in uniqueKeys {
             let indexAbsURL = try layout.resultsIndexURL(sampleKey: sk)
-            let loadedIndex = indexStore.loadResultsIndexForMutation(sampleKey: sk, generatedAt: generatedAt)
+            let loadedIndex = try indexStore.loadResultsIndexForMutation(sampleKey: sk, generatedAt: generatedAt)
             let mutation = indexStore.upsertChartReference(into: loadedIndex, reference: reference, updatedAt: generatedAt)
             if let previous = mutation.previousReference, previous.chartImagePath != imageRelPath {
                 staleRelPaths.insert(previous.chartImagePath)
