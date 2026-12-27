@@ -287,6 +287,57 @@ def test_missing_temperature_is_recovered_from_filename_for_field_sweeps(library
         assert plots[pid] == expected, (source, plots[pid])
 
 
+def test_curve_file_identity_mismatch_is_rejected_without_affecting_siblings(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_a", 3, "x", uid=UID)
+    add_loop(library, "src_c", 3, "x", uid=UID)
+    valid_curve = add_loop(library, "src_valid", 3, "x", uid=UID)
+    other_curve = add_loop(library, "src_b", 3, "x", uid="smp_two", device="0deg")
+    curves_dir = library / "_spinlab" / "raw_plots" / "curves" / UID
+    # Swap src_a to carry smp_two/src_b identity and src_c to carry a different sourceID, both with plot ID "0".
+    _write_json(curves_dir / "src_a.json", {
+        "schema": "spinlab.raw-plot-curves/v1", "sourceID": "src_b", "sampleUID": "smp_two",
+        "curves": [{"id": "0", "x": [9.0, 8.0], "y": [99.0, 88.0]}],
+    })
+    _write_json(curves_dir / "src_c.json", {
+        "schema": "spinlab.raw-plot-curves/v1", "sourceID": "src_other", "sampleUID": UID,
+        "curves": [{"id": "0", "x": [7.0, 6.0], "y": [77.0, 66.0]}],
+    })
+    output = tmp_path / "public"
+    export(library, output)
+    report = json.loads((output / "data" / "export_report.json").read_text())
+    mismatches = [w for w in report["warnings"] if w["code"] == "raw_plot_curve_identity_mismatch"]
+    assert {w["asset_key"] for w in mismatches} == {f"index/{UID}/src_a.json", f"index/{UID}/src_c.json"}
+    samples = {s["uid"]: s for s in overview(output)["samples"]}
+    assert {l["id"] for l in samples[UID]["loops"]} == {"src_valid/0"}
+    assert {s["id"] for s in samples[UID]["series"]} == {"src_valid/0"}
+    assert {l["id"] for l in samples["smp_two"]["loops"]} == {"src_b/0"}
+    one_curves = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    two_curves = json.loads((output / "raw-plots" / "curves" / "smp_two.json").read_text())["curves"]
+    assert one_curves == {"src_valid/0": {"x": valid_curve["x"], "y": valid_curve["y"]}}
+    assert two_curves == {"src_b/0": {"x": other_curve["x"], "y": other_curve["y"]}}
+
+
+def test_index_record_with_mismatched_source_id_is_rejected(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_valid", 3, "x", uid=UID)
+    add_loop(library, "src_wrong_id", 3, "x", uid=UID)
+    record_path = library / "_spinlab" / "raw_plots" / "index" / UID / "src_wrong_id.json"
+    record = json.loads(record_path.read_text())
+    record["sourceID"] = "src_other"
+    _write_json(record_path, record)
+    output = tmp_path / "public"
+    export(library, output)
+    report = json.loads((output / "data" / "export_report.json").read_text())
+    unreadable = [w for w in report["warnings"] if w["code"] == "raw_plot_record_unreadable"]
+    assert {w["asset_key"] for w in unreadable} == {f"index/{UID}/src_wrong_id.json"}
+    sample_plots = json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]
+    assert all(not p["id"].startswith(("src_wrong_id/", "src_other/")) for p in sample_plots)
+    sample_ov = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    assert {l["id"] for l in sample_ov["loops"]} == {"src_valid/0"}
+    assert {s["id"] for s in sample_ov["series"]} == {"src_valid/0"}
+    curves = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    assert set(curves) == {"src_valid/0"}
+
+
 PAGE_SCRIPT = """
 <script>
 window.addEventListener("load", async () => {

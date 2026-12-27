@@ -156,7 +156,7 @@ def _collect_new_data_items(
                 record = read_json(path)
             except (OSError, ValueError):
                 continue
-            if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid:
+            if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid or record.get("sourceID") != path.stem:
                 continue
             measured_at = str(record.get("measuredAt") or "").strip()
             day_match = _DAY_RE.match(measured_at)

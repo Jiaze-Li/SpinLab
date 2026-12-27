@@ -85,24 +85,39 @@ def _beside(record: dict[str, Any], plot: dict[str, Any], test: str | None) -> b
         _is_signal(other, test) for other in record["plots"] if other.get("harmonic") == plot.get("harmonic"))
 
 
-def _curves_with_reason(root: Path, uid: str, name: str) -> tuple[dict[str, dict[str, Any]], str | None]:
-    """(drawn points by plot id, warning code when the curve file exists but cannot be read or has wrong schema)."""
-    path = root / "curves" / uid / name
+def _curves_with_reason(root: Path, uid: str, source_id: str) -> tuple[dict[str, dict[str, Any]], str | None, set[str], bool]:
+    """(drawn points by plot id, file-level warning code, malformed curve plot ids, whether an entry lacked a valid id)."""
+    path = root / "curves" / uid / f"{source_id}.json"
     if not path.is_file():
-        return {}, None
+        return {}, None, set(), False
     try:
         stored = read_json(path)
-        if not isinstance(stored, dict) or stored.get("schema") != CURVES_SCHEMA:
-            return {}, "raw_plot_curve_unreadable"
-        curves_out: dict[str, dict[str, Any]] = {}
-        for curve in stored["curves"]:
-            entry: dict[str, Any] = {"x": curve["x"], "y": curve["y"]}
-            if isinstance(curve.get("mr"), list):
-                entry["mr"] = curve["mr"]
-            curves_out[curve["id"]] = entry
-        return curves_out, None
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}, "raw_plot_curve_unreadable"
+    except (OSError, ValueError):
+        return {}, "raw_plot_curve_unreadable", set(), False
+    if not isinstance(stored, dict) or stored.get("schema") != CURVES_SCHEMA:
+        return {}, "raw_plot_curve_unreadable", set(), False
+    if stored.get("sampleUID") != uid or stored.get("sourceID") != source_id:
+        return {}, "raw_plot_curve_identity_mismatch", set(), False
+    raw_curves = stored.get("curves")
+    if not isinstance(raw_curves, list):
+        return {}, "raw_plot_curve_unreadable", set(), False
+    curves_out: dict[str, dict[str, Any]] = {}
+    bad_ids: set[str] = set()
+    has_unindexed_error = False
+    for curve in raw_curves:
+        if not isinstance(curve, dict) or not isinstance(curve.get("id"), str) or not curve["id"]:
+            has_unindexed_error = True
+            continue
+        cid = curve["id"]
+        x, y = curve.get("x"), curve.get("y")
+        if not isinstance(x, list) or not isinstance(y, list):
+            bad_ids.add(cid)
+            continue
+        entry: dict[str, Any] = {"x": x, "y": y}
+        if isinstance(curve.get("mr"), list):
+            entry["mr"] = curve["mr"]
+        curves_out[cid] = entry
+    return curves_out, None, bad_ids, has_unindexed_error
 
 
 def _test(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any]:
@@ -218,9 +233,9 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 record = read_json(path)
             except (OSError, ValueError):
                 continue  # reported with its pictures
-            if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid:
+            if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid or record.get("sourceID") != path.stem:
                 continue
-            points, curve_error = _curves_with_reason(root, uid, path.name)
+            points, curve_error, bad_curve_ids, has_unindexed_error = _curves_with_reason(root, uid, path.stem)
             warned_ids: set[str] = set()
             for plot in record.get("plots") or []:
                 test_info = _test(record, plot)
@@ -233,9 +248,18 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 if (loop_entry or series_entry) and pid not in points:
                     if pid not in warned_ids:
                         warned_ids.add(pid)
-                        code = curve_error or "raw_plot_curve_missing"
-                        message = ("A recorded loop curve file could not be read or has an unexpected schema."
-                                   if curve_error else "A recorded loop has no curve and is not on the overview page.")
+                        if curve_error:
+                            code = curve_error
+                        elif pid in bad_curve_ids or has_unindexed_error:
+                            code = "raw_plot_curve_unreadable"
+                        else:
+                            code = "raw_plot_curve_missing"
+                        if code == "raw_plot_curve_identity_mismatch":
+                            message = "A recorded loop curve file belongs to another Sample or Source and was rejected."
+                        elif code == "raw_plot_curve_unreadable":
+                            message = "A recorded loop curve file could not be read or has an unexpected schema."
+                        else:
+                            message = "A recorded loop has no curve and is not on the overview page."
                         warnings.append({"code": code, "message": message, "asset_key": f"index/{uid}/{path.name}"})
                     continue
                 if loop_entry:
@@ -325,7 +349,7 @@ def collect_raw_plots(library_root: Path, uid_to_key: dict[str, str]) -> tuple[d
         except (OSError, ValueError):
             record = None
         uid = path.parent.name
-        if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid or not _UID.match(uid):
+        if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid or record.get("sourceID") != path.stem or not _UID.match(uid):
             warn("raw_plot_record_unreadable", "A raw-value plot record could not be read, so its plots are not published.", path)
             continue
         if uid not in uid_to_key:
