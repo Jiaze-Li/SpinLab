@@ -1,9 +1,9 @@
 {
   "files": {
-    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 828
+    "Sources/SpinLabApp/Workbench/Workflows/AHE/State/AHEWorkspaceStore.swift": 812
   },
   "types": {
-    "AHEWorkspaceStore": 980,
+    "AHEWorkspaceStore": 956,
     "LibraryAssetService": 4252,
     "LibraryFeatureStore": 1375,
     "LibraryStore": 1817,

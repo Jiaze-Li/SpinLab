@@ -51,7 +51,9 @@ struct V413AHEMultiSeriesExtractionTests {
     @Test("extractSingleSeriesMetrics returns correct Hc and R_AHE for ideal step")
     func singleSeriesIdealStep() throws {
         let series = makeAHESeries(sampleKey: "SK-A", hMax: 1.0, amplitude: 0.5, yOffset: 10.0)
-        let (hc, rAHE) = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series))
+        let metric = try #require(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series))
+        let hc = try #require(metric.hc)
+        let rAHE = try #require(metric.rAHE)
         // Hc should be near 0 for a step function centered at H=0
         #expect(hc < 0.1)
         // R_AHE should be near 0.5 (half the total jump)
@@ -62,10 +64,14 @@ struct V413AHEMultiSeriesExtractionTests {
     func singlePoint() {
         let series = WorkbenchPlotSeries(label: "SK-A | ch1", x: [0.5], y: [1.0])
         #expect(ExtractAHEMetricsUseCase.extractSingleSeriesMetrics(series) == nil)
-        let flat = WorkbenchPlotSeries(label: "flat", x: [0, 1], y: [1, 1], sampleID: "flat")
-        let result = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [flat])
-        #expect(result.metrics["flat"]?.hc == 0)
-        #expect(result.metrics["flat"]?.rAHE == 0)
+        let flatHalf = WorkbenchPlotSeries(label: "flatHalf", x: [0, 1], y: [1, 1], sampleID: "flatHalf")
+        let halfResult = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [flatHalf])
+        #expect(halfResult.metrics["flatHalf"]?.hc == nil)
+        #expect(halfResult.metrics["flatHalf"]?.rAHE == nil)
+        let flatFull = WorkbenchPlotSeries(label: "flatFull", x: [-1, 0, 1, 0, -1], y: [1, 1, 1, 1, 1], sampleID: "flatFull")
+        let fullResult = ExtractAHEMetricsUseCase.extractPartialMetricsPerSeries(from: [flatFull])
+        #expect(fullResult.metrics["flatFull"]?.hc == nil)
+        #expect(fullResult.metrics["flatFull"]?.rAHE == 0)
     }
 
     // MARK: - Multi-series extraction
@@ -82,7 +88,7 @@ struct V413AHEMultiSeriesExtractionTests {
         #expect(metrics["SK-A"] != nil)
         #expect(metrics["SK-B"] != nil)
         // SK-B has larger amplitude → larger R_AHE
-        #expect(metrics["SK-B"]!.rAHE > metrics["SK-A"]!.rAHE)
+        #expect(try #require(metrics["SK-B"]?.rAHE) > #require(metrics["SK-A"]?.rAHE))
     }
 
     @Test("extractPartialMetricsPerSeries deduplicates same sampleKey (multi-channel)")

@@ -192,10 +192,19 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
 
 /// Identifies how a metric value override was produced (Adj-7).
 /// Stored in `WorkbenchMetricOverrideInfo.source` for audit and future UI drill-down.
-/// AHE metric extraction result of one series. The extractor returns these keyed by sample key.
+/// AHE metric extraction result of one series. Hc and R_AHE fail independently with explicit reasons.
 struct AHEExtractedMetric: Equatable, Sendable {
-    var hc: Double
-    var rAHE: Double
+    var hc: Double?
+    var hcFailureReason: String?
+    var rAHE: Double?
+    var rAHEFailureReason: String?
+
+    init(hc: Double?, hcFailureReason: String? = nil, rAHE: Double?, rAHEFailureReason: String? = nil) {
+        self.hc = hc
+        self.hcFailureReason = hcFailureReason
+        self.rAHE = rAHE
+        self.rAHEFailureReason = rAHEFailureReason
+    }
 }
 
 /// Error produced when AHE metric extraction fails for one or more series.

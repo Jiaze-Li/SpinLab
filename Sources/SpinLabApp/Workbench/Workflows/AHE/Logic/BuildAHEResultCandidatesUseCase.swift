@@ -30,8 +30,19 @@ struct BuildAHEResultCandidatesUseCase {
                 verdicts[key] = .unavailable(reason: "Too few data points for a trustworthy Hc / R_AHE.")
                 continue
             }
-            guard let metric = metrics[key], metric.hc.isFinite, metric.rAHE.isFinite else {
+            guard let metric = metrics[key] else {
                 verdicts[key] = .unavailable(reason: "No finite Hc / R_AHE result was obtained.")
+                continue
+            }
+            let hc = metric.hc.flatMap { $0.isFinite ? $0 : nil }
+            let rAHE = metric.rAHE.flatMap { $0.isFinite ? $0 : nil }
+            guard hc != nil || rAHE != nil else {
+                let reasons = [metric.hcFailureReason, metric.rAHEFailureReason].compactMap { $0 }
+                verdicts[key] = .unavailable(
+                    reason: reasons.isEmpty
+                        ? "No finite Hc / R_AHE result was obtained."
+                        : reasons.joined(separator: "; ")
+                )
                 continue
             }
             guard let selection = uniqueSelection(for: curve, key: key, in: selections) else {
@@ -50,8 +61,10 @@ struct BuildAHEResultCandidatesUseCase {
                 sourceBatchID: selection.batchID,
                 inputSummary: "\(fileName) · \(selection.channel.rawValue)",
                 conditions: conditions,
-                hc: metric.hc,
-                rAHE: metric.rAHE,
+                hc: hc,
+                hcUnavailableReason: hc == nil ? metric.hcFailureReason : nil,
+                rAHE: rAHE,
+                rAHEUnavailableReason: rAHE == nil ? metric.rAHEFailureReason : nil,
                 sources: v2Input.map { [SampleResultSource(sampleUID: $0.sampleUID, datasetID: $0.datasetID, revision: $0.revision)] } ?? []
             ))
         }

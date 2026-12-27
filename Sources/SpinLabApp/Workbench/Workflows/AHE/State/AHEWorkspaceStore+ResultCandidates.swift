@@ -38,34 +38,26 @@ extension AHEWorkspaceStore {
         case let .unavailable(reason)?:
             return AHEResultOffer(candidates: [], unavailableReason: reason)
         case let .available(base)?:
-            var candidates = [SampleResultCandidate(
-                metricName: metric.displayName,
-                value: metric == .hc ? base.hc : base.rAHE,
-                unit: metric.canonicalUnit,
-                sourceSampleKey: base.sourceSampleKey,
-                sourceBatchID: base.sourceBatchID,
-                inputSummary: base.inputSummary,
-                conditions: base.conditions,
-                origin: .computed,
-                runToken: resultRunToken,
-                sources: base.sources
-            )]
+            var candidates: [SampleResultCandidate] = []
+            func makeCandidate(value: Double, origin: SampleResultCandidate.Origin) -> SampleResultCandidate {
+                SampleResultCandidate(
+                    metricName: metric.displayName, value: value, unit: metric.canonicalUnit,
+                    sourceSampleKey: base.sourceSampleKey, sourceBatchID: base.sourceBatchID,
+                    inputSummary: base.inputSummary, conditions: base.conditions,
+                    origin: origin, runToken: resultRunToken, sources: base.sources
+                )
+            }
+            if let value = (metric == .hc ? base.hc : base.rAHE), value.isFinite {
+                candidates.append(makeCandidate(value: value, origin: .computed))
+            }
             let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
             let overrideRunToken = metric == .hc ? hcOverrideRunToken : raheOverrideRunToken
-            if let override, override.proposedValue.isFinite,
-               lastRenderedSampleKeys.count == 1, overrideRunToken == resultRunToken {
-                candidates.append(SampleResultCandidate(
-                    metricName: metric.displayName,
-                    value: override.proposedValue,
-                    unit: metric.canonicalUnit,
-                    sourceSampleKey: base.sourceSampleKey,
-                    sourceBatchID: base.sourceBatchID,
-                    inputSummary: base.inputSummary,
-                    conditions: base.conditions,
-                    origin: .manualOverride(reason: override.reason, revision: resultOverrideRevision),
-                    runToken: resultRunToken,
-                    sources: base.sources
-                ))
+            if let override, override.proposedValue.isFinite, lastRenderedSampleKeys.count == 1, overrideRunToken == resultRunToken {
+                candidates.append(makeCandidate(value: override.proposedValue, origin: .manualOverride(reason: override.reason, revision: resultOverrideRevision)))
+            }
+            if candidates.isEmpty {
+                let reason = (metric == .hc ? base.hcUnavailableReason : base.rAHEUnavailableReason) ?? "\(metric.displayName) could not be extracted for this curve."
+                return AHEResultOffer(candidates: [], unavailableReason: reason)
             }
             return AHEResultOffer(candidates: candidates, unavailableReason: nil)
         }
