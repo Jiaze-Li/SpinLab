@@ -243,3 +243,53 @@ def test_exports_hct_mr_percent_iv_fit_flags_and_excludes_trashed_from_overview(
     curves = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
     assert curves["src_mr/0"]["mr"] == [2.0, 0.0, 2.0]
     assert "mr" not in curves["src_iv/0"]
+
+
+def test_malformed_curve_entry_isolates_error_and_retains_valid_siblings(tmp_path: Path) -> None:
+    library = _make_library(tmp_path)
+    output = tmp_path / "public"
+    pair_plots = [
+        {"signal": "1st X", "harmonic": 1, "component": "x", "xQuantity": "field", "temperatureK": 10.0,
+         "loop": {"height": 1.0, "unit": "Ω", "scatter": 0.1, "ratio": 10, "centre": 0.0}},
+        {"signal": "3rd X", "harmonic": 3, "component": "x", "xQuantity": "field", "temperatureK": 10.0,
+         "loop": {"height": 2.0, "unit": "Ω", "scatter": 0.1, "ratio": 20, "centre": 0.0}},
+    ]
+    # 1. Missing 'y' on second curve only.
+    add_record(library, "src_pair", pair_plots, uid=UID, method="3w", device="30deg")
+    _add_curves(library, "src_pair", [
+        {"id": "0", "x": [1.0, 2.0], "y": [3.0, 4.0]},
+        {"id": "1", "x": [1.0, 2.0]},
+    ])
+    # 2. Non-list 'y' on second curve and a non-dict malformed entry without an id.
+    add_record(library, "src_nonlist", pair_plots, uid=UID, method="3w", device="60deg")
+    _add_curves(library, "src_nonlist", [
+        {"id": "0", "x": [5.0, 6.0], "y": [7.0, 8.0]},
+        {"id": "1", "x": [5.0, 6.0], "y": None},
+        "not-a-dict",
+    ])
+    # 3. Whole-file corruption ('curves' is not a list).
+    add_record(library, "src_corrupt", pair_plots, uid=UID, method="3w", device="90deg")
+    _write_json(
+        library / "_spinlab" / "raw_plots" / "curves" / UID / "src_corrupt.json",
+        {"schema": "spinlab.raw-plot-curves/v1", "sourceID": "src_corrupt", "sampleUID": UID, "curves": "bad"},
+    )
+
+    result = _run_export(library, output)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    overview = json.loads((output / "raw-plots" / "overview.json").read_text())
+    sample = overview["samples"][0]
+    assert {l["id"] for l in sample["loops"]} == {"src_pair/0", "src_nonlist/0"}
+    assert {s["id"] for s in sample["series"]} == {"src_pair/0", "src_nonlist/0"}
+    curves = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    assert curves == {
+        "src_pair/0": {"x": [1.0, 2.0], "y": [3.0, 4.0]},
+        "src_nonlist/0": {"x": [5.0, 6.0], "y": [7.0, 8.0]},
+    }
+
+    report = json.loads((output / "data" / "export_report.json").read_text())
+    unreadable = [w["asset_key"] for w in report["warnings"] if w["code"] == "raw_plot_curve_unreadable"]
+    assert unreadable.count(f"index/{UID}/src_pair.json") == 1
+    assert unreadable.count(f"index/{UID}/src_nonlist.json") == 1
+    assert unreadable.count(f"index/{UID}/src_corrupt.json") == 2
+

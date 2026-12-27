@@ -17,13 +17,15 @@ struct RawPlotStore {
     var lease: LibraryWriteLease = .shared
     var fileManager: FileManager = .default
 
-    /// The stored record; nil when there is none or another version of SpinLab wrote it in another form.
+    /// The stored record; nil when there is none, another version of SpinLab wrote it in another form, or its identity disagrees with its path.
     func record(sampleUID: String, sourceID: String) throws -> RawPlotRecord? {
         let url = recordURL(sampleUID, sourceID)
         guard fileManager.fileExists(atPath: url.path) else { return nil }
         let data = try Data(contentsOf: url)
         guard try JSONDecoder().decode(Schema.self, from: data).schema == RawPlotRecord.schemaName else { return nil }
-        return try JSONDecoder().decode(RawPlotRecord.self, from: data)
+        let decoded = try JSONDecoder().decode(RawPlotRecord.self, from: data)
+        guard decoded.sampleUID == sampleUID, decoded.sourceID == sourceID else { return nil }
+        return decoded
     }
 
     func hasRecord(sampleUID: String, sourceID: String) -> Bool {
@@ -42,9 +44,16 @@ struct RawPlotStore {
         }
     }
 
-    /// Whether the curves and every picture the record names, with its recorded size, are on disk.
+    /// Whether the curves (readable, expected schema, matching identity) and every picture the record names, with its recorded size, are on disk.
     func hasAllFiles(_ record: RawPlotRecord) throws -> Bool {
-        guard fileManager.fileExists(atPath: curvesURL(record.sampleUID, record.sourceID).path) else { return false }
+        let curvesPath = curvesURL(record.sampleUID, record.sourceID)
+        guard fileManager.fileExists(atPath: curvesPath.path),
+              let curvesData = try? Data(contentsOf: curvesPath),
+              let curves = try? JSONDecoder().decode(RawPlotCurves.self, from: curvesData),
+              curves.schema == RawPlotCurves.schemaName,
+              curves.sampleUID == record.sampleUID,
+              curves.sourceID == record.sourceID
+        else { return false }
         let folder = imagesURL(record.sampleUID, record.sourceID)
         for plot in record.plots {
             let path = folder.appending(path: plot.image).path

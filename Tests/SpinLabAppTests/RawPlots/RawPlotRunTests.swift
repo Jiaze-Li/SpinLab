@@ -61,6 +61,53 @@ struct RawPlotRunTests {
         #expect(try cli(["list"], e).output?.contains(declined) == true)
     }
 
+    @Test("Swapped or malformed curve files and mismatched records are detected and redrawn (#959, #960)")
+    func redrawsMismatchedOrCorruptCurvesAndRecords() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let sourceA = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        let sourceB = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        _ = try report(["draw", "--all"], e)
+
+        let store = RawPlotStore(rootURL: e.root)
+        let recordA = try #require(try store.record(sampleUID: e.s.uidA, sourceID: sourceA))
+        let curvesAURL = e.root.appending(path: "\(RawPlotStore.curvesPath)/\(e.s.uidA)/\(sourceA).json")
+        let curvesBURL = e.root.appending(path: "\(RawPlotStore.curvesPath)/\(e.s.uidA)/\(sourceB).json")
+        let originalCurvesAData = try Data(contentsOf: curvesAURL)
+
+        // 1. Curves file replaced with another Source's file (valid schema, wrong sourceID).
+        try Data(contentsOf: curvesBURL).write(to: curvesAURL)
+        #expect(try store.hasAllFiles(recordA) == false)
+        #expect(try report(["draw", "--source", sourceA], e).drawn == 1)
+        let restoredA = try JSONDecoder().decode(RawPlotCurves.self, from: Data(contentsOf: curvesAURL))
+        #expect(restoredA.sourceID == sourceA && restoredA.sampleUID == e.s.uidA)
+        #expect(try Data(contentsOf: curvesAURL) == originalCurvesAData)
+
+        // 2. Curves file with malformed curve entry (missing "y").
+        var json = try #require(try JSONSerialization.jsonObject(with: originalCurvesAData) as? [String: Any])
+        var curves = try #require(json["curves"] as? [[String: Any]])
+        curves[0].removeValue(forKey: "y")
+        json["curves"] = curves
+        try JSONSerialization.data(withJSONObject: json).write(to: curvesAURL)
+        #expect(try store.hasAllFiles(recordA) == false)
+        #expect(try report(["draw", "--source", sourceA], e).drawn == 1)
+        #expect(try store.hasAllFiles(recordA) == true)
+
+        // 3. Corrupt JSON curves file.
+        try Data("{".utf8).write(to: curvesAURL)
+        #expect(try store.hasAllFiles(recordA) == false)
+        #expect(try report(["draw", "--source", sourceA], e).drawn == 1)
+        #expect(try store.hasAllFiles(recordA) == true)
+
+        // 4. Index record replaced with mismatched sourceID.
+        let recordAURL = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(sourceA).json")
+        var recordJSON = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: recordAURL)) as? [String: Any])
+        recordJSON["sourceID"] = sourceB
+        try JSONSerialization.data(withJSONObject: recordJSON).write(to: recordAURL)
+        #expect(try store.record(sampleUID: e.s.uidA, sourceID: sourceA) == nil)
+        #expect(try report(["draw", "--source", sourceA], e).drawn == 1)
+        #expect(try store.record(sampleUID: e.s.uidA, sourceID: sourceA)?.sourceID == sourceA)
+    }
+
     @Test("The number table has one row per recorded loop, with ΔR, its unit and its labels; it writes nothing in the Library")
     func table() throws {
         let e = try R.env(); defer { P2a.cleanup(e) }
