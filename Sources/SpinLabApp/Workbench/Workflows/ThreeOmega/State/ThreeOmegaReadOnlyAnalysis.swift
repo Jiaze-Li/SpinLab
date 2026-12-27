@@ -305,15 +305,33 @@ enum ThreeOmegaReadOnlyAnalysis {
         }
         for uid in selection.sampleUIDs {
             // Named 3ω or not named: always listed, with the reason when it cannot be analysed. Under another name: when
-            // its columns are a lock-in field sweep. A Source without a Dataset has no columns, so only its name can tell.
-            let datasets = catalog.datasets.filter {
-                $0.sampleUID == uid && ($0.workflowID == nil || !$0.workflowOrigin.isConfirmed || isThreeOmega($0)
-                    || isFieldSweep($0, rootURL: rootURL, service: service))
+            // its columns are a lock-in field sweep; a resolution or column-inspection failure is reported as failed, never dropped.
+            var datasets: [MeasurementCatalogEntry] = []
+            var failedForSample = 0
+            for entry in catalog.datasets where entry.sampleUID == uid {
+                if entry.workflowID == nil || !entry.workflowOrigin.isConfirmed || isThreeOmega(entry) {
+                    datasets.append(entry)
+                } else {
+                    switch fieldSweepCheck(entry, rootURL: rootURL, service: service) {
+                    case .yes:
+                        datasets.append(entry)
+                    case .no:
+                        continue
+                    case let .failed(reason):
+                        failedForSample += 1
+                        if chosen.insert(entry.datasetID).inserted {
+                            plan.settled.append(Input(
+                                datasetID: entry.datasetID, sourceID: entry.sourceID, sampleUID: entry.sampleUID,
+                                fileName: entry.originalFileName, status: "failed", reasons: [reason]
+                            ))
+                        }
+                    }
+                }
             }
             let sources = catalog.sourceOnly.filter { $0.sampleUID == uid && WorkflowKey.threeOmega.matches($0.workflowID) }
             datasets.forEach(choose)
             sources.forEach(settle)
-            if datasets.isEmpty, sources.isEmpty {
+            if datasets.isEmpty, sources.isEmpty, failedForSample == 0 {
                 let known = catalog.datasets.contains { $0.sampleUID == uid } || catalog.sourceOnly.contains { $0.sampleUID == uid }
                 plan.settled.append(Input(
                     sampleUID: uid, status: known ? "excluded" : "failed",
@@ -330,11 +348,16 @@ enum ThreeOmegaReadOnlyAnalysis {
         WorkflowKey.threeOmega.matches(WorkbenchV2InputRegistry.registration(for: entry)?.workflowID)
     }
 
-    private static func isFieldSweep(_ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService) -> Bool {
-        guard entry.datasetFormat == MeasurementTableCodec.format,
-              let resolved = try? service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
-        else { return false }
-        do { return try ThreeOmegaStandardReader.notAFieldSweep(resolved) == nil } catch { return false }
+    private enum FieldSweepCheck { case yes, no, failed(String) }
+
+    private static func fieldSweepCheck(_ entry: MeasurementCatalogEntry, rootURL: URL, service: LibraryAssetService) -> FieldSweepCheck {
+        guard entry.datasetFormat == MeasurementTableCodec.format else { return .no }
+        do {
+            let resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
+            return try ThreeOmegaStandardReader.notAFieldSweep(resolved) == nil ? .yes : .no
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 
     static let notATable = "not a measurement table"
