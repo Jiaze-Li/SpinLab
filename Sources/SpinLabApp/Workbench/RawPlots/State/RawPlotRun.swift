@@ -39,7 +39,11 @@ enum RawPlotRun {
         var plotsToReview = 0
         /// Sources that have no plot, and why.
         var withoutPlot: [Item] = []
-        /// Sources that could not be read this time; their earlier plots stay.
+        /// Selected measurements that are left out by rule, and why (`incomplete_scan`).
+        var excluded: [Item] = []
+        /// Selected Sample or Source IDs that name no stored measurement.
+        var notFound: [String] = []
+        /// Sources with a stored file or a reading that failed this time; their earlier plots stay.
         var failed: [Item] = []
     }
 
@@ -54,6 +58,8 @@ enum RawPlotRun {
         var channels: [EffectiveChannel]?
         var datasets: [MeasurementCatalogEntry] = []
         var standardization: StandardizationState?
+        /// Stored labels of this measurement that could not be read: a plot without them would look complete.
+        var unreadable: [String] = []
         var measuredAt: String?
         var measuredAtOrigin = ContextOrigin.unknown
 
@@ -98,24 +104,33 @@ enum RawPlotRun {
     }
 
     static func run(selection: Selection, rootURL: URL, service: LibraryAssetService, lease: LibraryWriteLease) throws -> Report {
-        let jobs = try jobs(selection, rootURL: rootURL, service: service)
+        let (jobs, excluded, notFound) = try jobs(selection, rootURL: rootURL, service: service)
         let store = RawPlotStore(rootURL: rootURL, lease: lease)
-        var report = Report(state: "nothingSelected")
+        let check = StoredFileCheck(service: service)
+        var report = Report(state: "nothingSelected", excluded: excluded, notFound: notFound)
         guard !jobs.isEmpty else { return report }
         report.sources = jobs.count
         let results = ParallelResults<(record: RawPlotRecord?, isNew: Bool, failures: [String])>(count: jobs.count)
         DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
             autoreleasepool {
                 let job = jobs[index]
-                if let old = current(job, in: store) {
-                    results.set((old, false, []), at: index)
-                    return
-                }
                 do {
+                    guard job.unreadable.isEmpty else { throw AppError.state(job.unreadable.joined(separator: " ")) }
+                    // Checked in every run, so that damage is said even while the plots drawn before it are still right.
+                    let source = job.datasets.isEmpty ? nil : try check.damage(assetID: job.sourceID, rootURL: rootURL)
+                        .map { "The stored original file is damaged or missing: \($0). The plots come from its Dataset." }
+                    if let old = current(job, in: store) {
+                        let inputs = job.datasets.isEmpty ? [job.sourceID] : job.datasets.map(\.datasetID)
+                        let damaged = try inputs.compactMap { id in
+                            try check.damage(assetID: id, rootURL: rootURL).map { "\(id): \($0). The plots drawn before stay." }
+                        }
+                        results.set((old, false, damaged + [source].compactMap { $0 }), at: index)
+                        return
+                    }
                     let drawn = try draw(job, rootURL: rootURL, service: service)
                     let record = record(job, drawn)
                     try store.save(record, images: drawn.images, curves: drawn.curves)
-                    results.set((record, true, drawn.failedDatasets), at: index)
+                    results.set((record, true, drawn.failedDatasets + [source].compactMap { $0 }), at: index)
                 } catch {
                     results.set((nil, false, [error.localizedDescription]), at: index)
                 }
@@ -148,7 +163,7 @@ enum RawPlotRun {
             let grouped = RawPlotConditionGrouping.build(sampleUID: uid, records: sampleRecords)
             try store.saveGroups(grouped)
         }
-        report.state = report.failed.isEmpty ? "done" : "partial"
+        report.state = report.failed.isEmpty && report.notFound.isEmpty ? "done" : "partial"
         return report
     }
 
@@ -163,12 +178,15 @@ enum RawPlotRun {
 
     // MARK: What to draw
 
-    private static func jobs(_ selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> [Job] {
+    private static func jobs(
+        _ selection: Selection, rootURL: URL, service: LibraryAssetService
+    ) throws -> (jobs: [Job], excluded: [Report.Item], notFound: [String]) {
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
         for issue in catalog.decodeIssues {
             fputs("[SpinLab] RawPlotRun: \(issue)\n", stderr)
         }
         var jobs: [[String]: Job] = [:]
+        var excluded: [Report.Item] = []
         for entry in catalog.datasets where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
             let key = [entry.sampleUID, entry.sourceID]
             var job = jobs[key] ?? Job(
@@ -180,14 +198,28 @@ enum RawPlotRun {
             jobs[key] = job
         }
         for entry in catalog.sourceOnly where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
-            if case .notStandardized(code: "incomplete_scan", _) = entry.standardization { continue }
+            if case let .notStandardized(code: "incomplete_scan", detail) = entry.standardization {
+                excluded.append(.init(
+                    sourceID: entry.sourceID, sampleUID: entry.sampleUID, fileName: entry.originalFileName, reasons: ["incomplete_scan: \(detail)"]
+                ))
+                continue
+            }
             jobs[[entry.sampleUID, entry.sourceID]] = Job(
                 sourceID: entry.sourceID, sampleUID: entry.sampleUID, sampleName: entry.sampleDisplayName, fileName: entry.originalFileName,
                 workflowID: entry.workflowID, conditions: entry.conditions, channels: entry.effectiveChannels, standardization: entry.standardization,
                 measuredAt: entry.measuredAt, measuredAtOrigin: entry.measuredAtOrigin
             )
         }
-        return jobs.values.sorted { ($0.sampleUID, $0.sourceID) < ($1.sampleUID, $1.sourceID) }
+        for key in jobs.keys {
+            let ids = [jobs[key]!.sourceID] + jobs[key]!.datasets.map(\.datasetID)
+            jobs[key]!.unreadable = catalog.decodeIssues.filter { issue in ids.contains { issue.contains("'\($0)'") } }
+        }
+        let found = Set(jobs.values.flatMap { [$0.sampleUID, $0.sourceID] } + excluded.flatMap { [$0.sampleUID, $0.sourceID] })
+        let asked = (selection.sampleUIDs ?? []).union(selection.sourceIDs ?? [])
+        return (
+            jobs.values.sorted { ($0.sampleUID, $0.sourceID) < ($1.sampleUID, $1.sourceID) },
+            excluded.sorted { ($0.sampleUID, $0.sourceID) < ($1.sampleUID, $1.sourceID) }, asked.subtracting(found).sorted()
+        )
     }
 
     private static func record(_ job: Job, _ drawn: Drawn) -> RawPlotRecord {

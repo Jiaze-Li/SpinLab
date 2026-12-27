@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -285,6 +286,10 @@ def _plot(db: sqlite3.Connection, root: Path, plot_id: str, datasets: list[str],
     _write_json(root / rel / "manifest.json", {"title": title or "", "resolvedTitle": title or ""})
     if write_png:
         _write_png(root / rel / "plot.png")
+        data = (root / rel / "plot.png").read_bytes()
+        files = [{"name": "manifest.json", "sha256": "x", "size": 1},
+                 {"name": "plot.png", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}]
+        db.execute("UPDATE assets SET files_json = ? WHERE asset_id = ?", (json.dumps(files), plot_id))
 
 
 def test_v2_plots_are_exported_under_the_sample_their_inputs_belong_to(tmp_path: Path) -> None:
@@ -312,6 +317,26 @@ def test_v2_plots_are_exported_under_the_sample_their_inputs_belong_to(tmp_path:
     assert by_sample["PN2||STO|001"] == ["plt_both.png"]
     library = json.loads((output_dir / "data" / "library.json").read_text(encoding="utf-8"))
     assert library["sourceSummary"]["chartCount"] == 3
+
+
+def test_v2_plot_image_that_is_not_the_registered_one_is_named_and_not_exported(tmp_path: Path) -> None:
+    root, db = _v2_library(tmp_path, [("PN1||STO|001", "smp_a")])
+    _source_for(db, "src_a", "smp_a")
+    _dataset(db, "ds_a", "src_a")
+    _plot(db, root, "plt_good", ["ds_a"])
+    _plot(db, root, "plt_changed", ["ds_a"])
+    db.commit()
+    db.close()
+    image = root / "storage" / "plt_changed" / "rev_1" / "plot.png"
+    data = image.read_bytes()
+    image.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+
+    output_dir = tmp_path / "out"
+    result = _run_export(root, output_dir)
+    assert result.returncode == 0, result.stderr + "\n" + result.stdout
+    report = _read_report(output_dir)
+    assert [asset["source_file"] for asset in report["assetStats"]["assets"]] == ["plt_good.png"]
+    assert [w["plot_id"] for w in report["warnings"] if w["code"] == "damaged_active_chart_image"] == ["plt_changed"]
 
 
 def test_v2_plots_that_are_not_ready_or_not_owned_are_left_out(tmp_path: Path) -> None:

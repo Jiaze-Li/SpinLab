@@ -113,15 +113,18 @@ def _beside(record: dict[str, Any], plot: dict[str, Any], test: str | None) -> b
     )
 
 
-def _curves_with_reason(root: Path, uid: str, source_id: str) -> tuple[dict[str, dict[str, Any]], str | None, set[str], bool]:
+def _curves_with_reason(root: Path, uid: str, source_id: str, digest: Any) -> tuple[dict[str, dict[str, Any]], str | None, set[str], bool]:
     """(drawn points by plot id, file-level warning code, malformed curve plot ids, whether an entry lacked a valid id)."""
     path = root / "curves" / uid / f"{source_id}.json"
     if not path.is_file():
         return {}, None, set(), False
     try:
-        stored = read_json(path)
+        data = path.read_bytes()
+        stored = json.loads(data)
     except (OSError, ValueError):
         return {}, "raw_plot_curve_unreadable", set(), False
+    if digest is not None and hashlib.sha256(data).hexdigest() != digest:
+        return {}, "raw_plot_curve_digest_mismatch", set(), False
     if not isinstance(stored, dict) or stored.get("schema") != CURVES_SCHEMA:
         return {}, "raw_plot_curve_unreadable", set(), False
     if stored.get("sampleUID") != uid or stored.get("sourceID") != source_id:
@@ -260,6 +263,7 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
     overview: list[dict[str, Any]] = []
     curves: dict[str, dict[str, Any]] = {}
     warnings: list[dict[str, Any]] = []
+    unverified = 0
     facts = {sample.get("id"): sample for sample in samples if isinstance(sample, dict)}
     for uid, key in uid_to_key.items():
         if not _UID.match(uid):
@@ -290,7 +294,9 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                     "asset_key": f"index/{uid}/{path.name}",
                 })
                 continue
-            points, curve_error, bad_curve_ids, has_unindexed_error = _curves_with_reason(root, uid, path.stem)
+            points, curve_error, bad_curve_ids, has_unindexed_error = _curves_with_reason(root, uid, path.stem, record.get("curvesSHA256"))
+            if points and record.get("curvesSHA256") is None:
+                unverified += 1
             warned_ids: set[str] = set()
             for plot in raw_plots_list or []:
                 if not isinstance(plot, dict):
@@ -318,6 +324,8 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                             code = "raw_plot_curve_missing"
                         if code == "raw_plot_curve_identity_mismatch":
                             message = "A recorded loop curve file belongs to another Sample or Source and was rejected."
+                        elif code == "raw_plot_curve_digest_mismatch":
+                            message = "A recorded loop curve file was changed after it was drawn; run raw-plots draw to rebuild it."
                         elif code == "raw_plot_curve_unreadable":
                             message = "A recorded loop curve file could not be read or has an unexpected schema."
                         else:
@@ -389,6 +397,12 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 overview[-1]["paused"] = True
             if need_angles:
                 overview[-1]["needAngles"] = True
+    if unverified:
+        warnings.append({
+            "code": "raw_plot_curves_unverified",
+            "message": "Curve files drawn before their digest was recorded cannot be verified; run raw-plots draw to rebuild them.",
+            "value": unverified,
+        })
     return overview, curves, warnings
 
 
@@ -498,7 +512,7 @@ def add_raw_plot_counts(library_export: dict[str, Any], samples: dict[str, dict[
 
 
 def write_raw_plots(output_dir: Path, samples: dict[str, dict[str, Any]], pictures: dict[str, Path]) -> int:
-    """Writes the lists and the pictures that are not there yet, removes what no list names; returns the pictures added."""
+    """Writes the lists and the pictures that are not there yet or no longer hold their bytes, removes what no list names; returns the pictures added."""
     target = output_dir / OUTPUT_NAME
     if not samples:
         if target.exists():
@@ -507,7 +521,7 @@ def write_raw_plots(output_dir: Path, samples: dict[str, dict[str, Any]], pictur
     added = 0
     for sha, source in pictures.items():
         destination = target / "images" / sha[:2] / f"{sha}.png"
-        if destination.is_file():
+        if destination.is_file() and hashlib.sha256(destination.read_bytes()).hexdigest() == sha:
             continue
         data = source.read_bytes()
         if hashlib.sha256(data).hexdigest() != sha:

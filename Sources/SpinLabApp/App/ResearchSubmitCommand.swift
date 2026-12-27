@@ -52,6 +52,9 @@ struct ResearchSubmitResult: Codable, Equatable {
     var updateID: String?
     var topicLink: String?
     var updateLink: String?
+    /// What the calculation of this run came to, apart from `state`, which only says where the update is: `notRun` (nothing
+    /// was selected), `done`, `partial` (an input could not be read), `nothingToDraw` or `failed`.
+    var analysis = "notRun"
     var figures: Figures?
     var inputs: Inputs?
     var coverage: Coverage?
@@ -105,6 +108,7 @@ enum ResearchSubmitCommand {
         let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(words: words, environment: environment)
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
+        try InboxAgentCommandLine.removeEarlierResult(at: output)
 
         var result = ResearchSubmitResult(state: "notSaved", step: "figures")
         var figuresFolder: URL?
@@ -122,6 +126,7 @@ enum ResearchSubmitCommand {
                 draft.evidence = attachingFigures(to: draft.evidence, from: set.figures)
                 result.evidenceWithoutFigure = withoutFigure(draft.evidence)
                 figuresFolder = folder
+                result.analysis = report.state
                 result.figures = .init(
                     state: report.state, images: report.budget.actual.images, imageBytes: report.budget.actual.imageBytes,
                     dataBytes: report.budget.actual.dataBytes, seconds: report.elapsedSeconds
@@ -132,6 +137,7 @@ enum ResearchSubmitCommand {
                 )
                 result.coverage = coverage(of: set.coverage, samples: report.samples)
             } catch {
+                result.analysis = "failed"
                 result.reason = "The standard figures could not be drawn: \(error.localizedDescription). Nothing was saved."
                 result.retryable = true
                 result.next = ["Run the same command again; if it fails again, report the reason."]

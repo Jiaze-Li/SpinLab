@@ -132,7 +132,7 @@ final class V5111PersistenceFailSoftTests: XCTestCase {
         XCTAssertTrue(captured.contains("LibraryMeasurementDataStore"), "stderr: \(captured)")
     }
 
-    func testCorruptResultsIndexRebuildsWithLog() throws {
+    func testCorruptResultsIndexStopsTheSaveWithLogAndIsKept() throws {
         let root = try tmpDir("index-corrupt")
         defer { try? FileManager.default.removeItem(at: root) }
 
@@ -145,9 +145,11 @@ final class V5111PersistenceFailSoftTests: XCTestCase {
             pathResolver: LibraryPathResolver(libraryRootURL: root)
         )
         let capture = StderrCapture()
-        XCTAssertNoThrow(try useCase.execute(sampleKey: "sk", payload: makePayload(), imageData: Data("png".utf8)))
+        XCTAssertThrowsError(try useCase.execute(sampleKey: "sk", payload: makePayload(), imageData: Data("png".utf8)))
         let captured = capture.stop()
 
+        // An index that cannot be read may still list saved results, so a save never replaces it (#987).
+        XCTAssertEqual(try Data(contentsOf: indexURL), Data("bad json".utf8))
         // Log tag centralized into LibraryChartIndexStore (Debt #3 storage boundary) —
         // was "[PersistChartArtifact]" when this decode/log lived in the UseCase directly.
         XCTAssertTrue(captured.contains("LibraryChartIndexStore"), "stderr: \(captured)")

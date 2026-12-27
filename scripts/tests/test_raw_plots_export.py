@@ -252,6 +252,49 @@ def test_damage_is_reported_and_a_wrong_picture_stops_the_export(library: Path, 
     assert _run_export(library, output).returncode != 0
 
 
+def test_a_published_picture_changed_in_place_is_written_again(library: Path, tmp_path: Path) -> None:
+    """The name of a published picture is its digest: other bytes of the same length under it are not that picture."""
+    output = tmp_path / "public"
+    export(library, output)
+    published = sorted((output / "raw-plots" / "images").rglob("*.png"))[0]
+    good = published.read_bytes()
+    damaged = good[:-1] + bytes([good[-1] ^ 1])
+    published.write_bytes(damaged)
+    assert "5 pictures, 1 new" in export(library, output)
+    assert published.read_bytes() == good
+    assert "5 pictures, 0 new" in export(library, output)
+
+    # With no trustworthy original either, the export stops instead of leaving the wrong picture as a success.
+    published.write_bytes(damaged)
+    originals = [path for path in (library / "_spinlab" / "raw_plots" / "images").rglob("*.png") if path.read_bytes() == good]
+    originals[0].write_bytes(damaged)
+    assert _run_export(library, output).returncode != 0
+
+
+def test_a_curve_changed_after_drawing_is_not_published_and_one_without_a_digest_is_named(library: Path, tmp_path: Path) -> None:
+    for source in ("src_good", "src_changed", "src_old"):
+        add_loop(library, source, 3, "x")
+    root = library / "_spinlab" / "raw_plots"
+    for source in ("src_good", "src_changed"):
+        record = root / "index" / UID / f"{source}.json"
+        digest = hashlib.sha256((root / "curves" / UID / f"{source}.json").read_bytes()).hexdigest()
+        _write_json(record, {**json.loads(record.read_text()), "curvesSHA256": digest})
+    path = root / "curves" / UID / "src_changed.json"
+    stored = json.loads(path.read_text())
+    stored["curves"][0]["y"][0] = 9.25e-5  # one number, still a valid curve
+    _write_json(path, stored)
+
+    output = tmp_path / "public"
+    export(library, output)
+    published = json.loads((output / "raw-plots" / "curves" / f"{UID}.json").read_text())["curves"]
+    assert set(published) == {"src_good/0", "src_old/0"}
+    warnings = json.loads((output / "data" / "export_report.json").read_text())["warnings"]
+    changed = [w for w in warnings if w["code"] == "raw_plot_curve_digest_mismatch"]
+    assert [w["asset_key"] for w in changed] == [f"index/{UID}/src_changed.json"]
+    unverified = [w for w in warnings if w["code"] == "raw_plot_curves_unverified"]
+    assert len(unverified) == 1 and unverified[0]["value"] == 1, "an old record says so once, not as verified"
+
+
 def test_limits_and_temperatures() -> None:
     assert raw_plot_limits(FAIL_RAW_PLOT_COUNT)[1] == [] and raw_plot_limits(FAIL_RAW_PLOT_COUNT + 1)[1]
     assert [temperature_group(v) for v in (10.02, 2.5, 1.9, 300.4, 300.6, None)] == [10.02, 2.5, 1.9, 300.4, 300.6, None]

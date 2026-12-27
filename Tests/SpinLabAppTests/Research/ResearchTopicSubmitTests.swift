@@ -84,7 +84,7 @@ struct ResearchTopicSubmitTests {
         #expect(result.inputs?.selected == 2 && result.inputs?.analyzed == 2 && result.inputs?.notAnalyzed.isEmpty == true)
         let coverage = try #require(result.coverage)
         #expect(coverage.total == 3 && coverage.byState["drawn"] == 3 && coverage.notDrawn.isEmpty)
-        #expect((result.figures?.images ?? 0) > 0 && result.figures?.state == "done")
+        #expect((result.figures?.images ?? 0) > 0 && result.figures?.state == "done" && result.analysis == "done")
 
         // The update is what SpinLab drew: figures and coverage are in it, and the evidence got its figures.
         let topicID = try #require(result.topicID), updateID = try #require(result.updateID)
@@ -209,6 +209,7 @@ struct ResearchTopicSubmitTests {
         let out = try w.run(["--draft", try w.write(w.draft(withEvidence: false)).path])
         let result = try Self.decode(out)
         #expect(out.exitCode == 0 && result.state == "localOnly" && result.figures == nil && result.coverage == nil && result.inputs == nil)
+        #expect(result.analysis == "notRun", "saved is not analysed")
         let stored = try JSONDecoder().decode(ResearchUpdate.self, from: Data(contentsOf: w.e.root.appending(path: "records/research/\(try #require(result.topicID))/updates/\(try #require(result.updateID))/update.json")))
         #expect(stored.figures.isEmpty && stored.coverage.isEmpty)
     }
