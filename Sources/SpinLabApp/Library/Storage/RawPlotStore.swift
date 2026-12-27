@@ -39,11 +39,69 @@ struct RawPlotStore {
     func records() throws -> [RawPlotRecord] {
         let folder = rootURL.appending(path: Self.indexPath, directoryHint: .isDirectory)
         guard fileManager.fileExists(atPath: folder.path) else { return [] }
-        return try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).flatMap { sample in
-            try fileManager.contentsOfDirectory(at: sample, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-                .filter { $0.pathExtension == "json" }
-                .map { try JSONDecoder().decode(RawPlotRecord.self, from: Data(contentsOf: $0)) }
+        let sampleEntries: [URL]
+        do {
+            sampleEntries = try fileManager.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: .skipsHiddenFiles
+            )
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to list raw plot index directory", metadata: [
+                "path": folder.path,
+                "reason": error.localizedDescription
+            ])
+            throw error
         }
+        var results: [RawPlotRecord] = []
+        let decoder = JSONDecoder()
+        for sampleDir in sampleEntries {
+            guard (try? sampleDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
+            let expectedSampleUID = sampleDir.lastPathComponent
+            let files: [URL]
+            do {
+                files = try fileManager.contentsOfDirectory(at: sampleDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            } catch {
+                AppLogger.shared.warning(.library, "Failed to list sample raw plot index directory", metadata: [
+                    "sampleUID": expectedSampleUID,
+                    "reason": error.localizedDescription
+                ])
+                continue
+            }
+            for fileURL in files where fileURL.pathExtension == "json" {
+                let expectedSourceID = fileURL.deletingPathExtension().lastPathComponent
+                do {
+                    let data = try Data(contentsOf: fileURL)
+                    let header = try decoder.decode(Schema.self, from: data)
+                    guard header.schema == RawPlotRecord.schemaName else {
+                        AppLogger.shared.warning(.library, "Unexpected schema in raw plot record", metadata: [
+                            "sampleUID": expectedSampleUID,
+                            "sourceID": expectedSourceID,
+                            "schema": header.schema
+                        ])
+                        continue
+                    }
+                    let decoded = try decoder.decode(RawPlotRecord.self, from: data)
+                    guard decoded.sampleUID == expectedSampleUID, decoded.sourceID == expectedSourceID else {
+                        AppLogger.shared.warning(.library, "Raw plot record identity disagrees with path", metadata: [
+                            "expectedSampleUID": expectedSampleUID,
+                            "actualSampleUID": decoded.sampleUID,
+                            "expectedSourceID": expectedSourceID,
+                            "actualSourceID": decoded.sourceID
+                        ])
+                        continue
+                    }
+                    results.append(decoded)
+                } catch {
+                    AppLogger.shared.warning(.library, "Failed to read or decode raw plot record", metadata: [
+                        "sampleUID": expectedSampleUID,
+                        "sourceID": expectedSourceID,
+                        "reason": error.localizedDescription
+                    ])
+                }
+            }
+        }
+        return results
     }
 
     /// Whether the curves (readable, expected schema, matching identity) and every picture the record names, with its recorded size, are on disk.

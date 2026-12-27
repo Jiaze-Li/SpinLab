@@ -107,7 +107,10 @@ def _is_signal(plot: dict[str, Any], test: str | None) -> bool:
 def _beside(record: dict[str, Any], plot: dict[str, Any], test: str | None) -> bool:
     """Whether a plot only accompanies the signal that the same file has as well. The page folds these."""
     return not _is_signal(plot, test) and any(
-        _is_signal(other, test) for other in record["plots"] if other.get("harmonic") == plot.get("harmonic"))
+        isinstance(other, dict) and _is_signal(other, test)
+        for other in (record.get("plots") or [])
+        if isinstance(other, dict) and other.get("harmonic") == plot.get("harmonic")
+    )
 
 
 def _curves_with_reason(root: Path, uid: str, source_id: str) -> tuple[dict[str, dict[str, Any]], str | None, set[str], bool]:
@@ -127,6 +130,7 @@ def _curves_with_reason(root: Path, uid: str, source_id: str) -> tuple[dict[str,
     if not isinstance(raw_curves, list):
         return {}, "raw_plot_curve_unreadable", set(), False
     curves_out: dict[str, dict[str, Any]] = {}
+    seen_ids: set[str] = set()
     bad_ids: set[str] = set()
     has_unindexed_error = False
     for curve in raw_curves:
@@ -134,13 +138,22 @@ def _curves_with_reason(root: Path, uid: str, source_id: str) -> tuple[dict[str,
             has_unindexed_error = True
             continue
         cid = curve["id"]
+        if cid in seen_ids:
+            curves_out.pop(cid, None)
+            bad_ids.add(cid)
+            continue
+        seen_ids.add(cid)
         x, y = curve.get("x"), curve.get("y")
-        if not isinstance(x, list) or not isinstance(y, list):
+        if not isinstance(x, list) or not isinstance(y, list) or len(x) != len(y):
             bad_ids.add(cid)
             continue
         entry: dict[str, Any] = {"x": x, "y": y}
-        if isinstance(curve.get("mr"), list):
-            entry["mr"] = curve["mr"]
+        mr = curve.get("mr")
+        if mr is not None:
+            if not isinstance(mr, list) or len(mr) != len(x):
+                bad_ids.add(cid)
+                continue
+            entry["mr"] = mr
         curves_out[cid] = entry
     return curves_out, None, bad_ids, has_unindexed_error
 
@@ -269,9 +282,24 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 continue
             if isinstance(record.get("fingerprint"), str):
                 source_fingerprints[path.stem] = record["fingerprint"]
+            raw_plots_list = record.get("plots")
+            if raw_plots_list is not None and not isinstance(raw_plots_list, list):
+                warnings.append({
+                    "code": "raw_plot_record_unreadable",
+                    "message": "A raw-value plot record could not be read, so its plots are not published.",
+                    "asset_key": f"index/{uid}/{path.name}",
+                })
+                continue
             points, curve_error, bad_curve_ids, has_unindexed_error = _curves_with_reason(root, uid, path.stem)
             warned_ids: set[str] = set()
-            for plot in record.get("plots") or []:
+            for plot in raw_plots_list or []:
+                if not isinstance(plot, dict):
+                    warnings.append({
+                        "code": "raw_plot_record_unreadable",
+                        "message": "A raw-value plot record could not be read, so its plots are not published.",
+                        "asset_key": f"index/{uid}/{path.name}",
+                    })
+                    continue
                 test_info = _test(record, plot)
                 files.setdefault(test_info["test"] or "unknown", set()).add(path.stem)
                 plot_ids.append(plot_id(record, plot))
@@ -430,7 +458,14 @@ def collect_raw_plots(library_root: Path, uid_to_key: dict[str, str]) -> tuple[d
             continue
         if uid not in uid_to_key:
             continue
-        for plot in record.get("plots") or []:
+        raw_plots_list = record.get("plots")
+        if raw_plots_list is not None and not isinstance(raw_plots_list, list):
+            warn("raw_plot_record_unreadable", "A raw-value plot record could not be read, so its plots are not published.", path)
+            continue
+        for plot in raw_plots_list or []:
+            if not isinstance(plot, dict):
+                warn("raw_plot_record_unreadable", "A raw-value plot record could not be read, so its plots are not published.", path)
+                continue
             image, sha = str(plot.get("image")), str(plot.get("sha256"))
             source = root / "images" / uid / path.stem / image
             if not _IMAGE.match(image) or not _SHA.match(sha) or not source.is_file():
