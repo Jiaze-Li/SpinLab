@@ -179,15 +179,14 @@ struct MeasurementRelay {
             var lines: [String] = []
             var batchesSnapshot = initial.batches
 
-            func persistBatch(_ name: String, _ batch: Batch, preserveAnswers: Bool = true) throws {
+            func persistBatch(_ name: String, _ batch: Batch) throws {
                 try store.mutate { fresh in
                     guard fresh.watchFolder == watch else { return }
                     var updated = batch
-                    if preserveAnswers,
-                       let existing = fresh.batches[name],
+                    if let existing = fresh.batches[name],
                        existing.signature == updated.signature,
-                       updated.answers == nil {
-                        updated.answers = existing.answers
+                       let existingAnswers = existing.answers {
+                        updated.answers = existingAnswers
                     }
                     fresh.batches[name] = updated
                     batchesSnapshot[name] = updated
@@ -201,7 +200,7 @@ struct MeasurementRelay {
                 var batch = Batch(signature: known?.signature ?? "", seenAt: known?.seenAt ?? now, state: "stopped", checked: "download", problems: problems, triedAt: now)
                 if known?.problems == problems { batch.notifiedAt = known?.notifiedAt }
                 if known?.state != batch.state || known?.problems != batch.problems { lines.append(batch.line(err.name)) }
-                try persistBatch(err.name, batch, preserveAnswers: false)
+                try persistBatch(err.name, batch)
             }
 
             for folder in scanned.folders {
@@ -215,12 +214,12 @@ struct MeasurementRelay {
                     var batch = Batch(signature: known?.signature ?? "", seenAt: known?.seenAt ?? now, state: "stopped", checked: "download", problems: problems, triedAt: now)
                     if known?.problems == problems { batch.notifiedAt = known?.notifiedAt }
                     if known?.state != batch.state || known?.problems != batch.problems { lines.append(batch.line(name)) }
-                    try persistBatch(name, batch, preserveAnswers: false)
+                    try persistBatch(name, batch)
                     continue
                 }
                 guard let known = batchesSnapshot[name], known.signature == signature else {
                     let settling = Batch(signature: signature, seenAt: now, state: "settling")
-                    try persistBatch(name, settling, preserveAnswers: false)
+                    try persistBatch(name, settling)
                     continue
                 }
                 guard Self.isDue(known, now: now) else { continue }
