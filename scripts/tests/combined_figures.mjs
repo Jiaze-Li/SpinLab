@@ -431,18 +431,20 @@ const tests = {
     assert.ok(sRatio >= 1.0 && sRatio <= 1.6, `expected small RT ratio in [1.0, 1.6], got ${sRatio}`);
   },
 
-  "angleDependenceWithPolar scales polar radii accurately across Ω, mΩ, and μΩ (measured and inferred)"() {
-    for (const [label, scale, expectedUnit] of [
-      ["1 Ω", 1, "Ω"],
-      ["2 mΩ", 0.002, "mΩ"],
-      ["5 μΩ", 5e-6, "μΩ"],
+  "angleDependenceWithPolar scales polar radii accurately across Ω, mΩ, μΩ, mV, and μV (measured and inferred)"() {
+    for (const [label, scale, expectedUnit, baseUnit] of [
+      ["1 Ω", 1, "Ω", "Ω"],
+      ["2 mΩ", 0.002, "mΩ", "Ω"],
+      ["5 μΩ", 5e-6, "μΩ", "Ω"],
+      ["2 mV", 0.002, "mV", "V"],
+      ["200 μV", 2e-4, "μV", "V"],
     ]) {
       const pts = [
         { angle: 0, value: scale },
         { angle: 90, value: -0.5 * scale },
         { angle: 180, value: 0.75 * scale },
       ];
-      const fig = F.angleDependenceWithPolar(pts, { unit: "Ω", harmonic: 3, size: "full", infer: true });
+      const fig = F.angleDependenceWithPolar(pts, { unit: baseUnit, harmonic: 3, size: "full", infer: true });
       assert.ok(fig.svg.includes(`3ω R_AHE (${expectedUnit})`), `${label}: expected axis unit ${expectedUnit}`);
 
       const circles = [...fig.svg.matchAll(/<circle([^>]*)>/g)].map((m) => {
