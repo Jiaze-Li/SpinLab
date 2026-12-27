@@ -270,7 +270,7 @@ try {
         updates: [...section.querySelectorAll('[data-research-updates] a')].map(a => a.href) };
     })()`), 'the Library shows research for the selected Sample');
     assert.equal(links.sample, input.sample1);
-    assert.ok(await run(`!!document.querySelector('a[href="./topics.html"]')`), 'the Library links to News');
+    assert.ok(await run(`!!document.querySelector('a[href="./news.html"]')`), 'the Library links to News');
     const topicURL = `${base}/topics.html?topic=${T1}`;
     assert.deepEqual(links.topics.sort(), [topicURL, `${base}/topics.html?topic=${input.topic2}`].sort());
     assert.ok(links.updates.includes(`${topicURL}&update=${input.week1}`), 'the original update is linked');

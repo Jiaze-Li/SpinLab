@@ -94,6 +94,7 @@ enum RawPlotRun {
         var images: [String: Data] = [:]
         var curves: [RawPlotCurves.Curve] = []
         var notDrawn: [String] = []
+        var failedDatasets: [String] = []
     }
 
     static func run(selection: Selection, rootURL: URL, service: LibraryAssetService, lease: LibraryWriteLease) throws -> Report {
@@ -102,21 +103,21 @@ enum RawPlotRun {
         var report = Report(state: "nothingSelected")
         guard !jobs.isEmpty else { return report }
         report.sources = jobs.count
-        let results = ParallelResults<(RawPlotRecord?, isNew: Bool, failure: String?)>(count: jobs.count)
+        let results = ParallelResults<(record: RawPlotRecord?, isNew: Bool, failures: [String])>(count: jobs.count)
         DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
             autoreleasepool {
                 let job = jobs[index]
                 if let old = current(job, in: store) {
-                    results.set((old, false, nil), at: index)
+                    results.set((old, false, []), at: index)
                     return
                 }
                 do {
                     let drawn = try draw(job, rootURL: rootURL, service: service)
                     let record = record(job, drawn)
                     try store.save(record, images: drawn.images, curves: drawn.curves)
-                    results.set((record, true, nil), at: index)
+                    results.set((record, true, drawn.failedDatasets), at: index)
                 } catch {
-                    results.set((nil, false, error.localizedDescription), at: index)
+                    results.set((nil, false, [error.localizedDescription]), at: index)
                 }
             }
         }
@@ -124,14 +125,17 @@ enum RawPlotRun {
             func item(_ reasons: [String]) -> Report.Item {
                 .init(sourceID: job.sourceID, sampleUID: job.sampleUID, fileName: job.fileName, reasons: reasons)
             }
-            guard let record = result?.0 else {
-                report.failed.append(item([result?.failure ?? "没有结果"]))
+            guard let record = result?.record else {
+                report.failed.append(item(result?.failures.isEmpty == false ? result!.failures : ["没有结果"]))
                 continue
             }
             if result?.isNew == true { report.drawn += 1 } else { report.unchanged += 1 }
             report.plots += record.plots.count
             report.plotsToReview += record.plots.filter { !$0.review.isEmpty }.count
             if record.plots.isEmpty { report.withoutPlot.append(item(record.notDrawn)) }
+            if let failures = result?.failures, !failures.isEmpty {
+                report.failed.append(item(failures))
+            }
         }
         if selection.sampleUIDs == nil, selection.sourceIDs == nil {
             report.removed = try store.removeRecords(notIn: Set(jobs.map { [$0.sampleUID, $0.sourceID] }))
@@ -148,9 +152,11 @@ enum RawPlotRun {
         return report
     }
 
-    /// The stored plots when they still show the measurement. A record that cannot be read is drawn again like a missing one.
+    /// The stored plots when they still show the measurement. A record that cannot be read or had partial Dataset failures is drawn again.
     private static func current(_ job: Job, in store: RawPlotStore) -> RawPlotRecord? {
-        guard let old = try? store.record(sampleUID: job.sampleUID, sourceID: job.sourceID), old.fingerprint == job.fingerprint,
+        guard let old = try? store.record(sampleUID: job.sampleUID, sourceID: job.sourceID),
+              old.fingerprint == job.fingerprint,
+              (old.failedDatasets ?? []).isEmpty,
               (try? store.hasAllFiles(old)) == true else { return nil }
         return old
     }
@@ -191,7 +197,8 @@ enum RawPlotRun {
             device: device(job.facts), temperatureK: TypedConditionAccessor.temperatureK(conditions: job.facts),
             measuredAt: job.measuredAt, measuredAtOrigin: job.measuredAt == nil ? nil : RawPlotLabelOrigin.of(job.measuredAtOrigin),
             inputs: job.datasets.map { .init(datasetID: $0.datasetID, revision: $0.revision) },
-            fingerprint: job.fingerprint, plots: drawn.plots, notDrawn: drawn.notDrawn
+            fingerprint: job.fingerprint, plots: drawn.plots, notDrawn: drawn.notDrawn,
+            failedDatasets: drawn.failedDatasets.isEmpty ? nil : drawn.failedDatasets
         )
     }
 
@@ -248,7 +255,9 @@ enum RawPlotRun {
         if drawn.plots.isEmpty, let first = datasetErrors.first {
             throw first.1
         }
-        drawn.notDrawn += datasetErrors.map(\.0)
+        let messages = datasetErrors.map(\.0)
+        drawn.notDrawn += messages
+        drawn.failedDatasets = messages
         return drawn
     }
 

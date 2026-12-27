@@ -31,7 +31,8 @@ struct RawPlotStore {
     }
 
     func hasRecord(sampleUID: String, sourceID: String) -> Bool {
-        fileManager.fileExists(atPath: recordURL(sampleUID, sourceID).path)
+        guard let decoded = try? record(sampleUID: sampleUID, sourceID: sourceID) else { return false }
+        return (decoded.failedDatasets ?? []).isEmpty
     }
 
     private struct Schema: Decodable { let schema: String }
@@ -379,4 +380,6 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
     var fingerprint: String
     var plots: [Plot]
     var notDrawn: [String]
+    /// Dataset-level read/decode failures on a multi-Dataset Source that still drew its valid siblings.
+    var failedDatasets: [String]? = nil
 }

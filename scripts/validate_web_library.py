@@ -28,6 +28,7 @@ def repo_root() -> Path:
 # Keep in step with WEB_TEMPLATE_FILES in export_static_library.py (a test checks both).
 WEB_TEMPLATE_FILES = [
     "index.html",
+    "news.html",
     "styles.css",
     "app-search.js",
     "app-notes-report.js",
@@ -284,7 +285,7 @@ def validate_no_runtime_function_overrides(output_dir: Path, errors: list[str]) 
 
 def validate_asset_versioning(output_dir: Path, errors: list[str]) -> None:
     """Exported pages must address every script/stylesheet with a content version, and not be cached."""
-    for page in ("index.html", "new-sample.html", "growth.html", "topics.html"):
+    for page in ("index.html", "news.html", "new-sample.html", "growth.html", "topics.html"):
         path = output_dir / page
         if not path.exists():
             continue

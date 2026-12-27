@@ -185,10 +185,35 @@ struct RawPlotFaultIsolationTests {
         try Data("not a valid matrix".utf8).write(to: badRevDir.appending(path: AFMDatasetCodec.matricesName))
 
         let report = try RawPlotCommand.draw(.init(), libraryRoot: s.root, lease: .shared)
-        #expect(report.state == "done" && report.failed.isEmpty)
-        let record = try #require(try RawPlotStore(rootURL: s.root).record(sampleUID: s.uidA, sourceID: ingested.sourceID))
+        #expect(report.state == "partial")
+        #expect(report.failed.count == 1)
+        #expect(report.failed[0].sourceID == ingested.sourceID)
+        #expect(report.failed[0].reasons.contains { $0.contains(badDatasetID) })
+        let store = RawPlotStore(rootURL: s.root)
+        let record = try #require(try store.record(sampleUID: s.uidA, sourceID: ingested.sourceID))
         #expect(!record.plots.isEmpty)
         #expect(record.plots.allSatisfy { $0.datasetID == goodDatasetID })
         #expect(record.notDrawn.contains { $0.contains(badDatasetID) })
+        #expect(record.failedDatasets?.contains { $0.contains(badDatasetID) } == true)
+        #expect(!store.hasRecord(sampleUID: s.uidA, sourceID: ingested.sourceID))
+
+        // Second run while corrupt: must NOT be cached as unchanged complete success.
+        let second = try RawPlotCommand.draw(.init(), libraryRoot: s.root, lease: .shared)
+        #expect(second.state == "partial")
+        #expect(second.unchanged == 0)
+        #expect(second.drawn == 1)
+        #expect(second.failed.count == 1)
+
+        // Repair the corrupt Dataset revision directory and verify the third run recovers to done.
+        let goodRevDir = s.root.appending(path: "storage/\(goodDatasetID)/rev_1", directoryHint: .isDirectory)
+        try FileManager.default.removeItem(at: badRevDir)
+        try FileManager.default.copyItem(at: goodRevDir, to: badRevDir)
+        let recovered = try RawPlotCommand.draw(.init(), libraryRoot: s.root, lease: .shared)
+        #expect(recovered.state == "done" && recovered.failed.isEmpty)
+        let repaired = try #require(try store.record(sampleUID: s.uidA, sourceID: ingested.sourceID))
+        #expect(repaired.failedDatasets == nil)
+        #expect(repaired.plots.contains { $0.datasetID == goodDatasetID })
+        #expect(repaired.plots.contains { $0.datasetID == badDatasetID })
+        #expect(store.hasRecord(sampleUID: s.uidA, sourceID: ingested.sourceID))
     }
 }

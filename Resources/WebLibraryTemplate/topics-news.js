@@ -76,7 +76,7 @@
       const fig = R.leadFigure(batch ? { ...reportData, figures: reportData.figures.filter((f) => f.harmonic !== 2) } : reportData);
       const copy = R.readingCopy(update);
       const samples = Array.isArray(reportData?.samples) ? reportData.samples : [];
-      const href = R.updateHref(topic.id, update.id);
+      const href = R.href({ topic: topic.id, update: update.id });
       const thumbSrc = fig && R.safeRel(fig.image) ? `./research/${topic.id}/updates/${update.id}/${fig.image}` : "";
       const subParts = [];
       const sHtml = sampleLinksHtml(samples, 2);
@@ -118,6 +118,17 @@
         : `<div class="rs-news-thumb"><img loading="lazy" src="${esc(thumbSrc)}" alt="${esc(thumbAlt)}" /></div>`) : ""}
     </li>`;
   }
+
+  const newsHref = (patch, base) => {
+    const p = new URLSearchParams(base ?? "");
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === undefined || value === "") p.delete(key);
+      else p.set(key, String(value));
+    }
+    const text = p.toString();
+    const page = typeof document !== "undefined" && document.getElementById("news-root") ? "./news.html" : "./topics.html";
+    return `${page}${text ? `?${text}` : ""}`;
+  };
 
   // d: { root, state, header, alertBox, setTitle, rerender }
   R.renderNews = async (d) => {
@@ -180,9 +191,9 @@
     }
 
     const readTab = (name, label, on) =>
-      `<a class="rs-tab" role="tab" aria-selected="${on}" data-show="${name}" href="${esc(R.href({ show: name === "all" ? null : name, n: null }, location.search))}">${label}</a>`;
+      `<a class="rs-tab" role="tab" aria-selected="${on}" data-show="${name}" href="${esc(newsHref({ show: name === "all" ? null : name, n: null }, location.search))}">${label}</a>`;
     const catTab = (name, label, on) =>
-      `<a class="rs-news-cat" role="tab" aria-selected="${on}" data-cat="${name}" href="${esc(R.href({ cat: name === "all" ? null : name, n: null }, location.search))}">${label}</a>`;
+      `<a class="rs-news-cat" role="tab" aria-selected="${on}" data-cat="${name}" href="${esc(newsHref({ cat: name === "all" ? null : name, n: null }, location.search))}">${label}</a>`;
 
     d.root.innerHTML = `<section class="rs-news-shell">
       <header class="rs-news-head">
@@ -204,7 +215,7 @@
       ${shown.length
         ? `<ol class="rs-news-list">${shown.map((it) => renderItem(it, read.has(it.id), reportDetails.get(it.id) || null)).join("")}</ol>`
         : `<p class="rs-empty" data-empty="unread">${unreadOnly ? "Nothing unread." : "No messages in this category."}</p>`}
-      ${pool.length > shown.length ? `<p class="rs-news-more"><a class="rs-news-more-btn" data-more href="${esc(R.href({ n: limit + PAGE }, location.search))}">Show older (${pool.length - shown.length} more)</a></p>` : ""}
+      ${pool.length > shown.length ? `<p class="rs-news-more"><a class="rs-news-more-btn" data-more href="${esc(newsHref({ n: limit + PAGE }, location.search))}">Show older (${pool.length - shown.length} more)</a></p>` : ""}
     </section>`;
     d.state("ready");
 
@@ -225,4 +236,34 @@
       d.rerender();
     });
   };
+
+  // Standalone Layer 1 bootstrap when served from news.html (without topics.html or research/).
+  const standaloneRoot = typeof document !== "undefined" ? document.getElementById("news-root") : null;
+  if (standaloneRoot) {
+    const state = (name) => { standaloneRoot.dataset.state = name; };
+    const alertBox = (text) => `<div class="rs-error" role="alert">${esc(text)}</div>`;
+    const setTitle = (text) => { document.title = `${text} - SpinLab`; };
+    const render = async () => {
+      state("loading");
+      await R.loadPublished?.();
+      try {
+        await R.renderNews({ root: standaloneRoot, state, alertBox, setTitle, rerender: render });
+      } catch (error) {
+        standaloneRoot.innerHTML = alertBox(`This page could not be drawn: ${error.message || error}`);
+        state("error");
+      }
+    };
+    window.addEventListener("pageshow", (event) => { if (event.persisted) void render(); });
+    window.addEventListener("popstate", () => { void render(); });
+    const follow = window.SpinLabMobileStore;
+    if (follow) {
+      follow.onRefresh?.(async () => {
+        if (standaloneRoot.dataset.state === "loading" || !(await R.dataChanged?.())) return;
+        const top = window.scrollY;
+        await render();
+        window.scrollTo(0, top);
+      });
+    }
+    void render();
+  }
 })();

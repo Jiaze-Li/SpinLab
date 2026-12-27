@@ -3,6 +3,7 @@ const CACHE_NAME = "spinlab-shell-__ASSET_VERSION__";
 const SHELL_URLS = [
   "./",
   "./index.html",
+  "./news.html",
   "./new-sample.html",
   "./growth.html",
   "./topics.html",
