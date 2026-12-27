@@ -18,6 +18,10 @@ isolated test launch, and then **both** paths are mandatory.
 `--spinlab-isolated-selftest` runs the real startup path headlessly (no window), prints a JSON
 report and exits 0.
 
+`LaunchArgumentGate` judges the arguments no headless tool took, before any live service exists: `--version` prints the
+version and exits 0, any other unknown `--` option prints an error and exits 2. Only the options above and the
+single-dash arguments macOS and Xcode add (`-psn_…`, `-NS…`, `-Apple…`) start the app.
+
 ## Contract (fail-closed, checked before any live service is built)
 
 - Both directories must be absolute, normalized, existing, not symbolic links, and contain the
