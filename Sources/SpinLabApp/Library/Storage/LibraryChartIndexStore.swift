@@ -29,7 +29,7 @@ struct ChartIndexMutationResult {
 /// Three distinct read semantics are preserved as three distinct method families,
 /// on purpose — collapsing them behind a single Bool or Optional is exactly the
 /// kind of policy-via-flag this type exists to avoid:
-/// - mutation/save: missing → empty index, corrupt → rebuild empty + log
+/// - mutation/save: missing → empty index, unreadable → throw; corrupt → throw for the results index, rebuild empty + log for the plot index
 /// - destructive:    missing → nil,        corrupt → throw
 /// - audit:          `.ok` / `.missing` / `.corrupt`
 struct LibraryChartIndexStore {
