@@ -350,13 +350,19 @@
       const { hasVt1, hasVt3, hasVtHc, activeVtMode } = resolveVtMode(sample, activeDevice);
       const vtModes = [["1w", "1ω", hasVt1], ["3w", "3ω", hasVt3], ["hc", "Hc", hasVtHc]];
       const hasAnyVt = Boolean(activeVtMode);
+      const showVtCard = hasAnyVt || tempDevices.some((dev) => {
+        const devLoops = (sample.loops ?? []).filter((l) => l.device === dev);
+        return new Set(devLoops.filter((l) => l.harmonic === 1 && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2
+          || new Set(devLoops.filter((l) => l.harmonic === 3 && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2
+          || new Set(devLoops.filter((l) => Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
+      });
       const vtBtns = `<div class="ov-seg-mini" role="group" aria-label="Quantity vs T">${vtModes.map(([k, lbl, ok]) => `<button type="button" class="ov-vt-mode-btn" data-vt-mode="${k}" aria-pressed="${activeVtMode === k}"${ok ? "" : " disabled"}>${lbl}</button>`).join("")}</div>`;
-      parts.push(`<div class="ov-row-2${hasAnyVt ? "" : " ov-single"} ov-temp-sec" data-device="${escapeHtml(activeDevice)}">
+      parts.push(`<div class="ov-row-2${showVtCard ? "" : " ov-single"} ov-temp-sec" data-device="${escapeHtml(activeDevice)}">
         <section class="ov-group-card" data-fig-id="temp-stack" data-drill-test="AHE">
           <div class="ov-group-head"><h3>Temperature evolution — stacked</h3><select class="ov-temp-device" aria-label="Device">${dOpts}</select></div>
           <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for Temperature evolution"><div class="ov-fig-placeholder">Loading…</div></div>
         </section>
-        ${hasAnyVt ? `<section class="ov-group-card" data-fig-id="temp-vt" data-drill-test="AHE">
+        ${showVtCard ? `<section class="ov-group-card" data-fig-id="temp-vt" data-drill-test="AHE">
           <div class="ov-group-head"><h3>R_AHE vs T</h3>${vtBtns}</div>
           <div class="ov-fig-box" role="button" tabindex="0" aria-label="Open recorded plots for R_AHE vs T"><div class="ov-fig-placeholder">Loading…</div></div>
         </section>` : ""}
@@ -403,6 +409,14 @@
     return `<div class="ov-open-body">${parts.join("")}</div>`;
   }
 
+  function excitationLabelOf(source) {
+    if (!source) return "";
+    return [
+      Number.isFinite(source.currentMA) ? draw.current(source.currentMA) : "",
+      Number.isFinite(source.frequencyHz) ? `${Number(source.frequencyHz.toPrecision(3))} Hz` : "",
+    ].filter(Boolean).join(", ");
+  }
+
   function excitationMatches(e, targetI, targetF) {
     return Number.isFinite(e.currentMA) && Number.isFinite(targetI)
       && Math.abs(e.currentMA) === Math.abs(targetI)
@@ -413,40 +427,61 @@
     const devItems = (items ?? []).filter((e) => e.device === dev);
     const block = preferredBlock(sample);
     if (block?.excitationGroupID) {
-      if (devItems.some((e) => e.excitationGroupID === block.excitationGroupID)) {
-        const targetExID = block.excitationGroupID;
-        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: true };
-      }
-      const ref = devItems[0];
-      if (ref?.excitationGroupID) {
-        const targetExID = ref.excitationGroupID;
-        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
-      }
-      if (ref && Number.isFinite(ref.currentMA)) {
-        const targetI = ref.currentMA;
-        const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
-        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
-      }
-      return { match: () => false, followedBlock: false };
+      const targetExID = block.excitationGroupID;
+      const targetI = Number.isFinite(block.currentMA) ? block.currentMA : undefined;
+      const targetF = Number.isFinite(block.frequencyHz) ? block.frequencyHz : null;
+      const match = (e) => e.excitationGroupID === targetExID;
+      return {
+        excitationGroupID: targetExID,
+        currentMA: targetI,
+        frequencyHz: targetF,
+        label: excitationLabelOf(block),
+        hasMatch: devItems.some(match),
+        explicit: true,
+        match,
+      };
     }
     if (block && Number.isFinite(block.currentMA)) {
       const targetI = block.currentMA;
       const targetF = Number.isFinite(block.frequencyHz) ? block.frequencyHz : null;
-      if (devItems.some((e) => excitationMatches(e, targetI, targetF))) {
-        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: true };
-      }
+      const match = (e) => excitationMatches(e, targetI, targetF);
+      return {
+        currentMA: targetI,
+        frequencyHz: targetF,
+        label: excitationLabelOf(block),
+        hasMatch: devItems.some(match),
+        explicit: true,
+        match,
+      };
     }
     const ref = devItems[0];
     if (ref?.excitationGroupID) {
       const targetExID = ref.excitationGroupID;
-      return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
+      const match = (e) => e.excitationGroupID === targetExID;
+      return {
+        excitationGroupID: targetExID,
+        currentMA: Number.isFinite(ref.currentMA) ? ref.currentMA : undefined,
+        frequencyHz: Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null,
+        label: excitationLabelOf(ref),
+        hasMatch: true,
+        explicit: false,
+        match,
+      };
     }
     if (ref && Number.isFinite(ref.currentMA)) {
       const targetI = ref.currentMA;
       const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
-      return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
+      const match = (e) => excitationMatches(e, targetI, targetF);
+      return {
+        currentMA: targetI,
+        frequencyHz: targetF,
+        label: excitationLabelOf(ref),
+        hasMatch: true,
+        explicit: false,
+        match,
+      };
     }
-    return { match: () => false, followedBlock: false };
+    return { label: "", hasMatch: false, explicit: false, match: () => false };
   }
 
   function resolveVtMode(sample, dev) {
@@ -498,11 +533,23 @@
       const box = el.querySelector(".ov-fig-box");
       if (!cf) { box.innerHTML = `<div class="ov-fig-placeholder">${escapeHtml(id)}</div>`; return; }
       if (!curves) { box.innerHTML = `<div class="ov-fig-placeholder">Curves could not be loaded.</div>`; return; }
-      if (!res || !res.svg) { el.hidden = true; return; }
+      if (!res || !res.svg) { figData.delete(box); delete box.dataset.empty; box.removeAttribute("aria-disabled"); el.hidden = true; return; }
+      delete box.dataset.empty;
+      box.removeAttribute("aria-disabled");
       el.hidden = false;
       box.innerHTML = res.svg;
       const figTitle = title || el.querySelector("h3, h4, .ov-fig-slot-label")?.textContent?.trim() || id;
       figData.set(box, { title: `${sample.name} · ${figTitle}`, svg: res.svg, caption: res.caption || "", drillTest: el.dataset.drillTest || "", sampleUid: sample.uid });
+    };
+    const setFigEmpty = (id, message) => {
+      const el = card.querySelector(`[data-fig-id="${id}"]`);
+      if (!el) return;
+      const box = el.querySelector(".ov-fig-box");
+      figData.delete(box);
+      box.dataset.empty = "true";
+      box.setAttribute("aria-disabled", "true");
+      el.hidden = false;
+      box.innerHTML = `<div class="ov-fig-placeholder ov-fig-empty">${escapeHtml(message)}</div>`;
     };
 
     const series = sample.series ?? [];
@@ -539,6 +586,7 @@
       const dev = tempSec.dataset.device;
       const lockin = series.filter((e) => e.harmonic && e.device === dev && Number.isFinite(e.temperatureK));
       const bridge = series.filter((e) => e.test === "AHE" && e.component == null && e.device === dev && Number.isFinite(e.temperatureK));
+      let activeExLabel = "";
       if (lockin.length) {
         const ex = resolveTempExcitation(sample, dev, lockin);
         const byHarmTemp = new Map();
@@ -548,27 +596,44 @@
         });
         const tempEntries = [...byHarmTemp.values()];
         const sampleEntry = tempEntries[0];
-        const exLabel = sampleEntry
-          ? [Number.isFinite(sampleEntry.currentMA) ? `${sampleEntry.currentMA} mA` : "", Number.isFinite(sampleEntry.frequencyHz) ? `${sampleEntry.frequencyHz} Hz` : ""].filter(Boolean).join(", ")
-          : "";
-        const tempOpts = ex.excitationGroupID
-          ? { device: dev, excitationGroupID: ex.excitationGroupID, size: "full", panelWidth: 280 }
-          : { device: dev, currentMA: ex.currentMA, frequencyHz: ex.frequencyHz ?? null, size: "full", panelWidth: 280 };
-        const stackTitle = exLabel ? `Temperature evolution — ${dev} (${exLabel}${ex.followedBlock ? "" : ", nearest available"})` : `Temperature evolution — ${dev}`;
-        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: tempEntries, curves: curves || {}, options: tempOpts }) : null, stackTitle);
+        const exLabel = sampleEntry ? excitationLabelOf(sampleEntry) : ex.label;
+        activeExLabel = exLabel;
+        const condText = exLabel ? ` at ${exLabel}` : "";
+        if (!tempEntries.length) {
+          setFigEmpty("temp-stack", `Not measured for Device ${dev}${condText}. Switch device or condition.`);
+        } else {
+          const tempOpts = ex.excitationGroupID
+            ? { device: dev, excitationGroupID: ex.excitationGroupID, size: "full", panelWidth: 280 }
+            : { device: dev, currentMA: ex.currentMA, frequencyHz: ex.frequencyHz ?? null, size: "full", panelWidth: 280 };
+          const stackTitle = exLabel ? `Temperature evolution — ${dev} (${exLabel})` : `Temperature evolution — ${dev}`;
+          const stackRes = cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: tempEntries, curves: curves || {}, options: tempOpts }) : null;
+          if (cf && curves && !stackRes?.svg) {
+            setFigEmpty("temp-stack", `No available data for Device ${dev}${condText}. Switch device or condition.`);
+          } else {
+            setFig("temp-stack", stackRes, stackTitle);
+          }
+        }
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full" } }) : null, `Temperature evolution — ${dev}`);
       }
+      const vtDevLoops = (sample.loops ?? []).filter((l) => l.device === dev);
+      const vtEx = resolveTempExcitation(sample, dev, vtDevLoops);
+      const vtExLabel = activeExLabel || vtEx.label || "";
+      const vtCondText = vtExLabel ? ` at ${vtExLabel}` : "";
       const { activeVtMode } = resolveVtMode(sample, dev);
       if (activeVtMode) {
         const { pts, label } = vtPoints(sample, dev, activeVtMode);
         if (pts.length >= 2) {
-          setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: pts, options: { label, size: "full", height: 240 } }) : null, label);
+          const vtTitle = vtExLabel ? `${label} — ${dev} (${vtExLabel})` : `${label} — ${dev}`;
+          setFig("temp-vt", cf ? cf.renderFigure({ type: "valueVsTemperature", points: pts, options: { label, size: "full", height: 240 } }) : null, vtTitle);
         } else {
-          setFig("temp-vt", null);
+          setFigEmpty("temp-vt", `Fewer than 2 temperatures for Device ${dev}${vtCondText}. Switch device or condition.`);
         }
-      } else {
-        setFig("temp-vt", null);
+      } else if (card.querySelector(`[data-fig-id="temp-vt"]`)) {
+        const msg = vtEx.hasMatch
+          ? `Fewer than 2 temperatures for Device ${dev}${vtCondText}. Switch device or condition.`
+          : `Not measured for Device ${dev}${vtCondText}. Switch device or condition.`;
+        setFigEmpty("temp-vt", msg);
       }
     }
 
@@ -1233,6 +1298,7 @@
       }
       if (on(".ov-fig-box")) {
         const figBox = on(".ov-fig-box");
+        if (figBox.dataset.empty === "true") return;
         const figCard = on("[data-drill-test]");
         const drillTest = figCard?.dataset.drillTest;
         if (card.dataset.open !== undefined) {
