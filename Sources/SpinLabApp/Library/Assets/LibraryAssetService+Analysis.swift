@@ -46,7 +46,7 @@ extension LibraryAssetService {
         }
         return AnalysisDatasetContext(
             datasetID: datasetID, revision: loaded.revision, sourceID: sourceID, sampleUID: owner.sampleUID,
-            isSampleTrashed: activeSample(owner.sampleUID, rootURL: rootURL) == nil,
+            isSampleTrashed: try libraryStore.sampleRecords.read(in: libraryStore.v2SampleDirectoryURL(rootURL, sampleUID: owner.sampleUID)).isTrashed,
             originalFileName: source.originalFilename ?? "",
             dataset: loaded.dataset, sourceAvailability: loaded.sourceAvailability
         )

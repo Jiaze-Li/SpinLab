@@ -87,6 +87,7 @@ struct SampleRecordStore {
     func create(_ sample: LibrarySample, in sampleURL: URL) throws {
         try Self.lock.withLock {
             let url = url(in: sampleURL)
+            try LibraryWriteLease.shared.ensureWritable(url)
             guard !library.fileManager.fileExists(atPath: url.path) else { throw SampleRecordError.alreadyExists(path: url.path) }
             _ = try store(sample, in: sampleURL)
         }
@@ -95,6 +96,7 @@ struct SampleRecordStore {
     /// Removes the Sample's folder. Under the same lock, so a change in progress cannot bring it back.
     func remove(at sampleURL: URL) throws {
         try Self.lock.withLock {
+            try LibraryWriteLease.shared.ensureWritable(sampleURL)
             if library.fileManager.fileExists(atPath: sampleURL.path) { try library.fileManager.removeItem(at: sampleURL) }
             library.invalidateNodeCache(at: sampleURL)
         }

@@ -58,19 +58,30 @@ struct LibraryChartIndexStore {
         try Self.encoder.encode(index)
     }
 
-    // MARK: - Mutation-style loads (missing → empty, corrupt → rebuild empty + log)
+    // MARK: - Mutation-style loads (missing → empty, corrupt/unreadable → throw)
 
-    func loadResultsIndexForMutation(sampleKey: String, generatedAt: Date) -> WorkbenchResultsIndex {
+    /// Missing file → empty index (nothing to preserve). A non-missing read error
+    /// (permissions, transient filesystem fault, …) or JSON decode corruption must
+    /// NOT be treated as "nothing here" — doing so would let a save silently
+    /// replace an existing index with an empty one. Throws in both cases so the
+    /// caller aborts the save instead of overwriting data.
+    func loadResultsIndexForMutation(sampleKey: String, generatedAt: Date) throws -> WorkbenchResultsIndex {
         let empty = WorkbenchResultsIndex(sampleKey: sampleKey, updatedAt: generatedAt, references: [])
-        guard let url = try? layout.resultsIndexURL(sampleKey: sampleKey) else { return empty }
+        let url = try layout.resultsIndexURL(sampleKey: sampleKey)
+        let data: Data
         do {
-            let data = try Data(contentsOf: url)
-            return try Self.decoder.decode(WorkbenchResultsIndex.self, from: data)
+            data = try Data(contentsOf: url)
         } catch let nsErr as NSError where nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoSuchFileError {
             return empty
         } catch {
-            fputs("[SpinLab] LibraryChartIndexStore: results_index corrupt, rebuilding (\(sampleKey)): \(error)\n", stderr)
-            return empty
+            fputs("[SpinLab] LibraryChartIndexStore: results_index unreadable, aborting save (\(sampleKey)): \(error)\n", stderr)
+            throw AppError.io("results_index unreadable at \(url.path): \(error.localizedDescription)")
+        }
+        do {
+            return try Self.decoder.decode(WorkbenchResultsIndex.self, from: data)
+        } catch {
+            fputs("[SpinLab] LibraryChartIndexStore: results_index corrupt, aborting save (\(sampleKey)): \(error)\n", stderr)
+            throw AppError.io("results_index corrupt at \(url.path): \(error.localizedDescription)")
         }
     }
 

@@ -7,10 +7,11 @@ package enum RecomputeDiffStatus: Sendable {
     case ruleRemoved
     case manualOverride
     case noChange
+    case readFailed
 
     package var groupIndex: Int {
         switch self {
-        case .willUpdate, .migration, .added, .ruleRemoved: return 0
+        case .willUpdate, .migration, .added, .ruleRemoved, .readFailed: return 0
         case .manualOverride: return 1
         case .noChange:       return 2
         }
@@ -19,7 +20,7 @@ package enum RecomputeDiffStatus: Sendable {
     package var isActionable: Bool {
         switch self {
         case .willUpdate, .migration, .added, .ruleRemoved: return true
-        case .manualOverride, .noChange: return false
+        case .manualOverride, .noChange, .readFailed: return false
         }
     }
 }

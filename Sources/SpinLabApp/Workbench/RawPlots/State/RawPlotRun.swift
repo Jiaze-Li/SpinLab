@@ -141,6 +141,9 @@ enum RawPlotRun {
 
     private static func jobs(_ selection: Selection, rootURL: URL, service: LibraryAssetService) throws -> [Job] {
         let catalog = try service.listMeasurementCatalog(rootURL: rootURL)
+        for issue in catalog.decodeIssues {
+            fputs("[SpinLab] RawPlotRun: \(issue)\n", stderr)
+        }
         var jobs: [[String]: Job] = [:]
         for entry in catalog.datasets where selection.includes(sampleUID: entry.sampleUID, sourceID: entry.sourceID) {
             let key = [entry.sampleUID, entry.sourceID]

@@ -117,23 +117,53 @@ struct V5117ChartIndexStoreTests {
         defer { fix.cleanup() }
         let store = LibraryChartIndexStore(layout: LibraryArtifactLayout(pathResolver: fix.resolver))
 
-        let index = store.loadResultsIndexForMutation(sampleKey: "SNEW", generatedAt: Date())
+        let index = try store.loadResultsIndexForMutation(sampleKey: "SNEW", generatedAt: Date())
         #expect(index.references.isEmpty)
         #expect(index.sampleKey == "SNEW")
     }
 
-    @Test("Mutation load: corrupt file rebuilds empty (never throws)")
-    func mutationLoadCorruptRebuildsEmpty() throws {
+    @Test("Mutation load: corrupt file throws instead of rebuilding empty")
+    func mutationLoadCorruptThrows() throws {
         let fix = try StorageBoundaryFixture()
         defer { fix.cleanup() }
         let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
         let url = try layout.resultsIndexURL(sampleKey: "SBAD")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: url)
+        let raw = Data("not json".utf8)
+        try raw.write(to: url)
 
         let store = LibraryChartIndexStore(layout: layout)
-        let index = store.loadResultsIndexForMutation(sampleKey: "SBAD", generatedAt: Date())
-        #expect(index.references.isEmpty)
+        #expect {
+            try store.loadResultsIndexForMutation(sampleKey: "SBAD", generatedAt: Date())
+        } throws: { error in
+            error.localizedDescription.contains("corrupt")
+        }
+        #expect(try Data(contentsOf: url) == raw)
+    }
+
+    @Test("Mutation load: unreadable file throws instead of returning empty")
+    func mutationLoadUnreadableThrows() throws {
+        let fix = try StorageBoundaryFixture()
+        defer { fix.cleanup() }
+        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
+        let store = LibraryChartIndexStore(layout: layout)
+        let seeded = WorkbenchResultsIndex(sampleKey: "SPERM", updatedAt: Date(), references: [])
+        let url = try layout.resultsIndexURL(sampleKey: "SPERM")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let rawBefore = try store.encodeResultsIndex(seeded)
+        try rawBefore.write(to: url)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+
+        #expect {
+            try store.loadResultsIndexForMutation(sampleKey: "SPERM", generatedAt: Date())
+        } throws: { error in
+            error.localizedDescription.contains("unreadable")
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        #expect(try Data(contentsOf: url) == rawBefore)
     }
 
     @Test("Strict load: missing file returns nil")

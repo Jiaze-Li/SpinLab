@@ -72,7 +72,26 @@ struct LibrarySidecarService {
         var items: [RecomputeDiffItem] = []
 
         for sidecarURL in libraryStore.enumerateAllSidecarURLs(rootURL: rootURL) {
-            guard case .success(let existing) = reader.loadSidecar(at: sidecarURL) else { continue }
+            let existing: SpinLabFileSidecar
+            switch reader.loadSidecar(at: sidecarURL) {
+            case .success(let loaded):
+                existing = loaded
+            case .failure(let error):
+                logger.error(.library, "Sidecar read or decode failed during recompute diff",
+                             metadata: ["sidecarPath": sidecarURL.path, "reason": String(describing: error)])
+                let sourceName = sidecarURL.lastPathComponent.replacingOccurrences(of: ".spinlab.json", with: "")
+                items.append(RecomputeDiffItem(
+                    id: "\(sidecarURL.path)|sidecar",
+                    sampleID: "",
+                    workflow: "",
+                    sourceFileName: sourceName,
+                    fieldKey: "sidecar",
+                    oldValue: nil,
+                    newValue: String(describing: error),
+                    status: .readFailed
+                ))
+                continue
+            }
             items += buildDiffItemsForSidecar(
                 sidecarURL: sidecarURL,
                 existing: existing,
@@ -138,6 +157,7 @@ struct LibrarySidecarService {
                 case .success(let loaded):
                     existing = loaded
                 case .failure(let error):
+                    stats.failedSidecarCount += 1
                     logger.error(.library, "Sidecar read or decode failed — skipping",
                                  metadata: ["sidecarPath": sidecarURL.path, "reason": String(describing: error)])
                     continue
@@ -365,7 +385,15 @@ struct LibrarySidecarService {
         let parser = FilenameRuleParser(ruleSet: loadResult.ruleSet)
 
         return libraryStore.enumerateAllSidecarURLs(rootURL: rootURL).reduce(into: 0) { count, url in
-            guard case .success(let sidecar) = reader.loadSidecar(at: url) else { return }
+            let sidecar: SpinLabFileSidecar
+            switch reader.loadSidecar(at: url) {
+            case .success(let loaded):
+                sidecar = loaded
+            case .failure(let error):
+                logger.error(.library, "Sidecar read or decode failed during stale count",
+                             metadata: ["sidecarPath": url.path, "reason": String(describing: error)])
+                return
+            }
             if sidecar.ruleSnapshot.ruleSetFingerprint != currentFingerprint {
                 let diffItems = buildDiffItemsForSidecar(
                     sidecarURL: url,
@@ -383,7 +411,14 @@ struct LibrarySidecarService {
     // MARK: - Single sidecar load
 
     func loadSidecar(atPath path: String) -> SpinLabFileSidecar? {
-        try? reader.loadSidecar(atPath: path).get()
+        switch reader.loadSidecar(atPath: path) {
+        case .success(let sidecar):
+            return sidecar
+        case .failure(let error):
+            logger.error(.library, "Sidecar read or decode failed",
+                         metadata: ["sidecarPath": path, "reason": String(describing: error)])
+            return nil
+        }
     }
 
     // MARK: - Condition override write-back
