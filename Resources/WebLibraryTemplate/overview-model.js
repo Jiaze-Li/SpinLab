@@ -4,8 +4,6 @@
 (function () {
   // One colour per device angle on the whole site; the rest is drawn neutral and labelled.
   const COLORED_ANGLES = [0, 30, 60, 90, 120, 150, 180, 330];
-  // Readings of one current setting differ by less than this fraction.
-  const SAME_CURRENT = 0.03;
   const HARMONICS = [1, 2, 3];
   // Every kind of test with what was swept, in the order the page shows them. SpinLab says which one a plot is.
   const TESTS = [
@@ -22,7 +20,6 @@
   const colorSlot = (angle) => COLORED_ANGLES.indexOf(angle) + 1;
   const direction = (angle) => ((angle % 180) + 180) % 180;
   const turned = (angle) => (angle + 180) % 360;
-  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const names = new Intl.Collator("en", { numeric: true });
 
   function missingLabels(loop) {
@@ -34,18 +31,7 @@
     ].filter(([missing]) => missing).map(([, reason]) => reason);
   }
 
-  /** The current settings of a Sample: each reading goes to the setting it is within a few percent of. */
-  function settings(loops) {
-    const groups = [];
-    [...new Set(loops.map((loop) => Math.abs(loop.currentMA)))].sort((a, b) => a - b).forEach((value) => {
-      const last = groups[groups.length - 1];
-      if (last && value - last[0] <= SAME_CURRENT * last[0]) last.push(value);
-      else groups.push([value]);
-    });
-    return new Map(groups.flatMap((group) => group.map((value) => [value, mean(group)])));
-  }
-
-  function harmonic(number, loops) {
+  function harmonic(number, loops, swiftSummary) {
     const byAngle = new Map();
     loops.forEach((loop) => {
       const angle = angleOf(loop.device);
@@ -63,27 +49,29 @@
     const values = comparable.map(({ loops: [loop] }) => loop.deltaR);
     const largest = Math.max(0, ...values.map(Math.abs));
     const directions = [...new Set(comparable.map(({ angle }) => direction(angle)))];
-    const at = new Map(comparable.map(({ angle, loops: [loop] }) => [((angle % 360) + 360) % 360, loop.deltaR]));
     return {
       harmonic: number, angles, largest, directions: directions.length,
-      unit: comparable[0]?.loops[0].unit ?? null,
-      // Objective spread only: 0 = every angle identical; 1 = one angle is zero; 2 = equal and opposite.
-      spread: values.length > 1 && largest > 0 ? (Math.max(...values) - Math.min(...values)) / largest : null,
+      unit: swiftSummary?.unit ?? comparable[0]?.loops[0].unit ?? null,
+      // Spread comes strictly from Swift (RawPlotConditionGrouping); JS never recomputes it.
+      spread: Number.isFinite(swiftSummary?.spread) ? swiftSummary.spread : null,
       hasPetals: directions.length >= 3 && largest > 0,
-      onlySixty: directions.length > 1 && directions.every((value) => Math.abs((value - directions[0]) % 60) < 0.5),
-      oppositeDiffers: number === 3 && [...at].some(([angle, value]) => at.has(turned(angle)) && Math.abs(value - at.get(turned(angle))) > 0.2 * largest),
     };
   }
 
-  function block(temperatureK, currentMA, loops) {
+  function block(groupMeta, loops) {
     const harmonics = {};
     HARMONICS.forEach((number) => {
       const own = loops.filter((loop) => loop.harmonic === number);
-      if (own.length) harmonics[number] = harmonic(number, own);
+      if (own.length) harmonics[number] = harmonic(number, own, groupMeta.harmonics?.[String(number)] ?? null);
     });
     const noControl = harmonics[1]?.spread == null;
     return {
-      temperatureK, currentMA, harmonics, noControl,
+      groupID: groupMeta.groupID ?? null,
+      excitationGroupID: groupMeta.excitationGroupID ?? null,
+      temperatureK: groupMeta.temperatureK,
+      currentMA: groupMeta.currentMA,
+      frequencyHz: Number.isFinite(groupMeta.frequencyHz) ? groupMeta.frequencyHz : null,
+      harmonics, noControl,
       complete: HARMONICS.every((number) => harmonics[number]),
       size: Object.values(harmonics).reduce((sum, item) => sum + item.angles.length, 0),
     };
@@ -113,19 +101,34 @@
   function build(samples) {
     return samples.map((sample) => {
       const unplaced = [], groups = new Map();
+      const swiftGroups = new Map((sample.conditionGroups ?? []).map((g) => [g.groupID, g]));
       const usable = sample.loops.filter((loop) => {
         const reasons = missingLabels(loop);
         if (reasons.length) unplaced.push({ loop, reasons });
         return !reasons.length;
       });
-      const setting = settings(usable);
       usable.forEach((loop) => {
-        const current = setting.get(Math.abs(loop.currentMA)), key = `${loop.temperatureK}|${current}`;
-        if (!groups.has(key)) groups.set(key, { temperatureK: loop.temperatureK, current, loops: [] });
+        const sg = loop.conditionGroupID ? swiftGroups.get(loop.conditionGroupID) : null;
+        const freq = Number.isFinite(loop.frequencyHz) ? loop.frequencyHz : null;
+        const key = sg
+          ? `swift:${sg.groupID}`
+          : `exact:${loop.temperatureK}|${Math.abs(loop.currentMA)}|${freq === null ? "unknown" : freq}`;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            groupID: sg?.groupID ?? null,
+            excitationGroupID: sg?.excitationGroupID ?? loop.excitationGroupID ?? null,
+            temperatureK: sg?.temperatureK ?? loop.groupTemperatureK ?? loop.temperatureK,
+            currentMA: sg?.currentMA ?? loop.groupCurrentMA ?? Math.abs(loop.currentMA),
+            frequencyHz: sg?.frequencyHz ?? loop.groupFrequencyHz ?? freq,
+            harmonics: sg?.harmonics ?? null,
+            loops: [],
+          });
+        }
         groups.get(key).loops.push(loop);
       });
-      const blocks = [...groups.values()].sort((a, b) => a.temperatureK - b.temperatureK || a.current - b.current)
-        .map((group) => block(group.temperatureK, group.current, group.loops));
+      const blocks = [...groups.values()]
+        .sort((a, b) => a.temperatureK - b.temperatureK || a.currentMA - b.currentMA || (a.frequencyHz ?? Infinity) - (b.frequencyHz ?? Infinity))
+        .map((group) => block(group, group.loops));
       return { ...sample, blocks, unplaced, main: mainBlock(blocks) };
     });
   }

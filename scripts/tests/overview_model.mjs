@@ -29,9 +29,27 @@ const tests = {
     assert.deepEqual(angles(wider.blocks[0], 3), [0, 30, 37.5]);
     assert.deepEqual(plain(wider.blocks[0].harmonics[1]), plain(before.blocks[0].harmonics[1]));
   },
-  "different currents are never in one plot; readings of one setting are"() {
-    const built = one([loop(3, "0deg", { currentMA: 0.704 }), loop(3, "30deg", { currentMA: 0.71 }), loop(3, "60deg", { currentMA: 1 })]);
-    assert.deepEqual(plain(built.blocks.map((b) => [Number(b.currentMA.toFixed(2)), b.harmonics[3].angles.length])), [[0.71, 2], [1, 1]]);
+  "different currents and frequencies are never fuzzily merged in JS; Swift conditionGroupID groups them"() {
+    // Without Swift conditionGroupID, JS uses exact (T, I, f) only (no 3% fuzzy current clustering).
+    const ungrouped = one([
+      loop(3, "0deg", { currentMA: 1.000, frequencyHz: 13.7 }),
+      loop(3, "30deg", { currentMA: 1.025, frequencyHz: 13.7 }),
+      loop(3, "60deg", { currentMA: 1.000, frequencyHz: 137.0 }),
+    ]);
+    assert.equal(ungrouped.blocks.length, 3);
+    // With Swift conditionGroupID and spread, JS strictly honors Swift's group metadata and spread.
+    const grouped = M.build([{
+      uid: "smp_S", id: "S", name: "S", batch: "S",
+      conditionGroups: [{ groupID: "g_0", excitationGroupID: "ex_0", temperatureK: 10.0, currentMA: 1.0075, frequencyHz: 13.7, harmonics: { "3": { harmonic: 3, unit: "Ω", spread: 0.42 } } }],
+      loops: [
+        loop(3, "0deg", { currentMA: 1.000, frequencyHz: 13.7, conditionGroupID: "g_0", excitationGroupID: "ex_0" }),
+        loop(3, "30deg", { currentMA: 1.015, frequencyHz: 13.7, conditionGroupID: "g_0", excitationGroupID: "ex_0" }),
+      ],
+    }])[0];
+    assert.equal(grouped.blocks.length, 1);
+    assert.equal(grouped.blocks[0].groupID, "g_0");
+    assert.equal(grouped.blocks[0].frequencyHz, 13.7);
+    assert.equal(grouped.blocks[0].harmonics[3].spread, 0.42);
   },
   "a repeated measurement shows the newest and says how many there are"() {
     const old = loop(3, "0deg", { measuredAt: "2026-01-01T00:00:00Z" }), latest = loop(3, "0deg", { measuredAt: "2026-02-01T00:00:00Z" });
@@ -71,12 +89,10 @@ const tests = {
     assert.deepEqual(inferred(2).map((p) => p.negative), [true, true, true]);
     assert.deepEqual(inferred(3, loop(3, "180deg")).map((p) => p.angle), [210, 240]);
   },
-  "angles that are all 60° apart cannot show a 60° repeat, and it says so"() {
-    const note = (...devices) => one(devices.map((d) => loop(3, d))).blocks[0].harmonics[3].onlySixty;
-    assert.equal(note("0deg", "60deg"), true);
-    assert.equal(note("0deg", "60deg", "120deg"), true);
-    assert.equal(note("0deg", "30deg", "60deg"), false);
-    assert.equal(note("0deg", "180deg"), false, "one direction is no comparison");
+  "spread is taken strictly from Swift conditionGroups, never computed in JS"() {
+    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].spread, null);
+    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].oppositeDiffers, undefined);
+    assert.equal(one([loop(3, "0deg"), loop(3, "60deg")]).blocks[0].harmonics[3].onlySixty, undefined);
   },
   "order sorts by newest (undated last) or by sample name; defaultTemperature picks widest coverage"() {
     const at = (t, hs, b) => hs.flatMap((h) => [loop(h, "0deg", { temperatureK: t }), loop(h, "30deg", { temperatureK: t, deltaR: h === 3 ? b : 1 })]);
@@ -94,10 +110,6 @@ const tests = {
     const built = one([...at(10, [1, 2, 3], 1), ...at(50, [1, 3], 1)]);
     assert.equal(M.blockAt(built, 50).temperatureK, 50);
     assert.equal(M.blockAt(built, 70), null, "a temperature the sample does not have is said, not replaced");
-  },
-  "3ω that differs between opposite directions is pointed out"() {
-    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.5 })]).blocks[0].harmonics[3].oppositeDiffers, true);
-    assert.equal(one([loop(3, "0deg", { deltaR: 1 }), loop(3, "180deg", { deltaR: 0.97 })]).blocks[0].harmonics[3].oppositeDiffers, false);
   },
   "the tests of a sample have one fixed order and a name; the plots shown first are one of each file"() {
     assert.deepEqual(plain(M.testsOf({ tests: { RT: 2, unknown: 1, AHE: 3 } })).map((t) => [t.key, t.name, t.files]), [["AHE", "AHE", 3], ["RT", "R–T", 2], ["unknown", "Not known", 1]]);

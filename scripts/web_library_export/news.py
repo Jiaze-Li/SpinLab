@@ -5,13 +5,14 @@ Trashed samples, unknown samples, unconverted (empty-plot) records, unknown test
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from typing import Any
 
 from .common import read_json, write_json
 from .measured_kind import measured_kind
-from .raw_plots import RECORD_SCHEMA, _UID, _beside, _harmonic_int, temperature_group
+from .raw_plots import RECORD_SCHEMA, _UID, _beside, _harmonic_int
 
 NEWS_SCHEMA = "spinlab.news/v1"
 NOTES_SCHEMA = "spinlab.news-notes/v1"
@@ -97,6 +98,16 @@ def _thumbnail_alt(test: str, harmonic: int | None) -> str:
     if test == "IV":
         return "I–V curve"
     return f"{_TEST_LABEL.get(test, test)} plot"
+
+
+def _display_temperature(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    temp = float(value)
+    if not math.isfinite(temp) or temp <= 0:
+        return None
+    nearest = round(temp)
+    return float(nearest) if abs(temp - nearest) <= 0.05 else round(temp, 1)
 
 
 def _format_new_data_message(
@@ -206,7 +217,7 @@ def _collect_new_data_items(
                     if angle_val is not None:
                         group["angles"].add(angle_val)
                     temp_raw = plot.get("temperatureK")
-                    temp = temperature_group(record.get("temperatureK") if temp_raw is None else temp_raw)
+                    temp = _display_temperature(record.get("temperatureK") if temp_raw is None else temp_raw)
                     if temp is not None:
                         group["temps"].add(temp)
                 else:

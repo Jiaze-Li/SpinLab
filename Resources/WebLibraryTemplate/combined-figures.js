@@ -10,7 +10,7 @@
   const PLUS = "#DC2626";
   const MINUS = "#2563EB";
   const SIGNAL = { 1: "x", 2: "y", 3: "x" };
-  const SAME_CURRENT = 0.03;
+  // Exact matching only in JS; Swift (RawPlotConditionGrouping) owns tolerance-based T/I/f grouping.
 
   const esc = (s) =>
     String(s ?? "")
@@ -85,9 +85,13 @@
 
   function sameCurrent(a, b) {
     if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-    const aa = Math.abs(a);
-    const bb = Math.abs(b);
-    return Math.abs(aa - bb) <= SAME_CURRENT * Math.max(aa, bb, 1e-12);
+    return Math.abs(a) === Math.abs(b);
+  }
+
+  function sameFrequency(a, b) {
+    const fa = Number.isFinite(a) ? a : null;
+    const fb = Number.isFinite(b) ? b : null;
+    return fa === fb;
   }
 
   function angleOf(device) {
@@ -745,12 +749,19 @@
   // 5. 1ω, 2ω, 3ω loops of one temperature & current, devices overlaid, one panel per harmonic
   function harmonicsByAngle(entries, curves, opts = {}) {
     const missing = [];
+    const targetGroupID = opts.conditionGroupID;
     const targetT = opts.temperatureK;
     const targetI = opts.currentMA;
+    const targetF = opts.frequencyHz;
     const filtered = entries.filter((e) => {
       if (!isSignalComponent(e)) return false;
-      if (targetT !== undefined && e.temperatureK !== targetT) return false;
-      if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+      if (targetGroupID !== undefined) {
+        if (e.conditionGroupID !== targetGroupID) return false;
+      } else {
+        if (targetT !== undefined && e.temperatureK !== targetT) return false;
+        if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+        if (targetF !== undefined && !sameFrequency(e.frequencyHz, targetF)) return false;
+      }
       return Boolean(curves[e.id]);
     });
     const panels = [];
@@ -805,11 +816,18 @@
   function harmonicsByTemperature(entries, curves, opts = {}) {
     const missing = [];
     const targetDev = opts.device;
+    const targetExcitationGroupID = opts.excitationGroupID;
     const targetI = opts.currentMA;
+    const targetF = opts.frequencyHz;
     const filtered = entries.filter((e) => {
       if (!isSignalComponent(e)) return false;
       if (targetDev !== undefined && e.device !== targetDev) return false;
-      if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+      if (targetExcitationGroupID !== undefined) {
+        if (e.excitationGroupID !== targetExcitationGroupID) return false;
+      } else {
+        if (targetI !== undefined && !sameCurrent(e.currentMA, targetI)) return false;
+        if (targetF !== undefined && !sameFrequency(e.frequencyHz, targetF)) return false;
+      }
       return Boolean(curves[e.id]);
     });
     const allColors = temperatureColors(filtered.map((e) => e.temperatureK));

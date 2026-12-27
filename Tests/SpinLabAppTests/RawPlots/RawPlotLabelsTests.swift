@@ -78,7 +78,7 @@ struct RawPlotLabelsTests {
         let source = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
         try draw(e)
         let origins = try #require(try plot(e, source, "sr830_10_x_v")["origins"] as? [String: String])
-        #expect(origins == ["device": "person", "temperature": "file", "current": "file", "harmonic": "file"])
+        #expect(origins == ["device": "person", "temperature": "file", "current": "file", "frequency": "file", "harmonic": "file"])
         #expect(try json(e, "index", source)["device"] as? String == "30deg")
     }
 

@@ -59,12 +59,37 @@ def _resolved_temperature(record: dict[str, Any], plot: dict[str, Any]) -> float
     return temperature_group(temperature)
 
 
-def temperature_group(value: Any) -> float | None:
-    """The set temperature a recorded one belongs to: 10.02 K is filed under 10 K, 2.5 K stays 2.5 K."""
+GROUPS_SCHEMA = "spinlab.raw-plots-groups/v1"
+
+
+def _finite_number(value: Any) -> float | None:
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
-    nearest = round(value)
-    return float(nearest) if abs(value - nearest) <= 0.01 * abs(value) else round(float(value), 1)
+    val = float(value)
+    return val if val == val and abs(val) != float("inf") else None
+
+
+def temperature_group(value: Any) -> float | None:
+    """Exact finite temperature value (no rounding/grouping in Python; Swift owns condition grouping)."""
+    return _finite_number(value)
+
+
+def _load_sample_groups(root: Path, uid: str, expected_fingerprints: dict[str, str]) -> tuple[dict[str, Any] | None, str | None]:
+    path = root / "groups" / f"{uid}.json"
+    if not path.is_file():
+        return None, "raw_plot_groups_missing"
+    try:
+        stored = read_json(path)
+    except (OSError, ValueError):
+        return None, "raw_plot_groups_stale"
+    if not isinstance(stored, dict) or stored.get("schema") != GROUPS_SCHEMA or stored.get("sampleUID") != uid:
+        return None, "raw_plot_groups_stale"
+    if not isinstance(stored.get("groups"), list):
+        return None, "raw_plot_groups_stale"
+    stored_fps = stored.get("sourceFingerprints")
+    if not isinstance(stored_fps, dict) or stored_fps != expected_fingerprints:
+        return None, "raw_plot_groups_stale"
+    return stored, None
 
 
 def plot_id(record: dict[str, Any], plot: dict[str, Any]) -> str:
@@ -147,6 +172,9 @@ def _loop_entry(record: dict[str, Any], plot: dict[str, Any]) -> dict[str, Any] 
         "centre": loop.get("centre"), "measuredAt": record.get("measuredAt"), "file": record.get("fileName"),
         "review": [], "origins": dict(plot.get("origins") or {}),
     }
+    freq = _finite_number(plot.get("frequencyHz"))
+    if freq is not None and freq > 0:
+        entry["frequencyHz"] = freq
     if isinstance(loop.get("hcT"), (int, float)) and not isinstance(loop.get("hcT"), bool):
         entry["hcT"] = loop["hcT"]
     if loop.get("absent"):
@@ -182,6 +210,9 @@ def _series_entry(record: dict[str, Any], plot: dict[str, Any], test_info: dict[
         "review": [],
         "origins": dict(plot.get("origins") or {}),
     }
+    freq = _finite_number(plot.get("frequencyHz"))
+    if freq is not None and freq > 0:
+        entry["frequencyHz"] = freq
     if test_info.get("test") == "rotation":
         plane = rotation_plane(record.get("method"), record.get("fileName"))
         entry["plane"] = plane or "XY"
@@ -227,6 +258,7 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
         series: list[dict[str, Any]] = []
         files: dict[str, set[str]] = {}
         plot_ids: list[str] = []
+        source_fingerprints: dict[str, str] = {}
         newest = ""
         for path in sorted((root / "index" / uid).glob("*.json")):
             try:
@@ -235,6 +267,8 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 continue  # reported with its pictures
             if not isinstance(record, dict) or record.get("schema") != RECORD_SCHEMA or record.get("sampleUID") != uid or record.get("sourceID") != path.stem:
                 continue
+            if isinstance(record.get("fingerprint"), str):
+                source_fingerprints[path.stem] = record["fingerprint"]
             points, curve_error, bad_curve_ids, has_unindexed_error = _curves_with_reason(root, uid, path.stem)
             warned_ids: set[str] = set()
             for plot in record.get("plots") or []:
@@ -268,17 +302,59 @@ def collect_overview(library_root: Path, samples: list[dict[str, Any]], uid_to_k
                 if series_entry:
                     series.append(series_entry)
                     curves.setdefault(uid, {"schema": CURVES_SCHEMA, "sampleUID": uid, "curves": {}})["curves"][series_entry["id"]] = points[pid]
+        condition_groups: list[dict[str, Any]] | None = None
+        if loops:
+            group_doc, group_error = _load_sample_groups(root, uid, source_fingerprints)
+            if group_doc is not None:
+                condition_groups = []
+                by_plot: dict[str, dict[str, Any]] = {}
+                for grp in group_doc["groups"]:
+                    if not isinstance(grp, dict) or not isinstance(grp.get("groupID"), str):
+                        continue
+                    condition_groups.append({
+                        "groupID": grp["groupID"],
+                        "excitationGroupID": grp.get("excitationGroupID"),
+                        "temperatureK": grp.get("temperatureK"),
+                        "currentMA": grp.get("currentMA"),
+                        "frequencyHz": grp.get("frequencyHz"),
+                        "harmonics": grp.get("harmonics") or {},
+                    })
+                    for g_pid in grp.get("plotIDs") or []:
+                        if isinstance(g_pid, str):
+                            by_plot[g_pid] = grp
+                for item in loops + series:
+                    grp = by_plot.get(item.get("id", ""))
+                    if grp is not None:
+                        item["conditionGroupID"] = grp["groupID"]
+                        if grp.get("excitationGroupID") is not None:
+                            item["excitationGroupID"] = grp["excitationGroupID"]
+                        if grp.get("temperatureK") is not None:
+                            item["groupTemperatureK"] = grp["temperatureK"]
+                        if grp.get("currentMA") is not None:
+                            item["groupCurrentMA"] = grp["currentMA"]
+                        if grp.get("frequencyHz") is not None:
+                            item["groupFrequencyHz"] = grp["frequencyHz"]
+            elif group_error:
+                msg = (
+                    "Swift condition groups are missing; run raw-plots draw to rebuild them."
+                    if group_error == "raw_plot_groups_missing"
+                    else "Swift condition groups are stale or unreadable; run raw-plots draw to rebuild them."
+                )
+                warnings.append({"code": group_error, "message": msg, "asset_key": f"groups/{uid}.json"})
         disk_entry = disk_samples.get(uid, {})
         starred = bool(disk_entry.get("starred"))
         paused = bool(disk_entry.get("paused"))
         need_angles = bool(disk_entry.get("needAngles"))
         if files or starred or paused or need_angles:
-            overview.append({
+            sample_obj: dict[str, Any] = {
                 "uid": uid, "id": key, "name": sample.get("displayName") or key, "batch": sample.get("batchId"), "loops": loops, "series": series,
                 # How many files each test has, when the last one was measured, and a mark that changes when a measurement is added.
                 "tests": {name: len(names) for name, names in sorted(files.items())}, "newest": newest,
                 "stamp": hashlib.sha256("\n".join(sorted(plot_ids)).encode()).hexdigest()[:12],
-            })
+            }
+            if condition_groups is not None:
+                sample_obj["conditionGroups"] = condition_groups
+            overview.append(sample_obj)
             if starred:
                 overview[-1]["starred"] = True
             if paused:

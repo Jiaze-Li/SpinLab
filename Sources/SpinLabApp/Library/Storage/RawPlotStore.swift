@@ -10,8 +10,10 @@ struct RawPlotStore {
     static let imagesPath = folderPath + "/images"
     /// The drawn points as numbers, one file beside each record; drawn again like the pictures.
     static let curvesPath = folderPath + "/curves"
+    /// Condition groups computed by Swift (`ThreeOmegaSampleComparison.clusterByCondition`) per Sample.
+    static let groupsPath = folderPath + "/groups"
     /// What the measurements give back at any time: in no backup, and no change of their own.
-    static let derivedPaths = [imagesPath, curvesPath]
+    static let derivedPaths = [imagesPath, curvesPath, groupsPath]
 
     let rootURL: URL
     var lease: LibraryWriteLease = .shared
@@ -124,6 +126,72 @@ struct RawPlotStore {
     private func imagesURL(_ sampleUID: String, _ sourceID: String) -> URL {
         rootURL.appending(path: "\(Self.imagesPath)/\(sampleUID)/\(sourceID)", directoryHint: .isDirectory)
     }
+
+    func groupsURL(sampleUID: String) -> URL {
+        rootURL.appending(path: "\(Self.groupsPath)/\(sampleUID).json", directoryHint: .notDirectory)
+    }
+
+    func saveGroups(_ groups: RawPlotSampleGroups) throws {
+        guard lease.holdsWritableLease(for: rootURL) else {
+            throw AppError.state("this SpinLab does not hold the write lease for the Library")
+        }
+        let url = groupsURL(sampleUID: groups.sampleUID)
+        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
+        try encoder.encode(groups).write(to: url, options: .atomic)
+    }
+
+    func removeGroups(notIn liveSampleUIDs: Set<String>) throws -> Int {
+        guard lease.holdsWritableLease(for: rootURL) else {
+            throw AppError.state("this SpinLab does not hold the write lease for the Library")
+        }
+        let folder = rootURL.appending(path: Self.groupsPath, directoryHint: .isDirectory)
+        guard fileManager.fileExists(atPath: folder.path) else { return 0 }
+        var removed = 0
+        for file in try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        where file.pathExtension == "json" {
+            let uid = file.deletingPathExtension().lastPathComponent
+            if !liveSampleUIDs.contains(uid) {
+                try fileManager.removeItem(at: file)
+                removed += 1
+            }
+        }
+        return removed
+    }
+}
+
+/// Authoritative condition groups computed by Swift (`ThreeOmegaSampleComparison.clusterByCondition`) for one Sample's raw plots.
+struct RawPlotSampleGroups: Codable, Equatable, Sendable {
+    static let schemaName = "spinlab.raw-plots-groups/v1"
+
+    struct HarmonicSummary: Codable, Equatable, Sendable {
+        var harmonic: Int
+        var unit: String?
+        var spread: Double?
+    }
+
+    struct Group: Codable, Equatable, Sendable {
+        var groupID: String
+        var excitationGroupID: String
+        var temperatureK: Double
+        var currentMA: Double
+        var frequencyHz: Double?
+        var plotIDs: [String]
+        var harmonics: [String: HarmonicSummary]
+    }
+
+    struct Unplaced: Codable, Equatable, Sendable {
+        var plotID: String
+        var reasons: [String]
+    }
+
+    var schema = RawPlotSampleGroups.schemaName
+    var sampleUID: String
+    var methodVersion: Int
+    var sourceFingerprints: [String: String]
+    var groups: [Group]
+    var unplaced: [Unplaced]
 }
 
 /// The points of the plots of one record as numbers, in the order they were recorded.
@@ -204,6 +272,7 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
         var fieldT: Double?
         var angleDeg: Double?
         var currentMA: Double?
+        var frequencyHz: Double? = nil
         var points: Int
         var loop: Loop?
         /// Interpolated zero-field resistance R(0) for MR field sweeps, in Ω; nil when zero field is not crossed or R(0) == 0.
