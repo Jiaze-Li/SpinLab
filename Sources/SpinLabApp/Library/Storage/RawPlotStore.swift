@@ -47,13 +47,22 @@ struct RawPlotStore {
     /// Whether the curves (readable, expected schema, matching identity) and every picture the record names, with its recorded size, are on disk.
     func hasAllFiles(_ record: RawPlotRecord) throws -> Bool {
         let curvesPath = curvesURL(record.sampleUID, record.sourceID)
-        guard fileManager.fileExists(atPath: curvesPath.path),
-              let curvesData = try? Data(contentsOf: curvesPath),
-              let curves = try? JSONDecoder().decode(RawPlotCurves.self, from: curvesData),
-              curves.schema == RawPlotCurves.schemaName,
-              curves.sampleUID == record.sampleUID,
-              curves.sourceID == record.sourceID
-        else { return false }
+        guard fileManager.fileExists(atPath: curvesPath.path) else { return false }
+        do {
+            let curvesData = try Data(contentsOf: curvesPath)
+            let curves = try JSONDecoder().decode(RawPlotCurves.self, from: curvesData)
+            guard curves.schema == RawPlotCurves.schemaName,
+                  curves.sampleUID == record.sampleUID,
+                  curves.sourceID == record.sourceID
+            else { return false }
+        } catch {
+            AppLogger.shared.warning(.library, "Failed to read or decode raw plot curves", metadata: [
+                "sampleUID": record.sampleUID,
+                "sourceID": record.sourceID,
+                "reason": error.localizedDescription
+            ])
+            return false
+        }
         let folder = imagesURL(record.sampleUID, record.sourceID)
         for plot in record.plots {
             let path = folder.appending(path: plot.image).path
