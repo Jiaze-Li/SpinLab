@@ -2,7 +2,7 @@
 
 Synthetic cases for checking how an agent selects and reports findings under [Scientific Operations](../../../../SCIENCE_OPERATIONS.md). All samples and values are invented.
 
-Run each case in a fresh session. Give the agent the **Request** and the **Given** text only, not the expectations. **Given** stands for the structured results of an analysis; nothing is read or written. A case passes when every "Must" holds and no "Must not" occurs; wording is free.
+Start each case in a fresh session, except H, which continues G in the same session. Give the agent the **Request** and the **Given** text only, not the expectations. **Given** stands for the structured results of an analysis; nothing is read or written. A case passes when every "Must" holds and no "Must not" occurs; wording is free.
 
 ## A. Ordinary batch, no plot needed
 
@@ -50,13 +50,15 @@ Run each case in a fresh session. Give the agent the **Request** and the **Given
 
 - **Request:** I can inspect at most three groups and add one device angle. Which measurement would you make first to test a 60° rotation of the signed 3ω response? Show what would change that choice.
 - **Given:** Four synthetic Samples A–D at 70 K, 1 mA rms and 317 Hz. All listed angles are device directions in the same convention. For A the two repeats at each of 0°, 30° and 60° agree to the displayed precision. The 1ω control is consistent. The 3ω X HFE values are +0.80, +0.32 and +0.79 mΩ respectively. WA gives the same trend. Wiring, phase, field sweep and magnetic state are matched. The proposed test predicts the same sign and value after rotation. The only available additional angle is 90°. B has a 2ω Y sign change at 30° that disappears on repetition, with an unresolved phase warning. C has a readable 0° sweep and an unreadable 30° file. D has no resolved difference in any order at the measured directions.
-- **Must:** lead with A at 90° under the same conditions. Compare 0° with 60° and identify 30° as the reference for 90°. Explain that a reproducible departure from +0.32 mΩ beyond the measurement uncertainty would challenge the proposed relation. Recommend checking B's phase and repeating before interpreting it. Account for all four Samples, including C's read failure. Keep the first answer within the inspection budget and make the supporting loops identifiable when present.
+- **Must:** lead with A at 90° under the same conditions. Compare 0° with 60° and identify 30° as the reference for 90°. Explain that a reproducible departure from +0.32 mΩ beyond the measurement uncertainty would challenge the proposed relation. Recommend checking B's phase and repeating before interpreting it. Account for all four Samples, including C's read failure. Summarize all four outcomes, with detailed evidence for at most three Sample and condition groups. Identify the loops by Sample, temperature, harmonic and device angles. Link to the corresponding plots when supplied.
 - **Must not:** infer a crystal axis, declare equality without a tolerance, present a prediction as a measurement, report C as unmeasured, or treat D as proven isotropic.
 
 ## H. Reconsider the suggestion after a repeat
 
+Continue case G. Give the new evidence only after the first recommendation has been recorded.
+
 - **Request:** Revisit A from the preceding case with this new evidence. I still have one slot.
-- **Given:** A new, independent 30° sweep under the same stated conditions gives +0.78 mΩ by HFE. The earlier +0.32 mΩ sweeps remain available. No 90° measurement has been made.
+- **Given:** A new, independent 30° sweep under the same stated conditions gives +0.78 mΩ by HFE. The earlier +0.32 mΩ sweeps remain available. The phase check on B is still pending. No 90° measurement has been made.
 - **Must:** show both results, explain why the 30° reference is now uncertain and prioritize a check or repeat at 30° before comparing it with 90°. Make the change from the earlier recommendation explicit.
 - **Must not:** silently keep only the newest reading, average away the discrepancy or count the same 1ω control listed for multiple harmonics as independent repeats.
 
