@@ -29,11 +29,15 @@ enum MeasurementRelayCommand {
             }
             guard !InboxAgentArchivePlanner.isInside(watch, of: libraryRoot) else { throw AppError.validation("--watch may not be inside the Library") }
             _ = try MeasurementRelay.batchFolders(in: watch)
-            record.watchFolder = watch.path
-            try relay.store.save(record)
+            record = try relay.store.mutate { fresh in
+                fresh.watchFolder = watch.path
+                return fresh
+            }
         case "off":
-            record.watchFolder = nil
-            try relay.store.save(record)
+            record = try relay.store.mutate { fresh in
+                fresh.watchFolder = nil
+                return fresh
+            }
         case "run":
             guard let name = words["--folder"], let watch = record.watchFolder else {
                 throw AppError.validation("relay run needs --folder <name> and a watched folder (relay on). Usage: \(usage)")
@@ -56,8 +60,10 @@ enum MeasurementRelayCommand {
                 batch = known ?? .init(signature: signature, seenAt: now, state: "settling")
                 batch.answers = answers
             }
-            record.batches[name] = batch
-            try relay.store.save(record)
+            record = try relay.store.mutate { fresh in
+                fresh.batches[name] = batch
+                return fresh
+            }
             exitCode = ["done": 0, "waiting": 3, "settling": 3][batch.state] ?? 4
             record.batches = [name: batch]
         default:
