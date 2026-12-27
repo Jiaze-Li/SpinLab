@@ -38,18 +38,21 @@ extension AHEWorkspaceStore {
         case let .unavailable(reason)?:
             return AHEResultOffer(candidates: [], unavailableReason: reason)
         case let .available(base)?:
-            var candidates = [SampleResultCandidate(
-                metricName: metric.displayName,
-                value: metric == .hc ? base.hc : base.rAHE,
-                unit: metric.canonicalUnit,
-                sourceSampleKey: base.sourceSampleKey,
-                sourceBatchID: base.sourceBatchID,
-                inputSummary: base.inputSummary,
-                conditions: base.conditions,
-                origin: .computed,
-                runToken: resultRunToken,
-                sources: base.sources
-            )]
+            var candidates: [SampleResultCandidate] = []
+            if let value = (metric == .hc ? base.hc : base.rAHE), value.isFinite {
+                candidates.append(SampleResultCandidate(
+                    metricName: metric.displayName,
+                    value: value,
+                    unit: metric.canonicalUnit,
+                    sourceSampleKey: base.sourceSampleKey,
+                    sourceBatchID: base.sourceBatchID,
+                    inputSummary: base.inputSummary,
+                    conditions: base.conditions,
+                    origin: .computed,
+                    runToken: resultRunToken,
+                    sources: base.sources
+                ))
+            }
             let override = metric == .hc ? pendingMetricOverride : pendingRAHEOverride
             let overrideRunToken = metric == .hc ? hcOverrideRunToken : raheOverrideRunToken
             if let override, override.proposedValue.isFinite,
@@ -66,6 +69,11 @@ extension AHEWorkspaceStore {
                     runToken: resultRunToken,
                     sources: base.sources
                 ))
+            }
+            if candidates.isEmpty {
+                let reason = (metric == .hc ? base.hcUnavailableReason : base.rAHEUnavailableReason)
+                    ?? "\(metric.displayName) could not be extracted for this curve."
+                return AHEResultOffer(candidates: [], unavailableReason: reason)
             }
             return AHEResultOffer(candidates: candidates, unavailableReason: nil)
         }

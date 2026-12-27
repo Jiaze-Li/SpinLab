@@ -142,7 +142,7 @@ struct WP4AHEClosedLoopTests {
         #expect(m2.count == m1.count)
         for (key, metric) in m1 {
             let other = try #require(m2[key])
-            #expect(metric.hc.bitPattern == other.hc.bitPattern && metric.rAHE.bitPattern == other.rAHE.bitPattern)
+            #expect(metric.hc?.bitPattern == other.hc?.bitPattern && metric.rAHE?.bitPattern == other.rAHE?.bitPattern)
         }
         // Identity of a V2 series is the Dataset ID, never a path.
         #expect(v2.result.series.allSatisfy { $0.sourceRef == stored.datasetIDs[0] })

@@ -108,13 +108,19 @@ struct Task12AHECandidateTests {
         guard case .unavailable? = useCase.execute(
             selections: [sel], correctedSeries: [series(for: sel, x: [1], y: [1])], metrics: metrics(hc: 0, rAHE: 0))["S1"]
         else { Issue.record("one point"); return }
-        // Non-finite.
+        // Non-finite on one metric refuses only that metric and keeps the other available.
+        guard case let .available(nanHc)? = useCase.execute(
+            selections: [sel], correctedSeries: [series(for: sel)], metrics: metrics(hc: .nan))["S1"],
+              nanHc.hc == nil, nanHc.rAHE == 2
+        else { Issue.record("nan hc should keep rAHE"); return }
+        guard case let .available(infRAHE)? = useCase.execute(
+            selections: [sel], correctedSeries: [series(for: sel)], metrics: metrics(rAHE: .infinity))["S1"],
+              infRAHE.hc == 0.05, infRAHE.rAHE == nil
+        else { Issue.record("inf rAHE should keep hc"); return }
+        // Both non-finite refuses the whole sample.
         guard case .unavailable? = useCase.execute(
-            selections: [sel], correctedSeries: [series(for: sel)], metrics: metrics(hc: .nan))["S1"]
-        else { Issue.record("nan"); return }
-        guard case .unavailable? = useCase.execute(
-            selections: [sel], correctedSeries: [series(for: sel)], metrics: metrics(rAHE: .infinity))["S1"]
-        else { Issue.record("inf"); return }
+            selections: [sel], correctedSeries: [series(for: sel)], metrics: metrics(hc: .nan, rAHE: .infinity))["S1"]
+        else { Issue.record("both non-finite"); return }
         // Two selections that both match the surviving curve (duplicate hit) → source not unique.
         guard case .unavailable? = useCase.execute(
             selections: [sel, sel], correctedSeries: [series(for: sel)], metrics: metrics())["S1"]

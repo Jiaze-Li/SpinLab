@@ -475,40 +475,44 @@ extension AHEWorkspaceStore: ActiveChartProviding {
             let conditions = conditionsBySampleKey[key] ?? [:]
 
             // Hc
-            let hcValue: Double
-            let hcOverride: WorkbenchMetricOverrideInfo?
-            if isSingleSample, let override = applicableOverride(.hc) {
-                hcValue = override.proposedValue
-                hcOverride = WorkbenchMetricOverrideInfo(
-                    oldValue: metric.hc, newValue: override.proposedValue,
-                    reason: override.reason, source: override.source, at: generatedAt
-                )
-            } else {
-                hcValue = metric.hc
-                hcOverride = nil
+            if let rawHc = metric.hc, rawHc.isFinite {
+                let hcValue: Double
+                let hcOverride: WorkbenchMetricOverrideInfo?
+                if isSingleSample, let override = applicableOverride(.hc) {
+                    hcValue = override.proposedValue
+                    hcOverride = WorkbenchMetricOverrideInfo(
+                        oldValue: rawHc, newValue: override.proposedValue,
+                        reason: override.reason, source: override.source, at: generatedAt
+                    )
+                } else {
+                    hcValue = rawHc
+                    hcOverride = nil
+                }
+                entries.append(PendingMetricEntry(
+                    sampleKey: key, metric: AHEDataFieldKey.hc.rawValue, value: hcValue,
+                    canonicalUnit: "T", conditions: conditions, overrideInfo: hcOverride
+                ))
             }
-            entries.append(PendingMetricEntry(
-                sampleKey: key, metric: AHEDataFieldKey.hc.rawValue, value: hcValue,
-                canonicalUnit: "T", conditions: conditions, overrideInfo: hcOverride
-            ))
 
             // R_AHE
-            let rAHEValue: Double
-            let rAHEOverride: WorkbenchMetricOverrideInfo?
-            if isSingleSample, let override = applicableOverride(.rAHE) {
-                rAHEValue = override.proposedValue
-                rAHEOverride = WorkbenchMetricOverrideInfo(
-                    oldValue: metric.rAHE, newValue: override.proposedValue,
-                    reason: override.reason, source: override.source, at: generatedAt
-                )
-            } else {
-                rAHEValue = metric.rAHE
-                rAHEOverride = nil
+            if let rawRAHE = metric.rAHE, rawRAHE.isFinite {
+                let rAHEValue: Double
+                let rAHEOverride: WorkbenchMetricOverrideInfo?
+                if isSingleSample, let override = applicableOverride(.rAHE) {
+                    rAHEValue = override.proposedValue
+                    rAHEOverride = WorkbenchMetricOverrideInfo(
+                        oldValue: rawRAHE, newValue: override.proposedValue,
+                        reason: override.reason, source: override.source, at: generatedAt
+                    )
+                } else {
+                    rAHEValue = rawRAHE
+                    rAHEOverride = nil
+                }
+                entries.append(PendingMetricEntry(
+                    sampleKey: key, metric: AHEDataFieldKey.rAHE.rawValue, value: rAHEValue,
+                    canonicalUnit: "Ω", conditions: conditions, overrideInfo: rAHEOverride
+                ))
             }
-            entries.append(PendingMetricEntry(
-                sampleKey: key, metric: AHEDataFieldKey.rAHE.rawValue, value: rAHEValue,
-                canonicalUnit: "Ω", conditions: conditions, overrideInfo: rAHEOverride
-            ))
         }
         return entries
     }

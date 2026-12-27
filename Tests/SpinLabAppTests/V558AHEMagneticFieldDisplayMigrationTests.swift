@@ -222,10 +222,12 @@ private struct AHEMigrationFixture {
 private enum AHEMigrationFixtureContent {
     static let colHeader = "Comment,Time Stamp (sec),Status (code),Temperature (K),Magnetic Field (Oe),Sample Position (deg),Bridge 1 Resistivity (Ohm),Bridge 1 Excitation (uA),Bridge 2 Resistivity (Ohm),Bridge 2 Excitation (uA),Bridge 3 Resistivity (Ohm),Bridge 3 Excitation (uA),Bridge 4 Resistivity (Ohm),Bridge 4 Excitation (uA),Bridge 1 Std. Dev. (Ohm),Bridge 2 Std. Dev. (Ohm),Bridge 3 Std. Dev. (Ohm),Bridge 4 Std. Dev. (Ohm),Number of Readings,Bridge 1 Resistance (Ohms),Bridge 2 Resistance (Ohms),Bridge 3 Resistance (Ohms),Bridge 4 Resistance (Ohms)"
 
-    // ±500 Oe = ±0.05 T -> small range, chart should select mT
+    // ±500 Oe = ±0.05 T full loop -> small range, chart should select mT
     static let row1 = ",0,4449,80.0,500.0,0,1.0,500,,,,,,,,,,,25,1.0,,,"
     static let row2 = ",1,4449,80.0,0.0,0,0.0,500,,,,,,,,,,,25,0.0,,,"
     static let row3 = ",2,4449,80.0,-500.0,0,-1.0,500,,,,,,,,,,,25,-1.0,,,"
+    static let row4 = ",3,4449,80.0,0.0,0,-0.5,500,,,,,,,,,,,25,-0.5,,,"
+    static let row5 = ",4,4449,80.0,500.0,0,1.0,500,,,,,,,,,,,25,1.0,,,"
 
     static let smallFieldRange = """
     [Header]
@@ -237,5 +239,7 @@ private enum AHEMigrationFixtureContent {
     \(row1)
     \(row2)
     \(row3)
+    \(row4)
+    \(row5)
     """
 }

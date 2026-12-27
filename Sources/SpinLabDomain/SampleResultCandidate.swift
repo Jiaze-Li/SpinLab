@@ -92,14 +92,16 @@ package enum AHECandidateAvailability: Equatable, Sendable {
     case unavailable(reason: String)
 }
 
-/// Run-independent facts about the one surviving curve of a Sample.
+/// Run-independent facts about the one surviving curve of a Sample. Hc and R_AHE fail independently.
 package struct AHECandidateBase: Equatable, Sendable {
     package let sourceSampleKey: String
     package let sourceBatchID: String
     package let inputSummary: String
     package let conditions: [String: String]
-    package let hc: Double
-    package let rAHE: Double
+    package let hc: Double?
+    package let hcUnavailableReason: String?
+    package let rAHE: Double?
+    package let rAHEUnavailableReason: String?
     package var sources: [SampleResultSource] = []
 
     package init(
@@ -107,8 +109,10 @@ package struct AHECandidateBase: Equatable, Sendable {
         sourceBatchID: String,
         inputSummary: String,
         conditions: [String: String],
-        hc: Double,
-        rAHE: Double,
+        hc: Double?,
+        hcUnavailableReason: String? = nil,
+        rAHE: Double?,
+        rAHEUnavailableReason: String? = nil,
         sources: [SampleResultSource] = []
     ) {
         self.sourceSampleKey = sourceSampleKey
@@ -116,7 +120,9 @@ package struct AHECandidateBase: Equatable, Sendable {
         self.inputSummary = inputSummary
         self.conditions = conditions
         self.hc = hc
+        self.hcUnavailableReason = hcUnavailableReason
         self.rAHE = rAHE
+        self.rAHEUnavailableReason = rAHEUnavailableReason
         self.sources = sources
     }
 }

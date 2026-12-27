@@ -189,7 +189,9 @@ private enum AHEBoundaryFixtureContent {
 
     static let row1 = ",0,4449,80.0,10000.0,0,1.0,500,,,,,,,,,,,25,1.0,,,"
     static let row2 = ",1,4449,80.0,5000.0,0,0.9,500,,,,,,,,,,,25,0.9,,,"
-    static let row3 = ",2,4449,80.0,-5000.0,0,0.8,500,,,,,,,,,,,25,0.8,,,"
+    static let row3 = ",2,4449,80.0,-10000.0,0,-1.0,500,,,,,,,,,,,25,-1.0,,,"
+    static let row4 = ",3,4449,80.0,0.0,0,-0.5,500,,,,,,,,,,,25,-0.5,,,"
+    static let row5 = ",4,4449,80.0,10000.0,0,1.0,500,,,,,,,,,,,25,1.0,,,"
 
     static let variantA_ch1Only = """
     [Header]
@@ -201,5 +203,7 @@ private enum AHEBoundaryFixtureContent {
     \(row1)
     \(row2)
     \(row3)
+    \(row4)
+    \(row5)
     """
 }
