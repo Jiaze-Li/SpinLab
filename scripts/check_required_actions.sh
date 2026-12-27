@@ -92,8 +92,8 @@ if [[ "$signature" == broken:* ]]; then
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [[ "$build_state" != "no: branch-unaffected" && "$current_branch" != "main" && "$current_branch" != "HEAD" ]]; then
     echo "Error: the installed app was changed after it was signed. Find out what wrote the file named above." >&2
-    echo "  If this branch or main still does that, fix it before the review. Then reinstall the app from a clean," >&2
-    echo "  up-to-date main (./scripts/build_desktop_app.sh debug) and run this check again." >&2
+    echo "  If this branch or main still does that, fix it before the review. Then Jack installs the" >&2
+    echo "  app again from main. Run this check again after that." >&2
     exit 1
   fi
 fi
@@ -103,25 +103,22 @@ if [[ "$requires_build" == false && "$requires_publish" == false && "$recommends
 fi
 
 if [[ "$requires_build" == true ]]; then
-  install_state="$(./scripts/app_build_state.sh install-checkout)"
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
-  if [[ "$install_state" == yes ]]; then
-    echo "Required: ./scripts/build_desktop_app.sh debug"
-  elif [[ "$current_branch" == "main" || "$current_branch" == "HEAD" ]]; then
-    # On main or detached HEAD the install is what is needed, so say why it is refused and how to fix it (#566).
-    echo "Required: ./scripts/build_desktop_app.sh debug (the install needs a clean, up-to-date main: ${install_state#no: }; commit or discard local changes, update main to origin/main, then rerun)"
+  if [[ "$current_branch" == "main" || "$current_branch" == "HEAD" ]]; then
+    # Never a command for an agent to run: the task ends here and says that the installation is still open.
+    echo "Pending for Jack: install the app with his own install command (agents never install)"
   else
-    # Same command: off main it makes the isolated build and installs nothing (#566).
+    # Off main this makes the isolated build and installs nothing (#566).
     echo "Required: ./scripts/build_desktop_app.sh debug (isolated build only: this is not a clean main checkout, so nothing is installed)"
   fi
 fi
 
 if [[ "$requires_publish" == true ]]; then
-  echo "Required: ./scripts/publish_web_library.sh"
+  echo "Pending for Jack: publish the web library from the installed app (agents never publish)"
 fi
 
 if [[ "$recommends_publish" == true && "$requires_publish" == false ]]; then
-  echo "Recommended: ./scripts/publish_web_library.sh"
+  echo "Recommended for Jack: publish the web library after the next installation"
 fi
 
 if [[ "$build_state" == "no: branch-unaffected" ]]; then

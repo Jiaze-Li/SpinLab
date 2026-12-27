@@ -8,7 +8,7 @@ SpinLab is a Swift package (`Package.swift`) for macOS.
 
 ```bash
 ./scripts/install_git_hooks.sh        # once after cloning: architecture pre-commit checks
-./scripts/build_desktop_app.sh debug  # install /Applications/SpinLab.app (clean main only; other checkouts build isolated)
+./scripts/build_desktop_app.sh debug  # isolated test app from a branch; only the owner installs /Applications/SpinLab.app
 ./scripts/run_full_tests.sh --filter <suite>  # one test suite; when to run everything: docs/architecture/TESTING_STRATEGY.md
 ```
 
