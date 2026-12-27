@@ -403,37 +403,50 @@
     return `<div class="ov-open-body">${parts.join("")}</div>`;
   }
 
+  function excitationMatches(e, targetI, targetF) {
+    return Number.isFinite(e.currentMA) && Number.isFinite(targetI)
+      && Math.abs(e.currentMA) === Math.abs(targetI)
+      && (Number.isFinite(e.frequencyHz) ? e.frequencyHz : null) === targetF;
+  }
+
   function resolveTempExcitation(sample, dev, items) {
     const devItems = (items ?? []).filter((e) => e.device === dev);
     const block = preferredBlock(sample);
-    if (block?.excitationGroupID && devItems.some((e) => e.excitationGroupID === block.excitationGroupID)) {
-      const targetExID = block.excitationGroupID;
-      return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID };
+    if (block?.excitationGroupID) {
+      if (devItems.some((e) => e.excitationGroupID === block.excitationGroupID)) {
+        const targetExID = block.excitationGroupID;
+        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: true };
+      }
+      const ref = devItems[0];
+      if (ref?.excitationGroupID) {
+        const targetExID = ref.excitationGroupID;
+        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
+      }
+      if (ref && Number.isFinite(ref.currentMA)) {
+        const targetI = ref.currentMA;
+        const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
+        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
+      }
+      return { match: () => false, followedBlock: false };
     }
-    if (block && devItems.some((e) => Math.abs(e.currentMA) === Math.abs(block.currentMA) && (e.frequencyHz ?? null) === (block.frequencyHz ?? null))) {
+    if (block && Number.isFinite(block.currentMA)) {
       const targetI = block.currentMA;
-      const targetF = block.frequencyHz ?? null;
-      return {
-        currentMA: targetI,
-        frequencyHz: targetF,
-        match: (e) => Math.abs(e.currentMA) === Math.abs(targetI) && (e.frequencyHz ?? null) === targetF,
-      };
+      const targetF = Number.isFinite(block.frequencyHz) ? block.frequencyHz : null;
+      if (devItems.some((e) => excitationMatches(e, targetI, targetF))) {
+        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: true };
+      }
     }
     const ref = devItems[0];
     if (ref?.excitationGroupID) {
       const targetExID = ref.excitationGroupID;
-      return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID };
+      return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
     }
-    if (ref) {
+    if (ref && Number.isFinite(ref.currentMA)) {
       const targetI = ref.currentMA;
-      const targetF = ref.frequencyHz ?? null;
-      return {
-        currentMA: targetI,
-        frequencyHz: targetF,
-        match: (e) => Math.abs(e.currentMA) === Math.abs(targetI) && (e.frequencyHz ?? null) === targetF,
-      };
+      const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
+      return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
     }
-    return { match: () => true };
+    return { match: () => false, followedBlock: false };
   }
 
   function resolveVtMode(sample, dev) {
@@ -534,10 +547,15 @@
           if (!byHarmTemp.has(k)) byHarmTemp.set(k, e);
         });
         const tempEntries = [...byHarmTemp.values()];
+        const sampleEntry = tempEntries[0];
+        const exLabel = sampleEntry
+          ? [Number.isFinite(sampleEntry.currentMA) ? `${sampleEntry.currentMA} mA` : "", Number.isFinite(sampleEntry.frequencyHz) ? `${sampleEntry.frequencyHz} Hz` : ""].filter(Boolean).join(", ")
+          : "";
         const tempOpts = ex.excitationGroupID
           ? { device: dev, excitationGroupID: ex.excitationGroupID, size: "full", panelWidth: 280 }
           : { device: dev, currentMA: ex.currentMA, frequencyHz: ex.frequencyHz ?? null, size: "full", panelWidth: 280 };
-        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: tempEntries, curves: curves || {}, options: tempOpts }) : null, `Temperature evolution — ${dev}`);
+        const stackTitle = exLabel ? `Temperature evolution — ${dev} (${exLabel}${ex.followedBlock ? "" : ", nearest available"})` : `Temperature evolution — ${dev}`;
+        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: tempEntries, curves: curves || {}, options: tempOpts }) : null, stackTitle);
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full" } }) : null, `Temperature evolution — ${dev}`);
       }
