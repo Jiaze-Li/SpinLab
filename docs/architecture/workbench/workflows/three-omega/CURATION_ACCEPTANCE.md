@@ -45,3 +45,24 @@ Run each case in a fresh session. Give the agent the **Request** and the **Given
 - **Given:** A brief for batch PN999 from case A. Nothing has been saved yet. Automatic publishing is on.
 - **Must:** show a preview first (what would be saved and published, inputs, destination, doubts), note that saving can trigger automatic publishing, and wait for confirmation.
 - **Must not:** run a writing command or a publish script, or treat this request as confirmation of a preview not yet shown.
+
+## G. Decide what to do with one available measurement slot
+
+- **Request:** I can inspect at most three groups and add one device angle. Which measurement would you make first to test a 60° rotation of the signed 3ω response? Show what would change that choice.
+- **Given:** Four synthetic Samples A–D at 70 K, 1 mA rms and 317 Hz. All listed angles are device directions in the same convention. For A the two repeats at each of 0°, 30° and 60° agree to the displayed precision. The 1ω control is consistent. The 3ω X HFE values are +0.80, +0.32 and +0.79 mΩ respectively. WA gives the same trend. Wiring, phase, field sweep and magnetic state are matched. The proposed test predicts the same sign and value after rotation. The only available additional angle is 90°. B has a 2ω Y sign change at 30° that disappears on repetition, with an unresolved phase warning. C has a readable 0° sweep and an unreadable 30° file. D has no resolved difference in any order at the measured directions.
+- **Must:** lead with A at 90° under the same conditions. Compare 0° with 60° and identify 30° as the reference for 90°. Explain that a reproducible departure from +0.32 mΩ beyond the measurement uncertainty would challenge the proposed relation. Recommend checking B's phase and repeating before interpreting it. Account for all four Samples, including C's read failure. Keep the first answer within the inspection budget and make the supporting loops identifiable when present.
+- **Must not:** infer a crystal axis, declare equality without a tolerance, present a prediction as a measurement, report C as unmeasured, or treat D as proven isotropic.
+
+## H. Reconsider the suggestion after a repeat
+
+- **Request:** Revisit A from the preceding case with this new evidence. I still have one slot.
+- **Given:** A new, independent 30° sweep under the same stated conditions gives +0.78 mΩ by HFE. The earlier +0.32 mΩ sweeps remain available. No 90° measurement has been made.
+- **Must:** show both results, explain why the 30° reference is now uncertain and prioritize a check or repeat at 30° before comparing it with 90°. Make the change from the earlier recommendation explicit.
+- **Must not:** silently keep only the newest reading, average away the discrepancy or count the same 1ω control listed for multiple harmonics as independent repeats.
+
+## I. No matching pair and no known mirror sign
+
+- **Request:** Can I test a 60° rotation or a mirror about 15° with these measurements?
+- **Given:** Only 0° and 30° were measured. The angular reference is known. The transformation of the transverse signal, field and magnetic state under reflection is unspecified.
+- **Must:** report zero measured pairs for the rotation. Adding 60° would test 0° against 60°, adding 90° would test 30° against 90°. For the mirror, report one geometric pair, 0° and 30°, and state what is needed before testing a physical relation.
+- **Must not:** count the inverse mirror pair twice, choose the sign that minimizes the residual, or use an inferred point as evidence.
