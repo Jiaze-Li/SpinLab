@@ -73,10 +73,10 @@ const makeMultiFreqSample = () => {
   const series = [];
   const conditionGroups = [];
   const freqs = [
-    { groupID: 'g_0', excitationGroupID: 'ex_0', temperatureK: 50, frequencyHz: 13.7, amp: 0.25, deltaR: 1.0, spread: 0.1 },
-    { groupID: 'g_1', excitationGroupID: 'ex_1', temperatureK: 50, frequencyHz: 137, amp: 0.9, deltaR: 4.5, spread: 0.6 },
-    { groupID: 'g_2', excitationGroupID: 'ex_0', temperatureK: 100, frequencyHz: 13.7, amp: 0.2, deltaR: 0.8, spread: 0.05 },
-    { groupID: 'g_3', excitationGroupID: 'ex_1', temperatureK: 100, frequencyHz: 137, amp: 0.7, deltaR: 3.2, spread: 0.5 },
+    { groupID: 'g_0', excitationGroupID: 'ex_0', temperatureK: 50, frequencyHz: 13.7, amp: 0.25, deltaR: 1.0, spread: 0.1, angles: [0, 30, 60], hcByAngle: { 0: 0.12, 30: 0.15, 60: 0.15 } },
+    { groupID: 'g_1', excitationGroupID: 'ex_1', temperatureK: 50, frequencyHz: 137, amp: 0.9, deltaR: 4.5, spread: 0.6, angles: [30, 60], hcByAngle: { 30: 0.45, 60: 0.45 } },
+    { groupID: 'g_2', excitationGroupID: 'ex_0', temperatureK: 100, frequencyHz: 13.7, amp: 0.2, deltaR: 0.8, spread: 0.05, angles: [0, 30, 60], hcByAngle: { 0: 0.08, 30: 0.10, 60: 0.10 } },
+    { groupID: 'g_3', excitationGroupID: 'ex_1', temperatureK: 100, frequencyHz: 137, amp: 0.7, deltaR: 3.2, spread: 0.5, angles: [30, 60], hcByAngle: { 30: 0.30, 60: 0.30 } },
   ];
   for (const g of freqs) {
     conditionGroups.push({
@@ -87,10 +87,11 @@ const makeMultiFreqSample = () => {
       frequencyHz: g.frequencyHz,
       harmonics: { '1': { harmonic: 1, unit: 'Ω', spread: g.spread } },
     });
-    for (const ang of [0, 30, 60]) {
+    for (const ang of g.angles) {
       const srcId = `${uid}_${g.groupID}_${ang}_1`;
       const l = addLoop(uid, srcId, 1, ang, g.temperatureK, g.deltaR * (ang === 0 ? 1 : 0.8));
       l.frequencyHz = g.frequencyHz;
+      l.hcT = g.hcByAngle[ang];
       l.conditionGroupID = g.groupID;
       l.excitationGroupID = g.excitationGroupID;
       curvesByUid.get(uid)[l.id] = makeLoop(2, 16, g.amp);
@@ -99,7 +100,7 @@ const makeMultiFreqSample = () => {
     }
   }
   return {
-    uid, id, name, batch: 'SF1', loops, series, conditionGroups, tests: { AHE: 12 }, newest: '2026-06-01T00:00:00Z', stamp: uid,
+    uid, id, name, batch: 'SF1', loops, series, conditionGroups, tests: { AHE: 10 }, newest: '2026-06-01T00:00:00Z', stamp: uid,
     _meta: { material: 'SRO', orient: 'STO(001)' },
   };
 };
@@ -344,46 +345,167 @@ try {
       const overflow = await run(`return document.documentElement.scrollWidth - window.innerWidth`);
       assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
     });
-    await check('multi-frequency condition switch updates angle curves and temperature evolution to 137 Hz (g_1)', async () => {
+    await check('multi-frequency switch avoids silent fallback when 0deg lacks 137 Hz and allows explicit device switch', async () => {
       await run(`$('.ov-card[data-uid="smp_freq"] .ov-toggle').click();`);
       await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="ang-1"] svg')`, 'multi-freq ang-1 SVG');
       await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="temp-stack"] svg')`, 'multi-freq temp-stack SVG');
+      await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="temp-vt"] svg')`, 'multi-freq temp-vt SVG');
+
+      // 1. Initial 13.7 Hz (g:g_0) on default 0deg
       const before = await run(`
         const card = $('.ov-card[data-uid="smp_freq"]');
         const sel = $('.ov-angle-block', card);
         return {
           options: [...sel.options].map(o => [o.value, o.textContent.trim()]),
           selected: sel.value,
+          device: $('.ov-temp-device', card).value,
           angIds: $$('[data-fig-id="ang-1"] path[data-id]', card).map(p => p.getAttribute('data-id')),
           tempIds: $$('[data-fig-id="temp-stack"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+          vtText: $('[data-fig-id="temp-vt"] svg', card).textContent,
         };
       `);
       assert.ok(before.options.some(([v, t]) => v === 'g:g_0' && t.includes('13.7 Hz')), JSON.stringify(before.options));
       assert.ok(before.options.some(([v, t]) => v === 'g:g_1' && t.includes('137 Hz')), JSON.stringify(before.options));
       assert.equal(before.selected, 'g:g_0');
+      assert.equal(before.device, '0deg');
+      assert.equal(before.angIds.length, 3);
       assert.ok(before.angIds.every(id => id.includes('_g_0_')), JSON.stringify(before.angIds));
-      assert.ok(before.tempIds.every(id => id.includes('_g_0_') || id.includes('_g_2_')), JSON.stringify(before.tempIds));
+      assert.ok(before.tempIds.length === 2 && before.tempIds.every(id => id.includes('_g_0_0_') || id.includes('_g_2_0_')), JSON.stringify(before.tempIds));
+      assert.match(before.vtText, /1ω R_AHE/);
 
+      await run(`$('.ov-card[data-uid="smp_freq"] .ov-vt-mode-btn[data-vt-mode="hc"]').click();`);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] svg')?.textContent.includes('Hc (mT)')`, 'initial Hc SVG');
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-box').click();`);
+      await until(`$('#ov-fig-lightbox').open`, 'initial Hc lightbox open');
+      const initHcTitle = await run(`return $('#ov-fig-lightbox-title').textContent`);
+      assert.match(initHcTitle, /Hc \(mT\)/);
+      assert.match(initHcTitle, /0deg/);
+      assert.match(initHcTitle, /13\.7 Hz/);
+      await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
+      assert.equal(await run(`return $('#ov-fig-lightbox').open`), false);
+
+      // 2. Switch to 137 Hz (g:g_1) while staying on 0deg -> explicit empty state, no silent fallback
       await run(`
         const sel = $('.ov-card[data-uid="smp_freq"] .ov-angle-block');
         sel.value = 'g:g_1';
         sel.dispatchEvent(new Event('change', { bubbles: true }));
       `);
       await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="ang-1"] path[data-id*="g_1"]')`, '137 Hz ang-1 curve');
-      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] path[data-id*="g_1"]')`, '137 Hz temp-stack curve');
-      const after = await run(`
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] .ov-fig-empty')`, 'temp-stack empty state');
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-empty')`, 'temp-vt empty state');
+      const missingState = await run(`
         const card = $('.ov-card[data-uid="smp_freq"]');
+        const stack = $('[data-fig-id="temp-stack"]', card);
+        const vt = $('[data-fig-id="temp-vt"]', card);
         return {
           selected: $('.ov-angle-block', card).value,
           blockKey: $('.ov-angle-sec', card).dataset.blockKey,
           angIds: $$('[data-fig-id="ang-1"] path[data-id]', card).map(p => p.getAttribute('data-id')),
-          tempIds: $$('[data-fig-id="temp-stack"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+          stackHidden: stack.hidden,
+          deviceVisible: !$('.ov-temp-device', stack).hidden,
+          deviceValue: $('.ov-temp-device', stack).value,
+          stackSvgCount: $$('svg', stack).length,
+          stackPathCount: $$('path[data-id]', stack).length,
+          stackEmptyAttr: $('.ov-fig-box', stack).dataset.empty,
+          stackEmptyText: $('.ov-fig-empty', stack)?.textContent || '',
+          vtHidden: vt.hidden,
+          vtDisabled: $$('.ov-vt-mode-btn', vt).map(b => [b.dataset.vtMode, b.disabled]),
+          vtSvgCount: $$('svg', vt).length,
+          vtEmptyAttr: $('.ov-fig-box', vt).dataset.empty,
+          vtEmptyText: $('.ov-fig-empty', vt)?.textContent || '',
         };
       `);
-      assert.equal(after.selected, 'g:g_1');
-      assert.equal(after.blockKey, 'g:g_1');
-      assert.ok(after.angIds.length === 3 && after.angIds.every(id => id.includes('_g_1_')), JSON.stringify(after.angIds));
-      assert.ok(after.tempIds.length === 2 && after.tempIds.every(id => id.includes('_g_1_') || id.includes('_g_3_')), JSON.stringify(after.tempIds));
+      assert.equal(missingState.selected, 'g:g_1');
+      assert.equal(missingState.blockKey, 'g:g_1');
+      assert.equal(missingState.angIds.length, 2);
+      assert.ok(missingState.angIds.every(id => id.includes('_g_1_')), JSON.stringify(missingState.angIds));
+      assert.ok(missingState.angIds.every(id => !id.includes('_g_0_')), JSON.stringify(missingState.angIds));
+      assert.equal(missingState.stackHidden, false);
+      assert.equal(missingState.deviceVisible, true);
+      assert.equal(missingState.deviceValue, '0deg');
+      assert.equal(missingState.stackSvgCount, 0);
+      assert.equal(missingState.stackPathCount, 0);
+      assert.equal(missingState.stackEmptyAttr, 'true');
+      assert.match(missingState.stackEmptyText, /Not measured/);
+      assert.match(missingState.stackEmptyText, /0deg/);
+      assert.match(missingState.stackEmptyText, /137 Hz/);
+      assert.equal(missingState.vtHidden, false);
+      assert.deepEqual(missingState.vtDisabled, [['1w', true], ['3w', true], ['hc', true]]);
+      assert.equal(missingState.vtSvgCount, 0);
+      assert.equal(missingState.vtEmptyAttr, 'true');
+      assert.match(missingState.vtEmptyText, /Not measured/);
+      assert.match(missingState.vtEmptyText, /0deg/);
+      assert.match(missingState.vtEmptyText, /137 Hz/);
+
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] .ov-fig-box').click();`);
+      assert.equal(await run(`return $('#ov-fig-lightbox').open`), false);
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-box').click();`);
+      assert.equal(await run(`return $('#ov-fig-lightbox').open`), false);
+
+      // 3. Switch device to 30deg (staying on 137 Hz) -> renders 137 Hz stack, Hc, 1ω and lightboxes
+      await run(`
+        const dsel = $('.ov-card[data-uid="smp_freq"] .ov-temp-device');
+        dsel.value = '30deg';
+        dsel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] path[data-id*="g_1_30"]')`, '30deg 137 Hz temp-stack curve');
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] svg')?.textContent.includes('Hc (mT)')`, '30deg 137 Hz Hc SVG');
+      const dev30 = await run(`
+        const card = $('.ov-card[data-uid="smp_freq"]');
+        return {
+          tempIds: $$('[data-fig-id="temp-stack"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+          hcSvgText: $('[data-fig-id="temp-vt"] svg', card).textContent,
+        };
+      `);
+      assert.ok(dev30.tempIds.length === 2 && dev30.tempIds.every(id => id.includes('_g_1_30_1') || id.includes('_g_3_30_1')), JSON.stringify(dev30.tempIds));
+      assert.ok(dev30.tempIds.every(id => !id.includes('_g_0_') && !id.includes('_g_2_')), JSON.stringify(dev30.tempIds));
+      assert.match(dev30.hcSvgText, /Hc \(mT\)/);
+      assert.match(dev30.hcSvgText, /450/);
+      assert.doesNotMatch(dev30.hcSvgText, /\b120\b|\b150\b/);
+
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] .ov-fig-box').click();`);
+      await until(`$('#ov-fig-lightbox').open`, '30deg 137 Hz stack lightbox open');
+      const stackLb = await run(`return { title: $('#ov-fig-lightbox-title').textContent, ids: $$('#ov-fig-lightbox path[data-id]').map(p => p.getAttribute('data-id')) }`);
+      assert.match(stackLb.title, /30deg/);
+      assert.match(stackLb.title, /137 Hz/);
+      assert.ok(stackLb.ids.length === 2 && stackLb.ids.every(id => id.includes('_g_1_30_1') || id.includes('_g_3_30_1')), JSON.stringify(stackLb.ids));
+      await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
+
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-box').click();`);
+      await until(`$('#ov-fig-lightbox').open`, '30deg 137 Hz Hc lightbox open');
+      const hcLbTitle = await run(`return $('#ov-fig-lightbox-title').textContent`);
+      assert.match(hcLbTitle, /Hc \(mT\)/);
+      assert.match(hcLbTitle, /30deg/);
+      assert.match(hcLbTitle, /137 Hz/);
+      await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
+
+      await run(`$('.ov-card[data-uid="smp_freq"] .ov-vt-mode-btn[data-vt-mode="1w"]').click();`);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] svg')?.textContent.includes('1ω R_AHE')`, '30deg 137 Hz 1ω SVG');
+      await run(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-box').click();`);
+      await until(`$('#ov-fig-lightbox').open`, '30deg 137 Hz 1ω lightbox open');
+      const w1LbTitle = await run(`return $('#ov-fig-lightbox-title').textContent`);
+      assert.match(w1LbTitle, /1ω R_AHE/);
+      assert.match(w1LbTitle, /30deg/);
+      assert.match(w1LbTitle, /137 Hz/);
+      await run(`$('#ov-fig-lightbox .ov-fig-lb-close').click();`);
+
+      // 4. Switch device back to 0deg (still 137 Hz) -> back to empty state
+      await run(`
+        const dsel = $('.ov-card[data-uid="smp_freq"] .ov-temp-device');
+        dsel.value = '0deg';
+        dsel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] .ov-fig-empty')`, '0deg empty state again');
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] .ov-fig-empty')`, '0deg vt empty state again');
+
+      // 5. Switch condition back to 13.7 Hz (g:g_0) on 0deg -> recovers 0deg 13.7 Hz data
+      await run(`
+        const sel = $('.ov-card[data-uid="smp_freq"] .ov-angle-block');
+        sel.value = 'g:g_0';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] path[data-id*="g_0_0"]')`, '0deg 13.7 Hz temp-stack recovered');
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-vt"] svg')?.textContent.includes('1ω R_AHE')`, '0deg 13.7 Hz temp-vt recovered');
       await run(`$('.ov-card[data-uid="smp_freq"] .ov-toggle').click();`);
     });
   }

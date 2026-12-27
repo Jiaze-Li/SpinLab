@@ -355,6 +355,8 @@ html:has(.lib-cards), .lib-cards, .lib-cards .app-shell { overflow-x: clip; back
   cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-height: 110px;
 }
 .ov-fig-box:hover { border-color: var(--line-strong); }
+.ov-fig-box[data-empty="true"] { cursor: default; }
+.ov-fig-box[data-empty="true"]:hover { border-color: var(--line); }
 .ov-fig-box svg { display: block; width: 100%; height: auto; }
 .ov-fig-box img { display: block; width: 100%; height: 175px; object-fit: contain; background: #ffffff; }
 .ov-fig-placeholder {
