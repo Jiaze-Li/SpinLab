@@ -1,7 +1,7 @@
 // Pure white v2 sample Library (overview.js): aligned List (default), Scan by plot, Compare, and single-sample view.
 // Objective data only — no scoring, clarity weighting, "Clearest of each sample", or review flags (#936, #947, #926).
 (function () {
-  const { build, blockAt, order, testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields } = window.SpinLabOverview;
+  const { build, blockAt, newestFirst, order, testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields } = window.SpinLabOverview;
   const draw = window.SpinLabOverviewDraw, stars = window.SpinLabOverviewStars, recorded = window.SpinLabRawPlots;
   const KEPT = "spinlab.library.v2", SEEN = "spinlab.library.seen", STRIP = 3;
   const FIXED_TESTS = ["AHE", "RT", "MR", "rotation", "IV", "AFM", "RSM"];
@@ -219,7 +219,7 @@
       blocks: [block],
       html: `${scanHeaderHtml(sample, draw.current(block.currentMA))}
         ${cardTempsHtml(temps, block.temperatureK)}
-        <div class="ov-block" data-temperature="${block.temperatureK}" data-current="${block.currentMA}">
+        <div class="ov-block" data-block-key="${escapeHtml(blockKeyOf(block))}" data-temperature="${block.temperatureK}" data-current="${block.currentMA}">
           <div class="ov-loops">${panels}</div>
           <div class="ov-scan-footer">${harmonics.length ? draw.keyHtml(harmonics) : "<span></span>"}<span class="ov-spread">${escapeHtml(spread)}</span></div>
         </div>`,
@@ -260,7 +260,11 @@
     return parts.join(" · ");
   }
 
-  function blockKeyOf(block) { return `${block.temperatureK}|${Number(block.currentMA.toFixed(3))}`; }
+  function blockKeyOf(block) {
+    if (block.groupID) return `g:${block.groupID}`;
+    const freq = Number.isFinite(block.frequencyHz) ? block.frequencyHz : "unknown";
+    return `exact:${block.temperatureK}|${Number(block.currentMA.toFixed(3))}|${freq}`;
+  }
 
   function figSlotHtml(id, label, testKey, placeholderText) {
     return `<div class="ov-fig-slot" data-fig-id="${escapeHtml(id)}" data-drill-test="${escapeHtml(testKey)}">
@@ -393,17 +397,65 @@
     if (row3.length) parts.push(`<div class="ov-row-3" data-count="${row3.length}">${row3.join("")}</div>`);
 
     if (!parts.length) {
-      const blockList = sample.blocks.map((block) => `<section class="ov-block" data-temperature="${block.temperatureK}" data-current="${block.currentMA}"><h3>${draw.conditions(block)}</h3><div class="ov-loops">${[1, 2, 3].map((h) => `<div class="ov-panel" data-harmonic="${h}"><div class="ov-panel-head"><span class="ov-panel-title">${h}ω R<sub>xy</sub></span></div>${block.harmonics[h] ? `<div class="ov-box"></div><p class="ov-scale">&nbsp;</p>` : `<div class="ov-box ov-none">No ${h}ω</div>`}</div>`).join("")}</div></section>`).join("");
+      const blockList = sample.blocks.map((block) => `<section class="ov-block" data-block-key="${escapeHtml(blockKeyOf(block))}" data-temperature="${block.temperatureK}" data-current="${block.currentMA}"><h3>${draw.conditions(block)}</h3><div class="ov-loops">${[1, 2, 3].map((h) => `<div class="ov-panel" data-harmonic="${h}"><div class="ov-panel-head"><span class="ov-panel-title">${h}ω R<sub>xy</sub></span></div>${block.harmonics[h] ? `<div class="ov-box"></div><p class="ov-scale">&nbsp;</p>` : `<div class="ov-box ov-none">No ${h}ω</div>`}</div>`).join("")}</div></section>`).join("");
       parts.push(`<div class="ov-blocks">${blockList}</div>${tests.filter((t) => t.key !== "AHE").map((t) => stripHtml(t)).join("")}`);
     }
     return `<div class="ov-open-body">${parts.join("")}</div>`;
   }
 
+  function excitationMatches(e, targetI, targetF) {
+    return Number.isFinite(e.currentMA) && Number.isFinite(targetI)
+      && Math.abs(e.currentMA) === Math.abs(targetI)
+      && (Number.isFinite(e.frequencyHz) ? e.frequencyHz : null) === targetF;
+  }
+
+  function resolveTempExcitation(sample, dev, items) {
+    const devItems = (items ?? []).filter((e) => e.device === dev);
+    const block = preferredBlock(sample);
+    if (block?.excitationGroupID) {
+      if (devItems.some((e) => e.excitationGroupID === block.excitationGroupID)) {
+        const targetExID = block.excitationGroupID;
+        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: true };
+      }
+      const ref = devItems[0];
+      if (ref?.excitationGroupID) {
+        const targetExID = ref.excitationGroupID;
+        return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
+      }
+      if (ref && Number.isFinite(ref.currentMA)) {
+        const targetI = ref.currentMA;
+        const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
+        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
+      }
+      return { match: () => false, followedBlock: false };
+    }
+    if (block && Number.isFinite(block.currentMA)) {
+      const targetI = block.currentMA;
+      const targetF = Number.isFinite(block.frequencyHz) ? block.frequencyHz : null;
+      if (devItems.some((e) => excitationMatches(e, targetI, targetF))) {
+        return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: true };
+      }
+    }
+    const ref = devItems[0];
+    if (ref?.excitationGroupID) {
+      const targetExID = ref.excitationGroupID;
+      return { excitationGroupID: targetExID, match: (e) => e.excitationGroupID === targetExID, followedBlock: false };
+    }
+    if (ref && Number.isFinite(ref.currentMA)) {
+      const targetI = ref.currentMA;
+      const targetF = Number.isFinite(ref.frequencyHz) ? ref.frequencyHz : null;
+      return { currentMA: targetI, frequencyHz: targetF, match: (e) => excitationMatches(e, targetI, targetF), followedBlock: false };
+    }
+    return { match: () => false, followedBlock: false };
+  }
+
   function resolveVtMode(sample, dev) {
-    const loops = sample.loops ?? [];
-    const hasVt1 = new Set(loops.filter((l) => l.harmonic === 1 && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
-    const hasVt3 = new Set(loops.filter((l) => l.harmonic === 3 && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
-    const hasVtHc = new Set(loops.filter((l) => l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
+    const devLoops = (sample.loops ?? []).filter((l) => l.device === dev);
+    const ex = resolveTempExcitation(sample, dev, devLoops);
+    const loops = devLoops.filter(ex.match);
+    const hasVt1 = new Set(loops.filter((l) => l.harmonic === 1 && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+    const hasVt3 = new Set(loops.filter((l) => l.harmonic === 3 && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).map((l) => l.temperatureK)).size >= 2;
+    const hasVtHc = new Set(loops.filter((l) => Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).map((l) => l.temperatureK)).size >= 2;
     const availability = { "1w": hasVt1, "3w": hasVt3, hc: hasVtHc };
     const activeVtMode = availability[openState.vtMode]
       ? openState.vtMode
@@ -413,12 +465,11 @@
 
   function vtPoints(sample, dev, mode) {
     const byTemp = new Map();
-    const block = preferredBlock(sample);
-    const activeExID = block?.excitationGroupID ?? null;
-    const newestFirst = (a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? "") || String(b.id ?? "").localeCompare(String(a.id ?? ""));
-    const matchesExcitation = (l) => activeExID ? l.excitationGroupID === activeExID : true;
+    const devLoops = (sample.loops ?? []).filter((l) => l.device === dev);
+    const ex = resolveTempExcitation(sample, dev, devLoops);
+    const loops = devLoops.filter(ex.match);
     if (mode === "hc") {
-      (sample.loops ?? []).filter((l) => l.device === dev && matchesExcitation(l) && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).sort(newestFirst).forEach((l) => {
+      loops.filter((l) => Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).sort(newestFirst).forEach((l) => {
         const cur = byTemp.get(l.temperatureK);
         if (!cur || (l.harmonic === 1 && cur.harmonic !== 1)) byTemp.set(l.temperatureK, l);
       });
@@ -429,7 +480,7 @@
       return { pts: raw.map((l) => ({ temperatureK: l.temperatureK, value: l.hcT * factor })), label: `Hc (${useMt ? "mT" : "T"})` };
     }
     const targetH = mode === "3w" ? 3 : 1;
-    (sample.loops ?? []).filter((l) => l.harmonic === targetH && l.device === dev && matchesExcitation(l) && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).sort(newestFirst).forEach((l) => {
+    loops.filter((l) => l.harmonic === targetH && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).sort(newestFirst).forEach((l) => {
       if (!byTemp.has(l.temperatureK)) byTemp.set(l.temperatureK, l);
     });
     const raw = [...byTemp.values()].sort((a, b) => a.temperatureK - b.temperatureK);
@@ -465,7 +516,11 @@
           return e.temperatureK === block.temperatureK && e.currentMA === block.currentMA && (e.frequencyHz ?? null) === (block.frequencyHz ?? null);
         });
         [1, 2, 3].forEach((h) => {
-          setFig(`ang-${h}`, cf ? cf.renderFigure({ type: "harmonicsByAngle", entries: subset.filter((e) => e.harmonic === h), curves: curves || {}, options: { size: "full", panelWidth: 280, height: 220 } }) : null, `${h}ω (${draw.SIGNAL[h]})`);
+          const newestIDs = new Set((block.harmonics[h]?.angles ?? []).map(({ loops: [l] }) => l?.id).filter(Boolean));
+          const allH = subset.filter((e) => e.harmonic === h);
+          const matching = newestIDs.size ? allH.filter((e) => newestIDs.has(e.id)) : [];
+          const chosen = matching.length ? matching : allH;
+          setFig(`ang-${h}`, cf ? cf.renderFigure({ type: "harmonicsByAngle", entries: chosen, curves: curves || {}, options: { size: "full", panelWidth: 280, height: 220 } }) : null, `${h}ω (${draw.SIGNAL[h]})`);
         });
         const availableAngH = [1, 2, 3].filter((h) => (block.harmonics[h]?.angles?.length ?? 0) >= 3);
         const activeAngH = availableAngH.includes(openState.angHarmonic) ? openState.angHarmonic : (availableAngH[0] ?? null);
@@ -485,11 +540,22 @@
       const lockin = series.filter((e) => e.harmonic && e.device === dev && Number.isFinite(e.temperatureK));
       const bridge = series.filter((e) => e.test === "AHE" && e.component == null && e.device === dev && Number.isFinite(e.temperatureK));
       if (lockin.length) {
-        const ref = lockin[0];
-        const tempOpts = ref.excitationGroupID
-          ? { device: dev, excitationGroupID: ref.excitationGroupID, size: "full", panelWidth: 280 }
-          : { device: dev, currentMA: ref.currentMA, frequencyHz: ref.frequencyHz ?? null, size: "full", panelWidth: 280 };
-        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: lockin, curves: curves || {}, options: tempOpts }) : null, `Temperature evolution — ${dev}`);
+        const ex = resolveTempExcitation(sample, dev, lockin);
+        const byHarmTemp = new Map();
+        lockin.filter(ex.match).sort(newestFirst).forEach((e) => {
+          const k = `${e.harmonic}|${e.temperatureK}`;
+          if (!byHarmTemp.has(k)) byHarmTemp.set(k, e);
+        });
+        const tempEntries = [...byHarmTemp.values()];
+        const sampleEntry = tempEntries[0];
+        const exLabel = sampleEntry
+          ? [Number.isFinite(sampleEntry.currentMA) ? `${sampleEntry.currentMA} mA` : "", Number.isFinite(sampleEntry.frequencyHz) ? `${sampleEntry.frequencyHz} Hz` : ""].filter(Boolean).join(", ")
+          : "";
+        const tempOpts = ex.excitationGroupID
+          ? { device: dev, excitationGroupID: ex.excitationGroupID, size: "full", panelWidth: 280 }
+          : { device: dev, currentMA: ex.currentMA, frequencyHz: ex.frequencyHz ?? null, size: "full", panelWidth: 280 };
+        const stackTitle = exLabel ? `Temperature evolution — ${dev} (${exLabel}${ex.followedBlock ? "" : ", nearest available"})` : `Temperature evolution — ${dev}`;
+        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: tempEntries, curves: curves || {}, options: tempOpts }) : null, stackTitle);
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full" } }) : null, `Temperature evolution — ${dev}`);
       }
@@ -648,7 +714,7 @@
       syncDetailVisibility(card);
       void fillOpenedFigures(card, sample);
       card.querySelectorAll(".ov-block").forEach((element) => {
-        const match = sample.blocks.find((b) => blockKeyOf(b) === `${element.dataset.temperature}|${Number(Number(element.dataset.current).toFixed(3))}`);
+        const match = sample.blocks.find((b) => blockKeyOf(b) === element.dataset.blockKey);
         if (match) { drawn.set(element, { sample, block: match, card, opened: true }); near.observe(element); }
       });
     } else {

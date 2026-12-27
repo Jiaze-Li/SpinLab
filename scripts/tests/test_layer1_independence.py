@@ -3,14 +3,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
 EXPORT_SCRIPT = ROOT / "scripts" / "export_static_library.py"
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_web_library_page as page_check  # noqa: E402
 from test_new_sample_form import _rules_book  # noqa: E402
 
 
@@ -180,12 +186,33 @@ def test_layer1_outputs_identical_with_and_without_layer2(tmp_path: Path) -> Non
     ]
 
 
-def test_index_html_checks_topics_availability_before_redirect() -> None:
+def test_index_html_checks_news_availability_before_redirect() -> None:
     html = (TEMPLATE_DIR / "index.html").read_text(encoding="utf-8")
-    assert 'fetch("./topics.html", { method: "HEAD" })' in html
-    assert 'if (r.ok) location.replace("./topics.html")' in html
-    assert 'href="./topics.html"' in html
+    assert 'fetch("./news.html", { method: "HEAD" })' in html
+    assert 'if (r.ok) location.replace("./news.html")' in html
+    assert 'href="./news.html"' in html
     assert 'href="./topics.html?view=research"' in html
+
+
+@pytest.mark.skipif(page_check.find_chrome() is None or shutil.which("node") is None, reason="NOT RUN: needs Chrome and node")
+def test_layer1_standalone_in_real_chrome_without_topics_or_research(tmp_path: Path) -> None:
+    lib = _make_v2_library(tmp_path)
+    rules = _make_rules_dir(tmp_path)
+    out = tmp_path / "public_standalone"
+    _run_export(lib, out, rules)
+    (out / "topics.html").unlink(missing_ok=True)
+    shutil.rmtree(out / "research", ignore_errors=True)
+    assert not (out / "topics.html").exists()
+    assert not (out / "research").exists()
+    result = subprocess.run(
+        [shutil.which("node"), str(ROOT / "scripts" / "tests" / "layer1_standalone_browser.mjs"), str(out)],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        env={**os.environ, "SPINLAB_CHROME": page_check.find_chrome()},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count("ok   ") >= 5
 
 
 def test_research_link_noop_when_research_absent() -> None:

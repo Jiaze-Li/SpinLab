@@ -43,13 +43,13 @@ const server = http.createServer((req, res) => {
   // Exercise the deployed routes as well as an ordinary static server.
   if (path.startsWith('/pages/')) {
     path = path.slice('/pages'.length);
-    if (/^\/(index|topics|new-sample)\.html$/.test(path)) {
+    if (/^\/(index|news|topics|new-sample)\.html$/.test(path)) {
       const target = path === '/index.html' ? '/' : path.slice(0, -5);
       res.writeHead(301, { Location: '/pages' + target + url.search });
       res.end();
       return;
     }
-    if (path === '/topics' || path === '/new-sample') path += '.html';
+    if (path === '/news' || path === '/topics' || path === '/new-sample') path += '.html';
   }
   const file = join(site, path === '/' ? 'index.html' : path.slice(1));
   if (path.startsWith('/api/') || !existsSync(file) || !file.startsWith(site)) { res.writeHead(404); res.end(); return; }
@@ -681,9 +681,9 @@ try {
         assert.ok(ok, `${sizeName}: ${what}`);
       };
       await send('Page.navigate', { url: `${base}/` }, sessionId);
-      await until(async () => /topics\.html$/.test(await run(`location.pathname`)), 'the bare address opens News');
+      await until(async () => /news\.html$/.test(await run(`location.pathname`)), 'the bare address opens News');
       await sleep(800);
-      await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('topics-root').dataset.state`)) !== 'loading', 'News drawn after the redirect');
+      await until(async () => (await run(`document.readyState`)) === 'complete' && (await run(`document.getElementById('news-root')?.dataset.state`)) !== 'loading', 'News drawn after the redirect');
       await run(`localStorage.clear()`);
       // A. News: default home, newest first, key figure only where there is one, no figure downloaded for the rest.
       await nav('News is the home', '/topics.html', `document.querySelectorAll('.rs-news-list > li').length === 5 && /Hc unit corrected/.test(document.querySelector('.rs-news-list h3').innerText) && document.querySelector('.site-nav [aria-current="page"]').innerText === 'News'`);

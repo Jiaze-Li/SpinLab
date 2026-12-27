@@ -11,7 +11,7 @@ from pathlib import Path
 # incompatibly (or update only RESEARCH_PAGE_TEMPLATE_DIGEST after confirming a non-breaking change).
 # An older SpinLab refuses to overwrite a site with a higher version (no downgrade).
 RESEARCH_PAGE_VERSION = 8
-RESEARCH_PAGE_TEMPLATE_DIGEST = "cf9bebef9e2d7b2495d7e9567a5733cd20c862ad5f162fa2870e85c8f537ee96"
+RESEARCH_PAGE_TEMPLATE_DIGEST = "d153b49c8191afc0ee5093005781b972912f72e770fdde8468f8f50c96d953ab"
 RESEARCH_PAGE_VERSION_META_RE = re.compile(
     r"""<meta[^>]+name=["']spinlab-research-page-version["'][^>]+content=["'](\d+)["']""",
     re.IGNORECASE,
@@ -47,6 +47,7 @@ RESEARCH_PAGE_PRESERVE_IF_EXISTS = frozenset({"sw.js", "_headers"})
 # Every file in Resources/WebLibraryTemplate that ends up in the published public/ folder.
 WEB_TEMPLATE_FILES = [
     "index.html",
+    "news.html",
     "styles.css",
     "app-search.js",
     "app-notes-report.js",

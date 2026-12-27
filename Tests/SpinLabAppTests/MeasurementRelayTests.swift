@@ -475,6 +475,63 @@ struct MeasurementRelayTests {
             #expect(try world.batch(Self.name)?.checked == "cleanupFailed")
         }
     }
+
+    @Test("Partial Dataset failure stops the relay without trashing the input file")
+    func partialDatasetFailurePreventsTrashCleanup() async throws {
+        try await Self.withWorld { world in
+            // Ingest a valid AFM file through the normal pipeline so it has a real Source + Dataset linked to sampleA.
+            let afmFile = try AssetTestSupport.writeFixture(seed: 11, name: "PN501_001_0deg_partial.ibw")
+            try FileManager.default.createDirectory(at: world.archive.appending(path: "afm"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: world.watch.appending(path: Self.name), withIntermediateDirectories: true)
+            let folder = world.watch.appending(path: Self.name)
+            try FileManager.default.copyItem(at: afmFile, to: folder.appending(path: "PN501_001_0deg_partial.ibw"))
+            let previewReq = InboxAgentPreviewService.Request(inputRoot: folder, libraryRoot: world.scenario.root, archiveRoot: nil, prefixArchiveRoots: ["PN": world.archive], answers: nil, rulesBook: "seeded")
+            let initialPreview = InboxAgentCommandLine.serviceLikeTheApp().preview(previewReq)
+            let answers = InboxAgentAnswers(answers: initialPreview.questions.map { q in
+                .init(question: q.id, archiveFolder: q.kind == "archiveTypeFolder" ? "afm" : "0deg")
+            })
+            let trashed = Box(0)
+            var relay = world.relay
+            relay.trashInputFile = { _ in trashed.value += 1 }
+
+            // First move ingests the valid Source + Dataset cleanly.
+            let initial = relay.move(folder, signature: "sig-partial", libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], answers: answers, now: Self.noon)
+            #expect(initial.state == "done", "\(initial.problems)")
+            let catalog = try world.scenario.service.listMeasurementCatalog(rootURL: world.scenario.root)
+            let goodDatasetID = try #require(catalog.datasets.first?.datasetID)
+
+            // Clone a second ready Dataset linked to the same Source and corrupt its stored file.
+            let badDatasetID = "dst_corrupt_relay_sibling"
+            let db = try #require(try LibraryAssetDatabase.open(rootURL: world.scenario.root, createIfMissing: false, fileManager: .default))
+            try db.execute(
+                """
+                INSERT INTO assets (asset_id, kind, format, status, storage_rel_path, current_revision, sha256, byte_size, original_filename, live_state, error_message, files_json, created_at, updated_at)
+                SELECT ?, kind, format, status, ?, current_revision, sha256, byte_size, original_filename, live_state, error_message, files_json, created_at, updated_at
+                FROM assets WHERE asset_id = ?;
+                """,
+                [.text(badDatasetID), .text("storage/\(badDatasetID)/rev_1"), .text(goodDatasetID)]
+            )
+            try db.execute(
+                """
+                INSERT INTO asset_dependencies (consumer_asset_id, upstream_asset_id, dependency_kind, signal_locator)
+                SELECT ?, upstream_asset_id, dependency_kind, signal_locator
+                FROM asset_dependencies WHERE consumer_asset_id = ? AND dependency_kind = 'dataset_source';
+                """,
+                [.text(badDatasetID), .text(goodDatasetID)]
+            )
+            let badRevDir = world.scenario.root.appending(path: "storage/\(badDatasetID)/rev_1", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: badRevDir, withIntermediateDirectories: true)
+            try Data("corrupt dataset payload".utf8).write(to: badRevDir.appending(path: AFMDatasetCodec.matricesName))
+
+            // Reset trash counter and re-run move: the partial Dataset failure must stop before Trash cleanup.
+            trashed.value = 0
+            let rerun = relay.move(folder, signature: "sig-partial", libraryRoot: world.scenario.root, archiveRoots: ["PN": world.archive], answers: answers, now: Self.noon.addingTimeInterval(600))
+            #expect(rerun.state == "stopped")
+            #expect(rerun.problems.contains { $0.contains(badDatasetID) }, "\(rerun.problems)")
+            #expect(trashed.value == 0)
+            #expect(FileManager.default.fileExists(atPath: folder.appending(path: "PN501_001_0deg_partial.ibw").path))
+        }
+    }
 }
 
 private final class Box<T>: @unchecked Sendable {

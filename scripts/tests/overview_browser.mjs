@@ -65,11 +65,51 @@ const makeSample = (uid, id, name, material, orient, temps, tests, newest = '202
   };
 };
 
+const makeMultiFreqSample = () => {
+  const uid = 'smp_freq';
+  const id = 'SF1||SRO|001';
+  const name = 'SF1 - MultiFreq';
+  const loops = [];
+  const series = [];
+  const conditionGroups = [];
+  const freqs = [
+    { groupID: 'g_0', excitationGroupID: 'ex_0', temperatureK: 50, frequencyHz: 13.7, amp: 0.25, deltaR: 1.0, spread: 0.1 },
+    { groupID: 'g_1', excitationGroupID: 'ex_1', temperatureK: 50, frequencyHz: 137, amp: 0.9, deltaR: 4.5, spread: 0.6 },
+    { groupID: 'g_2', excitationGroupID: 'ex_0', temperatureK: 100, frequencyHz: 13.7, amp: 0.2, deltaR: 0.8, spread: 0.05 },
+    { groupID: 'g_3', excitationGroupID: 'ex_1', temperatureK: 100, frequencyHz: 137, amp: 0.7, deltaR: 3.2, spread: 0.5 },
+  ];
+  for (const g of freqs) {
+    conditionGroups.push({
+      groupID: g.groupID,
+      excitationGroupID: g.excitationGroupID,
+      temperatureK: g.temperatureK,
+      currentMA: 1,
+      frequencyHz: g.frequencyHz,
+      harmonics: { '1': { harmonic: 1, unit: 'Ω', spread: g.spread } },
+    });
+    for (const ang of [0, 30, 60]) {
+      const srcId = `${uid}_${g.groupID}_${ang}_1`;
+      const l = addLoop(uid, srcId, 1, ang, g.temperatureK, g.deltaR * (ang === 0 ? 1 : 0.8));
+      l.frequencyHz = g.frequencyHz;
+      l.conditionGroupID = g.groupID;
+      l.excitationGroupID = g.excitationGroupID;
+      curvesByUid.get(uid)[l.id] = makeLoop(2, 16, g.amp);
+      loops.push(l);
+      series.push({ ...l, test: 'AHE', xQuantity: 'field', signal: '1w x' });
+    }
+  }
+  return {
+    uid, id, name, batch: 'SF1', loops, series, conditionGroups, tests: { AHE: 12 }, newest: '2026-06-01T00:00:00Z', stamp: uid,
+    _meta: { material: 'SRO', orient: 'STO(001)' },
+  };
+};
+
 const samples = [
   makeSample('smp_a1', 'S1||SRO|111', 'S1 - SRO(111)', 'SRO', 'STO(111)', [10, 25, 50], { AHE: 18, RT: 1, rotation: 2 }, '2026-05-01T00:00:00Z'),
   makeSample('smp_a2', 'S2||SRO|001', 'S2 - SRO(001)', 'SRO', 'STO(001)', [50], { AHE: 6 }, '2026-04-01T00:00:00Z'),
   makeSample('smp_a3', 'S3||LNO|001', 'S3 - LNO(001)', 'LNO', 'STO(001)', [], { RT: 1, AFM: 1 }, '2026-03-15T00:00:00Z'),
   makeSample('smp_a4', 'S4||LNO|001', 'S4 - LNO(001)', 'LNO', 'STO(001)', [], { AFM: 1 }, '2026-03-10T00:00:00Z'),
+  makeMultiFreqSample(),
 ];
 
 const libraryPayload = {
@@ -163,11 +203,11 @@ try {
     };
 
     await send('Page.navigate', { url: `${base}/index.html?view=library` }, sessionId);
-    await until(`$$('.ov-card').length === 4`, 'all 4 sample cards');
+    await until(`$$('.ov-card').length === 5`, 'all 5 sample cards');
 
-    await check('loads list view with all 4 samples', async () => {
+    await check('loads list view with all 5 samples', async () => {
       const count = await run(`return $$('.ov-card:not([hidden])').length`);
-      assert.equal(count, 4);
+      assert.equal(count, 5);
     });
     await check('no duplicate #ov-filter-tests inside Filters panel', async () => {
       assert.equal(await run(`return Boolean($('#ov-filter-tests'))`), false);
@@ -188,9 +228,9 @@ try {
       };`);
       assert.equal(r.hasTempTabs, false);
       assert.equal(r.unitVisible, true);
-      assert.equal(r.vis, 2);
+      assert.equal(r.vis, 3);
       assert.equal(r.empty, 0);
-      assert.equal(r.count, '2 / 4 samples with AHE');
+      assert.equal(r.count, '3 / 5 samples with AHE');
       assert.ok(r.overflow <= 0, `horizontal overflow in AHE scan: ${r.overflow}px`);
     });
     await check('per-card temp pills switch only the clicked card and feed the lightbox', async () => {
@@ -248,7 +288,7 @@ try {
       const r = await run(`return { vis: $$('.ov-card:not([hidden])').length, empty: $$('.ov-card:not([hidden]) .ov-empty-frame, .ov-card:not([hidden]) .ov-missing').length, count: $('#ov-count').textContent };`);
       assert.equal(r.vis, 2);
       assert.equal(r.empty, 0);
-      assert.equal(r.count, '2 / 4 samples with R–T');
+      assert.equal(r.count, '2 / 5 samples with R–T');
     });
     await check('Scan by plot Rotation renders side-by-side Rxx/Rxy and hides plane tabs when only XY exists', async () => {
       await run(`$('#ov-tests button[data-test="rotation"]').click();`);
@@ -300,9 +340,51 @@ try {
     await check('list view renders aligned rows cleanly without overflow', async () => {
       await run(`$('#library-mode-tabs button[data-view="list"]').click();`);
       await sleep(100);
-      assert.equal(await run(`return $$('.ov-card:not([hidden])').length`), 4);
+      assert.equal(await run(`return $$('.ov-card:not([hidden])').length`), 5);
       const overflow = await run(`return document.documentElement.scrollWidth - window.innerWidth`);
       assert.ok(overflow <= 0, `horizontal overflow: ${overflow}px`);
+    });
+    await check('multi-frequency condition switch updates angle curves and temperature evolution to 137 Hz (g_1)', async () => {
+      await run(`$('.ov-card[data-uid="smp_freq"] .ov-toggle').click();`);
+      await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="ang-1"] svg')`, 'multi-freq ang-1 SVG');
+      await until(`$('.ov-card[data-uid="smp_freq"][data-open] [data-fig-id="temp-stack"] svg')`, 'multi-freq temp-stack SVG');
+      const before = await run(`
+        const card = $('.ov-card[data-uid="smp_freq"]');
+        const sel = $('.ov-angle-block', card);
+        return {
+          options: [...sel.options].map(o => [o.value, o.textContent.trim()]),
+          selected: sel.value,
+          angIds: $$('[data-fig-id="ang-1"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+          tempIds: $$('[data-fig-id="temp-stack"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+        };
+      `);
+      assert.ok(before.options.some(([v, t]) => v === 'g:g_0' && t.includes('13.7 Hz')), JSON.stringify(before.options));
+      assert.ok(before.options.some(([v, t]) => v === 'g:g_1' && t.includes('137 Hz')), JSON.stringify(before.options));
+      assert.equal(before.selected, 'g:g_0');
+      assert.ok(before.angIds.every(id => id.includes('_g_0_')), JSON.stringify(before.angIds));
+      assert.ok(before.tempIds.every(id => id.includes('_g_0_') || id.includes('_g_2_')), JSON.stringify(before.tempIds));
+
+      await run(`
+        const sel = $('.ov-card[data-uid="smp_freq"] .ov-angle-block');
+        sel.value = 'g:g_1';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="ang-1"] path[data-id*="g_1"]')`, '137 Hz ang-1 curve');
+      await until(`$('.ov-card[data-uid="smp_freq"] [data-fig-id="temp-stack"] path[data-id*="g_1"]')`, '137 Hz temp-stack curve');
+      const after = await run(`
+        const card = $('.ov-card[data-uid="smp_freq"]');
+        return {
+          selected: $('.ov-angle-block', card).value,
+          blockKey: $('.ov-angle-sec', card).dataset.blockKey,
+          angIds: $$('[data-fig-id="ang-1"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+          tempIds: $$('[data-fig-id="temp-stack"] path[data-id]', card).map(p => p.getAttribute('data-id')),
+        };
+      `);
+      assert.equal(after.selected, 'g:g_1');
+      assert.equal(after.blockKey, 'g:g_1');
+      assert.ok(after.angIds.length === 3 && after.angIds.every(id => id.includes('_g_1_')), JSON.stringify(after.angIds));
+      assert.ok(after.tempIds.length === 2 && after.tempIds.every(id => id.includes('_g_1_') || id.includes('_g_3_')), JSON.stringify(after.tempIds));
+      await run(`$('.ov-card[data-uid="smp_freq"] .ov-toggle').click();`);
     });
   }
   assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);

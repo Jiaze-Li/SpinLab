@@ -58,6 +58,35 @@ const tests = {
     assert.equal(cell.loops[0].id, latest.id);
     assert.equal(cell.loops.length, 3);
   },
+  "same measuredAt tie-breaking uses Swift lexicographical string sort, not numeric collation"() {
+    const s10 = loop(3, "0deg", { id: "src_10/1", measuredAt: "2026-01-01T00:00:00Z" });
+    const s2 = loop(3, "0deg", { id: "src_2/1", measuredAt: "2026-01-01T00:00:00Z" });
+    const cell = one([s10, s2]).blocks[0].harmonics[3].angles[0];
+    assert.equal(cell.loops[0].id, "src_2/1");
+    assert.equal(cell.loops[1].id, "src_10/1");
+  },
+  "same 50 K and 1 mA at 13.7 Hz (g_0) and 137 Hz (g_1) stay distinct with separate spread and excitationGroupID"() {
+    const built = M.build([{
+      uid: "smp_freq", id: "F1", name: "F1", batch: "F1",
+      conditionGroups: [
+        { groupID: "g_0", excitationGroupID: "ex_0", temperatureK: 50, currentMA: 1, frequencyHz: 13.7, harmonics: { "1": { harmonic: 1, unit: "Ω", spread: 0.11 } } },
+        { groupID: "g_1", excitationGroupID: "ex_1", temperatureK: 50, currentMA: 1, frequencyHz: 137, harmonics: { "1": { harmonic: 1, unit: "Ω", spread: 0.77 } } },
+      ],
+      loops: [
+        loop(1, "0deg", { id: "f13_0/1", temperatureK: 50, currentMA: 1, frequencyHz: 13.7, conditionGroupID: "g_0", excitationGroupID: "ex_0", deltaR: 1.0 }),
+        loop(1, "0deg", { id: "f137_0/1", temperatureK: 50, currentMA: 1, frequencyHz: 137, conditionGroupID: "g_1", excitationGroupID: "ex_1", deltaR: 3.5 }),
+      ],
+    }])[0];
+    assert.equal(built.blocks.length, 2);
+    assert.equal(built.blocks[0].groupID, "g_0");
+    assert.equal(built.blocks[0].excitationGroupID, "ex_0");
+    assert.equal(built.blocks[0].frequencyHz, 13.7);
+    assert.equal(built.blocks[0].harmonics[1].spread, 0.11);
+    assert.equal(built.blocks[1].groupID, "g_1");
+    assert.equal(built.blocks[1].excitationGroupID, "ex_1");
+    assert.equal(built.blocks[1].frequencyHz, 137);
+    assert.equal(built.blocks[1].harmonics[1].spread, 0.77);
+  },
   "every loop is placed once or listed as not placed with the reason"() {
     const loops = [loop(1, "0deg"), loop(1, "0deg"), loop(null, "0deg"), loop(3, "device10"), loop(3, null), loop(3, "0deg", { temperatureK: null }), loop(3, "0deg", { currentMA: null }), loop(2, "90deg")];
     const built = one(loops);

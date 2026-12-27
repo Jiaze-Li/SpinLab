@@ -21,6 +21,11 @@
   const direction = (angle) => ((angle % 180) + 180) % 180;
   const turned = (angle) => (angle + 180) % 360;
   const names = new Intl.Collator("en", { numeric: true });
+  const cmpDesc = (a, b) => (a === b ? 0 : a > b ? -1 : 1);
+  // Matches Swift's `($0.measuredAt, $0.plotID) > ($1.measuredAt, $1.plotID)` lexicographical order.
+  const newestFirst = (a, b) =>
+    cmpDesc(a.measuredAt ?? "", b.measuredAt ?? "") ||
+    cmpDesc(String(a.id ?? ""), String(b.id ?? ""));
 
   function missingLabels(loop) {
     return [
@@ -40,8 +45,8 @@
     });
     const angles = [...byAngle].sort(([a], [b]) => a - b).map(([angle, same]) => ({
       angle,
-      // The newest first; one without a date is never preferred.
-      loops: same.sort((a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? "") || names.compare(b.id, a.id)),
+      // The newest first; one without a date is never preferred. Matches Swift string order.
+      loops: same.sort(newestFirst),
     }));
     const measured = angles.filter(({ loops: [loop] }) => Number.isFinite(loop.deltaR));
     // ΔR in volt and in ohm are not one quantity.
@@ -79,12 +84,18 @@
 
   const first = (items, compare) => [...items].sort(compare)[0] ?? null;
 
-  /** Deterministic fallback block when no explicit temperature is selected: most complete, most angles, lowest T. */
+  /** Deterministic fallback block when no explicit temperature is selected: most complete, most angles, lowest T/I/f. */
   function mainBlock(blocks) {
     const complete = blocks.filter((item) => item.complete);
+    const byPriority = (a, b) =>
+      b.size - a.size ||
+      a.temperatureK - b.temperatureK ||
+      a.currentMA - b.currentMA ||
+      (a.frequencyHz ?? Infinity) - (b.frequencyHz ?? Infinity) ||
+      cmpDesc(String(b.groupID ?? ""), String(a.groupID ?? ""));
     return complete.length
-      ? first(complete, (a, b) => b.size - a.size || a.temperatureK - b.temperatureK || a.currentMA - b.currentMA)
-      : first(blocks, (a, b) => Object.keys(b.harmonics).length - Object.keys(a.harmonics).length || b.size - a.size || a.temperatureK - b.temperatureK || a.currentMA - b.currentMA);
+      ? first(complete, byPriority)
+      : first(blocks, (a, b) => Object.keys(b.harmonics).length - Object.keys(a.harmonics).length || byPriority(a, b));
   }
 
   /** Temperature covering the most distinct samples (tie-break ascending); null when none have AHE blocks. */
@@ -260,7 +271,7 @@
   }
 
   window.SpinLabOverview = {
-    angleOf, colorSlot, build, blockAt, defaultTemperature, order, petals,
+    angleOf, colorSlot, build, blockAt, defaultTemperature, newestFirst, order, petals,
     testOf, testsOf, onePerFile, substrateInfo, extractGrowthFields,
   };
 })();

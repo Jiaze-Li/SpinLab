@@ -4,11 +4,13 @@
   // The host removes .html and canonicalizes index.html to /. Identify the
   // rendered document instead. A report belongs to News even with a topic ID.
   let here = "library";
-  if (document.getElementById("topics-root")) {
+  if (document.getElementById("news-root")) {
+    here = "news";
+  } else if (document.getElementById("topics-root")) {
     const route = window.Research.route(window.Research.params());
     here = route === "report" || route === "news" ? "news" : "research";
   } else if (document.getElementById("sample-form")) here = "new";
-  const items = [["news", "News", "./topics.html"], ["research", "Research", "./topics.html?view=research"],
+  const items = [["news", "News", "./news.html"], ["research", "Research", "./topics.html?view=research"],
     ["library", "Library", "./index.html?view=library"], ["new", "New sample", "./new-sample.html"]];
   const nav = document.createElement("nav");
   nav.className = "site-nav";
