@@ -27,6 +27,7 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
     case harmonicNotAvailable(requested: Int, available: [Int])
     case harmonicNeedsHigherOrder
     case sameHarmonicTwice(Int)
+    case duplicateColumn(String)
     case missingTemperature
     case missingCurrent
     case unexpectedUnit(String)
@@ -39,6 +40,7 @@ enum ThreeOmegaStandardReadError: LocalizedError, Equatable {
             return "the data has no \(SignalComponent.signalName(harmonic: requested)) signal (it has: \(have))"
         case .harmonicNeedsHigherOrder: return "the analysed harmonic must be 2 or higher (1ω takes part whenever the data records it)"
         case let .sameHarmonicTwice(n): return "two lock-ins record \(n)ω; none is picked"
+        case let .duplicateColumn(name): return "the Dataset has more than one \(name) column"
         case .missingTemperature: return "the data has no temperature and the file carries none"
         case .missingCurrent: return "the data has no excitation current; standardize the file again with the current mapping rules"
         case let .unexpectedUnit(what): return "\(what) is not in the expected canonical unit"
@@ -90,7 +92,9 @@ struct ThreeOmegaStandardReader {
 
         // The Hall resistance the instrument calculated (LVM only); otherwise V1ω / I_rms below.
         let hallQuery = SemanticColumnQuery(quantity: .rxy, role: .transverse, harmonic: .order(1))
-        let hall = try resolved.matchingColumns(hallQuery).first
+        let hallMatches = try resolved.matchingColumns(hallQuery)
+        guard hallMatches.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("1ω Hall resistance") }
+        let hall = hallMatches.first
         if let hall, hall.canonicalUnit != .resistance(.ohm) { throw ThreeOmegaStandardReadError.unexpectedUnit("the Hall resistance") }
 
         // Same rows for every signal; a row missing any of them is left out (never interpolated).
@@ -109,7 +113,7 @@ struct ThreeOmegaStandardReader {
         if loops > 2 { concerns.append("the field is swept through \(loops) half-loops; all points are fitted as one loop") }
 
         let iRms = try Self.excitationRmsAmpere(resolved)
-        let frequencyHz = Self.excitationFrequencyHz(resolved)
+        let frequencyHz = try Self.excitationFrequencyHz(resolved)
         let v1Rows = v1.map { column in rows.map { column.values[$0] } } ?? rows.map { _ in Double.nan }
         let vNRows = rows.map { vN.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
@@ -155,14 +159,20 @@ struct ThreeOmegaStandardReader {
         return first
     }
 
-    /// Setpoint temperature of the (constant) Dataset, else any temperature column, else the confirmed condition.
+    /// Setpoint temperature of the (constant) Dataset, else a unique temperature column, else the confirmed condition.
+    /// Coexisting setpoint and measured temperature columns are allowed: setpoint takes precedence.
     static func temperature(_ resolved: ResolvedMeasurement) throws -> Double {
-        for origin in [SignalValueOrigin.setpoint, nil] {
-            let query = SemanticColumnQuery(quantity: .temperature, valueOrigin: origin)
-            if let column = try resolved.matchingColumns(query).first, column.canonicalUnit == .temperature(.kelvin) {
-                let finite = column.values.filter(\.isFinite)
-                if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
-            }
+        let setpoints = try resolved.matchingColumns(SemanticColumnQuery(quantity: .temperature, valueOrigin: .setpoint))
+        guard setpoints.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("setpoint temperature") }
+        if let column = setpoints.first, column.canonicalUnit == .temperature(.kelvin) {
+            let finite = column.values.filter(\.isFinite)
+            if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
+        }
+        let temperatures = try resolved.matchingColumns(SemanticColumnQuery(quantity: .temperature, valueOrigin: nil))
+        guard temperatures.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("temperature") }
+        if let column = temperatures.first, column.canonicalUnit == .temperature(.kelvin) {
+            let finite = column.values.filter(\.isFinite)
+            if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
         }
         if let value = TypedConditionAccessor.temperatureK(conditions: resolved.conditions), value.isFinite {
             return value
@@ -174,7 +184,9 @@ struct ThreeOmegaStandardReader {
 
     /// I_rms from the Dataset's excitation-current column, which every 3ω source format provides.
     static func excitationRmsAmpere(_ resolved: ResolvedMeasurement) throws -> Double {
-        guard let column = try resolved.matchingColumns(SemanticColumnQuery(quantity: .current, role: .excitation)).first else {
+        let matches = try resolved.matchingColumns(SemanticColumnQuery(quantity: .current, role: .excitation))
+        guard matches.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("excitation current") }
+        guard let column = matches.first else {
             throw ThreeOmegaStandardReadError.missingCurrent
         }
         guard column.canonicalUnit == .current(.milliampere) else { throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation current") }
@@ -184,16 +196,18 @@ struct ThreeOmegaStandardReader {
         return column.semantics.amplitudeBasis == .peak ? mA * 1e-3 / 2.0.squareRoot() : mA * 1e-3
     }
 
-    /// Excitation frequency in Hz when the Dataset records a frequency column.
-    static func excitationFrequencyHz(_ resolved: ResolvedMeasurement) -> Double? {
-        guard let column = try? resolved.matchingColumns(SemanticColumnQuery(quantity: .frequency)).first else { return nil }
+    /// Excitation frequency in Hz when the Dataset records a unique frequency column.
+    static func excitationFrequencyHz(_ resolved: ResolvedMeasurement) throws -> Double? {
+        let matches = try resolved.matchingColumns(SemanticColumnQuery(quantity: .frequency))
+        guard matches.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("excitation frequency") }
+        guard let column = matches.first else { return nil }
         let finite = column.values.filter { $0.isFinite && $0 > 0 }
         guard !finite.isEmpty else { return nil }
         let meanValue = finite.reduce(0, +) / Double(finite.count)
         switch column.canonicalUnit {
         case .frequency(.hertz): return meanValue
         case .frequency(.kilohertz): return meanValue * 1000
-        default: return nil
+        default: throw ThreeOmegaStandardReadError.unexpectedUnit("the excitation frequency")
         }
     }
 

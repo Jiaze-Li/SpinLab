@@ -153,7 +153,7 @@ struct RawPlotRunTests {
     @Test("PPMS: only the Sample's own channel; every channel while none is confirmed; no review marks; a dead bridge has no plot")
     func ppmsChannels() throws {
         let header = "Comment,Time Stamp (sec),Status (code),Temperature (K),Magnetic Field (Oe),Sample Position (deg),"
-            + "Bridge 1 Resistivity (Ohm),Bridge 1 Excitation (uA),Bridge 2 Resistivity (Ohm),Bridge 2 Excitation (uA)"
+            + "Bridge 1 Resistance (Ohms),Bridge 1 Excitation (uA),Bridge 2 Resistance (Ohms),Bridge 2 Excitation (uA)"
         let rows = (0..<20).map { ",\($0),1,10,\(Double($0) * 1000),0,\(100 + $0),500,\($0 < 10 ? 5 + $0 : 0),\($0 < 10 ? 500.0 : 0.002)" }
         let loaded = try PPMSDATStandardizationAdapter().load(
             sourceBytes: Data((["[Header]", "[Data]", header] + rows).joined(separator: "\r\n").utf8), originalFileName: "a.dat"

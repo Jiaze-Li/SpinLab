@@ -78,23 +78,8 @@ struct ThreeOmegaCoverageLoader {
 
     /// I_rms in mA and the frequency in Hz, as the 3ω fit reads them (peak amplitude is converted to rms).
     static func excitation(of resolved: ResolvedMeasurement) -> (currentMA: Double?, frequencyHz: Double?) {
-        func mean(_ values: [Double]) -> Double? {
-            let finite = values.filter { $0.isFinite && $0 > 0 }
-            return finite.isEmpty ? nil : finite.reduce(0, +) / Double(finite.count)
-        }
-        var current: Double?
-        if let column = try? resolved.matchingColumns(SemanticColumnQuery(quantity: .current, role: .excitation)).first,
-           column.canonicalUnit == .current(.milliampere), let value = mean(column.values) {
-            current = column.semantics.amplitudeBasis == .peak ? value / 2.0.squareRoot() : value
-        }
-        var frequency: Double?
-        if let column = try? resolved.matchingColumns(SemanticColumnQuery(quantity: .frequency)).first, let value = mean(column.values) {
-            switch column.canonicalUnit {
-            case .frequency(.hertz): frequency = value
-            case .frequency(.kilohertz): frequency = value * 1000
-            default: break
-            }
-        }
+        let current = (try? ThreeOmegaStandardReader.excitationRmsAmpere(resolved)).map { $0 * 1e3 }
+        let frequency = try? ThreeOmegaStandardReader.excitationFrequencyHz(resolved)
         return (current, frequency)
     }
 }

@@ -33,6 +33,8 @@ struct RawPlotTable: Sendable {
         var component: SignalComponent?
         /// The lock-in or bridge the signal belongs to.
         var instrument: String
+        /// Raw per-row harmonic column recorded by the file (e.g., `sr830_9_harmonic`), resolved per segment.
+        var recordedHarmonicColumn: [Double]? = nil
     }
 
     var rowCount: Int
@@ -173,9 +175,8 @@ struct RawPlotTable: Sendable {
         ]
         sweepable = [.field, .temperature, .angle]
         for bridge in 1...4 where channels.map({ $0.contains("ch\(bridge)") }) ?? true {
-            // `Resistance` is what every analysis reads; `Resistivity` is the same number unless a geometry was typed in.
-            let candidates = [column("Bridge \(bridge) Resistance"), column("Bridge \(bridge) Resistivity")].compactMap { $0 }
-            guard let source = candidates.first(where: { $0.values.contains(where: \.isFinite) }) else { continue }
+            // Resistance and Resistivity are distinct physical quantities; never fall back to Resistivity.
+            guard let source = column("Bridge \(bridge) Resistance"), source.values.contains(where: \.isFinite) else { continue }
             var values = Self.canonical(source, declared: .resistance(.ohm))
             if let excitation = column("Bridge \(bridge) Excitation") {
                 // The bridge gives up (open or over range) by dropping its current; the resistance of that row means nothing.
@@ -211,15 +212,17 @@ struct RawPlotTable: Sendable {
             return Int(column.name.dropFirst("sr830_".count).dropLast("_x_v".count))
         }.sorted()
         for lockIn in lockIns {
-            let recorded = Set((byName["sr830_\(lockIn)_harmonic"]?.values ?? []).filter(\.isFinite))
+            let harmonicColumn = byName["sr830_\(lockIn)_harmonic"]?.values
             for component in [SignalComponent.x, .y] {
                 let name = "sr830_\(lockIn)_\(component.rawValue)_v"
                 guard let column = byName[name] else { continue }
+                let mappedHarmonic = Self.harmonic(column)
                 let signal = Signal(
                     name: name, kind: .voltage, values: Self.canonical(column, declared: .voltage(.volt)),
-                    harmonic: Self.harmonic(column) ?? (recorded.count == 1 ? recorded.first.map { Int($0) } : nil),
-                    harmonicOrigin: recorded.count == 1 ? "file" : Self.harmonic(column) == nil ? nil : "mapping",
-                    component: component, instrument: "sr830_\(lockIn)"
+                    harmonic: mappedHarmonic,
+                    harmonicOrigin: mappedHarmonic == nil ? nil : "mapping",
+                    component: component, instrument: "sr830_\(lockIn)",
+                    recordedHarmonicColumn: harmonicColumn
                 )
                 signals.append(signal)
             }

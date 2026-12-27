@@ -57,26 +57,51 @@ enum RawPlotFigures {
                     if case .resistance(.longitudinal) = signal.kind { return true }
                     return WorkflowKey.mr.matches(context.workflowID) && !signal.isVoltage
                 }()
+                let (resolvedHarmonic, resolvedHarmonicOrigin) = Self.segmentHarmonic(for: signal, rows: rows)
+                var resolvedSignal = signal
+                resolvedSignal.harmonic = resolvedHarmonic
+                resolvedSignal.harmonicOrigin = resolvedHarmonicOrigin
                 let mr = (segment.x == .field && isLongitudinalMR) ? RawPlotLoop.mrPercent(field: sweep, values: values) : nil
                 let ivFit = segment.x == .current ? RawPlotLoop.ivLinearFit(current: sweep, values: values) : nil
                 figures.append(Figure(
-                    signal: signal.name, harmonic: signal.harmonic, component: signal.component, x: segment.x,
+                    signal: resolvedSignal.name, harmonic: resolvedHarmonic, component: resolvedSignal.component, x: segment.x,
                     segment: index + 1, segments: split.segments.count, held: held, xValues: sweep, yValues: values,
-                    harmonicOrigin: signal.harmonicOrigin,
+                    harmonicOrigin: resolvedHarmonicOrigin,
                     loop: segment.x != .field ? nil : RawPlotLoop.measure(
-                        field: sweep, values: values, isVoltage: signal.isVoltage, currentA: held[.current].map { $0 * 1e-3 }
+                        field: sweep, values: values, isVoltage: resolvedSignal.isVoltage, currentA: held[.current].map { $0 * 1e-3 }
                     ),
                     mrR0: mr?.r0,
                     mrPercent: mr?.percent,
                     ivFit: ivFit,
                     payload: payload(
-                        x: sweep, values: values, quantity: segment.x, signal: signal, held: held,
+                        x: sweep, values: values, quantity: segment.x, signal: resolvedSignal, held: held,
                         basis: table.currentBasis, context: context
                     )
                 ))
             }
         }
         return (figures, unique(notDrawn))
+    }
+
+    /// Resolves a signal's harmonic for one segment: if the file's own harmonic column records a unique positive integer `n`
+    /// matching the mapping (or unmapped), provenance is `"file"`; otherwise falls back to the mapped harmonic.
+    private static func segmentHarmonic(for signal: RawPlotTable.Signal, rows: [Int]) -> (Int?, String?) {
+        if let column = signal.recordedHarmonicColumn {
+            var unique: Int?
+            var valid = true
+            for row in rows where row < column.count {
+                let value = column[row]
+                guard value.isFinite else { continue }
+                guard value >= 1, value.rounded() == value else { valid = false; break }
+                let order = Int(value)
+                if let existing = unique, existing != order { valid = false; break }
+                unique = order
+            }
+            if valid, let n = unique, signal.harmonic == nil || signal.harmonic == n {
+                return (n, "file")
+            }
+        }
+        return (signal.harmonic, signal.harmonicOrigin)
     }
 
     /// The confirmed workflow; a 3ω file whose highest recorded harmonic is the second is a `2w` one.

@@ -450,7 +450,7 @@ enum ThreeOmegaBatchOverview {
         return AttributedReadFailure(
             temperatureK: temperatureK,
             currentA: try? ThreeOmegaStandardReader.excitationRmsAmpere(resolved),
-            frequencyHz: ThreeOmegaStandardReader.excitationFrequencyHz(resolved),
+            frequencyHz: try? ThreeOmegaStandardReader.excitationFrequencyHz(resolved),
             sourceRef: sourceRef
         )
     }
