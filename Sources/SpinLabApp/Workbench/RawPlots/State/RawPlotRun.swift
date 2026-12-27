@@ -197,29 +197,40 @@ enum RawPlotRun {
             }
             return drawn
         }
+        var datasetErrors: [(String, Error)] = []
+        let isolateDatasets = job.datasets.count > 1
         for (index, entry) in job.datasets.enumerated() {
-            let facts = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
-            let context = context(job, facts: facts)
-            if entry.datasetFormat != MeasurementTableCodec.format {
-                try addAFM(entry, number: index + 1, context: context, rootURL: rootURL, service: service, to: &drawn)
-                continue
-            }
-            let resolved = try service.resolveMeasurementInput(
-                datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, expectedRevision: entry.revision, rootURL: rootURL
-            )
-            if case let .legacyUnmapped(measurement) = resolved.table, measurement.format == .rsmText {
-                try addRSM(measurement, entry, number: index + 1, context: context, to: &drawn)
-                continue
-            }
             do {
-                try add(
-                    resolved.table, number: index + 1, datasetID: entry.datasetID, channels: entry.effectiveChannelIDs, context: context,
-                    labels: RawPlotLabelOrigin.labels(entry.conditions, fileName: job.fileName), to: &drawn
+                let facts = entry.conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value)
+                let context = context(job, facts: facts)
+                if entry.datasetFormat != MeasurementTableCodec.format {
+                    try addAFM(entry, number: index + 1, context: context, rootURL: rootURL, service: service, to: &drawn)
+                    continue
+                }
+                let resolved = try service.resolveMeasurementInput(
+                    datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, expectedRevision: entry.revision, rootURL: rootURL
                 )
-            } catch let error as RawPlotTable.ReadError {
-                drawn.notDrawn.append(error.localizedDescription)
+                if case let .legacyUnmapped(measurement) = resolved.table, measurement.format == .rsmText {
+                    try addRSM(measurement, entry, number: index + 1, context: context, to: &drawn)
+                    continue
+                }
+                do {
+                    try add(
+                        resolved.table, number: index + 1, datasetID: entry.datasetID, channels: entry.effectiveChannelIDs, context: context,
+                        labels: RawPlotLabelOrigin.labels(entry.conditions, fileName: job.fileName), to: &drawn
+                    )
+                } catch let error as RawPlotTable.ReadError {
+                    drawn.notDrawn.append(error.localizedDescription)
+                }
+            } catch {
+                guard isolateDatasets else { throw error }
+                datasetErrors.append(("Dataset \(entry.datasetID): \(error.localizedDescription)", error))
             }
         }
+        if drawn.plots.isEmpty, let first = datasetErrors.first {
+            throw first.1
+        }
+        drawn.notDrawn += datasetErrors.map(\.0)
         return drawn
     }
 
@@ -300,8 +311,15 @@ enum RawPlotRun {
     private static func append(_ plot: RawPlotRecord.Plot, number: Int, image: Data, to drawn: inout Drawn) {
         var plot = plot
         let slug = String(plot.signal.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-        plot.id = "\(number)-\(plot.segment)-\(slug)"
-        plot.image = plot.id + ".png"
+        let baseID = "\(number)-\(plot.segment)-\(slug)"
+        var candidate = baseID
+        var suffix = 2
+        while drawn.images["\(candidate).png"] != nil {
+            candidate = "\(baseID)-\(suffix)"
+            suffix += 1
+        }
+        plot.id = candidate
+        plot.image = candidate + ".png"
         plot.bytes = image.count
         plot.sha256 = AssetHashing.sha256Hex(image)
         drawn.images[plot.image] = image

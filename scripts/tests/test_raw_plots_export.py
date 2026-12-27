@@ -434,3 +434,57 @@ def test_swift_condition_groups_passthrough_and_stale_warning(library: Path, tmp
     _write_json(groups_file, stale_doc)
     out = export(library, tmp_path / "public_stale")
     assert "raw_plot_groups_stale" in out
+
+
+def test_non_dict_plot_and_non_list_plots_warn_without_crashing(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_good", 3, "x", device="0deg")
+    # Record with non-list `plots`
+    bad_list_path = library / "_spinlab" / "raw_plots" / "index" / UID / "src_bad_list.json"
+    _write_json(bad_list_path, {
+        "schema": "spinlab.raw-plots/v1",
+        "sourceID": "src_bad_list",
+        "sampleUID": UID,
+        "plots": "not-a-list",
+    })
+    # Record with a non-dict element inside `plots`
+    bad_elem_path = library / "_spinlab" / "raw_plots" / "index" / UID / "src_bad_elem.json"
+    _write_json(bad_elem_path, {
+        "schema": "spinlab.raw-plots/v1",
+        "sourceID": "src_bad_elem",
+        "sampleUID": UID,
+        "plots": ["not-a-dict"],
+    })
+    output = tmp_path / "public"
+    out = export(library, output)
+    assert "raw_plot_record_unreadable" in out
+    sample = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    assert [l["id"] for l in sample["loops"]] == ["src_good/0"]
+
+
+def test_curve_length_mismatch_and_duplicate_id_rejected(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_good", 3, "x", device="0deg")
+    add_loop(library, "src_mismatch", 3, "x", device="30deg")
+    add_loop(library, "src_dup", 3, "x", device="60deg")
+
+    mismatch_curve = library / "_spinlab" / "raw_plots" / "curves" / UID / "src_mismatch.json"
+    _write_json(mismatch_curve, {
+        "schema": "spinlab.raw-plot-curves/v1",
+        "sourceID": "src_mismatch",
+        "sampleUID": UID,
+        "curves": [{"id": "0", "x": [0.0, 1.0], "y": [1.0]}],
+    })
+    dup_curve = library / "_spinlab" / "raw_plots" / "curves" / UID / "src_dup.json"
+    _write_json(dup_curve, {
+        "schema": "spinlab.raw-plot-curves/v1",
+        "sourceID": "src_dup",
+        "sampleUID": UID,
+        "curves": [
+            {"id": "0", "x": [0.0, 1.0], "y": [1.0, 2.0]},
+            {"id": "0", "x": [0.0, 1.0], "y": [3.0, 4.0]},
+        ],
+    })
+    output = tmp_path / "public"
+    out = export(library, output)
+    assert "raw_plot_curve_unreadable" in out
+    sample = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    assert [l["id"] for l in sample["loops"]] == ["src_good/0"]
