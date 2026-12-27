@@ -21,12 +21,16 @@ fi
 
 cd "${ROOT_DIR}"
 
-# Installing into /Applications is for a clean, up-to-date main checkout only (#566). Any other
-# checkout (a PR worktree, a dirty tree) builds the isolated test bundle instead and never
+# Only Jack installs into /Applications, with his own command, which sets SPINLAB_OWNER_INSTALL and builds a clean,
+# up-to-date main checkout (#566). Any other branch checkout builds the isolated test bundle instead and never
 # touches the installed app. SPINLAB_INSTALL_GATE_PATH exists for the isolated script tests.
 INSTALL_GATE_PATH="${SPINLAB_INSTALL_GATE_PATH:-/Applications/${APP_BUNDLE_NAME}}"
-if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && "${SPINLAB_FORCE_INSTALL:-}" != "1" ]]; then
-  INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
+if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && ( "${SPINLAB_OWNER_INSTALL:-}" != "1" || "${SPINLAB_FORCE_INSTALL:-}" != "1" ) ]]; then
+  if [[ "${SPINLAB_OWNER_INSTALL:-}" == "1" ]]; then
+    INSTALL_STATE="$("${BUILD_STATE}" install-checkout)"
+  else
+    INSTALL_STATE="no: only Jack installs, with his own install command"
+  fi
   if [[ "${INSTALL_STATE}" != yes ]]; then
     # On main (or detached) the caller meant to install: a refusal is a failure, never a quiet success.
     CURRENT_REF="$(git rev-parse --abbrev-ref HEAD)"
@@ -35,11 +39,11 @@ if [[ "${APP_BUNDLE_PATH}" == "${INSTALL_GATE_PATH}" && "${SPINLAB_FORCE_INSTALL
       exit 1
     fi
     ISOLATED_DIR="${SPINLAB_ISOLATED_BUILD_DIR:-${ROOT_DIR}/.build/isolated-app}"
-    echo "Not installing into ${APP_BUNDLE_PATH} (${INSTALL_STATE#no: }); only a clean main checkout installs."
+    echo "Not installing into ${APP_BUNDLE_PATH} (${INSTALL_STATE#no: })."
     echo "Building the isolated test bundle instead (see docs/architecture/ISOLATED_LAUNCH.md)..."
     mkdir -p "${ISOLATED_DIR}"
     "${ROOT_DIR}/scripts/gui_validation/build_test_bundle.sh" "${ISOLATED_DIR}"
-    echo "Isolated build only; the installed app is unchanged. The controller installs from main after merge."
+    echo "Isolated build only; the installed app is unchanged. Jack installs from main after the merge."
     exit 0
   fi
 fi

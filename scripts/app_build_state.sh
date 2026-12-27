@@ -134,8 +134,7 @@ signature() {
 
 refuse() {
   echo "Error: not replacing the installed app: $1" >&2
-  echo "  To replace it anyway (a person's decision, never an automatic step):" >&2
-  echo "  SPINLAB_FORCE_INSTALL=1 ./scripts/build_desktop_app.sh debug" >&2
+  echo "  Replacing it anyway (SPINLAB_FORCE_INSTALL=1) is Jack's decision, never an automatic step." >&2
   exit 1
 }
 

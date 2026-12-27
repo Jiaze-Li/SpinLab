@@ -81,9 +81,9 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
     ok "$1"
   }
   isolated="Required: ./scripts/build_desktop_app.sh debug (isolated build only"
-  check "clean main still needs an install" 0 "Required: ./scripts/build_desktop_app.sh debug"
+  check "clean main leaves the install to Jack" 0 "Pending for Jack: install the app"
   echo note > note.md; save ahead
-  check "main ahead of origin cannot waive install" 0 "main is not up to date"
+  check "main ahead of origin cannot waive install" 0 "Pending for Jack: install the app"
   git checkout -q -b no-inputs
   mkdir -p docs Tests .github/workflows
   echo note > docs/note.md; save docs
@@ -114,12 +114,12 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   mv Resources/WebLibraryTemplate/new.js new.js
   check "a branch without app changes only reports it" 0 "App signature: broken"
   git stash -q -u && git checkout -q main
-  check "main still asks for the install that repairs it" 0 "Required: ./scripts/build_desktop_app.sh debug"
+  check "main still names the install that repairs it" 0 "Pending for Jack: install the app"
   git checkout -q no-inputs && git stash pop -q
   mv new.js Resources/WebLibraryTemplate/new.js
   rm "$TMP/bin/codesign"
   rmdir "$SPINLAB_APP_BUNDLE_PATH"
-  check "web publication remains required" 0 "Required: ./scripts/publish_web_library.sh"
+  check "web publication is left to Jack" 0 "Pending for Jack: publish the web library from the installed app"
   # Exercise the real build directive and its failure without invoking macOS tools.
   printf '%s\n' '#!/bin/sh' 'echo "build $1"' 'exit 42' > scripts/build_desktop_app.sh
   check "web changes still invoke the isolated build" 42 "build debug" "$finalize"
@@ -130,9 +130,9 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   printf '%s\n' '#!/bin/sh' 'echo "no: branch-unaffected"' > scripts/app_build_state.sh
   printf '%s\n' '#!/bin/sh' 'touch "$HOME/publish-attempted"' > scripts/publish_web_library.sh
   chmod +x scripts/publish_web_library.sh
-  check "required publication blocks unaffected closeout" 1 "Web publication pending" "$finalize"
+  check "pending publication is reported and attempted by nobody" 0 "Web publication pending" "$finalize"
   rm Resources/WebLibraryTemplate/new.js
-  check "recommended publication remains advisory" 0 "Recommended: ./scripts/publish_web_library.sh" "$finalize"
+  check "recommended publication remains advisory" 0 "Recommended for Jack: publish the web library" "$finalize"
   [[ ! -e "$HOME/publish-attempted" ]] || { echo "FAIL - finalizer attempted publication"; exit 1; }
   git checkout -q -- scripts/app_build_state.sh scripts/publish_web_library.sh
   echo 'echo "Required: another action"' >> scripts/check_required_actions.sh
@@ -147,7 +147,7 @@ app_commit() { /usr/libexec/PlistBuddy -c 'Print :SpinLabSourceCommit' "$SPINLAB
   git checkout -q -- scripts/background_intake.sh
   check "committed input" 0 "$isolated"
   git checkout -q HEAD~1 --detach
-  check "detached docs commit is not a development branch" 0 "not on the main branch"
+  check "detached docs commit is not a development branch" 0 "Pending for Jack: install the app"
   git checkout -q -b uncertain
   echo dirty >> scripts/publish_web_library.sh
   check "unstaged bundle input" 0 "$isolated"
@@ -223,8 +223,8 @@ needs "main whose installed app is its own build" no
 echo 'let m = 1' > Sources/SpinLabApp/M.swift; save m; git push -q origin main; git fetch -q origin
 needs "main right after merging an app change, older app installed" yes
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug"* ]] \
-  && ok "closeout on main requires the build of a merged app change" || bad "closeout on main requires the build of a merged app change" "$out"
+[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "closeout on main leaves a merged app change to Jack" || bad "closeout on main leaves a merged app change to Jack" "$out"
 git reset -q --hard HEAD~1; git push -q -f origin main 2>/dev/null; git fetch -q origin
 git checkout -q feature-a
 guard "squash-merged branch cannot replace the main build" refuse "lacks the latest main"
@@ -340,6 +340,7 @@ guard "remains of a failed build can be replaced" allow
 # stands for /Applications/SpinLab.app; here it is a temp path, never the real one.
 export SPINLAB_INSTALL_GATE_PATH="$SPINLAB_APP_BUNDLE_PATH"
 export SPINLAB_ISOLATED_BUILD_DIR="$TMP/isolated"
+export SPINLAB_OWNER_INSTALL=1
 rm -rf "$SPINLAB_APP_BUNDLE_PATH" "$SPINLAB_ISOLATED_BUILD_DIR"
 git checkout -q -f main; git clean -fdq; git fetch -q origin; git reset -q --hard origin/main
 iso="$SPINLAB_ISOLATED_BUILD_DIR/SpinLabGUITest.app"
@@ -363,8 +364,8 @@ not_installed "dirty branch builds isolated and installs nothing"
 git checkout -q -f main; git clean -fdq
 echo 'let g = 3' > Sources/SpinLabApp/G3.swift
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"clean, up-to-date main: the build inputs differ from main"* && "$out" != *"isolated build only"* ]] \
-  && ok "dirty main hint says the install needs a clean up-to-date main" || bad "dirty main hint says the install needs a clean up-to-date main" "$out"
+[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "dirty main gives an agent nothing to install" || bad "dirty main gives an agent nothing to install" "$out"
 refused "main with uncommitted inputs is refused with a non-zero exit" "the build inputs differ"
 rm Sources/SpinLabApp/G3.swift
 git reset -q --hard HEAD~1
@@ -372,8 +373,8 @@ refused "main behind origin/main is refused with a non-zero exit" "main is not u
 git reset -q --hard origin/main
 git checkout -q --detach
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"clean, up-to-date main: not on the main branch"* && "$out" != *"isolated build only"* ]] \
-  && ok "detached HEAD hint says the install needs a clean up-to-date main" || bad "detached HEAD hint says the install needs a clean up-to-date main" "$out"
+[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "detached HEAD gives an agent nothing to install" || bad "detached HEAD gives an agent nothing to install" "$out"
 refused "detached HEAD is refused with a non-zero exit" "not on the main branch"
 git checkout -q main
 
@@ -384,14 +385,22 @@ build && [[ "$(cat "$SPINLAB_APP_BUNDLE_PATH/Contents/Info.plist")" == marker ]]
   && ok "a branch build leaves the installed app untouched" || bad "a branch build leaves the installed app untouched" "$(cat "$TMP/build.log")"
 rm -rf "$SPINLAB_APP_BUNDLE_PATH" "$SPINLAB_ISOLATED_BUILD_DIR"
 
-# Clean main installs normally, with no override, also over an earlier main build.
+# Without Jack's command even a clean, up-to-date main installs nothing, and the override alone opens nothing.
 git checkout -q -f main
+unset SPINLAB_OWNER_INSTALL
+refused "clean main without Jack's command installs nothing" "only Jack installs"
+export SPINLAB_FORCE_INSTALL=1
+refused "SPINLAB_FORCE_INSTALL alone installs nothing" "only Jack installs"
+unset SPINLAB_FORCE_INSTALL
+export SPINLAB_OWNER_INSTALL=1
+
+# With it, clean main installs with no other override, also over an earlier main build.
 build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
   && ok "clean main installs without SPINLAB_FORCE_INSTALL" || bad "clean main installs without SPINLAB_FORCE_INSTALL" "$(cat "$TMP/build.log")"
 echo 'let n = 1' > Sources/SpinLabApp/N.swift; save n; git push -q origin main; git fetch -q origin
 out="$(scripts/check_required_actions.sh 2>&1)"
-[[ "$out" == *"Required: ./scripts/build_desktop_app.sh debug"* && "$out" != *"isolated build only"* ]] \
-  && ok "closeout on clean main still asks for the install" || bad "closeout on clean main still asks for the install" "$out"
+[[ "$out" == *"Pending for Jack: install the app"* && "$out" != *"Required: ./scripts/build"* ]] \
+  && ok "closeout on clean main leaves the install to Jack" || bad "closeout on clean main leaves the install to Jack" "$out"
 build && [[ "$(app_commit)" == "$(git rev-parse HEAD)" ]] \
   && ok "clean main installs over an earlier main build" || bad "clean main installs over an earlier main build" "$(cat "$TMP/build.log")"
 # Protection 1 still holds on main: an older main must not replace a newer main build.
@@ -402,7 +411,7 @@ git checkout -q main
 # The explicit override still reaches the install path from a branch.
 git checkout -q gate-branch
 SPINLAB_FORCE_INSTALL=1 build && ok "SPINLAB_FORCE_INSTALL=1 still installs from a branch" || bad "SPINLAB_FORCE_INSTALL=1 still installs from a branch" "$(cat "$TMP/build.log")"
-unset SPINLAB_INSTALL_GATE_PATH SPINLAB_ISOLATED_BUILD_DIR
+unset SPINLAB_INSTALL_GATE_PATH SPINLAB_ISOLATED_BUILD_DIR SPINLAB_OWNER_INSTALL
 
 # The install path holds a whole, signed app at every moment, because launchd may start the collector from it at any
 # time (#832). Stubs in front of codesign and mv; the signature itself is real.

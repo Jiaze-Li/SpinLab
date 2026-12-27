@@ -34,9 +34,9 @@ if [[ -e "$desktop_shadow" ]]; then
 fi
 echo "Desktop shadow: absent"
 
-# Publication is a separate, authorized operation. Never push from the finalizer.
-if grep -Fxq "Required: ./scripts/publish_web_library.sh" <<<"$check_output"; then
-  echo "Web publication pending: run ./scripts/publish_web_library.sh separately with authorization and validation."
+# Publication is Jack's step. Never push from the finalizer.
+if grep -Fq "Pending for Jack: publish the web library from the installed app" <<<"$check_output"; then
+  echo "Web publication pending: report it to Jack."
 fi
 
 if grep -Fxq "App rebuild: no: branch-unaffected" <<<"$check_output"; then
