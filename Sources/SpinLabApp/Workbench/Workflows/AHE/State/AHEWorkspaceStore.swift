@@ -474,47 +474,27 @@ extension AHEWorkspaceStore: ActiveChartProviding {
             guard let metric = lastExtractedMetrics[key] else { continue }
             let conditions = conditionsBySampleKey[key] ?? [:]
 
-            // Hc
-            if let rawHc = metric.hc, rawHc.isFinite {
-                let hcValue: Double
-                let hcOverride: WorkbenchMetricOverrideInfo?
-                if isSingleSample, let override = applicableOverride(.hc) {
-                    hcValue = override.proposedValue
-                    hcOverride = WorkbenchMetricOverrideInfo(
-                        oldValue: rawHc, newValue: override.proposedValue,
-                        reason: override.reason, source: override.source, at: generatedAt
-                    )
-                } else {
-                    hcValue = rawHc
-                    hcOverride = nil
-                }
-                entries.append(PendingMetricEntry(
-                    sampleKey: key, metric: AHEDataFieldKey.hc.rawValue, value: hcValue,
-                    canonicalUnit: "T", conditions: conditions, overrideInfo: hcOverride
-                ))
+            if let entry = activeChartMetricEntry(key: key, metric: .hc, rawValue: metric.hc, unit: "T", isSingleSample: isSingleSample, conditions: conditions, at: generatedAt) {
+                entries.append(entry)
             }
-
-            // R_AHE
-            if let rawRAHE = metric.rAHE, rawRAHE.isFinite {
-                let rAHEValue: Double
-                let rAHEOverride: WorkbenchMetricOverrideInfo?
-                if isSingleSample, let override = applicableOverride(.rAHE) {
-                    rAHEValue = override.proposedValue
-                    rAHEOverride = WorkbenchMetricOverrideInfo(
-                        oldValue: rawRAHE, newValue: override.proposedValue,
-                        reason: override.reason, source: override.source, at: generatedAt
-                    )
-                } else {
-                    rAHEValue = rawRAHE
-                    rAHEOverride = nil
-                }
-                entries.append(PendingMetricEntry(
-                    sampleKey: key, metric: AHEDataFieldKey.rAHE.rawValue, value: rAHEValue,
-                    canonicalUnit: "Ω", conditions: conditions, overrideInfo: rAHEOverride
-                ))
+            if let entry = activeChartMetricEntry(key: key, metric: .rAHE, rawValue: metric.rAHE, unit: "Ω", isSingleSample: isSingleSample, conditions: conditions, at: generatedAt) {
+                entries.append(entry)
             }
         }
         return entries
+    }
+
+    private func activeChartMetricEntry(
+        key: String, metric: AHEResultMetric, rawValue: Double?, unit: String,
+        isSingleSample: Bool, conditions: [String: String], at generatedAt: Date
+    ) -> PendingMetricEntry? {
+        guard let rawValue, rawValue.isFinite else { return nil }
+        let override = isSingleSample ? applicableOverride(metric) : nil
+        let fieldKey: AHEDataFieldKey = metric == .hc ? .hc : .rAHE
+        return PendingMetricEntry(
+            sampleKey: key, metric: fieldKey.rawValue, value: override?.proposedValue ?? rawValue, canonicalUnit: unit, conditions: conditions,
+            overrideInfo: override.map { WorkbenchMetricOverrideInfo(oldValue: rawValue, newValue: $0.proposedValue, reason: $0.reason, source: $0.source, at: generatedAt) }
+        )
     }
 }
 
