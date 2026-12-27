@@ -413,8 +413,12 @@
 
   function vtPoints(sample, dev, mode) {
     const byTemp = new Map();
+    const block = preferredBlock(sample);
+    const activeExID = block?.excitationGroupID ?? null;
+    const newestFirst = (a, b) => (b.measuredAt ?? "").localeCompare(a.measuredAt ?? "") || String(b.id ?? "").localeCompare(String(a.id ?? ""));
+    const matchesExcitation = (l) => activeExID ? l.excitationGroupID === activeExID : true;
     if (mode === "hc") {
-      (sample.loops ?? []).filter((l) => l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).forEach((l) => {
+      (sample.loops ?? []).filter((l) => l.device === dev && matchesExcitation(l) && Number.isFinite(l.temperatureK) && Number.isFinite(l.hcT)).sort(newestFirst).forEach((l) => {
         const cur = byTemp.get(l.temperatureK);
         if (!cur || (l.harmonic === 1 && cur.harmonic !== 1)) byTemp.set(l.temperatureK, l);
       });
@@ -425,7 +429,7 @@
       return { pts: raw.map((l) => ({ temperatureK: l.temperatureK, value: l.hcT * factor })), label: `Hc (${useMt ? "mT" : "T"})` };
     }
     const targetH = mode === "3w" ? 3 : 1;
-    (sample.loops ?? []).filter((l) => l.harmonic === targetH && l.device === dev && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).forEach((l) => {
+    (sample.loops ?? []).filter((l) => l.harmonic === targetH && l.device === dev && matchesExcitation(l) && Number.isFinite(l.temperatureK) && Number.isFinite(l.deltaR)).sort(newestFirst).forEach((l) => {
       if (!byTemp.has(l.temperatureK)) byTemp.set(l.temperatureK, l);
     });
     const raw = [...byTemp.values()].sort((a, b) => a.temperatureK - b.temperatureK);
@@ -455,7 +459,11 @@
     if (angSec) {
       const block = preferredBlock(sample);
       if (block) {
-        const subset = series.filter((e) => e.harmonic && e.temperatureK === block.temperatureK && e.currentMA != null && Math.abs(e.currentMA - block.currentMA) <= 0.03 * Math.max(Math.abs(e.currentMA), Math.abs(block.currentMA), 1e-12));
+        const subset = series.filter((e) => {
+          if (!e.harmonic) return false;
+          if (block.groupID) return e.conditionGroupID === block.groupID;
+          return e.temperatureK === block.temperatureK && e.currentMA === block.currentMA && (e.frequencyHz ?? null) === (block.frequencyHz ?? null);
+        });
         [1, 2, 3].forEach((h) => {
           setFig(`ang-${h}`, cf ? cf.renderFigure({ type: "harmonicsByAngle", entries: subset.filter((e) => e.harmonic === h), curves: curves || {}, options: { size: "full", panelWidth: 280, height: 220 } }) : null, `${h}ω (${draw.SIGNAL[h]})`);
         });
@@ -477,7 +485,11 @@
       const lockin = series.filter((e) => e.harmonic && e.device === dev && Number.isFinite(e.temperatureK));
       const bridge = series.filter((e) => e.test === "AHE" && e.component == null && e.device === dev && Number.isFinite(e.temperatureK));
       if (lockin.length) {
-        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: lockin, curves: curves || {}, options: { device: dev, currentMA: lockin[0].currentMA, size: "full", panelWidth: 280 } }) : null, `Temperature evolution — ${dev}`);
+        const ref = lockin[0];
+        const tempOpts = ref.excitationGroupID
+          ? { device: dev, excitationGroupID: ref.excitationGroupID, size: "full", panelWidth: 280 }
+          : { device: dev, currentMA: ref.currentMA, frequencyHz: ref.frequencyHz ?? null, size: "full", panelWidth: 280 };
+        setFig("temp-stack", cf ? cf.renderFigure({ type: "harmonicsByTemperature", entries: lockin, curves: curves || {}, options: tempOpts }) : null, `Temperature evolution — ${dev}`);
       } else {
         setFig("temp-stack", cf ? cf.renderFigure({ type: "ahe", entries: bridge, curves: curves || {}, options: { size: "full" } }) : null, `Temperature evolution — ${dev}`);
       }

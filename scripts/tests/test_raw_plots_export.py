@@ -87,7 +87,7 @@ def test_the_overview_gets_every_loop_with_its_labels_and_unchanged_curve(librar
     # 1ω and 3ω read X, 2ω reads Y; what has no harmonic or device is passed on, not dropped.
     assert set(loops) == {f"{s}/0" for s in ("src_1x", "src_2y", "src_3x", "src_unknown", "src_device")}
     third = loops["src_3x/0"]
-    assert (third["harmonic"], third["component"], third["device"], third["temperatureK"], third["currentMA"]) == (3, "x", "30deg", 10.0, 0.71)
+    assert (third["harmonic"], third["component"], third["device"], third["temperatureK"], third["currentMA"]) == (3, "x", "30deg", 10.01, 0.71)
     assert (third["deltaR"], third["unit"], third["ratio"], third["centre"], third["measuredAt"]) == (-2.5, "Ω", 50, 3e-5, "2026-01-02T00:00:00Z")
     assert third["origins"] == {"device": "fileName", "harmonic": "mapping"} and third["file"] == "src_3x.lvm"
     assert loops["src_unknown/0"]["harmonic"] is None and loops["src_device/0"]["device"] is None
@@ -202,10 +202,10 @@ def test_lists_are_sorted_and_only_published_samples_have_one(library: Path, tmp
     assert [path.name for path in (output / "raw-plots" / "samples").iterdir()] == [f"{UID}.json"]
     plots = json.loads((output / "raw-plots" / "samples" / f"{UID}.json").read_text())["plots"]
     assert [(p["method"], p["temperatureK"], p["device"], p["harmonic"], p["signal"]) for p in plots] == [
-        ("3w", 10.0, "30deg", 1, "1st X"), ("3w", 10.0, "30deg", 1, "1st X"),
-        ("3w", 80.0, "120deg", 1, "1st X"), ("3w", 80.0, "120deg", 3, "2nd X"), ("RT", None, "wafer", None, "R"),
+        ("3w", 10.0, "30deg", 1, "1st X"), ("3w", 10.02, "30deg", 1, "1st X"),
+        ("3w", 80.01, "120deg", 1, "1st X"), ("3w", 80.01, "120deg", 3, "2nd X"), ("RT", None, "wafer", None, "R"),
     ]
-    assert plots[0]["review"] == [] and plots[1]["part"] == [2, 2]
+    assert plots[0]["review"] == [] and plots[0]["part"] == [2, 2]
     assert all((output / "raw-plots" / p["image"]).is_file() for p in plots) and len(pictures(output)) == 5
     counts = [s.get("rawPlotCount") for s in json.loads((output / "data" / "library.json").read_text())["samples"]]
     assert counts == [5, None]
@@ -253,14 +253,14 @@ def test_damage_is_reported_and_a_wrong_picture_stops_the_export(library: Path, 
 
 
 def test_limits_and_temperatures() -> None:
-    assert raw_plot_limits(FAIL_RAW_PLOT_COUNT) [1] == [] and raw_plot_limits(FAIL_RAW_PLOT_COUNT + 1)[1]
-    assert [temperature_group(v) for v in (10.02, 2.5, 1.9, 299.4, None)] == [10.0, 2.5, 1.9, 299.0, None]
+    assert raw_plot_limits(FAIL_RAW_PLOT_COUNT)[1] == [] and raw_plot_limits(FAIL_RAW_PLOT_COUNT + 1)[1]
+    assert [temperature_group(v) for v in (10.02, 2.5, 1.9, 300.4, 300.6, None)] == [10.02, 2.5, 1.9, 300.4, 300.6, None]
 
 
 def test_missing_temperature_is_recovered_from_filename_for_field_sweeps(library: Path, tmp_path: Path) -> None:
     cases = [
         ("src_pn80_60", "20260627224321_PN80_001_60deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.000 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
-        ("src_pn80_150", "20260627221526_PN80_001_150deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.003 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.0),
+        ("src_pn80_150", "20260627221526_PN80_001_150deg_ahe_Position_0.000000 degree_Iac_0.001000 A_T_50.003 K_Vg_0.000000 V_Ig_0.000000 A.lvm", "field", 50.003),
         ("src_sl136", "AHE_device5_2mA_300K_20251119164332.lvm", "field", 300.0),
         ("src_no_temp", "AHE_device1_2mA.lvm", "field", None),
         ("src_rt_name", "RT_sample_300K_sweep.lvm", "temperature", None),
@@ -383,10 +383,54 @@ def test_the_sample_page_sorts_the_plots_and_opens_them(library: Path, tmp_path:
     seen = page_check.extract_result(dom)
     assert seen, "the page script did not finish"
     assert seen["first"]["methods"] == ["AHE 4", "R–T 1"]
-    assert seen["first"]["temperatures"] == ["AHE · 10 K 2 plots · 30°", "AHE · 80 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "120°"]
-    assert seen["first"]["signals"] == ["1ω · 1st X", "1ω · 1st X · part 2 of 2", "1ω · 1st X", "3ω · 2nd X"]
+    assert seen["first"]["temperatures"] == ["AHE · 10 K 1 plot · 30°", "AHE · 10.02 K 1 plot · 30°", "AHE · 80.01 K 2 plots · 120°"] and seen["first"]["angles"] == ["30°", "30°", "120°"]
+    assert seen["first"]["signals"] == ["1ω · 1st X · part 2 of 2", "1ω · 1st X", "1ω · 1st X", "3ω · 2nd X"]
     assert seen["first"]["review"] == []
     assert seen["empty"] == [] and seen["row"] == ["5"]
     assert seen["lightbox"].startswith("./raw-plots/images/")
     assert seen["rt"]["temperatures"] == ["R–T · No fixed temperature 1 plot · Wafer"] and seen["rt"]["signals"] == ["R"]
     assert seen["other"] == {"sections": 0, "text": ["No chart images were exported for this sample."]}
+
+
+def test_swift_condition_groups_passthrough_and_stale_warning(library: Path, tmp_path: Path) -> None:
+    add_loop(library, "src_f1", 3, "x", device="0deg", fingerprint="fp1")
+    add_loop(library, "src_f2", 3, "x", device="30deg", fingerprint="fp2")
+    for src, freq in [("src_f1", 13.7), ("src_f2", 137.0)]:
+        rec_path = library / "_spinlab" / "raw_plots" / "index" / UID / f"{src}.json"
+        rec = json.loads(rec_path.read_text())
+        rec["plots"][0]["frequencyHz"] = freq
+        _write_json(rec_path, rec)
+    # Record fingerprints matching the fixture records created in `library`
+    fps = {}
+    for p in (library / "_spinlab" / "raw_plots" / "index" / UID).glob("*.json"):
+        rec = json.loads(p.read_text())
+        if isinstance(rec.get("fingerprint"), str):
+            fps[p.stem] = rec["fingerprint"]
+    groups_file = library / "_spinlab" / "raw_plots" / "groups" / f"{UID}.json"
+    _write_json(groups_file, {
+        "schema": "spinlab.raw-plots-groups/v1",
+        "sampleUID": UID,
+        "methodVersion": 6,
+        "sourceFingerprints": fps,
+        "groups": [
+            {"groupID": "g_0", "excitationGroupID": "ex_0", "temperatureK": 10.01, "currentMA": 0.71, "frequencyHz": 13.7, "plotIDs": ["src_f1/0"], "harmonics": {"3": {"harmonic": 3, "unit": "Ω", "spread": 0.35}}},
+            {"groupID": "g_1", "excitationGroupID": "ex_1", "temperatureK": 10.01, "currentMA": 0.71, "frequencyHz": 137.0, "plotIDs": ["src_f2/0"], "harmonics": {"3": {"harmonic": 3, "unit": "Ω", "spread": None}}},
+        ],
+        "unplaced": [],
+    })
+    output = tmp_path / "public"
+    export(library, output)
+    sample = next(s for s in overview(output)["samples"] if s["uid"] == UID)
+    assert len(sample["conditionGroups"]) == 2
+    assert sample["conditionGroups"][0]["harmonics"]["3"]["spread"] == 0.35
+    by_id = {l["id"]: l for l in sample["loops"]}
+    assert by_id["src_f1/0"]["frequencyHz"] == 13.7
+    assert by_id["src_f1/0"]["conditionGroupID"] == "g_0"
+    assert by_id["src_f2/0"]["conditionGroupID"] == "g_1"
+
+    # Mutate fingerprint to verify stale warning
+    stale_doc = json.loads(groups_file.read_text())
+    stale_doc["sourceFingerprints"]["src_f1"] = "stale_fp"
+    _write_json(groups_file, stale_doc)
+    out = export(library, tmp_path / "public_stale")
+    assert "raw_plot_groups_stale" in out

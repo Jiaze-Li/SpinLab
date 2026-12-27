@@ -114,6 +114,11 @@ const tests = {
     assert.ok(!/draw\.quantity\(point\.signal,\s*"V"\)/.test(src), "overview-large.js must not hardcode \"V\" in pointer readout");
     assert.ok(/drawn\.unit/.test(src), "overview-large.js should read drawn.unit");
   },
+
+  "conditions() shows excitation frequency when present"() {
+    assert.equal(D.conditions({ temperatureK: 50, currentMA: 1.0, frequencyHz: 13.7 }), "50 K · 1 mA · 13.7 Hz");
+    assert.equal(D.conditions({ temperatureK: 50, currentMA: 1.0, frequencyHz: null }), "50 K · 1 mA");
+  },
 };
 
 let passed = 0;

@@ -110,7 +110,7 @@
   }
 
   const current = (value) => `${Number(value.toPrecision(2))} mA`;
-  const conditions = (block) => `${block.temperatureK} K · ${current(block.currentMA)}`;
+  const conditions = (block) => `${block.temperatureK} K · ${current(block.currentMA)}${Number.isFinite(block.frequencyHz) ? ` · ${Number(block.frequencyHz.toPrecision(3))} Hz` : ""}`;
 
   /** A button for every angle of these harmonics; a repeated measurement gives its number. */
   function keyHtml(harmonics) {

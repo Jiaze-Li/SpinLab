@@ -117,6 +117,14 @@ enum RawPlotRun {
         }
         if selection.sampleUIDs == nil, selection.sourceIDs == nil {
             report.removed = try store.removeRecords(notIn: Set(jobs.map { [$0.sampleUID, $0.sourceID] }))
+            _ = try store.removeGroups(notIn: Set(jobs.map(\.sampleUID)))
+        }
+        let allStored = (try? store.records()) ?? []
+        let recordsBySample = Dictionary(grouping: allStored, by: \.sampleUID)
+        for uid in Set(jobs.map(\.sampleUID)).sorted() {
+            let sampleRecords = recordsBySample[uid] ?? []
+            let grouped = RawPlotConditionGrouping.build(sampleUID: uid, records: sampleRecords)
+            try store.saveGroups(grouped)
         }
         report.state = report.failed.isEmpty ? "done" : "partial"
         return report
@@ -238,12 +246,14 @@ enum RawPlotRun {
             var origins = labels
             if figure.x == .temperature { origins["temperature"] = nil } else if figure.held[.temperature] != nil { origins["temperature"] = "file" }
             if figure.held[.current] != nil { origins["current"] = "file" }
+            if figure.held[.frequency] != nil { origins["frequency"] = "file" }
             origins["harmonic"] = figure.harmonicOrigin
             append(.init(
                 id: "", image: "", datasetID: datasetID, signal: figure.signal, harmonic: figure.harmonic, component: figure.component?.rawValue,
                 xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
                 temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
                 fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
+                frequencyHz: figure.held[.frequency],
                 points: figure.points, loop: figure.loop, mrR0: figure.mrR0, ivFit: figure.ivFit, origins: origins, review: [], bytes: 0, sha256: ""
             ), number: number, image: try RawPlotPicture.compact(image), to: &drawn)
             if let id = drawn.plots.last?.id { drawn.curves.append(.init(id: id, x: figure.xValues, y: figure.yValues, mr: figure.mrPercent)) }
