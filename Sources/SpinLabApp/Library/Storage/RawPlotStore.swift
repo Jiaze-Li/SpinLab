@@ -131,16 +131,6 @@ struct RawPlotStore {
         rootURL.appending(path: "\(Self.groupsPath)/\(sampleUID).json", directoryHint: .notDirectory)
     }
 
-    func groups(sampleUID: String) throws -> RawPlotSampleGroups? {
-        let url = groupsURL(sampleUID: sampleUID)
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
-        let data = try Data(contentsOf: url)
-        guard try JSONDecoder().decode(Schema.self, from: data).schema == RawPlotSampleGroups.schemaName else { return nil }
-        let decoded = try JSONDecoder().decode(RawPlotSampleGroups.self, from: data)
-        guard decoded.sampleUID == sampleUID else { return nil }
-        return decoded
-    }
-
     func saveGroups(_ groups: RawPlotSampleGroups) throws {
         guard lease.holdsWritableLease(for: rootURL) else {
             throw AppError.state("this SpinLab does not hold the write lease for the Library")
