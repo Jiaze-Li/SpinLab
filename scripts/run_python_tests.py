@@ -8,9 +8,8 @@ and a name in the lists that no longer exists, fails the place that is responsib
 
 Usage: python3 scripts/run_python_tests.py --final   (after the review passed)
            asks for GitHub's result for this commit, then runs what this change needs from the Mac
-           (in a session without Swift: a run on Jack's Mac does them, scripts/cloud_full_run.py)
+           (a session without Swift stops there and names the tests that still have to run on Jack's Mac)
        python3 scripts/run_python_tests.py --linux   (the GitHub part)
-       python3 scripts/run_python_tests.py --mac     (the Mac's part alone, for .github/workflows/cloud-test.yml)
        ... --final --without-review "<why>", --diagnostic --reason "<why>"   (the whole suite here)
 See TESTING_STRATEGY.md. Each test file runs in a pytest process of its own, several at once.
 SPINLAB_PYTHON_TEST_WORKERS sets how many files run at once (default: half the CPU cores, at most
@@ -228,10 +227,10 @@ if __name__ == "__main__":
                       needed_on_mac(changed_files()) if part == "mac" else None))
     import test_machine_guard
     # Carry the choice across the guard. Without a review there is no GitHub result to rely on either.
-    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--mac",): "mac", ("--linux",): "linux"}.get(
+    os.environ["SPINLAB_PYTHON_PART"] = {("--final",): "mac", ("--linux",): "linux"}.get(
         tuple(sys.argv[1:]), "all")
     os.environ["SPINLAB_PYTHON_FINAL"] = "1" if sys.argv[1:2] == ["--final"] else "0"
-    if sys.argv[1:] in (["--linux"], ["--mac"]):
+    if sys.argv[1:] == ["--linux"]:
         os.chdir(TESTS.parent.parent)
         sys.exit(test_machine_guard.main(["--", sys.executable, "scripts/run_python_tests.py", "--spinlab-guarded"]))
     sys.exit(test_machine_guard.suite_entry("python", sys.argv[1:]))

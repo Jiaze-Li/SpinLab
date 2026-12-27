@@ -5,35 +5,29 @@
 (.github/workflows/cloud-test.yml) on the pull request's branch and waits for the result. Started again
 on the same commit it goes on with the run that exists, so a session that was cut off loses nothing.
 
-- Without Swift: run(). No GitHub Mac within ci_mac.WAIT seconds: the run moves to Jack's Mac.
+- Without Swift: run(). When GitHub gives a run up because no Mac came, it is started again a few times.
 - On Jack's Mac, while another task holds it: SecondQueue. The run waits for a GitHub Mac as well, and
   whichever comes first does it. The other one is given up.
-- A few tests read real AFM files on Jack's Mac (Tests/SpinLabAppTests/Support/JacksMacTrait.swift). A change
-  to AFM code runs only there. Any other change does not need them, and a GitHub Mac names them as not run.
-- A few Python tests need Jack's Mac too (MAC_ONLY in scripts/run_python_tests.py). When the change calls for
-  them, a full run there does them afterwards. `python3 scripts/run_python_tests.py --final` in a session without
-  Swift waits for that, or starts them there alone: run_python().
+- A few tests read real AFM files that only Jack's Mac has (Tests/SpinLabAppTests/Support/JacksMacTrait.swift). A
+  change to AFM code therefore passes only with a full run started there; run() refuses it. Any other change does
+  not need them, and a GitHub Mac names them as not run.
 """
 from __future__ import annotations
 
-import datetime
 import re
 import subprocess
 import time
 
 import ci_mac
-import run_python_tests
 from run_tests_in_parallel import NOT_RUN
 
 WORKFLOW = "actions/workflows/cloud-test.yml"
 TITLE = "Full Swift run"  # run-name in cloud-test.yml
 JOB = "Cloud Test"  # the job that builds and runs Swift tests
-PYTHON_TITLE = "Python tests"  # the end of the run-name when the Python tests follow, or the start when alone
-PYTHON_JOB = "python-suite-mac"
 # What the `.onJacksMac` tests check.
 MAC_AREAS = re.compile(r"^(Sources|Tests)/.*(AFM|IBW)")
 POLL = 20
-MACS = {"github": "a GitHub Mac", "mac": "Jack's Mac"}  # the runner input of cloud-test.yml
+MAX_STARTS = 4  # GitHub gives up a run that had no Mac for 15 minutes
 
 
 def git(*args: str) -> str:
@@ -48,13 +42,12 @@ def needs_jacks_mac(head: str) -> bool:
     return any(map(MAC_AREAS.search, changed_files(head)))
 
 
-def next_step(job: dict | None, now: datetime.datetime) -> str:
-    """`passed`, `failed`, `wait`, or `move` (no GitHub Mac came, or GitHub gave up waiting for one)."""
+def next_step(job: dict | None) -> str:
+    """`passed`, `failed`, `wait`, or `again` (GitHub gave up waiting for a Mac)."""
     if job is None:
         return "wait"
     if ci_mac.got_no_github_mac(job):
-        waited = (now - datetime.datetime.fromisoformat(job["created_at"])).total_seconds()
-        return "move" if job["status"] == "completed" or waited >= ci_mac.WAIT else "wait"
+        return "again" if job["status"] == "completed" else "wait"
     if job["status"] != "completed":
         return "wait"
     return "passed" if job["conclusion"] == "success" else "failed"
@@ -77,42 +70,32 @@ def runs_of(head: str) -> list[dict]:
 
 
 def full_runs(head: str) -> list[dict]:
-    """The full runs of this commit that count, newest first: for AFM code only those on Jack's Mac."""
-    title = f"{TITLE} (mac)" if needs_jacks_mac(head) else TITLE
-    return [r for r in runs_of(head) if r["display_title"].startswith(title)]
+    """The full runs of this commit at GitHub that count, newest first: none for AFM code."""
+    return [] if needs_jacks_mac(head) else [r for r in runs_of(head) if r["display_title"].startswith(TITLE)]
 
 
-def python_runs(head: str) -> list[dict]:
-    """The runs of this commit that hold the Python tests that need Jack's Mac, newest first."""
-    return [r for r in runs_of(head) if PYTHON_TITLE in r["display_title"]]
+def dispatch(branch: str) -> None:
+    ci_mac.api(f"{WORKFLOW}/dispatches", "-X", "POST", "-f", f"ref={branch}", "-f", "inputs[filter]=ALL")
 
 
-def dispatch(branch: str, runner: str, filter: str = "ALL", python: bool = False) -> None:
-    ci_mac.api(f"{WORKFLOW}/dispatches", "-X", "POST", "-f", f"ref={branch}", "-f", f"inputs[filter]={filter}",
-               "-f", f"inputs[runner]={runner}", *(["-f", "inputs[python]=true"] if python else []))
-
-
-def new_run(head: str, branch: str, runs, **inputs) -> dict:
-    """Dispatch Cloud Test and return the run it became in ``runs(head)``."""
-    known = {r["id"] for r in runs(head)}
-    dispatch(branch, **inputs)
+def start(head: str) -> dict:
+    """Dispatch Cloud Test and return the run it became."""
+    branch = pushed_branch(head)
+    if branch is None:
+        raise ValueError(f"Push {head[:8]} to a branch of {ci_mac.REPO} first: GitHub can only test what it has.")
+    known = {r["id"] for r in full_runs(head)}
+    dispatch(branch)
     for _ in range(30):
         time.sleep(5)
-        if new := [r for r in runs(head) if r["id"] not in known]:
+        if new := [r for r in full_runs(head) if r["id"] not in known]:
+            print(f"[tests] full run on a GitHub Mac: {new[0]['html_url']}", flush=True)
             return new[0]
     raise ValueError(f"GitHub started no run of {head[:8]}. Is it pushed to {branch}?")
 
 
-def start(branch: str, head: str, runner: str) -> dict:
-    python = runner == "mac" and bool(run_python_tests.needed_on_mac(changed_files(head)))
-    run = new_run(head, branch, full_runs, runner=runner, python=python)
-    print(f"[tests] full run on {MACS[runner]}: {run['html_url']}", flush=True)
-    return run
-
-
-def job_of(run: dict, name: str = JOB) -> dict | None:
-    """None while the job does not exist yet: GitHub lists one that waits for another only when that has ended."""
-    return next((j for j in ci_mac.api(f"actions/runs/{run['id']}/jobs")["jobs"] if j["name"] == name), None)
+def job_of(run: dict) -> dict | None:
+    """None while the job does not exist yet."""
+    return next((j for j in ci_mac.api(f"actions/runs/{run['id']}/jobs")["jobs"] if j["name"] == JOB), None)
 
 
 def cancel(run: dict) -> None:
@@ -138,32 +121,27 @@ def test_lines(job: dict) -> list[str]:
 
 def run(head: str) -> int:
     """The whole run for a session without Swift."""
-    if known := full_runs(head):
-        return follow(head, known[0])
-    branch = pushed_branch(head)
-    if branch is None:
-        raise ValueError(f"Push {head[:8]} to a branch of {ci_mac.REPO} first: GitHub can only test what it has.")
     if needs_jacks_mac(head):
-        print("[tests] this changes AFM code, whose real files are on Jack's Mac", flush=True)
-        return follow(head, start(branch, head, "mac"))
-    return follow(head, start(branch, head, "github"))
+        raise ValueError("This changes AFM code, whose tests read real files that only Jack's Mac has, so a GitHub Mac cannot "
+                         "pass it. NOT VERIFIED until ./scripts/run_full_tests.sh --final has passed for this commit on his Mac.")
+    known = full_runs(head)
+    return follow(head, known[0] if known else start(head))
 
 
 def follow(head: str, current: dict) -> int:
     """Wait for a run and report its result."""
     print(f"[tests] waiting for {current['html_url']}", flush=True)
-    said = None
+    said, starts = None, 1
     while True:
         job = job_of(current)
-        step = next_step(job, datetime.datetime.now(datetime.timezone.utc))
-        if step == "move":
-            print("[tests] no GitHub Mac came free: moving to Jack's Mac", flush=True)
-            branch = pushed_branch(head)
-            if branch is None:
-                raise ValueError(f"No branch ends at {head[:8]} any more. Replan verification on the current commit.")
-            if job["status"] != "completed":
-                cancel(current)
-            current = start(branch, head, "mac")
+        step = next_step(job)
+        if step == "again":
+            if starts == MAX_STARTS:
+                print(f"[tests] NOT VERIFIED: no GitHub Mac came free in {starts} tries. Start this command again later.", flush=True)
+                return 1
+            starts += 1
+            print("[tests] no GitHub Mac came free: asking again", flush=True)
+            current = start(head)
         elif step != "wait":
             break
         elif job and job["status"] != said:
@@ -181,37 +159,6 @@ def follow(head: str, current: dict) -> int:
     return 0
 
 
-def run_python(head: str) -> int:
-    """The Python tests that need Jack's Mac, for a session elsewhere. Their output stays on his Mac."""
-    current, alone = next(iter(python_runs(head)), None), False
-    while True:
-        if current is None:
-            branch = pushed_branch(head)
-            if branch is None:
-                raise ValueError(f"Push {head[:8]} to a branch of {ci_mac.REPO} first: Jack's Mac can only test what GitHub has.")
-            current, alone = new_run(head, branch, python_runs, runner="mac", filter="", python=True), True
-        print(f"[python-tests] waiting for Jack's Mac: {current['html_url']}", flush=True)
-        while (job := job_of(current, PYTHON_JOB)) is None or job["status"] != "completed":
-            if job is None and ci_mac.api(f"actions/runs/{current['id']}")["status"] == "completed":
-                job = job_of(current, PYTHON_JOB)  # it may have come and gone between the two looks
-                break
-            time.sleep(POLL)
-        if job and job["conclusion"] == "success":
-            print(f"[python-tests] the Mac's part passed at {head}: {current['html_url']}", flush=True)
-            return 0
-        if job and job["conclusion"] == "failure":
-            print(f"[python-tests] the Mac's part FAILED: {current['html_url']}\n[python-tests] the details are on Jack's Mac, "
-                  f"in ~/.cache/spinlab/{PYTHON_JOB}/{head}.log\n[python-tests] after classifying the failure, repeat them on "
-                  f"this commit with: {rerun(current)}", flush=True)
-            return 1
-        # The build or the Swift tests before them ended without a pass, or the run was cancelled. Then they start
-        # alone. When that did not reach them either, starting this command again tries once more.
-        if alone:
-            print(f"[python-tests] the Mac's part did not run: {current['html_url']}", flush=True)
-            return 1
-        current = None
-
-
 class SecondQueue:
     """The place in GitHub's queue of a full run that also waits for this Mac.
 
@@ -220,8 +167,6 @@ class SecondQueue:
     Every look asks GitHub afresh, so a run started by an earlier, cut-off command counts too. A GitHub
     problem only means waiting for this Mac, as without a second queue.
     """
-    MAX_STARTS = 4  # GitHub itself gives up a run that had no Mac for 15 minutes
-
     def __init__(self, head: str):
         self.head, self.branch, self.current = head, None, None
         self.starts, self.next_look, self.said = 0, 0.0, set()
@@ -249,16 +194,16 @@ class SecondQueue:
             with ci_mac.one_try():
                 if self.running():
                     return True
-                if start and self.current is None and self.starts < self.MAX_STARTS:
+                if start and self.current is None and self.starts < MAX_STARTS:
                     if self.starts == 0:
                         self.branch = None if needs_jacks_mac(self.head) else pushed_branch(self.head)
                     self.starts += 1
                     if self.branch:
-                        dispatch(self.branch, "github")
+                        dispatch(self.branch)
                         self.say("this Mac is busy: also waiting for a GitHub Mac, the first one free does the run")
                         self.next_look = time.monotonic() + 3 * POLL  # a new run takes a moment to be listed
                     else:
-                        self.starts = self.MAX_STARTS
+                        self.starts = MAX_STARTS
         except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
             self.say(f"no second queue at GitHub for now ({type(error).__name__})")
         return False
@@ -283,7 +228,7 @@ class SecondQueue:
                 print("[tests] this Mac came first: the run waiting at GitHub is cancelled", flush=True)
             except subprocess.CalledProcessError:
                 print(f"[tests] could not cancel {self.current['html_url']}; its result is not needed", flush=True)
-        self.starts, self.branch = self.MAX_STARTS, None
+        self.starts, self.branch = MAX_STARTS, None
 
     def result(self) -> int:
         print("[tests] a GitHub Mac has this commit: not running it here", flush=True)

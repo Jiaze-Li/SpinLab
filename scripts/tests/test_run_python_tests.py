@@ -280,25 +280,12 @@ def test_python_command_needs_intent_and_takes_one_lock(runner):
         assert result.stdout.count("[machine-guard] start:") == 1
         assert "Mac part passed: 4 passed" in result.stdout and "test_fixture.py" not in result.stdout
         assert result.stdout.index("swift build --build-tests") < result.stdout.index("files running")
-    # The job after a full run on Jack's Mac asks for the same tests, without a review or GitHub's result.
-    review.write_text("offline")
-    job = launch(script, "--mac")
-    assert job.returncode == 0 and "Mac part passed: 4 passed" in job.stdout, job.stdout + job.stderr
     (review.parent / "build-fails").touch()
-    unbuilt = launch(script, "--mac")
+    unbuilt = launch(script, "--final")
     assert unbuilt.returncode == 1 and "the build failed" in unbuilt.stdout and "files running" not in unbuilt.stdout
 
 
-def test_the_macs_job_fails_when_it_has_nothing_to_run(runner):
-    tests, _, commit, launch = runner
-    stand_ins(tests)
-    commit()
-    empty = launch("scripts/run_python_tests.py", "--mac")
-    assert empty.returncode == 1 and "nothing ran" in empty.stdout
-
-
-def test_a_session_without_swift_asks_jacks_mac(monkeypatch):
-    import cloud_full_run
+def test_a_session_without_swift_names_what_still_needs_jacks_mac(monkeypatch):
     import delivery_evidence
     import test_machine_guard as guard
     monkeypatch.setattr(guard, "candidate", lambda: "a" * 40)
@@ -306,9 +293,11 @@ def test_a_session_without_swift_asks_jacks_mac(monkeypatch):
     monkeypatch.setattr(delivery_evidence, "require_linux_python", lambda head: None)
     monkeypatch.setattr("run_python_tests.changed_files", lambda: ["Resources/WebLibraryTemplate/app-photos.js"])
     monkeypatch.setattr(guard.shutil, "which", lambda name: None)
-    monkeypatch.setattr(cloud_full_run, "run_python", lambda head: 41 if head == "a" * 40 else 1)
     monkeypatch.chdir(mod.TESTS.parents[1])
-    assert guard.run_suite("python", ["--final"]) == 41
+    with pytest.raises(ValueError) as stopped:
+        guard.run_suite("python", ["--final"])
+    assert "NOT VERIFIED" in str(stopped.value)
+    assert all(test in str(stopped.value) for test in mod.MAC_ONLY)
 
 
 def test_the_mac_part_needs_githubs_result_for_the_same_commit(runner):
