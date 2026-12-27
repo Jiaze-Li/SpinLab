@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -251,6 +252,19 @@ def _resolve_disk_notes(sample: dict[str, Any], sample_path: Path) -> dict[str, 
     }
 
 
+def _load_live_dataset_revisions(library_root: Path) -> dict[str, tuple[int, str]] | None:
+    """Reads live Dataset revisions from `_spinlab/assets.sqlite` in read-only mode; None when absent."""
+    db_path = library_root / "_spinlab" / "assets.sqlite"
+    if not db_path.is_file():
+        return None
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        rows = conn.execute("SELECT asset_id, current_revision, status FROM assets WHERE kind = 'dataset';").fetchall()
+        return {str(asset_id): (int(rev), str(status)) for asset_id, rev, status in rows}
+    finally:
+        conn.close()
+
+
 def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[str, dict[str, Any]]:
     """Reads authoritative `sampleUID` and `results` directly from disk `sample.json` files."""
     if layout_version == 2:
@@ -258,6 +272,7 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
     else:
         sample_files = sorted((library_root / "batches").glob("*/samples/*/sample.json"))
 
+    live_revisions = _load_live_dataset_revisions(library_root) if layout_version == 2 else None
     by_key: dict[str, dict[str, Any]] = {}
     for sample_path in sample_files:
         try:
@@ -302,6 +317,7 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
                     if sanitized_method:
                         entry["method"] = sanitized_method
                 sources = slot.get("sources")
+                sanitized_sources: list[dict[str, Any]] = []
                 if isinstance(sources, list) and sources:
                     sanitized_sources = [
                         {
@@ -323,6 +339,21 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
                     sanitized_conf = [c for c in confirmations if isinstance(c, str) and c]
                     if sanitized_conf:
                         entry["confirmations"] = sanitized_conf
+                hand_entered = isinstance(method, dict) and method.get("handEntered") is True
+                if not hand_entered:
+                    if sanitized_sources:
+                        if live_revisions is not None:
+                            reasons: list[str] = []
+                            for src in sanitized_sources:
+                                live = live_revisions.get(src["datasetID"])
+                                if live is None or live[1] != "ready":
+                                    reasons.append(f"Dataset {src['datasetID']} is no longer available")
+                                elif live[0] != src["revision"]:
+                                    reasons.append(f"Dataset {src['datasetID']} updated (r{src['revision']} -> r{live[0]})")
+                            if reasons:
+                                entry["staleness"] = {"status": "stale", "reasons": reasons}
+                    else:
+                        entry["staleness"] = {"status": "unverified", "reasons": ["Dataset revision not recorded"]}
                 normalized_results[def_id] = entry
 
         record = {

@@ -173,6 +173,21 @@ struct RawPlotStore {
         return stale.count
     }
 
+    /// Removes all raw-plot caches (index, images, curves, groups) for a permanently deleted Sample.
+    func removeSample(sampleUID: String) throws {
+        guard SampleIdentityRule.isValidUID(sampleUID) else { throw LibraryAssetError.unsafePath(sampleUID) }
+        try lease.ensureWritable(rootURL)
+        let targets = [
+            rootURL.appending(path: "\(Self.indexPath)/\(sampleUID)", directoryHint: .isDirectory),
+            rootURL.appending(path: "\(Self.imagesPath)/\(sampleUID)", directoryHint: .isDirectory),
+            rootURL.appending(path: "\(Self.curvesPath)/\(sampleUID)", directoryHint: .isDirectory),
+            groupsURL(sampleUID: sampleUID),
+        ]
+        for target in targets where fileManager.fileExists(atPath: target.path) {
+            try fileManager.removeItem(at: target)
+        }
+    }
+
     private func recordURL(_ sampleUID: String, _ sourceID: String) -> URL {
         rootURL.appending(path: "\(Self.indexPath)/\(sampleUID)/\(sourceID).json", directoryHint: .notDirectory)
     }

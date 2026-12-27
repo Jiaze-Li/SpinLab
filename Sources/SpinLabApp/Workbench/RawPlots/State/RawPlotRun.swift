@@ -44,7 +44,7 @@ enum RawPlotRun {
     }
 
     /// Everything of one Source that belongs to one Sample.
-    private struct Job: Sendable {
+    struct Job: Sendable {
         var sourceID: String
         var sampleUID: String
         var sampleName: String
@@ -60,15 +60,33 @@ enum RawPlotRun {
         var facts: [String: String] { conditions.filter { $0.value.origin.isConfirmed }.mapValues(\.value) }
         var channelIDs: [String]? { channels?.map(\.id) }
 
+        /// Only 3ω, AHE, or unconfirmed table/source-only jobs may invoke 3ω loop extraction;
+        /// AFM/RSM/RT/MR/IV/rotation caches must not invalidate when `ThreeOmegaAlgorithm.version` bumps.
+        var usesThreeOmegaAlgorithm: Bool {
+            if !datasets.isEmpty && datasets.allSatisfy({ $0.datasetFormat != MeasurementTableCodec.format }) {
+                return false
+            }
+            if let workflowID,
+               ["RT", "MR", "IV", "RSM", "AFM", "rotation"].contains(where: { WorkflowKey.isSame(workflowID, $0) }) {
+                return false
+            }
+            return true
+        }
+
         /// Everything that decides what the plots show; the stored Source and a Dataset revision never change.
-        var fingerprint: String {
+        func fingerprint(threeOmegaAlgorithmVersion: Int = ThreeOmegaAlgorithm.version) -> String {
             var lines = ["v\(RawPlotFigures.methodVersion)", sourceID, sampleUID, sampleName, workflowID ?? "-", "\(measuredAt ?? "-"):\(measuredAtOrigin.rawValue)"]
+            if usesThreeOmegaAlgorithm {
+                lines.append("3w-alg:\(threeOmegaAlgorithmVersion)")
+            }
             lines += facts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value):\(conditions[$0.key]?.origin.rawValue ?? "")" }
             lines.append(channels?.map { "\($0.id):\($0.role ?? ""):\($0.device ?? "")" }.sorted().joined(separator: ",") ?? "-")
             lines += datasets.map { "\($0.datasetID)@\($0.revision):\(($0.effectiveChannelIDs ?? ["-"]).joined(separator: ","))" }.sorted()
             if case let .notStandardized(code, _)? = standardization { lines.append(code) }
             return AssetHashing.sha256Hex(Data(lines.joined(separator: "\n").utf8))
         }
+
+        var fingerprint: String { fingerprint() }
     }
 
     private struct Drawn {

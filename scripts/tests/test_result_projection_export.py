@@ -263,3 +263,70 @@ def test_preserves_result_provenance_and_sample_flags_for_live_samples_only(tmp_
     assert "starred" not in smp_b and "paused" not in smp_b and "needAngles" not in smp_b
     assert "starred" not in smp_t and "paused" not in smp_t and "needAngles" not in smp_t
     assert "results" not in smp_t
+
+
+def test_result_staleness_and_unverified_provenance_preserve_values(tmp_path: Path) -> None:
+    import sqlite3
+
+    lib = _make_v2_library(tmp_path)
+    db_path = lib / "_spinlab" / "assets.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE assets (asset_id TEXT PRIMARY KEY, kind TEXT, current_revision INTEGER, status TEXT);")
+    conn.execute("INSERT INTO assets VALUES ('dst_current', 'dataset', 1, 'ready');")
+    conn.execute("INSERT INTO assets VALUES ('dst_revised', 'dataset', 3, 'ready');")
+    conn.commit()
+    conn.close()
+
+    (lib / "records" / "samples" / "smp_a" / "sample.json").write_text(
+        json.dumps(
+            {
+                "id": "PN100 - STO",
+                "sampleUID": "smp_a",
+                "batchId": "PN100",
+                "displayName": "PN100 - STO",
+                "results": {
+                    "r_fresh": {
+                        "value": 1.0,
+                        "method": {"extraction": "HFE", "algorithm": 1},
+                        "sources": [{"sampleUID": "smp_a", "datasetID": "dst_current", "revision": 1}],
+                        "confirmations": ["ok"],
+                    },
+                    "r_stale_rev": {
+                        "value": 2.0,
+                        "method": {"extraction": "WA", "algorithm": 1},
+                        "sources": [{"sampleUID": "smp_a", "datasetID": "dst_revised", "revision": 1}],
+                        "confirmations": ["confirmed by Jack"],
+                    },
+                    "r_stale_missing": {
+                        "value": 3.0,
+                        "method": {"extraction": "WA", "algorithm": 1},
+                        "sources": [{"sampleUID": "smp_a", "datasetID": "dst_deleted", "revision": 1}],
+                    },
+                    "r_unverified": {
+                        "value": 4.0,
+                        "method": {"extraction": "HFE"},
+                    },
+                    "r_hand": {
+                        "value": 5.0,
+                        "method": {"handEntered": True},
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    disk = load_disk_sample_results(lib, 2)
+    results = disk["smp_a"]["results"]
+
+    assert "staleness" not in results["r_fresh"]
+    assert results["r_stale_rev"]["value"] == 2.0
+    assert results["r_stale_rev"]["confirmations"] == ["confirmed by Jack"]
+    assert results["r_stale_rev"]["staleness"]["status"] == "stale"
+    assert any("r1 -> r3" in r for r in results["r_stale_rev"]["staleness"]["reasons"])
+
+    assert results["r_stale_missing"]["staleness"]["status"] == "stale"
+    assert any("no longer available" in r for r in results["r_stale_missing"]["staleness"]["reasons"])
+
+    assert results["r_unverified"]["staleness"]["status"] == "unverified"
+    assert "staleness" not in results["r_hand"]
