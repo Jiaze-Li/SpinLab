@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -315,11 +316,11 @@ def collect_v2_plot_sources(
         ).fetchall()
         for plot_id, rel_dir, files_json in plots:
             try:
-                names = [entry.get("name") for entry in json.loads(files_json or "[]") if isinstance(entry, dict)]
+                digests = {entry.get("name"): entry.get("sha256") for entry in json.loads(files_json or "[]") if isinstance(entry, dict)}
             except ValueError:
-                names = []
+                digests = {}
             images = sorted(
-                (name for name in names if isinstance(name, str) and Path(name).suffix.lower() in IMAGE_EXTENSIONS),
+                (name for name in digests if isinstance(name, str) and Path(name).suffix.lower() in IMAGE_EXTENSIONS),
                 key=lambda name: (Path(name).suffix.lower() != ".png", name),
             )
             sample_keys = [
@@ -341,6 +342,16 @@ def collect_v2_plot_sources(
                     {
                         "code": "missing_active_chart_png",
                         "message": "Ready Plot points to a missing image.",
+                        "plot_id": plot_id,
+                        "chart_image_path": source_relpath,
+                    }
+                )
+                continue
+            if hashlib.sha256(source_path.read_bytes()).hexdigest() != digests[images[0]]:
+                warnings.append(
+                    {
+                        "code": "damaged_active_chart_image",
+                        "message": "The image of a ready Plot is not the one that was registered; it is not exported.",
                         "plot_id": plot_id,
                         "chart_image_path": source_relpath,
                     }

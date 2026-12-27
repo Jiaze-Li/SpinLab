@@ -140,4 +140,13 @@ extension InboxAgentCommandLine {
         }
         return (libraryRoot, output)
     }
+
+    /// Takes away the result of an earlier run at `--out` before the work starts: a run that is stopped then leaves none,
+    /// and the old success cannot be read as its own.
+    static func removeEarlierResult(at output: URL?) throws {
+        guard let output else { return }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: output.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return }
+        try FileManager.default.removeItem(at: output)
+    }
 }

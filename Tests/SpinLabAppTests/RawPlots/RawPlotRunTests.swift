@@ -108,6 +108,181 @@ struct RawPlotRunTests {
         #expect(try store.record(sampleUID: e.s.uidA, sourceID: sourceA)?.sourceID == sourceA)
     }
 
+    /// The same file with one byte changed, so that its length and usually its structure stay as they were.
+    private func flipLastByte(_ url: URL) throws {
+        var data = try Data(contentsOf: url)
+        data[data.count - 1] ^= 1
+        try data.write(to: url)
+    }
+
+    @Test("A stored picture or curve changed without changing its length or form is drawn again; a record without a curve digest is not trusted")
+    func contentDamageIsDrawnAgain() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let source = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        _ = try report(["draw", "--all"], e)
+        let inputs = try snapshot(e.root)
+        let record = try #require(try RawPlotStore(rootURL: e.root).record(sampleUID: e.s.uidA, sourceID: source))
+        let picture = e.root.appending(path: "\(RawPlotStore.imagesPath)/\(e.s.uidA)/\(source)/\(record.plots[0].image)")
+        let curves = e.root.appending(path: "\(RawPlotStore.curvesPath)/\(e.s.uidA)/\(source).json")
+        let index = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(source).json")
+        let good = try [picture, curves, index].map { try Data(contentsOf: $0) }
+        #expect(try report(["draw", "--all"], e).unchanged == 1, "undamaged files are left alone")
+
+        try flipLastByte(picture)
+        #expect(try report(["draw", "--all"], e).drawn == 1)
+
+        var values = try JSONDecoder().decode(RawPlotCurves.self, from: good[1])
+        values.curves[0].y[0] += 1
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(values).write(to: curves)
+        #expect(try report(["draw", "--all"], e).drawn == 1)
+
+        var old = try #require(try JSONSerialization.jsonObject(with: good[2]) as? [String: Any])
+        old.removeValue(forKey: "curvesSHA256")
+        try JSONSerialization.data(withJSONObject: old).write(to: index)
+        #expect(try report(["draw", "--all"], e).drawn == 1)
+
+        #expect(try [picture, curves, index].map { try Data(contentsOf: $0) } == good, "drawn again from the same input, everything is as it was")
+        #expect(try snapshot(e.root) == inputs, "the measurements and their registration are untouched")
+        #expect(try report(["draw", "--all"], e).unchanged == 1)
+    }
+
+    @Test("Damaged stored inputs are named even when their plots are up to date, and never replace the plots drawn before")
+    func damagedInputsAreNamed() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let identity = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity
+        #expect(try report(["draw", "--all"], e).state == "done")
+        let index = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(identity.sourceID).json")
+        let drawn = try Data(contentsOf: index)
+        let assets = try e.service.listAssets(forSampleUID: e.s.uidA, rootURL: e.root)
+        func file(_ id: String) throws -> URL {
+            let asset = try #require(assets.first { $0.id == id })
+            return e.root.appending(path: "\(asset.storageRelPath)/\(try #require(asset.files.first).name)")
+        }
+        func draw() throws -> RawPlotRun.Report {
+            let out = try cli(["draw", "--all"], e)
+            #expect(out.exitCode == 1)
+            return try JSONDecoder().decode(RawPlotRun.Report.self, from: Data(try #require(out.output).utf8))
+        }
+
+        // The original file: its Dataset passes its own check, so the plots stand, and the damage is said.
+        let original = try file(identity.sourceID)
+        try flipLastByte(original)
+        let source = try draw()
+        #expect(source.state == "partial" && source.unchanged == 1 && source.failed.map(\.sourceID) == [identity.sourceID])
+        #expect(source.failed.first?.reasons.joined().contains("original file") == true)
+        try FileManager.default.removeItem(at: index)
+        let fromDataset = try draw()
+        #expect(fromDataset.drawn == 1 && fromDataset.state == "partial", "a verified Dataset is still drawn")
+        #expect(try Data(contentsOf: index) == drawn)
+        try flipLastByte(original)
+
+        // The Dataset: its plots from before stay, and without them nothing new is drawn.
+        let table = try file(identity.datasetID)
+        try flipLastByte(table)
+        let damaged = try draw()
+        #expect(damaged.state == "partial" && damaged.unchanged == 1 && damaged.failed.first?.reasons.joined().contains(identity.datasetID) == true)
+        #expect(try Data(contentsOf: index) == drawn)
+        try FileManager.default.removeItem(at: index)
+        #expect(try draw().drawn == 0)
+        #expect(!FileManager.default.fileExists(atPath: index.path))
+        try flipLastByte(table)
+        #expect(try report(["draw", "--all"], e).state == "done")
+    }
+
+    @Test("One drawn, one excluded and one unreadable input are counted apart; an input that is not there is not a success")
+    func outcomesAreToldApart() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let good = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        let excluded = try P5aLVMDispositionTests.ingest(e, R.lvm(Array(R.fieldsOe().prefix(4))), name: "cut_3w.lvm")
+        _ = try P2a.standardize(e, excluded, name: "cut_3w.lvm", adapter: ZurichLVMStandardizationAdapter())
+        let broken = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        let stored = try #require(try e.service.listAssets(forSampleUID: e.s.uidA, rootURL: e.root).first { $0.id == broken })
+        try flipLastByte(e.root.appending(path: "\(stored.storageRelPath)/payload.bin"))
+
+        let out = try cli(["draw", "--source", "\(good),\(excluded),\(broken),src_absent"], e)
+        let result = try JSONDecoder().decode(RawPlotRun.Report.self, from: Data(try #require(out.output).utf8))
+        #expect(out.exitCode == 1 && result.state == "partial")
+        #expect(result.sources == 2 && result.drawn == 1 && result.unchanged == 0)
+        #expect(result.failed.map(\.sourceID) == [broken] && result.failed[0].reasons.joined().contains("hash"))
+        #expect(result.excluded.map(\.sourceID) == [excluded] && result.excluded[0].reasons.joined().contains("incomplete_scan"))
+        #expect(result.notFound == ["src_absent"])
+
+        let absent = try cli(["draw", "--source", "\(good),src_absent"], e)
+        #expect(absent.exitCode == 1, "the good one alone is not everything that was asked for")
+    }
+
+    @Test("A run that stops before its end leaves no earlier report behind that could pass for its own")
+    func stoppedRunLeavesNoOldReport() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        _ = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions())
+        let folder = FileManager.default.temporaryDirectory.appending(path: "spinlab-raw-out-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let out = folder.appending(path: "run.json")
+        #expect(try cli(["draw", "--all", "--out", out.path], e).exitCode == 0)
+        #expect(FileManager.default.fileExists(atPath: out.path))
+        // An unreadable database stops the run before it can report anything.
+        try Data("not a database".utf8).write(to: e.root.appending(path: "_spinlab/library.sqlite"))
+        #expect(throws: (any Error).self) { try cli(["draw", "--all", "--out", out.path], e) }
+        #expect(!FileManager.default.fileExists(atPath: out.path))
+    }
+
+    @Test("A Library restored from its backup into an empty folder draws the same pictures and curves from its own files")
+    func restoredLibraryDrawsTheSame() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        _ = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions())
+        _ = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        let first = try report(["draw", "--all"], e)
+        #expect(first.state == "done" && first.plots == 10)
+        func files(_ root: URL, _ part: String) throws -> [String: Data] {
+            let folder = root.appending(path: part, directoryHint: .isDirectory)
+            let names = try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { !$0.hasSuffix(".DS_Store") }
+            return try names.reduce(into: [:]) { result, name in
+                var isDirectory: ObjCBool = false
+                let url = folder.appending(path: name)
+                guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return }
+                result[name] = try Data(contentsOf: url)
+            }
+        }
+        let parts = [RawPlotStore.folderPath, "storage", "records"]
+        let original = try parts.map { try files(e.root, $0) }
+
+        let scratch = FileManager.default.temporaryDirectory.appending(path: "spinlab-raw-restore-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        LibraryWriteLease.shared.acquire(rootURL: e.root)
+        let service = LibraryV2BackupService(lease: .shared)
+        let snapshot = try service.createBackup(rootURL: e.root, backupDirectory: scratch.appending(path: "backups", directoryHint: .isDirectory))
+        LibraryWriteLease.shared.release()
+        let restored = scratch.appending(path: "restored", directoryHint: .isDirectory)
+        _ = try service.restore(backupURL: snapshot, to: restored)
+        #expect(!FileManager.default.fileExists(atPath: restored.appending(path: RawPlotStore.imagesPath).path), "pictures are not in a backup")
+
+        let again = try RawPlotCommand.draw(.init(), libraryRoot: restored, lease: .shared)
+        #expect(again.state == "done" && again.drawn == 2 && again.plots == first.plots)
+        #expect(try parts.map { try files(restored, $0) } == original)
+        #expect(try RawPlotCommand.draw(.init(), libraryRoot: restored, lease: .shared).unchanged == 2)
+    }
+
+    @Test("Labels that cannot be read are a failure of that measurement, not a plot without labels")
+    func unreadableLabelsAreAFailure() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let identity = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity
+        let other = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        _ = try report(["draw", "--all"], e)
+        let index = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(identity.sourceID).json")
+        let drawn = try Data(contentsOf: index)
+        let db = try #require(try LibraryAssetDatabase.open(rootURL: e.root, createIfMissing: false, fileManager: .default))
+        try db.execute("UPDATE source_context SET conditions_json = '{' WHERE source_id = ?;", [.text(identity.sourceID)])
+
+        let damaged = try report(["draw", "--all"], e)
+        #expect(damaged.state == "partial" && damaged.failed.map(\.sourceID) == [identity.sourceID] && damaged.unchanged == 1)
+        #expect(damaged.failed.first?.reasons.joined().contains("conditions_json") == true)
+        #expect(try Data(contentsOf: index) == drawn)
+        #expect(try report(["draw", "--source", other], e).state == "done", "it says nothing about a measurement that was not selected")
+    }
+
     @Test("The number table has one row per recorded loop, with ΔR, its unit and its labels; it writes nothing in the Library")
     func table() throws {
         let e = try R.env(); defer { P2a.cleanup(e) }

@@ -105,12 +105,14 @@ struct RawPlotStore {
         return results
     }
 
-    /// Whether the curves (readable, expected schema, matching identity) and every picture the record names, with its recorded size, are on disk.
+    /// Whether the curves (readable, expected schema, matching identity) and every picture the record names are on disk with the recorded
+    /// digest. A record from before curves had a digest cannot be checked, so it does not count as complete.
     func hasAllFiles(_ record: RawPlotRecord) throws -> Bool {
         let curvesPath = curvesURL(record.sampleUID, record.sourceID)
         guard fileManager.fileExists(atPath: curvesPath.path) else { return false }
         do {
             let curvesData = try Data(contentsOf: curvesPath)
+            guard AssetHashing.sha256Hex(curvesData) == record.curvesSHA256 else { return false }
             let curves = try JSONDecoder().decode(RawPlotCurves.self, from: curvesData)
             guard curves.schema == RawPlotCurves.schemaName,
                   curves.sampleUID == record.sampleUID,
@@ -126,8 +128,8 @@ struct RawPlotStore {
         }
         let folder = imagesURL(record.sampleUID, record.sourceID)
         for plot in record.plots {
-            let path = folder.appending(path: plot.image).path
-            guard fileManager.fileExists(atPath: path), try fileManager.attributesOfItem(atPath: path)[.size] as? Int == plot.bytes else { return false }
+            let picture = folder.appending(path: plot.image)
+            guard fileManager.fileExists(atPath: picture.path), AssetHashing.sha256Hex(try Data(contentsOf: picture)) == plot.sha256 else { return false }
         }
         return true
     }
@@ -147,7 +149,10 @@ struct RawPlotStore {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let curvesURL = curvesURL(record.sampleUID, record.sourceID)
         try fileManager.createDirectory(at: curvesURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(RawPlotCurves(sourceID: record.sourceID, sampleUID: record.sampleUID, curves: curves)).write(to: curvesURL, options: .atomic)
+        let curvesData = try encoder.encode(RawPlotCurves(sourceID: record.sourceID, sampleUID: record.sampleUID, curves: curves))
+        try curvesData.write(to: curvesURL, options: .atomic)
+        var record = record
+        record.curvesSHA256 = AssetHashing.sha256Hex(curvesData)
         let url = recordURL(record.sampleUID, record.sourceID)
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         encoder.outputFormatting.insert(.prettyPrinted)
@@ -382,4 +387,6 @@ struct RawPlotRecord: Codable, Equatable, Sendable {
     var notDrawn: [String]
     /// Dataset-level read/decode failures on a multi-Dataset Source that still drew its valid siblings.
     var failedDatasets: [String]? = nil
+    /// Digest of the curves file, set by `RawPlotStore.save`; nil in a record written before it was kept.
+    var curvesSHA256: String? = nil
 }

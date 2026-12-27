@@ -7,7 +7,7 @@ enum RawPlotCommand {
 
     /// `draw` takes the Library's write lease and writes only the plots; `list` (every record)
     /// and `table` (the loops with ΔR, as CSV) only read. Exit code: 0 done, 1 when a
-    /// Source could not be read, 3 when nothing was selected or the Library cannot be written now.
+    /// stored file is damaged or could not be read or a selected ID names nothing, 3 when nothing was selected or the Library cannot be written now.
     static func run(arguments: [String], environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
         let index = InboxAgentCommandLine.commandIndex(arguments) + 1
         let action = arguments.indices.contains(index) ? arguments[index] : ""
@@ -35,6 +35,7 @@ enum RawPlotCommand {
                 .sorted { ($0.sampleName, $0.fileName, $0.sourceID) < ($1.sampleName, $1.fileName, $1.sourceID) }
             data = action == "table" ? Data(RawPlotNumberTable.csv(records).utf8) : try encoder.encode(records)
         } else {
+            try InboxAgentCommandLine.removeEarlierResult(at: output)
             let report = try draw(selection, libraryRoot: libraryRoot, lease: environment.lease)
             exitCode = ["done": 0, "partial": 1][report.state] ?? 3
             data = try encoder.encode(report)
