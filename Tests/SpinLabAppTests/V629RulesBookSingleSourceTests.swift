@@ -132,7 +132,7 @@ struct V629RulesBookSingleSourceTests {
         }
     }
 
-    @Test("previewSummary separates renamed, value-changed, and by-design retired quantities with zero unexpected losses")
+    @Test("previewSummary separates renamed, value-changed, and retained quantities with zero unexpected losses")
     func previewSummaryClassifiesTransitions() throws {
         try withTempRulesDirectory(prefix: "SL-summary") { dir, paths in
             seedBundledRulesForTest(at: paths)
@@ -202,9 +202,9 @@ struct V629RulesBookSingleSourceTests {
             #expect(summary.hasUnexpectedLoss == false)
             #expect(summary.renamedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "shift → phiOffset" && $0.fileCount == 1 })
             #expect(summary.valueChangedQuantities.contains { $0.workflowID == "3w" && $0.quantity == "temperature" && $0.fileCount == 1 })
-            #expect(summary.byDesignRetiredQuantities.contains { $0.workflowID == "3w" && $0.quantity == "current" && $0.fileCount == 1 })
+            #expect(summary.retainedQuantities.contains { $0.workflowID == "3w" && $0.quantity == "current" && $0.fileCount == 1 })
             #expect(summary.valueChangedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "temperature" && $0.fileCount == 1 })
-            #expect(summary.byDesignRetiredQuantities.contains { $0.workflowID == "XY" && $0.quantity == "field" && $0.fileCount == 1 })
+            #expect(summary.retainedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "field" && $0.fileCount == 1 })
         }
     }
 
@@ -247,7 +247,7 @@ struct V629RulesBookSingleSourceTests {
             preservedOverrideNoticeCount: 0,
             renamedQuantities: [],
             valueChangedQuantities: [],
-            byDesignRetiredQuantities: [],
+            retainedQuantities: [],
             unexpectedLossQuantities: [],
             unexpectedLossExamples: [],
             blockingReason: nil

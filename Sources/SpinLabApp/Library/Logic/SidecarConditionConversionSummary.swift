@@ -20,7 +20,7 @@ struct SidecarConditionConversionSummary: Equatable {
     let preservedOverrideNoticeCount: Int
     let renamedQuantities: [ConditionTransitionCount]
     let valueChangedQuantities: [ConditionTransitionCount]
-    let byDesignRetiredQuantities: [ConditionTransitionCount]
+    let retainedQuantities: [ConditionTransitionCount]
     let unexpectedLossQuantities: [ConditionTransitionCount]
     let unexpectedLossExamples: [String]
     let blockingReason: String?
@@ -30,7 +30,7 @@ struct SidecarConditionConversionSummary: Equatable {
     }
 
     var needsUserConfirmation: Bool {
-        blockingReason != nil || willChangeCount > 0 || hasUnexpectedLoss
+        blockingReason != nil || willChangeCount > 0 || !retainedQuantities.isEmpty || hasUnexpectedLoss
     }
 }
 
@@ -89,7 +89,7 @@ extension SidecarConditionConversion {
                 preservedOverrideNoticeCount: 0,
                 renamedQuantities: [],
                 valueChangedQuantities: [],
-                byDesignRetiredQuantities: [],
+                retainedQuantities: [],
                 unexpectedLossQuantities: [],
                 unexpectedLossExamples: [],
                 blockingReason: blocker
@@ -122,7 +122,7 @@ extension SidecarConditionConversion {
         }
         var renamedCounts: [BucketKey: Int] = [:]
         var valueChangedCounts: [BucketKey: Int] = [:]
-        var byDesignRetiredCounts: [BucketKey: Int] = [:]
+        var retainedCounts: [BucketKey: Int] = [:]
         var unexpectedLossCounts: [BucketKey: Int] = [:]
         var unexpectedLossExamples: [String] = []
 
@@ -178,7 +178,7 @@ extension SidecarConditionConversion {
                 || url.lastPathComponent.lowercased().contains(".lvm.")
 
             for (key, oldVal) in oldConditions {
-                if let newVal = newConditions[key] {
+                if !outcome.retainedKeys.contains(key), let newVal = newConditions[key] {
                     if newVal.value != oldVal.value {
                         let bk = BucketKey(workflowID: scopeLabel, quantity: key, detail: "updated value")
                         valueChangedCounts[bk, default: 0] += 1
@@ -186,7 +186,7 @@ extension SidecarConditionConversion {
                     continue
                 }
 
-                if key == "shift", newConditions["phiOffset"] != nil {
+                if key == "shift", !outcome.retainedKeys.contains(key), newConditions["phiOffset"] != nil {
                     let bk = BucketKey(workflowID: scopeLabel, quantity: "shift → phiOffset", detail: "renamed per #407")
                     renamedCounts[bk, default: 0] += 1
                     continue
@@ -196,18 +196,16 @@ extension SidecarConditionConversion {
                 let matchingInputs = declaredInputs.filter { $0.id == targetKey }
 
                 if matchingInputs.isEmpty {
-                    let detail = workflowID.isEmpty
-                        ? "unassigned workflow (retired per #407)"
-                        : "not declared by \(workflowID) (read from file / retired per #407)"
+                    let detail = "no matching declaration, original value kept"
                     let bk = BucketKey(workflowID: scopeLabel, quantity: key, detail: detail)
-                    byDesignRetiredCounts[bk, default: 0] += 1
+                    retainedCounts[bk, default: 0] += 1
                 } else if matchingInputs.allSatisfy({ $0.source == .instrumentLabel }) && !isLVM {
                     let bk = BucketKey(
                         workflowID: scopeLabel,
                         quantity: key,
-                        detail: "LVM-only label; non-LVM file reads from data content (#407)"
+                        detail: "no matching label, original value kept"
                     )
-                    byDesignRetiredCounts[bk, default: 0] += 1
+                    retainedCounts[bk, default: 0] += 1
                 } else {
                     let bk = BucketKey(
                         workflowID: scopeLabel,
@@ -248,7 +246,7 @@ extension SidecarConditionConversion {
             preservedOverrideNoticeCount: preservedOverrideNoticeCount,
             renamedQuantities: sortedTransitions(renamedCounts),
             valueChangedQuantities: sortedTransitions(valueChangedCounts),
-            byDesignRetiredQuantities: sortedTransitions(byDesignRetiredCounts),
+            retainedQuantities: sortedTransitions(retainedCounts),
             unexpectedLossQuantities: sortedTransitions(unexpectedLossCounts),
             unexpectedLossExamples: unexpectedLossExamples,
             blockingReason: nil

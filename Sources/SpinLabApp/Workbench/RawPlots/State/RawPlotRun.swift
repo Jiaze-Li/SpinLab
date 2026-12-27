@@ -82,6 +82,9 @@ enum RawPlotRun {
         /// Everything that decides what the plots show; the stored Source and a Dataset revision never change.
         func fingerprint(threeOmegaAlgorithmVersion: Int = ThreeOmegaAlgorithm.version) -> String {
             var lines = ["v\(RawPlotFigures.methodVersion)", sourceID, sampleUID, sampleName, workflowID ?? "-", "\(measuredAt ?? "-"):\(measuredAtOrigin.rawValue)"]
+            if RawPlotFigures.Context.usesTemperaturePriority(workflowID) {
+                lines.append("fixed-temperature:1")
+            }
             if usesThreeOmegaAlgorithm {
                 lines.append("3w-alg:\(threeOmegaAlgorithmVersion)")
             }
@@ -310,6 +313,8 @@ enum RawPlotRun {
         labels: [String: String], to drawn: inout Drawn
     ) throws {
         let table = try RawPlotTable(table, channels: channels)
+        var context = context
+        context.temperatureOrigin = labels["temperature"]
         let built = RawPlotFigures.build(table, context: context)
         drawn.notDrawn += built.notDrawn
         for figure in built.figures {
@@ -317,14 +322,22 @@ enum RawPlotRun {
                 payload: figure.payload, baseOptions: .init(pixelScale: 1), chartStyleOverrides: ["titleFontSize": "19", "pointRadius": "2.5"]
             )).imageData
             var origins = labels
-            if figure.x == .temperature { origins["temperature"] = nil } else if figure.held[.temperature] != nil { origins["temperature"] = "file" }
+            let temperatureK: Double?
+            if RawPlotFigures.Context.usesTemperaturePriority(context.workflowID) {
+                let fixed = context.fixedTemperature(axis: figure.x, measured: figure.held[.temperature])
+                temperatureK = fixed.kelvin
+                origins["temperature"] = fixed.origin
+            } else {
+                temperatureK = figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK
+                if figure.x == .temperature { origins["temperature"] = nil } else if figure.held[.temperature] != nil { origins["temperature"] = "file" }
+            }
             if figure.held[.current] != nil { origins["current"] = "file" }
             if figure.held[.frequency] != nil { origins["frequency"] = "file" }
             origins["harmonic"] = figure.harmonicOrigin
             append(.init(
                 id: "", image: "", datasetID: datasetID, signal: figure.signal, harmonic: figure.harmonic, component: figure.component?.rawValue,
                 xQuantity: figure.x.rawValue, segment: figure.segment, segments: figure.segments,
-                temperatureK: figure.x == .temperature ? nil : figure.held[.temperature] ?? context.temperatureK,
+                temperatureK: temperatureK,
                 fieldT: figure.held[.field], angleDeg: figure.held[.angle], currentMA: figure.held[.current],
                 frequencyHz: figure.held[.frequency],
                 points: figure.points, loop: figure.loop, mrR0: figure.mrR0, ivFit: figure.ivFit, origins: origins, review: [], bytes: 0, sha256: ""

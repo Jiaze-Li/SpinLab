@@ -15,6 +15,21 @@ enum RawPlotFigures {
         var workflowID: String?
         var device: String?
         var temperatureK: Double?
+        var temperatureOrigin: String? = nil
+
+        static func usesTemperaturePriority(_ id: String?) -> Bool {
+            guard let id else { return false }
+            return WorkflowKey.isSame(id, "ahe") || WorkflowKey.isSame(id, "MR")
+        }
+
+        /// Only AHE and MR: never label a temperature sweep with one temperature.
+        func fixedTemperature(axis: Quantity, measured: Double?) -> (kelvin: Double?, origin: String?) {
+            guard axis != .temperature else { return (nil, nil) }
+            if temperatureOrigin == "person", let temperatureK { return (temperatureK, "person") }
+            if let measured { return (measured, "file") }
+            guard let temperatureK else { return (nil, nil) }
+            return (temperatureK, temperatureOrigin)
+        }
     }
 
     struct Figure: Sendable {
@@ -161,7 +176,10 @@ enum RawPlotFigures {
     ) -> String {
         var parts = [context.sampleName]
         if let device = context.device { parts.append(device.replacingOccurrences(of: "deg", with: "°")) }
-        if quantity != .temperature, let temperature = context.temperatureK ?? held[.temperature] { parts.append("\(number(temperature)) K") }
+        let fixed = Context.usesTemperaturePriority(context.workflowID)
+            ? context.fixedTemperature(axis: quantity, measured: held[.temperature]).kelvin
+            : (context.temperatureK ?? held[.temperature])
+        if quantity != .temperature, let temperature = fixed { parts.append("\(number(temperature)) K") }
         if quantity != .field, let field = held[.field], abs(field) > 0.01 { parts.append("\(number(field)) T") }
         let isLockInColumn = signal.name.hasPrefix("sr830_")
         parts.append(isLockInColumn ? "\(signal.instrument.uppercased().replacingOccurrences(of: "_", with: "-")) \(signal.component?.rawValue.uppercased() ?? "")" : signal.name)

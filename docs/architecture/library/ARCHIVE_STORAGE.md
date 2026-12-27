@@ -43,7 +43,7 @@ Library writes sidecars in three places:
 
 - Condition overrides from `MeasurementConditionDetailView`, saved by `LibraryFeatureStore+AppliedMeasurements`. A sidecar that cannot be read or written is logged and shown to the user.
 - Recompute: when a sidecar's rule fingerprint is stale, `RecomputeStaleBannerView` offers a preview and bulk recompute (`LibraryFeatureStore+Recompute`, `LibrarySidecarService`).
-- `SidecarConditionConversion` is a one-time conversion of legacy condition values to workflow-declared typed inputs. It copies each sidecar under `_spinlab/backups/` before rewriting it and writes a completion marker under `_spinlab/migrations/`.
+- `SidecarConditionConversion` is a one-time conversion of legacy condition values to workflow-declared typed inputs. It reports and keeps old values with their sources when no replacement was resolved. A successful rename uses only the new key. It copies each sidecar under `_spinlab/backups/` before rewriting it and writes a completion marker under `_spinlab/migrations/`.
 
 Views show sidecar values as stored; they must not reinterpret or re-normalise them beyond display formatting.
 

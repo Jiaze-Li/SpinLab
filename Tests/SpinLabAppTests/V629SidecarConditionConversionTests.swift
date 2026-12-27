@@ -51,6 +51,50 @@ struct V629SidecarConditionConversionTests {
         return url
     }
 
+    @Test("AHE and MR preserve an explicit temperature even when it matched the old filename estimate")
+    func manualTemperatureWinsDuringConversion() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for workflow in ["ahe", "MR"] {
+            let url = try writeSidecar(
+                at: root, relativePath: "PN101_0deg_\(workflow)_T_50.003 K_scan.lvm.spinlab.json",
+                workflow: workflow,
+                conditions: ["temperature": SourcedValue(value: "50 K", source: "old")],
+                overrides: ["temperature": ManualValueOverride(value: "50 K", reason: "manual", at: Date())]
+            )
+            let conversion = SidecarConditionConversion(rootURL: root, ruleSet: loadSeededRulesForTest().ruleSet)
+            let sidecar = try SidecarConditionConversion.makeDecoder().decode(SpinLabFileSidecar.self, from: Data(contentsOf: url))
+            let result = conversion.evaluate(sidecar: sidecar, sidecarURL: url, recognizer: WorkflowInputRecognizer())
+            #expect(result.newSnapshotConditions["temperature"]?.value == "50.003 K")
+            #expect(!result.clearedOverrideKeys.contains("temperature"))
+        }
+    }
+
+    @Test("A missing temperature declaration or token cannot erase the previous value or its origin")
+    func preserveUnreplacedConditions() throws {
+        let root = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let old = SourcedValue(value: "50.003 K", source: "rule:condition.temperature#0")
+        let url = try writeSidecar(
+            at: root, relativePath: "PN101_0deg_AHE_scan.lvm.spinlab.json",
+            workflow: "ahe", conditions: ["temperature": old, "frequency": SourcedValue(value: "137 Hz", source: "old")],
+            overrides: ["temperature": ManualValueOverride(value: "51 K", reason: "manual", at: Date())]
+        )
+        let conversion = SidecarConditionConversion(
+            rootURL: root, ruleSet: loadSeededRulesForTest().ruleSet,
+            rulesConfigDirectoryURL: nil, internalPaths: AppInternalPaths(appSupportDirectoryURL: root)
+        )
+        let preview = try #require(try conversion.previewSummary())
+        #expect(preview.retainedQuantities.contains { $0.quantity == "frequency" })
+        #expect(preview.hasUnexpectedLoss)
+        let decoder = SidecarConditionConversion.makeDecoder()
+        let sidecar = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: url))
+        let result = conversion.evaluate(sidecar: sidecar, sidecarURL: url, recognizer: WorkflowInputRecognizer())
+        #expect(result.newSnapshotConditions["temperature"] == old)
+        #expect(result.newSnapshotConditions["frequency"]?.value == "137 Hz")
+        #expect(result.clearedOverrideKeys.isEmpty)
+    }
+
     @Test("runIfNeeded backs up original bytes under _spinlab/backups/, converts once, and is idempotent")
     func runIfNeededBacksUpAndConvertsOnce() throws {
         let root = try makeTempLibrary()
@@ -100,7 +144,7 @@ struct V629SidecarConditionConversionTests {
         let threeOmegaAfter = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: threeOmegaURL))
         #expect(threeOmegaAfter.effectiveConditions["temperature"] == "50.004 K")
         #expect(threeOmegaAfter.effectiveConditions["device"] == "0deg")
-        #expect(threeOmegaAfter.effectiveConditions["current"] == nil)
+        #expect(threeOmegaAfter.effectiveConditions["current"] == "0.4mA")
 
         let ivAfter = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: ivURL))
         #expect(ivAfter.effectiveConditions["temperature"] == "50.001 K")
@@ -212,7 +256,7 @@ struct V629SidecarConditionConversionTests {
 
         let sl135After = try decoder.decode(SpinLabFileSidecar.self, from: Data(contentsOf: sl135URL))
         #expect(sl135After.ruleSnapshot.fields.conditions["temperature"]?.value == "100 K")
-        #expect(sl135After.ruleSnapshot.fields.conditions["current"] == nil)
+        #expect(sl135After.ruleSnapshot.fields.conditions["current"]?.value == "2mA")
         #expect(sl135After.userOverrides.conditions["temperature"] == nil)
         #expect(sl135After.effectiveConditions["temperature"] == "100 K")
 
