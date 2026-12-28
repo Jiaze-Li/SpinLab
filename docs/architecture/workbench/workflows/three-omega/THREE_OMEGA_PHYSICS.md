@@ -144,6 +144,55 @@ amplitude `I₀ = √2·I_rms` and amplitude voltages get `Y_amplitude = Y_rms /
 sample (Y ∝ V3ω/I³), so α and β differ by a factor of 2. Convert to one convention before
 comparing α/β with published values.
 
+## 7. Working guide: screening and explaining higher-order AHE
+
+Read this only to screen devices by 2ω or 3ω, to explain a difference, or to choose the next measurement. It changes no
+calculation; how to run the commands and keep the result is in
+[Scientific Operations](../../../../SCIENCE_OPERATIONS.md#continuing-a-topic).
+
+**Look in this order**, on the recorded and the processed loops of the same sweeps:
+
+1. 1ω X of both devices: the recorded pair check, both branches, switching fields, closure at the largest field. If it
+   fails, the higher orders of this pair compare two different states or geometries.
+2. 2ω Y and 3ω X (§1): shape, switching field against 1ω, sign, amplitude. The other component shows the phase.
+3. Repeats, then HFE against WA (§3). A difference no larger than the spread of repeats is not established; with one
+   sweep per device the spread is unknown, and that is the first thing to measure.
+4. The neighbouring temperatures and the counterexample: where does the same pair not show it?
+
+**Device names are not crystal axes.** `30deg` is an angle on the mask until the film's axes are recorded with it. Two
+devices give one difference, never a period, a mirror or a point group. In untwinned SrRuO₃ the transverse second-order
+signal followed the sine of the angle between current and orthorhombic [001] (arXiv:2307.04482), so without the axes and
+the twinning of the film, equal signals at two angles are no evidence for isotropy.
+
+With the axes known, symmetry is a free check. Take a film with point group 4mm, magnetised out of plane, 0° along [100].
+The vertical mirror through [110] turns 30° into 60°, reverses the magnetisation and changes the sign of the Hall
+signal, so the part odd in the magnetisation is equal at 30° and 60°, and the part even in it is opposite. The mirror
+is needed: a fourfold rotation alone relates 30° only to 120°. A real difference in the odd part then means that this
+mirror is missing (an orthorhombic or strained film, for example) or that the mask is misoriented.
+
+**What a measurement can tell apart.** Name the competing explanations before proposing one, and say for each outcome
+which of them it removes.
+
+| Explanation | Shares with an intrinsic signal | Told apart by |
+|---|---|---|
+| Another `Rxx/Lxx` (3ω) | everything: by §4 `V3ω ∝ I³·(Rxx/Lxx)²/d·(ασxx² + β)`, while 1ω R_AHE does not show it | Rxx of both devices at one temperature and their real Lxx, Lxy: a ratio of 0.71 alone halves 3ω |
+| Skew scattering (α) instead of the Berry curvature quadrupole (β) (3ω) | cubic in current, hysteresis and switching field of 1ω | α and β of each device from Rxx(T) (§4); only a different β points to the quadrupole |
+| Heating at 2ω acting on R_AHE(T) (3ω) | cubic in current, hysteresis and switching field of 1ω | it follows `dR_AHE/dT`, so it is small or changes sign where that does. Size when the film follows: about `½·abs(dR_AHE/dT)·ΔT`, with ΔT the 2ω temperature amplitude; compare it with 1ω at neighbouring temperatures first |
+| Thermoelectric voltage of the heated film (2ω) | quadratic in current, switches with the magnetisation ([arXiv:1301.3573](https://arxiv.org/abs/1301.3573) corrects for it) | another heat path: substrate, contacts, geometry |
+| Longitudinal signal through misaligned contacts | the harmonic, partly the angle dependence | the part even in field; the longitudinal voltage of the same harmonic |
+| Phase or wiring (sign of 2ω Y) | a clean loop of the opposite sign | the phase of 1ω in the same sweep; exchanged leads; a swapped device |
+| Another film state or domain pattern | everything in one sweep | the repeat after the same field history; 1ω of the same sweep |
+
+- **No power to decide:** a cubic (3ω) or quadratic (2ω) current dependence alone, the same switching field as 1ω, or a
+  replot of the same sweep. A flat frequency dependence over a small range does not exclude heating either: on a thick
+  substrate the temperature oscillation falls only slowly with frequency.
+- **Direction or device:** one device per angle cannot tell them apart. A regular dependence of β on the angle, seen again
+  in a second device at the same angle, is the least that supports an anisotropy of the crystal.
+- **Order of cost:** repeat the pair under the same conditions, with the leads exchanged once and, in the same cooldown,
+  Rxx and the device dimensions; then Rxx(T) and 3ω at more temperatures for α and β; then more angles and a second
+  device; then a new film. More angles come before a repeat only if the repeats already exist.
+- **Waiting is an answer.** If no affordable outcome would change the judgment, say so and propose no measurement.
+
 ## Code Map
 
 Each section is implemented in the files named and pinned by the test files named (under `Tests/SpinLabAppTests/`). A change to a formula changes this page, its code and its test together; [docs/DOCS_MAP.md](../../../../DOCS_MAP.md) makes Docs Guard ask for this page whenever these files change.
