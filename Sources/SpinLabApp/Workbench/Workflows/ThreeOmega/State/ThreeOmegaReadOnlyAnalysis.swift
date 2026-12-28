@@ -167,6 +167,8 @@ enum ThreeOmegaReadOnlyAnalysis {
         var device: String
         var deviceAngleDeg: Double?
         var temperatureK: Double
+        var temperatureEvidence: ThreeOmegaStandardReader.TemperatureEvidence
+        var omittedRows: [Int]
         var currentRmsA: Double
         var frequencyHz: Double?
         var points: Int
@@ -526,7 +528,8 @@ enum ThreeOmegaReadOnlyAnalysis {
         return Sweep(
             datasetID: read.datasetID, datasetRevision: read.revision, sourceID: read.sourceID, sampleUID: read.sampleUID, harmonic: n,
             device: r.device, deviceAngleDeg: ThreeOmegaDeviceAngleParser.parseDegrees(r.device),
-            temperatureK: r.temperatureK, currentRmsA: r.iRms, frequencyHz: r.frequencyHz, points: r.hField.count,
+            temperatureK: r.temperatureK, temperatureEvidence: reading.temperatureEvidence, omittedRows: reading.omittedRows,
+            currentRmsA: r.iRms, frequencyHz: r.frequencyHz, points: r.hField.count,
             fieldMinT: r.hField.min(), fieldMaxT: r.hField.max(), halfLoops: ThreeOmegaStandardReader.halfLoops(field: r.hField),
             rahe1omegaHFEOhm: finite(r.rahe1omega), rahe1omegaWAOhm: finite(r.rahe1omegaWA), hc1omegaT: finite(r.hc1omega),
             vAHEHFEVolt: finite(r.v3omegaFit), vAHEWAVolt: finite(r.v3omegaWindow),

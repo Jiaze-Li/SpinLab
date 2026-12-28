@@ -9,7 +9,7 @@ extension ThreeOmegaReadOnlyAnalysis {
         /// 1 is the 1ω control; 2 or more is that harmonic.
         var harmonic: Int
         var extraction: String
-        /// False when an input of this Sample could not be read, so its points are missing here.
+        /// False for a failed input or a pooled control omitted because the harmonic row selections disagree.
         var complete: Bool
         var comparableGroups: [Group]
         /// At least two angles at one temperature and current, but no frequency is recorded: not confirmed to be one condition.
@@ -41,9 +41,10 @@ extension ThreeOmegaReadOnlyAnalysis {
         var device: String
         var deviceAngleDeg: Double?
         var valueOhm: Double
-        /// The sweep's Dataset (the same ID as in `sweeps`) and its conditions as measured, not the group's mean.
+        /// The sweep's Dataset (the same ID as in `sweeps`) and its own grouping conditions.
         var datasetID: String
         var datasetRevision: Int
+        var temperatureEvidence: ThreeOmegaStandardReader.TemperatureEvidence
         var temperatureK: Double
         var currentRmsA: Double
         var frequencyHz: Double?
@@ -53,6 +54,9 @@ extension ThreeOmegaReadOnlyAnalysis {
         /// Of this comparison's harmonic.
         var phaseState: ThreeOmegaPhaseCheck.State
         var phaseRatio: Double?
+        var phasePoints: Int?
+        var phaseTotalPoints: Int?
+        var phaseReason: String?
         var warnings: [String]
     }
 
@@ -80,11 +84,22 @@ extension ThreeOmegaReadOnlyAnalysis {
     static func compare(
         sampleUID: String, sweeps: [(Sweep, ThreeOmegaFieldSweepResult)], complete: Bool, declared: Set<Int>
     ) -> [Comparison] {
-        // The 1ω control takes each Dataset once, whichever harmonics it was also analysed for.
+        // A single pooled control is meaningful only when all orders used the same Dataset rows.
+        // Keep each paired control in sweeps even when it cannot be pooled.
+        var rowsByDataset: [String: [Int]] = [:]
+        var conflicts = Set<String>()
+        for (sweep, _) in sweeps where sweep.controlPhase != nil {
+            if let previous = rowsByDataset.updateValue(sweep.omittedRows, forKey: sweep.datasetID),
+               previous != sweep.omittedRows { conflicts.insert(sweep.datasetID) }
+        }
+        let conflictNotes = conflicts.sorted().map {
+            "\($0): different rows used across harmonics. See each sweep for its paired 1ω control."
+        }
         var seen = Set<String>()
-        let first = sweeps.filter { seen.insert($0.0.datasetID).inserted }
+        let first = sweeps.filter { !conflicts.contains($0.0.datasetID) && seen.insert($0.0.datasetID).inserted }
         let orders = Set(sweeps.map(\.0.harmonic)).union(declared.filter { $0 >= 2 }).sorted()
         return ([1] + orders).flatMap { n -> [Comparison] in
+            let omitted = n == 1 ? conflictNotes : []
             let chosen = n == 1 ? first : sweeps.filter { $0.0.harmonic == n }
             let sweepByRef = Dictionary(chosen.map { ($0.1.stableSourceRef, $0.0) }, uniquingKeysWith: { a, _ in a })
             let ingestion = ThreeOmegaIngestionResult(
@@ -102,12 +117,13 @@ extension ThreeOmegaReadOnlyAnalysis {
                 let confirmed = result.comparableGroups.filter(\.isFrequencyConfirmed)
                 let unconfirmed = result.comparableGroups.filter { !$0.isFrequencyConfirmed }
                 let reason: String? = !confirmed.isEmpty ? nil
+                    : !omitted.isEmpty ? "no comparable group after separating controls with different rows"
                     : chosen.isEmpty ? "no sweep of this harmonic was analysed"
                     : !unconfirmed.isEmpty ? "the excitation frequency is not recorded, so no sweeps are confirmed to share one"
                     : result.notComparableGroups.isEmpty ? "no sweep gave a value by this method"
                     : "no temperature, current and frequency was measured on two devices with a readable angle"
                 return Comparison(
-                    sampleUID: sampleUID, harmonic: n, extraction: method == .highField ? "HFE" : "WA", complete: complete,
+                    sampleUID: sampleUID, harmonic: n, extraction: method == .highField ? "HFE" : "WA", complete: complete && omitted.isEmpty,
                     comparableGroups: groups(confirmed), frequencyUnconfirmedGroups: groups(unconfirmed),
                     notComparableGroups: groups(result.notComparableGroups),
                     excludedFromAngleView: result.excludedFromAngleView.map { "\($0.device): \($0.reason)" },
@@ -118,7 +134,7 @@ extension ThreeOmegaReadOnlyAnalysis {
                         ].joined(separator: ", ")
                         return "\(place) [\(sweepByRef[item.sourceRef]?.datasetID ?? item.sourceRef)]: \(item.reason)"
                     },
-                    notes: chosen.isEmpty ? [] : ThreeOmegaPlotComputation.comparisonNotes(plot, ingestion: ingestion, methods: methods),
+                    notes: omitted + (chosen.isEmpty ? [] : ThreeOmegaPlotComputation.comparisonNotes(plot, ingestion: ingestion, methods: methods)),
                     noComparisonReason: reason
                 )
             }
@@ -147,8 +163,10 @@ extension ThreeOmegaReadOnlyAnalysis {
         let phase = n == 1 ? sweep.controlPhase : sweep.phase
         return Point(
             device: p.device, deviceAngleDeg: p.angle, valueOhm: p.value, datasetID: sweep.datasetID, datasetRevision: sweep.datasetRevision,
+            temperatureEvidence: sweep.temperatureEvidence,
             temperatureK: p.temperatureK, currentRmsA: p.currentA, frequencyHz: p.frequencyHz, fieldMinT: sweep.fieldMinT, fieldMaxT: sweep.fieldMaxT,
             halfLoops: sweep.halfLoops, phaseState: phase?.state ?? .notChecked, phaseRatio: phase?.ratio,
+            phasePoints: phase?.points, phaseTotalPoints: phase?.totalPoints, phaseReason: phase?.reason,
             // The reader's phase warning is about the analysed harmonic, so it does not follow the 1ω control.
             warnings: sweep.warnings.filter { n != 1 || !$0.contains(ThreeOmegaStandardReader.phaseDiagnosticMark) }
         )

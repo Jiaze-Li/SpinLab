@@ -54,6 +54,9 @@ struct ThreeOmegaStandardReader {
     struct Reading: Sendable {
         let signals: ThreeOmegaFitUseCase.Signals
         let input: ThreeOmegaStandardInput
+        let temperatureEvidence: TemperatureEvidence
+        /// Zero-based indices in this standardized Dataset, before the harmonic-specific finite-row filter.
+        let omittedRows: [Int]
         let warnings: [String]
         /// The analysed harmonic's phase check, and the 1ω control's (nil without a 1ω signal; stated only, never a warning).
         let phase: ThreeOmegaPhaseCheck
@@ -103,13 +106,17 @@ struct ThreeOmegaStandardReader {
         // Same rows for every signal; a row missing any of them is left out (never interpolated).
         let count = min(field.values.count, v1?.values.count ?? Int.max, vN.values.count, hall?.values.count ?? Int.max)
         var rows: [Int] = []
-        for i in 0..<count where field.values[i].isFinite && vN.values[i].isFinite {
-            if let v1, !v1.values[i].isFinite { continue }
-            if let hall, !hall.values[i].isFinite { continue }
+        var omittedRows: [Int] = []
+        for i in field.values.indices {
+            guard i < count, field.values[i].isFinite, vN.values[i].isFinite,
+                  v1?.values[i].isFinite != false, hall?.values[i].isFinite != false else {
+                omittedRows.append(i)
+                continue
+            }
             rows.append(i)
         }
         guard rows.count >= 4 else { throw ThreeOmegaStandardReadError.noUsableRows }
-        if rows.count < count { warnings.append("\(count - rows.count) row(s) without a value were left out") }
+        if !omittedRows.isEmpty { warnings.append("\(omittedRows.count) row(s) without a value were left out") }
         let h = rows.map { field.values[$0] }
         let loops = Self.halfLoops(field: h)
         var concerns: [String] = []
@@ -125,12 +132,12 @@ struct ThreeOmegaStandardReader {
         if let note = Self.phaseWarning(phase, harmonic: n) { warnings.append(note) }
         warnings.append(contentsOf: concerns)
 
-        let temperature = try Self.temperature(resolved)
+        let temperature = try Self.temperatureEvidence(resolved)
         let deviceText = TypedConditionAccessor.deviceName(conditions: resolved.conditions)
         let key = deviceText.flatMap { SampleDeviceKey(conditionText: $0) }
 
         let signals = ThreeOmegaFitUseCase.Signals(
-            temperatureK: temperature, device: key?.canonical ?? (deviceText ?? ""),
+            temperatureK: temperature.groupingK, device: key?.canonical ?? (deviceText ?? ""),
             field: h, v1: v1Rows, vN: vNRows, rHall: rHall, iRms: iRms, frequencyHz: frequencyHz
         )
         return Reading(
@@ -140,6 +147,7 @@ struct ThreeOmegaStandardReader {
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
                 harmonic: n, device: key?.canonical, concerns: concerns
             ),
+            temperatureEvidence: temperature, omittedRows: omittedRows,
             warnings: warnings, phase: phase,
             controlPhase: v1 == nil ? nil : ThreeOmegaPhaseCheck.of(resolved, harmonic: 1, rows: rows, signal: v1Rows), hallFromInstrument: hall != nil
         )
@@ -162,23 +170,60 @@ struct ThreeOmegaStandardReader {
         return first
     }
 
-    /// Setpoint temperature of the (constant) Dataset, else a unique temperature column, else the confirmed condition.
-    /// Coexisting setpoint and measured temperature columns are allowed: setpoint takes precedence.
-    static func temperature(_ resolved: ResolvedMeasurement) throws -> Double {
-        let setpoints = try resolved.matchingColumns(SemanticColumnQuery(quantity: .temperature, valueOrigin: .setpoint))
-        guard setpoints.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("setpoint temperature") }
-        if let column = setpoints.first, column.canonicalUnit == .temperature(.kelvin) {
-            let finite = column.values.filter(\.isFinite)
-            if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
+    /// Temperature used for grouping and the thermometer readings of the entire Dataset, before row filtering.
+    struct TemperatureEvidence: Codable, Equatable, Sendable {
+        enum Source: String, Codable, Sendable { case setpoint, measured, instrumentComputed, condition }
+        struct Summary: Codable, Equatable, Sendable {
+            let meanK: Double
+            let minK: Double
+            let maxK: Double
+            let points: Int
+            let sourceColumnIndex: Int
+
+            init?(_ column: ResolvedSemanticColumn) {
+                guard column.canonicalUnit == .temperature(.kelvin) else { return nil }
+                let values = column.values.filter(\.isFinite)
+                guard let low = values.min(), let high = values.max() else { return nil }
+                meanK = values.reduce(0, +) / Double(values.count)
+                minK = low
+                maxK = high
+                points = values.count
+                sourceColumnIndex = column.sourceColumnIndex
+            }
         }
-        let temperatures = try resolved.matchingColumns(SemanticColumnQuery(quantity: .temperature, valueOrigin: nil))
-        guard temperatures.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("temperature") }
-        if let column = temperatures.first, column.canonicalUnit == .temperature(.kelvin) {
-            let finite = column.values.filter(\.isFinite)
-            if !finite.isEmpty { return finite.reduce(0, +) / Double(finite.count) }
+
+        let groupingK: Double
+        let source: Source
+        let measured: Summary?
+        let measuredUnavailable: String?
+    }
+
+    static func temperature(_ resolved: ResolvedMeasurement) throws -> Double {
+        try temperatureEvidence(resolved).groupingK
+    }
+
+    static func temperatureEvidence(_ resolved: ResolvedMeasurement) throws -> TemperatureEvidence {
+        let columns = try resolved.matchingColumns(.init(quantity: .temperature))
+        let targets = columns.filter { $0.semantics.valueOrigin == .setpoint }
+        guard targets.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("setpoint temperature") }
+        let readings = columns.filter { $0.semantics.valueOrigin == .measured }
+        let measured = readings.count == 1 ? TemperatureEvidence.Summary(readings[0]) : nil
+        func evidence(_ value: Double, _ source: TemperatureEvidence.Source) -> TemperatureEvidence {
+            let reason = readings.isEmpty ? "no measured temperature column"
+                : readings.count > 1 ? "multiple measured temperature columns" : "no finite measured temperature in kelvin"
+            return .init(groupingK: value, source: source, measured: measured, measuredUnavailable: measured == nil ? reason : nil)
+        }
+        // Preserve the existing grouping priority and its refusal of ambiguous fallback columns.
+        if let target = targets.first, let summary = TemperatureEvidence.Summary(target) {
+            return evidence(summary.meanK, .setpoint)
+        }
+        guard columns.count <= 1 else { throw ThreeOmegaStandardReadError.duplicateColumn("temperature") }
+        if let measured { return evidence(measured.meanK, .measured) }
+        if let column = columns.first, let summary = TemperatureEvidence.Summary(column) {
+            return evidence(summary.meanK, .instrumentComputed)
         }
         if let value = TypedConditionAccessor.temperatureK(conditions: resolved.conditions), value.isFinite {
-            return value
+            return evidence(value, .condition)
         }
         throw ThreeOmegaStandardReadError.missingTemperature
     }
