@@ -9,10 +9,7 @@ import Testing
 @Suite("InboxAgent archive folders per batch prefix", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct InboxAgentArchiveFoldersTests {
     private static func tempFolder(_ tag: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-agent-prefix-\(tag)-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.resolvingSymlinksInPath()
+        try makeTestInputFolder("spinlab-agent-prefix-\(tag)")
     }
 
     private static func write(_ text: String, _ relative: String, in root: URL) throws {

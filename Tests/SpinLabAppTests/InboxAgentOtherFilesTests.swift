@@ -10,10 +10,7 @@ import Testing
 @Suite("InboxAgent other files, emptied folders and unreadable folders", .serialized, .rulesGlobalState, .isolatedWriteLease)
 struct InboxAgentOtherFilesTests {
     private static func tempFolder(_ tag: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-agent-other-\(tag)-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.resolvingSymlinksInPath()
+        try makeTestInputFolder("spinlab-agent-other-\(tag)")
     }
 
     private static func write(_ text: String, _ relative: String, in root: URL) throws {
