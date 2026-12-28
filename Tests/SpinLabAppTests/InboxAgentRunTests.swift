@@ -12,10 +12,7 @@ struct InboxAgentRunTests {
     // MARK: - Fixtures
 
     private static func tempFolder(_ tag: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-agent-run-\(tag)-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.resolvingSymlinksInPath()
+        try makeTestInputFolder("spinlab-agent-run-\(tag)")
     }
 
     private static func write(_ text: String, _ relative: String, in root: URL) throws {

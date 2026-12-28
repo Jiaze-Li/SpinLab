@@ -9,10 +9,7 @@ import Testing
 @Suite("Inbox page discards empty measurements and stray logs", .serialized, .rulesGlobalState)
 struct InboxPageDiscardTests {
     private static func tempFolder(_ tag: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-page-discard-\(tag)-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url.resolvingSymlinksInPath()
+        try makeTestInputFolder("spinlab-page-discard-\(tag)")
     }
 
     private static func write(_ text: String, _ relative: String, in root: URL) throws {

@@ -58,7 +58,7 @@ struct MeasurementRelayTests {
 
     private static func withWorld(on: Bool = true, _ body: (World) async throws -> Void) async throws {
         let savedPaths = RuleLoader.currentBookPaths, savedInternalPaths = RuleLoader.currentInternalPaths
-        let base = FileManager.default.temporaryDirectory.appending(path: "spinlab-relay-\(UUID().uuidString)", directoryHint: .isDirectory).resolvingSymlinksInPath()
+        let base = try makeTestInputFolder("spinlab-relay")
         let rules = base.appending(path: "Rules", directoryHint: .isDirectory)
         for name in ["Downloads", "Archive/3w", "Rules"] {
             try FileManager.default.createDirectory(at: base.appending(path: name), withIntermediateDirectories: true)

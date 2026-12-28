@@ -31,3 +31,12 @@ extension V2TargetApplyResult {
         return false
     }
 }
+
+/// A new folder for a test's input files. The name reader also reads folder names, so the random part has no digits:
+/// a UUID with `-289C-` in it reads as 289 °C (#917).
+func makeTestInputFolder(_ prefix: String) throws -> URL {
+    let random = String(UUID().uuidString.lowercased().filter { $0 != "-" }.map { $0.isNumber ? "x" : $0 })
+    let url = FileManager.default.temporaryDirectory.appending(path: "\(prefix)-\(random)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url.resolvingSymlinksInPath()
+}
