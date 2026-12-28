@@ -4,6 +4,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import research_e2e as e2e  # noqa: E402
@@ -76,3 +78,12 @@ def test_a_dropped_reused_or_unexplained_experiment_is_a_problem() -> None:
     assert handoff.lost_items([update("u1", "Repeat Sample 15.")]) == ["u1: not an experiment item: Repeat Sample 15."]
     assert handoff.lost_items([update("u1", M01, M01)]) == ["u1: M01 is listed twice"]
     assert handoff.lost_items([update("u1", M01.replace("measure,", "grow,"))]) == ["u1: M01 does not fit the kind grow"]
+
+
+def test_a_refused_isolation_stops_the_run_at_once(tmp_path: Path) -> None:
+    world = e2e.World(tmp_path / "out", True, False)
+    world.bin = tmp_path / "refuses"
+    world.bin.write_text("#!/bin/sh\necho 'not an isolated folder' >&2\nexit 78\n")
+    world.bin.chmod(0o755)
+    with pytest.raises(SystemExit, match="isolation refused at first.*not an isolated folder"):
+        world.spin("first", "topics", "list")
