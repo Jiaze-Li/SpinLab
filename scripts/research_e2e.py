@@ -8,6 +8,7 @@ all in isolation:
   - a synthetic V2 Library built by `ResearchEndToEndFixtureTests` (20 Samples, 3ω loops of a 0° and a 30° device at 30 K
     and 70 K, one counterexample, one condition mismatch, one missing reference, one 3ω-only device, two sweeps of 2001 rows),
     and one more Sample with 0°, 30° and 60° devices for the harmonic batch report;
+  - a second such Library without a publish target, for one topic continued over several rounds (research_e2e_handoff.py);
   - the product binary (`.build/debug/SpinLabApp`) as a command, and as a second real process that holds the Library open
     for the app-open case (launched hidden, in its own isolated folders);
   - a local bare git repository as the remote, a local web server over what its branch holds as the site, and real
@@ -105,11 +106,11 @@ class Site:
 
 
 class World:
-    def __init__(self, out: Path, skip_build: bool, use_app: bool) -> None:
+    def __init__(self, out: Path, skip_build: bool, use_app: bool, folder: Path | None = None) -> None:
         self.out = out
         self.use_app = use_app
         self.skip_build = skip_build
-        self.tmp = Path(tempfile.mkdtemp(prefix="spinlab-e2e-")).resolve()
+        self.tmp = (folder or Path(tempfile.mkdtemp(prefix="spinlab-e2e-"))).resolve()
         self.iso = self.tmp / "iso"
         self.cfg = self.iso / "config"
         self.lib = self.iso / "library"
@@ -154,6 +155,12 @@ class World:
         if parsed is None and result.returncode not in (0, 1):
             print(f"  ({name}) exit {result.returncode}: {result.stderr.strip()[-400:]}", flush=True)
         return result.returncode, parsed, seconds
+
+    def selftest(self) -> tuple[int, str]:
+        """The real start-up path in isolation, without a window: exit 0 only when both folders are accepted."""
+        result = subprocess.run([str(self.bin), "--spinlab-isolated-config", str(self.cfg), "--spinlab-isolated-library", str(self.lib),
+                                 "--spinlab-isolated-selftest"], capture_output=True, text=True, timeout=300, cwd=ROOT, env=GIT_ENV)
+        return result.returncode, (result.stdout + result.stderr)[-600:]
 
     # -- the world -------------------------------------------------------------------------------------------------
 
@@ -335,9 +342,9 @@ class Agent:
               "change": "revises", "against": [earlier], "scope": "30 K, 2 mA", "limits": ["one Sample"], "counterEvidence": ["e15"], "evidence": ["e15"]},
              {"id": "c3", "text": "Samples 18–20 cannot be compared with the rest: they were measured at 5 mA.", "state": "uncertain", "change": "new",
               "limits": ["a different excitation current", "Sample 20 has only its 0° device"], "evidence": ["e18", "e19", "e20"]}],
-            {"known": [{"claimID": "c1"}], "uncertain": [{"claimID": "c3"}],
+            {"known": [{"claimID": "c1"}], "uncertain": [{"claimID": "c3"}, {"updateID": first_update, "claimID": "c2"}],
              "conflicts": [{"text": "Sample 15 disagrees with the rest.", "claims": [{"claimID": "c2"}, {"claimID": "c1"}]}],
-             "next": ["Repeat Sample 15.", "Measure Samples 18–20 at 2 mA."]}, ev)
+             "next": ["Repeat Sample 15.", "Measure Samples 18–20 at 2 mA.", "Measure the 0° device of Sample 9 at 70 K."]}, ev)
 
     def second_topic(self) -> dict:
         report = self.analysis([1], "analyze-topic2")
@@ -728,6 +735,10 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
     (out / "library-compare-check.log").write_text(library_check.stdout + library_check.stderr)
     check("the existing Library and Compare pages still work (scripts/check_web_library_page.py)", library_check.returncode == 0, (library_check.stdout + library_check.stderr)[-500:])
 
+    # ---- one topic over several sessions, in a Library of its own without a publish target ---------------------------------------
+    import research_e2e_handoff
+    research_e2e_handoff.run(World(out / "handoff", True, False))
+
     # ---- measured time -----------------------------------------------------------------------------------------------------------
     total = time.monotonic() - started
     (out / "timings.json").write_text(json.dumps({"build": "debug build of the product", "commands": w.timings, "totalSeconds": round(total, 1),
@@ -828,4 +839,5 @@ def figure_sizes(w: World, fx: dict, topic: str, updates: list[str]) -> dict:
 
 
 if __name__ == "__main__":
+    from research_e2e import main  # one module, one list of checks, also for research_e2e_handoff
     sys.exit(main())

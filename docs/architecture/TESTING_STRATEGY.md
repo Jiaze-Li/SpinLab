@@ -488,7 +488,7 @@ after itself, and no test can opt out:
 | Python, with pytest or unittest | `scripts/tests/__init__.py` |
 | Script tests (`scripts/test_*.sh`) that make temporary files | their first lines, through `scripts/test_files.py` |
 | Every run through `scripts/test_machine_guard.py` (all full runs) | the guard, so what the tools around the tests leave is deleted too |
-| Research end-to-end test | `scripts/research_e2e.py` (not with `--keep`) |
+| Research end-to-end test | `scripts/research_e2e.py` (not with `--keep`), `scripts/research_e2e_handoff.py` |
 
 - **No folder, no tests.** If the folder cannot be set up, or macOS does not use it, the process stops
   before the first test. `TMPDIR` alone is not enough: Apple's own functions ignore it and follow
