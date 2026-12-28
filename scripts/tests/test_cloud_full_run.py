@@ -448,6 +448,7 @@ class WorkflowTests(unittest.TestCase):
         for suite in (mod.RESEARCH, mod.BOTH):
             self.assertIn(f'"$INPUT_FILTER" == "{suite.filter}"', text)
         self.assertIn("-research-e2e' || ''", text.split("\nconcurrency:", 1)[1].split("cancel-in-progress", 1)[0])
+        self.assertIn('if [[ -z "$INPUT_FILTER" && "$filter" == *RESEARCH_E2E* ]]; then', text)  # a pushed file cannot pick it
         # Synthetic data only: the job gets no secret, and the test may not leave out the app.
         self.assertNotIn("secrets.", text)
         self.assertNotIn("--no-app", text)

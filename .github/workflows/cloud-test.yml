@@ -126,6 +126,8 @@ jobs:
           if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
           if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
+          # Otherwise it would become a `swift test --filter` value that matches no test.
+          if [[ -z "$INPUT_FILTER" && "$filter" == *RESEARCH_E2E* ]]; then echo "[tests] stopped: $filter runs by dispatch only"; exit 1; fi
           start=$SECONDS
           status=0
           swift_all() {
