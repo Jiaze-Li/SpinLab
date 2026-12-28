@@ -10,7 +10,9 @@ name: Cloud Test
 #   Not a check. Or dispatch it on any branch with the `filter` input.
 # - The full run before a merge: scripts/cloud_full_run.py dispatches it with `ALL` on the pull
 #   request's own branch and finds the run by the name "Full Swift run", so keep that name.
-run-name: ${{ inputs.filter == 'ALL' && 'Full Swift run (github)' || '' }}
+# - The research end-to-end test before a merge: the same script dispatches it with `RESEARCH_E2E` and finds the run by
+#   the name "Research end-to-end". Synthetic data only: no secret, no real Library, no real web repository.
+run-name: ${{ inputs.filter == 'ALL' && 'Full Swift run (github)' || inputs.filter == 'RESEARCH_E2E' && 'Research end-to-end (github)' || '' }}
 
 on:
   push:
@@ -20,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       filter:
-        description: 'Empty: build only. ALL: every test. Otherwise: swift test --filter value.'
+        description: 'Empty: build only. ALL: every test. RESEARCH_E2E: scripts/research_e2e.py. Otherwise: swift test --filter value.'
         required: false
         default: ''
   # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on a GitHub Mac.
@@ -30,8 +32,9 @@ permissions:
   contents: read
 
 # A newer push to the same branch cancels the older run, whether it came from here or Cloud Compile.
+# The research end-to-end test waits beside a full run of the same commit: neither cancels the other.
 concurrency:
-  group: cloud-test-${{ github.ref }}
+  group: cloud-test-${{ github.ref }}${{ inputs.filter == 'RESEARCH_E2E' && '-research-e2e' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -128,6 +131,13 @@ jobs:
             # GitHub's runner has 3 cores, so 3 processes.
             python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
+          elif [[ "$filter" == "RESEARCH_E2E" ]]; then
+            # The app must stay in the folders the script gives it, so the ordinary ones may not exist, before or after.
+            ordinary=("$HOME/Library/Application Support/SpinLab" "$HOME/Library/Application Support/com.spinlab.app" /Applications/SpinLab.app)
+            for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] stopped: $path exists on this machine"; exit 1; }; done
+            python3 -u scripts/research_e2e.py --skip-build --out "$RUNNER_TEMP/research-e2e" > test.log 2>&1 || status=$?
+            sed 's/^/[tests] /' test.log
+            for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] FAIL the test wrote outside its isolated folders: $path"; status=1; }; done
           else
             SPINLAB_WATCHDOG_MAX_SEC=0 python3 -u scripts/swift_test_watchdog.py -- swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
             grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
@@ -136,3 +146,13 @@ jobs:
           grep -E "recorded an issue|✘|error:" -A3 test.log | head -150 || true
           echo "tests took $((SECONDS - start))s"
           exit $status
+
+      # What the script wrote: result JSON, page captures, timings, "not verified". All of it comes from synthetic data.
+      - name: Research end-to-end evidence
+        if: always() && inputs.filter == 'RESEARCH_E2E'
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-e2e
+          path: ${{ runner.temp }}/research-e2e
+          retention-days: 7
+          if-no-files-found: ignore
