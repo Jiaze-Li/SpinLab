@@ -332,6 +332,7 @@ struct InboxAgentRunTests {
         }
         var stored = environment.settingsStore.load()
         stored.archiveRootsByPrefix = ["PN": world.archive.path]
+        stored.rootPath = world.scenario.root.path
         try environment.settingsStore.save(stored)
         return environment
     }
@@ -365,7 +366,7 @@ struct InboxAgentRunTests {
             #expect(report["consecutiveMatches"] as? Int == 1)
             #expect(report["threshold"] as? Int == 10)
 
-            _ = try InboxAgentCommandLine.run(command: "trial", arguments: ["SpinLab", "--inbox-agent", "trial", "reset", "--reason", "test"], environment: environment)
+            _ = try InboxAgentCommandLine.run(command: "trial", arguments: ["SpinLab", "--inbox-agent", "trial", "reset", "--reason", "test", "--library", world.scenario.root.path], environment: environment)
             #expect(try world.store.load().consecutiveMatches == 0)
         }
     }
@@ -406,13 +407,8 @@ struct InboxAgentRunTests {
         refused("trial", [], says: "needs an action")
         refused("trial", ["status", "--reason", "x"], says: "Unknown option --reason")
 
-        // Valid calls are unchanged, including the isolated launch options anywhere after the command.
+        // A valid call is unchanged.
         let list = try InboxAgentCommandLine.run(command: "archive-folders", arguments: ["SpinLab", "--inbox-agent", "archive-folders", "list"], environment: environment)
         #expect(list.exitCode == 0 && list.output?.contains(world.archive.path) == true)
-        let words = InboxAgentArguments.self
-        let parsed = try words.parse(
-            ["x", "--inbox-agent", "run", "--spinlab-isolated-config", "/c", "--input", "/i"], after: 2, values: ["--input"], usage: "u"
-        )
-        #expect(parsed["--input"] == "/i")
     }
 }

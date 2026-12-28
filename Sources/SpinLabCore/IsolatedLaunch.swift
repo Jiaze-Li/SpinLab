@@ -128,6 +128,25 @@ package enum IsolatedLaunch {
             || environment[libraryRootEnvironmentKey] != nil
     }
 
+    /// `arguments` without this launch's own options, which may stand anywhere, separate or joined with `=`. A repeated one stays,
+    /// so the check of the remaining words refuses it.
+    package static func withoutLaunchOptions(_ arguments: [String]) -> [String] {
+        var rest: [String] = []
+        var seen: Set<String> = []
+        var index = 0
+        while index < arguments.count {
+            let word = arguments[index]
+            let option = [configDirectoryArgument, libraryRootArgument].first { word == $0 || word.hasPrefix($0 + "=") }
+            if let option, seen.insert(option).inserted {
+                index += word == option ? 2 : 1
+                continue
+            }
+            if word != selfTestArgument || !seen.insert(word).inserted { rest.append(word) }
+            index += 1
+        }
+        return rest
+    }
+
     /// Resolves and activates isolation for this process. Call exactly once, first thing at launch.
     @discardableResult
     package static func bootstrap(

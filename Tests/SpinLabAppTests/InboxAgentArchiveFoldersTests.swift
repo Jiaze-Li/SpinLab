@@ -219,7 +219,7 @@ struct InboxAgentArchiveFoldersTests {
 
         func run(_ words: [String]) throws -> (report: [String: Any], exit: Int32) {
             let outcome = try InboxAgentCommandLine.run(
-                command: "archive-folders", arguments: ["SpinLab", "--inbox-agent", "archive-folders"] + words, environment: environment)
+                command: "archive-folders", arguments: ["SpinLab", "--inbox-agent", "archive-folders"] + words + (words[0] == "list" ? [] : ["--library", library.path]), environment: environment)
             let object = try JSONSerialization.jsonObject(with: Data(try #require(outcome.output).utf8)) as? [String: Any]
             return (try #require(object), outcome.exitCode)
         }

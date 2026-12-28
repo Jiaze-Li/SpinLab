@@ -45,7 +45,7 @@ enum ResearchSyncDecision {
     static func pendingNote(topicID: String, backgroundActive: Bool) -> String {
         backgroundActive
             ? "Sync is pending and will be picked up automatically."
-            : "Sync is pending (no background collector is running; run `topics publish --topic \(topicID)` or open SpinLab to finish)."
+            : "Sync is pending (no background collector is running; run `topics publish --topic \(topicID) --library <folder>` or open SpinLab to finish)."
     }
 
     /// Applies the outcome of `ResearchTopicSyncCoordinator.afterSave` (or a failure to record it)

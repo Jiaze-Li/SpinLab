@@ -205,4 +205,19 @@ struct MigrationRunnerTests {
         #expect(byName["Library settings"] == store.settingsURL.path)
         #expect(byName.keys.contains("Rules Book"))
     }
+
+    @Test("an unknown, repeated or incomplete word stops every mode before anything is read or written (#1010)", arguments: [
+        ["--source"], ["--sorce", "x"], ["--source", "x", "--source", "y"], ["extra"], ["--Target", "x"], ["--inbox-agent"],
+    ])
+    func wordsAreChecked(words: [String]) throws {
+        let f = try M.makeFixture(); defer { f.cleanup() }
+        let before = try FileManager.default.subpathsOfDirectory(atPath: f.base.path).sorted()
+        for mode in LibraryMigrationRunner.modes {
+            do {
+                _ = try LibraryMigrationRunner.execute(mode: mode, arguments: [mode] + words, environment: environment(f))
+                Issue.record("accepted: \(mode) \(words)")
+            } catch { #expect(error.localizedDescription.contains("Usage: \(mode)"), "\(error.localizedDescription)") }
+        }
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: f.base.path).sorted() == before)
+    }
 }

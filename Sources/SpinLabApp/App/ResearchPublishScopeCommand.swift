@@ -12,34 +12,40 @@ enum ResearchPublishScopeCommand {
             throw AppError.validation((action.isEmpty ? "publish-scope needs an action" : "Unknown publish-scope action \(action)") + ". Usage: \(usage)")
         }
         let own: Set<String> = action == "set" ? ["--remote", "--branch", "--site", "--audience", "--topics"] : []
-        let words = try InboxAgentArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: usage)
+        let words = try StrictArguments.parse(arguments, after: index, values: own.union(["--library", "--out"]), usage: usage)
         if action == "set" {
             for name in ["--remote", "--branch", "--site", "--audience", "--topics"] where (words[name] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
                 throw AppError.validation("topics publish-scope set needs \(name). Usage: \(usage)")
             }
         }
+        if action == "confirm-isolated", environment.isolation == nil {
+            throw AppError.validation("topics publish-scope confirm-isolated is allowed in isolated launches only. Confirm the request in SpinLab's Publish page.")
+        }
+        let library = try InboxAgentCommandLine.library(of: "topics publish-scope \(action)", words: words, writes: action != "show", environment: environment)
+        let output = try InboxAgentCommandLine.outputFile(words, outside: library, environment: environment)
         let store = InboxAgentCommandLine.scopeStore(environment)
         let encoder = ResearchTopicStore.makeEncoder()
         let answer: InboxAgentCommandLine.PublishScopeAnswer
         switch action {
         case "show":
-            answer = try show(words: words, store: store, environment: environment)
+            answer = try show(library: library, store: store)
         case "clear":
+            // An unreadable record may be cleared too; a readable one must be of the Library named.
+            let recorded = (try? store.load())?.libraryID ?? (try? store.loadPendingRequest())?.libraryID
+            if let recorded, let library, (try? LibraryIdentityService.readLibraryId(rootURL: library)) != recorded {
+                throw AppError.validation("The publish authorization is for another Library. Nothing was cleared.")
+            }
             let clearedScope = try store.clear()
             let clearedRequest = try store.clearPendingRequest()
             answer = .init(state: (clearedScope || clearedRequest) ? "cleared" : "none", scope: nil, libraryMatches: nil, pendingRequest: nil)
         case "confirm-isolated":
-            answer = try confirmIsolated(words: words, store: store, environment: environment)
+            answer = try confirmIsolated(library: library, store: store)
         default:
             let request = try setScopeRequest(words: words, store: store, environment: environment)
             answer = .init(state: "pendingConfirmation", scope: nil, libraryMatches: true, pendingRequest: request)
         }
         let data = try encoder.encode(answer)
-        if let path = words["--out"] {
-            let output = URL(fileURLWithPath: path, isDirectory: false)
-            if let isolation = environment.isolation, !isolation.authorizes(output) {
-                throw AppError.validation("Isolated test mode: --out must be inside the isolated folders")
-            }
+        if let output {
             try data.write(to: output, options: .atomic)
             return (nil, 0)
         }
@@ -47,15 +53,13 @@ enum ResearchPublishScopeCommand {
     }
 
     private static func show(
-        words: InboxAgentArguments,
-        store: ResearchPublishScopeStore,
-        environment: InboxAgentCommandLine.Environment
+        library: URL?, store: ResearchPublishScopeStore
     ) throws -> InboxAgentCommandLine.PublishScopeAnswer {
         let record = try store.load()
         let pending = try store.loadPendingRequest()
         var matches: Bool?
-        if let path = words["--library"] ?? environment.settingsStore.load().rootPath, !path.isEmpty {
-            let targetLibID = try? LibraryIdentityService.readLibraryId(rootURL: URL(fileURLWithPath: path, isDirectory: true))
+        if let library {
+            let targetLibID = try? LibraryIdentityService.readLibraryId(rootURL: library)
             if let record {
                 matches = targetLibID == record.libraryID
             } else if let pending {
@@ -74,16 +78,10 @@ enum ResearchPublishScopeCommand {
     }
 
     private static func confirmIsolated(
-        words: InboxAgentArguments,
-        store: ResearchPublishScopeStore,
-        environment: InboxAgentCommandLine.Environment
+        library: URL?, store: ResearchPublishScopeStore
     ) throws -> InboxAgentCommandLine.PublishScopeAnswer {
-        guard environment.isolation != nil else {
-            throw AppError.validation("topics publish-scope confirm-isolated is allowed in isolated launches only. Confirm the request in SpinLab's Publish page.")
-        }
-        if let path = words["--library"] ?? environment.settingsStore.load().rootPath, !path.isEmpty,
-           let pending = try store.loadPendingRequest() {
-            let targetLibID = try? LibraryIdentityService.readLibraryId(rootURL: URL(fileURLWithPath: path, isDirectory: true))
+        if let library, let pending = try store.loadPendingRequest() {
+            let targetLibID = try? LibraryIdentityService.readLibraryId(rootURL: library)
             guard targetLibID == pending.libraryID else {
                 throw AppError.validation("The waiting publish authorization request is for another Library.")
             }
@@ -93,11 +91,11 @@ enum ResearchPublishScopeCommand {
     }
 
     private static func setScopeRequest(
-        words: InboxAgentArguments,
+        words: StrictArguments,
         store: ResearchPublishScopeStore,
         environment: InboxAgentCommandLine.Environment
     ) throws -> ResearchPublishScopeRequest {
-        let (libraryRoot, _) = try InboxAgentCommandLine.libraryAndOutput(words: words, environment: environment)
+        let (libraryRoot, _) = try InboxAgentCommandLine.libraryAndOutput(of: "topics publish-scope set", words: words, writes: true, environment: environment)
         let remote = (words["--remote"] ?? "").trimmingCharacters(in: .whitespaces)
         let branch = (words["--branch"] ?? "").trimmingCharacters(in: .whitespaces)
         let site = (words["--site"] ?? "").trimmingCharacters(in: .whitespaces)

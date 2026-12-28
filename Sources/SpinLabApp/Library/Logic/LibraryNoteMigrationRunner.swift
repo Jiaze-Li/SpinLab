@@ -39,6 +39,9 @@ enum LibraryNoteMigrationRunner {
         var conflicts: [ConflictEntry] = []
     }
 
+    static let flag = "--migrate-d1-notes"
+
+    /// The process exit code; the flag is the first word.
     static func run(arguments: [String]) -> Int32 {
         do {
             let args = try parse(arguments: arguments)
@@ -151,15 +154,13 @@ enum LibraryNoteMigrationRunner {
     }
 
     private static func parse(arguments: [String]) throws -> ParsedArgs {
-        func value(after flag: String) -> String? {
-            guard let idx = arguments.firstIndex(of: flag), idx + 1 < arguments.count else { return nil }
-            return arguments[idx + 1]
-        }
-        guard let rootPath = value(after: "--library-root"),
-              let libId = value(after: "--expected-library-id"),
-              let planPath = value(after: "--plan-json"),
-              let outPath = value(after: "--result-out") else {
-            throw AppError.validation("Usage: --migrate-d1-notes --library-root <dir> --expected-library-id <id> --plan-json <file> --result-out <file>")
+        let usage = "\(flag) --library-root <dir> --expected-library-id <id> --plan-json <file> --result-out <file>"
+        let words = try StrictArguments.parse(
+            arguments, after: 1, values: ["--library-root", "--expected-library-id", "--plan-json", "--result-out"], usage: usage
+        )
+        guard let rootPath = words["--library-root"], let libId = words["--expected-library-id"],
+              let planPath = words["--plan-json"], let outPath = words["--result-out"] else {
+            throw AppError.validation("Usage: \(usage)")
         }
         return ParsedArgs(
             libraryRoot: URL(fileURLWithPath: rootPath, isDirectory: true),
