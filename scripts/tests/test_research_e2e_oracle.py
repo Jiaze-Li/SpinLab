@@ -1,4 +1,4 @@
-"""The coverage oracle of scripts/research_e2e.py: what the synthetic data must give, written independently of SpinLab."""
+"""The oracles of scripts/research_e2e.py: the coverage the synthetic data must give, and which open experiments an update must carry."""
 from __future__ import annotations
 
 import sys
@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import research_e2e as e2e  # noqa: E402
+import research_e2e_handoff as handoff  # noqa: E402
 
 
 def fixture() -> dict:
@@ -54,6 +55,29 @@ def test_a_sample_with_only_the_zero_degree_device_is_accounted_for() -> None:
     fx["datasets"] += [{"n": 4, "device": "0deg", "temperatureK": t} for t in (30.0, 70.0)]
     expected = e2e.expected_coverage(fx, [4])
     assert expected == {("smp_4", t, h): "notComparable" for t in (30.0, 70.0) for h in (1, 2, 3)}
+
+
+def update(name: str, *lines: str) -> dict:
+    return {"id": name, "synthesis": {"next": list(lines)}}
+
+
+M01 = "M01 [measure, proposed] Film A 0°. Why: one sweep. Remaining: a repeat. Changes the judgment if: it differs."
+G01 = "G01 [grow, proposed] A second film. Why: one film. Remaining: the growth. Changes the judgment if: no difference."
+
+
+def test_an_experiment_is_carried_on_or_closed_with_a_reason() -> None:
+    done = "M01 [measure, done] Film A 0°. Closed: the repeat agrees."
+    assert handoff.lost_items([update("u1", M01, G01), update("u2", M01.replace("proposed", "approved"), G01), update("u3", done, G01), update("u4", G01)]) == []
+
+
+def test_a_dropped_reused_or_unexplained_experiment_is_a_problem() -> None:
+    assert handoff.lost_items([update("u1", M01, G01), update("u2", M01)]) == ["u2: G01 was open and is gone"]
+    assert handoff.lost_items([update("u1", M01), update("u2", "M01 [measure, done] Film A 0°.")]) == ['u2: M01 has no "Closed:"']
+    closed = "M01 [measure, cancelled] Film A 0°. Closed: the film broke."
+    assert handoff.lost_items([update("u1", closed), update("u2"), update("u3", M01)]) == ["u3: M01 was closed before"]
+    assert handoff.lost_items([update("u1", "Repeat Sample 15.")]) == ["u1: not an experiment item: Repeat Sample 15."]
+    assert handoff.lost_items([update("u1", M01, M01)]) == ["u1: M01 is listed twice"]
+    assert handoff.lost_items([update("u1", M01.replace("measure,", "grow,"))]) == ["u1: M01 does not fit the kind grow"]
 
 
 def test_a_refused_isolation_stops_the_run_at_once(tmp_path: Path) -> None:

@@ -12,6 +12,8 @@ import Testing
 ///                   file), written to `<dir>/library` with `<dir>/fixture.json` naming every Sample and Dataset.
 ///   step `revise`:  corrects one Dataset's condition in that Library (the Library's own correction, revision 2), which is what
 ///                   "a Dataset revised later" means.
+///   step `repeat`:  imports one more measurement into that Library: the 60° device of the harmonic batch Sample at 70 K again,
+///                   now with nearly the 3ω loop of 0°. The 0° device is not repeated (`<dir>/repeat-dataset.txt` names the Dataset).
 ///
 /// Every number is invented. Sample 15 has the opposite sign, Samples 18–20 were measured at 5 mA instead of 2 mA, Sample 9 has
 /// no 0° device at 70 K, Sample 5 has a 60° device that recorded 3ω only, and Samples 2 and 12 have sweeps of 2001 rows.
@@ -72,23 +74,9 @@ struct ResearchEndToEndFixtureTests {
         }
 
         func store(_ csv: Data, _ n: Int, device: String, temperature: Double, currentMA: Double, rows: Int, scale: Double) throws {
-            let sample = fixture.samples[n - 1]
-            let name = "PPMS_20261029_\(100000 + fixture.datasets.count).csv"
-            let file = try WP1SourceIngestTests.writeFile(csv, name: name)
-            let source = try e.service.ingestSource(
-                SourceIngestRequest(
-                    sourceFileURL: file, targetSampleUID: sample.uid, operationID: UUID().uuidString,
-                    context: SourceContextInput(
-                        workflowID: "3w", workflowOrigin: .manual,
-                        conditions: R.conditions(device: device, temperature: String(Int(temperature)), current: nil)
-                    ),
-                    effectiveChannels: nil
-                ), rootURL: e.root
-            ).sourceID
-            let result = try P2a.standardize(e, source, name: name, adapter: DelimitedTextStandardizationAdapter())
-            fixture.datasets.append(.init(
-                n: n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: rows,
-                scale: scale, sourceID: source, datasetID: try #require(result.datasetIDs.first, "Sample \(n) \(device) \(temperature) K was not standardized")
+            fixture.datasets.append(try Self.store(
+                csv, into: e, sample: fixture.samples[n - 1], index: fixture.datasets.count, device: device, temperature: temperature,
+                currentMA: currentMA, rows: rows, scale: scale
             ))
         }
         for n in 1...Self.sampleCount {
@@ -110,17 +98,10 @@ struct ResearchEndToEndFixtureTests {
         for (nominal, devices) in [(30.0, ["60deg", "30deg", "0deg"]), (70, ["60deg", "30deg", "0deg"]), (80, ["60deg", "0deg", "0deg"]), (90, ["60deg", "30deg"])] {
             for (index, device) in devices.enumerated() {
                 let measured = nominal + Double(index) * 0.02 - 0.01
-                let first = device == "60deg" && nominal == 30 ? 2.0 : 1.0
-                let y = device == "0deg" ? 1.0 : -1.0
-                let third = device == "60deg" ? 0.5 : 1.0
-                let csv = Self.rewrite(T.csv(salt: fixture.datasets.count, temperature: String(Int(nominal)))) { cells in
-                    let sign = (cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) > 0 ? 1.0 : -1.0
-                    cells["target_temperature_k"] = R.g(measured)
-                    cells["temperature_k"] = R.g(measured)
-                    cells["sr830_8_x_v"] = R.g((cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) * first)
-                    cells["sr830_9_y_v"] = R.g(nominal == 90 && device == "30deg" ? 1e-7 : sign * y * 2e-7)
-                    cells["sr830_10_x_v"] = R.g((cells["sr830_10_x_v"].flatMap(Double.init) ?? 0) * third)
-                }
+                let csv = Self.batchCSV(
+                    device: device, measured: measured, nominal: nominal, salt: fixture.datasets.count,
+                    first: device == "60deg" && nominal == 30 ? 2 : 1, third: device == "60deg" ? 0.5 : 1
+                )
                 try store(csv, batchNumber, device: device, temperature: measured, currentMA: 2, rows: T.fields.count, scale: 1)
             }
         }
@@ -132,6 +113,42 @@ struct ResearchEndToEndFixtureTests {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(fixture).write(to: out.appending(path: "fixture.json"))
+    }
+
+    /// Imports and standardizes one file, as the Inbox does.
+    static func store(
+        _ csv: Data, into e: P2a.Env, sample: Fixture.Sample, index: Int, device: String, temperature: Double, currentMA: Double, rows: Int, scale: Double
+    ) throws -> Fixture.Dataset {
+        let name = "PPMS_20261029_\(100000 + index).csv"
+        let file = try WP1SourceIngestTests.writeFile(csv, name: name)
+        let source = try e.service.ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: file, targetSampleUID: sample.uid, operationID: UUID().uuidString,
+                context: SourceContextInput(
+                    workflowID: "3w", workflowOrigin: .manual,
+                    conditions: R.conditions(device: device, temperature: String(Int(temperature)), current: nil)
+                ),
+                effectiveChannels: nil
+            ), rootURL: e.root
+        ).sourceID
+        let result = try P2a.standardize(e, source, name: name, adapter: DelimitedTextStandardizationAdapter())
+        return .init(
+            n: sample.n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: rows, scale: scale, sourceID: source,
+            datasetID: try #require(result.datasetIDs.first, "Sample \(sample.n) \(device) \(temperature) K was not standardized")
+        )
+    }
+
+    /// One sweep of the harmonic batch Sample: `first` and `third` scale its 1ω and 3ω X loops.
+    static func batchCSV(device: String, measured: Double, nominal: Double, salt: Int, first: Double, third: Double) -> Data {
+        let y = device == "0deg" ? 1.0 : -1.0
+        return rewrite(T.csv(salt: salt, temperature: String(Int(nominal)))) { cells in
+            let sign = (cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) > 0 ? 1.0 : -1.0
+            cells["target_temperature_k"] = R.g(measured)
+            cells["temperature_k"] = R.g(measured)
+            cells["sr830_8_x_v"] = R.g((cells["sr830_8_x_v"].flatMap(Double.init) ?? 0) * first)
+            cells["sr830_9_y_v"] = R.g(nominal == 90 && device == "30deg" ? 1e-7 : sign * y * 2e-7)
+            cells["sr830_10_x_v"] = R.g((cells["sr830_10_x_v"].flatMap(Double.init) ?? 0) * third)
+        }
     }
 
     /// The same CSV with some cells of every data row changed.
@@ -146,16 +163,10 @@ struct ResearchEndToEndFixtureTests {
         return Data((([lines[0]] + rows).joined(separator: "\r\n") + "\r\n").utf8)
     }
 
-    @Test("Correct one Dataset of that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "revise", "SPINLAB_RESEARCH_E2E_DIR not set"))
-    func reviseDataset() throws {
-        let out = try #require(Self.directory)
-        let library = out.appending(path: "library", directoryHint: .isDirectory)
-        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: out.appending(path: "fixture.json")))
-        let target = try #require(fixture.datasets.first { $0.n == 4 && $0.device == "30deg" && $0.temperatureK == 30 })
-
+    /// The Library built before, open for writing with its measurement mappings; call the second value when done.
+    static func open(_ library: URL) throws -> (service: LibraryAssetService, close: () -> Void) {
         let rules = FileManager.default.temporaryDirectory.appending(path: "SpinLab_e2e_rules_\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: rules, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: rules) }
         try Data(RTFixtures.defaultBookText().utf8).write(to: rules.appending(path: MeasurementMappingBook.fileName))
         let store = LibraryStore()
         let service = LibraryAssetService(libraryStore: store)
@@ -167,8 +178,39 @@ struct ResearchEndToEndFixtureTests {
         let lockDirectory = FileManager.default.temporaryDirectory.appending(path: "SpinLab_e2e_lease_\(UUID().uuidString)", directoryHint: .isDirectory)
         let lease = LibraryWriteLease(lockDirectory: lockDirectory)
         #expect(lease.acquire(rootURL: library) == .writable)
-        defer { lease.release(); try? FileManager.default.removeItem(at: lockDirectory) }
         service.writeLease = lease
+        return (service, {
+            lease.release()
+            try? FileManager.default.removeItem(at: lockDirectory)
+            try? FileManager.default.removeItem(at: rules)
+        })
+    }
+
+    @Test("Import one repeated sweep into that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "repeat", "SPINLAB_RESEARCH_E2E_DIR not set"))
+    func repeatOneDevice() throws {
+        let out = try #require(Self.directory)
+        let library = out.appending(path: "library", directoryHint: .isDirectory)
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: out.appending(path: "fixture.json")))
+        let sample = try #require(fixture.samples.last)
+        let (service, close) = try Self.open(library)
+        defer { close() }
+        let record = try #require(service.activeSample(sample.uid, rootURL: library))
+        let e = P2a.Env(s: .init(root: library, store: LibraryStore(), service: service, sampleA: record, sampleB: record), rules: library)
+        let index = fixture.datasets.count
+        let csv = Self.batchCSV(device: "60deg", measured: 69.99, nominal: 70, salt: index, first: 1, third: 0.975)
+        let added = try Self.store(csv, into: e, sample: sample, index: index, device: "60deg", temperature: 69.99, currentMA: 2, rows: T.fields.count, scale: 1)
+        try Data(added.datasetID.utf8).write(to: out.appending(path: "repeat-dataset.txt"))
+    }
+
+    @Test("Correct one Dataset of that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "revise", "SPINLAB_RESEARCH_E2E_DIR not set"))
+    func reviseDataset() throws {
+        let out = try #require(Self.directory)
+        let library = out.appending(path: "library", directoryHint: .isDirectory)
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: out.appending(path: "fixture.json")))
+        let target = try #require(fixture.datasets.first { $0.n == 4 && $0.device == "30deg" && $0.temperatureK == 30 })
+
+        let (service, close) = try Self.open(library)
+        defer { close() }
 
         let state = try service.datasetCorrectionState(sourceID: target.sourceID, rootURL: library)
         // The Library offers the mapping profiles of the enabled workflows; the one that reads this file is the one that applies.

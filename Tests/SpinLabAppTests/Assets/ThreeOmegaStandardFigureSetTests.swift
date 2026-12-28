@@ -504,6 +504,12 @@ struct ThreeOmegaStandardFigureSetTests {
         // A: 2 temperatures x 3 harmonics; B: 3 temperatures x 3 harmonics; each in processed and raw.
         #expect(report.coverage.filter { $0.state == "drawn" }.count == 15 + 0 && report.figures.count == 30)
         #expect(report.contactSheets == ["contact-sheet.png"])
+        // A screening reads the 1ω check of each device pair here, before anything is saved (#1018).
+        for figure in report.figures where figure.kind == "loopOverlay" {
+            let values = try JSONDecoder().decode(ThreeOmegaStandardFigureContract.FigureData.self, from: Data(contentsOf: folder.appending(path: figure.data)))
+            #expect((values.harmonicReport != nil) == (figure.view == "processed"), "\(figure.id)")
+            if figure.view == "processed", figure.harmonic == 1 { #expect(values.harmonicReport?.screening == .current) }
+        }
         let summary = try ThreeOmegaStandardFigureRun.encodeSummary(ThreeOmegaStandardFigureRun.summary(report, folder: folder))
         #expect(summary.utf8.count < 4000, "the printed answer stays short: \(summary.utf8.count) bytes")
         for figure in report.figures {
