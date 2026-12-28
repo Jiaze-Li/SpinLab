@@ -107,7 +107,7 @@ class FakeGitHub:
 
     def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False, suite=mod.SWIFT, check=None):
         self.tries = [list(j) if isinstance(j, list) else [j] for j in jobs]
-        self.runs, self.sent, self.suite, self.check, self.check_result = existing, [], suite, check, None
+        self.titles, self.sent, self.check, self.check_result = [suite.title] * existing, [], check, None
         self.attempt = dict.fromkeys(range(1, len(jobs) + 2), 1)
         self.pull = {"state": "open", "head": {"ref": "claude/x", "sha": branch_head,
                                                "repo": {"full_name": "someone/fork" if fork else ci_mac.REPO}}}
@@ -115,7 +115,9 @@ class FakeGitHub:
     def __call__(self, path, *args):
         if "-X" in args and args[args.index("-X") + 1] != "GET":
             self.sent.append((path, dict(a.split("=", 1) for a in args if "=" in a)))
-            self.runs += path.endswith("/dispatches")
+            if path.endswith("/dispatches"):
+                started = next(a.split("=", 1)[1] for a in args if a.startswith("inputs[filter]="))
+                self.titles.append(next(s.title for s in (mod.SWIFT, mod.RESEARCH, mod.BOTH) if s.filter == started))
             if path.endswith("/cancel") and self.job(int(path.split("/")[2]))["status"] == "queued":
                 tries, attempt = self.tries_of(int(path.split("/")[2]))
                 tries[attempt - 1] = {**tries[attempt - 1], "status": "completed", "conclusion": "cancelled"}
@@ -129,9 +131,9 @@ class FakeGitHub:
             assert f"head_sha={HEAD}" in path
             return {"workflow_runs": [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}] + [
                 {"id": i, "html_url": f"run/{i}",
-                 "display_title": f"{self.suite.title} (github)",
+                 "display_title": f"{title} (github)",
                  "status": self.job(i)["status"], "conclusion": self.job(i)["conclusion"]}
-                for i in range(1, self.runs + 1)]}
+                for i, title in enumerate(self.titles, 1)]}
         if path.endswith("/jobs"):
             return {"jobs": [self.job(int(path.split("/")[2]))]}
         if path.startswith("actions/runs/"):
@@ -285,32 +287,40 @@ class AcceptanceTests(GitHubTestCase):
         with self.github(github, log=log, **kwargs):
             return mod.acceptance(HEAD, needed)
 
-    class Both(FakeGitHub):
-        """Run 1 is the full Swift run, run 2 the research test."""
-        def __call__(self, path, *args):
-            answer = super().__call__(path, *args)
-            if path.startswith(mod.WORKFLOW) and answer:
-                for run in answer["workflow_runs"]:
-                    if run["id"] == 2:
-                        run["display_title"] = f"{mod.RESEARCH.title} (github)"
-            return answer
-
     def check(self, *args):
         return job(*args, name=mod.CHECK_JOB)
 
-    def test_both_suites_and_the_required_check_wait_side_by_side(self):
-        github = self.Both([[QUEUED, job()], [QUEUED, job()]], check=[self.check("queued", None, 0), self.check()])
+    def test_both_suites_share_one_mac_beside_the_required_check(self):
+        github = FakeGitHub([[QUEUED, job()]], check=[self.check("queued", None, 0), self.check()])
         self.assertEqual(self.run_it(github), 0)
-        self.assertEqual([d["inputs[filter]"] for d in github.did("/dispatches")], ["ALL", "RESEARCH_E2E"])
-        self.assertEqual(len(github.did("/rerun-failed-jobs")), 3)
+        self.assertEqual([d["inputs[filter]"] for d in github.did("/dispatches")], ["ALL+RESEARCH_E2E"])
+        self.assertEqual(len(github.did("/rerun-failed-jobs")), 2)
         self.assertLess(self.now - 1000, 150)
+        self.assertIn("64/64 checks passed", self.out.getvalue())
+
+    def test_one_run_of_both_needs_the_count_of_the_research_checks(self):
+        self.assertEqual(self.run_it(FakeGitHub([job()], check=[self.check()]), log=LOG), 1)
+        self.assertIn("NOT VERIFIED", self.out.getvalue())
+
+    def test_a_run_of_both_is_taken_over_by_every_command(self):
+        """Starting the full run alone would cancel it: they share a concurrency group."""
+        for go in (lambda: mod.acceptance(HEAD, [mod.SWIFT, mod.RESEARCH]), lambda: mod.run(HEAD), lambda: mod.run(HEAD, mod.RESEARCH)):
+            github = FakeGitHub([job()], existing=1, suite=mod.BOTH, check=[self.check()])
+            with self.github(github, log=LOG + ResearchEndToEndTests.PASSED):
+                self.assertEqual(go(), 0)
+            self.assertEqual(github.sent, [])
+
+    def test_a_suite_that_ran_alone_is_not_repeated(self):
+        github = FakeGitHub([job(), job()], existing=1, check=[self.check()])
+        self.assertEqual(self.run_it(github), 0)
+        self.assertEqual([d["inputs[filter]"] for d in github.did("/dispatches")], ["RESEARCH_E2E"])
 
     def test_one_failure_fails_and_the_others_still_report(self):
-        for jobs, check in (([job(conclusion="failure"), job()], [self.check()]), ([job(), job()], [self.check("completed", "failure")])):
-            github = self.Both(jobs, check=check)
+        for result, check in ((job(conclusion="failure"), self.check()), (job(), self.check("completed", "failure"))):
+            github = FakeGitHub([result], check=[check])
             self.assertEqual(self.run_it(github), 1)
             self.assertIn("failed: ", self.out.getvalue())
-            self.assertIn("64/64 checks passed", self.out.getvalue())
+            self.assertIn(" passed: ", self.out.getvalue())
 
     def test_only_what_the_change_needs_is_started(self):
         github = FakeGitHub([], check=[self.check("completed", "skipped", 0)])
@@ -324,7 +334,7 @@ class AcceptanceTests(GitHubTestCase):
             self.assertEqual(self.run_it(github, needed=()), 1)
 
     def test_a_skipped_suite_is_not_a_pass(self):
-        github = self.Both([job("completed", "skipped", 0)], check=[self.check()])
+        github = FakeGitHub([job("completed", "skipped", 0)], check=[self.check()])
         self.assertEqual(self.run_it(github, needed=[mod.SWIFT]), 1)
         self.assertIn("NOT VERIFIED", self.out.getvalue())
 
@@ -434,7 +444,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(f"\n    name: {mod.CHECK_JOB}\n", guard)
         self.assertRegex(text, rf"run-name: .*inputs\.filter == 'ALL' && '{mod.SWIFT.title} ")
         self.assertRegex(text, rf"run-name: .*inputs\.filter == '{mod.RESEARCH.filter}' && '{mod.RESEARCH.title} ")
-        self.assertIn(f'"$INPUT_FILTER" == "{mod.RESEARCH.filter}"', text)
+        self.assertIn(f"inputs.filter == '{mod.BOTH.filter}' && '{mod.BOTH.title} (github)'", text)
+        for suite in (mod.RESEARCH, mod.BOTH):
+            self.assertIn(f'"$INPUT_FILTER" == "{suite.filter}"', text)
         self.assertIn("-research-e2e' || ''", text.split("\nconcurrency:", 1)[1].split("cancel-in-progress", 1)[0])
         # Synthetic data only: the job gets no secret, and the test may not leave out the app.
         self.assertNotIn("secrets.", text)

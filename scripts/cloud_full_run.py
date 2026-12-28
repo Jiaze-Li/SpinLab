@@ -14,8 +14,9 @@ on the same commit it goes on with the run that exists, so a session that was cu
 
     python3 scripts/cloud_full_run.py acceptance
 
-starts everything this commit needs from GitHub's Macs side by side: the full Swift run and the research end-to-end
-test where scripts/delivery_checks requires them. It also looks after the required Controls Contract check.
+starts what this commit needs from GitHub's Macs: the full Swift run and the research end-to-end test where
+scripts/delivery_checks requires them, on one Mac when it requires both. It also looks after the required Controls
+Contract check.
 
     python3 scripts/cloud_full_run.py research-e2e
 
@@ -49,6 +50,7 @@ class Suite:
 
 SWIFT = Suite("Full Swift run", "ALL")
 RESEARCH = Suite("Research end-to-end", "RESEARCH_E2E")
+BOTH = Suite("Full Swift run and research end-to-end", "ALL+RESEARCH_E2E")  # at the same time on one Mac
 JOB = "Cloud Test"  # the job that builds and runs Swift tests
 # What the `.onJacksMac` tests check.
 MAC_AREAS = re.compile(r"^(Sources|Tests)/.*(AFM|IBW)")
@@ -103,10 +105,12 @@ def runs_of(head: str) -> list[dict]:
 
 
 def full_runs(head: str, suite: Suite = SWIFT) -> list[dict]:
-    """The runs of this commit at GitHub that count, newest first: no full Swift run for AFM code."""
-    if suite is SWIFT and needs_jacks_mac(head):
+    """The runs of this commit at GitHub that count, newest first: no full Swift run for AFM code. A run of both
+    suites counts for each."""
+    titles = {f"{s.title} (github)" for s in (suite, BOTH)}
+    if suite is not RESEARCH and needs_jacks_mac(head):
         return []
-    return [r for r in runs_of(head) if r["display_title"].startswith(suite.title)]
+    return [r for r in runs_of(head) if r["display_title"] in titles]
 
 
 def dispatch(branch: str, suite: Suite = SWIFT) -> None:
@@ -258,7 +262,7 @@ def report(head: str, suite: Suite | None, run: dict, job: dict, step: str) -> i
         print(f"[tests] {title(suite)} failed: {run['html_url']}\n[tests] after classifying the failure, repeat it on this "
               f"commit with: {rerun(run)}", flush=True)
         return 1
-    if suite is RESEARCH:
+    if suite is not None and suite is not SWIFT:
         print("\n".join(lines))
         if not every_check_passed(lines):
             print(f"[tests] NOT VERIFIED: the job is green but does not show that every check passed: {run['html_url']}", flush=True)
@@ -284,8 +288,14 @@ def minimum_checks(head: str) -> list:
 
 
 def acceptance(head: str, needed: list[Suite]) -> int:
-    """Everything this commit needs from GitHub's Macs, side by side."""
+    """Everything this commit needs from GitHub's Macs."""
     status, runs = 0, []
+    if SWIFT in needed and needs_jacks_mac(head):
+        status = 1
+        print(f"[tests] {AFM_REFUSAL}", flush=True)
+        needed = [suite for suite in needed if suite is not SWIFT]
+    if len(needed) == 2 and not any(full_runs(head, suite) for suite in needed):
+        needed = [BOTH]
     checks = ci_mac.api(f"{CHECK_WORKFLOW}/runs?event=pull_request&head_sha={head}&per_page=100")["workflow_runs"]
     if checks:
         runs.append((None, max(checks, key=lambda r: r["id"])))
@@ -293,12 +303,10 @@ def acceptance(head: str, needed: list[Suite]) -> int:
         status = 1
         print(f"[tests] NOT VERIFIED: GitHub has no Controls Contract run for {head[:8]}. Is the pull request Ready?", flush=True)
     for suite in needed:
-        if suite is SWIFT and needs_jacks_mac(head):
-            status = 1
-            print(f"[tests] {AFM_REFUSAL}", flush=True)
-            continue
         known = full_runs(head, suite)
-        runs.append((suite, known[0] if known else start(head, suite)))
+        run = known[0] if known else start(head, suite)
+        if all(run["id"] != other["id"] for _, other in runs):  # one run of both suites
+            runs.append((BOTH if run["display_title"].startswith(BOTH.title) else suite, run))
     return status | follow_all(head, runs)
 
 
