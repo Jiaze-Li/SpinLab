@@ -162,23 +162,31 @@ calculation; how to run the commands and keep the result is in
 **Device names are not crystal axes.** `30deg` is an angle on the mask until the film's axes are recorded with it. Two
 devices give one difference, never a period, a mirror or a point group. In untwinned SrRuO₃ the transverse second-order
 signal followed the sine of the angle between current and orthorhombic [001] (arXiv:2307.04482), so without the axes and
-the twinning of the film, equal signals at two angles are no evidence for isotropy.
+the twinning of the film, equal signals at two angles are no evidence for isotropy. With the axes known, symmetry is a
+free check: in a fourfold film magnetised out of plane, with 0° along [100], the part of the Hall signal odd in the
+magnetisation must be equal at 30° and 60°. A real difference then needs a lower symmetry or a misoriented mask.
 
 **What a measurement can tell apart.** Name the competing explanations before proposing one, and say for each outcome
 which of them it removes.
 
 | Explanation | Shares with an intrinsic signal | Told apart by |
 |---|---|---|
-| Heating at 2ω acting on R_AHE(T) (3ω) | cubic in current, hysteresis and switching field of 1ω | it follows `dR_AHE/dT`, so it is small or changes sign where that does; it falls at higher frequency once the film cannot follow |
+| Another `Rxx/Lxx` (3ω) | everything: by §4 `V3ω ∝ I³·(Rxx/Lxx)²/d·(ασxx² + β)`, while 1ω R_AHE does not show it | Rxx of both devices at one temperature and their real Lxx, Lxy: a ratio of 0.71 alone halves 3ω |
+| Skew scattering (α) instead of the Berry curvature quadrupole (β) (3ω) | cubic in current, hysteresis and switching field of 1ω | α and β of each device from Rxx(T) (§4); only a different β points to the quadrupole |
+| Heating at 2ω acting on R_AHE(T) (3ω) | cubic in current, hysteresis and switching field of 1ω | it follows `dR_AHE/dT`, so it is small or changes sign where that does. Size when the film follows: about `½·abs(dR_AHE/dT)·ΔT`, with ΔT the 2ω temperature amplitude; compare it with 1ω at neighbouring temperatures first |
 | Thermoelectric voltage of the heated film (2ω) | quadratic in current, switches with the magnetisation ([arXiv:1301.3573](https://arxiv.org/abs/1301.3573) corrects for it) | another heat path: substrate, contacts, geometry |
 | Longitudinal signal through misaligned contacts | the harmonic, partly the angle dependence | the part even in field; the longitudinal voltage of the same harmonic |
 | Phase or wiring (sign of 2ω Y) | a clean loop of the opposite sign | the phase of 1ω in the same sweep; exchanged leads; a swapped device |
 | Another film state or domain pattern | everything in one sweep | the repeat after the same field history; 1ω of the same sweep |
 
 - **No power to decide:** a cubic (3ω) or quadratic (2ω) current dependence alone, the same switching field as 1ω, or a
-  replot of the same sweep. Published work separates mechanisms by scaling with σxx (§4, §5), which needs RT and geometry.
-- **Order of cost:** repeat the pair under the same conditions; then current and frequency at one temperature; then more
-  temperatures; then more angles; then a new film. More angles come before a repeat only if the repeats already exist.
+  replot of the same sweep. A flat frequency dependence over a small range does not exclude heating either: on a thick
+  substrate the temperature oscillation falls only slowly with frequency.
+- **Direction or device:** one device per angle cannot tell them apart. A regular dependence of β on the angle, seen again
+  in a second device at the same angle, is the least that supports an anisotropy of the crystal.
+- **Order of cost:** repeat the pair under the same conditions, with the leads exchanged once and, in the same cooldown,
+  Rxx and the device dimensions; then Rxx(T) and 3ω at more temperatures for α and β; then more angles and a second
+  device; then a new film. More angles come before a repeat only if the repeats already exist.
 - **Waiting is an answer.** If no affordable outcome would change the judgment, say so and propose no measurement.
 
 ## Code Map
