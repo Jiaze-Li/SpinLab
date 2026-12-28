@@ -47,6 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "e2e", "GIT_AUTHOR_EMAIL": "e2e@localhost", "GIT_COMMITTER_NAME": "e2e",
            "GIT_COMMITTER_EMAIL": "e2e@localhost", "GIT_TERMINAL_PROMPT": "0"}
 RESEARCH = "public/research"
+ISOLATION_REFUSED = 78  # docs/architecture/ISOLATED_LAUNCH.md
 CHECKS: list[tuple[str, bool, str]] = []
 
 
@@ -137,6 +138,8 @@ class World:
         started = time.monotonic()
         result = subprocess.run(self.argv(list(words)), capture_output=True, text=True, timeout=timeout, cwd=ROOT, env=GIT_ENV)
         seconds = time.monotonic() - started
+        if result.returncode == ISOLATION_REFUSED:
+            raise SystemExit(f"FAIL isolation refused at {name}, so the run stopped: {result.stderr.strip()[-400:]}")
         parsed: Any = None
         try:
             parsed = json.loads(result.stdout) if result.stdout.strip() else None

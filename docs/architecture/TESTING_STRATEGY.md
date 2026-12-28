@@ -106,11 +106,23 @@ run of that commit, or reports its result.
 - **A new `.onJacksMac` test** is a last resort: first try a synthetic input. Its file and the code it checks
   must match `MAC_AREAS`.
 
+### Research end-to-end test on a GitHub Mac
+
+`python3 scripts/cloud_full_run.py research-e2e` runs `scripts/research_e2e.py` on a GitHub Mac, for a session that
+cannot start Chrome or an app. It takes the pushed HEAD after its review is `READY`, starts Cloud Test with
+`RESEARCH_E2E` or goes on with the run of that commit, and prints every check. It passes only when the run counts its
+checks and all of them passed; no Mac, a cut-off run or a missing count is `NOT VERIFIED`. Its pass is merge evidence
+like a local run. No one has to be asked to run it by hand.
+
+The run uses the synthetic Library, local repository and local site of the script. It gets no secret. It stops before
+the test when the machine has an ordinary SpinLab folder or app, stops at the first refused isolation, and fails when
+such a folder exists afterwards. The evidence folder of the run is kept at GitHub for 7 days and is public, as the log is.
+
 ### Cloud Test
 
 Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a
 temporary workflow: push to a branch named `cloud-test/<task>` with the test selection in
-`.cloud-test-filter` (empty: build only; `ALL`: every test; otherwise a `swift test --filter` value),
+`.cloud-test-filter` (empty: build only; `ALL`: every test; `RESEARCH_E2E`, by dispatch only: the research end-to-end test; otherwise a `swift test --filter` value),
 or dispatch it with the `filter` input. It runs on a GitHub Mac, which reuses main's build cache on a new
 branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes. GitHub
 cancels a run that has had no Mac for 15 minutes. The workflow runs only in this repository and has
@@ -221,7 +233,7 @@ run worthless, so everything that can still ask for a change comes before it.
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
 | 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
 | 3. Ready | The review bot, GitHub's Mac check and, when required, GitHub's part of the Python suite. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
-| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` and GUI acceptance | |
+| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` ([or on a GitHub Mac](#research-end-to-end-test-on-a-github-mac)) and GUI acceptance | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
 
 - **The program holds the order.** `--final` asks GitHub and stops before the build unless this commit is

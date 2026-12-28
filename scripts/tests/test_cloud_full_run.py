@@ -95,8 +95,8 @@ class JobLogTests(unittest.TestCase):
 class FakeGitHub:
     """Answers the API calls; ``jobs`` holds the job of each run in the order the runs start."""
 
-    def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False):
-        self.jobs, self.runs, self.sent = jobs, existing, []
+    def __init__(self, jobs, existing=0, branch_head=HEAD, fork=False, suite=mod.SWIFT):
+        self.jobs, self.runs, self.sent, self.suite = jobs, existing, [], suite
         self.pull = {"state": "open", "head": {"ref": "claude/x", "sha": branch_head,
                                                "repo": {"full_name": "someone/fork" if fork else ci_mac.REPO}}}
 
@@ -109,7 +109,7 @@ class FakeGitHub:
             assert f"head_sha={HEAD}" in path
             return {"workflow_runs": [{"id": 99, "display_title": "Cloud Test", "html_url": "other"}] + [
                 {"id": i, "html_url": f"run/{i}",
-                 "display_title": f"{mod.TITLE} (github)",
+                 "display_title": f"{self.suite.title} (github)",
                  "status": self.jobs[i - 1]["status"], "conclusion": self.jobs[i - 1]["conclusion"]}
                 for i in range(1, self.runs + 1)]}
         if path.endswith("/jobs"):
@@ -190,6 +190,46 @@ class RunTests(GitHubTestCase):
             self.assertEqual(github.sent, [])
 
 
+class ResearchEndToEndTests(GitHubTestCase):
+    PASSED = "2026-12-24T01:00:01.0000000Z [tests] PASS a page\n2026-12-24T01:00:02.0000000Z [tests] 64/64 checks passed; evidence in x\n"
+
+    def run_it(self, github, log=PASSED, **kwargs):
+        with self.github(github, log=log, **kwargs):
+            return mod.run(HEAD, mod.RESEARCH)
+
+    def fake(self, *jobs, **kwargs):
+        return FakeGitHub(list(jobs), suite=mod.RESEARCH, **kwargs)
+
+    def test_a_pass_needs_the_count_of_all_checks(self):
+        github = self.fake(job())
+        self.assertEqual(self.run_it(github), 0)
+        self.assertEqual(github.did("/dispatches"), [{"ref": "claude/x", "inputs[filter]": "RESEARCH_E2E"}])
+        self.assertIn("64/64 checks passed", self.out.getvalue())
+        for log in ("", self.PASSED.replace("64/64", "63/64"), self.PASSED.replace("64/64", "0/0"), self.PASSED.replace("PASS a", "FAIL a")):
+            with self.subTest(log=log):
+                self.assertEqual(self.run_it(self.fake(job()), log=log), 1)
+                self.assertIn("NOT VERIFIED", self.out.getvalue())
+
+    def test_a_failure_shows_what_failed(self):
+        log = self.PASSED.replace("PASS a page", "FAIL a page  [no Chrome]")
+        self.assertEqual(self.run_it(self.fake(job(conclusion="failure")), log=log), 1)
+        self.assertIn("FAIL a page  [no Chrome]", self.out.getvalue())
+
+    def test_no_github_mac_is_not_a_pass(self):
+        self.assertEqual(self.run_it(self.fake(*[job("completed", "cancelled", 0)] * 9)), 1)
+        self.assertIn("NOT VERIFIED", self.out.getvalue())
+
+    def test_a_full_swift_run_of_the_commit_does_not_count_and_the_other_way_round(self):
+        github = FakeGitHub([job(), job()], existing=1)
+        with self.github(github):
+            self.assertEqual(mod.full_runs(HEAD, mod.RESEARCH), [])
+        with self.github(self.fake(job(), existing=1)):
+            self.assertEqual(mod.full_runs(HEAD), [])
+
+    def test_afm_code_does_not_matter_here(self):
+        self.assertEqual(self.run_it(self.fake(job()), paths="Sources/AFM/Reader.swift"), 0)
+
+
 class SecondQueueTests(GitHubTestCase):
     def polls(self, queue, minutes):
         """What the machine guard does while the Mac is busy."""
@@ -266,7 +306,13 @@ class SecondQueueTests(GitHubTestCase):
 class WorkflowTests(unittest.TestCase):
     def test_the_workflow_keeps_what_the_script_relies_on(self):
         text = (ROOT / ".github/workflows/cloud-test.yml").read_text()
-        self.assertRegex(text, rf"run-name: .*inputs\.filter == 'ALL' && '{mod.TITLE} ")
+        self.assertRegex(text, rf"run-name: .*inputs\.filter == 'ALL' && '{mod.SWIFT.title} ")
+        self.assertRegex(text, rf"run-name: .*inputs\.filter == '{mod.RESEARCH.filter}' && '{mod.RESEARCH.title} ")
+        self.assertIn(f'"$INPUT_FILTER" == "{mod.RESEARCH.filter}"', text)
+        self.assertIn("-research-e2e' || ''", text.split("\nconcurrency:", 1)[1].split("cancel-in-progress", 1)[0])
+        # Synthetic data only: the job gets no secret, and the test may not leave out the app.
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("--no-app", text)
         self.assertIn("SPINLAB_ON_GITHUB_MAC=1", text)
         self.assertIn(f"\n    name: {mod.JOB}\n", text)
         trait = (ROOT / "Tests/SpinLabAppTests/Support/JacksMacTrait.swift").read_text()
