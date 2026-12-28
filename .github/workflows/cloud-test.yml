@@ -131,7 +131,7 @@ jobs:
             # GitHub's runner has 3 cores, so 3 processes.
             python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
-          elif [[ "$filter" == "RESEARCH_E2E" ]]; then
+          elif [[ "$INPUT_FILTER" == "RESEARCH_E2E" ]]; then
             # The app must stay in the folders the script gives it, so the ordinary ones may not exist, before or after.
             ordinary=("$HOME/Library/Application Support/SpinLab" "$HOME/Library/Application Support/com.spinlab.app" /Applications/SpinLab.app)
             for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] stopped: $path exists on this machine"; exit 1; }; done

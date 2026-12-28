@@ -4,6 +4,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import research_e2e as e2e  # noqa: E402
@@ -52,3 +54,12 @@ def test_a_sample_with_only_the_zero_degree_device_is_accounted_for() -> None:
     fx["datasets"] += [{"n": 4, "device": "0deg", "temperatureK": t} for t in (30.0, 70.0)]
     expected = e2e.expected_coverage(fx, [4])
     assert expected == {("smp_4", t, h): "notComparable" for t in (30.0, 70.0) for h in (1, 2, 3)}
+
+
+def test_a_refused_isolation_stops_the_run_at_once(tmp_path: Path) -> None:
+    world = e2e.World(tmp_path / "out", True, False)
+    world.bin = tmp_path / "refuses"
+    world.bin.write_text("#!/bin/sh\necho 'not an isolated folder' >&2\nexit 78\n")
+    world.bin.chmod(0o755)
+    with pytest.raises(SystemExit, match="isolation refused at first.*not an isolated folder"):
+        world.spin("first", "topics", "list")
