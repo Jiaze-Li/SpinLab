@@ -72,7 +72,21 @@ extension InboxAgentCommandLine {
 
     static func readDraft(_ path: String) throws -> ResearchDraft {
         do { return try JSONDecoder().decode(ResearchDraft.self, from: Data(contentsOf: URL(fileURLWithPath: path))) } catch {
-            throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(error.localizedDescription)")
+            throw AppError.validation("--draft cannot be read as a \(ResearchContract.draftSchema) file: \(unreadable(error))")
+        }
+    }
+
+    /// Which field of a draft stopped the reading, as `claims[1].state`; the system's own message names none.
+    private static func unreadable(_ error: Error) -> String {
+        func path(_ keys: [any CodingKey]) -> String {
+            keys.reduce("") { $0 + ($1.intValue.map { "[\($0)]" } ?? ($0.isEmpty ? "" : ".") + $1.stringValue) }
+        }
+        switch error {
+        case let DecodingError.keyNotFound(key, context): return "\(path(context.codingPath + [key])) is missing"
+        case let DecodingError.valueNotFound(_, context), let DecodingError.typeMismatch(_, context): return "\(path(context.codingPath)): \(context.debugDescription)"
+        case let DecodingError.dataCorrupted(context):
+            return context.codingPath.isEmpty ? context.debugDescription : "\(path(context.codingPath)): \(context.debugDescription)"
+        default: return error.localizedDescription
         }
     }
 

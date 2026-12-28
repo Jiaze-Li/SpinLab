@@ -327,7 +327,7 @@ enum ResearchSubmitCommand {
         libraryRoot: URL, service: ResearchTopicService, into folder: URL
     ) throws -> (set: ResearchFigureSet, report: ThreeOmegaStandardFigureContract.Report, folder: URL) {
         let report = try ThreeOmegaStandardFigureRun.run(
-            selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder, includeHarmonicReport: true
+            selection: selection, request: request, rootURL: libraryRoot, service: service.assets, outputFolder: folder
         )
         var signedParameters = parameters
         signedParameters["harmonicReport"] = "v1"
