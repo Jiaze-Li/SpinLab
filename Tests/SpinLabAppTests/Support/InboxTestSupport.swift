@@ -2,7 +2,7 @@ import Foundation
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-// Read-only conveniences over live Inbox routing that only tests call (dead-code batch 6, #363).
+// Read-only conveniences over live Inbox routing that only tests call (dead-code batch 6, #363), and input folders for tests.
 
 extension SpinLabAppState {
     var pendingDrawerMatchByID: [UUID: Bool] {
