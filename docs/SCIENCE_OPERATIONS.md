@@ -9,6 +9,7 @@ This page says how to work. The science and the data rules live in their own doc
 | Question | Document |
 |---|---|
 | What the 3ω analysis computes, AHE methods, scaling law, current convention | [3ω physics](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md) |
+| Only when screening, explaining or planning a repeat of a 2ω or 3ω AHE difference | [Higher-order AHE working guide](architecture/workbench/workflows/three-omega/THREE_OMEGA_PHYSICS.md#7-working-guide-screening-and-explaining-higher-order-ahe) |
 | Inputs, channels, harmonics, RT, devices, warnings, saved results | [3ω assembly](architecture/workbench/workflows/three-omega/ASSEMBLY.md) |
 | What Batch, Sample and Device mean; unknowns; confirmed writes | [specs/03](../specs/03_DATA_MODEL.md) |
 | How names and folders are read; warnings and refusals | [specs/01](../specs/01_PRODUCT_RULES.md) |
