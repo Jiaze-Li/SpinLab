@@ -116,11 +116,11 @@ The next session has no memory of this one. What it needs must stand in the save
 4. **A change of status alone.** When an item is approved or cancelled and nothing was measured, save a `correction` without a selection or evidence. Restate the open question it belongs to as an `uncertain` claim whose limits say so ("no new measurement; only M01 was approved"), with `change: supports` and `against` naming the earlier claim. Without such a claim use `change: new`; never invent a reference. An approval is no evidence for a mechanism. Carry the whole synthesis forward and change only that status. A look-up that changes nothing saves nothing.
 5. **Lose nothing.** One session writes to a topic at a time. Read the topic again right before saving. If the latest update is no longer the baseline, merge both sides first; the update just read is the new baseline. After `saved`, read the topic once more: the stored update's `previousUpdateID` must be the baseline (none for a new topic) and it must be the latest one. If another update came in between, stop using the old summary, agree on one writer, read all updates involved and, if they merge without a decision, save one correction that carries the open items, evidence and counterexamples of both, and check again. If they contradict each other, it happens a second time or the save fails, stop and report the round as unfinished. After `alreadyStored`, check the returned update and the latest one; it is a repeat, not a collision, and needs no further update. This finds and repairs an omission; it is not a lock.
 
-**What the researcher gets** after a round that changed something:
+**What the researcher gets** after a round that changed something, or when asking where the topic stands (then from the saved updates, with nothing saved; `analyze figures --views raw,processed` draws the deciding figure again):
 
 - **Topic overview:** the question, the current judgment with its scope, the evidence that decides it and the strongest counterexample, each with its figure as recorded and processed (`topics submit --views raw,processed` stores both; the default is processed only).
 - **Experiment tracking:** every item as a table: ID, kind, status, what and under which conditions, why, what remains, what would change the judgment.
-- **Analysis history:** which earlier claims this round supports, revises or overturns and why, by update; old and new readings side by side, never averaged into one.
+- **Analysis history:** which earlier claims this round supports, revises or overturns and why, by update; old and new readings side by side, never averaged into one. Repeated sweeps of a device share one colour in a figure, so say which loop is which.
 
 ## Saving and Publishing
 
