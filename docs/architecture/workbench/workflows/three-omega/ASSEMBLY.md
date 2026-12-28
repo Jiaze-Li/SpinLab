@@ -64,6 +64,7 @@ overlapping or degenerate segments.
 - A doubt never refuses and never waits (specs/01 Core workflow contract; specs/03 K9): α/β is computed at once and the doubt shown
   beside it. Doubts: RT from another device or Sample; harmonic ≠ 3; a sweep with more than one
   loop (fitted as one).
+- Grouping temperature uses the setpoint first, then a unique temperature column, then the registered condition. The standard reader separately reports finite measured temperatures across the Dataset and tracks omitted rows per harmonic. See [read-only analysis](../../../inbox/AGENT_CLI.md#read-only-3ω-analysis-spinlabinbox-agentanalyzev1) for control comparisons and phase coverage.
 - Excitation current = the Dataset's excitation-current column (CSV records it; LVM
   standardization computes 1ω voltage / Hall resistance), never a typed condition or file name.
 - The device table is never cached: plan, calculation, offered value and saved Plot each read it

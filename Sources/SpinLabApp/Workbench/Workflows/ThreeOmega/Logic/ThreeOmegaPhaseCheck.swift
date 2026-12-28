@@ -27,13 +27,16 @@ struct ThreeOmegaPhaseCheck: Codable, Equatable, Sendable {
     var signalSpanVolt: Double?
     /// Rows of the sweep in which `component` has a value; a partly recorded column has fewer than the sweep.
     var points: Int?
+    var totalPoints: Int
     var reason: String?
 
     /// `rows` are the analysed rows of the Dataset and `signal` the signal in them.
     static func of(_ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int], signal: [Double]) -> Self {
         let component: SignalComponent = SignalComponent.carrying(harmonic: n) == .y ? .x : .y
         let name = component == .x ? "X" : "Y"
-        func notChecked(_ why: String) -> Self { Self(state: .notChecked, component: name, reason: why) }
+        func notChecked(_ why: String, points: Int? = nil) -> Self {
+            Self(state: .notChecked, component: name, points: points, totalPoints: rows.count, reason: why)
+        }
         let matches: [ResolvedSemanticColumn]
         do {
             matches = try resolved.matchingColumns(.init(quantity: .voltage, role: .transverse, harmonic: .order(n), component: component))
@@ -44,12 +47,14 @@ struct ThreeOmegaPhaseCheck: Codable, Equatable, Sendable {
         guard matches.count == 1 else { return notChecked("\(matches.count) columns could be \(n)ω \(name); none is picked") }
         guard column.canonicalUnit == .voltage(.volt) else { return notChecked("the \(n)ω \(name) column is not in volt") }
         let other = rows.compactMap { $0 < column.values.count ? column.values[$0] : nil }.filter(\.isFinite)
-        guard let low = other.min(), let high = other.max() else { return notChecked("the \(n)ω \(name) column has no value in the analysed rows") }
+        guard other.count >= 2, let low = other.min(), let high = other.max() else {
+            return notChecked("fewer than two \(n)ω \(name) readings in the analysed rows", points: other.count)
+        }
         guard let signalLow = signal.min(), let signalHigh = signal.max() else { return notChecked("the \(n)ω signal has no value") }
         let span = high - low, signalSpan = signalHigh - signalLow
         return Self(
             state: span > flatVolt && span >= warningThreshold * signalSpan ? .aboveThreshold : .belowThreshold, component: name,
-            ratio: signalSpan > 0 ? span / signalSpan : nil, componentSpanVolt: span, signalSpanVolt: signalSpan, points: other.count,
+            ratio: signalSpan > 0 ? span / signalSpan : nil, componentSpanVolt: span, signalSpanVolt: signalSpan, points: other.count, totalPoints: rows.count,
             reason: signalSpan > 0 ? nil : "the signal does not change, so there is no ratio"
         )
     }
