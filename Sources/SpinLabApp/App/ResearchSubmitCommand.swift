@@ -95,7 +95,7 @@ enum ResearchSubmitCommand {
     /// (`topics publish`). It adds no calculation, store or publish path of its own, so each step is the command of the same
     /// name, and running it again with the same content finishes what is unfinished and adds nothing twice.
     static func run(arguments: [String], index: Int, environment: InboxAgentCommandLine.Environment) throws -> (output: String?, exitCode: Int32) {
-        let words = try InboxAgentArguments.parse(
+        let words = try StrictArguments.parse(
             arguments, after: index, values: ["--draft", "--dataset", "--source", "--sample", "--views", "--with", "--offset", "--library", "--out"], usage: InboxAgentCommandLine.topicsUsage
         )
         guard let draftPath = words["--draft"] else { throw AppError.validation("topics submit needs --draft <draft.json>. Usage: \(InboxAgentCommandLine.topicsUsage)") }
@@ -104,8 +104,8 @@ enum ResearchSubmitCommand {
         }
         let selection = ThreeOmegaReadOnlyAnalysis.Selection(datasetIDs: ids("--dataset"), sourceIDs: ids("--source"), sampleUIDs: ids("--sample"))
         let request = try ThreeOmegaStandardFigureRun.parseRequest(views: words["--views"], with: words["--with"], offset: words["--offset"])
+        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "topics submit", words: words, writes: true, environment: environment)
         var draft = try InboxAgentCommandLine.readDraft(draftPath)
-        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(words: words, environment: environment)
         let service = ResearchTopicService(rootURL: libraryRoot, assets: LibraryAssetService(libraryStore: LibraryStore()), lease: environment.lease)
         if let reason = service.layoutRefusal() { throw AppError.validation(reason) }
         try InboxAgentCommandLine.removeEarlierResult(at: output)
@@ -222,9 +222,9 @@ enum ResearchSubmitCommand {
                 result.retryable = true
                 let bgActive = BackgroundPhoneIntake.isRecentlyActive(isolation: environment.isolation)
                 if saved.writer == "app" || bgActive {
-                    result.next = ["Sync is pending; run the same command again or `topics publish --topic \(topicID)` to finish sending without storing anything twice."]
+                    result.next = ["Sync is pending; run the same command again or `topics publish --topic \(topicID) --library <folder>` to finish sending without storing anything twice."]
                 } else {
-                    result.next = ["Sync is pending (no background collector is running). Run `topics publish --topic \(topicID)` or open SpinLab to finish sending."]
+                    result.next = ["Sync is pending (no background collector is running). Run `topics publish --topic \(topicID) --library <folder>` or open SpinLab to finish sending."]
                 }
             }
         default: break

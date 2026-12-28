@@ -18,9 +18,11 @@ isolated test launch, and then **both** paths are mandatory.
 `--spinlab-isolated-selftest` runs the real startup path headlessly (no window), prints a JSON
 report and exits 0.
 
-`LaunchArgumentGate` judges the arguments no headless tool took, before any live service exists: `--version` prints the
-version and exits 0, any other unknown `--` option prints an error and exits 2. Only the options above and the
-single-dash arguments macOS and Xcode add (`-psn_…`, `-NS…`, `-Apple…`) start the app.
+`LaunchArgumentGate` then reads every remaining word before any live service or tool runs. A tool without a window
+(`--inbox-agent`, `--background-intake`, the migration modes) starts only when its flag is the first word, and reads its own
+words strictly. `--version` prints the version and exits 0. Only the options above and the single-dash arguments macOS and
+Xcode add (`-psn_…`, `-NS…`, `-_NS…`, `-Apple…`, `-com.apple.…`, with their values) start the app. Any other word, an unknown
+option or a loose one, prints an error and exits 2.
 
 ## Contract (fail-closed, checked before any live service is built)
 

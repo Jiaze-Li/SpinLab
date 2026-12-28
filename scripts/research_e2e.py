@@ -35,6 +35,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -446,6 +447,36 @@ def execute(args: argparse.Namespace) -> int:
         w.close()
 
 
+def refused_commands(w: World) -> None:
+    """A wrong command line stops the real program at once: no window, no changed file, nothing published (#1010).
+
+    Every line keeps the isolated options, so even a program that wrongly accepts one stays inside the fixture.
+    """
+    isolated = ["--spinlab-isolated-config", str(w.cfg), "--spinlab-isolated-library", str(w.lib)]
+    library = ["--library", str(w.lib)]
+    lines = {
+        "unknown word before the command": ["--libary", "x", "--inbox-agent", "trial", "reset", *library],
+        "unknown word after the command": ["--inbox-agent", "trial", "reset", *library, "--force"],
+        "writing command without its Library": ["--inbox-agent", "trial", "reset"],
+        "misspelled Library option": ["--inbox-agent", "raw-plots", "draw", "--all", "--libary", str(w.lib)],
+        "publish without its Library": ["--inbox-agent", "topics", "publish", "--topic", "t1"],
+        "command without its flag": ["raw-plots", "draw", "--all", *library],
+        "misspelled background flag": ["--background-intak", "run"],
+        "extra word for the background job": ["--background-intake", "run", "now"],
+        "unknown single-dash option": ["-library", str(w.lib)],
+    }
+
+    def state() -> tuple[dict[str, str], str]:
+        return tree_hashes(w.iso, skip_research=False), git("rev-parse", "main", cwd=w.remote)
+
+    before = state()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = pool.map(lambda words: subprocess.run([str(w.bin), *words, *isolated], capture_output=True, text=True, timeout=60, cwd=ROOT, env=GIT_ENV), lines.values())
+        for name, result in zip(lines, results):
+            check(f"refused: {name}", result.returncode == 2 and not result.stdout and bool(result.stderr), f"exit {result.returncode}: {result.stderr[-300:]}")
+    check("refused commands change no file and publish nothing", state() == before)
+
+
 def run(w: World, out: Path, unverified: list[str]) -> int:
     started = time.monotonic()
     w.build_product()
@@ -474,6 +505,7 @@ def run(w: World, out: Path, unverified: list[str]) -> int:
         git("push", "-q", "origin", "main", cwd=w.checkout)
 
     before_tree = tree_hashes(w.lib)
+    refused_commands(w)
     topic1 = {"title": "Sign of the 3ω R_AHE at 30 K", "question": "Is the 3ω R_AHE of these films positive at 30 K and 2 mA?"}
 
     # ---- week 1, no authorization: kept local with the reason ------------------------------------------------------------

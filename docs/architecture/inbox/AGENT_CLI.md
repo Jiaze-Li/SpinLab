@@ -17,18 +17,18 @@ The commands run inside the app binary, with no window and no app state:
 ```sh
 SpinLab --inbox-agent preview --input <folder> [--library <folder>] [--archive-root <folder>] \
         [--answers <answers.json>] [--out <preview.json>]
-SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> [--library <folder>] \
+SpinLab --inbox-agent apply --plan <confirmed preview.json> --input <folder> --library <folder> \
         [--archive-root <folder>] [--answers <answers.json>] [--clean-input] [--out <result.json>]
 SpinLab --inbox-agent samples [--library <folder>] [--query <text>] [--out <samples.json>]
-SpinLab --inbox-agent plot --result <result.json> [--library <folder>] [--out <plots.json>]
-SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> [--library <folder>] [--out <run.json>]
+SpinLab --inbox-agent plot --result <result.json> --library <folder> [--out <plots.json>]
+SpinLab --inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> --library <folder> [--out <run.json>]
 SpinLab --inbox-agent raw-plots list [--sample <uid,…>] [--library <folder>] [--out <plots.json>]
 SpinLab --inbox-agent raw-plots table [--sample <uid,…>] [--library <folder>] [--out <loops.csv>]
-SpinLab --inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--answers <answers.json>] [--library <folder>], each with [--out <file>]
-SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> | remove --prefix <PN>
-SpinLab --inbox-agent run --input <folder> [--library <folder>] [--archive-root <folder>] [--answers <answers.json>] \
+SpinLab --inbox-agent relay on --watch <folder> --library <folder> | off --library <folder> | status | run --folder <name> --library <folder> [--answers <answers.json>], each with [--out <file>]
+SpinLab --inbox-agent archive-folders list | set --prefix <PN> --folder <folder> --library <folder> | remove --prefix <PN> --library <folder>
+SpinLab --inbox-agent run --input <folder> --library <folder> [--archive-root <folder>] [--answers <answers.json>] \
         [--confirm <planDigest>] [--out <run.json>]
-SpinLab --inbox-agent trial status | reset [--reason <text>]
+SpinLab --inbox-agent trial status | reset --library <folder> [--reason <text>]
 SpinLab --inbox-agent analyze list [--library <folder>] [--out <list.json>]
 SpinLab --inbox-agent analyze options [--dataset <id,…>] [--source <id,…>] [--sample <uid,…>] \
         [--library <folder>] [--out <options.json>]
@@ -43,7 +43,16 @@ SpinLab --inbox-agent growths check | convert --plan <plan.json> [--library <fol
 SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <folder>] [--out <file>]
 ```
 
-- Without `--library` the Library the app uses is read. The Rules Book the app uses is read, never seeded or changed.
+- **A command that writes needs `--library <folder>`** (which commands write is the table in
+  [Scientific Operations](../../SCIENCE_OPERATIONS.md#boundaries)). Without it the command is refused with exit 2 and never
+  works on the Library the app uses instead. `--library` must be an existing folder. `archive-folders set | remove`,
+  `trial reset` and `relay on | off` change SpinLab's own records, so there it must be the Library SpinLab uses. A command
+  that only reads uses that Library when `--library` is not given.
+- **Every word is checked before a command does anything.** The first word must be `--inbox-agent`. A missing action or value,
+  an unknown option, a word that belongs to no option and an option given twice are refused with exit 2, wherever they
+  stand. The isolated launch options may stand anywhere. `--background-intake run | status` and the migration modes follow
+  the same rule; the background run always works on the Library the app uses.
+- The Rules Book the app uses is read, never seeded or changed.
 - Without `--archive-root` the personal archive folder of each measurement comes from the Library settings' list "batch
   prefix -> archive folder" (`archiveRootsByPrefix`; the folder's name need not match the prefix), by the prefix of the
   measurement's batch (`PN117` -> `PN`). One preview may therefore archive into several folders. `--archive-root`, when
@@ -57,9 +66,6 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
   `exists`), also after an edit. `set` and `remove` save through the same entry as the Library settings screen, so the same
   checks apply (the folder must exist and may not contain or sit inside the Library; in an isolated launch it must be inside
   the isolated folders). A refused `set` changes nothing and exits 3; otherwise the exit code is 0. Prefixes are upper-cased.
-- `archive-folders`, `run` and `trial` read their words strictly: a missing action or value, an unknown option, a word
-  that belongs to no option and an option given twice are refused with the usage line (exit 2), and nothing is read or
-  written. The isolated launch options may stand anywhere.
 - Output goes to stdout unless `--out` is given. `--out` may not point into the input folder, the archive or the Library.
 - In an isolated launch (`ISOLATED_LAUNCH.md`) `--library` must be the isolated Library, and `--out` and `--archive-root` must be inside the isolated folders (so must the settings' archive folders).
 - `apply` exits with 0 when everything finished, 1 when part of it did (run it again), 3 when nothing was written (stale or refused).
@@ -302,7 +308,7 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 
 ## Measurement relay (`relay`)
 
-`MeasurementRelay` moves a measurement folder from the Download folder to the personal archive, then into the Library, then to its raw-value plots. It is off until `relay on --watch <folder>` names the folder to watch; `relay off` stops it and `relay status` prints its record (`measurement_relay.json` in Application Support). It adds no import logic of its own.
+`MeasurementRelay` moves a measurement folder from the Download folder to the personal archive, then into the Library, then to its raw-value plots. It is off until `relay on --watch <folder> --library <folder>` names the folder to watch; `relay off` stops it and `relay status` prints its record (`measurement_relay.json` in Application Support). It adds no import logic of its own.
 
 - **What it looks at.** Direct subfolders whose name starts with a date (`20260101_…`), once their files have stayed the same for two minutes. Nothing else in the watched folder is opened.
 - **Steps.** (1) *download*: the preview, judged by the gate of the one-step run with the input kept; one doubt anywhere stops the whole folder before anything is written. (2) *archive*: the copies, then every one read back with the planned bytes. (3) *library*: the Sources and Datasets, then every stored copy read back. (4) *plots*: drawn, then every record and picture looked up. (5) *cleaned*: when all four steps passed with no skipped, left-out or unreadable file, `InboxAgentInputCleanup.Runner` checks archive bytes, Library Source and local SHA-256 again and moves each input file to the macOS Trash, then removes emptied folders up to and including the batch root. A step starts only when the one before passed; `checked` names the last that did.

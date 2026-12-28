@@ -3,7 +3,7 @@ import SpinLabCore
 
 /// `--inbox-agent relay on | off | status | run`: the relay's switch, its record, and one folder moved on right now.
 enum MeasurementRelayCommand {
-    static let usage = "--inbox-agent relay on --watch <folder> | off | status | run --folder <name> [--answers <answers.json>] [--library <folder>], each with [--out <file>]"
+    static let usage = "--inbox-agent relay on --watch <folder> --library <folder> | off --library <folder> | status | run --folder <name> --library <folder> [--answers <answers.json>], each with [--out <file>]"
 
     /// Exit code: 0 done, 3 when `run` could not start now (the folder has not settled yet, or the Library is open elsewhere), 4 when the folder stopped.
     static func run(
@@ -14,10 +14,11 @@ enum MeasurementRelayCommand {
         guard ["on", "off", "status", "run"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "relay needs an action" : "Unknown relay action \(action)") + ". Usage: \(usage)")
         }
-        let allowed: Set<String> = ["on": ["--watch", "--out"], "run": ["--folder", "--answers", "--library", "--out"]][action] ?? ["--out"]
-        let words = try InboxAgentArguments.parse(arguments, after: index, values: allowed, usage: usage)
+        let allowed: Set<String> = ["on": ["--watch", "--library", "--out"], "off": ["--library", "--out"], "run": ["--folder", "--answers", "--library", "--out"]][action] ?? ["--out"]
+        let words = try StrictArguments.parse(arguments, after: index, values: allowed, usage: usage)
         let relay = relay ?? MeasurementRelay(lease: environment.lease, makeService: environment.makeService, workflowDefinitions: environment.workflowDefinitions, configureRules: environment.configureRules)
-        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "relay", words: words, environment: environment)
+        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "relay \(action)", words: words, writes: action != "status", environment: environment)
+        if action == "on" || action == "off" { try InboxAgentCommandLine.requireChosenLibrary(of: "relay \(action)", words: words, environment: environment) }
         var record = try relay.store.load()
         var exitCode: Int32 = 0
         switch action {

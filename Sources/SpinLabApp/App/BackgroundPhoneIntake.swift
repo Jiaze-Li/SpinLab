@@ -17,14 +17,17 @@ import SpinLabCore
 enum BackgroundPhoneIntake {
     static let flag = "--background-intake"
 
-    /// nil when the launch is not this command, otherwise the process exit code.
-    static func runIfRequested(arguments: [String]) -> Int32? {
-        guard let index = arguments.firstIndex(of: flag) else { return nil }
-        let command = arguments.indices.contains(index + 1) ? arguments[index + 1] : ""
+    /// The one word after the flag, or nil when there is none or anything more.
+    static func command(_ arguments: [String]) -> String? {
+        arguments.count == 3 && ["run", "status"].contains(arguments[2]) ? arguments[2] : nil
+    }
+
+    /// The process exit code; the flag is the first word. The Library is always the one the app uses: this is its own background job.
+    static func launch(arguments: [String]) -> Int32 {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
-        switch command {
+        switch command(arguments) {
         case "run":
             let environment = Environment()
             _ = environment.configureRules()

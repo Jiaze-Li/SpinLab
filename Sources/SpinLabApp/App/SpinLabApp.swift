@@ -22,19 +22,14 @@ struct SpinLabApp: App {
             fputs("SpinLab refused to start in isolated test mode: \(refusal)\n", stderr)
             exit(IsolatedLaunch.refusalExitCode)
         }
-        if launchArguments.contains("--migrate-d1-notes") {
-            exit(LibraryNoteMigrationRunner.run(arguments: launchArguments))
-        }
-        if let migrationExit = LibraryMigrationRunner.runIfRequested(arguments: launchArguments) { exit(migrationExit) }
-        if let agentExit = InboxAgentCommandLine.runIfRequested(arguments: launchArguments) { exit(agentExit) }
-        if let intakeExit = BackgroundPhoneIntake.runIfRequested(arguments: launchArguments) { exit(intakeExit) }
         switch LaunchArgumentGate.decide(arguments: launchArguments) {
         case .startApp: break
         case .printVersion:
             print(AppVersion.current)
             exit(0)
-        case let .refuse(option):
-            fputs("SpinLab does not know the option \(option) and did not start.\n", stderr)
+        case let .run(tool, arguments): exit(tool.launch(arguments))
+        case let .refuse(word):
+            fputs("SpinLab does not accept \(word) here and did nothing.\n", stderr)
             exit(LaunchArgumentGate.refusalExitCode)
         }
         let bundle = WorkflowRegistry.shared.defaultBundle()

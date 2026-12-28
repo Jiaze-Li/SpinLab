@@ -3,7 +3,7 @@ import SpinLabCore
 
 /// `--inbox-agent raw-plots draw | list`: the raw-value plots of a V2 Library.
 enum RawPlotCommand {
-    static let usage = "--inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> | list | table [--sample <uid,…>], each with [--library <folder>] [--out <file>]"
+    static let usage = "--inbox-agent raw-plots draw --all | --sample <uid,…> | --source <id,…> | list | table [--sample <uid,…>], each with [--library <folder>] (needed by draw) [--out <file>]"
 
     /// `draw` takes the Library's write lease and writes only the plots; `list` (every record)
     /// and `table` (the loops with ΔR, as CSV) only read. Exit code: 0 done, 1 when a
@@ -14,9 +14,9 @@ enum RawPlotCommand {
         guard ["draw", "list", "table"].contains(action) else {
             throw AppError.validation((action.isEmpty ? "raw-plots needs an action" : "Unknown raw-plots action \(action)") + ". Usage: \(usage)")
         }
-        let all = action == "draw" && arguments.contains("--all")
         let options: Set<String> = action == "draw" ? ["--sample", "--source", "--library", "--out"] : ["--sample", "--library", "--out"]
-        let words = try InboxAgentArguments.parse(arguments.filter { !(all && $0 == "--all") }, after: index, values: options, usage: usage)
+        let words = try StrictArguments.parse(arguments, after: index, values: options, flags: action == "draw" ? ["--all"] : [], usage: usage)
+        let all = words.has("--all")
         func identifiers(_ name: String) -> Set<String>? {
             words[name].map { Set($0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }) }
         }
@@ -25,7 +25,7 @@ enum RawPlotCommand {
         if action == "draw", all == isLimited {
             throw AppError.validation("raw-plots draw needs either --all or --sample / --source. Usage: \(usage)")
         }
-        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "raw-plots", words: words, environment: environment)
+        let (libraryRoot, output) = try InboxAgentCommandLine.libraryAndOutput(of: "raw-plots", words: words, writes: action == "draw", environment: environment)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data: Data

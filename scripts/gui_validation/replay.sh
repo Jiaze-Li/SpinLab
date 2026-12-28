@@ -234,10 +234,10 @@ prepare_flow_fixture() {
       mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
       # The two starting mappings are written through the command line (#599) and kept as evidence.
       local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
-      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
-      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
-      "${cli[@]}" set --prefix XX --folder "$fx_dir/library" > "$seed/refused_library.json" 2> "$seed/refused_library.err" || true
-      "${cli[@]}" set --prefix XX --folder "$HOME" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
+      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" --library "$fx_dir/library" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
+      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" --library "$fx_dir/library" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
+      "${cli[@]}" set --prefix XX --folder "$fx_dir/library" --library "$fx_dir/library" > "$seed/refused_library.json" 2> "$seed/refused_library.err" || true
+      "${cli[@]}" set --prefix XX --folder "$HOME" --library "$fx_dir/library" > "$seed/refused_outside.json" 2> "$seed/refused_outside.err" || true
       "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
       ;;
     inbox_discard)
@@ -374,8 +374,8 @@ PY
       local af="$fx_dir/config/archive" seed="$fx_dir/cli_seed"
       mkdir -p "$af/PN_folder" "$af/PT_folder" "$af/PT_changed" "$af/SL_folder" "$seed"
       local cli=("$APP/Contents/MacOS/SpinLabGUITest" --spinlab-isolated-config "$fx_dir/config" --spinlab-isolated-library "$fx_dir/library" --inbox-agent archive-folders)
-      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
-      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
+      "${cli[@]}" set --prefix PN --folder "$af/PN_folder" --library "$fx_dir/library" > "$seed/set_PN.json" 2> "$seed/set_PN.err" || true
+      "${cli[@]}" set --prefix PT --folder "$af/PT_folder" --library "$fx_dir/library" > "$seed/set_PT.json" 2> "$seed/set_PT.err" || true
       "${cli[@]}" list > "$seed/list.json" 2> "$seed/list.err" || true
       # Synthetic settings folder only: read-only, so the final settings write fails (restored by the between script).
       chmod 0500 "$fx_dir/config"

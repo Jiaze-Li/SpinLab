@@ -15,13 +15,21 @@ enum MigrationRunnerError: LocalizedError {
 }
 
 enum LibraryMigrationRunner {
-    private static let modes = ["--migrate-v1-library", "--write-migration-tombstone", "--rollback-migration", "--restore-v2-backup", "--switch-library-root"]
+    static let modes = Array(options.keys)
 
-    /// nil when the launch is not a migration mode, otherwise the process exit code.
-    static func runIfRequested(arguments: [String]) -> Int32? {
-        guard let mode = modes.first(where: arguments.contains) else { return nil }
+    /// The options each mode takes a value for.
+    private static let options: [String: Set<String>] = [
+        "--migrate-v1-library": ["--source", "--target", "--report-dir", "--disposition-list", "--disposition-digest"],
+        "--write-migration-tombstone": ["--source", "--target", "--report-dir"],
+        "--rollback-migration": ["--source", "--target", "--report-dir"],
+        "--restore-v2-backup": ["--backup", "--target"],
+        "--switch-library-root": ["--target", "--report-dir"],
+    ]
+
+    /// The process exit code; the mode is the first word.
+    static func launch(arguments: [String]) -> Int32 {
         do {
-            let output = try execute(mode: mode, arguments: arguments)
+            let output = try execute(mode: arguments[1], arguments: Array(arguments.dropFirst()))
             print(output)
             return 0
         } catch {
@@ -86,11 +94,15 @@ enum LibraryMigrationRunner {
         return items
     }
 
+    /// `arguments` start with the mode; every word is checked before anything is read or written.
     static func execute(mode: String, arguments: [String], environment: Environment = Environment()) throws -> String {
-        func value(_ flag: String) -> String? {
-            guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
-            return arguments[index + 1]
-        }
+        let known = options[mode] ?? []
+        let migrates = mode == "--migrate-v1-library"
+        let words = try StrictArguments.parse(
+            arguments, after: 0, values: known, flags: migrates ? ["--no-3omega-list"] : [], repeatable: migrates ? ["--accept"] : [],
+            usage: ([mode] + known.sorted().map { "\($0) <…>" } + (migrates ? ["--no-3omega-list", "--accept <id>"] : [])).joined(separator: " ")
+        )
+        func value(_ flag: String) -> String? { words[flag] }
         func url(_ flag: String) throws -> URL {
             guard let path = value(flag) else { throw AppError.validation("\(mode) needs \(flag) <folder>") }
             return try insideIsolation(URL(fileURLWithPath: path, isDirectory: true), flag)
@@ -104,23 +116,17 @@ enum LibraryMigrationRunner {
         switch mode {
         case "--migrate-v1-library":
             let policy: DispositionListPolicy
-            if arguments.contains("--no-3omega-list") {
+            if words.has("--no-3omega-list") {
                 policy = .notApplicable
             } else if let list = value("--disposition-list"), let digest = value("--disposition-digest") {
                 policy = .required(url: try insideIsolation(URL(fileURLWithPath: list), "--disposition-list"), expectedDigest: digest)
             } else {
                 throw AppError.validation("Give --disposition-list <file> --disposition-digest <sha256>, or --no-3omega-list for a Library without 3ω data.")
             }
-            var accepted = Set<String>()
-            var index = 0
-            while index < arguments.count {
-                if arguments[index] == "--accept", arguments.indices.contains(index + 1) { accepted.insert(arguments[index + 1]) }
-                index += 1
-            }
             let session = MigrationSession(
                 options: .init(
                     sourceRoot: try url("--source"), targetRoot: try url("--target"), reportDirectory: try url("--report-dir"),
-                    acceptedFindingIDs: accepted, dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore),
+                    acceptedFindingIDs: Set(words.all("--accept")), dispositionPolicy: policy, externalItems: environment.externalItems(environment.settingsStore),
                     mappingConfiguration: environment.mappingConfiguration
                 ),
                 frozenLease: environment.lease("source"), targetLease: environment.leaseDirectory == nil ? .shared : environment.lease("copy")
