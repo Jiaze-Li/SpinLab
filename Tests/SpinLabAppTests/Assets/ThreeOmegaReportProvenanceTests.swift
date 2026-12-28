@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SpinLabApp
+@testable import SpinLabDomain
 
 /// Synthetic checks of temperature provenance, paired controls and phase coverage in the public report.
 @Suite("3ω report provenance", .rulesGlobalState)
@@ -35,6 +36,60 @@ struct ThreeOmegaReportProvenanceTests {
                 #expect(t.close(measured[field] as? Double, expected))
             }
             #expect(measured["points"] as? Int == T.fields.count)
+        }
+    }
+
+    @Test("Only an actual thermometer column supplies measured temperature")
+    func singleTemperatureColumn() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        let input = try R.dataset(e, csv: T.csv(), conditions: R.conditions(temperature: nil, current: nil))
+        guard case let .standardized(table) = input.table else {
+            Issue.record("Expected a mapped measurement table")
+            return
+        }
+        for origin in [SignalValueOrigin.measured, .setpoint] {
+            let selected = table.columns.filter {
+                $0.semantics?.quantity != .temperature || $0.semantics?.valueOrigin == origin
+            }
+            let filtered = StandardizedTableDataset(
+                loaderFormat: table.loaderFormat, rowCount: table.rowCount, columns: selected,
+                diagnostics: table.diagnostics, rawMetadata: table.rawMetadata,
+                mappingProvenance: table.mappingProvenance, effectiveContext: table.effectiveContext
+            )
+            let resolved = ResolvedMeasurement(
+                table: .standardized(filtered), identity: input.identity, workflowID: input.workflowID,
+                conditions: input.conditions, effectiveChannels: input.effectiveChannels,
+                isSampleTrashed: input.isSampleTrashed, sourceAvailability: input.sourceAvailability
+            )
+            let reading = try ThreeOmegaStandardReader().read(resolved, harmonic: 3)
+            let expected = origin == .measured ? 30.01 : 30
+            let temperature = try ThreeOmegaStandardReader.temperature(resolved)
+            #expect(t.close(temperature, expected))
+            #expect(t.close(reading.signals.temperatureK, expected))
+            let evidence = reading.temperatureEvidence
+            #expect(evidence.source.rawValue == origin.rawValue)
+            #expect((evidence.measured != nil) == (origin == .measured))
+            #expect((evidence.measuredUnavailable != nil) == (origin == .setpoint))
+        }
+    }
+
+    @Test("Identical omissions count a shared control exactly once")
+    func sharedRows() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        let csv = Facts.edit(T.csv(), set: [
+            "sr830_9_y_v": { $0 == 5 ? .nan : T.loop($0, 3e-6, -1e-6) },
+            "sr830_10_x_v": { $0 == 5 ? .nan : T.loop($0, 6e-6, -2e-6) },
+        ])
+        let a = try t.add(e, device: "0deg", csv: csv)
+        _ = try t.add(e, device: "30deg", csv: T.csv(salt: 1))
+        let report = try t.analyze(e, samples: [e.s.uidA])
+        let controls = report.comparisons.filter { $0.harmonic == 1 }
+        #expect(controls.count == 2)
+        for control in controls {
+            #expect(control.complete)
+            let group = try #require(control.comparableGroups.first)
+            #expect(group.points.filter { $0.datasetID == a.dataset }.count == 1)
+            #expect(group.repeats.isEmpty)
         }
     }
 
