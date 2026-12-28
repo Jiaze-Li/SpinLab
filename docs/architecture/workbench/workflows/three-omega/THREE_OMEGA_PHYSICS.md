@@ -162,9 +162,13 @@ calculation; how to run the commands and keep the result is in
 **Device names are not crystal axes.** `30deg` is an angle on the mask until the film's axes are recorded with it. Two
 devices give one difference, never a period, a mirror or a point group. In untwinned SrRuO₃ the transverse second-order
 signal followed the sine of the angle between current and orthorhombic [001] (arXiv:2307.04482), so without the axes and
-the twinning of the film, equal signals at two angles are no evidence for isotropy. With the axes known, symmetry is a
-free check: in a fourfold film magnetised out of plane, with 0° along [100], the part of the Hall signal odd in the
-magnetisation must be equal at 30° and 60°. A real difference then needs a lower symmetry or a misoriented mask.
+the twinning of the film, equal signals at two angles are no evidence for isotropy.
+
+With the axes known, symmetry is a free check. Take a film with point group 4mm, magnetised out of plane, 0° along [100].
+The vertical mirror through [110] turns 30° into 60°, reverses the magnetisation and changes the sign of the Hall
+signal, so the part odd in the magnetisation is equal at 30° and 60°, and the part even in it is opposite. The mirror
+is needed: a fourfold rotation alone relates 30° only to 120°. A real difference in the odd part then means that this
+mirror is missing (an orthorhombic or strained film, for example) or that the mask is misoriented.
 
 **What a measurement can tell apart.** Name the competing explanations before proposing one, and say for each outcome
 which of them it removes.
