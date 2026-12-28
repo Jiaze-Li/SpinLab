@@ -66,7 +66,7 @@ enum ThreeOmegaSampleComparison {
         var tieBreaker: String
     }
 
-    /// A sweep with no value by HFE, left out with its reason; the window average never stands in for it.
+    /// A sweep with no value by the requested method, left out with its reason; the other method never stands in for it.
     struct MissingFitItem: Sendable, Hashable {
         var device: String
         var angle: Double?
@@ -82,7 +82,9 @@ enum ThreeOmegaSampleComparison {
     struct Repeat: Sendable, Hashable {
         var device: String
         var count: Int
-        var absoluteSpread: Double
+        var lowest: Double
+        var highest: Double
+        var absoluteSpread: Double { highest - lowest }
         /// Spread over the mean magnitude; nil when the mean is zero.
         var relativeSpread: Double?
     }
@@ -93,6 +95,10 @@ enum ThreeOmegaSampleComparison {
         var currentA: Double
         var frequencyHz: Double? = nil
         var points: [Point]
+
+        /// False when the sweeps record no frequency: they stand together only because none can be told apart, so the group is
+        /// not confirmed to be one condition.
+        var isFrequencyConfirmed: Bool { frequencyHz != nil }
 
         /// Lowest and highest actual sweep temperature in the group.
         var temperatureRangeK: ClosedRange<Double> {
@@ -203,7 +209,7 @@ enum ThreeOmegaSampleComparison {
                     value: value,
                     sourceRef: sweep.stableSourceRef
                 ))
-            } else if method == .highField, let why = sweep.raheAbsenceReason(harmonic: quantity.harmonic, method: method) {
+            } else if let why = sweep.raheAbsenceReason(harmonic: quantity.harmonic, method: method) {
                 missingFitItems.append(MissingFitItem(
                     device: sweep.device,
                     angle: ThreeOmegaDeviceAngleParser.parseDegrees(sweep.device),
@@ -212,7 +218,8 @@ enum ThreeOmegaSampleComparison {
                     frequencyHz: sweep.frequencyHz,
                     sourceRef: sweep.stableSourceRef,
                     requestedMethod: method,
-                    reason: "HFE fit unavailable (\(why)); excluded rather than falling back to WA"
+                    reason: method == .highField ? "HFE fit unavailable (\(why)); excluded rather than falling back to WA"
+                        : "WA unavailable (\(why)); excluded rather than falling back to HFE"
                 ))
             }
         }
@@ -350,6 +357,10 @@ enum ThreeOmegaSampleComparison {
                     lines.append("\(conditionText(group, result)): measured on one device only (\(names)); not comparable here")
                 }
             }
+            let unconfirmed = result.comparableGroups.filter { !$0.isFrequencyConfirmed }
+            if !unconfirmed.isEmpty {
+                lines.append("\(unconfirmed.map { conditionText($0, result) }.joined(separator: "; ")): the excitation frequency is not recorded, so these sweeps are not confirmed to share one")
+            }
             for item in result.excludedFromAngleView {
                 lines.append("Device \(item.device): \(item.reason); left out of this view")
             }
@@ -431,7 +442,7 @@ enum ThreeOmegaSampleComparison {
             let values = points.filter { $0.device == device }.map(\.value)
             guard values.count >= 2, let lo = values.min(), let hi = values.max() else { return nil }
             let m = mean(values.map(abs))
-            return Repeat(device: device, count: values.count, absoluteSpread: hi - lo, relativeSpread: m > 0 ? (hi - lo) / m : nil)
+            return Repeat(device: device, count: values.count, lowest: lo, highest: hi, relativeSpread: m > 0 ? (hi - lo) / m : nil)
         }
     }
 

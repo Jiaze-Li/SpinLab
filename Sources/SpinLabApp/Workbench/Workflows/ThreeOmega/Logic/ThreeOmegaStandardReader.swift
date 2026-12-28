@@ -55,6 +55,9 @@ struct ThreeOmegaStandardReader {
         let signals: ThreeOmegaFitUseCase.Signals
         let input: ThreeOmegaStandardInput
         let warnings: [String]
+        /// The analysed harmonic's phase check, and the 1ω control's (nil without a 1ω signal; stated only, never a warning).
+        let phase: ThreeOmegaPhaseCheck
+        let controlPhase: ThreeOmegaPhaseCheck?
         /// Whether the 1ω Hall resistance is the one the instrument calculated, not V1ω X / I_rms.
         var hallFromInstrument = false
     }
@@ -118,9 +121,8 @@ struct ThreeOmegaStandardReader {
         let vNRows = rows.map { vN.values[$0] }
         let rHall = hall.map { column in rows.map { column.values[$0] } } ?? v1Rows.map { $0 / iRms }
 
-        if let phaseNote = Self.phaseDiagnostic(resolved, harmonic: n, rows: rows, signal: vNRows) {
-            warnings.append(phaseNote)
-        }
+        let phase = ThreeOmegaPhaseCheck.of(resolved, harmonic: n, rows: rows, signal: vNRows)
+        if let note = Self.phaseWarning(phase, harmonic: n) { warnings.append(note) }
         warnings.append(contentsOf: concerns)
 
         let temperature = try Self.temperature(resolved)
@@ -138,7 +140,8 @@ struct ThreeOmegaStandardReader {
                 sourceID: resolved.identity.sourceID, sampleUID: resolved.identity.sampleUID,
                 harmonic: n, device: key?.canonical, concerns: concerns
             ),
-            warnings: warnings, hallFromInstrument: hall != nil
+            warnings: warnings, phase: phase,
+            controlPhase: v1 == nil ? nil : ThreeOmegaPhaseCheck.of(resolved, harmonic: 1, rows: rows, signal: v1Rows), hallFromInstrument: hall != nil
         )
     }
 
@@ -214,19 +217,11 @@ struct ThreeOmegaStandardReader {
     /// What marks a reader warning as the phase diagnostic.
     static let phaseDiagnosticMark = "phase diagnostic only"
 
-    /// A noticeable swing in the component that does not carry the signal. A partly recorded column still informs it.
-    private static func phaseDiagnostic(_ resolved: ResolvedMeasurement, harmonic n: Int, rows: [Int], signal: [Double]) -> String? {
-        let signalIsY = SignalComponent.carrying(harmonic: n) == .y
-        let query = SemanticColumnQuery(quantity: .voltage, role: .transverse, harmonic: .order(n), component: signalIsY ? .x : .y)
-        guard let matches = try? resolved.matchingColumns(query), matches.count == 1,
-              let column = matches.first, column.canonicalUnit == .voltage(.volt) else { return nil }
-        let other = rows.compactMap { $0 < column.values.count ? column.values[$0] : nil }.filter(\.isFinite)
-        guard let low = other.min(), let high = other.max(),
-              let signalLow = signal.min(), let signalHigh = signal.max() else { return nil }
-        let span = high - low
-        guard span > 1e-12, span >= 0.5 * (signalHigh - signalLow) else { return nil }
-        let (name, fitted) = signalIsY ? ("in-phase X", "quadrature Y") : ("quadrature Y", "in-phase X")
-        return "\(n)ω \(name) has a noticeable swing relative to \(signalIsY ? "Y" : "X") (\(phaseDiagnosticMark); only \(fitted) is fitted)"
+    /// The warning for a noticeable swing in the component that does not carry the signal.
+    private static func phaseWarning(_ check: ThreeOmegaPhaseCheck, harmonic n: Int) -> String? {
+        guard check.state == .aboveThreshold else { return nil }
+        let (name, fitted) = check.component == "X" ? ("in-phase X", "quadrature Y") : ("quadrature Y", "in-phase X")
+        return "\(n)ω \(name) has a noticeable swing relative to \(check.component == "X" ? "Y" : "X") (\(phaseDiagnosticMark); only \(fitted) is fitted)"
     }
 
     // MARK: Loops
