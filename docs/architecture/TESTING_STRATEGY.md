@@ -106,7 +106,8 @@ run of that commit, or reports its result.
 - **On Jack's Mac.** When the Mac is free the run starts there at once. While another task holds it, or a game
   runs, the command waits in GitHub's queue as well. The first Mac that is free does the run, and the other
   place is given up. Without GitHub it only waits for the Mac.
-- **In a session without Swift.** GitHub's Mac. When none comes free ([Waiting for a Mac](#githubs-macs-only)), the
+- **In a session without Swift, or in a sandbox on Jack's Mac.** GitHub's Mac. In such a sandbox Chrome does not start and
+  folder bookmarks are refused, so a full run there fails whatever the code. When none comes free ([Waiting for a Mac](#githubs-macs-only)), the
   command ends without a pass.
 - **Tests that need Jack's Mac.** Those that read his real AFM files carry `.onJacksMac("why")`
   (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). For a change to AFM code (`MAC_AREAS` in
