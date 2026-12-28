@@ -17,13 +17,15 @@ struct SemanticColumnQuery: Equatable, Sendable {
     var channelID: String? = nil
 }
 
-enum SemanticColumnLookupError: Error, Equatable {
+enum SemanticColumnLookupError: LocalizedError, Equatable {
     case unmappedDataset(datasetID: String)
     case missingColumn(SemanticColumnQuery)
     case ambiguousColumn(SemanticColumnQuery, matchCount: Int)
     case channelNotConfirmed(channelID: String)
     case missingAmplitudeBasis(PhysicalQuantityID)
     case unconfirmedHarmonic(PhysicalQuantityID)
+
+    var errorDescription: String? { reason }
 
     /// The one text every analysis shows for a failed lookup.
     var reason: String {

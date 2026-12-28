@@ -56,7 +56,14 @@ enum DatasetAnalysisOptionsRun {
                 item.problem = "not a measurement table (\(entry.datasetFormat)); its analyses are not judged here"
             } else {
                 do {
-                    item.analyses = options(of: try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL))
+                    let resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
+                    if !resolved.isSemanticallyMapped, let reason = ThreeOmegaReadOnlyAnalysis.otherTypeReason(
+                        entry, SemanticColumnLookupError.unmappedDataset(datasetID: entry.datasetID)
+                    ) {
+                        item.problem = reason
+                    } else {
+                        item.analyses = options(of: resolved)
+                    }
                 } catch {
                     item.problem = error.localizedDescription
                     unread = true

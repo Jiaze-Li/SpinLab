@@ -122,6 +122,10 @@ enum ThreeOmegaStandardFigureRun {
             read.declaredHarmonics = declared
             read.unconfirmedHarmonics = ThreeOmegaStandardReader.unconfirmedHarmonics(resolved)
         } catch {
+            if let reason = ThreeOmegaReadOnlyAnalysis.otherTypeReason(entry, error) {
+                item.reasons = [reason]
+                return (nil, item)
+            }
             let filed = WorkbenchV2InputRegistry.registration(for: entry)
             if case .unmappedDataset? = error as? SemanticColumnLookupError {
                 read.isOtherMeasurement = !ThreeOmegaReadOnlyAnalysis.isThreeOmega(entry)
