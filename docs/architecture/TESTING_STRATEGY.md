@@ -71,8 +71,10 @@ file that failed and then passes on the same commit as
 Every job of every workflow runs on a machine of GitHub (`scripts/tests/test_ci_mac.py` checks it). The repository is
 public and its jobs run the code of a branch, so no personal computer may be registered as a runner.
 
-- **GitHub gives up** a job that had no Mac for 15 minutes. The required check is then red with no step run: use
-  "Re-run failed jobs". A push to main that got none is covered by the next daily run, which starts without an old build.
+- **Waiting for a Mac.** GitHub looks for a free Mac when a job is new and then only every 5 minutes, and gives up after 15.
+  The commands of `scripts/cloud_full_run.py` therefore cancel a job that has none after a minute and ask again in the
+  same run, up to `MAX_ASKS` times (about an hour), for the required check too. Without such a command a check that GitHub
+  gave up is red with no step run: use "Re-run failed jobs". A push to main that got none is covered by the next daily run, which starts without an old build.
 - **What GitHub cannot run** is run on Jack's Mac by a session there, and never counts as passed elsewhere:
 
 | Tests | Why | Command on Jack's Mac |
@@ -85,6 +87,15 @@ public and its jobs run the code of a branch, so no personal computer may be reg
 
 The page tests start the installed Google Chrome without a window. If Chrome is not allowed to run in the background (System Settings, General, Login Items & Extensions), macOS may ask such a Chrome to quit in the middle of a test, and the test reports `Chrome exited (code 0`. To confirm, look in the system log for `is not allowed to run non-foreground` from `loginwindow` at that moment. Allowing Chrome there is the Mac owner's decision. It is not a page failure, and a longer wait does not help.
 
+### Everything a commit needs from GitHub's Macs
+
+`python3 scripts/cloud_full_run.py acceptance`, after the review is `READY`, starts what `scripts/delivery_checks`
+requires of the full Swift run and the research end-to-end test, looks after the required Controls Contract check, and
+passes only when all of them did. When both suites are required they run at the same time on one Mac (`ALL+RESEARCH_E2E`):
+one wait and one build, and neither suite was slower than alone
+([measurements](https://github.com/Jiaze-Li/SpinLab/issues/1027)). If the command is cut off, start it again. The Mac's
+part of the Python suite stays a command of its own.
+
 ### Full run on a GitHub Mac
 
 `./scripts/run_full_tests.sh --final` can run the same suite on a GitHub Mac (`scripts/cloud_full_run.py`): it
@@ -95,8 +106,8 @@ run of that commit, or reports its result.
 - **On Jack's Mac.** When the Mac is free the run starts there at once. While another task holds it, or a game
   runs, the command waits in GitHub's queue as well. The first Mac that is free does the run, and the other
   place is given up. Without GitHub it only waits for the Mac.
-- **In a session without Swift.** GitHub's Mac. When GitHub gives up the run for want of a Mac, the command asks again,
-  four times in all, and then ends without a pass.
+- **In a session without Swift.** GitHub's Mac. When none comes free ([Waiting for a Mac](#githubs-macs-only)), the
+  command ends without a pass.
 - **Tests that need Jack's Mac.** Those that read his real AFM files carry `.onJacksMac("why")`
   (`Tests/SpinLabAppTests/Support/JacksMacTrait.swift`). For a change to AFM code (`MAC_AREAS` in
   `scripts/cloud_full_run.py`) no run at GitHub counts: elsewhere the command refuses and says that the full run on
@@ -122,7 +133,7 @@ such a folder exists afterwards. The evidence folder of the run is kept at GitHu
 
 Without a Mac, build and run tests with `.github/workflows/cloud-test.yml` instead of writing a
 temporary workflow: push to a branch named `cloud-test/<task>` with the test selection in
-`.cloud-test-filter` (empty: build only; `ALL`: every test; `RESEARCH_E2E`, by dispatch only: the research end-to-end test; otherwise a `swift test --filter` value),
+`.cloud-test-filter` (empty: build only; `ALL`: every test; `RESEARCH_E2E`, by dispatch only: the research end-to-end test, or with `ALL+` before it both; otherwise a `swift test --filter` value),
 or dispatch it with the `filter` input. It runs on a GitHub Mac, which reuses main's build cache on a new
 branch, saves its own cache even when the build or tests fail, and runs `ALL` in 3 processes. GitHub
 cancels a run that has had no Mac for 15 minutes. The workflow runs only in this repository and has
@@ -233,7 +244,7 @@ run worthless, so everything that can still ask for a change comes before it.
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
 | 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
 | 3. Ready | The review bot, GitHub's Mac check and, when required, GitHub's part of the Python suite. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
-| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` ([or on a GitHub Mac](#research-end-to-end-test-on-a-github-mac)) and GUI acceptance | |
+| 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` ([or on a GitHub Mac](#research-end-to-end-test-on-a-github-mac)) and GUI acceptance. Where GitHub's Macs do them, [one command](#everything-a-commit-needs-from-githubs-macs) starts them together | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
 
 - **The program holds the order.** `--final` asks GitHub and stops before the build unless this commit is

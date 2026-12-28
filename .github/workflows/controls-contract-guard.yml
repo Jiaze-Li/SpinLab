@@ -35,7 +35,8 @@ concurrency:
 # change or an automatic version bump never waits for a Mac.
 # A pull request has one set of macOS checks, once it is Ready, on a GitHub Mac. What counts is the required check
 # `Controls Contract` (the last job): it passes only when `checks` did, or when `changes` said no Mac is needed.
-# When GitHub had no Mac for 15 minutes the job ends red; "Re-run failed jobs" asks again.
+# When GitHub had no Mac for 15 minutes the job ends red. `scripts/cloud_full_run.py acceptance` asks again every minute;
+# without it, use "Re-run failed jobs".
 jobs:
   changes:
     name: Controls Contract changes

@@ -12,7 +12,8 @@ name: Cloud Test
 #   request's own branch and finds the run by the name "Full Swift run", so keep that name.
 # - The research end-to-end test before a merge: the same script dispatches it with `RESEARCH_E2E` and finds the run by
 #   the name "Research end-to-end". Synthetic data only: no secret, no real Library, no real web repository.
-run-name: ${{ inputs.filter == 'ALL' && 'Full Swift run (github)' || inputs.filter == 'RESEARCH_E2E' && 'Research end-to-end (github)' || '' }}
+# - Both at the same time on one Mac, `ALL+RESEARCH_E2E`: one wait for a Mac and one build, and neither gets slower.
+run-name: ${{ inputs.filter == 'ALL+RESEARCH_E2E' && 'Full Swift run and research end-to-end (github)' || inputs.filter == 'ALL' && 'Full Swift run (github)' || inputs.filter == 'RESEARCH_E2E' && 'Research end-to-end (github)' || '' }}
 
 on:
   push:
@@ -22,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       filter:
-        description: 'Empty: build only. ALL: every test. RESEARCH_E2E: scripts/research_e2e.py. Otherwise: swift test --filter value.'
+        description: 'Empty: build only. ALL: every test. RESEARCH_E2E: scripts/research_e2e.py. ALL+RESEARCH_E2E: both. Otherwise: swift test --filter value.'
         required: false
         default: ''
   # Cloud Compile (cloud-compile.yml) reuses the build: no filter, on a GitHub Mac.
@@ -125,19 +126,37 @@ jobs:
           if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == cloud-test* ]]; then filter="$(cat .cloud-test-filter 2>/dev/null || true)"; fi
           filter="$(printf '%s' "$filter" | tr -d '\r\n')"
           if [[ -z "$filter" ]]; then echo "No filter: build only."; exit 0; fi
+          # Otherwise it would become a `swift test --filter` value that matches no test.
+          if [[ -z "$INPUT_FILTER" && "$filter" == *RESEARCH_E2E* ]]; then echo "[tests] stopped: $filter runs by dispatch only"; exit 1; fi
           start=$SECONDS
           status=0
-          if [[ "$filter" == "ALL" ]]; then
+          swift_all() {
+            local status=0
             # GitHub's runner has 3 cores, so 3 processes.
             python3 -u scripts/run_tests_in_parallel.py --skip ControlsContractGuardTests > test.log 2>&1 || status=$?
             grep -E "^\[tests\]" test.log | grep -v ": ✔" || true
-          elif [[ "$INPUT_FILTER" == "RESEARCH_E2E" ]]; then
+            return $status
+          }
+          research() {
+            local status=0 path
             # The app must stay in the folders the script gives it, so the ordinary ones may not exist, before or after.
-            ordinary=("$HOME/Library/Application Support/SpinLab" "$HOME/Library/Application Support/com.spinlab.app" /Applications/SpinLab.app)
-            for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] stopped: $path exists on this machine"; exit 1; }; done
-            python3 -u scripts/research_e2e.py --skip-build --out "$RUNNER_TEMP/research-e2e" > test.log 2>&1 || status=$?
-            sed 's/^/[tests] /' test.log
+            local ordinary=("$HOME/Library/Application Support/SpinLab" "$HOME/Library/Application Support/com.spinlab.app" /Applications/SpinLab.app)
+            for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] stopped: $path exists on this machine"; return 1; }; done
+            python3 -u scripts/research_e2e.py --skip-build --out "$RUNNER_TEMP/research-e2e" > research.log 2>&1 || status=$?
+            sed 's/^/[tests] /' research.log
             for path in "${ordinary[@]}"; do [[ ! -e "$path" ]] || { echo "[tests] FAIL the test wrote outside its isolated folders: $path"; status=1; }; done
+            return $status
+          }
+          touch test.log
+          if [[ "$INPUT_FILTER" == "ALL+RESEARCH_E2E" ]]; then
+            research > research.out 2>&1 &
+            swift_all || status=$?
+            wait $! || status=1
+            cat research.out
+          elif [[ "$filter" == "ALL" ]]; then
+            swift_all || status=$?
+          elif [[ "$INPUT_FILTER" == "RESEARCH_E2E" ]]; then
+            research || status=$?
           else
             SPINLAB_WATCHDOG_MAX_SEC=0 python3 -u scripts/swift_test_watchdog.py -- swift test --skip-build --filter "$filter" > test.log 2>&1 || status=$?
             grep -E "Test run with|Executed [0-9]+ test| skipped" test.log | tail -40 || true
@@ -149,7 +168,7 @@ jobs:
 
       # What the script wrote: result JSON, page captures, timings, "not verified". All of it comes from synthetic data.
       - name: Research end-to-end evidence
-        if: always() && inputs.filter == 'RESEARCH_E2E'
+        if: always() && contains(inputs.filter, 'RESEARCH_E2E')
         uses: actions/upload-artifact@v4
         with:
           name: research-e2e
