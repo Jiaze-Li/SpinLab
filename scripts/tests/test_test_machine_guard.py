@@ -136,6 +136,37 @@ class CandidateTests(unittest.TestCase):
             child.assert_not_called()
 
 
+class WhereAFullRunCanPassTests(unittest.TestCase):
+    """Without Swift, and inside a sandbox, a full run on this machine can only fail (#1027)."""
+
+    def final(self, swift, sandboxed):
+        import cloud_full_run
+
+        with mock.patch.object(mod, "candidate", return_value="head"), mock.patch.object(mod, "require_review"), \
+             mock.patch.object(mod.shutil, "which", return_value=swift), \
+             mock.patch.object(mod, "sandboxed", return_value=sandboxed), \
+             mock.patch.object(mod, "main", return_value=0) as here, mock.patch.dict(os.environ), \
+             mock.patch.object(cloud_full_run, "SecondQueue", return_value=mock.Mock(look=mock.Mock(return_value=False))), \
+             mock.patch.object(cloud_full_run, "run", return_value=0) as github:
+            os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
+            self.assertEqual(mod.run_suite("swift", ["--final"]), 0)
+        return "github" if github.called else "here" if here.called else None
+
+    def test_only_an_unrestricted_mac_does_the_full_run_itself(self):
+        for expected, swift, sandboxed in (("here", "/usr/bin/swift", False), ("github", "/usr/bin/swift", True), ("github", None, False)):
+            with self.subTest(swift=swift, sandboxed=sandboxed):
+                self.assertEqual(self.final(swift, sandboxed), expected)
+
+    @unittest.skipUnless(sys.platform == "darwin", "sandboxes of macOS")
+    def test_a_sandbox_is_recognised(self):
+        ask = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(SCRIPT.parent)!r}); import test_machine_guard as m; print(m.sandboxed())"]
+        if mod.sandboxed():  # a sandbox cannot start another one
+            self.assertNotEqual(subprocess.run(["sandbox-exec", "-p", "(version 1)(allow default)", "true"], capture_output=True).returncode, 0)
+            return
+        out = subprocess.run(["sandbox-exec", "-p", "(version 1)(allow default)", *ask], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.strip(), "True")
+
+
 class SecondQueueTests(unittest.TestCase):
     """A final Swift run that waits for this Mac and for a GitHub Mac (scripts/cloud_full_run.py)."""
 

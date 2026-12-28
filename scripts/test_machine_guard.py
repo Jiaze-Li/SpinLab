@@ -392,6 +392,15 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     return args
 
 
+def sandboxed() -> bool:
+    """Whether macOS confines this process, as it does an AI session on Jack's Mac. A full run fails there."""
+    if sys.platform != "darwin":
+        return False
+    import ctypes
+
+    return ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0) != 0
+
+
 def candidate() -> str:
     """Check the local snapshot. Fetching and changing branches belong to the caller."""
     def git(*args: str) -> str:
@@ -467,9 +476,11 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
                                  "`python3 scripts/run_python_tests.py --final` has passed for this commit on Jack's Mac:\n  "
                                  + "\n  ".join(needed))
         print(f"[tests] final {suite} verification at {expected}", flush=True)
-        if swift and shutil.which("swift") is None:
+        if swift and (shutil.which("swift") is None or sandboxed()):
             import cloud_full_run
 
+            if sandboxed():
+                print("[tests] this session runs in a sandbox, where Chrome and folder bookmarks fail: a GitHub Mac does the run", flush=True)
             return cloud_full_run.run(expected)
     elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
         if swift:

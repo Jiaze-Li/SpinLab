@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The full test run: the only command that runs the whole `swift test` suite before a merge. On Jack's Mac
-# it runs here, or on a GitHub Mac when one is free before his. Where there is no Swift, --final runs it on
+# it runs here, or on a GitHub Mac when one is free before his. Where there is no Swift, or in a sandbox, --final runs it on
 # a GitHub Mac (scripts/cloud_full_run.py for both).
 # Table "Where checks run" in docs/architecture/TESTING_STRATEGY.md.
 #
