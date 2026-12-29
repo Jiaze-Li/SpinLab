@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 // MARK: - Permanent sample deletion with reference closure, and crash recovery
@@ -33,19 +32,11 @@ extension LibraryAssetService {
             try requireTrashed(uid, rootURL: rootURL)
         }
         guard let db = try LibraryAssetDatabase.open(rootURL: rootURL, createIfMissing: false, upgrade: true, fileManager: fileManager) else {
-            return Self.emptyPlan(sampleUIDs: uids)
+            return AssetDeletionPlanner.emptyPlan(sampleUIDs: uids)
         }
         let pending = try db.query("SELECT COUNT(*) AS n FROM asset_operations WHERE state = 'pending';").first?.int("n") ?? 0
         if pending > 0 { throw LibraryAssetError.pendingOperations(Int(pending)) }
-        return try computePlan(db: db, sampleUIDs: uids)
-    }
-
-    private static func emptyPlan(sampleUIDs: [String]) -> PermanentDeletionPlan {
-        PermanentDeletionPlan(
-            sampleUIDs: sampleUIDs, assetsToDelete: [], deleteMeasurementCount: 0,
-            retainedAssets: [], deleteFileCount: 0, retainedFileCount: 0,
-            staleLiveAssetIDs: [], fingerprint: AssetHashing.sha256Hex(Data("empty|\(sampleUIDs.joined(separator: ","))".utf8))
-        )
+        return try AssetDeletionPlanner(db: db).plan(sampleUIDs: uids)
     }
 
     func requireTrashed(_ uid: String, rootURL: URL) throws {
@@ -53,115 +44,6 @@ extension LibraryAssetService {
             throw LibraryAssetError.invalidSample("sample '\(uid)' record is missing or unreadable")
         }
         guard sample.isTrashed else { throw LibraryAssetError.sampleNotTrashed(uid) }
-    }
-
-    /// Reference closure across one or more samples being deleted together: starts from
-    /// their active owned Sources, derives downstream Datasets and Plots/Snapshots, and retains
-    /// anything another non-deleting sample or retained consumer still uses. Retained Sources
-    /// of deleted samples keep their unique Sample UID marked as `historical`.
-    func computePlan(db: LibraryAssetDatabase, sampleUIDs: [String]) throws -> PermanentDeletionPlan {
-        let uids = Array(Set(sampleUIDs)).sorted()
-        let deletingUIDs = Set(uids)
-
-        let links = try db.query("SELECT sample_uid, asset_id, ownership_status FROM sample_asset_links;")
-            .compactMap { row -> (sampleUID: String, assetID: String, status: String)? in
-                guard let sample = row.string("sample_uid"), let asset = row.string("asset_id") else { return nil }
-                return (sample, asset, row.string("ownership_status") ?? "active")
-            }
-        let deps = try db.query("SELECT consumer_asset_id, upstream_asset_id, dependency_kind FROM asset_dependencies;")
-            .compactMap { row -> (consumer: String, upstream: String, kind: String)? in
-                guard let c = row.string("consumer_asset_id"), let u = row.string("upstream_asset_id"),
-                      let k = row.string("dependency_kind") else { return nil }
-                return (c, u, k)
-            }
-        var assets: [String: AssetRecord] = [:]
-        for row in try db.query("SELECT * FROM assets;") {
-            let record = try AssetRecord(row: row)
-            assets[record.id] = record
-        }
-
-        let activeOutsideSources = Set(
-            links.filter { $0.status == "active" && !deletingUIDs.contains($0.sampleUID) }.map(\.assetID)
-        )
-        let activeOutsideDatasets = Set(
-            deps.filter { $0.kind == "dataset_source" && activeOutsideSources.contains($0.upstream) }.map(\.consumer)
-        )
-        let activeOutsideAssets = activeOutsideSources.union(activeOutsideDatasets)
-        let activeOwnedSources = Set(
-            links.filter { $0.status == "active" && deletingUIDs.contains($0.sampleUID) }.map(\.assetID)
-        )
-
-        var candidates = activeOwnedSources
-        var frontier = Array(activeOwnedSources)
-        while let current = frontier.popLast() {
-            for dep in deps where dep.upstream == current && !candidates.contains(dep.consumer) {
-                if assets[dep.consumer] != nil {
-                    candidates.insert(dep.consumer)
-                    frontier.append(dep.consumer)
-                }
-            }
-        }
-        // Also pull in any non-outside-active upstreams of candidate derived assets (e.g. historical Sources/Datasets
-        // whose only remaining consumer was a cross-sample Plot now being deleted with the last active Sample).
-        var upstreamFrontier = Array(candidates)
-        while let current = upstreamFrontier.popLast() {
-            for dep in deps where dep.consumer == current && !candidates.contains(dep.upstream) {
-                if !activeOutsideAssets.contains(dep.upstream), assets[dep.upstream] != nil {
-                    candidates.insert(dep.upstream)
-                    upstreamFrontier.append(dep.upstream)
-                }
-            }
-        }
-
-        var deleting = candidates
-        var retained = Set<String>()
-        var changed = true
-        while changed {
-            changed = false
-            for asset in deleting.sorted() {
-                let kind = assets[asset]?.kind
-                let usedByOutsideSample = (kind == "source") && activeOutsideSources.contains(asset)
-                let datasetMissingSource = (kind == "dataset") && deps.contains {
-                    $0.consumer == asset && $0.kind == "dataset_source" && !deleting.contains($0.upstream)
-                }
-                let derivedHasOutsideInput = (kind == "plot" || kind == "snapshot") && deps.contains {
-                    $0.consumer == asset && !deleting.contains($0.upstream)
-                }
-                let usedByRetainedConsumer = deps.contains { $0.upstream == asset && !deleting.contains($0.consumer) }
-                if usedByOutsideSample || datasetMissingSource || derivedHasOutsideInput || usedByRetainedConsumer {
-                    deleting.remove(asset)
-                    retained.insert(asset)
-                    changed = true
-                }
-            }
-        }
-
-        let photos = try SampleAttachmentService.ownerRows(db).filter { deletingUIDs.contains($0.sampleUID) && assets[$0.id] != nil }
-        deleting.formUnion(photos.map(\.id))
-        let stale = retained.intersection(candidates).filter { assets[$0]?.liveState != nil }.sorted()
-        let deleteCount = deleting.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
-        let retainedCount = retained.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
-
-        let involved = candidates
-        var lines: [String] = uids.map { "sample|\($0)" } + photos.map(\.fingerprintLine)
-        for link in links where involved.contains(link.assetID) || deletingUIDs.contains(link.sampleUID) {
-            lines.append("L|\(link.sampleUID)|\(link.assetID)|\(link.status)")
-        }
-        for dep in deps where involved.contains(dep.consumer) || involved.contains(dep.upstream) {
-            lines.append("D|\(dep.consumer)|\(dep.upstream)|\(dep.kind)")
-        }
-        for id in involved {
-            if let record = assets[id] { lines.append("A|\(id)|\(record.status)|\(record.currentRevision)|\(record.liveState ?? "-")") }
-        }
-        let fingerprint = AssetHashing.sha256Hex(Data(lines.sorted().joined(separator: "\n").utf8))
-
-        let deleteMeasurementCount = deleting.filter { assets[$0]?.kind == "source" }.count
-
-        return PermanentDeletionPlan(
-            sampleUIDs: uids, assetsToDelete: deleting.sorted(), deleteMeasurementCount: deleteMeasurementCount,
-            retainedAssets: retained.sorted(), deleteFileCount: deleteCount, retainedFileCount: retainedCount,
-            staleLiveAssetIDs: stale, fingerprint: fingerprint, deletePhotoCount: photos.count
-        )
     }
 
     // MARK: Commit
@@ -198,59 +80,12 @@ extension LibraryAssetService {
             return PermanentDeletionResult(sampleUIDs: uids, deletedAssetIDs: [], retainedAssetIDs: [])
         }
 
-        var payload = DeleteOpPayload(sampleUIDs: uids, assets: [], retained: [], stale: [], result: nil)
-
-        // Transaction 1: re-verify the confirmed plan, then persist the intent and the new state.
-        try db.transaction {
-            let fresh = try computePlan(db: db, sampleUIDs: uids)
-            guard fresh.fingerprint == plan.fingerprint, fresh.assetsToDelete == plan.assetsToDelete else {
-                throw LibraryAssetError.planChanged
-            }
-            for id in fresh.assetsToDelete {
-                guard let record = try assetRecord(db, id: id) else { throw LibraryAssetError.planChanged }
-                let components = record.storageRelPath.split(separator: "/").map(String.init)
-                let assetDir = components.count >= 2 ? components[0] + "/" + components[1] : ""
-                payload.assets.append(DeleteAssetEntry(
-                    id: id, dirRel: record.files.isEmpty ? "" : record.storageRelPath,
-                    assetDirRel: record.files.isEmpty ? "" : assetDir, files: record.files.map(\.name)
-                ))
-            }
-            payload.retained = fresh.retainedAssets
-            payload.stale = fresh.staleLiveAssetIDs
-            payload.retained = fresh.retainedAssets
-            try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
-            try insertOperation(db, id: operationID, type: "delete_sample", state: "pending", payload: try encodeJSON(payload))
-            let now = Self.timestamp()
-            for id in fresh.staleLiveAssetIDs {
-                try db.execute("UPDATE assets SET live_state = 'stale', updated_at = ? WHERE asset_id = ?;", [.text(now), .text(id)])
-            }
-            for id in fresh.assetsToDelete {
-                try db.execute("UPDATE assets SET status = 'deleting', updated_at = ? WHERE asset_id = ?;", [.text(now), .text(id)])
-            }
+        return try commitDeletion(db: db, plan: plan, operationID: operationID, rootURL: rootURL) {
+            try $0.plan(sampleUIDs: uids)
         }
-        try fault(.deleteAfterPendingCommit)
-        payload.result = PermanentDeletionResult(
-            sampleUIDs: uids, deletedAssetIDs: payload.assets.map(\.id), retainedAssetIDs: payload.retained
-        )
-        return try finishDeletion(db: db, operationID: operationID, payload: payload, rootURL: rootURL)
     }
 
     // MARK: - Independent Source / Dataset deletion
-
-    enum AssetDeletionTarget: Equatable, Sendable {
-        case source(String)
-        case dataset(String)
-        /// A formal Plot: only the Plot is removed; its input Datasets stay.
-        case plot(String)
-        case attachment(String)  // a photo already in the photo Trash
-
-        var assetID: String {
-            switch self {
-            case let .source(id), let .dataset(id), let .plot(id), let .attachment(id):
-                return id
-            }
-        }
-    }
 
     func planAssetDeletion(target: AssetDeletionTarget, rootURL: URL) throws -> PermanentDeletionPlan {
         try requireV2(rootURL)
@@ -261,106 +96,7 @@ extension LibraryAssetService {
         }
         let pending = try db.query("SELECT COUNT(*) AS n FROM asset_operations WHERE state = 'pending';").first?.int("n") ?? 0
         if pending > 0 { throw LibraryAssetError.pendingOperations(Int(pending)) }
-        return try computeAssetDeletionPlan(db: db, target: target)
-    }
-
-    func computeAssetDeletionPlan(db: LibraryAssetDatabase, target: AssetDeletionTarget) throws -> PermanentDeletionPlan {
-        var assets: [String: AssetRecord] = [:]
-        for row in try db.query("SELECT * FROM assets;") {
-            let record = try AssetRecord(row: row)
-            assets[record.id] = record
-        }
-        let deps = try db.query("SELECT consumer_asset_id, upstream_asset_id, dependency_kind FROM asset_dependencies;")
-            .compactMap { row -> (consumer: String, upstream: String, kind: String)? in
-                guard let c = row.string("consumer_asset_id"), let u = row.string("upstream_asset_id"),
-                      let k = row.string("dependency_kind") else { return nil }
-                return (c, u, k)
-            }
-
-        guard let targetRecord = assets[target.assetID] else {
-            throw LibraryAssetError.assetNotFound(target.assetID)
-        }
-
-        let candidates: Set<String>
-        let retained: Set<String>
-        switch target {
-        case let .plot(plotID):
-            guard targetRecord.kind == "plot", targetRecord.status == "ready" else {
-                throw LibraryAssetError.invalidPayload("expected a ready plot '\(plotID)'")
-            }
-            candidates = Set([plotID])
-            retained = Set(deps.filter { $0.consumer == plotID }.map(\.upstream))
-        case let .attachment(id):
-            try SampleAttachmentService.requireTrashedPhoto(id, record: targetRecord, db: db)
-            candidates = [id]; retained = []
-        case let .source(sourceID):
-            guard targetRecord.kind == "source" else {
-                throw LibraryAssetError.invalidPayload("expected source asset '\(sourceID)'")
-            }
-            let datasets = deps.filter { $0.upstream == sourceID && $0.kind == "dataset_source" }.map(\.consumer)
-            candidates = Set([sourceID] + datasets.filter { assets[$0] != nil })
-            retained = []
-        case let .dataset(datasetID):
-            guard targetRecord.kind == "dataset" else {
-                throw LibraryAssetError.invalidPayload("expected dataset asset '\(datasetID)'")
-            }
-            guard let sourceID = deps.first(where: { $0.consumer == datasetID && $0.kind == "dataset_source" })?.upstream else {
-                throw LibraryAssetError.databaseCorrupt("dataset '\(datasetID)' is missing its source link")
-            }
-            let siblingDatasets = deps.filter { $0.upstream == sourceID && $0.kind == "dataset_source" && assets[$0.consumer] != nil }
-            if siblingDatasets.count <= 1 {
-                throw LibraryAssetError.lastDatasetDeletionRejected(datasetID: datasetID, sourceID: sourceID)
-            }
-            candidates = Set([datasetID])
-            let survivingSiblings = siblingDatasets.map(\.consumer).filter { $0 != datasetID }
-            retained = Set([sourceID] + survivingSiblings)
-        }
-
-        let externalConsumers = Set(
-            deps.filter { candidates.contains($0.upstream) && !candidates.contains($0.consumer) && assets[$0.consumer] != nil }
-                .map(\.consumer)
-        )
-        if !externalConsumers.isEmpty {
-            let kinds = externalConsumers.compactMap { assets[$0]?.kind }
-            throw LibraryAssetError.assetInUse(
-                assetID: target.assetID,
-                dependentCount: externalConsumers.count,
-                dependentKinds: Array(Set(kinds))
-            )
-        }
-
-        let deleting = candidates.sorted()
-        let retainedList = retained.sorted()
-        let deleteMeasurementCount = deleting.filter { assets[$0]?.kind == "source" }.count
-        let deleteCount = deleting.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
-        let retainedCount = retainedList.reduce(0) { $0 + (assets[$1]?.files.count ?? 0) }
-
-        var lines: [String] = ["target|\(target.assetID)"]
-        for dep in deps where candidates.contains(dep.consumer) || candidates.contains(dep.upstream) {
-            lines.append("D|\(dep.consumer)|\(dep.upstream)|\(dep.kind)")
-        }
-        for id in deleting {
-            if let record = assets[id] {
-                lines.append("A|\(id)|\(record.status)|\(record.currentRevision)|\(record.liveState ?? "-")")
-            }
-        }
-        for id in retainedList {
-            if let record = assets[id] {
-                lines.append("R|\(id)|\(record.status)|\(record.currentRevision)|\(record.liveState ?? "-")")
-            }
-        }
-        let fingerprint = AssetHashing.sha256Hex(Data(lines.sorted().joined(separator: "\n").utf8))
-
-        return PermanentDeletionPlan(
-            sampleUIDs: [],
-            assetsToDelete: deleting,
-            deleteMeasurementCount: deleteMeasurementCount,
-            retainedAssets: retainedList,
-            deleteFileCount: deleteCount,
-            retainedFileCount: retainedCount,
-            staleLiveAssetIDs: [],
-            fingerprint: fingerprint, deletePhotoCount: deleting.filter { assets[$0]?.kind == "attachment" }.count
-        )
+        return try AssetDeletionPlanner(db: db).plan(target: target)
     }
 
     func commitAssetDeletion(
@@ -389,36 +125,48 @@ extension LibraryAssetService {
             }
         }
 
-        var payload = DeleteOpPayload(sampleUIDs: [], assets: [], retained: [], stale: [], result: nil)
-        try db.transaction {
-            let fresh = try computeAssetDeletionPlan(db: db, target: target)
+        return try commitDeletion(db: db, plan: plan, operationID: operationID, rootURL: rootURL) {
+            try $0.plan(target: target)
+        }
+    }
+
+    private func commitDeletion(
+        db: LibraryAssetDatabase, plan: PermanentDeletionPlan, operationID: String, rootURL: URL,
+        replan: (AssetDeletionPlanner) throws -> PermanentDeletionPlan
+    ) throws -> PermanentDeletionResult {
+        var payload = try db.transaction {
+            let fresh = try replan(AssetDeletionPlanner(db: db))
             guard fresh.fingerprint == plan.fingerprint, fresh.assetsToDelete == plan.assetsToDelete else {
                 throw LibraryAssetError.planChanged
             }
+            var payload = DeleteOpPayload(
+                sampleUIDs: fresh.sampleUIDs, assets: [], retained: fresh.retainedAssets,
+                stale: fresh.staleLiveAssetIDs, result: nil
+            )
             for id in fresh.assetsToDelete {
                 guard let record = try assetRecord(db, id: id) else { throw LibraryAssetError.planChanged }
                 let components = record.storageRelPath.split(separator: "/").map(String.init)
                 let assetDir = components.count >= 2 ? components[0] + "/" + components[1] : ""
                 payload.assets.append(DeleteAssetEntry(
-                    id: id,
-                    dirRel: record.files.isEmpty ? "" : record.storageRelPath,
-                    assetDirRel: record.files.isEmpty ? "" : assetDir,
-                    files: record.files.map(\.name)
+                    id: id, dirRel: record.files.isEmpty ? "" : record.storageRelPath,
+                    assetDirRel: record.files.isEmpty ? "" : assetDir, files: record.files.map(\.name)
                 ))
             }
-            payload.retained = fresh.retainedAssets
+            let operationType = fresh.sampleUIDs.isEmpty ? "delete_assets" : "delete_sample"
             try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(operationID)])
-            try insertOperation(db, id: operationID, type: "delete_assets", state: "pending", payload: try encodeJSON(payload))
+            try insertOperation(db, id: operationID, type: operationType, state: "pending", payload: try encodeJSON(payload))
             let now = Self.timestamp()
+            for id in fresh.staleLiveAssetIDs {
+                try db.execute("UPDATE assets SET live_state = 'stale', updated_at = ? WHERE asset_id = ?;", [.text(now), .text(id)])
+            }
             for id in fresh.assetsToDelete {
                 try db.execute("UPDATE assets SET status = 'deleting', updated_at = ? WHERE asset_id = ?;", [.text(now), .text(id)])
             }
+            return payload
         }
         try fault(.deleteAfterPendingCommit)
         payload.result = PermanentDeletionResult(
-            sampleUIDs: [],
-            deletedAssetIDs: payload.assets.map(\.id),
-            retainedAssetIDs: payload.retained
+            sampleUIDs: payload.sampleUIDs, deletedAssetIDs: payload.assets.map(\.id), retainedAssetIDs: payload.retained
         )
         return try finishDeletion(db: db, operationID: operationID, payload: payload, rootURL: rootURL)
     }
