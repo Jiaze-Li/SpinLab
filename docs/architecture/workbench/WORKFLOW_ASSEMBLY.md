@@ -61,7 +61,7 @@ The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file 
 Paths are under `Sources/SpinLabApp/`.
 
 - `Rules/Logic/WorkflowDefinitionStore.swift` + `config/workflow.json` (Rule Book) — display names and condition fields.
-- `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift` — kind → workspace view.
+- `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift` — kind → workspace view.
 - `Workbench/Workflows/<Name>/UI/` — view composition and Specific controls.
 - `Workbench/Workflows/<Name>/State/` — workspace store: analysis, rendering, persistence, restore.
 - `Workbench/Workflows/<Name>/Logic/` — parsing, ingestion, `<Name>PlotComputation`, renderer, `*PackContracts.swift`, `*IngestionContracts.swift`.
