@@ -147,7 +147,7 @@ extension ThreeOmegaStandardFigureSet {
             return
         }
         // Sweeps are compared only at the same excitation current and frequency (the comparison's tolerances).
-        let comparable = conditions.map { $0.only(harmonic: h) }.filter { Set($0.sweeps.map(\.device)).count >= 2 }
+        let comparable = conditions.filter { Set($0.only(harmonic: h).sweeps.map(\.device)).count >= 2 }
         let missing = named.filter { $0.outcome(h).sweep == nil }
         guard !comparable.isEmpty else {
             let measured = Array(Set(sweeps.map(\.device))).sorted()
@@ -170,7 +170,7 @@ extension ThreeOmegaStandardFigureSet {
             row.figures += made.specs.map(\.figure.id)
             lacking += made.withoutFit
         }
-        let used = Set(comparable.flatMap { $0.sweeps.map(\.datasetID) })
+        let used = Set(comparable.flatMap { $0.only(harmonic: h).sweeps.map(\.datasetID) })
         let left = sweeps.filter { !used.contains($0.datasetID) }.map { "\($0.datasetID) (\($0.device), \(currentText($0)) \(frequencyText($0)))" }
         var notes: [String] = []
         if !left.isEmpty { notes.append("not drawn, no second device at its current and frequency: " + left.joined(separator: "; ")) }

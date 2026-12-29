@@ -31,6 +31,10 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
     /// device against others) sets it so the same thing keeps its colour in every figure.
     var colorSlot: Int?
 
+    /// A lighter (above 0, up to 1 = white) or darker (below 0, down to -1 = black) shade of the series' colour; nil = the
+    /// colour itself. Repeated sweeps of one thing keep its colour and differ in shade.
+    var colorShade: Double?
+
     /// Draw the line dashed (a second sweep direction of the same device keeps its colour).
     var dashed: Bool
 
@@ -46,6 +50,7 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
         lineWidth: Double = 2.0,
         metadata: [String: String] = [:],
         colorSlot: Int? = nil,
+        colorShade: Double? = nil,
         dashed: Bool = false
     ) {
         self.label = label
@@ -59,6 +64,7 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
         self.lineWidth = lineWidth
         self.metadata = metadata
         self.colorSlot = colorSlot
+        self.colorShade = colorShade
         self.dashed = dashed
     }
 
@@ -68,7 +74,7 @@ struct WorkbenchPlotSeries: Hashable, Sendable {
 
 extension WorkbenchPlotSeries: Codable {
     private enum CodingKeys: String, CodingKey {
-        case label, x, y, sourceRef, sampleID, renderMode, renderModeLocked, pointLabels, lineWidth, metadata, colorSlot, dashed
+        case label, x, y, sourceRef, sampleID, renderMode, renderModeLocked, pointLabels, lineWidth, metadata, colorSlot, colorShade, dashed
         case isScatter  // legacy key — read-only
     }
 
@@ -84,6 +90,7 @@ extension WorkbenchPlotSeries: Codable {
         renderModeLocked = try c.decodeIfPresent(Bool.self, forKey: .renderModeLocked) ?? false
         metadata    = try c.decodeIfPresent([String: String].self, forKey: .metadata) ?? [:]
         colorSlot   = try c.decodeIfPresent(Int.self, forKey: .colorSlot)
+        colorShade  = try c.decodeIfPresent(Double.self, forKey: .colorShade)
         dashed      = try c.decodeIfPresent(Bool.self, forKey: .dashed) ?? false
         // Prefer renderMode; fall back to legacy isScatter
         if let mode = try? c.decode(SeriesRenderMode.self, forKey: .renderMode) {
@@ -108,6 +115,7 @@ extension WorkbenchPlotSeries: Codable {
         try c.encode(lineWidth, forKey: .lineWidth)
         if !metadata.isEmpty { try c.encode(metadata, forKey: .metadata) }
         try c.encodeIfPresent(colorSlot, forKey: .colorSlot)
+        try c.encodeIfPresent(colorShade, forKey: .colorShade)
         if dashed { try c.encode(true, forKey: .dashed) }
         // Do NOT encode isScatter — new format only
     }

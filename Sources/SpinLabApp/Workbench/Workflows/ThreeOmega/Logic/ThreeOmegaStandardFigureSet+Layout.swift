@@ -17,8 +17,10 @@ extension ThreeOmegaStandardFigureSet {
     /// The extra lines (and their curve records) the fit view draws for one loop, given its legend name and colour slot.
     typealias FitOverlay = (Sweep, String, Int) -> (lines: [ThreeOmegaLoopDrawing.Line], curves: [C.Curve])
 
-    static func loopFigures(of condition: ThreeOmegaMeasuredCondition, harmonic: Int, facts: SampleFacts, request: Request, fitOverlay: FitOverlay? = nil) -> LoopFigures {
+    /// `measured` holds the loops of every harmonic, so a repeated sweep has one number in the 1ω, 2ω and 3ω figures.
+    static func loopFigures(of measured: ThreeOmegaMeasuredCondition, harmonic: Int, facts: SampleFacts, request: Request, fitOverlay: FitOverlay? = nil) -> LoopFigures {
         var made = LoopFigures()
+        let condition = measured.only(harmonic: harmonic), numbers = measured.repeatNumbers
         let sweeps = condition.sweeps.sorted { (angle(of: $0.device) ?? .infinity, $0.device, $0.datasetID) < (angle(of: $1.device) ?? .infinity, $1.device, $1.datasetID) }
         let devices = Array(Set(sweeps.map(\.device))).sorted { (angle(of: $0) ?? .infinity, $0) < (angle(of: $1) ?? .infinity, $1) }
         let temperature = (mean(sweeps.map(\.temperatureK)) * 1000).rounded() / 1000
@@ -34,7 +36,7 @@ extension ThreeOmegaStandardFigureSet {
             let id = figureID(["loop", facts.sample.uid, "\(harmonic)", String(format: "%.3f", temperature), devices.joined(separator: ","),
                                String(format: "%.6g", current), frequency.map { String(format: "%.6g", $0) } ?? "-", view.rawValue]
                 + sweeps.map { "\($0.datasetID)@\($0.revision)" })
-            let drawn = payload(view: view, sweeps: sweeps, harmonic: harmonic, temperature: temperature, facts: facts, request: request, fitOverlay: fitOverlay)
+            let drawn = payload(view: view, sweeps: sweeps, numbers: numbers, harmonic: harmonic, temperature: temperature, facts: facts, request: request, fitOverlay: fitOverlay)
             var figure = C.Figure(
                 id: id, kind: "loopOverlay", view: view.rawValue, sampleUID: facts.sample.uid, harmonic: harmonic,
                 temperatureK: temperature, referenceDevice: nil, device: nil, devices: devices,
@@ -58,31 +60,27 @@ extension ThreeOmegaStandardFigureSet {
     }
 
     private static func payload(
-        view: View, sweeps: [Sweep], harmonic: Int, temperature: Double, facts: SampleFacts, request: Request, fitOverlay: FitOverlay?
+        view: View, sweeps: [Sweep], numbers: [String: Int], harmonic: Int, temperature: Double, facts: SampleFacts, request: Request, fitOverlay: FitOverlay?
     ) -> (payload: WorkbenchPlotPayload, curves: [C.Curve], notes: [String], shifts: [String: Double], unit: String) {
         let shifts = view == .raw ? rawShifts(sweeps) : [:]
         let renderer = ThreeOmegaPlotRenderer()
         var lines: [ThreeOmegaLoopDrawing.Line] = []
         var extra: [ThreeOmegaLoopDrawing.Line] = []
         var curves: [C.Curve] = []
-        var numbers: [String: Int] = [:]
         for sweep in sweeps {
-            let count = sweeps.filter { $0.device == sweep.device }.count
-            let number = numbers[sweep.device, default: 0]
-            numbers[sweep.device] = number + 1
-            let name = deviceLabel(sweep.device) + (count > 1 ? " #\(number + 1)" : "")
+            let number = numbers[sweep.datasetID]
+            let name = deviceLabel(sweep.device) + (number.map { " #\($0)" } ?? "")
+            let shade = number.flatMap(ThreeOmegaLoopDrawing.shade(ofRepeat:))
             let shift = shifts[sweep.device] ?? 0
             let slot = facts.colorSlot(sweep.device)
             let y = view == .raw ? sweep.raw : sweep.processed
             // The picture may carry a shift (`rawShifts`); the curve values below are exactly as recorded.
-            // The legend holds the device name only; a shift is said in the caption and the notes, in the axis unit.
-            // One device is one colour, the plain width and one legend entry (its first sweep's), however often it was measured.
-            let legendName = deviceLabel(sweep.device)
-            var metadata = renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID)
-            if number > 0 { metadata[ThreeOmegaLoopDrawing.legendHiddenKey] = "1" }
+            // The legend holds the device name and the number of a repeat; a shift is said in the caption and the notes, in the axis unit.
+            // One device is one colour and the plain width; its repeats differ in shade (#1020).
+            let metadata = renderer._seriesMetadata(tabKey: "figureSet", seriesRole: "sweep", stableSemanticID: sweep.datasetID)
             lines.append(ThreeOmegaLoopDrawing.Line(
-                label: legendName, field: sweep.field, values: y.map { $0 + shift }, sourceRef: sweep.datasetID,
-                metadata: metadata, colorSlot: slot
+                label: name, field: sweep.field, values: y.map { $0 + shift }, sourceRef: sweep.datasetID,
+                metadata: metadata, colorSlot: slot, colorShade: shade
             ))
             // The direction stays in the stored curve values; the picture does not distinguish it.
             let (up, down) = branches(field: sweep.field)
@@ -95,7 +93,11 @@ extension ThreeOmegaStandardFigureSet {
                 }
             }
             if view == .fit, let overlay = fitOverlay?(sweep, name, slot) {
-                extra += overlay.lines
+                extra += overlay.lines.map { line in
+                    var line = line
+                    line.colorShade = shade
+                    return line
+                }
                 curves += overlay.curves
             }
         }
@@ -167,6 +169,7 @@ extension ThreeOmegaStandardFigureSet {
         }
         var text = "\(facts.sample.name): R(\(figure.harmonic)ω) of \(devices.map(deviceLabel).joined(separator: ", ")) at "
             + "\(temperatureText(figure.temperatureK ?? 0)), \(shows). Both field directions are drawn. \(counts)."
+        if figure.repeats > 1 { text += " The numbers #1, #2 tell the sweeps of a device apart; they are not the order of measurement." }
         if offset { text += " The loops are shifted vertically so that they can be told apart; the vertical axis numbers are not their values." }
         if let current = figure.conditions.currentRmsA { text += String(format: " I = %.4g mA rms", current * 1000) }
         if let f = figure.conditions.frequencyHz { text += String(format: ", f = %.4g Hz", f) }

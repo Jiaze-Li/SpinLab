@@ -16,6 +16,16 @@ struct ThreeOmegaMeasuredCondition: Sendable {
     /// The condition with the loops of one harmonic only.
     func only(harmonic: Int) -> Self { Self(cluster: cluster, sweeps: sweeps.filter { $0.harmonic == harmonic }, group: group) }
 
+    /// The number (from 1) of each Dataset of a device measured more than once under this condition, in Dataset ID order.
+    /// Counted over all harmonics together: one sweep has one number even when a harmonic of another is missing.
+    var repeatNumbers: [String: Int] {
+        Dictionary(grouping: sweeps, by: \.device).values.reduce(into: [:]) { numbers, own in
+            let ids = Set(own.map(\.datasetID)).sorted()
+            guard ids.count > 1 else { return }
+            for (index, id) in ids.enumerated() { numbers[id] = index + 1 }
+        }
+    }
+
     /// A condition with the lowest temperature, current and frequency of its clusters. The comparison counts its tolerances
     /// from the lowest value, so grouping these again never joins two conditions of a Sample that it kept apart.
     private struct Found {
