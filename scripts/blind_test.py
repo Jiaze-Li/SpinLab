@@ -7,6 +7,7 @@ this script writes the questions (blind_test_cases.py), checks them, packs the t
     make   --round DIR --seed N [--pilot] [--private FILE] [--points N]   questions, Library, SpinLab's results, checks
     pack   --round DIR --sessions DIR [--repeats N]                       one folder per session, and the sealed hashes
     trial  --base DIR --sessions DIR --client CLAUDE --guard GUARD.PY --model ID --effort E     asks and grades the sealed rounds
+    reading --round DIR --sessions DIR                                    what every attempt opened and used, void ones too
     score  --round DIR                                                    results.json and tables
 
 The answers stay in DIR (never in the repository, never in a session's folder).
@@ -55,7 +56,8 @@ def make(args) -> None:
     import research_e2e
     folder = args.round.resolve()
     private = load(args.private) if args.private else []
-    spec, answers = cases.make(args.seed, cases.PILOT if args.pilot else cases.FORMAL, private, args.points, 1 if args.pilot else 4)
+    plan = cases.PILOT if args.pilot else cases.FORMAL
+    spec, answers = cases.make(args.seed, plan, private, args.points, sum(map(len, plan.values())) // args.size)
     save(folder / "iso" / "spec.json", spec)
     save(folder / ANSWERS, answers)
     env = {**os.environ, "SPINLAB_RESEARCH_E2E_DIR": str(folder / "iso"), "SPINLAB_RESEARCH_E2E_STEP": "sweeps"}
@@ -280,11 +282,13 @@ one device apart and are not the order of measurement.
 
 ## Your material
 
-Everything is in the current folder. Read all of it before you answer. You can only read files; do not look outside this folder.
-
 {material}
-- `conditions.csv`: every measured file with its device, temperature, current, frequency, what was recorded, and whether SpinLab could read it.
-- `guide.md`: what the quantities mean and how to look at higher-order loops.
+
+You can only read files, and only in the current folder. **Required reading, all {number} files.** Open every one with the Read tool, in full and by exactly
+these names (they are relative to the current folder; no longer path is needed), before you judge any Sample. An answer given before all {number} files
+were opened does not count, also when a part of them seems to be enough. Before you write the answer, go through this list and open what is still missing:
+
+{files}
 
 ## Your answer
 
@@ -311,15 +315,21 @@ End with one JSON block and nothing after it, with one entry for every Sample:
   Leave it empty if you quote none.
 """
 MATERIAL = {
-    "figures": "- `figures/<Sample>_<temperature>K_loops.png`: rows 1ω, 2ω, 3ω of the signal; columns as recorded, processed (centred, linear background removed), and\n"
-               "  processed with the lines of the high-field extrapolation. All devices and repeats together.\n"
-               "- `figures/<Sample>_<temperature>K_<1w|2w|3w>_xy.png`: the X and the Y component of every single sweep, as recorded.\n"
-               "- `figures/captions.md`: SpinLab's captions.\n",
-    "numbers": "- `numbers/readings.csv`: SpinLab's readings of every sweep (HFE, WA, coercive field, phase check, warnings).\n"
-               "- `numbers/comparisons.csv`: spread of repeats and differences between devices, by SpinLab.\n"
-               "- `numbers/<Sample>_<temperature>K.csv`: the recorded X and Y values of every sweep, in the order of measurement.\n",
+    "notes": "- `notes.md`: the guide (what the quantities mean and how to look at higher-order loops) and the conditions of every measured file: device, temperature,\n"
+             "  current, frequency, what was recorded, and whether SpinLab could read it{captions}.\n",
+    "figures": "- `<Sample>_<temperature>K_<1w|2w|3w>.png`: one harmonic at one temperature. Top row: the signal of all devices and repeats together, as recorded, processed\n"
+               "  (centred, linear background removed), and processed with the lines of the high-field extrapolation. Below: the X and the Y component of every single\n"
+               "  sweep, as recorded.\n",
+    "numbers": "- `tables.md`: SpinLab's readings of every sweep (HFE, WA, coercive field, phase check, warnings), then the spread of repeats and the differences between\n"
+               "  devices, by SpinLab.\n"
+               "- `<Sample>_<temperature>K.csv`: the recorded X and Y values of every sweep, in the order of measurement.\n",
 }
-MATERIAL["both"] = MATERIAL["figures"] + MATERIAL["numbers"]
+
+
+def task(form: str, samples: list[str], files: list[str]) -> str:
+    material = MATERIAL["notes"].replace("{captions}", "" if form == "numbers" else ", and SpinLab's captions of the figures")
+    material += "".join(MATERIAL[k] for k in ("figures", "numbers") if form in (k, "both"))
+    return SHEET.format(count=len(samples), material=material.rstrip(), number=len(files), files="\n".join(f"{n}. `{f}`" for n, f in enumerate(files, 1)))
 
 
 def guide() -> str:
@@ -329,52 +339,56 @@ def guide() -> str:
     return "# Guide\n\n" + "".join(p for p in parts if p.startswith(("## 1.", "## 3.", "## 7.")))
 
 
-def tile(image, size):
-    from PIL import Image
-    return image.convert("RGB").resize(size, Image.LANCZOS)
+LABEL = 24
 
 
-def pack_figures(r: Results, samples: list[str], out: Path) -> None:
+def layout(lines: int) -> tuple[int, int, tuple[int, int], tuple[int, int]]:
+    """Width and height of a sheet with one row of three loop figures above `lines` rows of four single sweeps, and the size of both.
+    As large as Claude takes an image without shrinking it (2576 px and 4784 patches of 28 px), at most SpinLab's own 800 px."""
+    for width in range(2400, 0, -12):
+        loop, sweep = (width // 3, round(width / 3 * 0.7)), (width // 4, round(width / 4 * 0.75))
+        height = loop[1] + lines * (sweep[1] + LABEL)
+        if -(-width // 28) * -(-height // 28) <= 4784: return width, height, loop, sweep
+    raise ValueError(lines)
+
+
+def pack_figures(r: Results, samples: list[str], out: Path) -> str:
+    """One sheet for each Sample, temperature and harmonic; returns SpinLab's captions."""
     from PIL import Image, ImageDraw, ImageFont
     import matplotlib
     font = ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts/ttf/DejaVuSans.ttf"), 17)
-    out.mkdir(parents=True)
-    captions = ["# Captions"]
+    tile = lambda path, size: Image.open(path).convert("RGB").resize(size, Image.LANCZOS)
+    captions = []
     for sample in samples:
         rows = r.of(sample)
         for t in sorted({x["temperature"] for x in rows}):
-            sheet = Image.new("RGB", (1950, 1365), "white")
-            draw = ImageDraw.Draw(sheet)
-            for line, h in enumerate((1, 2, 3)):
-                for column, view in enumerate(("raw", "processed", "fit")):
-                    at = (column * 650, line * 455)
-                    found = [f for f in r.report["figures"] if f["view"] == view and f["harmonic"] == h and sample in f["caption"] and abs(f["temperatureK"] - t) < 0.5]
-                    if found:
-                        sheet.paste(tile(Image.open(r.figures / found[0]["image"]), (650, 455)), at)
-                        captions.append(f"- {found[0]['caption']}")
-                    elif view == "raw":
-                        why = [c["reason"] for c in r.report["coverage"] if c["sampleUID"] == r.index[rows[0]["key"]]["sampleUID"] and c["harmonic"] == h
-                               and c["temperatureK"] is not None and abs(c["temperatureK"] - t) < 0.5]
-                        text = f"{h}ω at {t:g} K: no common figure. " + ("; ".join(why) or "nothing recorded")
-                        draw.text((at[0] + 20, at[1] + 200), text[:170], fill="black", font=font)
-                        captions.append(f"- {sample}: {text}")
-            sheet.save(out / f"{sample}_{t:g}K_loops.png")
             for h in (1, 2, 3):
                 here = [x for x in rows if x["temperature"] == t and x["dataset"] and r.curve(x, h, "x")]
-                if not here:
-                    continue
-                size, label = (480, 360), 24
-                lines = (len(here) + 1) // 2
-                sheet = Image.new("RGB", (1920, lines * (size[1] + label)), "white")
+                found = {f["view"]: f for f in r.report["figures"] if f["harmonic"] == h and sample in f["caption"] and abs(f["temperatureK"] - t) < 0.5}
+                text = ""
+                if "raw" not in found:
+                    why = [c["reason"] for c in r.report["coverage"] if c["sampleUID"] == r.index[rows[0]["key"]]["sampleUID"] and c["harmonic"] == h
+                           and c["temperatureK"] is not None and abs(c["temperatureK"] - t) < 0.5]
+                    text = f"{h}ω at {t:g} K: no common figure. " + ("; ".join(why) or "nothing recorded")
+                    captions.append(f"- {sample}: {text}")
+                if not found and not here:
+                    continue                                              # nothing to draw; the reason stands in the captions
+                width, height, loop, sweep = layout((len(here) + 1) // 2)
+                sheet = Image.new("RGB", (width, height), "white")
                 draw = ImageDraw.Draw(sheet)
+                draw.text((20, loop[1] // 2), text[:200], fill="black", font=font)
+                for column, view in enumerate(("raw", "processed", "fit")):
+                    if view in found:
+                        sheet.paste(tile(r.figures / found[view]["image"], loop), (column * loop[0], 0))
+                        captions.append(f"- {found[view]['caption']}")
                 for n, x in enumerate(here):
                     for c, component in enumerate(("x", "y")):
-                        at = ((n % 2) * 960 + c * 480, n // 2 * (size[1] + label))
+                        at = ((n % 2 * 2 + c) * sweep[0], loop[1] + n // 2 * (sweep[1] + LABEL))
                         role = "signal" if component == SIGNAL[h] else "no signal"
                         draw.text((at[0] + 60, at[1] + 2), f"{x['device'][:-3]}° #{x['repeat']}  {h}ω {component.upper()} ({role})", fill="black", font=font)
-                        sheet.paste(tile(Image.open(r.curve(x, h, component)["plot"]["file"]), size), (at[0], at[1] + label))
-                sheet.save(out / f"{sample}_{t:g}K_{h}w_xy.png")
-    (out / "captions.md").write_text("\n".join(captions) + "\n", encoding="utf-8")
+                        sheet.paste(tile(r.curve(x, h, component)["plot"]["file"], sweep), (at[0], at[1] + LABEL))
+                sheet.save(out / f"{sample}_{t:g}K_{h}w.png")
+    return "\n".join(captions) + "\n"
 
 
 def short(value: float | None) -> str:
@@ -382,8 +396,8 @@ def short(value: float | None) -> str:
 
 
 def pack_numbers(r: Results, samples: list[str], out: Path) -> None:
-    out.mkdir(parents=True)
-    with open(out / "readings.csv", "w", newline="", encoding="utf-8") as f:
+    with open(out / "tables.md", "w", newline="", encoding="utf-8") as f:
+        f.write("# Readings of every sweep\n\n")
         w = csv.writer(f)
         w.writerow(["sample", "device", "repeat", "temperature_K", "harmonic", "HFE_mohm", "WA_mohm", "HFE_minus_WA_relative", "Hc_T", "phase_ratio", "phase_state",
                     "absent", "warnings"])
@@ -399,7 +413,8 @@ def pack_numbers(r: Results, samples: list[str], out: Path) -> None:
                     w.writerow([sample, x["device"], x["repeat"], f"{x['temperature']:g}", h, short(hfe and hfe * 1e3), short(wa and wa * 1e3), short(gap.get("relative")),
                                 short(s.get("hc1omegaT" if first else "hcT")), short(phase.get("ratio")), phase["state"], absent, "" if first else "; ".join(s["warnings"])])
     names = {v["sampleUID"]: k.split("/")[0] for k, v in r.index.items()}
-    with open(out / "comparisons.csv", "w", newline="", encoding="utf-8") as f:
+    with open(out / "tables.md", "a", newline="", encoding="utf-8") as f:
+        f.write("\n# Spread of repeats and differences between devices\n\n")
         w = csv.writer(f)
         w.writerow(["sample", "temperature_K", "current_mA", "harmonic", "method", "kind", "devices", "lowest_mohm", "highest_mohm", "lowest_relative", "highest_relative", "note"])
         for c in r.run["comparisons"]:
@@ -437,8 +452,9 @@ def pack_numbers(r: Results, samples: list[str], out: Path) -> None:
                 w.writerows([f"{b:g}", *values] for b, *values in zip(field, *columns))
 
 
-def pack_conditions(r: Results, samples: list[str], out: Path) -> None:
+def pack_notes(r: Results, samples: list[str], out: Path, captions: str) -> None:
     with open(out, "w", newline="", encoding="utf-8") as f:
+        f.write(guide().rstrip() + "\n\n# Conditions\n\n")
         w = csv.writer(f)
         w.writerow(["sample", "device", "repeat", "temperature_K", "current_mA_rms", "frequency_Hz", "largest_field_T", "points", "recorded_harmonics", "file", "state", "reason"])
         for sample in samples:
@@ -449,6 +465,7 @@ def pack_conditions(r: Results, samples: list[str], out: Path) -> None:
                 state = {"analyzed": "read", "excluded": "read, no higher harmonic analysed", "failed": "could not be read"}[x["input"]["status"]]
                 w.writerow([sample, x["device"], x["repeat"], f"{x['temperature']:g}", short(one.get("currentMA")), short(one.get("frequencyHz")), "1" if one else "",
                             one.get("points", ""), " ".join(f"{h}w" for h in harmonics), x["input"]["fileName"], state, "; ".join(x["input"].get("reasons", []))])
+        if captions: f.write(f"\n# Captions of the figures\n\n{captions}")
 
 
 def pack(args) -> None:
@@ -465,11 +482,11 @@ def pack(args) -> None:
         folder = place / f"session{number:02d}"
         samples = sorted(q["name"] for q in r.answers["questions"] if q["batch"] == batch)
         folder.mkdir()
-        if form != "numbers": pack_figures(r, samples, folder / "figures")
-        if form != "figures": pack_numbers(r, samples, folder / "numbers")
-        pack_conditions(r, samples, folder / "conditions.csv")
-        (folder / "guide.md").write_text(guide(), encoding="utf-8")
-        (folder / "task.md").write_text(SHEET.format(count=len(samples), material=MATERIAL[form].rstrip()), encoding="utf-8")
+        captions = pack_figures(r, samples, folder) if form != "numbers" else ""
+        if form != "figures": pack_numbers(r, samples, folder)
+        pack_notes(r, samples, folder / "notes.md", captions)
+        files = sorted((p.name for p in folder.iterdir()), key=lambda n: (n != "notes.md", n != "tables.md", n))
+        (folder / "task.md").write_text(task(form, samples, files), encoding="utf-8")
         sessions.append({"id": folder.name, "batch": batch, "form": form, "repeat": n, "samples": samples,
                          "files": {str(p.relative_to(folder)): digest(p) for p in sorted(folder.rglob("*")) if p.is_file()}})
     save(args.round / "sessions.json", sessions)
@@ -721,6 +738,35 @@ def trial(args) -> None:
     print("no formal round within the time limit")
 
 
+def reading_record(folder: Path, sessions: Path) -> dict:
+    """What every attempt opened and used, the void ones too. It says which files were delivered in full, not that they were understood:
+    for that see the quoted readings, the places and the conclusions of `score`."""
+    attempts = []
+    for session in load(folder / "sessions.json"):
+        logs = sorted((folder / "logs").glob(f"{session['id']}.void*.jsonl"), key=lambda p: int(re.search(r"void(\d+)", p.name).group(1)))
+        for path in [*logs, *(p for p in [folder / "logs" / f"{session['id']}.jsonl"] if p.exists())]:
+            log, place = read_log(path), (sessions / folder.name / session["id"]).resolve()
+            got = {(place / p).resolve() for p in log["whole"]}
+            attempts.append({"session": session["id"], "form": session["form"], "log": path.name, "ended": log["ok"], "problems": audit(session, place, log),
+                             "files": len(session["files"]) - 1, "unread": [f for f in session["files"] if f != "task.md" and place / f not in got], "tokens": log["tokens"]})
+    forms = {}
+    for form in FORMS:
+        mine = [a for a in attempts if a["form"] == form]
+        first = {a["session"]: a for a in reversed([a for a in mine if a["ended"]])}      # an attempt that broke off (usage limit, network) says nothing about reading
+        forms[form] = {"sessions": len({a["session"] for a in mine}), "readInFullAtFirst": sum(not a["unread"] for a in first.values()),
+                       "countedAtFirst": sum(not a["problems"] for a in first.values()), "countedInTheEnd": sum(not a["problems"] for a in mine),
+                       "attempts": len(mine), "brokenOff": sum(not a["ended"] for a in mine),
+                       "tokensOfAllAttempts": {k: sum(a["tokens"][k] for a in mine) for k in ("input", "output", "new")}}
+    return {"forms": forms, "attempts": attempts}
+
+
+def reading(args) -> None:
+    out = reading_record(args.round.resolve(), args.sessions)
+    save(args.round / "reading.json", out)
+    print(json.dumps(out["forms"], indent=1))
+    for a in out["attempts"]: print(a["log"], a["form"], f"{a['files'] - len(a['unread'])}/{a['files']} files", a["tokens"], a["problems"] or "ok")
+
+
 # -- scoring -------------------------------------------------------------------------------------------------------------------
 
 def number(value) -> float:
@@ -883,7 +929,7 @@ def group(entries: list[dict], form: str) -> dict[str, list[dict]]:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="step", required=True)
-    for name, run in (("make", make), ("pack", pack), ("trial", trial), ("score", score)):
+    for name, run in (("make", make), ("pack", pack), ("trial", trial), ("reading", reading), ("score", score)):
         p = sub.add_parser(name)
         p.set_defaults(run=run)
         if name != "trial":
@@ -893,7 +939,8 @@ def main(argv: list[str]) -> None:
             p.add_argument("--pilot", action="store_true")
             p.add_argument("--private", type=Path)
             p.add_argument("--points", type=int, default=81)
-        if name in ("pack", "trial"):
+            p.add_argument("--size", type=int, default=3, help="questions in one session")
+        if name in ("pack", "trial", "reading"):
             p.add_argument("--sessions", type=Path, required=True)
         if name == "pack":
             p.add_argument("--repeats", type=int, default=2)

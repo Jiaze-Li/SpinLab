@@ -17,19 +17,19 @@ PRIVATE = [{"harmonic": 3, "oneTemperature": True, "terms": [{"type": "gauss", "
 
 @pytest.fixture(scope="module")
 def formal():
-    return cases.make(3, cases.FORMAL, PRIVATE, 81, 4)
+    return cases.make(3, cases.FORMAL, PRIVATE, 81, 8)
 
 
 def test_the_same_seed_gives_the_same_questions(formal):
-    assert json.dumps(formal, default=str) == json.dumps(cases.make(3, cases.FORMAL, PRIVATE, 81, 4), default=str)
+    assert json.dumps(formal, default=str) == json.dumps(cases.make(3, cases.FORMAL, PRIVATE, 81, 8), default=str)
 
 
 def test_class_counts_batches_and_repeats(formal):
     spec, answers = formal
     questions = answers["questions"]
     assert sorted(q["answer"] for q in questions) == ["A"] * 10 + ["B"] * 8 + ["C"] * 2 + ["D"] * 4
-    batches = [tuple(sorted(q["answer"] + q["class"] for q in questions if q["batch"] == b)) for b in (1, 2, 3, 4)]
-    assert [len(b) for b in batches] == [6] * 4 and len(set(batches)) == 4
+    batches = [tuple(sorted(q["answer"] + q["class"] for q in questions if q["batch"] == b)) for b in range(1, 9)]
+    assert [len(b) for b in batches] == [3] * 8 and len(set(batches)) == 8
     for q in questions:   # a repeat is no hint: every device has two sweeps at both temperatures
         keys = {s["key"] for s in spec["sweeps"] if s["sample"] == q["name"]}
         assert keys == {f"{q['name']}/{d}/{t:g}/{n}" for d in q["devices"] for t in q["temperatures"] for n in (0, 1)}
@@ -159,3 +159,34 @@ def test_every_protected_place_is_covered_by_name(isolated):
     assert x["data"] == ["/data", "/Users/x/Library/CloudStorage/a b"] and blind.uncovered(x) == []
     assert blind.uncovered({**x, "open": [*x["open"], "/data/library"]}) == ["/data"]
     assert blind.uncovered({**x, "open": [*x["open"], "/Users/x"]}) == ["/Users/x/Library/CloudStorage/a b"]
+
+
+@pytest.mark.parametrize("lines", [1, 2, 3])
+def test_a_sheet_is_not_shrunk_and_its_panels_are_not_smaller_than_before(lines):
+    """Claude shrinks an image above 2576 px or 4784 patches of 28 px. The first two pilots drew panels of 650 and 480 px."""
+    width, height, loop, sweep = blind.layout(lines)
+    assert max(width, height) <= 2576 and -(-width // 28) * -(-height // 28) <= 4784
+    assert 3 * loop[0] <= width and 4 * sweep[0] <= width and loop[1] + lines * (sweep[1] + blind.LABEL) <= height
+    assert 650 <= loop[0] <= 800 and 480 <= sweep[0] <= 800
+    assert abs(loop[0] / loop[1] - 800 / 560) < 0.01 and abs(sweep[0] / sweep[1] - 800 / 600) < 0.01
+
+
+@pytest.mark.parametrize("form", blind.FORMS)
+def test_the_task_lists_every_file_by_its_short_name(form):
+    names = ["notes.md", "PN1_10K_1w.png", "tables.md", "PN1_10K.csv"]
+    text = blind.task(form, ["PN1"], names)
+    assert re.findall(r"(?m)^\d+\. `([^`]+)`$", text) == names and "all 4 files" in text
+
+
+def test_reading_keeps_the_first_failure(tmp_path):
+    """A session that passes on its second attempt still counts as not read in full at first, and both attempts cost tokens."""
+    (tmp_path / "round/logs").mkdir(parents=True)
+    blind.save(tmp_path / "round/sessions.json", [{"id": "session01", "form": "both", "samples": ["PN1"], "files": {"a.csv": "", "b.csv": "", "task.md": ""}}])
+    answer = {"type": "result", "result": '```json\n{"answers": [{"sample": "PN1"}]}\n```', "usage": {"input_tokens": 5, "output_tokens": 1}}
+    for name, files in (("session01.void1", ["a.csv"]), ("session01", ["a.csv", "b.csv"])):
+        stream(tmp_path, *[(f, "x", False) for f in files])
+        (tmp_path / "round/logs" / f"{name}.jsonl").write_text((tmp_path / "log").read_text() + "\n" + json.dumps(answer))
+    out = blind.reading_record(tmp_path / "round", tmp_path / "sessions")
+    both = out["forms"]["both"]
+    assert both["sessions"] == 1 and both["readInFullAtFirst"] == 0 and both["attempts"] == 2 and both["countedInTheEnd"] == 1
+    assert both["tokensOfAllAttempts"]["new"] == 12 and out["attempts"][0]["unread"] == ["b.csv"] and out["attempts"][1]["problems"] == []
