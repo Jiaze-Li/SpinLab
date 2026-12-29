@@ -7,12 +7,6 @@
   const channels = [null, ["1ω X", "mV", 1e3], ["2ω Y", "nV", 1e9], ["3ω X", "μV", 1e6]];
   const palette = ["#2878d0", "#d76623", "#168573", "#9657ca", "#c44c85", "#8c7627", "#4b67bc", "#538235", "#ad5260", "#658798"];
   const label = device => device.replace(/deg$/, "°");
-  // Repeated sweeps of a device: the colour itself, then lighter and darker by turns, as SpinLab's own figures draw them.
-  const shades = [["#fff", 0], ["#fff", 50], ["#000", 40], ["#fff", 25], ["#000", 20]];
-  function shade(color, number) {
-    const [toward, percent] = shades[(Math.max(number, 1) - 1) % shades.length];
-    return percent ? `color-mix(in srgb, ${toward} ${percent}%, ${color})` : color;
-  }
   const number = value => Number(value.toPrecision(4));
   const values = v => Array.isArray(v) && v.length > 1 && v.every(Number.isFinite);
   const key = (sample, t, current, frequency) => JSON.stringify([sample, t, current, frequency]);
@@ -65,10 +59,7 @@
     if (!report.traces.every(c => c && f.devices.includes(c.device) &&
         refs.some(ref => ref.id === c.datasetID && ref.revision === c.revision) &&
         values(c.fieldT) && values(c.volts) && c.fieldT.length === c.volts.length)) return null;
-    // SpinLab's label of a repeat ends with its number.
-    const numbers = new Map((data.curves || []).filter(c => c?.role === "sweep").map(c => [c.datasetID, Number(/ #(\d+)$/.exec(c.label)?.[1] || 0)]));
-    const traces = report.traces.map(c => ({ ...c, repeat: numbers.get(c.datasetID) || 0 }));
-    return { ...report, traces, stale: refs.some(ref => R.datasetMark(ctx.status, ref)) };
+    return { ...report, stale: refs.some(ref => R.datasetMark(ctx.status, ref)) };
   }
 
   // The limits belong to the report that was checked with them, not to this page.
@@ -162,7 +153,7 @@
     if (!xmax) return `<figure>${caption}<p class="hr-empty">No field range</p></figure>`;
     const lines = traces.map(c => {
       const points = c.fieldT.map((x, i) => `${(196 + 140 * x / xmax).toFixed(2)},${(92 - 74 * c.volts[i] / (ymax || 1)).toFixed(2)}`).join(" ");
-      return `<polyline data-device="${esc(c.device)}" data-repeat="${c.repeat}" stroke="${shade(model.colors.get(c.device), c.repeat)}" points="${points}"/>`;
+      return `<polyline data-device="${esc(c.device)}" stroke="${model.colors.get(c.device)}" points="${points}"/>`;
     }).join("");
     const missing = [...row.devices].filter(d => !traces.some(c => c.device === d));
     const ticks = [-1, 0, 1].map(i => `<text x="${196 + i * 140}" y="193">${number(i * xmax)}</text>
@@ -176,13 +167,8 @@
   }
 
   function legend(model, rows) {
-    const traces = rows.flatMap(r => Object.values(r.plots)).flatMap(p => p?.traces || []);
-    const entries = model.devices.filter(d => rows.some(r => r.devices.has(d))).flatMap(d => {
-      const numbers = [...new Set(traces.filter(c => c.device === d).map(c => c.repeat))].sort((a, b) => a - b);
-      return (numbers.length ? numbers : [0]).map(n => [n ? `${label(d)} #${n}` : label(d), shade(model.colors.get(d), n)]);
-    });
-    return `<div class="hr-legend">Device angle ${entries.map(([name, color]) =>
-      `<span style="--trace:${color}">${esc(name)}</span>`).join("")}</div>`;
+    return `<div class="hr-legend">Device angle ${model.devices.filter(d => rows.some(r => r.devices.has(d))).map(d =>
+      `<span style="--trace:${model.colors.get(d)}">${esc(label(d))}</span>`).join("")}</div>`;
   }
 
   // Why a row is not ranked, or not fully: said next to its curves, which are always shown.
