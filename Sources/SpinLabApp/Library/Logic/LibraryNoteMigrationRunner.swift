@@ -52,7 +52,7 @@ enum LibraryNoteMigrationRunner {
             )
             let encoder = LibraryJSON.encoder(.manifest)
             let data = try encoder.encode(report)
-            try data.write(to: args.resultOutURL, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: args.resultOutURL)
             return 0
         } catch {
             fputs("SpinLab note migration error: \(error.localizedDescription)\n", stderr)

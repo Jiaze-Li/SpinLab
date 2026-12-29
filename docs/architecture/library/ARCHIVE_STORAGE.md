@@ -20,6 +20,8 @@ The user-chosen Library Root is the archive. App Support is not archive authorit
 
 `SpinLabCore.LibraryJSON` creates independent encoders and decoders for Library records, including chart manifests read back from Workbench. Records use ISO 8601 dates and sorted, indented output. Compact ISO payloads retain their original formatting for migration and embedded growth fields. The manifest encoder keeps Foundation's default date representation for formats that already use it. Content fingerprints, signatures and formats with explicit slash escaping keep their own byte conventions.
 
+For a single file in an existing directory, `AtomicFileWriter.writeInExistingDirectory` checks the destination against the process lease and delegates atomic replacement to Foundation. It cannot recreate a deleted record folder. The migration sentinel prepares the layout marker directory. The marker writer refuses to recreate it if it disappears. Record stores retain their mutation locks, preflight checks and cache invalidation. Transaction staging, exclusive creation and rollback keep their own commit boundaries.
+
 ## Writers
 
 Inbox owns the apply workflow; Library owns storage. Views never write to disk directly; writes go through the store and services below. The index is rebuilt from files, never files from the index.

@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// The first Growth of a New Sample submission: one operation, parameters stored once, shared by
 /// every Sample the submission creates.
@@ -110,7 +111,7 @@ extension NativeSampleCreationService {
             libraryStore.invalidateNodeCache(at: batchDirectory)
             libraryStore.invalidateNodeCache(at: batchDirectory.deletingLastPathComponent())
             if let originalIndexData {
-                do { try originalIndexData.write(to: indexURL, options: .atomic) } catch { failures.append("Could not restore the index: \(error.localizedDescription)") }
+                do { try AtomicFileWriter.writeInExistingDirectory(originalIndexData, to: indexURL) } catch { failures.append("Could not restore the index: \(error.localizedDescription)") }
             } else if fileManager.fileExists(atPath: indexURL.path) {
                 try? fileManager.removeItem(at: indexURL)
             }

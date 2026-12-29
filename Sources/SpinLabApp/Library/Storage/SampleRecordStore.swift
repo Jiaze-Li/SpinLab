@@ -106,7 +106,7 @@ struct SampleRecordStore {
     private func store(_ sample: LibrarySample, in sampleURL: URL) throws -> LibrarySample {
         let encoder = LibraryJSON.encoder()
         let data = try encoder.encode(sample)
-        try data.write(to: url(in: sampleURL), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: url(in: sampleURL))
         library.invalidateNodeCache(at: sampleURL)
         library.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         return try Self.decode(data)

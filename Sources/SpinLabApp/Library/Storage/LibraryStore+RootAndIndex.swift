@@ -421,7 +421,7 @@ extension LibraryStore {
             return false
         }
         do {
-            try data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: url)
         } catch {
             logger.error(.library, "Failed to persist library index", metadata: [
                 "path": url.path,

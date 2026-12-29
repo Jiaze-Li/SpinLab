@@ -503,7 +503,7 @@ enum LibraryDiskCleanupService {
                             try fm.removeItem(at: setsFileURL)
                         } else {
                             let data = try encoder.encode(sets)
-                            try data.write(to: setsFileURL, options: .atomic)
+                            try AtomicFileWriter.writeInExistingDirectory(data, to: setsFileURL)
                         }
                     } catch {
                         fputs("[SpinLab] deleteAppliedMeasurement: failed to update measurement_sets.json: \(error)\n", stderr)

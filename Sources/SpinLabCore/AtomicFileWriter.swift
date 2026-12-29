@@ -26,6 +26,13 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
         self.fileManager = fileManager
     }
 
+    /// Replace one file without recreating a removed Sample or Batch folder.
+    /// Foundation preserves the single-file callers' error and replacement semantics.
+    package static func writeInExistingDirectory(_ data: Data, to url: URL) throws {
+        try LibraryWriteLease.shared.ensureWritable(url)
+        try data.write(to: url, options: .atomic)
+    }
+
     package func write(_ data: Data, to destinationURL: URL) throws {
         try commit([AtomicWriteEntry(destinationURL: destinationURL, data: data)])
     }

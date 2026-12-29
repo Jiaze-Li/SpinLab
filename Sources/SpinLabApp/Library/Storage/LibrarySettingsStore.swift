@@ -133,7 +133,7 @@ final class LibrarySettingsStore {
         }
 
         do {
-            try data.write(to: settingsURL, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: settingsURL)
         } catch {
             logger.error(.library, "Failed to persist library settings", metadata: [
                 "path": settingsURL.path,

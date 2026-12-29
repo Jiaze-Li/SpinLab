@@ -95,7 +95,7 @@ final class AnalysisVault {
             let dir = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let data = try Self.encoder.encode(pack)
-            try data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: url)
         } catch {
             AppLogger.shared.error(.library, "AnalysisVault: saved analysis could not be written",
                                    metadata: ["pack": pack.id.uuidString, "reason": error.localizedDescription])
