@@ -60,6 +60,8 @@ ELSEWHERE = {
     "test_swift_test_watchdog.py::SwiftTestWatchdogTests::"
     "test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up":
         "daily, and scripts/delivery_checks asks for it when its script changes",
+    "test_test_machine_guard.py::WhereAFullRunCanPassTests::test_a_sandbox_is_recognised":
+        "daily, and scripts/delivery_checks asks for it when its script changes",
 }
 # These run `swift build` or `swift test` in this checkout. SwiftPM lets one of them at a time use .build,
 # until its tests end, and the others would use up their own time limits waiting. So they run in turn.
