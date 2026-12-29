@@ -199,14 +199,14 @@ jobs:
         if: github.event_name != 'pull_request'
         run: swift test --filter ControlsSurfaceLayoutTests
 
-      # Before a merge the local full run holds the golden, and scripts/delivery_checks selects the other two when
+      # Before a merge the local full run holds the golden, and scripts/delivery_checks selects the others when
       # their scripts change, so a pull request does not repeat them. They run even when a step above failed.
       - name: Research Contract v1 golden (daily and by hand)
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: python3 -u scripts/test_machine_guard.py -- swift test --filter ResearchContractGoldenTests
 
       # Reuse the golden test build. D1 runs SpinLabApp against synthetic data,
-      # and the watchdog needs the live macOS sample utility.
+      # the watchdog needs the live macOS sample utility, and one machine guard test needs a macOS sandbox.
       - name: D1 migration and Swift test watchdog (daily and by hand)
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
@@ -215,7 +215,8 @@ jobs:
           python3 -m pip install --quiet pytest
           python3 -u scripts/test_machine_guard.py -- python3 -m pytest -q -rs \
             scripts/tests/test_migrate_d1_sample_notes.py \
-            scripts/tests/test_swift_test_watchdog.py
+            scripts/tests/test_swift_test_watchdog.py \
+            scripts/tests/test_test_machine_guard.py::WhereAFullRunCanPassTests::test_a_sandbox_is_recognised
 
   # The required check. On a pull request that is Ready it passes only when the Mac's job passed, or when
   # `changes` succeeded and said that no Mac is needed. A failed, cancelled or never-started job is

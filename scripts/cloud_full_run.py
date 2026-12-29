@@ -16,7 +16,8 @@ on the same commit it goes on with the run that exists, so a session that was cu
 
 starts what this commit needs from GitHub's Macs: the full Swift run and the research end-to-end test where
 scripts/delivery_checks requires them, on one Mac when it requires both. It also looks after the required Controls
-Contract check.
+Contract check. A suite that already has a pass is not started again, whether at GitHub, on Jack's Mac or in one run of several
+pull requests (scripts/required_tests.py). At the end it lists every required test, and any without such a pass fails.
 
     python3 scripts/cloud_full_run.py research-e2e
 
@@ -67,12 +68,12 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def changed_files(head: str) -> list[str]:
-    return git("diff", "--name-only", "--no-renames", git("merge-base", "origin/main", head), head).splitlines()
+def changed_files(head: str, base: str | None = None) -> list[str]:
+    return git("diff", "--name-only", "--no-renames", base or git("merge-base", "origin/main", head), head).splitlines()
 
 
-def needs_jacks_mac(head: str) -> bool:
-    return any(map(MAC_AREAS.search, changed_files(head)))
+def needs_jacks_mac(head: str, base: str | None = None) -> bool:
+    return any(map(MAC_AREAS.search, changed_files(head, base)))
 
 
 def next_step(job: dict | None) -> str:
@@ -107,9 +108,11 @@ def runs_of(head: str) -> list[dict]:
 def full_runs(head: str, suite: Suite = SWIFT) -> list[dict]:
     """The runs of this commit at GitHub that count, newest first: no full Swift run for AFM code. A run of both
     suites counts for each."""
+    return [] if suite is not RESEARCH and needs_jacks_mac(head) else suite_runs(head, suite)
+
+
+def suite_runs(head: str, suite: Suite) -> list[dict]:
     titles = {f"{s.title} (github)" for s in (suite, BOTH)}
-    if suite is not RESEARCH and needs_jacks_mac(head):
-        return []
     return [r for r in runs_of(head) if r["display_title"] in titles]
 
 
@@ -279,12 +282,12 @@ def needed_suites(checks: list) -> list[Suite]:
     return [suite for suite, needed in ((SWIFT, swift), (RESEARCH, research)) if needed]
 
 
-def minimum_checks(head: str) -> list:
+def minimum_checks(head: str, base: str | None = None) -> list:
     loader = SourceFileLoader("delivery_checks", str(Path(__file__).resolve().parent / "delivery_checks"))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     sys.dont_write_bytecode = True
     loader.exec_module(module)
-    return module.minimum(git("merge-base", "origin/main", head), head)
+    return module.minimum(base or git("merge-base", "origin/main", head), head)
 
 
 def acceptance(head: str, needed: list[Suite]) -> int:
@@ -308,6 +311,22 @@ def acceptance(head: str, needed: list[Suite]) -> int:
         if all(run["id"] != other["id"] for _, other in runs):  # one run of both suites
             runs.append((BOTH if run["display_title"].startswith(BOTH.title) else suite, run))
     return status | follow_all(head, runs)
+
+
+def accept(head: str) -> int:
+    """`acceptance`: start what has no pass yet, then ask for the evidence of every required test."""
+    import required_tests
+
+    before = {r.test: r.state for r in required_tests.of_head(head)}
+    missing = [suite for suite in needed_suites(minimum_checks(head))
+               if before.get(next(t for t, s in required_tests.CLOUD.items() if s is suite)) != required_tests.PASSED]
+    status = acceptance(head, missing)
+    results = required_tests.of_head(head)
+    print("\n".join(f"[tests] {result}" for result in results), flush=True)
+    if required_tests.gaps(results):
+        print("[tests] NOT VERIFIED: a required test has no pass that can be checked. Do not call this commit accepted.", flush=True)
+        return 1
+    return status
 
 
 class SecondQueue:
@@ -395,11 +414,13 @@ def main(args: list[str]) -> int:
         test_machine_guard.require_review(head)
         if args == ["research-e2e"]:
             return run(head, RESEARCH)
-        return acceptance(head, needed_suites(minimum_checks(head)))
+        return accept(head)
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"[tests] NOT VERIFIED: {error}", file=sys.stderr)
         return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import cloud_full_run  # the one copy that required_tests also imports
+
+    sys.exit(cloud_full_run.main(sys.argv[1:]))

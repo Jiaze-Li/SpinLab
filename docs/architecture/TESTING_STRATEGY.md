@@ -29,14 +29,16 @@ This document defines how to maintain, choose, classify, and run SpinLab tests.
 |---|---|
 | Full run (`./scripts/run_full_tests.sh --final`), on Jack's Mac or a GitHub Mac ([Full run on a GitHub Mac](#full-run-on-a-github-mac)) | Every `swift test` suite, including real-file tests, source-inspection tests, the Controls Contract tests, `MeasurementTableFormatFreezeTests` and the rule suites. It skips only `ControlsContractGuardTests`, which re-runs a script GitHub runs. It runs the tests in several test processes at once (`scripts/run_tests_in_parallel.py`; every test once, and it fails if fewer tests ran than `swift test list` lists) and prints the build time and the test time. The slowest group starts first. After a failed run it does not repeat everything ([Rerun after a failure](#rerun-after-a-failure)). |
 | macOS job of `Controls Contract` (see [GitHub's Macs only](#githubs-macs-only)) | Controls Contract AST guard and its self-test, and the unused-code guard (Periphery) and its self-test. On a pull request it starts when the PR is Ready. It is skipped when `scripts/ci_needs_build.sh` finds only documentation or the automatic version number changed; the required check then passes without a Mac. After a merge into main and daily it also runs `ControlsSurfaceLayoutTests`, which enforces architecture rule 4b. |
-| The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the other two when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
+| The same macOS job, daily and by hand only | `ResearchContractGoldenTests`, which compares the Research Contract v1 output of a fixed synthetic example with `Tests/SpinLabAppTests/TestData/ResearchContract/research-contract-v1.json`; the Swift watchdog tests (live macOS `sample`); the machine guard test that needs a macOS sandbox; D1 notes migration (synthetic SQLite and a built SpinLabApp). Before a merge the golden runs in the full run, and `scripts/delivery_checks` selects the others when their scripts change. Docs Guard checks that the Web Library's research-topic fixture uses no field that golden lacks (`scripts/tests/test_research_contract_fixture.py`). |
 | Python suite on GitHub, Linux (`.github/workflows/python-suite.yml`, job `python-suite`) | Every test of `scripts/tests` that does not need a Mac, with Chrome and Node, on the pull request merged with main: once with GitHub's Python and once with the version of Jack's Mac. It starts for each push to a Ready pull request for which `scripts/delivery_checks` requires `python-suite`, and by hand: `gh workflow run python-suite.yml --ref <branch>`. |
 | Python suite on Jack's Mac (`python3 scripts/run_python_tests.py --final`) | The tests in `MAC_ONLY` and `ALSO_ON_MAC` of that script that a changed file calls for: the phone page tests for phone changes, and two others for the script they test. It first asks for GitHub's result for the same commit and stops without a pass. A session without Swift stops too and names the tests that still have to run on Jack's Mac. When the change calls for none, that pass is the result and no Mac is needed. The tests that run Swift in the checkout take turns, because SwiftPM lets only one command at a time use `.build`. |
 | GitHub, Linux | The check that table-format records are never rewritten (first job of `Controls Contract`), and the Architecture, Docs, UI Rules, Plot Style, Version, Rules Book (`Run Rule Drift Guard`) and checkup guards, each with its self-test. Docs Guard uses pytest for Web Library export, publishing, headless Chrome persistence, parallel test scheduling, the machine guard and the 3ω disposition list. |
 
 To test several pull requests at once, merge their branches into one temporary branch and do one
 full run on it: one build and one test run instead of one per pull request. Each PR's review must have
-passed first; the temporary branch has no PR of its own, so name them in `--without-review`.
+passed first; the temporary branch has no PR of its own, so name them in `--without-review`. Push the temporary
+branch, and put the record line that the run prints into the acceptance map of each pull request
+([Evidence of required tests](#evidence-of-required-tests)).
 
 ### Rerun after a failure
 
@@ -91,7 +93,9 @@ The page tests start the installed Google Chrome without a window. If Chrome is 
 
 `python3 scripts/cloud_full_run.py acceptance`, after the review is `READY`, starts what `scripts/delivery_checks`
 requires of the full Swift run and the research end-to-end test, looks after the required Controls Contract check, and
-passes only when all of them did. When both suites are required they run at the same time on one Mac (`ALL+RESEARCH_E2E`):
+passes only when all of them did. A suite that already has a pass is not started again, also when it ran on Jack's Mac or
+in one run of several pull requests. At the end it lists the
+[evidence of every required test](#evidence-of-required-tests) and fails when one is missing. When both suites are required they run at the same time on one Mac (`ALL+RESEARCH_E2E`):
 one wait and one build, and neither suite was slower than alone
 ([measurements](https://github.com/Jiaze-Li/SpinLab/issues/1027)). If the command is cut off, start it again. The Mac's
 part of the Python suite stays a command of its own.
@@ -243,7 +247,7 @@ run worthless, so everything that can still ask for a change comes before it.
 | Step | What runs | What does not run |
 | --- | --- | --- |
 | 1. Develop (Draft) | The smallest targeted tests: `./scripts/run_full_tests.sh --filter <suite>`, `python3 -m pytest <file>`, `swift build` | Full suites, GitHub's Mac check |
-| 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
+| 2. Before Ready | The quick part of `python3 scripts/delivery_checks`: every required command except the full suites, `scripts/research_e2e.py` and queued GUI acceptance. `python3 scripts/required_tests.py targeted` runs the tests among them. Also `./scripts/check_controls_contract.sh` when app code changed | The slow checks named on the left |
 | 3. Ready | The review bot, GitHub's Mac check and, when required, GitHub's part of the Python suite. Fix every finding, repeat step 2 for what changed, push the fixes together | Full suites |
 | 4. Review `READY` for the HEAD | The slow required checks, once, on that exact commit: `./scripts/run_full_tests.sh --final`, and when required the Python suite (`python3 scripts/run_python_tests.py --final`), `python3 scripts/research_e2e.py` ([or on a GitHub Mac](#research-end-to-end-test-on-a-github-mac)) and GUI acceptance. Where GitHub's Macs do them, [one command](#everything-a-commit-needs-from-githubs-macs) starts them together | |
 | 5. Merge | Nothing new. The [merge gate](../../AGENTS.md#default-delivery) reads the results of steps 2 to 4 | |
@@ -279,6 +283,34 @@ run worthless, so everything that can still ask for a change comes before it.
 - **GUI acceptance**, when [required](../../scripts/gui_validation/README.md#choosing-the-minimum-sufficient-verification),
   uses the isolated test bundle built from the commit of step 4. Check that its environment is available
   at the start.
+
+### Evidence of required tests
+
+`python3 scripts/delivery_evidence.py NUMBER` shows, before a merge and for merged pull requests, whether each test that
+`scripts/delivery_checks` requires has a pass that can be checked: the commit, the environment and the result. The checkup
+lists the same for its batch. Nothing is started.
+
+| State | Meaning |
+| --- | --- |
+| 有效通过 (passed) | A pass for the HEAD, or for a commit that contains it |
+| 运行失败 (failed) | It ran and failed, and no pass exists |
+| 未运行 (not run) | Known not to have run or finished |
+| 证据缺失 (no evidence) | No usable record, so nobody can tell whether it ran |
+| 无需运行 (not needed) | `scripts/delivery_checks` does not require it |
+| 未验证 (unverified) | The records could not be read; nothing is claimed |
+
+Only the first and the fifth allow a merge.
+
+- **GitHub's own runs** need no record: Cloud Test for the full Swift run and the research end-to-end test, and the check
+  `python-suite`.
+- **A run that GitHub does not know** leaves one line, printed by the command that ran it: `./scripts/run_full_tests.sh --final`,
+  `python3 scripts/run_python_tests.py --final`, `python3 scripts/research_e2e.py`, and `python3 scripts/required_tests.py targeted`
+  for the short tests of the list. Put it unchanged into the acceptance map or the PR description. It holds the test, the commit,
+  the environment and the result, never a path or data. Only lines by someone who may write to the repository count.
+- **One run of several pull requests** is evidence for each whose HEAD the tested commit contains. With `env=github` the
+  result is read from the run, not from the line.
+- A test that did not run may be written down with `result=not-run`. That explains the gap and does not close it.
+- The `check_*` scripts of the list are not shown: GitHub's required checks run them. GUI acceptance is recorded as its own rule says.
 
 ## Test Suite Lifecycle
 

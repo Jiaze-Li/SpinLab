@@ -3,6 +3,7 @@ import contextlib
 import io
 import pathlib
 import re
+import runpy
 import subprocess
 import sys
 import unittest
@@ -357,6 +358,49 @@ class AcceptanceTests(GitHubTestCase):
         self.assertEqual(needed(["swift", "research"]), [mod.SWIFT, mod.RESEARCH])
         self.assertEqual(needed(["research"]), [mod.RESEARCH])
         self.assertEqual(needed([]), [])
+
+
+class EvidenceTests(unittest.TestCase):
+    """The command reuses a pass that exists and ends with the evidence of every required test."""
+
+    def accept(self, before, after, status=0):
+        import required_tests as tests
+
+        def results(state):
+            return [tests.Result(t, {**dict.fromkeys(tests.TESTS, tests.UNNEEDED), **state}[t]) for t in tests.TESTS]
+
+        self.out = io.StringIO()
+        with mock.patch.object(tests, "of_head", side_effect=[results(before), results(after)]), \
+             mock.patch.object(mod, "minimum_checks", lambda _: [["./scripts/run_full_tests.sh", "--final"],
+                                                                {"id": "research-e2e", "argv": [], "required": True}]), \
+             mock.patch.object(mod, "acceptance", return_value=status) as started, contextlib.redirect_stdout(self.out):
+            code = mod.accept(HEAD)
+        return code, started.call_args.args[1]
+
+    def test_a_pass_that_exists_asks_for_no_mac(self):
+        import required_tests as tests
+        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
+        self.assertEqual(self.accept(passed, passed), (0, []))
+        self.assertEqual(self.accept({**passed, tests.FULL: tests.MISSING}, passed), (0, [mod.SWIFT]))
+
+    def test_the_command_uses_the_module_that_required_tests_imports(self):
+        """Run as a program, the file would otherwise exist twice, and its suites would equal none of the others."""
+        with mock.patch.object(mod, "main", return_value=7) as main, mock.patch.object(sys, "argv", ["x", "acceptance"]), \
+             self.assertRaises(SystemExit) as end:
+            runpy.run_path(str(ROOT / "scripts/cloud_full_run.py"), run_name="__main__")
+        main.assert_called_once_with(["acceptance"])
+        self.assertEqual(end.exception.code, 7)
+
+    def test_any_required_test_without_a_pass_fails(self):
+        import required_tests as tests
+        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
+        for state in (tests.MISSING, tests.NOT_RUN, tests.FAILED, tests.UNREAD):
+            for test in (tests.PYTHON, tests.PYTHON_MAC, tests.TARGETED):
+                self.assertEqual(self.accept(passed, {**passed, test: state})[0], 1)
+                self.assertIn("NOT VERIFIED", self.out.getvalue())
+
+    def test_a_failed_required_check_still_fails(self):
+        self.assertEqual(self.accept({}, {}, status=1)[0], 1)
 
 
 class SecondQueueTests(GitHubTestCase):
