@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// Lossless on-disk encoding of a `CanonicalAFMDataset`: a JSON manifest plus one IEEE-754
 /// Float64 little-endian matrix blob (`values[y][x]`, row-major, channels in source order).
@@ -114,7 +113,8 @@ struct AFMDatasetCodec: DatasetPayloadCodec {
             ),
             matricesSHA256: AssetHashing.sha256Hex(blob), matricesByteLength: blob.count, channels: channelManifests
         )
-        let encoder = LibraryJSON.encoder(.manifest)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return StandardizedDatasetContent(format: Self.format, files: [
             StandardizedFile(name: Self.manifestName, data: try encoder.encode(manifest)),
             StandardizedFile(name: Self.matricesName, data: blob)

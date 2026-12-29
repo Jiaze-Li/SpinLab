@@ -36,7 +36,12 @@ struct SaveAFMChartInput: Sendable {
 /// `PersistChartArtifactUseCase`) is not modified and does not infer AFM semantics.
 struct SaveAFMChartToLibraryUseCase {
 
-    private static let encoder = LibraryJSON.encoder()
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return e
+    }()
 
     func execute(input: SaveAFMChartInput) -> PersistenceOutcome {
         guard !input.libraryRootPath.isEmpty else {

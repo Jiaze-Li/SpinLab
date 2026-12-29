@@ -1,5 +1,4 @@
 import Foundation
-import SpinLabCore
 
 /// File encoding of a formal AFM Live Plot (`afm_plot_v1`): the rendered PNG, the processed matrix as
 /// lossless Float64 little-endian (so numbers never depend on the PNG), and a manifest with
@@ -74,7 +73,8 @@ struct AFMPlotCodec {
     }
 
     static func decodeManifest(_ data: Data) throws -> Manifest {
-        let decoder = LibraryJSON.decoder()
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
         let manifest = try decoder.decode(Manifest.self, from: data)
         guard manifest.format == format, manifest.schemaVersion == 1 else {
             throw CodecError.unsupportedManifest("\(manifest.format) v\(manifest.schemaVersion)")
