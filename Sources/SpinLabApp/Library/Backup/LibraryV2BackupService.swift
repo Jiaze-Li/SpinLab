@@ -57,6 +57,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
         // The space check comes first: a refused backup must not create the destination folder.
         try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
+        try LibraryWriteLease.shared.ensureWritable(backupDirectory)
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         removeStalePartials(in: backupDirectory)
 
@@ -207,7 +208,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     private func writeManifest(_ manifest: V2BackupManifest, in snapshotURL: URL) throws {
         let encoder = LibraryJSON.encoder(.manifest)
-        try encoder.encode(manifest).write(to: snapshotURL.appending(path: V2BackupManifest.fileName), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(manifest), to: snapshotURL.appending(path: V2BackupManifest.fileName))
     }
 
     private static func libraryID(rootURL: URL) throws -> String? {

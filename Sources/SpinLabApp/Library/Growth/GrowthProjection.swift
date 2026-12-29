@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// The one derived, rebuildable query projection of Growth (design-growth-data-contract §8): Detail, Search,
 /// Compare, the Web export and the phone pages read this shape, never the stored parameters through their
@@ -134,6 +135,7 @@ struct GrowthProjection: Codable, Equatable, Sendable {
     static func write(rootURL: URL, store: LibraryStore, rules: @autoclosure () throws -> GrowthRules,
                       labOptions: [String] = [], materialOptions: [String] = []) throws -> URL? {
         let url = store.indexDirectoryURL(rootURL).appending(path: fileName)
+        try LibraryWriteLease.shared.ensureWritable(url)
         guard store.resolveLayout(at: rootURL).isV2 else {
             try? FileManager.default.removeItem(at: url)
             return nil
@@ -142,7 +144,7 @@ struct GrowthProjection: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(projection).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(projection), to: url)
         return url
     }
 }

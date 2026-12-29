@@ -30,4 +30,21 @@ struct LibraryJSONTests {
         }
         """.utf8))
     }
+
+    /// A round trip alone cannot detect a second copy of the date policy or a lease bypass.
+    @Test func storageUsesSharedDatesAndAtomicWrites() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let library = root.appending(path: "Sources/SpinLabApp/Library")
+        for file in try requiredSwiftFiles(under: library) {
+            let code = try String(contentsOf: file, encoding: .utf8)
+                .split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+            if file.pathComponents.contains("Storage") {
+                #expect(code.range(of: #"\.date(?:En|De)codingStrategy\s*="#, options: .regularExpression) == nil, "\(file.lastPathComponent)")
+            }
+            let bypass = #"options\s*:\s*\[?\s*\.atomic\b"#
+            #expect(code.range(of: bypass, options: .regularExpression) == nil, "\(file.lastPathComponent)")
+        }
+    }
 }

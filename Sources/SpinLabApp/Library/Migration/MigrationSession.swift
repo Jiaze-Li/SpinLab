@@ -180,7 +180,7 @@ final class MigrationSession {
     private func writeTargetManifest() throws {
         let entries = try MigrationTargetManifest.compute(rootURL: options.targetRoot, fileManager: fileManager)
         let encoder = LibraryJSON.encoder(.manifest)
-        try encoder.encode(entries).write(to: MigrationReport.targetManifestURL(directory: reportDirectory, migrationID: migrationID), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(entries), to: MigrationReport.targetManifestURL(directory: reportDirectory, migrationID: migrationID))
     }
 
     // MARK: 3. Tombstone

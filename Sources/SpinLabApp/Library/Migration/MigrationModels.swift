@@ -56,9 +56,10 @@ enum MigrationMarkers {
     }
 
     static func write<T: Encodable>(_ value: T, to url: URL, fileManager: FileManager = .default) throws {
+        try LibraryWriteLease.shared.ensureWritable(url)
         let encoder = LibraryJSON.encoder(.manifest)
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(value).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(value), to: url)
     }
 
     static func utcNow() -> String { ISO8601DateFormatter().string(from: Date()) }

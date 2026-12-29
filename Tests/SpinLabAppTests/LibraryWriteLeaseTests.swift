@@ -78,6 +78,41 @@ struct LibraryWriteLeaseTests {
         #expect(throws: Never.self) { try second.ensureWritable(lockDir.appending(path: "other.txt")) }
     }
 
+    @Test("A read-only Library refuses its layout marker before creating any directory")
+    func readOnlyMarkerLeavesRootEmpty() throws {
+        try withReadOnlyLibrary { root in
+            #expect(throws: AppError.self) { try LibraryLayoutRouter.writeV2Marker(at: root) }
+            #expect(snapshot(root).isEmpty)
+        }
+    }
+
+    @Test("A read-only V1 Library keeps its existing growth projection")
+    func readOnlyGrowthProjectionPreserved() throws {
+        let store = LibraryStore()
+        try withReadOnlyLibrary(seed: { root in
+            let folder = store.indexDirectoryURL(root)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: folder.appending(path: GrowthProjection.fileName))
+        }) { root in
+            let before = snapshot(root)
+            #expect(throws: AppError.self) {
+                try GrowthProjection.write(rootURL: root, store: store, rules: .builtin)
+            }
+            #expect(snapshot(root) == before)
+        }
+    }
+
+    @Test("Replacing a record cannot recreate a deleted folder")
+    func recordRequiresExistingParent() throws {
+        let root = try makeTemp()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appending(path: "deleted/record.json")
+        #expect(throws: (any Error).self) {
+            try AtomicFileWriter.writeInExistingDirectory(Data("{}".utf8), to: url)
+        }
+        #expect(snapshot(root).isEmpty)
+    }
+
     @Test("symlink alias contends for the same lease")
     func symlinkAlias() throws {
         let lockDir = try makeTemp("locks"); let lib = try makeTemp("lib"); let aliasDir = try makeTemp("alias")

@@ -49,6 +49,6 @@ extension LibraryStore {
         }
         let encoder = LibraryJSON.encoder()
         let data = try encoder.encode(sets)
-        try data.write(to: fileURL, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: fileURL)
     }
 }

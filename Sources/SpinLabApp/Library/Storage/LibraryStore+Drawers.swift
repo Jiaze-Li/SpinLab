@@ -362,6 +362,6 @@ extension LibraryStore {
     func writeJSONChecked<T: Encodable>(_ value: T, to url: URL) throws {
         try LibraryWriteLease.shared.ensureWritable(url)
         let encoder = LibraryJSON.encoder()
-        try encoder.encode(value).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(value), to: url)
     }
 }

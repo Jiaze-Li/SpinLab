@@ -55,12 +55,13 @@ enum LibraryRootSwitch {
     ) throws {
         let current = store.load()
         let switched = try switchRoot(settings: current, to: newRoot)
+        try LibraryWriteLease.shared.ensureWritable(reportDirectory)
         try FileManager.default.createDirectory(at: reportDirectory, withIntermediateDirectories: true)
         let record = previousSettingsURL(reportDirectory)
         let alreadySwitched = current.rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path } == newRoot.standardizedFileURL.path
         if !(alreadySwitched && FileManager.default.fileExists(atPath: record.path)) {
             let encoder = LibraryJSON.encoder(.compactISO)
-            try encoder.encode(current).write(to: record, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(encoder.encode(current), to: record)
         }
         try faultHook?(.beforeSettingsSwitch)
         store.saveLoggingFailure(switched)

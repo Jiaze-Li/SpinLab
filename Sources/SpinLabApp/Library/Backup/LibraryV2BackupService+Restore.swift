@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - WP0 — restore: only into an empty folder, never over an existing Library
 
@@ -18,6 +19,7 @@ extension LibraryV2BackupService {
             let entries = try fileManager.contentsOfDirectory(atPath: targetURL.path).filter { $0 != ".DS_Store" }
             guard entries.isEmpty else { throw V2BackupError.restoreTargetNotEmpty(targetURL.path) }
         }
+        try LibraryWriteLease.shared.ensureWritable(targetURL)
         try fileManager.createDirectory(at: targetURL, withIntermediateDirectories: true)
         do {
             for directory in manifest.directories {
@@ -46,7 +48,7 @@ extension LibraryV2BackupService {
             "libraryId": manifest.libraryId ?? NSNull()
         ]
         let data = try JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys])
-        try data.write(to: targetURL.appending(path: Self.restoredMarkerPath), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: targetURL.appending(path: Self.restoredMarkerPath))
     }
 
     /// Removes what a failed restore copied. The restored marker goes first, and every removal is tried

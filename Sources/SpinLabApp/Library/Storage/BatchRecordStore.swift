@@ -117,7 +117,11 @@ struct BatchRecordStore {
             guard let after = change.after, try bytes(in: batchURL) == after else { return false }
             guard change.before != after else { return true }
             try LibraryWriteLease.shared.ensureWritable(url)
-            if let before = change.before { try before.write(to: url, options: .atomic) } else { try library.fileManager.removeItem(at: url) }
+            if let before = change.before {
+                try AtomicFileWriter.writeInExistingDirectory(before, to: url)
+            } else {
+                try library.fileManager.removeItem(at: url)
+            }
             library.invalidateNodeCache(at: batchURL)
             return true
         }
@@ -141,7 +145,7 @@ struct BatchRecordStore {
             try LibraryWriteLease.shared.ensureWritable(url)
             let before = try bytes(in: batchURL)
             guard let after = try next(before) else { return BatchRecordChange(before: before, after: before) }
-            try after.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(after, to: url)
             library.invalidateNodeCache(at: batchURL)
             library.invalidateNodeCache(at: batchURL.deletingLastPathComponent())
             return BatchRecordChange(before: before, after: after)
