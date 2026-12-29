@@ -283,10 +283,6 @@ extension RTWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 extension RTWorkspaceStore: ActiveChartProviding {
 
-    var activeChartPNG: Data? { tabs.activeImageData }
-
-    var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-
     var activeChartSampleKeys: [String] { cachedSampleKeys }
 
     func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
@@ -390,11 +386,7 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeImageData: Data? { tabs.activeImageData }
-    var activePdfData: Data? { tabs.activePdfData }
-    var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
     var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-    var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
     var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
 
     // MARK: - Private helpers

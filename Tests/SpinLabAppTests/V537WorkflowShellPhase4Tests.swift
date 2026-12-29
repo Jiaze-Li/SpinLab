@@ -171,17 +171,34 @@ struct V537WorkflowShellPhase4Tests {
     // MARK: - Payload identity: active tab projection matches output store
 
     @MainActor
-    @Test("XY activeImageData is a projection over tabOutputs for the active tab")
-    func xyActiveImageDataProjectsFromTabOutputs() {
+    @Test("Switching XY tabs exposes only the active chart, including its PDF and layout")
+    func xyActiveChartFollowsTabSelection() {
         let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
-        #expect(store.activeImageData == nil)
+        let workspace: any WorkbenchWorkspaceProviding = store
+        let payload = WorkbenchPlotPayload(
+            workflowID: WorkflowKey.xyRotation.rawValue, workflowDisplayName: "XY", title: "Rxx",
+            axisMapping: WorkbenchAxisMapping(xField: "Angle", yField: "Rxx"),
+            series: [], styleParams: [:]
+        )
+        let layout = WorkbenchPlotLayout.compute(options: .init(), payload: payload, legendPoint: nil)
+        #expect(workspace.activeImageData == nil)
         store.tabs.setOutput(
-            TabRenderOutput(imageData: Data([0xAB]), layout: nil, manifestPayload: nil),
+            TabRenderOutput(imageData: Data([0xAB]), pdfData: Data([0xCD]), layout: layout, manifestPayload: payload),
             for: .rxxVsPhi
         )
-        #expect(store.activeImageData == Data([0xAB]))
+        #expect(workspace.activeImageData == Data([0xAB]))
+        store.tabs.activeTab = .rxyVsPhi
+        #expect(workspace.activeImageData == nil)
+        #expect(workspace.activePdfData == nil)
+        #expect(workspace.activeLayout == nil)
+        #expect(workspace.activeChartManifestPayload == nil)
+        store.tabs.activeTab = .rxxVsPhi
+        #expect(store.activeChartPNG == Data([0xAB]))
+        #expect(workspace.activePdfData == Data([0xCD]))
+        #expect(workspace.activeLayout != nil)
+        #expect(workspace.activeChartManifestPayload?.title == "Rxx")
         store.tabs.clearOutputs()
-        #expect(store.activeImageData == nil)
+        #expect(workspace.activeImageData == nil)
     }
 
     @MainActor
