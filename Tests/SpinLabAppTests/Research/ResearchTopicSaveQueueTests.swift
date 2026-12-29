@@ -44,7 +44,8 @@ struct ResearchTopicSaveQueueTests {
                     try? fm.moveItem(at: requestsDir.appending(path: name), to: requestsDir.appending(path: "processing-\(id)"))
                     Thread.sleep(forTimeInterval: 2.4)
                     let answer = ResearchSaveResult(state: "saved", topicID: "top_x", updateID: "upd_x", writer: "app")
-                    try? ResearchTopicStore.makeEncoder().encode(answer).write(to: requestsDir.appending(path: "done-\(id).json"))
+                    // Whole at once, as the app does: the command drops an answer that it can only read in part.
+                    try? ResearchTopicStore.makeEncoder().encode(answer).write(to: requestsDir.appending(path: "done-\(id).json"), options: .atomic)
                     return
                 }
                 Thread.sleep(forTimeInterval: 0.01)
