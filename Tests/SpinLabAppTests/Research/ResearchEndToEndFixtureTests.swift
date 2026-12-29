@@ -14,6 +14,7 @@ import Testing
 ///                   "a Dataset revised later" means.
 ///   step `repeat`:  imports one more measurement into that Library: the 60° device of the harmonic batch Sample at 70 K again,
 ///                   now with nearly the 3ω loop of 0°. The 0° device is not repeated (`<dir>/repeat-dataset.txt` names the Dataset).
+///   step `sweeps`:  another Library, with exactly the sweeps that `<dir>/spec.json` lists (`scripts/blind_test.py`, #678).
 ///
 /// Every number is invented. Sample 15 has the opposite sign, Samples 18–20 were measured at 5 mA instead of 2 mA, Sample 9 has
 /// no 0° device at 70 K, Sample 5 has a 60° device that recorded 3ω only, and Samples 2 and 12 have sweeps of 2001 rows.
@@ -119,6 +120,17 @@ struct ResearchEndToEndFixtureTests {
     static func store(
         _ csv: Data, into e: P2a.Env, sample: Fixture.Sample, index: Int, device: String, temperature: Double, currentMA: Double, rows: Int, scale: Double
     ) throws -> Fixture.Dataset {
+        let (source, dataset) = try importFile(csv, into: e, sample: sample, index: index, device: device, temperature: temperature)
+        return .init(
+            n: sample.n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: rows, scale: scale, sourceID: source,
+            datasetID: try #require(dataset, "Sample \(sample.n) \(device) \(temperature) K was not standardized")
+        )
+    }
+
+    /// The stored Source and its Dataset; none when the file cannot be read as a measurement.
+    static func importFile(
+        _ csv: Data, into e: P2a.Env, sample: Fixture.Sample, index: Int, device: String, temperature: Double
+    ) throws -> (source: String, dataset: String?) {
         let name = "PPMS_20261029_\(100000 + index).csv"
         let file = try WP1SourceIngestTests.writeFile(csv, name: name)
         let source = try e.service.ingestSource(
@@ -131,11 +143,7 @@ struct ResearchEndToEndFixtureTests {
                 effectiveChannels: nil
             ), rootURL: e.root
         ).sourceID
-        let result = try P2a.standardize(e, source, name: name, adapter: DelimitedTextStandardizationAdapter())
-        return .init(
-            n: sample.n, uid: sample.uid, device: device, temperatureK: temperature, currentMA: currentMA, rows: rows, scale: scale, sourceID: source,
-            datasetID: try #require(result.datasetIDs.first, "Sample \(sample.n) \(device) \(temperature) K was not standardized")
-        )
+        return (source, try P2a.standardize(e, source, name: name, adapter: DelimitedTextStandardizationAdapter()).datasetIDs.first)
     }
 
     /// One sweep of the harmonic batch Sample: `first` and `third` scale its 1ω and 3ω X loops.
@@ -184,6 +192,59 @@ struct ResearchEndToEndFixtureTests {
             try? FileManager.default.removeItem(at: lockDirectory)
             try? FileManager.default.removeItem(at: rules)
         })
+    }
+
+    /// The sweeps of the blind test: the script gives every recorded column, this file format and the import are SpinLab's.
+    struct SweepSpec: Decodable {
+        struct Sweep: Decodable {
+            var key: String; var sample: String; var device: String; var temperatureK: Double; var currentMA: Double
+            var fieldsOe: [Double]
+            /// Recorded values by column name, one per row.
+            var columns: [String: [Double]]
+            /// The lock-ins that recorded ("8" 1ω, "9" 2ω, "10" 3ω).
+            var instruments: [String]
+            /// The rows from this one on are cut off in the middle of a line: a file that cannot be read.
+            var cutAtRow: Int?
+        }
+        var sweeps: [Sweep]
+    }
+
+    @Test("Build a Library from a list of sweeps (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "sweeps", "SPINLAB_RESEARCH_E2E_DIR not set"))
+    func buildSweeps() throws {
+        let out = try #require(Self.directory)
+        let spec = try JSONDecoder().decode(SweepSpec.self, from: Data(contentsOf: out.appending(path: "spec.json")))
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        var samples: [String: Fixture.Sample] = [:]
+        var index: [String: [String: String]] = [:]
+        for (number, sweep) in spec.sweeps.enumerated() {
+            if samples[sweep.sample] == nil {
+                let made = try AssetTestSupport.makeSample(store: e.s.store, root: e.root, batch: sweep.sample)
+                samples[sweep.sample] = .init(n: samples.count + 1, uid: try #require(made.sampleUID), id: made.id, name: made.displayName)
+            }
+            let sample = try #require(samples[sweep.sample])
+            let nominal = String(Int(sweep.temperatureK))
+            var row = 0
+            let table = Self.rewrite(T.csv(instruments: Set(sweep.instruments), salt: number, temperature: nominal, current: sweep.currentMA, fields: sweep.fieldsOe)) { cells in
+                for (column, values) in sweep.columns where cells[column] != nil { cells[column] = R.g(values[row]) }
+                row += 1
+            }
+            var bytes = table
+            if let cut = sweep.cutAtRow {
+                let lines = String(decoding: table, as: UTF8.self).components(separatedBy: "\r\n")
+                bytes = Data((lines.prefix(cut + 1) + [String(lines[cut + 1].prefix(40))]).joined(separator: "\r\n").utf8)
+            }
+            let (source, dataset) = try Self.importFile(bytes, into: e, sample: sample, index: number, device: sweep.device, temperature: sweep.temperatureK)
+            #expect((dataset == nil) == (sweep.cutAtRow != nil), "\(sweep.key)")
+            var entry = ["sampleUID": sample.uid, "sample": sample.name, "sourceID": source]
+            entry["datasetID"] = dataset
+            index[sweep.key] = entry
+        }
+        let library = out.appending(path: "library", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: e.root, to: library)
+        try Data("spinlab-isolated-test-root-v1".utf8).write(to: library.appending(path: ".spinlab-isolated-test-root"))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(index).write(to: out.appending(path: "index.json"))
     }
 
     @Test("Import one repeated sweep into that Library (opt-in via SPINLAB_RESEARCH_E2E_DIR)", .enabled(if: directory != nil && step == "repeat", "SPINLAB_RESEARCH_E2E_DIR not set"))
