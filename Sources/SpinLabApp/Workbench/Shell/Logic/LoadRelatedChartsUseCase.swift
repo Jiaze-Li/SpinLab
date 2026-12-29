@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// Loads all persisted chart manifests for the given samples and groups them
 /// by canonical inputFiles key. This enables lookup of "which other charts
@@ -7,11 +8,7 @@ import Foundation
 /// Stateless UseCase — no stored properties, no side effects beyond reads.
 struct LoadRelatedChartsUseCase {
 
-    private static let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }()
+    private static let decoder = LibraryJSON.decoder()
 
     /// Returns charts grouped by canonical inputFiles key.
     /// Key: `InputFilesCanonicalKey.make(from:)` of the manifest's `inputFiles`.

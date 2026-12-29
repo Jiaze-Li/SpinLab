@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 /// File encoding of a formal XY-curves Live Plot (`xy_curves_plot_v1`; AHE and RT).
@@ -106,8 +107,7 @@ struct XYCurvesPlotCodec {
     }
 
     static func decodeManifest(_ data: Data) throws -> Manifest {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         let manifest = try decoder.decode(Manifest.self, from: data)
         guard manifest.format == format, manifest.schemaVersion == schemaVersion else {
             throw CodecError.unsupportedManifest("\(manifest.format) v\(manifest.schemaVersion)")

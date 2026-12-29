@@ -35,18 +35,9 @@ struct ChartIndexMutationResult {
 struct LibraryChartIndexStore {
     let layout: LibraryArtifactLayout
 
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return encoder
-    }()
+    private static let encoder = LibraryJSON.encoder()
 
-    private static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return decoder
-    }()
+    private static let decoder = LibraryJSON.decoder()
 
     // MARK: - Encoding
 

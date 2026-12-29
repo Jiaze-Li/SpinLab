@@ -179,8 +179,7 @@ final class MigrationSession {
 
     private func writeTargetManifest() throws {
         let entries = try MigrationTargetManifest.compute(rootURL: options.targetRoot, fileManager: fileManager)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         try encoder.encode(entries).write(to: MigrationReport.targetManifestURL(directory: reportDirectory, migrationID: migrationID), options: .atomic)
     }
 

@@ -6,12 +6,7 @@ struct PersistChartArtifactUseCase {
     let writer: AtomicFileWritingCapability
     let pathResolver: LibraryPathResolver
 
-    private static let encoder: JSONEncoder = {
-        let e = JSONEncoder()
-        e.dateEncodingStrategy = .iso8601
-        e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return e
-    }()
+    private static let encoder = LibraryJSON.encoder()
 
     /// Multi-sample entry point. When `sampleKeys` has more than one element the
     /// PNG and manifest are written to `_spinlab/multi-sample/charts/` and a

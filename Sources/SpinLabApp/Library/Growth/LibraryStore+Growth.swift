@@ -169,8 +169,7 @@ extension LibraryStore {
                 let before = record.growths
                 let result = try change(&record)
                 if record.growths != before {
-                    let encoder = JSONEncoder()
-                    encoder.dateEncodingStrategy = .iso8601
+                    let encoder = LibraryJSON.encoder(.compactISO)
                     fields[Self.growthsKey] = try JSONSerialization.jsonObject(with: try encoder.encode(record.growths))
                     fields[Self.growthSchemaKey] = GrowthBatchRecord.supportedSchemaVersion
                 }
@@ -202,8 +201,7 @@ extension LibraryStore {
               let data = try? JSONSerialization.data(withJSONObject: rawGrowths) else {
             throw GrowthCommitError.batchUnreadable(batchID)
         }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         guard let growths = try? decoder.decode([LibraryGrowth].self, from: data) else { throw GrowthCommitError.batchUnreadable(batchID) }
         return GrowthBatchRecord(schemaVersion: schema, growths: growths)
     }

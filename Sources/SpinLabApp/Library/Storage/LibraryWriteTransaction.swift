@@ -66,12 +66,7 @@ struct LibraryWriteTransaction {
     private let transactionRootURL: URL
     private var preparedWrites: [PreparedWrite] = []
     private var committedDestinations: [URL] = []
-    private static let sidecarEncoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        return encoder
-    }()
+    private static let sidecarEncoder = LibraryJSON.encoder()
 
     init(fileManager: LibraryWriteTransactionFileSystem = FileManager.default) {
         self.fileManager = fileManager

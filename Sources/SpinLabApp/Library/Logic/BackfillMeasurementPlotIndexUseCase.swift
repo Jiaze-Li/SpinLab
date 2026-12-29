@@ -11,11 +11,7 @@ struct BackfillMeasurementPlotIndexUseCase {
     let pathResolver: LibraryPathResolver
     var writer: AtomicFileWritingCapability = AtomicFileWriter()
 
-    private static let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }()
+    private static let decoder = LibraryJSON.decoder()
 
     /// Reads every manifest referenced in `results`, builds a `MeasurementPlotIndex`,
     /// writes it to disk, and returns it.  Returns nil only if nothing could be written.
