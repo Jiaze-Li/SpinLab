@@ -86,6 +86,14 @@ struct LibraryWriteLeaseTests {
         }
     }
 
+    @Test("An interrupted migration cannot recreate the missing marker directory")
+    func markerRequiresPreparedDirectory() throws {
+        let root = try makeTemp()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(throws: (any Error).self) { try LibraryLayoutRouter.writeV2Marker(at: root) }
+        #expect(snapshot(root).isEmpty)
+    }
+
     @Test("A read-only V1 Library keeps its existing growth projection")
     func readOnlyGrowthProjectionPreserved() throws {
         let store = LibraryStore()

@@ -78,7 +78,7 @@ final class V2LibraryBuilder {
         try fileManager.createDirectory(at: libraryStore.v2BatchesDirectoryURL(targetRoot), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: libraryStore.v2SamplesDirectoryURL(targetRoot), withIntermediateDirectories: true)
         try fault(.afterDirectories)
-        try LibraryLayoutRouter.writeV2Marker(at: targetRoot, fileManager: fileManager)
+        try LibraryLayoutRouter.writeV2Marker(at: targetRoot)
         try fault(.afterMarker)
 
         for file in scan.libraryFiles {
