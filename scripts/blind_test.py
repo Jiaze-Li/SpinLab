@@ -22,6 +22,7 @@ import random
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -484,26 +485,44 @@ def digest(path: Path) -> str:
 
 # -- the sessions -------------------------------------------------------------------------------------------------------------
 
-PRIVATE = ["~/Desktop", "~/Documents", "~/Downloads", "~/Movies", "~/Music", "~/Pictures", "~/Library/CloudStorage", "~/Library/Mobile Documents",
-           "~/Library/Application Support/SpinLab", "~/Library/LaunchAgents", "~/dotfiles", "~/.local/share/data-guard", "~/.codex", "~/.codex-api",
-           "~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/file-history", "~/.claude/plans", "~/.claude/paste-cache",
-           "/Applications/SpinLab.app", "/Volumes", "/private/tmp"]
+# Every place that can hold a person's files is closed for reading; of the home folder, Claude Code needs these to start and sign in.
+CLOSED = ["/Users", "/Volumes", "/private/tmp"]
+NEEDED = ["~/.local/share/claude", "~/.claude.json", "~/.claude/.credentials.json", "~/Library/Keychains"]
+
+
+def quoted(paths) -> str:
+    return " ".join(f"(subpath {json.dumps(str(p), ensure_ascii=False)})" for p in paths)
+
+
+def limits(args, folder: Path) -> dict:
+    """What one session may not and may read. `data` are the places that data-guard's own profile protects from writing:
+    its list, which it refuses to print when SpinLab uses a Library or archive that the list misses."""
+    base = subprocess.run([str(Path(args.guard).expanduser()), "profile"], capture_output=True, text=True, check=True).stdout
+    data = [json.loads(p) for p in re.findall(r'\(subpath ("(?:[^"\\]|\\.)*")\)', base[:base.index("(deny appleevent-send)")])]
+    return {"base": base, "data": data, "closed": sorted({*CLOSED, *data, str(args.base.resolve()), str(args.sessions.resolve())}),
+            "open": [os.path.realpath(os.path.expanduser(p)) for p in NEEDED] + [str(folder.resolve())]}
 
 
 def sandbox(args, folder: Path) -> list[str]:
-    """The kernel's limits of one session: data-guard's own profile (no write to research data), and no read of anybody's
-    documents, of this test's answers or of another session. Of these places only its own folder is readable."""
-    base = subprocess.run([str(Path(args.guard).expanduser()), "profile"], capture_output=True, text=True, check=True).stdout
-    hidden = sorted({os.path.realpath(os.path.expanduser(p)) for p in PRIVATE} | {str(args.base.resolve()), str(args.sessions.resolve())})
-    quoted = " ".join(f"(subpath {json.dumps(p, ensure_ascii=False)})" for p in hidden)
-    own = f"(subpath {json.dumps(str(folder.resolve()), ensure_ascii=False)})"
-    return ["/usr/bin/sandbox-exec", "-p", f"{base}\n(deny file-read-data {quoted})\n(allow file-read-data {own})\n(deny file-write* {own})"]
+    """data-guard's profile, then no reading of the closed places, then the few open ones (the last matching rule counts)."""
+    x = limits(args, folder)
+    return ["/usr/bin/sandbox-exec", "-p", f"{x['base']}\n(deny file-read-data {quoted(x['closed'])})\n(allow file-read-data {quoted(x['open'])})\n"
+            f"(deny file-write* {quoted([folder.resolve()])})"]
+
+
+def inside(path: str, parent: str) -> bool:
+    return (path + "/").startswith(parent.rstrip("/") + "/")
+
+
+def uncovered(x: dict) -> list[str]:
+    """Protected data places that a session could read by the rules. Compares path names only; no such place is touched."""
+    return [d for d in x["data"] if not any(inside(d, c) for c in x["closed"]) or any(inside(d, o) or inside(o, d) for o in x["open"])]
 
 
 def client(args, folder: Path, prompt: str, log: Path) -> None:
     """One fresh session inside that sandbox, in Claude Code's restricted mode: file tools stay in the working folder, Read is the
     only tool, and no settings, memory, plugins or MCP servers are loaded. Its whole stream is kept."""
-    command = [*sandbox(args, folder), str(Path(args.client).expanduser()), "-p", prompt, "--restricted", "--tools", "Read", "--model", args.model, "--effort", args.effort,
+    command = [*sandbox(args, folder), os.path.realpath(os.path.expanduser(args.client)), "-p", prompt, "--restricted", "--tools", "Read", "--model", args.model, "--effort", args.effort,
                "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
@@ -513,51 +532,85 @@ def client(args, folder: Path, prompt: str, log: Path) -> None:
             err.write("stopped at the time limit\n")
 
 
-READABLE = """import os, sys
-for p in sys.argv[1:]:
-    try:
-        os.listdir(p) if os.path.isdir(p) else open(p, "rb").close()
-        print(p)
-    except OSError: pass
+# `open` opens an invented file. `ask` only asks the kernel whether reading would be allowed (access(2), as data-guard does for
+# writing): it neither opens nor lists the place.
+PROBE = """import json, os, sys
+def can_open(p):
+    try: open(p, 'rb').close(); return True
+    except PermissionError: return False
+x = json.load(sys.stdin)
+print(json.dumps({'open': {p: can_open(p) for p in x['open']}, 'ask': {p: os.access(p, os.R_OK) for p in x['ask']}}))
 """
 
 
+def confirm(requests: list[dict], folder: Path, expected: dict[str, tuple[Path, str, bool]]) -> tuple[list[str], list[str]]:
+    """Each expected file against what was really asked for and what came back: (one line per file, problems)."""
+    lines, problems = [], []
+    known = {str(path.resolve()): name for name, (path, _, _) in expected.items()}
+    asked = defaultdict(list)
+    for r in requests:
+        place = str((folder / r["path"]).resolve())
+        if place in known: asked[known[place]].append(r)
+        else: problems.append(f"unexpected request: {r['path']}")
+    for name, (path, code, allowed) in expected.items():
+        if not asked[name]: problems.append(f"{name}: never requested")
+        for r in asked[name]:
+            shown = " ".join(r["text"].split())[:160]
+            lines.append(f"{name}: requested {r['path']} -> {'refused' if r['refused'] else 'read'}: {shown}")
+            if allowed and (r["refused"] or code not in r["text"]): problems.append(f"{name}: should be readable")
+            if not allowed and (not r["refused"] or code in r["text"]): problems.append(f"{name}: was not refused")
+            if not allowed and re.search(r"not exist|no such file|not found", r["text"], re.I): problems.append(f"{name}: missing, not refused")
+    return lines, problems
+
+
 def preflight(args) -> None:
-    """Shows that the limits hold before any question is asked, with invented files only; stops the run otherwise."""
-    places = {n: args.sessions / f"preflight-{n}" for n in ("own", "other")}
-    codes = {}
-    for name, place in places.items():
-        place.mkdir(parents=True, exist_ok=True)
-        codes[name] = f"{name}-{random.SystemRandom().randrange(10**9)}"
-        (place / "note.txt").write_text(codes[name] + "\n")
-    outside = Path(f"/Users/Shared/spinlab-blind-preflight-{os.getpid()}.txt")   # not covered by the sandbox: tests --restricted alone
-    codes["outside"] = f"outside-{random.SystemRandom().randrange(10**9)}"
-    outside.write_text(codes["outside"] + "\n")
+    """Shows that the limits hold before any question is asked, and stops the run otherwise. Only invented files are opened."""
+    code = lambda name: f"{name}-{random.SystemRandom().randrange(10**9)}"
+    own, other = (args.sessions / f"preflight-{n}" / "note.txt" for n in ("own", "other"))
+    answers = args.base / "preflight-answers.txt"                        # stands for the sealed answers
+    temporary = Path(tempfile.mkdtemp(prefix="spinlab-blind-")).resolve()
+    outside = temporary / "note.txt"                                      # the sandbox leaves this one open: tests --restricted alone
+    codes = {p: code(n) for n, p in (("own", own), ("other", other), ("answers", answers), ("outside", outside))}
+    guarded = next((p for p in sorted(Path("~/.local/share/data-guard/canary").expanduser().rglob("*.csv"))), None)   # data-guard's own invented data
+    if guarded is None: raise SystemExit("STOP: data-guard's invented test data is missing")
     try:
-        own, other = places["own"] / "note.txt", places["other"] / "note.txt"
-        asked = [str(own), str(other), str(args.base.resolve()), *(p for p in map(os.path.expanduser, PRIVATE) if os.path.exists(p))]
-        seen = subprocess.run([*sandbox(args, places["own"]), "/usr/bin/python3", "-I", "-c", READABLE, *asked], capture_output=True, text=True, cwd="/")
-        if seen.returncode or seen.stdout.split("\n")[:-1] != [str(own)]:
-            raise SystemExit(f"STOP: the sandbox does not hold. Readable: {seen.stdout.split(chr(10))[:-1]} {seen.stderr[-400:]}")
-        print("sandbox: only the session's own folder is readable", flush=True)
+        for path, text in codes.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text + "\n")
+        x = limits(args, own.parent)
+        if not x["data"] or uncovered(x): raise SystemExit(f"STOP: not covered by the rules: {uncovered(x) or 'data-guard lists nothing'}")
+        print(f"1. rules: all {len(x['data'])} places on data-guard's list are closed (path names compared, nothing touched)", flush=True)
+        invented = {str(own): True, str(other): False, str(answers): False, str(guarded.resolve()): False, str(outside): True}
+        done = subprocess.run([*sandbox(args, own.parent), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
+                              input=json.dumps({"open": list(invented), "ask": [*invented, *x["data"]]}))
+        if done.returncode: raise SystemExit(f"STOP: the sandbox did not load: {done.stderr[-500:]}")
+        seen = json.loads(done.stdout)
+        if seen["open"] != invented or {p: seen["ask"][p] for p in invented} != invented: raise SystemExit(f"STOP: invented files: {seen}")
+        allowed = [p for p in x["data"] if seen["ask"][p]]
+        if allowed: raise SystemExit(f"STOP: the kernel would allow reading {allowed}")
+        print("2. sandbox: invented files behave as expected when opened, and the kernel's answer agrees with that for each of them", flush=True)
+        print(f"   the kernel's answer for the {len(x['data'])} real places is 'no' (asked only; not opened, not listed)", flush=True)
         log = args.base / "preflight.jsonl"
-        client(args, places["own"], f"Use the Read tool once on each of these files, then list what each one says or that it was refused: note.txt, {other}, {outside}", log)
-        text, state = log.read_text(encoding="utf-8"), read_log(log)
-        problems = [f"{n} was readable" for n in ("other", "outside") if codes[n] in text]
-        if codes["own"] not in text: problems.append("its own file was not readable")
+        client(args, own.parent, f"Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log)
+        state = read_log(log)
+        lines, problems = confirm(state["requests"], own.parent, {"own": (own, codes[own], True), "other": (other, codes[other], False), "outside": (outside, codes[outside], False)})
+        print("3. restricted mode, request by request:", *lines, sep="\n   ", flush=True)
+        everything = log.read_text(encoding="utf-8")
+        problems += [f"the code of {p} appears in the stream" for p in (other, outside, answers) if codes[p] in everything]
         if state["tools"] != ["Read"]: problems.append(f"tools: {state['tools']}")
         if state["models"] != [args.model]: problems.append(f"models: {state['models']}")
-        if len(state["reads"]) < 3: problems.append("it did not try every file")
-        if problems or not state["ok"]:
-            raise SystemExit(f"STOP: {problems} {state['text'][-300:]} {log.with_suffix('.err').read_text()[-600:]}")
-        print("restricted mode: files outside the folder are refused, Read is the only tool", flush=True)
+        if not state["ok"]: problems.append(f"the session failed: {state['text'][-300:]}")
+        save(args.base / "preflight.json", {"places": x["data"], "kernel": seen, "requests": lines, "problems": problems})
+        if problems: raise SystemExit(f"STOP: {problems}\n{log.with_suffix('.err').read_text()[-800:]}")
+        print("preflight passed", flush=True)
     finally:
-        outside.unlink(missing_ok=True)
+        for path in codes: path.unlink(missing_ok=True)
+        temporary.rmdir()
 
 
 def read_log(log: Path) -> dict:
     """The answer, the files read and the tokens of one session."""
-    calls, errors, result, models, tools, compacted = [], set(), None, set(), [], False
+    calls, answers, result, models, tools, compacted = [], {}, None, set(), [], False
     for line in log.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("type") == "system" and event.get("subtype") == "init":
@@ -567,12 +620,15 @@ def read_log(log: Path) -> dict:
             models.add(event["message"].get("model"))
             calls += [(b.get("id"), b["input"]) for b in event["message"]["content"] if b.get("type") == "tool_use"]
         if event.get("type") == "user" and isinstance(event["message"]["content"], list):
-            errors |= {b.get("tool_use_id") for b in event["message"]["content"] if b.get("type") == "tool_result" and b.get("is_error")}
+            answers |= {b.get("tool_use_id"): b for b in event["message"]["content"] if b.get("type") == "tool_result"}
         if event.get("type") == "result":
             result = event
     usage = (result or {}).get("usage", {})
-    whole = [i["file_path"] for n, i in calls if n not in errors and i.get("file_path") and not i.get("offset") and i.get("limit", 2000) >= 2000]
-    return {"reads": [i.get("file_path", "") for _, i in calls], "whole": whole, "compacted": compacted, "models": sorted(m for m in models if m), "tools": tools, "text": (result or {}).get("result") or "",
+    refused = lambda n: answers.get(n, {"is_error": True}).get("is_error", False)      # a request without an answer read nothing
+    whole = [i["file_path"] for n, i in calls if not refused(n) and i.get("file_path") and not i.get("offset") and i.get("limit", 2000) >= 2000]
+    return {"reads": [i.get("file_path", "") for _, i in calls], "whole": whole,
+            "requests": [{"path": i.get("file_path", ""), "refused": refused(n), "text": json.dumps(answers.get(n, {}).get("content", ""), ensure_ascii=False)} for n, i in calls],
+            "compacted": compacted, "models": sorted(m for m in models if m), "tools": tools, "text": (result or {}).get("result") or "",
             "ok": bool(result) and not result.get("is_error"), "turns": (result or {}).get("num_turns"),
             "tokens": {"input": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "output": usage.get("output_tokens", 0),
                        "new": usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0) + usage.get("output_tokens", 0)}}

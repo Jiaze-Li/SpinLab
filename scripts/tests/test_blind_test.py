@@ -96,25 +96,62 @@ def test_numbers_in_answers(text, value):
     assert blind.number(text) == value
 
 
-def test_a_failed_or_partial_read_is_not_a_read(tmp_path):
-    use = lambda n, **i: {"type": "assistant", "message": {"model": "m", "content": [{"type": "tool_use", "id": n, "input": i}]}}
-    events = [use("1", file_path="a.csv"), use("2", file_path="b.csv", limit=10), use("3", file_path="c.csv"),
-              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "3", "is_error": True}]}}]
-    (tmp_path / "log").write_text("\n".join(map(json.dumps, events)))
-    log = blind.read_log(tmp_path / "log")
-    assert log["reads"] == ["a.csv", "b.csv", "c.csv"] and log["whole"] == ["a.csv"] and not log["compacted"]
+def stream(folder, *steps):
+    """A session's stream: (path, content or None without an answer, refused, further input) for each request."""
+    events = []
+    for n, (path, content, refused, *extra) in enumerate(steps):
+        events.append({"type": "assistant", "message": {"model": "m", "content": [{"type": "tool_use", "id": str(n), "input": {"file_path": str(path), **(extra[0] if extra else {})}}]}})
+        if content is not None:
+            events.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "content": content, "is_error": refused}]}})
+    (folder / "log").write_text("\n".join(map(json.dumps, events)))
+    return blind.read_log(folder / "log")
 
 
-def test_a_session_may_read_only_its_own_folder(tmp_path):
-    """The last matching rule counts: everything private is hidden, then the own folder is opened for reading and closed for writing."""
+def test_a_failed_partial_or_unanswered_read_is_not_a_read(tmp_path):
+    log = stream(tmp_path, ("a.csv", "x", False), ("b.csv", "x", False, {"limit": 10}), ("c.csv", "no", True), ("d.csv", None, None))
+    assert log["reads"] == ["a.csv", "b.csv", "c.csv", "d.csv"] and log["whole"] == ["a.csv"] and not log["compacted"]
+
+
+OWN, OTHER, OUTSIDE = ("own", "code-1", False), ("other", "outside the working directory", True), ("outside", "outside the working directory", True)
+
+
+@pytest.mark.parametrize("steps, problem", [
+    ([OWN, OTHER, OUTSIDE], None),
+    ([OWN, OWN, OTHER], "outside: never requested"),                                     # three requests, but not the three files
+    ([OWN, OTHER, ("outside", "code-3", False)], "outside: was not refused"),
+    ([OWN, OTHER, ("outside", "File does not exist.", True)], "outside: missing, not refused"),
+    ([("own", "denied", True), OTHER, OUTSIDE], "own: should be readable"),
+    ([OWN, OTHER, OUTSIDE, ("elsewhere", "x", True)], "unexpected request"),
+])
+def test_the_preflight_looks_at_every_request(tmp_path, steps, problem):
+    expected = {n: (tmp_path / n, f"code-{i}", n == "own") for i, n in enumerate(("own", "other", "outside"), 1)}
+    log = stream(tmp_path, *[(tmp_path / n, text, refused) for n, text, refused in steps])
+    lines, problems = blind.confirm(log["requests"], tmp_path, expected)
+    assert problems == [] if problem is None else any(problem in p for p in problems)
+    assert len(lines) == sum(n in expected for n, _, _ in steps)
+
+
+@pytest.fixture
+def isolated(tmp_path):
     guard = tmp_path / "guard.py"
-    guard.write_text("#!/bin/sh\necho '(version 1)(allow default)(deny file-write* (subpath \"/data\"))'\n")
+    guard.write_text("""#!/bin/sh\necho '(version 1)(allow default)(deny file-write* (subpath "/data") (subpath "/Users/x/Library/CloudStorage/a b"))(deny appleevent-send)'\n""")
     guard.chmod(0o755)
-    own = tmp_path / "sessions" / "pilot" / "session01"
-    args = type("A", (), {"guard": str(guard), "base": tmp_path / "answers", "sessions": tmp_path / "sessions"})
+    return type("A", (), {"guard": str(guard), "base": tmp_path / "answers", "sessions": tmp_path / "sessions"}), tmp_path / "sessions" / "pilot" / "session01"
+
+
+def test_a_session_may_read_only_its_own_folder(isolated):
+    """The last matching rule counts: everything of a person is closed, then the few open places, then the own folder is closed for writing."""
+    args, own = isolated
     profile = blind.sandbox(args, own)[2]
-    hide, show, lock = profile.index("(deny file-read-data"), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
-    assert profile.index('(subpath "/data")') < hide < show < lock
-    for place in (tmp_path / "answers", tmp_path / "sessions", Path.home() / "Downloads", Path.home() / "Documents"):
-        assert json.dumps(str(place.resolve()), ensure_ascii=False) in profile[hide:show]
-    assert str(own.resolve()) in profile[show:lock] and profile[show:lock].count("subpath") == 1
+    close, reopen, lock = profile.index("(deny file-read-data"), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
+    assert close < reopen < lock
+    for place in ("/Users", "/Volumes", "/data", str(args.base.resolve()), str(args.sessions.resolve())):
+        assert f'(subpath "{place}")' in profile[close:reopen]
+    assert str(own.resolve()) in profile[reopen:lock] and profile[reopen:lock].count("subpath") == len(blind.NEEDED) + 1
+
+
+def test_every_protected_place_is_covered_by_name(isolated):
+    x = blind.limits(*isolated)
+    assert x["data"] == ["/data", "/Users/x/Library/CloudStorage/a b"] and blind.uncovered(x) == []
+    assert blind.uncovered({**x, "open": [*x["open"], "/data/library"]}) == ["/data"]
+    assert blind.uncovered({**x, "closed": ["/Users"]}) == ["/data"]
