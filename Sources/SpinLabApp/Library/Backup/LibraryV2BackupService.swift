@@ -23,7 +23,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// Test hook: a thrown error behaves like a crash at that point (nothing is cleaned up).
     /// `afterFileCopy` may also be used to write into the Library and simulate a concurrent writer.
     var faultHook: ((V2BackupFaultPoint) throws -> Void)?
-    var availableCapacity: (URL) -> Int64? = LibraryV2BackupService.volumeAvailableCapacity
+    var importantUsageCapacity: (URL) -> Int64? = LibraryV2BackupService.volumeAvailableCapacity
     var now: () -> Date = { Date() }
 
     init(lease: LibraryWriteLease = .shared, fileManager: FileManager = .default) {
@@ -118,7 +118,14 @@ final class LibraryV2BackupService: @unchecked Sendable {
         // The folder may not exist yet: ask the volume through its nearest existing ancestor.
         var probe = backupDirectory
         while !fileManager.fileExists(atPath: probe.path), probe.path != "/" { probe = probe.deletingLastPathComponent() }
-        if let available = availableCapacity(probe), available < needed {
+        guard var available = importantUsageCapacity(probe) else { return }
+        // Some volumes report zero for the important-usage estimate even with free blocks.
+        // Require a positive ordinary capacity before replacing that zero.
+        if available == 0 {
+            let values = try probe.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+            if let free = values.volumeAvailableCapacity, free > 0 { available = Int64(free) }
+        }
+        if available < needed {
             throw V2BackupError.insufficientSpace(needed: needed, available: available)
         }
     }
