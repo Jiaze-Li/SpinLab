@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - WP1 step ① — Source ingest and audited context amendment
 //
@@ -111,8 +112,7 @@ extension LibraryAssetService {
 
         let sourceID = "src_" + UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
         let sourceRel = "storage/\(sourceID)"
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         let manifest = SourceManifestV1(
             format: AssetRecord.genericSourceFormat, originalFileName: fileName, originalSourcePath: request.context.legacyPath,
             byteSize: bytes.count, sha256: sha, ingestedAt: Self.timestamp()

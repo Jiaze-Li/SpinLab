@@ -69,9 +69,7 @@ struct BatchRecordStore {
         let change = try replace(in: batchURL) { bytes in
             let batch = try build(try bytes.map { try decode($0, in: batchURL) })
             saved = batch
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let encoder = LibraryJSON.encoder()
             let typed = try encoder.encode(batch)
             var payload = try fields(typed, in: batchURL)
             // V2 finds a Batch's Samples by their `batchId`; the list is not stored twice.
@@ -165,8 +163,7 @@ struct BatchRecordStore {
     }
 
     private func decode(_ data: Data, in batchURL: URL) throws -> LibraryBatch {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         do { return try decoder.decode(LibraryBatch.self, from: data) } catch {
             throw BatchRecordError.unreadable(path: url(in: batchURL).path, reason: error.localizedDescription)
         }

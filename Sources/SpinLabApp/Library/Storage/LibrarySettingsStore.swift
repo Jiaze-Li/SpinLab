@@ -47,12 +47,9 @@ final class LibrarySettingsStore {
         self.settingsURL = settingsURL
         self.isolation = isolation
 
-        encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        encoder = LibraryJSON.encoder()
 
-        decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder = LibraryJSON.decoder()
 
         try? fileManager.createDirectory(
             at: settingsURL.deletingLastPathComponent(),

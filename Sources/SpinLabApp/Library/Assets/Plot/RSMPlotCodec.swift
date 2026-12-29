@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// File encoding of a formal RSM Live Plot (`rsm_plot_v1`): the rendered PNG, the binned 2D
 /// reciprocal-space grid as lossless Float64 little-endian (so numbers never depend on the PNG),
@@ -62,8 +63,7 @@ struct RSMPlotCodec {
     }
 
     static func decodeManifest(_ data: Data) throws -> Manifest {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         let manifest = try decoder.decode(Manifest.self, from: data)
         guard manifest.format == format, manifest.schemaVersion == 1 else {
             throw CodecError.unsupportedManifest("\(manifest.format) v\(manifest.schemaVersion)")

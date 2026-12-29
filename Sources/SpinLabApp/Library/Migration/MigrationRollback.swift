@@ -73,8 +73,7 @@ enum MigrationRollback {
         }
         let baseline = try JSONDecoder().decode([V1TreeDigest.Entry].self, from: Data(contentsOf: manifestURL))
         let writes = MigrationTargetManifest.changes(since: baseline, now: try MigrationTargetManifest.compute(rootURL: targetRoot, fileManager: fileManager))
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         try encoder.encode(writes).write(to: MigrationReport.postSwitchWritesURL(directory: reportDirectory, migrationID: migrationID), options: .atomic)
         return writes
     }

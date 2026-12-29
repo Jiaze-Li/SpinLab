@@ -361,9 +361,7 @@ extension LibraryStore {
 
     func writeJSONChecked<T: Encodable>(_ value: T, to url: URL) throws {
         try LibraryWriteLease.shared.ensureWritable(url)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         try encoder.encode(value).write(to: url, options: .atomic)
     }
 }

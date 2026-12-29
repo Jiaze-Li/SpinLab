@@ -206,8 +206,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     private func writeManifest(_ manifest: V2BackupManifest, in snapshotURL: URL) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         try encoder.encode(manifest).write(to: snapshotURL.appending(path: V2BackupManifest.fileName), options: .atomic)
     }
 

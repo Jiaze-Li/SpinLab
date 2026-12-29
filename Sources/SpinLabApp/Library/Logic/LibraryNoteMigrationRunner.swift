@@ -50,8 +50,7 @@ enum LibraryNoteMigrationRunner {
                 expectedLibraryId: args.expectedLibraryId,
                 planURL: args.planURL
             )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let encoder = LibraryJSON.encoder(.manifest)
             let data = try encoder.encode(report)
             try data.write(to: args.resultOutURL, options: .atomic)
             return 0

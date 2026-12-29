@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// WP8 — the settings side of switching to the migrated Library and back (design-11 §6.2 step 7).
 ///
@@ -58,8 +59,7 @@ enum LibraryRootSwitch {
         let record = previousSettingsURL(reportDirectory)
         let alreadySwitched = current.rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path } == newRoot.standardizedFileURL.path
         if !(alreadySwitched && FileManager.default.fileExists(atPath: record.path)) {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
+            let encoder = LibraryJSON.encoder(.compactISO)
             try encoder.encode(current).write(to: record, options: .atomic)
         }
         try faultHook?(.beforeSettingsSwitch)
@@ -72,8 +72,7 @@ enum LibraryRootSwitch {
     static func restore(reportDirectory: URL, store: LibrarySettingsStore = LibrarySettingsStore()) throws -> Bool {
         let url = previousSettingsURL(reportDirectory)
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         store.saveLoggingFailure(rollback(to: try decoder.decode(LibrarySettings.self, from: Data(contentsOf: url))))
         return true
     }

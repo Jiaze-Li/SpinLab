@@ -20,8 +20,7 @@ extension LibraryStore {
             ])
             return []
         }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         do {
             return try decoder.decode([MeasurementSet].self, from: data)
         } catch {
@@ -48,9 +47,7 @@ extension LibraryStore {
             }
             return
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         let data = try encoder.encode(sets)
         try data.write(to: fileURL, options: .atomic)
     }
