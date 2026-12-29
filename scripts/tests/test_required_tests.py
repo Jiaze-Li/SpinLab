@@ -171,6 +171,14 @@ class RecordTests(RequiredTestsCase):
             self.assertEqual(found, {"test": mod.FULL, "commit": HEAD, "env": env, "result": "passed"})
 
 
+    def test_a_record_can_hold_nothing_but_its_four_fields(self):
+        """It is published: a path, an output line or a machine name must not get into it."""
+        for test, commit, env in ((mod.FULL, HEAD, "/Users/x/SpinLab"), (mod.FULL, "a" * 8, None), ("shot.png /tmp/a", HEAD, None),
+                                  (mod.FULL, HEAD, "someones-mac.local")):
+            with self.assertRaises(ValueError):
+                delivery_evidence.test_record(test, commit, True, env)
+
+
 class ReadingTests(unittest.TestCase):
     def test_a_failed_read_is_neither_a_gap_nor_a_pass(self):
         pull = {"number": 1, "head": {"sha": HEAD}, "merge_commit_sha": OTHER, "merged_at": "x"}

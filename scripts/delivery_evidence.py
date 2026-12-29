@@ -93,8 +93,11 @@ def gaps(head: str, comments: list[dict], timeline: list[dict]) -> list[str]:
 def test_record(test: str, commit: str, passed: bool, env: str | None = None) -> str:
     """The line for the acceptance map that says which commit passed a test and where. No path and no data in it."""
     env = env or {"Darwin": "local-macos", "Linux": "local-linux"}.get(platform.system(), "local-other")
-    return (f"<!-- agent-delivery:test-evidence test={test} commit={commit} env={env} "
+    line = (f"<!-- agent-delivery:test-evidence test={test} commit={commit} env={env} "
             f"result={'passed' if passed else 'failed'} -->")
+    if not TEST_RECORD_RE.fullmatch(line):  # it is published, so it can hold these four plain words only
+        raise ValueError("not a test record")
+    return line
 
 
 def describe(record: dict) -> str:

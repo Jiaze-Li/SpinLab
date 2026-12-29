@@ -442,6 +442,8 @@ def main() -> int:
         result["exit"] = execute(args)
     if head and clean_head() == head:
         print_record("research-e2e", head, result["exit"])
+    else:
+        print("[tests] no record for the acceptance map: that needs a whole run of one commit, without uncommitted changes")
     return result["exit"]
 
 
