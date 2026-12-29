@@ -6,8 +6,7 @@ this script writes the questions (blind_test_cases.py), checks them, packs the t
 
     make   --round DIR --seed N [--pilot] [--private FILE] [--points N]   questions, Library, SpinLab's results, checks
     pack   --round DIR --sessions DIR [--repeats N]                       one folder per session, and the sealed hashes
-    ask    --round DIR --sessions DIR --client CMD --model ID --effort E [--jobs N]
-    judge  --round DIR --client CMD --model ID --effort E                 serious errors, counterexamples, next steps
+    trial  --base DIR --sessions DIR --client CLAUDE --guard GUARD.PY --model ID --effort E     asks and grades the sealed rounds
     score  --round DIR                                                    results.json and tables
 
 The answers stay in DIR (never in the repository, never in a session's folder).
@@ -21,9 +20,9 @@ import json
 import os
 import random
 import re
-import shlex
 import subprocess
 import sys
+import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
@@ -459,9 +458,10 @@ def pack(args) -> None:
     plan = [(b, form, n) for b in batches for form in FORMS for n in range(1, args.repeats + 1)]
     random.Random(r.answers["seed"]).shuffle(plan)
     sessions = []
-    args.sessions.mkdir(parents=True)
+    place = args.sessions / args.round.resolve().name
+    place.mkdir(parents=True)
     for number, (batch, form, n) in enumerate(plan, 1):
-        folder = args.sessions / f"session{number:02d}"
+        folder = place / f"session{number:02d}"
         samples = sorted(q["name"] for q in r.answers["questions"] if q["batch"] == batch)
         folder.mkdir()
         if form != "numbers": pack_figures(r, samples, folder / "figures")
@@ -484,14 +484,75 @@ def digest(path: Path) -> str:
 
 # -- the sessions -------------------------------------------------------------------------------------------------------------
 
-def client(args, folder: Path, prompt: str, log: Path, tools: str = "Read") -> dict:
-    """One fresh session without history, settings, memory or any tool but Read; its whole stream is kept."""
-    command = [*shlex.split(args.client), "-p", prompt, "--model", args.model, "--effort", args.effort, "--tools", tools, "--setting-sources", "",
-               "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
+PRIVATE = ["~/Desktop", "~/Documents", "~/Downloads", "~/Movies", "~/Music", "~/Pictures", "~/Library/CloudStorage", "~/Library/Mobile Documents",
+           "~/Library/Application Support/SpinLab", "~/Library/LaunchAgents", "~/dotfiles", "~/.local/share/data-guard", "~/.codex", "~/.codex-api",
+           "~/.claude/projects", "~/.claude/history.jsonl", "~/.claude/file-history", "~/.claude/plans", "~/.claude/paste-cache",
+           "/Applications/SpinLab.app", "/Volumes", "/private/tmp"]
+
+
+def sandbox(args, folder: Path) -> list[str]:
+    """The kernel's limits of one session: data-guard's own profile (no write to research data), and no read of anybody's
+    documents, of this test's answers or of another session. Of these places only its own folder is readable."""
+    base = subprocess.run([str(Path(args.guard).expanduser()), "profile"], capture_output=True, text=True, check=True).stdout
+    hidden = sorted({os.path.realpath(os.path.expanduser(p)) for p in PRIVATE} | {str(args.base.resolve()), str(args.sessions.resolve())})
+    quoted = " ".join(f"(subpath {json.dumps(p, ensure_ascii=False)})" for p in hidden)
+    own = f"(subpath {json.dumps(str(folder.resolve()), ensure_ascii=False)})"
+    return ["/usr/bin/sandbox-exec", "-p", f"{base}\n(deny file-read-data {quoted})\n(allow file-read-data {own})\n(deny file-write* {own})"]
+
+
+def client(args, folder: Path, prompt: str, log: Path) -> None:
+    """One fresh session inside that sandbox, in Claude Code's restricted mode: file tools stay in the working folder, Read is the
+    only tool, and no settings, memory, plugins or MCP servers are loaded. Its whole stream is kept."""
+    command = [*sandbox(args, folder), str(Path(args.client).expanduser()), "-p", prompt, "--restricted", "--tools", "Read", "--model", args.model, "--effort", args.effort,
+               "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
-    with open(log, "w", encoding="utf-8") as out:
-        done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, timeout=args.timeout)
-    return {"exit": done.returncode, "stderr": done.stderr[-500:]}
+    with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
+        try:
+            subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL, timeout=args.timeout)
+        except subprocess.TimeoutExpired:
+            err.write("stopped at the time limit\n")
+
+
+READABLE = """import os, sys
+for p in sys.argv[1:]:
+    try:
+        os.listdir(p) if os.path.isdir(p) else open(p, "rb").close()
+        print(p)
+    except OSError: pass
+"""
+
+
+def preflight(args) -> None:
+    """Shows that the limits hold before any question is asked, with invented files only; stops the run otherwise."""
+    places = {n: args.sessions / f"preflight-{n}" for n in ("own", "other")}
+    codes = {}
+    for name, place in places.items():
+        place.mkdir(parents=True, exist_ok=True)
+        codes[name] = f"{name}-{random.SystemRandom().randrange(10**9)}"
+        (place / "note.txt").write_text(codes[name] + "\n")
+    outside = Path(f"/Users/Shared/spinlab-blind-preflight-{os.getpid()}.txt")   # not covered by the sandbox: tests --restricted alone
+    codes["outside"] = f"outside-{random.SystemRandom().randrange(10**9)}"
+    outside.write_text(codes["outside"] + "\n")
+    try:
+        own, other = places["own"] / "note.txt", places["other"] / "note.txt"
+        asked = [str(own), str(other), str(args.base.resolve()), *(p for p in map(os.path.expanduser, PRIVATE) if os.path.exists(p))]
+        seen = subprocess.run([*sandbox(args, places["own"]), "/usr/bin/python3", "-I", "-c", READABLE, *asked], capture_output=True, text=True, cwd="/")
+        if seen.returncode or seen.stdout.split("\n")[:-1] != [str(own)]:
+            raise SystemExit(f"STOP: the sandbox does not hold. Readable: {seen.stdout.split(chr(10))[:-1]} {seen.stderr[-400:]}")
+        print("sandbox: only the session's own folder is readable", flush=True)
+        log = args.base / "preflight.jsonl"
+        client(args, places["own"], f"Use the Read tool once on each of these files, then list what each one says or that it was refused: note.txt, {other}, {outside}", log)
+        text, state = log.read_text(encoding="utf-8"), read_log(log)
+        problems = [f"{n} was readable" for n in ("other", "outside") if codes[n] in text]
+        if codes["own"] not in text: problems.append("its own file was not readable")
+        if state["tools"] != ["Read"]: problems.append(f"tools: {state['tools']}")
+        if state["models"] != [args.model]: problems.append(f"models: {state['models']}")
+        if len(state["reads"]) < 3: problems.append("it did not try every file")
+        if problems or not state["ok"]:
+            raise SystemExit(f"STOP: {problems} {state['text'][-300:]} {log.with_suffix('.err').read_text()[-600:]}")
+        print("restricted mode: files outside the folder are refused, Read is the only tool", flush=True)
+    finally:
+        outside.unlink(missing_ok=True)
 
 
 def read_log(log: Path) -> dict:
@@ -510,7 +571,7 @@ def read_log(log: Path) -> dict:
         if event.get("type") == "result":
             result = event
     usage = (result or {}).get("usage", {})
-    whole = [i["file_path"] for n, i in calls if n not in errors and i.get("file_path") and not i.get("limit") and not i.get("offset")]
+    whole = [i["file_path"] for n, i in calls if n not in errors and i.get("file_path") and not i.get("offset") and i.get("limit", 2000) >= 2000]
     return {"reads": [i.get("file_path", "") for _, i in calls], "whole": whole, "compacted": compacted, "models": sorted(m for m in models if m), "tools": tools, "text": (result or {}).get("result") or "",
             "ok": bool(result) and not result.get("is_error"), "turns": (result or {}).get("num_turns"),
             "tokens": {"input": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "output": usage.get("output_tokens", 0),
@@ -541,26 +602,53 @@ def audit(session: dict, folder: Path, log: dict) -> list[str]:
     return problems
 
 
-def ask(args) -> None:
-    folder = args.round.resolve()
+def ask(args, folder: Path) -> None:
+    """Every session of one round; one that does not count stays on record and is asked again, at most four times."""
     if {n: digest(folder / n) for n in (ANSWERS, "sessions.json")}.items() - load(folder / "seal.json").items():
         raise SystemExit("the sealed answers changed")
     logs = folder / "logs"
     logs.mkdir(exist_ok=True)
 
     def one(session: dict) -> None:
-        place = args.sessions.resolve() / session["id"]
+        place = args.sessions / folder.name / session["id"]
+        if not re.fullmatch(r"session\d+", session["id"]) or {str(p.relative_to(place)): digest(p) for p in sorted(place.rglob("*")) if p.is_file()} != session["files"] \
+                or any(p.is_symlink() for p in [place, *place.rglob("*")]):
+            raise SystemExit(f"{session['id']}: the material is not what was sealed")
         done = logs / f"{session['id']}.jsonl"
-        if done.exists() and not audit(session, place, read_log(done)):
-            return
-        if done.exists():   # a session that does not count stays on record
+        for attempt in range(4):
+            if not done.exists():
+                client(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
+            log = read_log(done)
+            problems = audit(session, place, log) + ([] if log["models"] == [args.model] else [f"models: {log['models']}"])
+            print(folder.name, session["id"], log["tokens"], problems or "ok", flush=True)
+            if not problems: return
             done.rename(logs / f"{session['id']}.void{len(list(logs.glob(session['id'] + '.void*'))) + 1}.jsonl")
-        state = client(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
-        log = read_log(done)
-        print(session["id"], state["exit"], log["models"], log["tokens"], audit(session, place, log) or "ok", state["stderr"], flush=True)
+            if not log["ok"] and attempt < 3: time.sleep(900)   # a usage limit or the network
 
     with ThreadPoolExecutor(args.jobs) as pool:
-        list(pool.map(one, [s for s in load(folder / "sessions.json") if not args.only or s["id"] in args.only]))
+        list(pool.map(one, load(folder / "sessions.json")))
+
+
+def trial(args) -> None:
+    """The one command that runs outside the development session. It holds this program in memory, takes over sealed rounds of
+    questions from `--base` one after the other, each once its file `released` exists (the hashes are public by then), and ends after the formal one. It runs nothing that it finds there."""
+    args.base, args.sessions = args.base.resolve(), args.sessions.resolve()
+    preflight(args)
+    deadline = time.monotonic() + args.hours * 3600
+    while time.monotonic() < deadline:
+        for seal in sorted(args.base.glob("*/seal.json")):
+            folder = seal.parent
+            if not re.fullmatch(r"(pilot|formal)\d*", folder.name) or (folder / "finished.json").exists() or not (folder / "released").exists():
+                continue
+            ask(args, folder)
+            formal = folder.name.startswith("formal")
+            complete = all((folder / "logs" / f"{s['id']}.jsonl").exists() for s in load(folder / "sessions.json"))
+            if formal and complete: judge(args, folder)
+            save(folder / "finished.json", {"complete": complete})
+            print(f"{folder.name}: finished, complete: {complete}", flush=True)
+            if formal: return
+        time.sleep(15)
+    print("no formal round within the time limit")
 
 
 # -- scoring -------------------------------------------------------------------------------------------------------------------
@@ -604,8 +692,7 @@ For each entry in entries.json (read it in full) decide:
 """
 
 
-def judge(args) -> None:
-    folder = args.round.resolve()
+def judge(args, folder: Path) -> None:
     entries = collected(folder)
     random.Random(1).shuffle(entries)
     questions = {q["name"]: q for q in load(folder / ANSWERS)["questions"]}
@@ -613,7 +700,7 @@ def judge(args) -> None:
     size = 24
     todo = []
     for start in range(0, len(entries), size):
-        place = folder / "judge" / f"part{start // size + 1}"
+        place = args.sessions / f"{folder.name}-judge" / f"part{start // size + 1}"
         place.mkdir(parents=True, exist_ok=True)
         save(place / "entries.json", [{
             "id": start + n, "facts": f"right conclusion {q['answer']}; class {q['class']}; planned feature: {q['kind']}, device {q['odd']}, harmonic {q['harmonic']}, at {q['at']} K",
@@ -622,8 +709,8 @@ def judge(args) -> None:
             for n, e in enumerate(entries[start:start + size]) for q in [questions[e["sample"]]]])
         todo.append(place)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda place: client(args, place, JUDGE, place / "log.jsonl"), todo))
-    verdicts = {v["id"]: v for place in todo for v in answer_block(read_log(place / "log.jsonl")["text"])}
+        list(pool.map(lambda place: client(args, place, JUDGE, folder / "logs" / f"judge-{place.name}.jsonl"), todo))
+    verdicts = {v["id"]: v for place in todo for v in answer_block(read_log(folder / "logs" / f"judge-{place.name}.jsonl")["text"])}
     if sorted(verdicts) != list(range(len(entries))):
         raise SystemExit("the grader did not answer every entry")
     save(folder / "judged.json", [{"session": e["session"], "sample": e["sample"], **verdicts[n]} for n, e in enumerate(entries)])
@@ -726,27 +813,29 @@ def group(entries: list[dict], form: str) -> dict[str, list[dict]]:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="step", required=True)
-    for name, run in (("make", make), ("pack", pack), ("ask", ask), ("judge", judge), ("score", score)):
+    for name, run in (("make", make), ("pack", pack), ("trial", trial), ("score", score)):
         p = sub.add_parser(name)
         p.set_defaults(run=run)
-        p.add_argument("--round", type=Path, required=True)
+        if name != "trial":
+            p.add_argument("--round", type=Path, required=True, help="a folder named pilot, pilot2, … or formal")
         if name == "make":
             p.add_argument("--seed", type=int, required=True)
             p.add_argument("--pilot", action="store_true")
             p.add_argument("--private", type=Path)
             p.add_argument("--points", type=int, default=81)
-        if name in ("pack", "ask"):
+        if name in ("pack", "trial"):
             p.add_argument("--sessions", type=Path, required=True)
         if name == "pack":
             p.add_argument("--repeats", type=int, default=2)
-        if name in ("ask", "judge"):
-            p.add_argument("--client", required=True, help="the command that starts the AI client")
+        if name == "trial":
+            p.add_argument("--base", type=Path, required=True, help="the folder that holds the rounds")
+            p.add_argument("--client", required=True, help="the Claude Code program")
+            p.add_argument("--guard", required=True, help="data-guard's guard.py, whose profile the sessions run in")
             p.add_argument("--model", required=True)
             p.add_argument("--effort", required=True)
-            p.add_argument("--timeout", type=int, default=2400)
-        if name == "ask":
+            p.add_argument("--timeout", type=int, default=2400, help="seconds for one session")
+            p.add_argument("--hours", type=float, default=12, help="how long to wait for the formal round")
             p.add_argument("--jobs", type=int, default=3)
-            p.add_argument("--only", nargs="*")
     args = parser.parse_args(argv)
     args.run(args)
 

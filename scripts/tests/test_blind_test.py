@@ -103,3 +103,18 @@ def test_a_failed_or_partial_read_is_not_a_read(tmp_path):
     (tmp_path / "log").write_text("\n".join(map(json.dumps, events)))
     log = blind.read_log(tmp_path / "log")
     assert log["reads"] == ["a.csv", "b.csv", "c.csv"] and log["whole"] == ["a.csv"] and not log["compacted"]
+
+
+def test_a_session_may_read_only_its_own_folder(tmp_path):
+    """The last matching rule counts: everything private is hidden, then the own folder is opened for reading and closed for writing."""
+    guard = tmp_path / "guard.py"
+    guard.write_text("#!/bin/sh\necho '(version 1)(allow default)(deny file-write* (subpath \"/data\"))'\n")
+    guard.chmod(0o755)
+    own = tmp_path / "sessions" / "pilot" / "session01"
+    args = type("A", (), {"guard": str(guard), "base": tmp_path / "answers", "sessions": tmp_path / "sessions"})
+    profile = blind.sandbox(args, own)[2]
+    hide, show, lock = profile.index("(deny file-read-data"), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
+    assert profile.index('(subpath "/data")') < hide < show < lock
+    for place in (tmp_path / "answers", tmp_path / "sessions", Path.home() / "Downloads", Path.home() / "Documents"):
+        assert json.dumps(str(place.resolve()), ensure_ascii=False) in profile[hide:show]
+    assert str(own.resolve()) in profile[show:lock] and profile[show:lock].count("subpath") == 1
