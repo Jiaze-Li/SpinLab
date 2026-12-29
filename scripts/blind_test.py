@@ -496,20 +496,22 @@ def client(args, folder: Path, prompt: str, log: Path, tools: str = "Read") -> d
 
 def read_log(log: Path) -> dict:
     """The answer, the files read and the tokens of one session."""
-    reads, result, models, tools, failed = [], None, set(), [], 0
+    calls, errors, result, models, tools, compacted = [], set(), None, set(), [], False
     for line in log.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("type") == "system" and event.get("subtype") == "init":
             tools = event.get("tools", [])
+        compacted |= event.get("subtype") == "compact_boundary"
         if event.get("type") == "assistant":
             models.add(event["message"].get("model"))
-            reads += [b["input"].get("file_path", "") for b in event["message"]["content"] if b.get("type") == "tool_use"]
+            calls += [(b.get("id"), b["input"]) for b in event["message"]["content"] if b.get("type") == "tool_use"]
         if event.get("type") == "user" and isinstance(event["message"]["content"], list):
-            failed += sum(1 for b in event["message"]["content"] if b.get("type") == "tool_result" and b.get("is_error"))
+            errors |= {b.get("tool_use_id") for b in event["message"]["content"] if b.get("type") == "tool_result" and b.get("is_error")}
         if event.get("type") == "result":
             result = event
     usage = (result or {}).get("usage", {})
-    return {"reads": reads, "failedReads": failed, "models": sorted(m for m in models if m), "tools": tools, "text": (result or {}).get("result") or "",
+    whole = [i["file_path"] for n, i in calls if n not in errors and i.get("file_path") and not i.get("limit") and not i.get("offset")]
+    return {"reads": [i.get("file_path", "") for _, i in calls], "whole": whole, "compacted": compacted, "models": sorted(m for m in models if m), "tools": tools, "text": (result or {}).get("result") or "",
             "ok": bool(result) and not result.get("is_error"), "turns": (result or {}).get("num_turns"),
             "tokens": {"input": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "output": usage.get("output_tokens", 0),
                        "new": usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0) + usage.get("output_tokens", 0)}}
@@ -521,14 +523,12 @@ def answer_block(text: str) -> list[dict]:
 
 
 def audit(session: dict, folder: Path, log: dict) -> list[str]:
-    """Why a session does not count: it left its folder, did not read its material, or did not answer every Sample."""
+    """Why a session does not count: it left its folder, did not read all of its material in full, or did not answer every Sample."""
     problems = []
     inside = folder.resolve()
-    read = set()
-    for path in log["reads"]:
-        place = (inside / path).resolve()
-        if inside not in place.parents: problems.append(f"read outside its folder: {path}")
-        else: read.add(str(place.relative_to(inside)))
+    problems += [f"read outside its folder: {path}" for path in log["reads"] if inside not in (inside / path).resolve().parents]
+    read = {str(place.relative_to(inside)) for place in ((inside / path).resolve() for path in log["whole"]) if inside in place.parents}
+    if log["compacted"]: problems.append("its context was compacted")
     if log["tools"] and set(log["tools"]) - {"Read"}: problems.append(f"had other tools: {log['tools']}")
     unread = [f for f in session["files"] if f not in read and f != "task.md"]
     if unread: problems.append(f"did not read {len(unread)} files: {unread[:4]}")

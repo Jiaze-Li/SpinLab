@@ -84,13 +84,22 @@ def test_no_reliable_form_means_no_choice():
 
 def test_audit_finds_outside_reads_and_missing_answers(tmp_path):
     session = {"files": {"conditions.csv": "", "guide.md": ""}, "samples": ["PN1"]}
-    log = {"reads": [str(tmp_path / "conditions.csv"), "/etc/hosts"], "tools": ["Read"], "text": '```json\n{"answers": [{"sample": "PN2"}]}\n```', "ok": True}
+    log = {"reads": [str(tmp_path / "conditions.csv"), "/etc/hosts"], "whole": [str(tmp_path / "conditions.csv")], "compacted": True, "tools": ["Read"], "text": '```json\n{"answers": [{"sample": "PN2"}]}\n```', "ok": True}
     text = " ".join(blind.audit(session, tmp_path, log))
-    assert "outside its folder: /etc/hosts" in text and "did not read 1 files" in text and "PN2" in text
-    log = {"reads": ["conditions.csv", "guide.md"], "tools": ["Read"], "text": '```json\n{"answers": [{"sample": "PN1"}]}\n```', "ok": True}
+    assert "outside its folder: /etc/hosts" in text and "did not read 1 files" in text and "PN2" in text and "compacted" in text
+    log = {"reads": ["conditions.csv", "guide.md"], "whole": ["conditions.csv", "guide.md"], "compacted": False, "tools": ["Read"], "text": '```json\n{"answers": [{"sample": "PN1"}]}\n```', "ok": True}
     assert blind.audit(session, tmp_path, log) == []
 
 
 @pytest.mark.parametrize("text, value", [("30deg", 30), ("30°", 30), ("3ω", 3), (None, 0), (-1.5, -1.5)])
 def test_numbers_in_answers(text, value):
     assert blind.number(text) == value
+
+
+def test_a_failed_or_partial_read_is_not_a_read(tmp_path):
+    use = lambda n, **i: {"type": "assistant", "message": {"model": "m", "content": [{"type": "tool_use", "id": n, "input": i}]}}
+    events = [use("1", file_path="a.csv"), use("2", file_path="b.csv", limit=10), use("3", file_path="c.csv"),
+              {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "3", "is_error": True}]}}]
+    (tmp_path / "log").write_text("\n".join(map(json.dumps, events)))
+    log = blind.read_log(tmp_path / "log")
+    assert log["reads"] == ["a.csv", "b.csv", "c.csv"] and log["whole"] == ["a.csv"] and not log["compacted"]
