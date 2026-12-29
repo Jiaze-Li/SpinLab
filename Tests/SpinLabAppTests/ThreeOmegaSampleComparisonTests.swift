@@ -234,6 +234,7 @@ struct ThreeOmegaSampleComparisonTests {
         #expect(r.notComparableGroups[0].distinctAngles == [0.0])
         #expect(r.deviceSeries.count == 2)
         let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature)
+        #expect(!notes.contains { $0.contains("No temperature was measured") })
         #expect(notes.contains { $0.contains("one crystal angle only") && $0.contains("0deg_A") && $0.contains("0deg_B") })
     }
 
