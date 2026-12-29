@@ -49,6 +49,10 @@ struct AssetFileEntry: Codable, Equatable, Sendable {
 }
 
 struct AssetRecord: Equatable, Sendable, Identifiable {
+    /// Generic `assets.format` of every newly ingested Source. The instrument/container is shown
+    /// from context, file suffix and the standardization outcome, not from this value.
+    static let genericSourceFormat = "source_file_v1"
+
     let id: String
     let kind: String
     let format: String
@@ -152,6 +156,21 @@ struct LoadedDataset<Dataset> {
     let revision: Int
     let dataset: Dataset
     let sourceAvailability: SourceAvailability
+}
+
+enum AssetDeletionTarget: Equatable, Sendable {
+    case source(String)
+    case dataset(String)
+    /// A formal Plot: only the Plot is removed; its input Datasets stay.
+    case plot(String)
+    case attachment(String)  // a photo already in the photo Trash
+
+    var assetID: String {
+        switch self {
+        case let .source(id), let .dataset(id), let .plot(id), let .attachment(id):
+            return id
+        }
+    }
 }
 
 struct PermanentDeletionPlan: Codable, Equatable, Sendable {

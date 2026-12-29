@@ -8,10 +8,6 @@ import Foundation
 // Whether a file can later be standardized or analysed is none of its business.
 
 extension LibraryAssetService {
-    /// Generic `assets.format` of every newly ingested Source. The instrument/container is shown
-    /// from context, file suffix and the standardization outcome, not from this value.
-    static let genericSourceFormat = "source_file_v1"
-
     struct SourceIngestOpPayload: Codable {
         var sourceID: String
         var sourceRelPath: String
@@ -118,7 +114,7 @@ extension LibraryAssetService {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let manifest = SourceManifestV1(
-            format: Self.genericSourceFormat, originalFileName: fileName, originalSourcePath: request.context.legacyPath,
+            format: AssetRecord.genericSourceFormat, originalFileName: fileName, originalSourcePath: request.context.legacyPath,
             byteSize: bytes.count, sha256: sha, ingestedAt: Self.timestamp()
         )
         let files = [
@@ -137,7 +133,7 @@ extension LibraryAssetService {
             try db.execute("DELETE FROM asset_operations WHERE operation_id = ? AND state = 'aborted';", [.text(request.operationID)])
             try insertOperation(db, id: request.operationID, type: "ingest_source", state: "pending", payload: try encodeJSON(payload))
             try insertAsset(
-                db, id: sourceID, kind: "source", format: Self.genericSourceFormat, status: "staging",
+                db, id: sourceID, kind: "source", format: AssetRecord.genericSourceFormat, status: "staging",
                 relPath: sourceRel, revision: 1, sha256: sha, byteSize: Int64(bytes.count),
                 originalFilename: fileName, files: entries, now: Self.timestamp()
             )

@@ -421,7 +421,7 @@ struct LibraryV2AssetsSection: View {
         case "dat": return "PPMS data"
         case "lvm": return "Zurich LVM"
         case "txt": return "Text data"
-        default: return format == LibraryAssetService.genericSourceFormat ? "Unclassified" : format
+        default: return format == AssetRecord.genericSourceFormat ? "Unclassified" : format
         }
     }
 
@@ -469,7 +469,7 @@ struct LibraryV2AssetsSection: View {
 
     private func beginDeleteSource(_ group: SampleSourceGroup) {
         actionError = nil
-        let target = LibraryAssetService.AssetDeletionTarget.source(group.source.id)
+        let target = AssetDeletionTarget.source(group.source.id)
         switch appState.planV2AssetDeletion(target: target) {
         case let .success(plan):
             confirmationContext = DeletionConfirmationContext(
@@ -500,7 +500,7 @@ struct LibraryV2AssetsSection: View {
 
     private func beginDeleteDataset(_ dataset: AssetRecord, sourceTitle: String) {
         actionError = nil
-        let target = LibraryAssetService.AssetDeletionTarget.dataset(dataset.id)
+        let target = AssetDeletionTarget.dataset(dataset.id)
         switch appState.planV2AssetDeletion(target: target) {
         case let .success(plan):
             confirmationContext = DeletionConfirmationContext(
