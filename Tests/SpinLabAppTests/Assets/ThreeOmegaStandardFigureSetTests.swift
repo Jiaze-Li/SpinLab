@@ -86,13 +86,20 @@ struct ThreeOmegaStandardFigureSetTests {
         #expect(third.figure.unit == "mΩ" && third.figure.conditions.method == nil && third.figure.temperatureK.map { abs($0 - 30) < 0.02 } == true)
         // One loop is one series: one colour, one solid line, one label, both directions inside it.
         let labels = third.payload.series.map(\.label)
-        // A device measured twice is still one device: one colour, the plain width, one legend entry.
-        #expect(labels == ["0°", "0°", "30°", "60°"], "\(labels)")
+        // A device measured twice keeps its colour; the number and the shade tell its sweeps apart (#1020).
+        #expect(labels == ["0° #1", "0° #2", "30°", "60°"], "\(labels)")
         #expect(third.payload.series.allSatisfy { !$0.dashed && $0.x.count == 41 && $0.lineWidth == 2.0 })
-        #expect(third.payload.series.map { $0.metadata[ThreeOmegaLoopDrawing.legendHiddenKey] == "1" } == [false, true, false, false])
+        #expect(third.payload.series.map(\.colorSlot) == [0, 0, 1, 2])
+        #expect(third.payload.series.map(\.colorShade) == [nil, 0.5, nil, nil])
         let layout = WorkbenchPlotLayout.compute(options: .init(), payload: third.payload, legendPoint: nil)
-        #expect(layout.legendRows.count == 3 && layout.legendRows.map(\.originalLabel) == ["0°", "30°", "60°"])
-        #expect(third.data.curves.filter { $0.role == "sweep" }.map(\.label).contains("0° #2"), "the stored curves still tell the sweeps apart")
+        #expect(layout.legendRows.map(\.originalLabel) == ["0° #1", "0° #2", "30°", "60°"])
+        #expect(third.figure.caption.contains("not the order of measurement"))
+        // The values drawn are the stored curve values, whatever the shade.
+        for (series, id) in zip(third.payload.series, [a, repeated].map(\.dataset).sorted() + [b.dataset, c.dataset]) {
+            #expect(series.sourceRef == id)
+        }
+        let labelled = Dictionary(grouping: third.data.curves.filter { $0.role == "sweep" }, by: \.label).mapValues { Set($0.compactMap(\.datasetID)) }
+        #expect(labelled["0° #1"] == [[a, repeated].map(\.dataset).sorted()[0]] && labelled["0° #2"] == [[a, repeated].map(\.dataset).sorted()[1]])
         // The direction stays in the stored curve values.
         #expect(Set(third.data.curves.filter { $0.role == "sweep" }.compactMap(\.branch)) == ["up", "down"])
         #expect(!third.data.curves.contains { $0.role == "hfe" })
@@ -472,6 +479,33 @@ struct ThreeOmegaStandardFigureSetTests {
         let groups = ThreeOmegaStandardFigureRun.unusedGroups(items)
         #expect(groups.shown.map(\.count) == [40, 5] && groups.more == 0)
         #expect(groups.shown[0].examples.count == 3 && groups.shown[0].reason == "not confirmed as a 3ω measurement")
+    }
+
+    @Test("A repeated sweep has the same number in every harmonic, also when one harmonic of the other sweep is missing")
+    func repeatNumbersAcrossHarmonics() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        let full = try base.add(e, device: "0deg", csv: T.csv())
+        let partial = try (0..<3).map { try base.add(e, device: "0deg", csv: T.csv(harmonics: ["3", "3", "3"], instruments: ["10"], salt: 10 + $0)) }
+        _ = try base.add(e, device: "30deg", csv: T.csv())
+        let out = try figures(e).1
+        let order = ([full] + partial).map(\.dataset).sorted()
+        let number = try #require(order.firstIndex(of: full.dataset)) + 1
+        for spec in out.figures {
+            let label = try #require(spec.payload.series.first { $0.sourceRef == full.dataset }?.label)
+            #expect(label == "0° #\(number)", "\(spec.figure.harmonic)ω")
+        }
+        let third = try #require(out.figures.first { $0.figure.harmonic == 3 })
+        #expect(third.payload.series.map(\.colorShade) == [nil, 0.5, -0.4, 0.25, nil], "four sweeps of one device, four shades")
+    }
+
+    @Test("The fit lines of a repeated sweep have the sweep's shade")
+    func fitLinesFollowTheShade() throws {
+        let e = try R.env(); defer { R.P.cleanup(e) }
+        for salt in 1...2 { _ = try base.add(e, device: "0deg", csv: T.csv(salt: salt)) }
+        _ = try base.add(e, device: "30deg", csv: T.csv())
+        let out = try figures(e, request: S.Request(views: [.fit])).1
+        let series = try #require(out.figures.first { $0.figure.harmonic == 3 }).payload.series
+        #expect(series.first { $0.label == "0° #2 HFE" }?.colorShade == 0.5 && series.first { $0.label == "0° #1 HFE" }?.colorShade == nil)
     }
 
     /// Devices that differ from each other, with a background and an offset to remove, several Samples with different angles

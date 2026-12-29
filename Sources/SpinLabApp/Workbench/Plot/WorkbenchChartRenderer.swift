@@ -56,6 +56,15 @@ struct WorkbenchChartRenderer {
         CGColor(red: 0.090, green: 0.745, blue: 0.812, alpha: 1), // C9 cyan
     ]
 
+    /// The palette colour of a series, in its shade.
+    static func color(of series: WorkbenchPlotSeries, at index: Int) -> CGColor {
+        let base = seriesColors[(series.colorSlot ?? index) % seriesColors.count]
+        guard let shade = series.colorShade, shade != 0, let c = base.components, c.count == 4 else { return base }
+        let toward: CGFloat = shade > 0 ? 1 : 0, amount = CGFloat(min(abs(shade), 1))
+        let mixed = c[0..<3].map { $0 + (toward - $0) * amount }
+        return CGColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: c[3])
+    }
+
     // MARK: - Public
 
     func renderPNG(payload: WorkbenchPlotPayload, options: Options = .init(), style: WorkbenchChartStyle = .init(), layout: WorkbenchPlotLayout? = nil) throws -> Data {
@@ -222,7 +231,7 @@ struct WorkbenchChartRenderer {
         ctx.clip(to: layout.plotRect)
         for (i, series) in payload.series.enumerated() {
             guard series.x.count == series.y.count, !series.x.isEmpty else { continue }
-            let color = Self.seriesColors[(series.colorSlot ?? i) % Self.seriesColors.count]
+            let color = Self.color(of: series, at: i)
             let drawDots = series.renderMode == .scatter || series.renderMode == .lineAndScatter
             let drawLine = series.renderMode == .line    || series.renderMode == .lineAndScatter
 
@@ -507,7 +516,7 @@ struct WorkbenchChartRenderer {
 
         for row in rows {
             guard let (seriesIndex, s) = seriesLookup[row.identityKey] else { continue }
-            let color = Self.seriesColors[(s.colorSlot ?? seriesIndex) % Self.seriesColors.count]
+            let color = Self.color(of: s, at: seriesIndex)
             let showDot  = s.renderMode == .scatter || s.renderMode == .lineAndScatter
             let showLine = s.renderMode == .line    || s.renderMode == .lineAndScatter
 

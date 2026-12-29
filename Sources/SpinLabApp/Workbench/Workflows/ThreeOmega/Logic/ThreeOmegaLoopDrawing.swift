@@ -15,11 +15,20 @@ enum ThreeOmegaLoopDrawing {
         var metadata: [String: String] = [:]
         /// nil = the series' position in the palette.
         var colorSlot: Int? = nil
+        /// nil = the colour itself (`WorkbenchPlotSeries.colorShade`).
+        var colorShade: Double? = nil
         /// nil = the plain width.
         var lineWidth: Double? = nil
     }
 
-    /// Series metadata key: "1" keeps the series out of the legend (a repeat of a loop that already has its entry).
+    /// The shade of repeat number 1, 2, 3, …: the colour itself, then lighter and darker by turns. A shade belongs to the
+    /// number alone, so it does not change when a sweep is added. After the fifth they start again; the number still tells.
+    static func shade(ofRepeat number: Int) -> Double? {
+        let shades: [Double?] = [nil, 0.5, -0.4, 0.25, -0.2]
+        return shades[max(number - 1, 0) % shades.count]
+    }
+
+    /// Series metadata key: "1" keeps the series out of the legend.
     static let legendHiddenKey = "legendHidden"
 
     /// Display units of the axes (nil = the default unit of the quantity).
@@ -39,7 +48,8 @@ enum ThreeOmegaLoopDrawing {
                 sourceRef: line.sourceRef,
                 sampleID: line.sampleID,
                 metadata: line.metadata,
-                colorSlot: line.colorSlot
+                colorSlot: line.colorSlot,
+                colorShade: line.colorShade
             )
             if let width = line.lineWidth { series.lineWidth = width }
             return series

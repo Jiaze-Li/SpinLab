@@ -121,7 +121,7 @@ The next session has no memory of this one. What it needs must stand in the save
 
 - **Topic overview:** the question, the current judgment with its scope, the evidence that decides it and the strongest counterexample, each with its figure as recorded and processed (`topics submit --views raw,processed` stores both; the default is processed only).
 - **Experiment tracking:** every item as a table: ID, kind, status, what and under which conditions, why, what remains, what would change the judgment.
-- **Analysis history:** which earlier claims this round supports, revises or overturns and why, by update; old and new readings side by side, never averaged into one. Repeated sweeps of a device share one colour in a figure, so say which loop is which.
+- **Analysis history:** which earlier claims this round supports, revises or overturns and why, by update; old and new readings side by side, never averaged into one. In a figure the repeated sweeps of a device are shades of one colour, numbered `#1`, `#2`; the numbers are not the order of measurement, so say which Dataset is the old one and which the new one.
 
 ## Saving and Publishing
 
