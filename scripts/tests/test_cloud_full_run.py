@@ -359,6 +359,49 @@ class AcceptanceTests(GitHubTestCase):
         self.assertEqual(needed([]), [])
 
 
+class EvidenceTests(unittest.TestCase):
+    """The command reuses a pass that exists and ends with the evidence of every required test."""
+
+    def accept(self, before, after, status=0):
+        import required_tests as tests
+
+        def results(state):
+            return [tests.Result(t, {**dict.fromkeys(tests.TESTS, tests.UNNEEDED), **state}[t]) for t in tests.TESTS]
+
+        self.out = io.StringIO()
+        with mock.patch.object(tests, "of_head", side_effect=[results(before), results(after)]), \
+             mock.patch.object(mod, "minimum_checks", lambda _: [["./scripts/run_full_tests.sh", "--final"],
+                                                                {"id": "research-e2e", "argv": [], "required": True}]), \
+             mock.patch.object(mod, "acceptance", return_value=status) as started, contextlib.redirect_stdout(self.out):
+            code = mod.accept(HEAD)
+        return code, started.call_args.args[1]
+
+    def test_a_pass_that_exists_asks_for_no_mac(self):
+        import required_tests as tests
+        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
+        self.assertEqual(self.accept(passed, passed), (0, []))
+        self.assertEqual(self.accept({**passed, tests.FULL: tests.MISSING}, passed), (0, [mod.SWIFT]))
+
+    def test_it_works_when_the_file_is_the_program(self):
+        """Started as a command, its suites are other objects than those that required_tests imports."""
+        import required_tests as tests
+        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
+        copies = [mod.Suite(s.title, s.filter) for s in (mod.SWIFT, mod.RESEARCH)]
+        with mock.patch.object(mod, "SWIFT", copies[0]), mock.patch.object(mod, "RESEARCH", copies[1]):
+            self.assertEqual(self.accept(passed, passed), (0, []))
+
+    def test_any_required_test_without_a_pass_fails(self):
+        import required_tests as tests
+        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
+        for state in (tests.MISSING, tests.NOT_RUN, tests.FAILED, tests.UNREAD):
+            for test in (tests.PYTHON, tests.PYTHON_MAC, tests.TARGETED):
+                self.assertEqual(self.accept(passed, {**passed, test: state})[0], 1)
+                self.assertIn("NOT VERIFIED", self.out.getvalue())
+
+    def test_a_failed_required_check_still_fails(self):
+        self.assertEqual(self.accept({}, {}, status=1)[0], 1)
+
+
 class SecondQueueTests(GitHubTestCase):
     def polls(self, queue, minutes):
         """What the machine guard does while the Mac is busy."""

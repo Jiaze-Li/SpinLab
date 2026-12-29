@@ -192,8 +192,11 @@ class CheckupSection(unittest.TestCase):
         with mock.patch.object(checkup, "gh", fake.gh):
             text = checkup.delivery_section([{"number": n} for n in range(1, 8)])
         self.assertIn("交付证据缺口（4 个 PR）", text)
+        self.assertIn("必要测试证据（7 个 PR 有缺口）", text)  # the replay holds no commits: unverified, not "none"
+        self.assertIn("未验证 7", text)
         for n in (2, 3, 6, 7):
             self.assertIn(f"- [ ] #{n}（", text)
+        text = text.split("## 必要测试证据")[0]
         for n in (1, 4, 5):
             self.assertNotIn(f"- [ ] #{n}（", text)
         self.assertEqual(fake.writes, [])

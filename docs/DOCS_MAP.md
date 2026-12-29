@@ -21,7 +21,7 @@ Everything here is editable: to change what a document covers, its role or its c
 | Document | Role | Code it describes | Kept true by |
 |---|---|---|---|
 | [CLAUDE.md](../CLAUDE.md) | entry | | |
-| [AGENTS.md](../AGENTS.md) | entry | `.github/workflows/`, `scripts/architecture_checkup.py`, `scripts/delivery_evidence.py`, `scripts/check_required_actions.sh`, `scripts/build_desktop_app.sh` | `scripts/check_docs.py` |
+| [AGENTS.md](../AGENTS.md) | entry | `.github/workflows/`, `scripts/architecture_checkup.py`, `scripts/delivery_evidence.py`, `scripts/required_tests.py`, `scripts/check_required_actions.sh`, `scripts/build_desktop_app.sh` | `scripts/check_docs.py` |
 | [README.md](../README.md) | entry | | |
 | [docs/DOCS_MAP.md](DOCS_MAP.md) | entry | `scripts/check_docs_map.py` | `scripts/check_docs_map.py` |
 | [docs/architecture/INDEX.md](architecture/INDEX.md) | rule | `scripts/architecture_rules.json`, `scripts/check_architecture.py` | `scripts/check_architecture.py`, `scripts/check_docs.py` |

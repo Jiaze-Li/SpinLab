@@ -9,15 +9,18 @@ AGENTS.md › Default delivery: the merge gate leaves three records on the PR:
 
 The map records acceptance. The bot reviews a different, earlier step and may
 have run before slow checks. These records do not prove the claims in the map.
-The periodic checkup verifies them and uses the same timelines for rework leads.
+So the command also shows whether each required test has a pass that can be checked
+(scripts/required_tests.py). The periodic checkup lists both and uses the same
+timelines for rework leads.
 
 Usage: python3 scripts/delivery_evidence.py PR [PR ...]      (needs `gh`)
        python3 scripts/delivery_evidence.py --records FILE   (offline replay)
-Exit: 0 every PR has all records, 1 a gap was found, 2 the records could not be read.
+Exit: 0 every PR has all records and tests, 1 a gap was found, 2 the records could not be read.
 """
 from __future__ import annotations
 
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -27,6 +30,10 @@ from typing import Callable
 BOT_LOGINS = {"jiaze-claude-review-bot", "jiaze-claude-review-bot[bot]"}
 BOT_MARKER = "<!-- agent-delivery:v1 -->"
 MAP_RE = re.compile(r"<!--\s*agent-delivery:acceptance-map\s+head=([0-9a-f]{7,40})\s*-->")
+# One test that ran, where GitHub keeps no record of it. The commands that run the tests print this line.
+TEST_RECORD_RE = re.compile(r"<!--\s*agent-delivery:test-evidence\s+test=(?P<test>[\w-]+)\s+commit=(?P<commit>[0-9a-f]{40})"
+                            r"\s+env=(?P<env>[\w-]+)\s+result=(?P<result>passed|failed|not-run)\s*-->")
+UNFINISHED = {"queued", "in_progress", "waiting", "pending", "requested"}
 LINUX_CHECK = "python-suite"  # the job name in .github/workflows/python-suite.yml
 JSON_BLOCK_RE = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 
@@ -83,6 +90,13 @@ def gaps(head: str, comments: list[dict], timeline: list[dict]) -> list[str]:
     return found
 
 
+def test_record(test: str, commit: str, passed: bool, env: str | None = None) -> str:
+    """The line for the acceptance map that says which commit passed a test and where. No path and no data in it."""
+    env = env or {"Darwin": "local-macos", "Linux": "local-linux"}.get(platform.system(), "local-other")
+    return (f"<!-- agent-delivery:test-evidence test={test} commit={commit} env={env} "
+            f"result={'passed' if passed else 'failed'} -->")
+
+
 def describe(record: dict) -> str:
     """One line for a PR's gaps, naming the HEAD the map or bot result was for when it differs."""
     codes = record["gaps"]
@@ -105,7 +119,7 @@ def record_for(number: int, pull: dict, comments: list[dict], timeline: list[dic
     run = str(latest.get("run_id", ""))
     full = old_heads and (latest.get("review") or {}).get("kind") == "full" and run.isdecimal()
     return {"number": number, "head": head, "gaps": gaps(head, comments, timeline),
-            "map_heads": old_heads, "timeline": timeline, "full_review_run": run if full else None}
+            "map_heads": old_heads, "timeline": timeline, "pull": pull, "comments": comments, "full_review_run": run if full else None}
 
 
 def _gh_json(*args: str):
@@ -117,13 +131,17 @@ def _paginated(endpoint: str, gh_json: Callable) -> list[dict]:
     return [item for page in pages for item in page]
 
 
+def comments_of(number: int, gh_json: Callable = _gh_json) -> list[dict]:
+    return _paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100", gh_json)
+
+
 def fetch_records(numbers: list[int], gh_json: Callable = _gh_json) -> list[dict]:
     """Records of the given PRs from GitHub; raises RecordsError when any read fails."""
     records = []
     for number in numbers:
         try:
             pull = gh_json("api", f"repos/{{owner}}/{{repo}}/pulls/{number}")
-            comments = _paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100", gh_json)
+            comments = comments_of(number, gh_json)
             timeline = _paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/timeline?per_page=100", gh_json)
         except (subprocess.CalledProcessError, ValueError, TypeError) as error:
             raise RecordsError(f"#{number}: {error}") from error
@@ -146,7 +164,7 @@ def require_ready_review(head: str, gh_json: Callable = _gh_json) -> int:
         number = pull["number"]
         if pull["draft"]:
             raise ReviewPending(f"#{number} is still a Draft. Run the quick checks, mark it Ready and wait for the review")
-        comments = _paginated(f"repos/{{owner}}/{{repo}}/issues/{number}/comments?per_page=100", gh_json)
+        comments = comments_of(number, gh_json)
     except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError) as error:
         detail = (getattr(error, "stderr", None) or str(error)).strip()[:200]
         raise RecordsError(f"the review result could not be read ({detail})") from error
@@ -156,6 +174,14 @@ def require_ready_review(head: str, gh_json: Callable = _gh_json) -> int:
     if results[-1].get("status") != "READY":
         raise ReviewPending(f"the review of #{number} at {head[:8]} is not READY ({results[-1].get('status')})")
     return number
+
+
+def linux_python_states(head: str, gh_json: Callable = _gh_json) -> set[str]:
+    """How GitHub's runs of the Python suite for ``head`` ended, or their status. Empty: none ran."""
+    answer = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs"
+                     f"?filter=latest&per_page=100&check_name={LINUX_CHECK}")
+    states = {r["conclusion"] or r["status"] for r in answer["check_runs"] if r["app"]["slug"] == "github-actions"}
+    return states - {"skipped", "cancelled"}
 
 
 def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
@@ -170,16 +196,13 @@ def require_linux_python(head: str, gh_json: Callable = _gh_json) -> None:
     """
     start = "Start it with `gh workflow run python-suite.yml --ref <branch>`"
     try:
-        answer = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs"
-                         f"?filter=latest&per_page=100&check_name={LINUX_CHECK}")
-        states = {r["conclusion"] or r["status"] for r in answer["check_runs"] if r["app"]["slug"] == "github-actions"}
+        states = linux_python_states(head, gh_json)
     except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError) as error:
         detail = (getattr(error, "stderr", None) or str(error)).strip()[:200]
         raise RecordsError(f"GitHub's part of the Python suite could not be read ({detail})") from error
-    states -= {"skipped", "cancelled"}
     if not states:
         raise RecordsError(f"GitHub has not run its part of the Python suite for {head[:8]}. {start}")
-    if unfinished := states & {"queued", "in_progress", "waiting", "pending", "requested"}:
+    if unfinished := states & UNFINISHED:
         raise RecordsError(f"GitHub's part of the Python suite is not finished for {head[:8]} "
                            f"({', '.join(sorted(unfinished))}). Try again when it is")
     if states != {"success"}:
@@ -226,9 +249,17 @@ def main(argv: list[str]) -> int:
     except (RecordsError, OSError, ValueError, KeyError, IndexError) as error:
         print(f"未验证：交付记录读取不完整（{error}）")
         return 2
+    incomplete = False
     for record in records:
         print(f"#{record['number']}  {record['head'][:8]}  {describe(record)}")
-    return 1 if any(r["gaps"] for r in records) else 0
+        incomplete |= bool(record["gaps"])
+        if argv[:1] != ["--records"]:  # the offline replay holds no commits
+            import required_tests
+
+            results = required_tests.of_pull(record["pull"], record["comments"])
+            print("\n".join(f"    {result}" for result in results))
+            incomplete |= bool(required_tests.gaps(results))
+    return int(incomplete)
 
 
 if __name__ == "__main__":

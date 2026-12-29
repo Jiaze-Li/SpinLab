@@ -46,7 +46,8 @@ issue unblocks.
 
 The issue also lists the batch's delivery-evidence gaps (``scripts/delivery_evidence.py``:
 merged PRs without a Draft → Ready event, a pr-bot READY or an acceptance map for the
-merged HEAD); an incomplete read is listed as unverified.
+merged HEAD) and the required tests without a pass that can be checked
+(``scripts/required_tests.py``); an incomplete read is listed as unverified.
 
 ``--replay FILE`` runs the trigger (or ``--status``) against recorded or
 synthetic data in a JSON file instead of GitHub; writes are printed, never sent.
@@ -68,6 +69,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_duplicate_implementations as copies  # noqa: E402
 import delivery_evidence  # noqa: E402  (scripts/ is not a package)
+import required_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LABEL = "architecture-checkup"
@@ -640,7 +642,8 @@ def delivery_section(batch: list[dict], previous: list[dict] | None = None) -> s
                                                   lambda *a: json.loads(gh(*a)))
     except Exception as error:  # noqa: BLE001  any failure must show in the issue, never vanish
         return delivery_evidence.section(None, f"{type(error).__name__}: {error}")
-    body = delivery_evidence.section(records)
+    body = delivery_evidence.section(records) + required_tests.section(
+        [(r["number"], required_tests.of_pull(r.get("pull", {}), r.get("comments", []))) for r in records])
     try:
         return body + rework_section(records, previous or [])
     except (subprocess.CalledProcessError, OSError, ValueError, TypeError, KeyError):

@@ -139,23 +139,34 @@ class CandidateTests(unittest.TestCase):
 class WhereAFullRunCanPassTests(unittest.TestCase):
     """Without Swift, and inside a sandbox, a full run on this machine can only fail (#1027)."""
 
-    def final(self, swift, sandboxed):
+    def final(self, swift, sandboxed, status=0, args=("--final",)):
         import cloud_full_run
 
         with mock.patch.object(mod, "candidate", return_value="head"), mock.patch.object(mod, "require_review"), \
              mock.patch.object(mod.shutil, "which", return_value=swift), \
              mock.patch.object(mod, "sandboxed", return_value=sandboxed), \
-             mock.patch.object(mod, "main", return_value=0) as here, mock.patch.dict(os.environ), \
+             mock.patch.object(mod, "main", return_value=status) as here, mock.patch.dict(os.environ), \
+             mock.patch.object(mod, "print_record") as self.record, \
              mock.patch.object(cloud_full_run, "SecondQueue", return_value=mock.Mock(look=mock.Mock(return_value=False))), \
              mock.patch.object(cloud_full_run, "run", return_value=0) as github:
             os.environ.pop("SPINLAB_MACHINE_GUARDED", None)
-            self.assertEqual(mod.run_suite("swift", ["--final"]), 0)
+            self.assertEqual(mod.run_suite("swift", list(args)), status)
         return "github" if github.called else "here" if here.called else None
 
     def test_only_an_unrestricted_mac_does_the_full_run_itself(self):
         for expected, swift, sandboxed in (("here", "/usr/bin/swift", False), ("github", "/usr/bin/swift", True), ("github", None, False)):
             with self.subTest(swift=swift, sandboxed=sandboxed):
                 self.assertEqual(self.final(swift, sandboxed), expected)
+
+    def test_a_run_that_github_does_not_know_leaves_a_record(self):
+        """Without one, a full run on Jack's Mac and a forgotten one look the same (#1031)."""
+        for status in (0, 1):
+            self.final("/usr/bin/swift", False, status)
+            self.record.assert_called_once_with("full-swift", "head", status, None)
+        self.final("/usr/bin/swift", True)
+        self.record.assert_not_called()  # GitHub has the run of this commit
+        self.final("/usr/bin/swift", True, args=("--final", "--without-review", "one run of #1 and #2"))
+        self.record.assert_called_once_with("full-swift", "head", 0, "github")
 
     @unittest.skipUnless(sys.platform == "darwin", "sandboxes of macOS")
     def test_a_sandbox_is_recognised(self):

@@ -420,6 +420,14 @@ def candidate() -> str:
     return head
 
 
+def clean_head() -> Optional[str]:
+    """HEAD when the checkout holds exactly that commit, else None."""
+    try:
+        return candidate()
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
 def require_review(head: str, reason: Optional[str] = None) -> None:
     """A full run is the last step: it starts only after the review of this commit passed.
 
@@ -452,6 +460,14 @@ def require_linux_python(head: str) -> None:
     print("[tests] GitHub's part of the Python suite passed", flush=True)
 
 
+def print_record(test: str, head: str, status: int, env: Optional[str] = None) -> None:
+    """The line for the acceptance map (scripts/required_tests.py). GitHub knows nothing of a run on this machine."""
+    import delivery_evidence
+
+    print("[tests] put this line into the acceptance map, also in that of every other pull request this commit contains:\n"
+          + delivery_evidence.test_record(test, head, status == 0, env), flush=True)
+
+
 def run_suite(suite: str, args: Sequence[str]) -> int:
     root = Path(__file__).resolve().parent.parent
     os.chdir(root)
@@ -459,6 +475,13 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
     command = (["./scripts/run_full_tests.sh"] if swift else [sys.executable, "scripts/run_python_tests.py"])
     command.append("--spinlab-guarded")
     expected = None
+
+    def recorded(status: int, env: Optional[str] = None) -> int:
+        # A GitHub run of the pull request's own commit is found without a record.
+        if expected and (env is None or len(args) == 3):
+            print_record("full-swift" if swift else "python-mac" if len(args) == 1 else "python-suite", expected, status, env)
+        return status
+
     if list(args) == ["--final"] or (
             len(args) == 3 and list(args[:2]) == ["--final", "--without-review"] and args[2].strip()):
         expected = candidate()
@@ -481,7 +504,7 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
 
             if sandboxed():
                 print("[tests] this session runs in a sandbox, where Chrome and folder bookmarks fail: a GitHub Mac does the run", flush=True)
-            return cloud_full_run.run(expected)
+            return recorded(cloud_full_run.run(expected), "github")
     elif len(args) == 3 and list(args[:2]) == ["--diagnostic", "--reason"] and args[2].strip():
         if swift:
             os.environ["SPINLAB_TEST_DIAGNOSTIC"] = "1"
@@ -500,18 +523,18 @@ def run_suite(suite: str, args: Sequence[str]) -> int:
         status = subprocess.call(command)
         if expected and status == 0 and candidate() != expected:
             raise ValueError("HEAD changed during verification. Discard this result.")
-        return status
+        return recorded(status)
     if not (swift and expected):  # only the full Swift run has a second queue
-        return main(["--", *command], expected=expected)
+        return recorded(main(["--", *command], expected=expected))
     import cloud_full_run
 
     second_queue = cloud_full_run.SecondQueue(expected)
     if second_queue.look(start=False):  # an earlier command was cut off
-        return second_queue.result()
+        return recorded(second_queue.result(), "github")
     try:
-        return main(["--", *command], expected=expected, second_queue=second_queue)
+        return recorded(main(["--", *command], expected=expected, second_queue=second_queue))
     except StartedElsewhere:
-        return second_queue.result()
+        return recorded(second_queue.result(), "github")
     except BaseException:
         second_queue.give_up()
         raise
