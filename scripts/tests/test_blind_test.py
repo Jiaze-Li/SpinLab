@@ -1,5 +1,7 @@
 """The questions and the scoring of the blind test (#678); SpinLab's part runs with `blind_test.py make`."""
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -140,18 +142,20 @@ def isolated(tmp_path):
 
 
 def test_a_session_may_read_only_its_own_folder(isolated):
-    """The last matching rule counts: everything of a person is closed, then the few open places, then the own folder is closed for writing."""
+    """The last matching rule counts: all reading is closed, then the few open places, then the own folder is closed for writing."""
     args, own = isolated
     profile = blind.sandbox(args, own)[2]
-    close, reopen, lock = profile.index("(deny file-read-data"), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
-    assert close < reopen < lock
-    for place in ("/Users", "/Volumes", "/data", str(args.base.resolve()), str(args.sessions.resolve())):
-        assert f'(subpath "{place}")' in profile[close:reopen]
-    assert str(own.resolve()) in profile[reopen:lock] and profile[reopen:lock].count("subpath") == len(blind.NEEDED) + 1
+    close, reopen, lock = profile.index('(deny file-read-data (subpath "/"))'), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
+    assert profile.index('(subpath "/data")') < close < reopen < lock and profile.count("(allow file-read") == 1
+    opened = {json.loads(p) for p in re.findall(r'\(subpath ("[^"]*")\)', profile[reopen:lock])}
+    assert opened == {os.path.realpath(os.path.expanduser(p)) for p in blind.NEEDED} | {str(own.resolve())}
+    personal = {p for p in opened if p.startswith(str(Path.home()))} - {str(own.resolve())}
+    assert personal <= {str(Path.home() / p) for p in (".local/share/claude", ".claude.json", ".claude/.credentials.json", "Library/Keychains")}
+    assert not opened & {"/", "/Users", "/private", "/private/tmp", "/private/var", "/opt", "/Applications", "/Library", "/Volumes", str(args.base.resolve()), str(args.sessions.resolve())}
 
 
 def test_every_protected_place_is_covered_by_name(isolated):
     x = blind.limits(*isolated)
     assert x["data"] == ["/data", "/Users/x/Library/CloudStorage/a b"] and blind.uncovered(x) == []
     assert blind.uncovered({**x, "open": [*x["open"], "/data/library"]}) == ["/data"]
-    assert blind.uncovered({**x, "closed": ["/Users"]}) == ["/data"]
+    assert blind.uncovered({**x, "open": [*x["open"], "/Users/x"]}) == ["/Users/x/Library/CloudStorage/a b"]

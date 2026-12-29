@@ -485,28 +485,28 @@ def digest(path: Path) -> str:
 
 # -- the sessions -------------------------------------------------------------------------------------------------------------
 
-# Every place that can hold a person's files is closed for reading; of the home folder, Claude Code needs these to start and sign in.
-CLOSED = ["/Users", "/Volumes", "/private/tmp"]
-NEEDED = ["~/.local/share/claude", "~/.claude.json", "~/.claude/.credentials.json", "~/Library/Keychains"]
+# Reading is closed everywhere; these are open again: macOS itself, and what Claude Code needs to start and sign in.
+NEEDED = ["/System", "/usr/lib", "/usr/bin", "/usr/sbin", "/usr/share", "/usr/libexec", "/bin", "/sbin", "/Library/Apple", "/Library/Keychains", "/Library/Preferences",
+          "/Library/Security", "/dev", "/private/etc", "/private/var/db", "/private/var/run", "/private/var/select",
+          "~/.local/share/claude", "~/.claude.json", "~/.claude/.credentials.json", "~/Library/Keychains"]
 
 
 def quoted(paths) -> str:
     return " ".join(f"(subpath {json.dumps(str(p), ensure_ascii=False)})" for p in paths)
 
 
-def limits(args, folder: Path) -> dict:
+def limits(args, folder: Path, *more: str) -> dict:
     """What one session may not and may read. `data` are the places that data-guard's own profile protects from writing:
     its list, which it refuses to print when SpinLab uses a Library or archive that the list misses."""
     base = subprocess.run([str(Path(args.guard).expanduser()), "profile"], capture_output=True, text=True, check=True).stdout
     data = [json.loads(p) for p in re.findall(r'\(subpath ("(?:[^"\\]|\\.)*")\)', base[:base.index("(deny appleevent-send)")])]
-    return {"base": base, "data": data, "closed": sorted({*CLOSED, *data, str(args.base.resolve()), str(args.sessions.resolve())}),
-            "open": [os.path.realpath(os.path.expanduser(p)) for p in NEEDED] + [str(folder.resolve())]}
+    return {"base": base, "data": data, "open": [os.path.realpath(os.path.expanduser(p)) for p in [*NEEDED, *more, folder]]}
 
 
-def sandbox(args, folder: Path) -> list[str]:
-    """data-guard's profile, then no reading of the closed places, then the few open ones (the last matching rule counts)."""
-    x = limits(args, folder)
-    return ["/usr/bin/sandbox-exec", "-p", f"{x['base']}\n(deny file-read-data {quoted(x['closed'])})\n(allow file-read-data {quoted(x['open'])})\n"
+def sandbox(args, folder: Path, *more: str) -> list[str]:
+    """data-guard's profile, then no reading at all, then the few open places (the last matching rule counts)."""
+    x = limits(args, folder, *more)
+    return ["/usr/bin/sandbox-exec", "-p", f"{x['base']}\n(deny file-read-data (subpath \"/\"))\n(allow file-read-data (literal \"/\") {quoted(x['open'])})\n"
             f"(deny file-write* {quoted([folder.resolve()])})"]
 
 
@@ -516,20 +516,33 @@ def inside(path: str, parent: str) -> bool:
 
 def uncovered(x: dict) -> list[str]:
     """Protected data places that a session could read by the rules. Compares path names only; no such place is touched."""
-    return [d for d in x["data"] if not any(inside(d, c) for c in x["closed"]) or any(inside(d, o) or inside(o, d) for o in x["open"])]
+    return [d for d in x["data"] if any(inside(d, o) or inside(o, d) for o in x["open"])]
 
 
-def client(args, folder: Path, prompt: str, log: Path) -> None:
+def client(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
     """One fresh session inside that sandbox, in Claude Code's restricted mode: file tools stay in the working folder, Read is the
     only tool, and no settings, memory, plugins or MCP servers are loaded. Its whole stream is kept."""
-    command = [*sandbox(args, folder), os.path.realpath(os.path.expanduser(args.client)), "-p", prompt, "--restricted", "--tools", "Read", "--model", args.model, "--effort", args.effort,
-               "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
-    with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
-        try:
-            subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL, timeout=args.timeout)
-        except subprocess.TimeoutExpired:
-            err.write("stopped at the time limit\n")
+    with tempfile.TemporaryDirectory(prefix="spinlab-blind-", ignore_cleanup_errors=True) as temporary:
+        command = [*sandbox(args, folder, temporary, keychain_cache(), *more), os.path.realpath(os.path.expanduser(args.client)), "-p", prompt, "--restricted", "--tools", "Read",
+                   "--model", args.model, "--effort", args.effort, "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+                   "--output-format", "stream-json", "--verbose"]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "TMPDIR": temporary, "CLAUDE_CODE_TMPDIR": temporary}
+        with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
+            try:
+                subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL, timeout=args.timeout)
+            except subprocess.TimeoutExpired:
+                err.write("stopped at the time limit\n")
+
+
+def keychain_cache() -> str:
+    """macOS's own index of the keychain modules, read at sign-in."""
+    return subprocess.run(["/usr/bin/getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True, check=True).stdout.strip() + "mds"
+
+
+def python_home() -> str:
+    """Apple's developer tools, which hold the Python of the probe."""
+    path = subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, text=True, check=True).stdout.strip()
+    return path.removesuffix("/Contents/Developer")
 
 
 # `open` opens an invented file. `ask` only asks the kernel whether reading would be allowed (access(2), as data-guard does for
@@ -569,7 +582,7 @@ def preflight(args) -> None:
     own, other = (args.sessions / f"preflight-{n}" / "note.txt" for n in ("own", "other"))
     answers = args.base / "preflight-answers.txt"                        # stands for the sealed answers
     temporary = Path(tempfile.mkdtemp(prefix="spinlab-blind-")).resolve()
-    outside = temporary / "note.txt"                                      # the sandbox leaves this one open: tests --restricted alone
+    outside = temporary / "note.txt"                                      # opened in the sandbox for this check only: tests --restricted alone
     codes = {p: code(n) for n, p in (("own", own), ("other", other), ("answers", answers), ("outside", outside))}
     guarded = next((p for p in sorted(Path("~/.local/share/data-guard/canary").expanduser().rglob("*.csv"))), None)   # data-guard's own invented data
     if guarded is None: raise SystemExit("STOP: data-guard's invented test data is missing")
@@ -577,11 +590,12 @@ def preflight(args) -> None:
         for path, text in codes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text + "\n")
-        x = limits(args, own.parent)
+        extra = [str(temporary), python_home()]
+        x = limits(args, own.parent, *extra)
         if not x["data"] or uncovered(x): raise SystemExit(f"STOP: not covered by the rules: {uncovered(x) or 'data-guard lists nothing'}")
-        print(f"1. rules: all {len(x['data'])} places on data-guard's list are closed (path names compared, nothing touched)", flush=True)
+        print(f"1. rules: all {len(x['data'])} places on data-guard's list stay closed (path names compared, nothing touched)", flush=True)
         invented = {str(own): True, str(other): False, str(answers): False, str(guarded.resolve()): False, str(outside): True}
-        done = subprocess.run([*sandbox(args, own.parent), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
+        done = subprocess.run([*sandbox(args, own.parent, *extra), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
                               input=json.dumps({"open": list(invented), "ask": [*invented, *x["data"]]}))
         if done.returncode: raise SystemExit(f"STOP: the sandbox did not load: {done.stderr[-500:]}")
         seen = json.loads(done.stdout)
@@ -591,7 +605,7 @@ def preflight(args) -> None:
         print("2. sandbox: invented files behave as expected when opened, and the kernel's answer agrees with that for each of them", flush=True)
         print(f"   the kernel's answer for the {len(x['data'])} real places is 'no' (asked only; not opened, not listed)", flush=True)
         log = args.base / "preflight.jsonl"
-        client(args, own.parent, f"Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log)
+        client(args, own.parent, f"Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log, str(temporary))
         state = read_log(log)
         lines, problems = confirm(state["requests"], own.parent, {"own": (own, codes[own], True), "other": (other, codes[other], False), "outside": (outside, codes[outside], False)})
         print("3. restricted mode, request by request:", *lines, sep="\n   ", flush=True)
