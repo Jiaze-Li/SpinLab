@@ -341,7 +341,7 @@ async function harmonicReport({ open, run, text, quality, shot }) {
   const colours = (selector) => run(`[...new Set([...document.querySelectorAll('${selector} polyline')].map((l) => l.dataset.device + (l.dataset.repeat > 0 ? ' #' + l.dataset.repeat : '') + ' ' + l.getAttribute('stroke')))].sort()`);
   const legend = (selector) => run(`[...document.querySelectorAll('${selector} .hr-legend span')].map((s) => s.innerText.replace('°', 'deg') + ' ' + s.style.getPropertyValue('--trace')).sort()`);
   const main = await colours('.hr-selected');
-  assert.deepEqual(main.map((c) => c.replace(/ (#[0-9a-f]{6}|color-mix.*)$/, '')), ['0deg', '0deg #1', '0deg #2', '30deg', '60deg'], 'the two sweeps of 0° at 80 K are numbered');
+  assert.deepEqual(main.map((c) => c.replace(/ (#[0-9a-f]{6}|color-mix.*)$/, '')).sort(), ['0deg', '0deg #1', '0deg #2', '30deg', '60deg'], 'the two sweeps of 0° at 80 K are numbered');
   const drawn = await run(`['1', '2'].map((n) => getComputedStyle(document.querySelector('.hr-selected polyline[data-device="0deg"][data-repeat="' + n + '"]')).stroke)`);
   assert.ok(drawn.every((c) => c && c !== 'none') && drawn[0] !== drawn[1], 'a repeat is drawn in another shade: ' + drawn);
   assert.deepEqual(await legend('.hr-selected'), main);
