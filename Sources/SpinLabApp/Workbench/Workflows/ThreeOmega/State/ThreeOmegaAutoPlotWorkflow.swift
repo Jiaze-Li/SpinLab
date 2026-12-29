@@ -185,7 +185,7 @@ struct ThreeOmegaAutoPlotWorkflow: AutoPlotWorkflowRunning {
         case let .prepared(made): prepared = made
         case .empty:
             if tab == .rahe1omegaVsDevice || tab == .rahe3omegaVsDevice {
-                return .ended(.skipped("No temperature was measured on two or more devices with a readable angle, so there is nothing to compare."))
+                return .ended(.skipped(ThreeOmegaSampleComparison.noComparisonMessage))
             }
             return .ended(.skipped("The figure has nothing to draw."))
         }

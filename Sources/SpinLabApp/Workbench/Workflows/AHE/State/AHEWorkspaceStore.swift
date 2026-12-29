@@ -457,10 +457,6 @@ extension AHEWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 extension AHEWorkspaceStore: ActiveChartProviding {
 
-    var activeChartPNG: Data? { tabs.activeImageData }
-
-    var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-
     var activeChartSampleKeys: [String] { lastRenderedSampleKeys }
 
     func buildActiveChartMetrics() -> [PendingMetricEntry] {
@@ -804,9 +800,4 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             generatedAt: Date()
         )
     }
-
-    var activeImageData: Data? { tabs.activeImageData }
-    var activePdfData: Data? { tabs.activePdfData }
-    var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
-    var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
 }

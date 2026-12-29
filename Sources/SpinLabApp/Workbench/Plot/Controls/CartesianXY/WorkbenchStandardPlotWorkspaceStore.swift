@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// A Cartesian XY workflow store whose plot state lives in a `TabRenderManager` — AHE, IV, RT,
-/// XY Rotation and 3ω. The plot style edits (axis labels, legend position, series labels
+/// XY Rotation and 3ω. The active tab outputs, plot style edits (axis labels, legend position, series labels
 /// and visibility, axis ranges, tick counts) and the shared display settings are the same for all
 /// of them, so they are written once here as default implementations (rule 1b in
 /// `docs/architecture/INDEX.md`; `scripts/check_duplicate_implementations.py` keeps new copies
@@ -23,6 +23,13 @@ protocol WorkbenchTabRenderedPlotStore: WorkbenchCartesianXYPlottingStore {
 }
 
 extension WorkbenchTabRenderedPlotStore {
+    var activeImageData: Data? { tabs.activeImageData }
+    var activeChartPNG: Data? { activeImageData }
+    var activePdfData: Data? { tabs.activePdfData }
+    var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
+    var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
+    var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
+
     var seriesRenderMode: SeriesRenderMode {
         get { tabs.seriesRenderMode }
         set { tabs.seriesRenderMode = newValue }
@@ -90,7 +97,7 @@ extension WorkbenchTabRenderedPlotStore {
 /// reordering state lives only in `tabs.activeState.seriesOrder`), so folding those two
 /// through this protocol would silently disable AHE's series drag-reorder. RSM and 3ω are
 /// intentionally excluded — see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; 3ω shares
-/// only the style edits above through `WorkbenchTabRenderedPlotStore`.
+/// the tab outputs and style edits above through `WorkbenchTabRenderedPlotStore`.
 @MainActor
 protocol WorkbenchStandardPlotWorkspaceStore: WorkbenchWorkspaceProviding, WorkbenchTabRenderedPlotStore
 where PlotTab: CaseIterable & Identifiable, PlotTab.AllCases: RandomAccessCollection {
