@@ -319,7 +319,7 @@ def accept(head: str) -> int:
 
     before = {r.test: r.state for r in required_tests.of_head(head)}
     missing = [suite for suite in needed_suites(minimum_checks(head))
-               if before.get(next(t for t, s in required_tests.CLOUD.items() if s == suite)) != required_tests.PASSED]
+               if before.get(next(t for t, s in required_tests.CLOUD.items() if s is suite)) != required_tests.PASSED]
     status = acceptance(head, missing)
     results = required_tests.of_head(head)
     print("\n".join(f"[tests] {result}" for result in results), flush=True)
@@ -421,4 +421,6 @@ def main(args: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import cloud_full_run  # the one copy that required_tests also imports
+
+    sys.exit(cloud_full_run.main(sys.argv[1:]))

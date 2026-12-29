@@ -3,6 +3,7 @@ import contextlib
 import io
 import pathlib
 import re
+import runpy
 import subprocess
 import sys
 import unittest
@@ -382,13 +383,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.accept(passed, passed), (0, []))
         self.assertEqual(self.accept({**passed, tests.FULL: tests.MISSING}, passed), (0, [mod.SWIFT]))
 
-    def test_it_works_when_the_file_is_the_program(self):
-        """Started as a command, its suites are other objects than those that required_tests imports."""
-        import required_tests as tests
-        passed = {tests.FULL: tests.PASSED, tests.RESEARCH: tests.PASSED}
-        copies = [mod.Suite(s.title, s.filter) for s in (mod.SWIFT, mod.RESEARCH)]
-        with mock.patch.object(mod, "SWIFT", copies[0]), mock.patch.object(mod, "RESEARCH", copies[1]):
-            self.assertEqual(self.accept(passed, passed), (0, []))
+    def test_the_command_uses_the_module_that_required_tests_imports(self):
+        """Run as a program, the file would otherwise exist twice, and its suites would equal none of the others."""
+        with mock.patch.object(mod, "main", return_value=7) as main, mock.patch.object(sys, "argv", ["x", "acceptance"]), \
+             self.assertRaises(SystemExit) as end:
+            runpy.run_path(str(ROOT / "scripts/cloud_full_run.py"), run_name="__main__")
+        main.assert_called_once_with(["acceptance"])
+        self.assertEqual(end.exception.code, 7)
 
     def test_any_required_test_without_a_pass_fails(self):
         import required_tests as tests
