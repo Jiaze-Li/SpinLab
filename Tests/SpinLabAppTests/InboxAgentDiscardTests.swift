@@ -180,6 +180,22 @@ struct InboxAgentDiscardTests {
         #expect(result.files.first { $0.path == "a/x.log" }?.outcome == "kept")
     }
 
+    @Test("discard keeps matching bytes reached through an escaping folder or a file symlink")
+    func discardRejectsLinks() throws {
+        let input = try Self.tempFolder("input")
+        let outside = try Self.tempFolder("outside")
+        defer { [input, outside].forEach { try? FileManager.default.removeItem(at: $0) } }
+        try Self.write("log", "x.log", in: outside)
+        try FileManager.default.createSymbolicLink(at: input.appending(path: "escape"), withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(at: input.appending(path: "link.log"), withDestinationURL: outside.appending(path: "x.log"))
+        let entries = ["escape/x.log", "link.log"].map {
+            InboxAgentPreview.FileEntry(path: $0, role: "other", bytes: 3, state: "local",
+                                        sha256: AssetHashing.sha256Hex(Data("log".utf8)), discard: "strayLog")
+        }
+        let result = InboxAgentDiscardRunner(inputRoot: input) { _ in Issue.record("Unsafe discard") }.run(entries)
+        #expect(result.kept == 2)
+    }
+
     @Test("a discarded file that changes after the confirmation makes the plan stale and nothing is trashed")
     func changedAfterConfirmationIsStale() throws {
         try withSeededRulesBook { _, _ in

@@ -46,15 +46,24 @@ enum InboxAgentInputCleanup {
         return entries.sorted { $0.path < $1.path }
     }
 
+    /// Call immediately before each removal. A previous removal may have changed the next file.
+    static func verifiedInput(_ path: String, in root: URL, sha256: String) -> URL? {
+        let url = root.appending(path: path, directoryHint: .notDirectory)
+        guard InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: root),
+              let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType, type == .typeRegular,
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha256 else { return nil }
+        return url
+    }
+
     /// Runs the cleaning of a confirmed run, after its archive and Library steps.
     struct Runner {
         let inputRoot: URL
         /// The archive writer of each input path (its measurement's folder, or the other files' folder).
         let writers: [String: InboxAgentArchiveWriter]
-        var remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        let remove: (URL) throws -> Void
         /// The one-step run (#601) moves a checked file to the Trash through `remove` instead of deleting it; the
         /// result then says "movedToTrash".
-        var movesToTrash = false
+        let movesToTrash: Bool
 
         /// `alsoEmptied`: input paths the discard step moved to the Trash, whose folders may be empty now.
         func run(plan: InboxAgentPreview, result: InboxAgentApplyResult, alsoEmptied: [String] = []) -> InboxAgentApplyResult.Cleanup {
@@ -88,10 +97,7 @@ enum InboxAgentInputCleanup {
                 guard let writer = writers[entry.path], writer.holdsSameBytes(at: file.archivedAs, sha256: sha) else {
                     record(entry.path, "kept", "The archive does not hold the same bytes at \(file.archivedAs)."); continue
                 }
-                let url = inputRoot.appending(path: file.path, directoryHint: .notDirectory)
-                guard InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: inputRoot),
-                      let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType, type == .typeRegular,
-                      let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha else {
+                guard let url = verifiedInput(file.path, in: inputRoot, sha256: sha) else {
                     record(entry.path, "kept", "The input file changed or cannot be read."); continue
                 }
                 do {
