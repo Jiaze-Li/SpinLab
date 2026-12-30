@@ -1,31 +1,62 @@
 import Foundation
+import os
 import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
+// Limit simultaneous fixtures competing for the global commit lock. The writer test still races a real thread.
 /// WP0 — writers that run while a backup is taken, crashes between its steps, and tampering.
-@Suite("WP0: backup under concurrent writes, crashes and tampering", .isolatedWriteLease)
+@Suite("WP0: backup under concurrent writes, crashes and tampering", .isolatedWriteLease, .serialized)
 struct V2BackupConcurrencyTests {
     typealias S = V2BackupTestSupport
 
     @Test("Service commits issued during the backup wait for the lock; the snapshot passes every check")
     func serviceWritersAreSerialized() throws {
+        let file = try S.T.writeFixture(seed: 11)
         let lib = try S.makeRichLibrary(withPending: false)
-        defer { lib.cleanup() }
-        let stop = AtomicFlag()
-        let writer = Thread {
-            var seed: Float = 10
-            while !stop.isSet {
-                seed += 1
-                _ = try? S.T.ingest(lib.scenario, file: try S.T.writeFixture(seed: seed), target: lib.scenario.uidA)
+        var writing = false
+        // If the worker stalls, leave its private files for the process reaper.
+        defer { if !writing { lib.cleanup() } }
+        let service = lib.service()
+        let lease = LibraryWriteLease.testScoped
+        let attempted = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        let outcome = OSAllocatedUnfairLock(initialState: Result<AssetIngestResult, Error>?.none)
+
+        service.faultHook = { point in
+            guard point == .beforeManifest else { return }
+            try #require(!writing)
+            writing = true
+            Thread.detachNewThread {
+                defer { finished.signal() }
+                let result = Result {
+                    let lock = LibraryAssetService.commitLock
+                    let acquired = lock.try()
+                    if acquired { lock.unlock() }
+                    attempted.signal()
+                    try #require(!acquired, "the backup must own the commit lock")
+                    return try LibraryWriteLease.$testScoped.withValue(lease) {
+                        try S.T.ingest(lib.scenario, file: file, target: lib.scenario.uidA)
+                    }
+                }
+                outcome.withLock { $0 = result }
             }
+            // Wait only for the probe. The commit cannot finish until createBackup releases the lock.
+            try #require(attempted.wait(timeout: .now() + 10) == .success)
         }
-        writer.start()
-        defer { stop.set() }
-        var snapshots: [URL] = []
-        for _ in 0..<3 { snapshots.append(try lib.service().createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory)) }
-        stop.set()
-        for snapshot in snapshots { _ = try lib.service().verifyBackup(at: snapshot) }
+
+        let backup = Result { try service.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory) }
+        if writing {
+            try #require(finished.wait(timeout: .now() + 30) == .success)
+            writing = false
+        }
+        let snapshot = try backup.get()
+        let result = try #require(outcome.withLock { $0 })
+        let sourceID = try result.get().sourceID
+        _ = try service.verifyBackup(at: snapshot)
+        let sql = "SELECT COUNT(*) FROM assets WHERE asset_id = '\(sourceID)' AND status = 'ready';"
+        #expect(try S.scalar(snapshot.appending(path: "_spinlab/library.sqlite"), sql) == 0)
+        #expect(try S.scalar(lib.root.appending(path: "_spinlab/library.sqlite"), sql) == 1)
     }
 
     @Test(
@@ -157,11 +188,4 @@ struct V2BackupConcurrencyTests {
         #expect(throws: V2BackupError.self) { _ = try service.restore(backupURL: snapshot, to: target) }
         #expect(!FileManager.default.fileExists(atPath: target.path))
     }
-}
-
-final class AtomicFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = false
-    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
-    func set() { lock.lock(); value = true; lock.unlock() }
 }

@@ -3,8 +3,9 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
+// Limit simultaneous fixtures competing for the global commit lock. The writer test still races a real thread.
 /// WP0 — consistent Storage v2 backup and restore (design-11 §6.6.3, WP0 list).
-@Suite("WP0: consistent V2 backup and restore", .isolatedWriteLease)
+@Suite("WP0: consistent V2 backup and restore", .isolatedWriteLease, .serialized)
 struct V2BackupTests {
     typealias S = V2BackupTestSupport
 
