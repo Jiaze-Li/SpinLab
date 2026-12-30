@@ -415,6 +415,11 @@ int main(int argc, char **argv) {
         if (!over_budget(50000,0) || !over_budget(1,5000000000ULL) || over_budget(49999,1)) return 3;
         return 0;
     }
+    if (argc == 2) {
+        uint64_t entries = 49999, bytes = 0;
+        count_files(open(argv[1], O_RDONLY | O_DIRECTORY), 0, &entries, &bytes);
+        return 4;
+    }
     guard_test_run(argv[1]);
     puts("started"); fflush(stdout);
     for (int i = 0; i < 1200; ++i) {
@@ -431,6 +436,9 @@ int main(int argc, char **argv) {
             subprocess.run(["cc", "-pthread", "-I", str(REPO_ROOT / "Tests/TestFilesBoundary"),
                             str(source), "-o", str(probe)], check=True, timeout=30)
             subprocess.run([probe], check=True, timeout=5)
+            full = subprocess.run([probe, root], capture_output=True, timeout=5)
+            self.assertEqual(full.returncode, 75)
+            self.assertIn(b"temporary storage limit", full.stderr)
             for sig in (signal.SIGTERM, signal.SIGKILL):
                 ready = root / str(sig)
                 command = [sys.executable, "-c", """

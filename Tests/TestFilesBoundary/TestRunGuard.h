@@ -37,6 +37,8 @@ static void check_owner(void) {
 
 // Stream entries rather than materialising an already oversized directory. Never follow links.
 static void count_files(int fd, unsigned depth, uint64_t *entries, uint64_t *bytes) {
+    // Permission-fault tests briefly remove directory access. Retry the next scan.
+    if (fd < 0 && (errno == EACCES || errno == EPERM)) return;
     if (fd < 0 && (errno == ENOENT || errno == ENOTDIR || errno == ELOOP)) return;
     DIR *dir = fd < 0 ? NULL : fdopendir(fd);
     if (!dir || depth > 128) guard_failure("cannot inspect test directory");
@@ -57,6 +59,7 @@ static void count_files(int fd, unsigned depth, uint64_t *entries, uint64_t *byt
         struct stat st;
         if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW)) {
             if (errno == ENOENT) continue;
+            if (errno == EACCES || errno == EPERM) break;
             guard_failure("cannot inspect test file");
         }
         *bytes += (uint64_t)st.st_blocks * 512;
