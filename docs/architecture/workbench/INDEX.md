@@ -51,9 +51,9 @@ through; after implementing, report compliance briefly. If a change conflicts wi
 
 | Task area | Start here | Then inspect |
 |---|---|---|
-| Readiness, gating, layout | `SHELL_BLOCKS.md` | `Workbench/Shell/UI/WorkbenchView.swift`; `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; `Workbench/Shell/State/WorkflowWorkspaceProvider.swift` |
+| Readiness, gating, layout | `SHELL_BLOCKS.md` | `Workbench/Shell/UI/WorkbenchView.swift`; `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift`; `Workbench/Shell/State/WorkflowWorkspaceProvider.swift` |
 | Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `SpinLabDomain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift` |
-| Module ownership | `MODULE_BOUNDARIES.md` | `Workbench/Shell/State/WorkflowWorkspaceRegistry.swift`; the workflow store |
+| Module ownership | `MODULE_BOUNDARIES.md` | `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift`; the workflow store |
 | Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` |
 | Save chart / metrics to Library | `MODULE_BOUNDARIES.md` | `Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`; `Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`; `Workbench/Plot/Contracts/WorkbenchResultContracts.swift` |
 | Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `SpinLabDomain/AnalysisPack.swift`; `Workbench/Plot/AnalysisPackProviding.swift` |

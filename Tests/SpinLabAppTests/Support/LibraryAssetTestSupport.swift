@@ -272,7 +272,10 @@ extension LibraryStore {
         try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try LibraryLayoutRouter.writeV2Marker(at: rootURL, fileManager: fileManager)
+        try fileManager.createDirectory(
+            at: LibraryLayoutRouter.markerURL(at: rootURL).deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try LibraryLayoutRouter.writeV2Marker(at: rootURL)
         invalidateNodeCache(at: rootURL)
     }
 }

@@ -158,7 +158,7 @@ extension SpinLabAppState {
         }
     }
 
-    func planV2AssetDeletion(target: LibraryAssetService.AssetDeletionTarget) -> Result<PermanentDeletionPlan, Error> {
+    func planV2AssetDeletion(target: AssetDeletionTarget) -> Result<PermanentDeletionPlan, Error> {
         guard let rootURL = v2LibraryRootURL else {
             return .failure(LibraryAssetError.v2Required)
         }
@@ -170,7 +170,7 @@ extension SpinLabAppState {
 
     @discardableResult
     func commitV2AssetDeletion(
-        target: LibraryAssetService.AssetDeletionTarget,
+        target: AssetDeletionTarget,
         plan: PermanentDeletionPlan,
         operationPrefix: String
     ) -> Result<PermanentDeletionResult, Error> {

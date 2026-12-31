@@ -336,13 +336,15 @@ enum ThreeOmegaSampleComparison {
 
     // MARK: - Notes shown with the plot
 
+    static let noComparisonMessage = "No temperature has comparable results from two or more devices at different crystal angles."
+
     /// Plain-language notes: who took part, repeats and their spread, what is not comparable, and the tolerances.
     static func notes(_ result: Result, view: View) -> [String] {
         var lines: [String] = []
         switch view {
         case .byTemperature:
             if result.comparableGroups.isEmpty {
-                lines.append("No temperature was measured on two or more devices with a readable angle; use the by-device view.")
+                lines.append(noComparisonMessage + " Use the by-device view.")
             }
             for group in result.comparableGroups {
                 lines.append("\(conditionText(group, result)): devices \(angleList(group))")

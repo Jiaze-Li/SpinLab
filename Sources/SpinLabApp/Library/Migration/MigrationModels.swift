@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 // MARK: - WP8 — V1 → V2 migration tool: vocabulary (design-11 §6.2–§6.6.2, §7)
 
@@ -55,10 +56,10 @@ enum MigrationMarkers {
     }
 
     static func write<T: Encodable>(_ value: T, to url: URL, fileManager: FileManager = .default) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try LibraryWriteLease.shared.ensureWritable(url)
+        let encoder = LibraryJSON.encoder(.manifest)
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(value).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(value), to: url)
     }
 
     static func utcNow() -> String { ISO8601DateFormatter().string(from: Date()) }

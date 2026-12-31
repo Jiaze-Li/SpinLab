@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 /// Workbench side of `RSMPlotCodec`: encoding a computed RSM candidate and redrawing a stored plot.
@@ -39,9 +40,7 @@ extension RSMPlotCodec {
             matrixByteLength: blob.count,
             globalPlotDefaults: candidate.display.globalPlotDefaults
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         return StandardizedDatasetContent(format: format, files: [
             StandardizedFile(name: pngName, data: candidate.imageData),
             StandardizedFile(name: matrixName, data: blob),

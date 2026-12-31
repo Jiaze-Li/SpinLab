@@ -113,8 +113,7 @@ extension LibraryStore {
             return nil
         }
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         do {
             return try decoder.decode(LibraryIndex.self, from: data)
         } catch {
@@ -409,9 +408,7 @@ extension LibraryStore {
     func saveIndex(_ index: LibraryIndex, to rootURL: URL) -> Bool {
         guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return false }
         let url = indexFileURL(rootURL)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
 
         let data: Data
         do {
@@ -424,7 +421,7 @@ extension LibraryStore {
             return false
         }
         do {
-            try data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: url)
         } catch {
             logger.error(.library, "Failed to persist library index", metadata: [
                 "path": url.path,

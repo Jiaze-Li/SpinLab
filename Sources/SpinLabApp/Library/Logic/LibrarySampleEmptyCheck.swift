@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibrarySampleEmptyCheckResult: Equatable, Sendable {
     case empty
@@ -58,8 +59,7 @@ struct LibrarySampleEmptyCheck {
         if fileManager.fileExists(atPath: measurementSetsURL.path) {
             do {
                 let data = try Data(contentsOf: measurementSetsURL)
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
+                let decoder = LibraryJSON.decoder()
                 let sets = try decoder.decode([MeasurementSet].self, from: data)
                 if !sets.isEmpty {
                     reasons.append("Has saved measurement sets")

@@ -36,6 +36,7 @@ final class V2LibraryBuilder {
     /// An empty or absent target is used as it is; a target holding an unfinished copy of the same
     /// migration is wiped (sentinel last); anything else is refused.
     func prepareTarget(sentinel: MigrationSentinel) throws {
+        try LibraryWriteLease.shared.ensureWritable(targetRoot)
         if fileManager.fileExists(atPath: targetRoot.path) {
             let entries = try fileManager.contentsOfDirectory(atPath: targetRoot.path).filter { $0 != ".DS_Store" }
             if !entries.isEmpty {
@@ -72,17 +73,18 @@ final class V2LibraryBuilder {
     // MARK: Build
 
     func build() throws -> MigrationBuildResult {
+        try LibraryWriteLease.shared.ensureWritable(targetRoot)
         try fileManager.createDirectory(at: libraryStore.indexDirectoryURL(targetRoot), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: libraryStore.v2BatchesDirectoryURL(targetRoot), withIntermediateDirectories: true)
         try fileManager.createDirectory(at: libraryStore.v2SamplesDirectoryURL(targetRoot), withIntermediateDirectories: true)
         try fault(.afterDirectories)
-        try LibraryLayoutRouter.writeV2Marker(at: targetRoot, fileManager: fileManager)
+        try LibraryLayoutRouter.writeV2Marker(at: targetRoot)
         try fault(.afterMarker)
 
         for file in scan.libraryFiles {
             let url = targetRoot.appending(path: file.relativePath)
             try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try file.data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(file.data, to: url)
         }
         for batch in scan.batches { try writeBatchRecord(batch) }
 
@@ -95,7 +97,7 @@ final class V2LibraryBuilder {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
             // A Sample in the Trash takes no new Sources, so it is first written as active and its own bytes follow last.
             let initialRecord = decoded.isTrashed ? try activeVariant(of: sample) : sample.json
-            try initialRecord.write(to: directory.appending(path: "sample.json"), options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(initialRecord, to: directory.appending(path: "sample.json"))
             result.samples.append(MigratedSampleMapping(
                 oldKey: decoded.id, sampleUID: uid, batchID: decoded.batchId,
                 oldFolder: "\(sample.batchDirectoryName)/\(sample.directoryName)", trashed: decoded.isTrashed
@@ -104,7 +106,7 @@ final class V2LibraryBuilder {
         }
         for sample in ordered where sample.sample?.isTrashed == true {
             guard let uid = sample.uid else { continue }
-            try sample.json.write(to: libraryStore.v2SampleDirectoryURL(targetRoot, sampleUID: uid).appending(path: "sample.json"), options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(sample.json, to: libraryStore.v2SampleDirectoryURL(targetRoot, sampleUID: uid).appending(path: "sample.json"))
         }
         _ = try libraryStore.syncIndexFromFilesystem(rootURL: targetRoot)
         return result
@@ -117,7 +119,7 @@ final class V2LibraryBuilder {
         let directory = libraryStore.v2BatchDirectoryURL(targetRoot, batchID: decoded.id)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: directory.appending(path: "batch.json"), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: directory.appending(path: "batch.json"))
     }
 
     private func activeVariant(of sample: V1Sample) throws -> Data {

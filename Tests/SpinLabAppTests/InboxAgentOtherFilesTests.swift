@@ -291,6 +291,32 @@ struct InboxAgentOtherFilesTests {
 
     // MARK: - #587 a partly finished cleanup points to a new preview
 
+    @Test("cleanup checks the next input again after removing the first")
+    func changedDuringCleanup() throws {
+        try withSeededRulesBook { _, _ in
+            let f = try Self.folders()
+            defer { f.remove() }
+            try Self.writeLayered(in: f.input)
+            let service = Self.makeService()
+            let plan = service.preview(f.request)
+            let next = try #require(plan.inputCleanup.filter { $0.action == "clean" }.dropFirst().first)
+            var applier = Self.makeApplier(service)
+            var first = true
+            applier.removeInputFile = { url in
+                try FileManager.default.removeItem(at: url)
+                if first {
+                    first = false
+                    try Self.write("changed", next.path, in: f.input)
+                }
+            }
+            let result = applier.apply(.init(preview: f.request, confirmedPlan: plan, cleanInput: true))
+            let kept = try #require(result.cleanup?.files.first { $0.path == next.path })
+            #expect(kept.outcome == "kept")
+            #expect(kept.reason == "The input file changed or cannot be read.")
+            #expect(try Data(contentsOf: f.input.appending(path: next.path)) == Data("changed".utf8))
+        }
+    }
+
     @Test("a delete that fails on the second file: partial, says preview again, and the old plan is stale")
     func partialCleanupSaysPreviewAgain() throws {
         try withSeededRulesBook { _, _ in

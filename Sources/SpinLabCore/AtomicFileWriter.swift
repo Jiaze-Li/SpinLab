@@ -26,6 +26,13 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
         self.fileManager = fileManager
     }
 
+    /// Replace one file without recreating a removed Sample or Batch folder.
+    /// Foundation preserves the single-file callers' error and replacement semantics.
+    package static func writeInExistingDirectory(_ data: Data, to url: URL) throws {
+        try LibraryWriteLease.shared.ensureWritable(url)
+        try data.write(to: url, options: .atomic)
+    }
+
     package func write(_ data: Data, to destinationURL: URL) throws {
         try commit([AtomicWriteEntry(destinationURL: destinationURL, data: data)])
     }
@@ -95,6 +102,8 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
             case .nameTaken:
                 try fileManager.removeItem(at: temporaryURL)
                 return false
+            case .otherVolume:
+                throw AppError.io("Could not create \(destinationURL.lastPathComponent): its folder is on another volume than its copy.")
             case let .failed(reason):
                 throw AppError.io("Could not create \(destinationURL.lastPathComponent): \(reason)")
             }
@@ -107,6 +116,8 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
     package enum RenameResult: Equatable {
         case renamed
         case nameTaken
+        /// The two places are not on one volume, so a rename cannot join them. Nothing was changed.
+        case otherVolume
         case failed(String)
     }
 
@@ -120,6 +131,7 @@ package struct AtomicFileWriter: AtomicFileWritingCapability {
         }
         if status == 0 { return .renamed }
         if errno == EEXIST { return .nameTaken }
+        if errno == EXDEV { return .otherVolume }
         return .failed(String(cString: strerror(errno)))
     }
 

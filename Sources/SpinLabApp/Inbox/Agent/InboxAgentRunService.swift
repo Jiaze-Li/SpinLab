@@ -42,38 +42,28 @@ struct InboxAgentRunService {
                 result.detail = "The batch changed since that plan was shown (the digest differs). Nothing was written. Show the new plan and confirm its planDigest."
                 return finish(result, ledger: ledger)
             }
-            let applied = applier.apply(.init(preview: request.preview, confirmedPlan: preview, cleanInput: true, moveInputToTrash: true))
-            result.apply = applied
-            guard applied.state != "stale", applied.state != "refused" else {
-                result.state = applied.state
-                result.detail = applied.detail
-                return finish(result, ledger: ledger)
-            }
-            let matched = ledger.recordConfirmation(input: input, planDigest: preview.planDigest, at: now()) ?? false
+        } else if mode != "auto" || !judgment.autoApply {
+            ledger.recordJudgment(input: input, planDigest: preview.planDigest, decision: judgment.decision, at: now())
             try store.save(ledger)
+            result.state = mode == "auto" ? "stopped" : "needsConfirmation"
+            return finish(result, ledger: ledger)
+        }
+
+        let applied = applier.apply(.init(preview: request.preview, confirmedPlan: preview, cleanInput: true, moveInputToTrash: true))
+        result.apply = applied
+        guard applied.state == "done" || applied.state == "partial" else {
+            result.state = applied.state
+            result.detail = applied.detail
+            return finish(result, ledger: ledger)
+        }
+        if request.confirm != nil {
+            let matched = ledger.recordConfirmation(input: input, planDigest: preview.planDigest, at: now()) ?? false
             result.confirmation = matched ? "match" : "mismatch"
-            result.state = applied.state == "done" ? "applied" : "partial"
-            return finish(result, ledger: ledger)
+        } else {
+            ledger.recordAutoApplied(planDigest: preview.planDigest, at: now())
         }
-
-        if mode == "auto", judgment.autoApply {
-            let applied = applier.apply(.init(preview: request.preview, confirmedPlan: preview, cleanInput: true, moveInputToTrash: true))
-            result.apply = applied
-            switch applied.state {
-            case "done", "partial":
-                ledger.recordAutoApplied(planDigest: preview.planDigest, at: now())
-                try store.save(ledger)
-                result.state = applied.state == "done" ? "applied" : "partial"
-            default:
-                result.state = applied.state
-                result.detail = applied.detail
-            }
-            return finish(result, ledger: ledger)
-        }
-
-        ledger.recordJudgment(input: input, planDigest: preview.planDigest, decision: judgment.decision, at: now())
         try store.save(ledger)
-        result.state = mode == "auto" ? "stopped" : "needsConfirmation"
+        result.state = applied.state == "done" ? "applied" : "partial"
         return finish(result, ledger: ledger)
     }
 

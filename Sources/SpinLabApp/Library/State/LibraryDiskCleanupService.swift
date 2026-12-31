@@ -13,12 +13,7 @@ enum LibraryDiskCleanupService {
         var workflowID: String
     }
 
-    private static let archiveRecordEncoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return encoder
-    }()
+    private static let archiveRecordEncoder = LibraryJSON.encoder()
 
     private static let archiveFolderFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -487,8 +482,7 @@ enum LibraryDiskCleanupService {
         let setsFileURL = batchSampleDirURL.appending(path: "measurement_sets.json")
         if fm.fileExists(atPath: setsFileURL.path),
            let setsData = try? Data(contentsOf: setsFileURL) {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
+            let decoder = LibraryJSON.decoder()
             if var sets = try? decoder.decode([MeasurementSet].self, from: setsData) {
                 var changed = false
                 for i in sets.indices {
@@ -503,15 +497,13 @@ enum LibraryDiskCleanupService {
                 if sets.count != beforeCount { changed = true }
 
                 if changed {
-                    let encoder = JSONEncoder()
-                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                    encoder.dateEncodingStrategy = .iso8601
+                    let encoder = LibraryJSON.encoder()
                     do {
                         if sets.isEmpty {
                             try fm.removeItem(at: setsFileURL)
                         } else {
                             let data = try encoder.encode(sets)
-                            try data.write(to: setsFileURL, options: .atomic)
+                            try AtomicFileWriter.writeInExistingDirectory(data, to: setsFileURL)
                         }
                     } catch {
                         fputs("[SpinLab] deleteAppliedMeasurement: failed to update measurement_sets.json: \(error)\n", stderr)

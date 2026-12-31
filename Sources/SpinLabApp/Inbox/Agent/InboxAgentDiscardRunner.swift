@@ -24,10 +24,7 @@ struct InboxAgentDiscardRunner {
 
     private func discard(_ file: InboxAgentPreview.FileEntry) -> (String, String?) {
         guard file.state == "local", let sha = file.sha256 else { return ("kept", "The plan holds no bytes for it.") }
-        let url = inputRoot.appending(path: file.path, directoryHint: .notDirectory)
-        guard InboxAgentArchivePlanner.isInside(url.deletingLastPathComponent(), of: inputRoot),
-              let type = try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType, type == .typeRegular,
-              let data = try? Data(contentsOf: url, options: .mappedIfSafe), AssetHashing.sha256Hex(data) == sha else {
+        guard let url = InboxAgentInputCleanup.verifiedInput(file.path, in: inputRoot, sha256: sha) else {
             return ("kept", "The file changed or cannot be read since the plan was made.")
         }
         do {

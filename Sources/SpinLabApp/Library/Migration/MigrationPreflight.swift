@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 /// WP8 — preflight P1–P14 of design-11 §3.1, on the read-only scan. Only reports: never repairs, merges,
 /// picks a side or deletes. Findings that need a decision are `blocking`; their `id` is what a decision names.
@@ -143,8 +144,7 @@ struct MigrationPreflight {
     private func unknownFields() -> [PreflightFinding] {
         var items: [String] = []
         var failures: [String] = []
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder(.compactISO)
         func unknown<T: Encodable>(_ value: T, raw: [String: Any]?) throws -> [String] {
             guard let raw, let known = try JSONSerialization.jsonObject(with: encoder.encode(value)) as? [String: Any] else { return [] }
             return raw.keys.filter { known[$0] == nil }.sorted()

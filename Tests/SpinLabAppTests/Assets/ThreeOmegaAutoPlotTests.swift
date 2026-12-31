@@ -140,6 +140,7 @@ struct ThreeOmegaAutoPlotTests {
             Issue.record("expected a skipped comparison: \(runner.reports.map(\.displayText))"); return
         }
         #expect(reason.contains("two or more devices"))
+        #expect(reason.contains("comparable"), "An unavailable comparison does not prove measurements are missing")
     }
 
     @Test("A deleted automatic Plot is not redrawn; new data later gives new Plots and never touches a user-saved one")
@@ -522,11 +523,33 @@ struct ThreeOmegaAutoPlotTests {
         }
 
         print("BATCH-VERIFY samples=\(sampleUIDs.count) sources=\(sourceCount) datasets=\(datasetCount) rowCounts=\(rowCounts.sorted())")
+        // Eligibility is per harmonic. A missing fit can exclude just one comparison.
+        struct ExpectedPlot: Hashable {
+            let samples: [String]
+            let harmonic: String
+            let method: String
+            let datasets: Set<String>
+        }
+        var expected = Set<ExpectedPlot>()
+        let comparisonMethod = ThreeOmegaWorkspaceStore(workflowID: "3w").autoPlotPresetDraft().comparisonMethod
         for sampleKey in sampleUIDs.keys.sorted() {
             let uid = sampleUIDs[sampleKey]!
             let hits = try ThreeOmegaAutoPlotWorkflow.hits(sampleUID: uid, rootURL: f.root, service: f.service)
             let ing3 = ThreeOmegaPlotComputation.ingest(hits: hits, harmonic: 3, resolveStandard: ThreeOmegaWorkspaceStore.libraryResolver(rootPath: f.root.path))
             let ing2 = ThreeOmegaPlotComputation.ingest(hits: hits, harmonic: 2, resolveStandard: ThreeOmegaWorkspaceStore.libraryResolver(rootPath: f.root.path))
+            for (harmonic, sweeps) in [("3", ing3.fieldSweeps), ("2", ing2.fieldSweeps)] {
+                for group in Dictionary(grouping: sweeps, by: \.device).values {
+                    expected.insert(ExpectedPlot(samples: [uid], harmonic: harmonic, method: "3w_field_sweep_nomega_v1",
+                                                 datasets: Set(group.map(\.stableSourceRef))))
+                }
+                let comparison = ThreeOmegaSampleComparison.compute(
+                    sweeps: sweeps, quantity: .rahe3omega, method: comparisonMethod
+                )
+                let refs = comparison.plottedSourceRefs(view: .byTemperature)
+                if !refs.isEmpty {
+                    expected.insert(ExpectedPlot(samples: [uid], harmonic: harmonic, method: "3w_rahe_nomega_vs_device_v1", datasets: refs))
+                }
+            }
             let cmp3WA = ThreeOmegaSampleComparison.compute(sweeps: ing3.fieldSweeps, quantity: .rahe3omega, method: .window)
             let cmp3HFE = ThreeOmegaSampleComparison.compute(sweeps: ing3.fieldSweeps, quantity: .rahe3omega, method: .highField)
             let cmp2WA = ThreeOmegaSampleComparison.compute(sweeps: ing2.fieldSweeps, quantity: .rahe3omega, method: .window)
@@ -560,6 +583,15 @@ struct ThreeOmegaAutoPlotTests {
         await r2.waitUntilIdle()
         let allPlots = try plots(f)
         print("BATCH-PLOTS after3w=\(plots3) totalAfter2w=\(allPlots.count)")
-        #expect(allPlots.count == plots3 * 2)
+        #expect(!expected.isEmpty)
+        #expect(plots3 == expected.filter { $0.harmonic == "3" }.count)
+        #expect(allPlots.count == expected.count)
+        for plot in allPlots {
+            let science = plot.stored.manifest.science
+            let key = ExpectedPlot(samples: plot.row.sampleUIDs, harmonic: science.declaredInputs?["harmonic"] ?? "",
+                                   method: science.methodID, datasets: Set(plot.row.inputs.map(\.datasetID)))
+            #expect(expected.remove(key) != nil)
+        }
+        #expect(expected.isEmpty)
     }
 }

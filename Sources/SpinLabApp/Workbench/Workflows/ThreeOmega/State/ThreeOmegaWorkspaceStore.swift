@@ -283,10 +283,6 @@ final class ThreeOmegaWorkspaceStore {
         persistenceOutcome = nil
     }
 
-    var activeChartPNG: Data? { tabs.activeImageData }
-
-    var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-
     var activeChartSampleKeys: [String] {
         let refs = Set(activeChartManifestPayload?.series.compactMap(\.sourceRef) ?? [])
         let owners = Set((ingestionResult?.fieldSweeps ?? [])
@@ -322,12 +318,8 @@ final class ThreeOmegaWorkspaceStore {
 
     // MARK: - Workbench workspace projection
 
-    var activeImageData: Data? { tabs.activeImageData }
-    var activePdfData: Data? { tabs.activePdfData }
-    var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
     var activeLegendDragGeometry: PlotLegendDragGeometry? { tabs.activeTab == .temperatureDependence ? tabs.output(for: .temperatureDependence).dualAxisLayout?.legendDragGeometry : tabs.activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { tabs.activeTab == .temperatureDependence ? tabs.output(for: .temperatureDependence).dualAxisLayout?.axisHitGeometry : tabs.activeLayout?.axisHitGeometry }
-    var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
     var activeSeriesOrder: [String]? {
         switch tabs.activeTab {
         case .fieldSweep1omega, .fieldSweep3omega:

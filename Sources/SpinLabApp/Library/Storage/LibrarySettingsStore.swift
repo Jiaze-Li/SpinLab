@@ -47,12 +47,9 @@ final class LibrarySettingsStore {
         self.settingsURL = settingsURL
         self.isolation = isolation
 
-        encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        encoder = LibraryJSON.encoder()
 
-        decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder = LibraryJSON.decoder()
 
         try? fileManager.createDirectory(
             at: settingsURL.deletingLastPathComponent(),
@@ -136,7 +133,7 @@ final class LibrarySettingsStore {
         }
 
         do {
-            try data.write(to: settingsURL, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: settingsURL)
         } catch {
             logger.error(.library, "Failed to persist library settings", metadata: [
                 "path": settingsURL.path,

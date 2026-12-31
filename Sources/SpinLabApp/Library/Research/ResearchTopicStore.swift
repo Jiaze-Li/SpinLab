@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum ResearchStoreError: LocalizedError, Equatable {
     case damaged(String)
@@ -165,6 +166,7 @@ struct ResearchTopicStore {
     func commit(
         update: ResearchUpdate, newTopic: ResearchTopic?, files: [String: Data]
     ) throws -> [String] {
+        try LibraryWriteLease.shared.ensureWritable(researchURL)
         try fileManager.createDirectory(at: researchURL, withIntermediateDirectories: true)
         if let newTopic {
             let staging = researchURL.appending(path: ".partial-\(newTopic.id)", directoryHint: .isDirectory)
@@ -212,12 +214,12 @@ struct ResearchTopicStore {
             let url = folder.appending(path: name)
             guard Self.isInside(url, of: folder) else { throw ResearchStoreError.damaged("file name \(name) leaves the update folder") }
             try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: url)
         }
         try write(update, to: folder.appending(path: "update.json"))
     }
 
     private func write<T: Encodable>(_ value: T, to url: URL) throws {
-        try Self.makeEncoder().encode(value).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(Self.makeEncoder().encode(value), to: url)
     }
 }

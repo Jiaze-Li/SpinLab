@@ -536,6 +536,15 @@ change takes the strictest row. Stricter task or project acceptance still applie
 
 ## Test files are always deleted
 
+The Swift test bundle checks its original parent and, under the watchdog, a per-run file lock.
+A helper in another process group exits when either disappears, even when the sandbox denies
+process listing. The watchdog checks a second lock for surviving helpers before returning.
+The bundle samples its private temporary tree without following symlinks every three seconds
+and stops at 50,000 entries or 5 GB of allocated blocks. On local machines it also requires
+50 GB free to start and stops below 40 GB. These are sampled limits, so bursts can overshoot.
+They do not limit writes outside the temporary tree or cumulative rewrites of one file.
+
+
 Every test process works in one private temporary folder, `spinlab-tests.<random>`, that is deleted
 when the process ends, whether it passed, failed, crashed or was killed. No test has to clean up
 after itself, and no test can opt out:

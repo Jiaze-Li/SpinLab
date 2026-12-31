@@ -91,7 +91,7 @@ enum ResearchTopicSaveQueue {
                 hasFigures: figuresFolder != nil
             )
             let encoder = ResearchTopicStore.makeEncoder()
-            try encoder.encode(request).write(to: stagingURL.appending(path: "request.json"), options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(encoder.encode(request), to: stagingURL.appending(path: "request.json"))
             try fileManager.moveItem(at: stagingURL, to: pendingURL)
         } catch {
             removeBestEffort(stagingURL, context: "aborted staging folder", fileManager: fileManager)
@@ -269,7 +269,7 @@ enum ResearchTopicSaveQueue {
         let doneURL = requestsDirectory.appending(path: "done-\(requestID).json", directoryHint: .notDirectory)
         do {
             let data = try ResearchTopicStore.makeEncoder().encode(result)
-            try data.write(to: tempURL, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: tempURL)
             if fileManager.fileExists(atPath: doneURL.path) {
                 removeBestEffort(doneURL, context: "existing response file", fileManager: fileManager)
             }

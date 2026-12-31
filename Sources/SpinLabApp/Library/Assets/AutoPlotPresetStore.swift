@@ -199,8 +199,7 @@ struct AutoPlotPresetStore {
             rootPath: rootPath, workflowID: P.workflowID
         )
         do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let encoder = LibraryJSON.encoder(.manifest)
             try AtomicFileWriter(fileManager: fileManager).write(
                 try encoder.encode(preset), to: autoPlotPresetURL(rootURL: rootURL, workflowID: P.workflowID)
             )

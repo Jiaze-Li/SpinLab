@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 /// Workbench side of `XYCurvesPlotCodec`: encoding plot series, decoding them back and redrawing.
@@ -53,9 +54,7 @@ extension XYCurvesPlotCodec {
             curvesSHA256: AssetHashing.sha256Hex(blob), curvesByteLength: blob.count,
             legendAutoPlaced: legendAnchor.isEmpty && display.legendPoint == nil
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         return StandardizedDatasetContent(format: format, files: [
             StandardizedFile(name: pngName, data: png),
             StandardizedFile(name: curvesName, data: blob),
