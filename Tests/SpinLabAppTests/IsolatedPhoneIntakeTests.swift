@@ -65,13 +65,9 @@ struct IsolatedPhoneIntakeTests {
         let rootURL = base.appending(path: "library", directoryHint: .isDirectory)
         let settingsURL = base.appending(path: "config/library_settings.json")
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: rootURL.appending(path: "_spinlab"), withIntermediateDirectories: true)
-        try "{\"layoutVersion\":2,\"upgradedAt\":\"2026-12-05T00:00:00Z\"}"
-            .write(to: rootURL.appending(path: "_spinlab/layout_version.json"), atomically: true, encoding: .utf8)
-
         LibraryWriteLease.shared.acquire(rootURL: rootURL)
         let store = LibraryStore()
-        store.ensureRoot(at: rootURL)
+        try store.initializeV2Library(at: rootURL)
         _ = try LibraryIdentityService.ensureLibraryId(rootURL: rootURL, libraryStore: store)
 
         let settingsStore = LibrarySettingsStore(settingsURL: settingsURL)
