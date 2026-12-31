@@ -174,23 +174,81 @@ struct V2BackupTests {
         #expect(try f.service.verifyBackup(at: f.createBackup()).leftOut?.count == 5)
     }
 
-    @Test("Asset commits wait while the snapshot is taken")
+    /// Calls `onListing` before a folder is listed and `onCopy` before a file is copied.
+    private final class WatchedFileManager: FileManager, @unchecked Sendable {
+        var onListing: () -> Void = {}
+        var onCopy: (URL) -> Void = { _ in }
+        override func contentsOfDirectory(atPath path: String) throws -> [String] {
+            onListing()
+            return try super.contentsOfDirectory(atPath: path)
+        }
+        override func copyItem(at source: URL, to destination: URL) throws {
+            onCopy(destination)
+            try super.copyItem(at: source, to: destination)
+        }
+    }
+
+    @Test("Asset commits and other backups wait while the snapshot is taken and unfinished ones are cleaned up")
     func holdsTheCommitLock() throws {
         let f = try F.make(); defer { f.cleanup() }
-        let service = f.service
-        let free = OSAllocatedUnfairLock(initialState: true)
-        service.afterFileCopy = {
+        let files = WatchedFileManager()
+        let service = LibraryV2BackupService(lease: f.lease, fileManager: files)
+        let free = OSAllocatedUnfairLock(initialState: [Bool]())
+        let probe = {
             let probed = DispatchSemaphore(value: 0)
             Thread.detachNewThread {
                 let acquired = LibraryAssetService.commitLock.try()
                 if acquired { LibraryAssetService.commitLock.unlock() }
-                free.withLock { $0 = acquired }
+                free.withLock { $0.append(acquired) }
                 probed.signal()
             }
-            try #require(probed.wait(timeout: .now() + 10) == .success)
+            _ = probed.wait(timeout: .now() + 10)
         }
+        files.onListing = probe
+        service.afterFileCopy = probe
         try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
-        #expect(!free.withLock { $0 })
+        let seen = free.withLock { $0 }
+        #expect(seen.count >= 2 && !seen.contains(true), "\(seen)")
+    }
+
+    @Test("A second backup that starts while the first is copying waits for it: both finish and are complete")
+    func overlappingRuns() throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
+        let second = f.service
+        second.importantUsageCapacity = { _ in started.signal(); return nil }
+        let outcome = OSAllocatedUnfairLock<Result<URL, any Error>?>(initialState: nil)
+        let files = WatchedFileManager()
+        var isFirstCopy = true
+        files.onCopy = { _ in
+            guard isFirstCopy else { return }
+            isFirstCopy = false
+            Thread.detachNewThread {
+                let result = Result { try second.createBackup(rootURL: f.root, backupDirectory: f.backups, archiveFolders: [f.archive]) }
+                outcome.withLock { $0 = result }
+                finished.signal()
+            }
+            _ = started.wait(timeout: .now() + 10)
+        }
+        let first = try LibraryV2BackupService(lease: f.lease, fileManager: files)
+            .createBackup(rootURL: f.root, backupDirectory: f.backups, archiveFolders: [f.archive])
+        try #require(finished.wait(timeout: .now() + 10) == .success)
+        let other = try #require(outcome.withLock { $0 }).get()
+        #expect(f.names(in: f.backups) == [first.lastPathComponent, other.lastPathComponent].sorted())
+        for snapshot in [first, other] { try f.service.verifyBackup(at: snapshot) }
+    }
+
+    @Test("When something removes the unfinished backup, the message says so and does not blame the Library's file")
+    func unfinishedBackupRemoved() throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let files = WatchedFileManager()
+        files.onCopy = { _ in
+            for name in f.names(in: f.backups) { try? FileManager.default.removeItem(at: f.backups.appending(path: name)) }
+        }
+        #expect { try LibraryV2BackupService(lease: f.lease, fileManager: files).createBackup(rootURL: f.root, backupDirectory: f.backups) } throws: {
+            let text = $0.localizedDescription
+            return text.contains("removed the unfinished backup from the backup folder") && !text.contains("..")
+        }
     }
 
     @Test("A Library that changes during the copy, or a failure there, leaves no snapshot; an interrupted run is cleaned up by the next")
