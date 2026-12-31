@@ -43,10 +43,9 @@ final class LibraryBackupRun {
         while (try? await sleep(wait)) != nil {
             wait = .seconds(3600)
             let last = lastSuccess()
-            if let last, Calendar.current.isDate(last, inSameDayAs: now()) { continue }
             await backUp()?.value
             guard let error else { hasWarned = false; continue }
-            if !hasWarned, let last, now().timeIntervalSince(last) > 2 * 86_400 {
+            if let last, now().timeIntervalSince(last) > 2 * 86_400 {
                 hasWarned = true
                 onOverdue(error)
             }

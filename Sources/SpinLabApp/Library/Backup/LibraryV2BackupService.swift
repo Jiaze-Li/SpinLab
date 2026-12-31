@@ -18,7 +18,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
     static let partialPrefix = ".partial-catalogue-"
     /// How many of the newest snapshots are kept, and of how many weeks the last one is kept besides.
     static let retention = 3
-    static let weeksKept = 4
+    static let weeksKept = 0
     /// One run at a time in this process. Taken before `LibraryAssetService.commitLock`.
     private static let runLock = NSLock()
     static let restoredMarkerPath = "_spinlab/restored_from.json"
@@ -59,8 +59,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
 
         // From here to the end: the partial folder of another run that has not finished is not stale.
-        Self.runLock.lock()
-        defer { Self.runLock.unlock() }
+        LibraryAssetService.commitLock.lock()
+        defer { LibraryAssetService.commitLock.unlock() }
         removeStalePartials(in: backupDirectory)
         let stamp = uniqueStamp(in: backupDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
