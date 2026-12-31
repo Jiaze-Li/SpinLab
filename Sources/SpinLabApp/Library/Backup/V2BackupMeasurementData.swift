@@ -14,18 +14,16 @@ struct V2BackupMeasurementData {
 
     // MARK: Backup
 
-    /// The files of `rootURL` that a restore can bring back. The archive is read each time. A Dataset that an
-    /// `earlier` backup by the same SpinLab made again is not made again: the same Source gives the same values.
-    func recoverable(in rootURL: URL, earlier: [V2BackupFileEntry]) throws -> [V2BackupFileEntry] {
+    /// The files of `rootURL` that a restore can bring back. Shown anew for every backup: the archive is read and
+    /// each Dataset is made again.
+    func recoverable(in rootURL: URL) throws -> [V2BackupFileEntry] {
         let assets = try V2BackupRegisteredAsset.ready(in: rootURL)
         let originals = assets.filter { $0.kind == "source" }.flatMap(\.dataFiles)
         let copies = try archiveCopies(of: originals)
         var result: [V2BackupFileEntry] = originals.compactMap { file in
             copies[file.sha256].map { V2BackupFileEntry(path: file.path, size: file.size, sha256: file.sha256, archivePath: $0.path) }
         }
-        let known = Set(earlier)
-        result += assets.filter { $0.kind == "dataset" }.flatMap(\.dataFiles).filter(known.contains)
-        try remakeDatasets(assets, in: rootURL, where: { !known.contains($0) }) { files, remade in
+        try remakeDatasets(assets, in: rootURL, where: { _ in true }) { files, remade in
             result += files.filter { remade[$0.sha256] != nil }
         }
         return result
@@ -93,7 +91,8 @@ struct V2BackupMeasurementData {
     // MARK: Remaking Dataset values
 
     /// Calls `body` once for each Source that has Dataset files `isWanted`, with those files and the contents that
-    /// SpinLab makes from the Source, by SHA-256. One Source at a time, so only one file's data is in memory.
+    /// SpinLab makes from the Source, by SHA-256. A remade content counts only when it has the SHA-256 that the
+    /// database registered for the file, so another reader, rule or version can never put other values in its place. One Source at a time, so only one file's data is in memory.
     private func remakeDatasets(
         _ assets: [V2BackupRegisteredAsset], in rootURL: URL, where isWanted: (V2BackupFileEntry) -> Bool,
         _ body: ([V2BackupFileEntry], [String: Data]) throws -> Void

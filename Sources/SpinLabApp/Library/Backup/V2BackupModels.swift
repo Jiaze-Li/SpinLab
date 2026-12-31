@@ -6,7 +6,7 @@ import Foundation
 // `backup_manifest.json` is written last and lists every file with size and SHA-256, so a snapshot can be
 // checked on its own at any later time, and also every file it leaves out (`V2BackupMeasurementData`).
 
-struct V2BackupFileEntry: Codable, Hashable, Sendable {
+struct V2BackupFileEntry: Codable, Equatable, Sendable {
     var path: String
     var size: Int
     var sha256: String

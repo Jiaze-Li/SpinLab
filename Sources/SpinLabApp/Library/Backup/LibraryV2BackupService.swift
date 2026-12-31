@@ -48,7 +48,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
         // Before the lock: this reads the archive and may take a while. Stored files never change under their path.
         let recoverable = try V2BackupMeasurementData(archiveFolders: archiveFolders, fileManager: fileManager)
-            .recoverable(in: rootURL, earlier: earlierLeftOut(in: backupDirectory))
+            .recoverable(in: rootURL)
         // The space check comes first: a refused backup must not create the destination folder.
         try requireSpace(rootURL: rootURL, leavingOut: Set(recoverable.map(\.path)), backupDirectory: backupDirectory)
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
@@ -78,17 +78,6 @@ final class LibraryV2BackupService: @unchecked Sendable {
         // Only now, with the new snapshot verified and in place.
         for stale in listBackups(in: backupDirectory).dropFirst(Self.retention) { removeLeftover(stale) }
         return finalURL
-    }
-
-    /// What the newest backup left out, when this version of SpinLab made it.
-    private func earlierLeftOut(in backupDirectory: URL) -> [V2BackupFileEntry] {
-        guard let newest = listBackups(in: backupDirectory).first else { return [] }
-        do {
-            let manifest = try readManifest(at: newest)
-            return manifest.appVersion == AppVersion.current ? manifest.leftOut ?? [] : []
-        } catch {
-            return [] // failure-handled: without an earlier answer every Dataset is checked again
-        }
     }
 
     private func requireSpace(rootURL: URL, leavingOut leftOut: Set<String>, backupDirectory: URL) throws {
