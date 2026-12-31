@@ -65,7 +65,7 @@ Forbidden:
 produced it.
 
 - It may display `pngData`, copy PNG/PDF, route legend drag and point-label toggles where the
-  path supports them, and show hover previews when a real layout contract exists.
+  path supports them. The canvas has no Library chart lookup or thumbnail popover.
 - It must not render, compute axes/ticks/colour scales/layout, host text or style editors,
   own persistent overrides, reorder series by curve hit-test, or mutate search/library state.
 - Copy PNG / Copy PDF write the current artifacts through `WorkbenchPasteboardWriter`

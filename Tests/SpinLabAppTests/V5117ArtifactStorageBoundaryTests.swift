@@ -45,9 +45,6 @@ private struct StorageBoundaryFixture {
 // MARK: - Failing writer (simulates a mid-write crash)
 
 private struct FailingWriter: AtomicFileWritingCapability {
-    func commit(_ entries: [AtomicWriteEntry]) throws {
-        throw AppError.io("simulated failure")
-    }
     func write(_ data: Data, to destinationURL: URL) throws {
         throw AppError.io("simulated failure")
     }
@@ -111,61 +108,6 @@ struct V5117BackfillAtomicWriteTests {
 @Suite("V5.1.17 LibraryChartIndexStore — read policy")
 struct V5117ChartIndexStoreTests {
 
-    @Test("Mutation load: missing file returns empty index, not nil")
-    func mutationLoadMissingReturnsEmpty() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let store = LibraryChartIndexStore(layout: LibraryArtifactLayout(pathResolver: fix.resolver))
-
-        let index = try store.loadResultsIndexForMutation(sampleKey: "SNEW", generatedAt: Date())
-        #expect(index.references.isEmpty)
-        #expect(index.sampleKey == "SNEW")
-    }
-
-    @Test("Mutation load: corrupt file throws instead of rebuilding empty")
-    func mutationLoadCorruptThrows() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
-        let url = try layout.resultsIndexURL(sampleKey: "SBAD")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let raw = Data("not json".utf8)
-        try raw.write(to: url)
-
-        let store = LibraryChartIndexStore(layout: layout)
-        #expect {
-            try store.loadResultsIndexForMutation(sampleKey: "SBAD", generatedAt: Date())
-        } throws: { error in
-            error.localizedDescription.contains("corrupt")
-        }
-        #expect(try Data(contentsOf: url) == raw)
-    }
-
-    @Test("Mutation load: unreadable file throws instead of returning empty")
-    func mutationLoadUnreadableThrows() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
-        let store = LibraryChartIndexStore(layout: layout)
-        let seeded = WorkbenchResultsIndex(sampleKey: "SPERM", updatedAt: Date(), references: [])
-        let url = try layout.resultsIndexURL(sampleKey: "SPERM")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let rawBefore = try store.encodeResultsIndex(seeded)
-        try rawBefore.write(to: url)
-
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
-
-        #expect {
-            try store.loadResultsIndexForMutation(sampleKey: "SPERM", generatedAt: Date())
-        } throws: { error in
-            error.localizedDescription.contains("unreadable")
-        }
-
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
-        #expect(try Data(contentsOf: url) == rawBefore)
-    }
-
     @Test("Strict load: missing file returns nil")
     func strictLoadMissingReturnsNil() throws {
         let fix = try StorageBoundaryFixture()
@@ -191,29 +133,6 @@ struct V5117ChartIndexStoreTests {
         }
     }
 
-    @Test("upsertChartReference reports previous reference as a storage fact, without opining on overwrite/stale")
-    func upsertReportsPreviousReferenceOnly() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let store = LibraryChartIndexStore(layout: LibraryArtifactLayout(pathResolver: fix.resolver))
-
-        let original = WorkbenchResultReference(
-            chartIdentityKey: "chart_x", chartImagePath: "samples/S1/charts/old.png",
-            manifestPath: "samples/S1/charts/old.manifest.json", workflowID: "threeOmega",
-            generatedAt: Date(), tabKey: nil)
-        let index = WorkbenchResultsIndex(sampleKey: "S1", updatedAt: Date(), references: [original])
-
-        let replacement = WorkbenchResultReference(
-            chartIdentityKey: "chart_x", chartImagePath: "samples/S1/charts/new.png",
-            manifestPath: "samples/S1/charts/new.manifest.json", workflowID: "threeOmega",
-            generatedAt: Date(), tabKey: nil)
-
-        let result = store.upsertChartReference(into: index, reference: replacement, updatedAt: Date())
-
-        #expect(result.previousReference?.chartImagePath == "samples/S1/charts/old.png")
-        #expect(result.index.references.count == 1)
-        #expect(result.index.references[0].chartImagePath == "samples/S1/charts/new.png")
-    }
 }
 
 // MARK: - Strict loads: unsupported schemaVersion must abort destructive ops (PR #168 P1)
@@ -305,62 +224,5 @@ struct V5117StrictSchemaRejectionTests {
         #expect(try Data(contentsOf: indexURL) == rawIndexBefore)
         #expect(FileManager.default.fileExists(atPath: imageURL.path))
         #expect(FileManager.default.fileExists(atPath: manifestURL.path))
-    }
-}
-
-// MARK: - loadPlotIndexForMutation: non-missing read errors must not overwrite (PR #168 P2)
-
-@Suite("V5.1.17 LibraryChartIndexStore — loadPlotIndexForMutation read-error policy")
-struct V5117PlotIndexMutationReadErrorTests {
-
-    @Test("Missing file returns empty index")
-    func missingReturnsEmpty() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let store = LibraryChartIndexStore(layout: LibraryArtifactLayout(pathResolver: fix.resolver))
-
-        let index = try store.loadPlotIndexForMutation(sampleKey: "SNEW", generatedAt: Date())
-        #expect(index.entries.isEmpty)
-    }
-
-    @Test("JSON decode corruption rebuilds empty (does not throw)")
-    func corruptRebuildsEmpty() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
-        let url = try layout.measurementPlotIndexURL(sampleKey: "SBAD")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: url)
-
-        let store = LibraryChartIndexStore(layout: layout)
-        let index = try store.loadPlotIndexForMutation(sampleKey: "SBAD", generatedAt: Date())
-        #expect(index.entries.isEmpty)
-    }
-
-    @Test("Non-missing read error (unreadable permissions) throws instead of returning empty")
-    func unreadablePermissionsThrows() throws {
-        let fix = try StorageBoundaryFixture()
-        defer { fix.cleanup() }
-        let layout = LibraryArtifactLayout(pathResolver: fix.resolver)
-        let store = LibraryChartIndexStore(layout: layout)
-
-        // Seed a real, valid index first so we can prove it survives.
-        let seeded = MeasurementPlotIndex(sampleKey: "SPERM", updatedAt: Date(), entries: ["src.lvm": ["chart_1"]])
-        let url = try layout.measurementPlotIndexURL(sampleKey: "SPERM")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try store.encodePlotIndex(seeded).write(to: url)
-        let rawBefore = try Data(contentsOf: url)
-
-        // Simulate a non-missing read failure by revoking read permission on the file.
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
-
-        #expect(throws: (any Error).self) {
-            try store.loadPlotIndexForMutation(sampleKey: "SPERM", generatedAt: Date())
-        }
-
-        // Restore permissions before reading back to verify the file itself is untouched.
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
-        #expect(try Data(contentsOf: url) == rawBefore)
     }
 }

@@ -388,7 +388,7 @@ struct V760RTRoundTripTests {
         let hit = makeThreeOmegaHit()
         let index = makeLibraryIndex(for: hit)
         let fakeLibraryAccess = FakeLibraryAccess(index: index)
-        let env = WorkbenchEnvironment(fileManager: .default, libraryAccess: fakeLibraryAccess)
+        let env = WorkbenchEnvironment(libraryAccess: fakeLibraryAccess)
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue, env: env)
         let selectionRuntime = SelectionReadingStub()
         selectionRuntime.selectedIDsByWorkflow[store.workflowID] = [hit.id]

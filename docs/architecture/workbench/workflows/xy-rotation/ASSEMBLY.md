@@ -49,8 +49,7 @@ to [0, 360), sort) with periodic ghost points mirrored past both ends; stacking 
 
 ## Save and Pack
 
-Chart-only legacy save: `buildActiveChartMetrics()` returns no metrics; common save code never
-invents XY metrics. `XYRotationPackConfig`: `phiOffsetOverrides`, `centerBaseline`,
+XY Rotation supports Save Analysis. It has no formal Plot save or metric write. `XYRotationPackConfig` stores `phiOffsetOverrides`, `centerBaseline`,
 `linearDetrend`, `activeTab`, `titleTemplate`, `minGapFraction`, `showPlotGrid`,
 `showAuxiliaryLine180`, `legendAnchor`, `seriesRenderMode`, `chartStyleOverrides`, `tabStates`,
 `cachedSearchResults`, `selectedSearchResultIDs`, `searchQueryText`. `XYRotationPackResult`:

@@ -36,24 +36,6 @@ struct LibraryArtifactLayout {
         "samples/\(sampleKey)/charts"
     }
 
-    func multiSampleChartDirectoryRelativePath() -> String {
-        "_spinlab/multi-sample/charts"
-    }
-
-    private func chartDirectoryRelativePath(sampleKeys: [String]) -> String {
-        sampleKeys.count > 1
-            ? multiSampleChartDirectoryRelativePath()
-            : singleSampleChartDirectoryRelativePath(sampleKey: sampleKeys.first ?? "unknown")
-    }
-
-    func chartImageRelativePath(fileName: String, sampleKeys: [String]) -> String {
-        "\(chartDirectoryRelativePath(sampleKeys: sampleKeys))/\(fileName).png"
-    }
-
-    func chartManifestRelativePath(fileName: String, sampleKeys: [String]) -> String {
-        "\(chartDirectoryRelativePath(sampleKeys: sampleKeys))/\(fileName).manifest.json"
-    }
-
     // MARK: - Absolute URLs
 
     func chartImageURL(for reference: WorkbenchResultReference) throws -> URL {

@@ -89,11 +89,9 @@ protocol SingleFigureFormalPlotSaving: FormalPlotCommitting {
 }
 
 extension SingleFigureFormalPlotSaving {
-    func usesFormalPlotSave(isV2Library: Bool) -> Bool { true }
-
-    func formalPlotUnavailableReason(currentRootURL: URL?, isV2Library: Bool) -> String? {
-        guard isV2Library, currentRootURL != nil else {
-            return "Saving a plot needs a standard (V2) Library. Migrate this Library first."
+    func formalPlotUnavailableReason(currentRootURL: URL?) -> String? {
+        guard currentRootURL != nil else {
+            return "Open a Library to save a plot."
         }
         if LibraryWriteLease.shared.isReadOnly { return LibraryWriteLease.readOnlyMessage }
         guard analysisCapture != nil else {

@@ -202,3 +202,14 @@ struct V343MeasurementDataReadModelTests {
         #expect(featureStore.measurementData == nil)
     }
 }
+
+/// Build a reader fixture with a distinct pointer per supplied record.
+extension WorkbenchMeasurementDataStore {
+    mutating func append(_ record: WorkbenchMetricRecord) {
+        records.append(record)
+        latestIndex[record.recordID] = WorkbenchLatestMetricPointer(
+            recordID: record.recordID, value: record.value,
+            canonicalUnit: record.canonicalUnit, generatedAt: record.generatedAt
+        )
+    }
+}

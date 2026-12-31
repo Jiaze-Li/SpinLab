@@ -10,14 +10,4 @@ extension WorkbenchChartIdentity {
             semanticParams: payload.semanticParams
         )
     }
-
-    static func makeIdentityKey(from payload: WorkbenchPlotPayload) -> String {
-        let sourceFiles = payload.series.compactMap(\.sourceRef)
-        return makeIdentityKey(
-            workflowID: payload.workflowID,
-            inputFiles: sourceFiles,
-            axisMapping: payload.axisMapping,
-            semanticParams: payload.semanticParams
-        )
-    }
 }

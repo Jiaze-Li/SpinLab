@@ -20,7 +20,7 @@
   "Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift": 20,
   "Sources/SpinLabApp/Library/State/LibraryFeatureStore+Projection.swift": 1,
   "Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift": 3,
-  "Sources/SpinLabApp/Library/Storage/LibraryChartIndexStore.swift": 7,
+  "Sources/SpinLabApp/Library/Storage/LibraryChartIndexStore.swift": 6,
   "Sources/SpinLabApp/Library/Storage/LibraryMeasurementDataStore.swift": 2,
   "Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift": 1,
   "Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift": 1,

@@ -61,7 +61,7 @@ One row per block. What a single file does is stated in the comment at its top, 
 |---|---|---|
 | `Workbench/Shell/UI/` | The page every workflow shares: search, hit list, result area, trace and warnings, Measurements overview | `WorkbenchView.swift`, `WorkflowWorkspaceLeftColumn.swift`, `WorkflowWorkspaceRightColumn.swift` |
 | `Workbench/Shell/State/` | Search, selection, workflow dispatch, readiness, saved analyses | `WorkbenchFeatureStore.swift`, `WorkflowWorkspaceProvider.swift` |
-| `Workbench/Shell/Logic/` | Work any workflow can use: measurement search, saving to the Library, run trace, automatic plots | `SearchWorkflowMeasurementsUseCase.swift`, `SaveActiveChartToLibraryUseCase.swift` |
+| `Workbench/Shell/Logic/` | Shared measurement search, plot save modes, run trace and automatic plots | `SearchWorkflowMeasurementsUseCase.swift`, `FormalPlotSaveMode.swift` |
 | `Workbench/Workflows/<Name>/` | One workflow: `Logic/` calculates, `State/` holds the workspace, `UI/` composes the page | `Logic/<Name>PlotComputation.swift`, `State/<Name>WorkspaceStore.swift`, `UI/<Name>WorkspaceView.swift` |
 | `Workbench/Plot/` | Drawing: payload to image, controls, legend, export | [PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md), `Pipeline/WorkbenchRenderPipeline.swift` |
 | `Workbench/Modules/` | Fits and projections that know no workflow | [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md), the module's `…UseCase.swift` |

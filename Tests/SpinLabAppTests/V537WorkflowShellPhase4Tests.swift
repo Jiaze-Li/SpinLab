@@ -193,7 +193,7 @@ struct V537WorkflowShellPhase4Tests {
         #expect(workspace.activeLayout == nil)
         #expect(workspace.activeChartManifestPayload == nil)
         store.tabs.activeTab = .rxxVsPhi
-        #expect(store.activeChartPNG == Data([0xAB]))
+        #expect(store.activeImageData == Data([0xAB]))
         #expect(workspace.activePdfData == Data([0xCD]))
         #expect(workspace.activeLayout != nil)
         #expect(workspace.activeChartManifestPayload?.title == "Rxx")

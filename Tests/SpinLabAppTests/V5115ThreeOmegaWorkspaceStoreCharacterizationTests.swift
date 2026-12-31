@@ -15,7 +15,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
                 "ThreeOmegaWorkspaceStore+Rendering.swift",
                 "ThreeOmegaWorkspaceStore+DualAxisControls.swift",
                 "ThreeOmegaWorkspaceStore+ManifestCache.swift",
-                "ThreeOmegaWorkspaceStore+Persistence.swift",
                 "ThreeOmegaWorkspaceStore+Pack.swift",
                 "ThreeOmegaWorkspaceStore+Plotting.swift",
                 "ThreeOmegaRenderedPlots.swift",
@@ -172,7 +171,6 @@ final class V5115ThreeOmegaWorkspaceStoreCharacterizationTests: XCTestCase {
         XCTAssertEqual(callCount, 1)
         XCTAssertFalse(selectedHitsAnalysis.contains("commitRunTrace()"))
         XCTAssertTrue(helper.contains("commitRunTrace()"))
-        XCTAssertFalse(try extractFunction("persistToLibrary", from: source).contains("commitRunTrace()"))
     }
 
     /// Extracts the substring of `source` starting at the first occurrence of `start`

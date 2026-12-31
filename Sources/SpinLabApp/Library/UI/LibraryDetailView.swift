@@ -231,10 +231,6 @@ struct LibraryDetailView: View {
                 .padding(.horizontal, 12)
             }
         }
-        .onChange(of: appState.aheResultPersistCount) { _, _ in
-            appState.library.loadWorkbenchResultsForCurrentSelection()
-            appState.library.loadMeasurementDataForCurrentSelection()
-        }
     }
 
     var lib: LibraryFeatureStore {

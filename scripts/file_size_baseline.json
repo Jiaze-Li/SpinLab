@@ -1,12 +1,12 @@
 {
   "files": {},
   "types": {
-    "AHEWorkspaceStore": 930,
+    "AHEWorkspaceStore": 840,
     "LibraryAssetService": 3942,
     "LibraryFeatureStore": 1363,
     "LibraryStore": 1671,
     "RulesBootstrapper": 975,
-    "SpinLabAppState": 2799,
-    "ThreeOmegaWorkspaceStore": 2390
+    "SpinLabAppState": 2795,
+    "ThreeOmegaWorkspaceStore": 2136
   }
 }

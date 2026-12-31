@@ -1,12 +1,6 @@
 import SwiftUI
 import SpinLabDomain
 
-// MARK: - ActiveChartProviding
-//
-// Implemented by workflow stores that support "Save to Library" for the
-// currently active chart. Any workflow store conforming to this protocol
-// can be wired to a generic Save to Library button.
-
 @MainActor
 protocol ActiveChartProviding: AnyObject {
     /// Manifest payload for the active chart. sourceRef must be populated on all series.
@@ -18,7 +12,7 @@ protocol ActiveChartProviding: AnyObject {
 /// Unified capability contract for all workflow workspace stores.
 ///
 /// Inherits canvas interaction (`WorkbenchPlottingStore`), pack save/load (`AnalysisPackProviding`),
-/// chart data (`ActiveChartProviding`), and the Library root with its related charts (`WorkbenchLibraryLinked`).
+/// chart data (`ActiveChartProviding`), and the Library root (`WorkbenchLibraryLinked`).
 /// `WorkflowWorkspaceLeftColumn`/`WorkflowWorkspaceRightColumn` render shared UI
 /// against this protocol; workflow-specific content goes into ViewBuilder slots.
 @MainActor
@@ -80,12 +74,6 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
     /// Commits a new bottom-to-top series order from the canvas.
     func updateSeriesOrder(_ order: [String])
 
-    // MARK: Save to Library
-
-    func persistToLibrary(onComplete: (() -> Void)?)
-
-    /// Status message produced by the most recent `persistToLibrary()` call.
-    /// Nil when no save has occurred, after `clearPlot()`, or when analysis starts.
     /// Preferred by the shell over `analysisMessage` when non-nil.
     var saveMessage: String? { get }
 }
@@ -128,12 +116,6 @@ extension WorkbenchWorkspaceProviding {
     var runTraceDetails: [WorkbenchRunTraceDetail] { [] }
 
     func updateSeriesOrder(_ order: [String]) {}
-
-    /// Charts already saved from the same input files as the active chart; nil when there are none.
-    var relatedCharts: [WorkbenchResultReference]? { libraryLink.relatedCharts(for: activeChartManifestPayload) }
-
-    /// Reloads the charts already saved for the Samples of the current analysis.
-    func refreshRelatedCharts() { libraryLink.refreshRelatedCharts(sampleKeys: cachedSampleKeys) }
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }

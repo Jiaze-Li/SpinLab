@@ -113,8 +113,8 @@ struct V557MagneticFieldMagnitudeDisplayUnitTests {
 
     @Test("AHE field/Hc metric identity keys remain unaffected by the magnitude policy")
     func aheUnaffectedByMagnitudePolicy() {
-        #expect(AHEDataFieldKey.hc.rawValue == "Hc")
-        #expect(AHEDataFieldKey.rAHE.rawValue == "R_AHE")
+        #expect(AHEResultMetric.hc.displayName == "Hc")
+        #expect(AHEResultMetric.rAHE.displayName == "R_AHE")
         // The display constant has no data to measure, so it shows the policy's no-data unit.
         #expect(AHEAxisDetector.displayXField == "μ₀H (T)")
     }

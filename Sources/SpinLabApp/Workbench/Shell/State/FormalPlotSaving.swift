@@ -2,18 +2,16 @@ import Foundation
 import SpinLabCore
 
 /// Shared by every Workbench workflow that saves formal Plots. The shell shows the two actions
-/// for stores that conform and keeps the legacy Save for the rest.
+/// for conforming stores even before analysis, with an explanation when disabled.
 @MainActor
 protocol FormalPlotSaving: AnyObject {
     /// Why saving is unavailable right now, or nil when it can proceed.
-    func formalPlotUnavailableReason(currentRootURL: URL?, isV2Library: Bool) -> String?
+    func formalPlotUnavailableReason(currentRootURL: URL?) -> String?
     var formalPlotSaveSubject: FormalPlotSaveSubject? { get }
     var openedFormalPlot: FormalPlotReplaceTarget? { get }
     var isSavingFormalPlot: Bool { get }
     /// Plain-language description of what is being saved, for the Plot Selector's old → new summary.
     var formalPlotSubjectDescription: String { get }
-    /// Whether the shell shows the formal Save (and hides the legacy one) for the current result.
-    func usesFormalPlotSave(isV2Library: Bool) -> Bool
     func saveFormalPlot(
         mode: FormalPlotSaveMode, currentRootURL: URL?, service: LibraryAssetService?, onComplete: (() -> Void)?
     )
@@ -57,8 +55,6 @@ extension XYCurvesFormalPlotHost {
     var figureOutOfDateReason: String { "The preview is out of date. Wait for it to render, then save." }
     var formalPlotVariantKey: String? { nil }
 
-    func usesFormalPlotSave(isV2Library: Bool) -> Bool { isV2Library && analysisCapture != nil }
-
     var formalPlotSubjectDescription: String {
         let names = Set(analysisCapture?.inputs.map(\.datasetID) ?? []).count
         let channels = Set(analysisCapture?.inputs.map(\.channelID) ?? []).sorted().joined(separator: ", ")
@@ -76,9 +72,9 @@ extension XYCurvesFormalPlotHost {
         )
     }
 
-    func formalPlotUnavailableReason(currentRootURL: URL?, isV2Library: Bool) -> String? {
-        guard isV2Library, currentRootURL != nil else {
-            return "Saving a plot needs a standard (V2) Library. Migrate this Library first."
+    func formalPlotUnavailableReason(currentRootURL: URL?) -> String? {
+        guard currentRootURL != nil else {
+            return "Open a Library to save a plot."
         }
         if LibraryWriteLease.shared.isReadOnly { return LibraryWriteLease.readOnlyMessage }
         guard analysisCapture != nil else {

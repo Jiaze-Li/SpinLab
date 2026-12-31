@@ -18,20 +18,15 @@ extension ThreeOmegaWorkspaceStore {
         isAnalyzing              = false
         analysisMessage          = nil
         saveMessage              = nil
-        resetPersistenceOutcome()
         _titleTokens             = [:]
         tabs.clearAll()
         warningLog.clear()
         activePackID             = nil
-        libraryLink.clearRelatedCharts()
         temperatureDependenceDisplayState = DualAxisDisplayState()
         cachedSampleKeys         = []
         cachedConditionsBySampleKey = [:]
         cachedInputFiles         = []
         cachedRTFilePath         = nil
-        clearScalingTarget()
-        pendingSaveQuestion      = nil
-        _targetInputFiles        = []
     }
 
     func clearResults() {

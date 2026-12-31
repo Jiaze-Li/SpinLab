@@ -33,10 +33,6 @@ extension ThreeOmegaWorkspaceStore {
         // Build title token dictionary from representative hit (stable: sorted by path)
         _titleTokens = selectedHits.first.map { Self.titleTokens(hit: $0, numericDisplay: cachedSampleNumericDisplay[$0.sampleKey] ?? [:]) } ?? [:]
 
-        let inputFiles = Set(selectedHits.map(\.measurementFilePath))
-        if !_targetInputFiles.isEmpty, inputFiles != _targetInputFiles { clearScalingTarget() }
-        _targetInputFiles = inputFiles
-
         beginStandardRun(selectedHits)   // the RT is kept or dropped once the sweeps are in
         analysisTask?.cancel()
         scalingTask?.cancel()
@@ -138,9 +134,6 @@ extension ThreeOmegaWorkspaceStore {
                 self.refreshTransportDerivedPlots(reason: "analysis completed")
                 self.finishStandardAnalysis(result)
                 self.isAnalyzing = false
-                self.refreshRelatedCharts()
-                self.refreshScalingTargetOptions()
-                self.prefillScalingTarget()
             }
         }
     }

@@ -9,7 +9,7 @@ import SpinLabDomain
 /// numbers go on the plot come from `RTPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class RTWorkspaceStore: WorkbenchSaveCoordinating {
+final class RTWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -25,7 +25,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     var saveMessage: String?
 
     // MARK: - Tab render state
@@ -66,7 +65,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored var standardResolverFactory: ((String) -> AnalyzeRTWorkflowUseCase.StandardResolver)?
     var formalPlotSampleNames: [String] { cachedSampleKeys }
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
 
@@ -89,7 +88,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -99,28 +98,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit {
         analysisTask?.cancel()
-    }
-
-    // MARK: - Save to Library
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard let payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available."
-            return
-        }
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Clear
@@ -136,12 +113,10 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        resetPersistenceOutcome()
         analysisCapture = nil
         openedFormalPlotTarget = nil
         isDisplayRendering = false
         didDisplayRenderFail = false
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
@@ -321,7 +296,6 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
@@ -472,7 +446,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
 
             self.commitRunTrace()
             self.isAnalyzing = false
-            self.refreshRelatedCharts()
         }
     }
 }

@@ -26,7 +26,7 @@ other's canonical state. Adding a workflow that needs new capability:
 | Main Search | common | `WorkbenchMainSearchRuntime` (facade `WorkbenchFeatureStore`) | [MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) |
 | Selection | common | `WorkbenchSelectionRuntime` | [MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) |
 | Plot System (Canvas, Controls, Preservation) | common group | `TabRenderManager` and the render paths | [PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) |
-| Pack / Restore, Save to Library | common | `AnalysisVault`, `AnalysisPackProviding`, `WorkbenchSaveCoordinating` (per-store implementations) | [PACK_RESTORE.md](modules/PACK_RESTORE.md) |
+| Pack / Restore, Formal Plot Save | common | `AnalysisVault`, `AnalysisPackProviding`, `FormalPlotSaving` (per-store implementations) | [PACK_RESTORE.md](modules/PACK_RESTORE.md) |
 | Sample Work Tracker | common | `WorkbenchSampleWorkTrackerRuntime` | [SAMPLE_WORK_TRACKER.md](modules/SAMPLE_WORK_TRACKER.md) |
 | Analysis Lifecycle, Warnings / Run Trace | common (state held per store) | workflow stores via `WorkbenchWorkspaceProviding` | below |
 | Secondary Input Search | optional | `WorkbenchSecondaryInputSearchRuntime` | below; slot fields in [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) |
@@ -52,7 +52,7 @@ Each workflow store owns `ingestionResult` and workflow outputs, task handles,
 
 **Warnings / Run Trace.** `appendWarning(source:message:)` feeds `WorkbenchWarningLog`, which
 coalesces identical source + message pairs so reruns don't stack entries. Display lives in
-`WorkbenchTracePanel`, `BuildRunTraceProjectionUseCase` and `WorkbenchResultHeaderShell`;
+`WorkbenchTracePanel`, `WorkbenchRunTraceProjection` and `WorkbenchResultHeaderShell`;
 workflows decide what a warning means, display never assigns scientific meaning.
 `warningLog`, `analysisMessage`, `plotMessage`, `saveMessage` and `currentRunTrace` are
 session-only and never packed. Save updates the trace from `outcome.trace` and never calls
@@ -98,11 +98,7 @@ failure result, never a throw.
 | Default title template, title tokens, Gap (`minGapFraction`) | each workflow; shown through shared controls |
 | IV angle dependence | IV ([workflows/iv/ASSEMBLY.md](workflows/iv/ASSEMBLY.md)) |
 
-**Metrics and save metadata.** Each Assembly declares its metrics, extraction, canonical
-units, conditions, override policy, and chart-only versus chart-plus-metrics saving. The bridge
-to the common save writer is `ActiveChartProviding.buildActiveChartMetrics()` returning
-`PendingMetricEntry` values; common save code never invents or transforms metric meaning.
-Saved metrics belong to Library artifacts, never to an `AnalysisPack`.
+**Sample Results.** Each Assembly supplies the measured values, canonical units, conditions, source revisions and applicable corrections. Assigning a Result requires explicit confirmation. Plots and Analysis Packs are separate.
 
 ## Persistence, Identity and Non-Plot State
 
@@ -111,8 +107,8 @@ Saved metrics belong to Library artifacts, never to an `AnalysisPack`.
   depends on canvas internals.
 - Identities: series identity for reorder comes from `WorkbenchSeriesOrderKeyResolver`
   (`seriesIdentityKey`, then `sourceRef`, `sampleID`, index; see PLOT_SYSTEM);
-  `WorkflowMeasurementSearchHit.id` is a selection/UI identity; persisted charts use
-  `WorkbenchChartIdentity.makeIdentityKey(from:)`. Legacy Int-string series keys are
+  `WorkflowMeasurementSearchHit.id` is a selection/UI identity; the render cache uses
+  `WorkbenchChartIdentity.makeSourceIdentityKey(from:)`. Legacy Int-string series keys are
   migrated in `TabRenderManager` (`TabRenderState` migration).
 - The sidecar (`SpinLabFileSidecar`) owns measurement metadata and workflow routing
   (`autoDetectedWorkflow`, `workflowOverride`, `workflowSource`, `resolvedWorkflow`), never
@@ -128,7 +124,6 @@ Retained on purpose; remove one only with tests for the old path, the new path a
 - `selectionReading` — `weak var selectionReading: (any SelectionReading)?` on every store,
   a non-canonical read for pack serialization and restore-time snapshot rebuilds; never live
   analysis input.
-- `PendingMetricEntry` — untyped metric bridge to the save writer.
 - `cachedRTFilePath` derived from `selectedRTHit`.
 
 ## Capability Lookup
@@ -140,16 +135,16 @@ Retained on purpose; remove one only with tests for the old path, the new path a
 | search, selection, select-all denominator | [MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) |
 | payloads, render paths, legend, series order, copy PNG/PDF, controls, display state, titles, global defaults | [PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) |
 | axis labels, units, Tesla storage | [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) and specs/05 |
-| pack, restore, Formal Plot / legacy save | [PACK_RESTORE.md](modules/PACK_RESTORE.md) |
+| pack, restore, Formal Plot save | [PACK_RESTORE.md](modules/PACK_RESTORE.md) |
 | Measurements overview | [SAMPLE_WORK_TRACKER.md](modules/SAMPLE_WORK_TRACKER.md) |
 | parsing, ingestion, physics, renderer of one workflow | `workflows/<id>/ASSEMBLY.md` |
 
 ## Tests
 
-`V537AnalysisLifecycleBoundaryTests`, `V537SaveModuleBoundaryTests`,
+`V537AnalysisLifecycleBoundaryTests`, `WP4AHEStoreFlowTests`,
 `V537PackRestoreModuleBoundaryTests`, `V5114PackRestoreNoTraceCommitTests`,
 `V326RunManifestTraceTests`, `V341ManualOverrideCaptureTests`,
-`V4111SaveActiveChartToLibraryUseCaseTests`, `V5111ExtractAHEMetricsUseCaseTests`,
+`Task6WorkbenchPlotFlowTests`, `V5111ExtractAHEMetricsUseCaseTests`,
 `V5114AHEMetricSourceTests`, `V41216ThreeOmegaScalingUseCaseTests`,
 `V413ThreeOmegaFitUseCaseTests`, `V4112ThreeOmegaV3MethodTests`, `V420XYRotationTests`,
 `V5111AlignXYSeriesOrderUseCaseTests`, `V323PlotParameterOverrideTests`,

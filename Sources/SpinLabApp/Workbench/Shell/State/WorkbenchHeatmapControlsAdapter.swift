@@ -29,11 +29,10 @@ extension WorkbenchHeatmapControlsStore {
     var activePdfData: Data? { renderedPdfData }
     var hasAnalysisResult: Bool { renderedImageData != nil }
 
-    // Heatmaps have no Cartesian layout, series or related charts.
+    // Heatmaps have no Cartesian layout or series.
     var activeLayout: WorkbenchPlotLayout? { nil }
     var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
     var seriesLabelOverrides: [String: String] { [:] }
-    func refreshRelatedCharts() {}
 
     func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
         guard heatmapDisplayState.colorScaleMode != mode else { return }

@@ -58,11 +58,6 @@ struct WorkbenchPlotCanvas: View {
     /// Manifest payload for the active chart; used for point-label hit metadata.
     var seriesPayload: WorkbenchPlotPayload? = nil
 
-    /// Related charts for hover popover (nil or empty = no popover).
-    var relatedCharts: [WorkbenchResultReference]? = nil
-    /// Library root for loading chart thumbnails.
-    var libraryRootURL: URL? = nil
-
     /// Placeholder height for the empty state only; a displayed plot is never height-clamped.
     var minHeight: CGFloat = 360
 
@@ -162,11 +157,6 @@ struct WorkbenchPlotCanvas: View {
                     }
                 }
             }
-            .relatedChartsHoverPreview(
-                relatedCharts: relatedCharts,
-                libraryRootURL: libraryRootURL,
-                isSuspended: dragPreviewLegendBoxScreenRect != nil
-            )
         } else {
             ContentUnavailableView(
                 "No Plot",
@@ -175,14 +165,6 @@ struct WorkbenchPlotCanvas: View {
             )
             .frame(maxWidth: .infinity, minHeight: minHeight)
         }
-    }
-
-    /// The hover preview is only mounted when there is something to preview. Attaching
-    /// `hoverPopover` even while disabled adds a popover anchor to the canvas that is
-    /// re-resolved on every width change, which dominates main-thread time while the
-    /// right column is being resized.
-    static func shouldMountHoverPreview(relatedCharts: [WorkbenchResultReference]?) -> Bool {
-        relatedCharts?.isEmpty == false
     }
 
     /// Width / height of the PNG; a degenerate size falls back to 4:3 so layout never divides by zero.
@@ -271,31 +253,4 @@ struct WorkbenchPlotCanvas: View {
     }
 
     // MARK: - Geometry helpers
-}
-
-private extension View {
-    @ViewBuilder
-    func relatedChartsHoverPreview(
-        relatedCharts: [WorkbenchResultReference]?,
-        libraryRootURL: URL?,
-        isSuspended: Bool
-    ) -> some View {
-        if WorkbenchPlotCanvas.shouldMountHoverPreview(relatedCharts: relatedCharts), let relatedCharts {
-            hoverPopover(
-                showDelay: .seconds(1),
-                dismissDelay: .milliseconds(500),
-                arrowEdge: .trailing,
-                isEnabled: !isSuspended
-            ) { onHoverChanged, onDialogActiveChanged in
-                MeasurementPlotPreviewPanel(
-                    references: relatedCharts,
-                    libraryRootURL: libraryRootURL,
-                    onHoverChanged: onHoverChanged,
-                    onDialogActiveChanged: onDialogActiveChanged
-                )
-            }
-        } else {
-            self
-        }
-    }
 }

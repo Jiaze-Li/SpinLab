@@ -20,8 +20,7 @@ Workbench results (charts and metric data) stored in a V1 Library, and how Libra
 
 ## Writers and readers
 
-- Workbench writes through `SaveActiveChartToLibraryUseCase`, `PersistChartArtifactUseCase`, `PersistMeasurementDataUseCase`, `SaveRSMChartToLibraryUseCase` and `SaveAFMChartToLibraryUseCase`.
-- Library reads persisted artifacts only; it never re-runs analysis. `LoadMeasurementPlotIndexUseCase` reads the plot index; Workbench's `LoadRelatedChartsUseCase` loads related charts for its own panels.
+- Workbench stores formal Plots through `LibraryAssetService`. Library displays the stored figures without rerunning analysis.
 - `MeasurementPlotPreviewPanel` is the hover popover on a Measurements Done row: thumbnails of every chart that used that file, with delete.
 - `ChartAssetAuditService` classifies chart files as active, orphan or missing and archives orphans into `deleted-charts/`; a corrupt index makes nothing orphan-eligible.
 

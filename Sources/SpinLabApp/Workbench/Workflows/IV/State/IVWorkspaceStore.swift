@@ -9,7 +9,7 @@ import SpinLabDomain
 /// plot comes from `IVPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class IVWorkspaceStore: WorkbenchSaveCoordinating {
+final class IVWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -24,7 +24,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     var saveMessage: String?
 
     // MARK: - Tab render state
@@ -103,7 +102,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
 
@@ -118,7 +117,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -164,34 +163,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        resetPersistenceOutcome()
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
-    }
-
-    // MARK: - Save to Library
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard var payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available."
-            return
-        }
-        payload.semanticParams = warningLog.recorded(in: payload.semanticParams)
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Computation settings
@@ -465,7 +439,6 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
@@ -552,7 +525,6 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
 
             self.commitRunTrace()
             self._rerenderAllTabs(policy: .clearDisplayOverridesIfSourceChanged)
-            self.refreshRelatedCharts()
         }
     }
 }

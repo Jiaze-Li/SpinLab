@@ -49,48 +49,10 @@ struct V556AHELabelKeyBoundaryRegressionTests {
     // MARK: - 2 & 3. Persisted metric-key guard (must stay literal — not vocabulary output,
     // not renamed to a future target such as "μ0Hc" or a math-style R_AHE label)
 
-    @Test("AHEDataFieldKey raw values are exactly 'Hc' and 'R_AHE'")
+    @Test("AHEResultMetric raw values are exactly 'Hc' and 'R_AHE'")
     func dataFieldKeyRawValuesAreLiteral() {
-        #expect(AHEDataFieldKey.hc.rawValue == "Hc")
-        #expect(AHEDataFieldKey.rAHE.rawValue == "R_AHE")
-    }
-
-    @MainActor
-    @Test("buildActiveChartMetrics persists literal 'Hc'/'R_AHE' keys, not display-vocabulary output")
-    func persistedMetricKeysRemainLiteral() async throws {
-        let fixture = try AHEBoundaryFixture()
-        defer { fixture.cleanup() }
-        let url = try fixture.write(name: "f.dat", content: AHEBoundaryFixtureContent.variantA_ch1Only)
-
-        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-        let hit = makeHit(sourceFilePath: url.path)
-        store.cachedSearchResults = [hit]
-        store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
-            selectedHits: [hit]
-        ))
-
-        var attempts = 0
-        while store.isPlotRendering && attempts < 60 {
-            try await Task.sleep(nanoseconds: 50_000_000)
-            attempts += 1
-        }
-
-        let entries = store.buildActiveChartMetrics()
-        #expect(!entries.isEmpty, "expected at least one persisted metric entry from real AHE analysis")
-
-        let metricNames = Set(entries.map(\.metric))
-        #expect(metricNames == ["Hc", "R_AHE"],
-                "persisted metric-identity keys must remain exactly 'Hc' and 'R_AHE'")
-
-        // These are persisted per-sample metric-identity keys (WorkbenchMetricIdentity), not
-        // display labels. Migrating them to WorkbenchPlotDisplayVocabulary output would change
-        // identity for every already-saved library metric entry. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md) §4.
-        for entry in entries where entry.metric == "Hc" {
-            #expect(entry.canonicalUnit == "T")
-        }
-        for entry in entries where entry.metric == "R_AHE" {
-            #expect(entry.canonicalUnit == "Ω")
-        }
+        #expect(AHEResultMetric.hc.displayName == "Hc")
+        #expect(AHEResultMetric.rAHE.displayName == "R_AHE")
     }
 
     // MARK: - 4. Lookup/display separation guard (documents which strings are which)

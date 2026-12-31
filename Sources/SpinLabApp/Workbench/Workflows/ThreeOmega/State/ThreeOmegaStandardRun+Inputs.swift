@@ -344,28 +344,30 @@ extension ThreeOmegaWorkspaceStore {
             sweep.standardInput.map { SampleResultSource(sampleUID: $0.sampleUID, datasetID: $0.datasetID, revision: $0.revision) }
         }
         let sources = sweepSources + [SampleResultSource(sampleUID: rtInput.sampleUID, datasetID: rtInput.datasetID, revision: rtInput.revision)]
-        guard var entry = scalingMetrics(for: segment).first(where: { $0.metric == metric.entryName }),
-              entry.value.isFinite else { return nil }
-        // What the value was computed with, so a written α/β can be traced (K10: it is not updated later).
-        entry.sampleKey = plan.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? entry.sampleKey
-        entry.conditions["device"] = plan.device
-        entry.conditions["harmonic"] = "\(shownHarmonic)ω"
+        let value = metric.value(of: segment)
+        guard value.isFinite else { return nil }
+        let sampleKey = plan.sweeps.first?.sampleID?.components(separatedBy: "#").first ?? ""
+        var conditions = ["range": Self.rangeText(segment), "v3method": v3Method == .highField ? "HFE" : "WA"]
+        conditions["signal"] = scalingResult?.method?.signal
+        conditions["algorithm"] = scalingResult?.method?.algorithm.map { String($0) }
+        conditions["device"] = plan.device
+        conditions["harmonic"] = "\(shownHarmonic)ω"
         if let dims = plan.dimensions {
             func text(_ v: EffectiveDeviceDimensions.Value?) -> String { v.map { "\($0.value) (\($0.origin == .sampleDefault ? "default" : "device"))" } ?? "-" }
-            entry.conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
+            conditions["geometry"] = "Lxx \(text(dims.lxxUm)) μm, Lxy \(text(dims.lxyUm)) μm, d \(text(dims.thicknessNm)) nm"
         }
         if let rt = selectedRTHit?.fileName ?? scalingResult?.rtSourceFilePath {
-            entry.conditions["rt"] = [rt, scalingResult?.rtChannelID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+            conditions["rt"] = [rt, scalingResult?.rtChannelID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
         }
         let confirmations = plan.concerns.map { "\($0) (confirmed by the user)" }
-        if !confirmations.isEmpty { entry.conditions["confirmed"] = confirmations.joined(separator: "; ") }
+        if !confirmations.isEmpty { conditions["confirmed"] = confirmations.joined(separator: "; ") }
         // `scalingResult` always comes from `ThreeOmegaPlotComputation.scaling`, the one caller of the scaling use case, which
         // sets its method. It is nil only for a result restored from before methods were recorded, and is then shown as unknown.
         return SampleResultCandidate(
-            metricName: metric.displayName, value: entry.value, unit: entry.canonicalUnit,
-            sourceSampleKey: entry.sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
+            metricName: metric.displayName, value: value, unit: metric.unit,
+            sourceSampleKey: sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
-            conditions: entry.conditions, origin: .computed, runToken: standardRun.scalingRunToken,
+            conditions: conditions, origin: .computed, runToken: standardRun.scalingRunToken,
             sources: sources, confirmations: confirmations, method: scalingResult?.method
         )
     }

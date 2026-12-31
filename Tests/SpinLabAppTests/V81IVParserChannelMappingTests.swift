@@ -591,11 +591,11 @@ struct V81IVParserChannelMappingTests {
         #expect(seededIDs == Set([hitA.id, hitB.id]))
         #expect(seededHits == [hitA, hitB])
 
-        await waitUntil(polls: 3_000) { store.activeChartPNG != nil }
+        await waitUntil(polls: 3_000) { store.activeImageData != nil }
 
         let activePayload = try #require(store.activeChartManifestPayload)
         let activeOutput = store.tabs.output(for: .resistance)
-        #expect(store.activeChartPNG != nil)
+        #expect(store.activeImageData != nil)
         #expect(activePayload.title == "2nd / I B25 o STO111")
         #expect(store.activeLayout?.xAxisLabel == "Resistance X")
         #expect(store.activeLayout?.yAxisLabel == "Resistance Y")
@@ -618,91 +618,6 @@ struct V81IVParserChannelMappingTests {
         #expect(activePayload.axisMapping.xField == "Current (mA, RMS)")
         #expect(activeOutput.displayPayload != nil)
         #expect(activeOutput.displayPayload?.series.compactMap(\.sourceRef) == [tempB.path, tempA.path])
-    }
-
-    @MainActor
-    @Test("IV persistToLibrary uses the shared active-chart export path and does not emit metrics")
-    func ivPersistToLibraryWritesChartOnlyArtifact() async throws {
-        let sampleKey = "B25|o|STO|111"
-        let tempA = try makeIVTempFile(name: "iv_export_a.lvm", contents: minimalIVContents())
-        defer { try? FileManager.default.removeItem(at: tempA) }
-
-        let hit = makeIVHit(fileURL: tempA, sampleKey: sampleKey, temperature: "293K")
-        let ingestion = IngestIVSelectionsUseCase().execute(
-            hits: [hit],
-            numericDisplayBySample: [sampleKey: [:]]
-        )
-        guard let sweep = ingestion.sweeps.first else {
-            Issue.record("Expected IV ingestion to produce a sweep")
-            return
-        }
-
-        let config = IVPackConfig(
-            titleTemplate: "#tab #device #sample",
-            activeTab: IVWorkbenchTab.voltage.rawValue,
-            minGapFraction: 0.15,
-            showPlotGrid: true,
-            seriesRenderMode: .line,
-            chartStyleOverrides: [:],
-            ch1Component: IVSignalComponent.x.rawValue,
-            ch2Component: IVSignalComponent.x.rawValue,
-            xCurrentBasis: .peak,
-            tabStates: [
-                IVWorkbenchTab.voltage.rawValue: TabRenderState(
-                    seriesLabelOverrides: [sweep.id: "Exported series"]
-                )
-            ],
-            cachedSearchResults: [hit],
-            selectedSearchResultIDs: [hit.id],
-            searchQueryText: "IV export"
-        )
-        let result = IVPackResult(ingestionResult: ingestion)
-        let pack = try AnalysisPack(
-            label: "IV Export Fixture",
-            workflowID: "IV",
-            filePaths: [tempA.path],
-            sampleKeys: [sampleKey],
-            config: config,
-            result: result
-        )
-
-        let store = IVWorkspaceStore(workflowID: WorkflowKey.iv.rawValue)
-        store.restoreFromPack(
-            config: config,
-            result: result,
-            pack: pack,
-            restoreSearchState: { _, _ in },
-            seedSelection: { _, _ in }
-        )
-
-        // Chart rendering runs on a detached Task and hops back via MainActor.run.
-        await waitUntil(polls: 3_000) { store.activeChartPNG != nil }
-
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "iv-export-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        store.lastLibraryRootPath = root.path
-        await withCheckedContinuation { continuation in
-            store.persistToLibrary {
-                continuation.resume()
-            }
-        }
-
-        #expect(store.saveMessage == "Saved to Library.")
-        #expect(store.persistenceOutcome != nil)
-
-        let imageExists = FileManager.default.fileExists(
-            atPath: root.appending(path: "samples/\(sampleKey)/charts", directoryHint: .isDirectory).path
-        )
-        #expect(imageExists)
-
-        let chartDir = root.appending(path: "samples/\(sampleKey)/charts", directoryHint: .isDirectory)
-        let chartFiles = try FileManager.default.contentsOfDirectory(atPath: chartDir.path)
-        #expect(chartFiles.contains(where: { $0.hasSuffix(".png") }))
-        #expect(chartFiles.contains(where: { $0.hasSuffix(".manifest.json") }))
-        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "samples/\(sampleKey)/_spinlab/measurement_data.json").path))
     }
 
     @MainActor

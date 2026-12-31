@@ -149,10 +149,10 @@ struct Task6WorkbenchPlotFlowTests {
     func saveReplaceFlow() async throws {
         let e = try makeEnv(); defer { cleanup(e) }
         let store = makeStore(e)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil, "nothing analyzed yet")
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) != nil, "nothing analyzed yet")
         await analyze(store, e.hit1)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) == nil)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: false) != nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: nil) != nil)
 
         await save(store, e, .new)
         let lib = FormalPlotLibrary(service: e.s.service)
@@ -196,7 +196,7 @@ struct Task6WorkbenchPlotFlowTests {
 
         store.updateSurfaceLevel(.plane)           // render pending: candidate invalid right now
         #expect(store.latestCandidate == nil)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) != nil)
         store.saveFormalPlot(mode: .new, currentRootURL: e.s.root, service: e.s.service, onComplete: nil)
         #expect(store.saveMessage?.contains("out of date") == true || store.saveMessage?.contains("Nothing to save") == true)
         #expect(try FormalPlotLibrary(service: e.s.service).summaries(rootURL: e.s.root).count == 1)

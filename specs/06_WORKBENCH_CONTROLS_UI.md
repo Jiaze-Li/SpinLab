@@ -301,7 +301,7 @@ Specific content is grouped by function into **Specific groups**, each containin
 | IV | cartesianXY | Input (current basis) · Channel Assignment · Fitting · Angular Analysis |
 | RT | cartesianXY | none (no Specific section) |
 | XY Rotation | cartesianXY | Data Correction (Center, Detrend) · Plot Annotation (x=180) · Per-file Calibration (φ offset per file) |
-| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry (Scaling and Temperature Dependence tabs) · Fit Range (Scaling tab) · Standard Datasets (when standard Datasets are loaded: harmonic n, status, and on the Scaling tab the α/β write) · Save α/β To (Scaling tab without standard Datasets: result sample and device) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
+| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry (Scaling and Temperature Dependence tabs) · Fit Range (Scaling tab) · Standard Datasets (when standard Datasets are loaded: harmonic n, status, and on the Scaling tab the α/β write) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
 | RSM | heatmap | View Selection · Z Label |
 | AFM | heatmap | Data Channel · Processing · Plot Decoration (Scale Bar) |
 
@@ -551,7 +551,7 @@ Every control below has exactly one owner.
 | XY φ offset per file | XY Specific · Per-file Calibration |
 | 3ω geometry, fit ranges | 3ω Specific · Transport Geometry / Fit Range |
 | 3ω standard-Dataset harmonic, status, α/β write | 3ω Specific · Standard Datasets |
-| 3ω α/β result sample and device | 3ω Specific · Save α/β To |
+| 3ω α/β result sample and device | 3ω Specific · Standard Datasets · Sample Result assignment |
 | 3ω RAHE method, Compare view | 3ω Specific · RAHE Method |
 | 3ω RT selection field | 3ω Specific · Auxiliary Input |
 | RSM view selector | RSM Specific · View Selection |

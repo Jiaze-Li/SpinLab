@@ -20,7 +20,7 @@ private struct AnalysisOutcome: Sendable {
 /// is always nil — heatmap V1 has no hit-testing.
 @MainActor
 @Observable
-final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
+final class AFMWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -184,7 +184,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        resetPersistenceOutcome()
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
@@ -193,49 +192,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         latestCandidate = nil
         openedFormalPlotTarget = nil
         pendingFormalPlotSave = nil
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = renderedImageData else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard !cachedSampleKeys.isEmpty else {
-            saveMessage = "No sample keys. Run analysis first."
-            return
-        }
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let channel = activeChannel
-        let title = displayState.titleOverride.isEmpty
-            ? (parsedDataset?.title ?? "AFM")
-            : displayState.titleOverride
-        // Metadata only: AFM figures draw no axis or Z titles.
-        let xLabel = "X (\(CanonicalAFMDataset.xUnit))"
-        let yLabel = "Y (\(CanonicalAFMDataset.yUnit))"
-        let projection = AFMSaveProjection(
-            workflowID: workflowID,
-            title: title,
-            activeChannelID: processingConfiguration.activeChannelID,
-            channelSemanticType: channel?.semanticTypeRaw,
-            xLabel: xLabel,
-            yLabel: yLabel,
-            sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: warningLog.recorded(in: [
-                "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
-                "lineFlatten": processingConfiguration.lineFlattenOrder.rawValue,
-                "zeroReference": processingConfiguration.zeroReference.rawValue,
-                "scaleBar": scaleBar.mode.rawValue,
-            ])
-        )
-        executeAFMSave(
-            input: SaveAFMChartInput(
-                png: png,
-                projection: projection,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Private render

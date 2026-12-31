@@ -1,24 +1,10 @@
 import CryptoKit
 import Foundation
 
-private struct CanonicalChartIdentityPayload: Codable {
-    var workflowID: String
-    var inputFiles: [String]
-    var axisMapping: WorkbenchAxisMapping
-    var semanticParams: [String: String]
-}
-
 private struct CanonicalChartSourceIdentityPayload: Codable {
     var workflowID: String
     var inputFiles: [String]
     var semanticParams: [String: String]
-}
-
-private struct CanonicalMetricIdentityPayload: Codable {
-    var sampleKey: String
-    var workflowID: String
-    var metric: String
-    var conditions: [String: String]
 }
 
 enum WorkbenchChartIdentity {
@@ -34,42 +20,6 @@ enum WorkbenchChartIdentity {
             semanticParams: normalizeDictionary(semanticParams)
         )
         return "source_\(hashHex(for: canonicalInput))"
-    }
-
-    static func makeIdentityKey(
-        workflowID: String,
-        inputFiles: [String],
-        axisMapping: WorkbenchAxisMapping,
-        semanticParams: [String: String]
-    ) -> String {
-        let canonicalInput = CanonicalChartIdentityPayload(
-            workflowID: normalizeToken(workflowID),
-            inputFiles: normalizePaths(inputFiles),
-            axisMapping: WorkbenchAxisMapping(
-                xField: normalizeToken(axisMapping.xField),
-                yField: normalizeToken(axisMapping.yField)
-            ),
-            semanticParams: normalizeDictionary(semanticParams)
-        )
-
-        return "chart_\(hashHex(for: canonicalInput))"
-    }
-}
-
-enum WorkbenchMetricIdentity {
-    static func makeIdentityKey(
-        sampleKey: String,
-        workflowID: String,
-        metric: String,
-        conditions: [String: String]
-    ) -> String {
-        let canonicalInput = CanonicalMetricIdentityPayload(
-            sampleKey: normalizeToken(sampleKey),
-            workflowID: normalizeToken(workflowID),
-            metric: normalizeToken(metric),
-            conditions: normalizeDictionary(conditions)
-        )
-        return "metric_\(hashHex(for: canonicalInput))"
     }
 }
 

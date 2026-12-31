@@ -99,12 +99,10 @@ Scaling Law, T dependence (DualAxis). Legacy RAHE-vs-T tabs restore and are save
 
 ## Results and Save
 
-- `buildActiveChartMetrics()` emits `alpha`, `beta`, `r_squared` `PendingMetricEntry` only on the
-  active Scaling Law tab, for the target `scalingTargetSampleKey` / `scalingTargetDevice`, in the
+- `resultCandidate` offers α and β for the selected fit range using the sweep and RT Dataset revisions, in the
   fixed Sample Result units Ω·μm³·cm²·V⁻²·S⁻² (α_SI × 10²²) and Ω·μm³·V⁻² (β_SI × 10¹⁸)
   (`ThreeOmegaResultMetric`), independent of the plot's display units; the fit text on the plot
-  uses the axis display units. Several fit ranges → Save asks which; replacing α/β asks first. Common
-  save never infers 3ω physics, units or validity.
+  uses the axis display units.
 - Standard runs save field sweeps and the Sample comparison as formal Plots
   (`ThreeOmegaFormalFigure`) declaring harmonic, dimensions and RT (K10); α/β reach a Sample Result
   only through the confirm-write panel.
@@ -134,11 +132,10 @@ equal to the fit's). `ThreeOmegaContactSheet` tiles the pictures of a batch. `Th
 `rahe3Method`, `rtFilePath`, `sampleBatchAndSubstrate`, `activeTab`, `titleTemplate`,
 `minGapFraction`, `showPlotGrid`, `plotLegendAnchor`, `seriesRenderMode`, `tabStates`,
 `chartStyleOverrides`, `temperatureDependenceDisplayState`, `displayUnits`, `cachedSearchResults`,
-`selectedSearchResultIDs`, `selectedRTHit`, `rtQuery`, `searchQueryText`, `scalingTargetSampleKey`,
-`scalingTargetDevice`. `ThreeOmegaPackResult`: `ingestionResult`, optional `scalingResult`
+`selectedSearchResultIDs`, `selectedRTHit`, `rtQuery`, `searchQueryText`. `ThreeOmegaPackResult`: `ingestionResult`, optional `scalingResult`
 (restore rerenders without re-ingesting). RT identity is in the pack fingerprint. Restore rebinds
 the slot from `selectedRTHit` or `pendingRTSidecarPath` (`cachedRTFilePath` is derived), else
-leaves it unbound with a warning. Never packed: `persistenceOutcome`, saved metrics.
+leaves it unbound with a warning. Saved metrics are never packed.
 
 ## Tests
 
@@ -158,5 +155,5 @@ leaves it unbound with a warning. Never packed: `persistenceOutcome`, saved metr
 `V563ThreeOmegaRAHESeriesOrderTests`, `V5118ThreeOmegaLabelMigrationRegressionTests`,
 `V557ThreeOmegaRunTraceAxisLabelTests`, `V5115ThreeOmegaWorkspaceStoreCharacterizationTests`,
 `V537ThreeOmegaSearchSnapshotConsumptionTests`, `V4111RTRestoreTests`,
-`V537PackRestoreModuleBoundaryTests`, `V537SaveModuleBoundaryTests`, `ThreeOmegaAutoPlotTests`,
+`V537PackRestoreModuleBoundaryTests`, `WP4AHEStoreFlowTests`, `ThreeOmegaAutoPlotTests`,
 `ThreeOmegaBatchPlotRunTests`.

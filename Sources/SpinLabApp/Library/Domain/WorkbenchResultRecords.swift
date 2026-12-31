@@ -1,9 +1,7 @@
 import Foundation
 import SpinLabDomain
 
-// Workbench results as the Library stores them per sample: run manifests, the results index, the
-// measurement-to-plot index and the measurement data store. The Workbench writes them; the Library
-// reads, lists and cleans them up.
+// Read models for stored chart references, measurements and run manifests.
 
 struct WorkbenchAxisMapping: Codable, Hashable, Sendable {
     var xField: String
@@ -37,58 +35,15 @@ struct WorkbenchMetricRecord: Codable, Hashable, Identifiable, Sendable {
     var value: Double
     var canonicalUnit: String
     var displayUnitHint: String?
-    var conditions: [String: String]
+    var conditions: [String: String] = [:]
     var generatedAt: Date
     var runID: String
     var overrideInfo: WorkbenchMetricOverrideInfo?
-    /// True on a 3ω α/β whose value is the physical value in `canonicalUnit`. Absent on one saved with
-    /// the old plot multiplier.
-    var valueIsPhysical: Bool?
-
     var id: String { recordID }
-
-    /// Factor by which a 3ω α/β in these units was too large when saved with the plot multiplier;
-    /// nil for every other record, including early α/β saved as unscaled SI values in "Ω·m³/V²".
-    var oldDisplayMultiplier: Double? {
-        guard workflowID == WorkflowKey.threeOmega.rawValue else { return nil }
-        switch (metric, canonicalUnit) {
-        case ("alpha", "Ω·μm³·cm²·V⁻²·S⁻²"): return 1e9
-        case ("beta", "Ω·μm³·V⁻²"): return 1e2
-        default: return nil
-        }
-    }
-
-    init(
-        recordID: String,
-        sampleKey: String,
-        displayKey: String,
-        workflowID: String,
-        metric: String,
-        value: Double,
-        canonicalUnit: String,
-        displayUnitHint: String? = nil,
-        conditions: [String: String] = [:],
-        generatedAt: Date,
-        runID: String,
-        overrideInfo: WorkbenchMetricOverrideInfo? = nil
-    ) {
-        self.recordID = recordID
-        self.sampleKey = sampleKey
-        self.displayKey = displayKey
-        self.workflowID = workflowID
-        self.metric = metric
-        self.value = value
-        self.canonicalUnit = canonicalUnit
-        self.displayUnitHint = displayUnitHint
-        self.conditions = conditions
-        self.generatedAt = generatedAt
-        self.runID = runID
-        self.overrideInfo = overrideInfo
-    }
 }
 
 struct WorkbenchRunManifest: Codable, Hashable, Identifiable, Sendable {
-    var schemaVersion: Int
+    var schemaVersion: Int = 1
     var manifestID: String
     var runID: String
     var workflowID: String
@@ -101,32 +56,6 @@ struct WorkbenchRunManifest: Codable, Hashable, Identifiable, Sendable {
     var appVersion: String
 
     var id: String { manifestID }
-
-    init(
-        schemaVersion: Int = 1,
-        manifestID: String,
-        runID: String,
-        workflowID: String,
-        inputFiles: [String],
-        filters: [String: String],
-        axisMapping: WorkbenchAxisMapping,
-        semanticParams: [String: String],
-        outputImagePath: String,
-        generatedAt: Date,
-        appVersion: String
-    ) {
-        self.schemaVersion = schemaVersion
-        self.manifestID = manifestID
-        self.runID = runID
-        self.workflowID = workflowID
-        self.inputFiles = inputFiles
-        self.filters = filters
-        self.axisMapping = axisMapping
-        self.semanticParams = semanticParams
-        self.outputImagePath = outputImagePath
-        self.generatedAt = generatedAt
-        self.appVersion = appVersion
-    }
 }
 
 /// Keys under which the Library stores the results of the 3ω Workbench tabs, in display order; stored keys
@@ -194,17 +123,10 @@ extension WorkbenchResultReference {
 }
 
 struct WorkbenchResultsIndex: Codable, Hashable, Sendable {
-    var schemaVersion: Int
+    var schemaVersion: Int = 1
     var sampleKey: String
     var updatedAt: Date
     var references: [WorkbenchResultReference]
-
-    init(schemaVersion: Int = 1, sampleKey: String, updatedAt: Date, references: [WorkbenchResultReference]) {
-        self.schemaVersion = schemaVersion
-        self.sampleKey = sampleKey
-        self.updatedAt = updatedAt
-        self.references = references
-    }
 }
 
 struct WorkbenchLatestMetricPointer: Codable, Hashable, Sendable {
@@ -252,36 +174,8 @@ struct MeasurementPlotIndex: Codable, Hashable, Sendable {
     }
 }
 
-// MARK: - Canonical InputFiles Key
-
-enum InputFilesCanonicalKey {
-    /// Produces a stable, order-independent key from a list of input file paths.
-    /// Used to group charts that share the exact same set of source files.
-    static func make(from inputFiles: [String]) -> String {
-        inputFiles.sorted().joined(separator: "\n")
-    }
-}
-
 struct WorkbenchMeasurementDataStore: Codable, Hashable, Sendable {
-    var schemaVersion: Int
-    var records: [WorkbenchMetricRecord]
-    var latestIndex: [String: WorkbenchLatestMetricPointer]
-
-    init(
-        schemaVersion: Int = 1,
-        records: [WorkbenchMetricRecord] = [],
-        latestIndex: [String: WorkbenchLatestMetricPointer] = [:]
-    ) {
-        self.schemaVersion = schemaVersion
-        self.records = records
-        self.latestIndex = latestIndex
-    }
-
-    /// Device identity: case, spaces and angle spelling ("15deg", "15 °", "15.0 Deg") do not matter.
-    static func deviceKey(_ conditions: [String: String]) -> String {
-        (conditions["device"] ?? "").lowercased()
-            .replacingOccurrences(of: "(?:degrees|degree|deg|°|º|度)", with: "deg", options: .regularExpression)
-            .replacingOccurrences(of: "(\\d)\\.0+(?=\\s*deg)", with: "$1", options: .regularExpression)
-            .filter { !$0.isWhitespace }
-    }
+    var schemaVersion: Int = 1
+    var records: [WorkbenchMetricRecord] = []
+    var latestIndex: [String: WorkbenchLatestMetricPointer] = [:]
 }

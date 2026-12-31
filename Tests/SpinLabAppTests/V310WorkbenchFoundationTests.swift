@@ -84,25 +84,8 @@ struct V310WorkbenchFoundationTests {
         payloadB.styleParams = ["grid": "off"]
         payloadB.title = "Chart B"
 
-        let keyA = WorkbenchChartIdentity.makeIdentityKey(from: payloadA)
-        let keyB = WorkbenchChartIdentity.makeIdentityKey(from: payloadB)
-        #expect(keyA == keyB)
-    }
-
-    @Test("metric identity normalizes condition key/value order and case")
-    func metricIdentityNormalization() {
-        let keyA = WorkbenchMetricIdentity.makeIdentityKey(
-            sampleKey: "SID_001",
-            workflowID: "ahe",
-            metric: "Hc",
-            conditions: ["Temperature": "80K", "Device": "30DEG"]
-        )
-        let keyB = WorkbenchMetricIdentity.makeIdentityKey(
-            sampleKey: "sid_001",
-            workflowID: "AHE",
-            metric: "hc",
-            conditions: ["device": "30deg", "temperature": "80k"]
-        )
+        let keyA = WorkbenchChartIdentity.makeSourceIdentityKey(from: payloadA)
+        let keyB = WorkbenchChartIdentity.makeSourceIdentityKey(from: payloadB)
         #expect(keyA == keyB)
     }
 
