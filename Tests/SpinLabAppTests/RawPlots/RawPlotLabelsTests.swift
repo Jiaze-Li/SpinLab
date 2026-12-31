@@ -155,7 +155,10 @@ struct RawPlotLabelsTests {
         #expect(FileManager.default.fileExists(atPath: url.path))
         LibraryWriteLease.shared.acquire(rootURL: e.root)
         defer { LibraryWriteLease.shared.release() }
-        #expect(try RawPlotStore(rootURL: e.root).removeRecords(notIn: []) == 1)
+        let store = RawPlotStore(rootURL: e.root)
+        var scan = try store.scanIndex()
+        #expect(try store.removeRecords(notIn: [], from: &scan) == 1)
+        #expect(scan.records.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 }
