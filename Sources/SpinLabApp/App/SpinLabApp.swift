@@ -56,7 +56,8 @@ struct SpinLabApp: App {
                 await state.library.libraryBackup.keepDaily(
                     lastBackup: { LibraryBackupEntry.lastBackup(settings: state.library.librarySettings) },
                     backUp: {
-                        // Nothing to try, and nothing to warn about, without a Backup Path or a V2 Library that is open for writing.
+                        // Asked anew at every look, so a Library or Backup Path chosen later is backed up within the hour. Without a
+                        // Backup Path, or a V2 Library that is open for writing, there is nothing to try and nothing to warn about.
                         guard state.library.librarySettings.backupPath != nil, state.v2LibraryRootURL != nil, !state.library.isLibraryReadOnly
                         else { return nil }
                         return state.syncLibraryBackup()

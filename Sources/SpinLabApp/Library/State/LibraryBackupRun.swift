@@ -33,7 +33,7 @@ final class LibraryBackupRun {
     }
 
     /// Backs up by itself on every day the app is open: it looks a minute after launch and then once an hour, and starts
-    /// a backup when the last one is not from today. So a backup that keeps failing is tried once an hour at most.
+    /// a backup when the last one is not from today. `backUp` may return nil when nothing can be backed up now; the next look asks again. So a backup that keeps failing is tried once an hour at most.
     /// `onOverdue` gets the error, once for each last backup, when tries fail and that one is more than two days old or there is none.
     func keepDaily(
         lastBackup: () -> Date?, backUp: () -> Task<Void, Never>?, onOverdue: (String) -> Void,

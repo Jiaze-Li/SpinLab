@@ -390,7 +390,7 @@ struct V2BackupTests {
     }
 
     @MainActor
-    @Test("With the app open, one backup is made on each day, soon after launch and then when an hourly look finds a new day")
+    @Test("With the app open, one backup is made on each day, when a look finds a new day or a Backup Path that was not set before")
     func onceADay() async throws {
         let f = try F.make(); defer { f.cleanup() }
         let store = LibraryFeatureStore(
@@ -398,12 +398,14 @@ struct V2BackupTests {
             libraryStore: LibraryStore(), librarySampleEditService: LibrarySampleEditService()
         )
         store.librarySettings.rootPath = f.root.path
-        store.librarySettings.backupPath = f.backups.path
         var waits: [Duration] = [], runs = 0
         let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
         await store.libraryBackup.keepDaily(
             lastBackup: { LibraryBackupEntry.lastBackup(settings: store.librarySettings) },
             backUp: {
+                // As when the Backup Path is chosen some time after launch.
+                if waits.count == 5 { store.librarySettings.backupPath = f.backups.path }
+                guard store.librarySettings.backupPath != nil else { return nil }
                 runs += 1
                 return LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "now" } }
             },
