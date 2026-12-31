@@ -268,6 +268,18 @@ struct V2BackupTests {
         #expect(f.service.listBackups(in: f.backups).map(\.lastPathComponent) == [good.lastPathComponent])
         _ = try f.createBackup()
         #expect(!FileManager.default.fileExists(atPath: partial.path))
+
+        // One that cannot be removed: its name is never used again, so its files cannot get into a backup.
+        final class NothingIsRemoved: FileManager, @unchecked Sendable {
+            override func removeItem(at url: URL) throws { throw CocoaError(.fileWriteNoPermission) }
+        }
+        let stuck = LibraryV2BackupService(lease: f.lease, fileManager: NothingIsRemoved())
+        stuck.now = { Date(timeIntervalSince1970: 1_577_836_800) } // the time in the folder's name
+        try FileManager.default.createDirectory(at: partial.appending(path: "records"), withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: partial.appending(path: "records/left.json"))
+        let next = try stuck.createBackup(rootURL: f.root, backupDirectory: f.backups)
+        #expect(next.lastPathComponent == LibraryV2BackupService.snapshotPrefix + "20200101T000000001Z")
+        #expect(try !f.service.verifyBackup(at: next).files.contains { $0.path == "records/left.json" })
     }
 
     @Test("The 3 newest snapshots are kept; a snapshot inside the archive folder does not count as archived data")

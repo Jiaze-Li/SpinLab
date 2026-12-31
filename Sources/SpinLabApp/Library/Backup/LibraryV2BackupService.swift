@@ -168,7 +168,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMdd'T'HHmmssSSS'Z'"
         var date = now()
-        while fileManager.fileExists(atPath: directory.appending(path: Self.snapshotPrefix + formatter.string(from: date)).path) {
+        // An unfinished folder that could not be removed keeps its name to itself.
+        while [Self.snapshotPrefix, Self.partialPrefix].contains(where: { fileManager.fileExists(atPath: directory.appending(path: $0 + formatter.string(from: date)).path) }) {
             date = date.addingTimeInterval(0.001)
         }
         return formatter.string(from: date)
