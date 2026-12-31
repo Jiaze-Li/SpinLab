@@ -38,9 +38,9 @@ final class LibraryV2BackupService: @unchecked Sendable {
     @discardableResult
     func createBackup(rootURL: URL, backupDirectory: URL, archiveFolders: [URL] = []) throws -> URL {
         guard lease.holdsWritableLease(for: rootURL) else { throw V2BackupError.notWritableInstance }
-        guard fileManager.fileExists(atPath: rootURL.appending(path: "_spinlab/layout_version.json").path) else {
-            throw V2BackupError.notV2Library("'_spinlab/layout_version.json' is missing")
-        }
+        let layout = LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager)
+        if case let .invalid(problem) = layout { throw V2BackupError.notV2Library(problem.localizedDescription) }
+        guard layout.isV2 else { throw V2BackupError.notV2Library("it has no Storage v2 layout marker") }
         let rootPath = LibraryWriteLease.canonicalPath(of: rootURL)
         let backupPath = LibraryWriteLease.canonicalPath(of: backupDirectory)
         guard backupPath != rootPath, !backupPath.hasPrefix(rootPath + "/"), !rootPath.hasPrefix(backupPath + "/") else {

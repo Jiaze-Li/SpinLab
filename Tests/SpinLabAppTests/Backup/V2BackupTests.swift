@@ -231,7 +231,7 @@ struct V2BackupTests {
         #expect(try service.readManifest(at: created[3]).unarchivedOriginals == 3, "the map is no longer archived, so the backup holds it")
     }
 
-    @Test("A read-only instance, too little space, an unreadable archive folder, an overlap and a V1 Library refuse and write nothing")
+    @Test("A read-only instance, too little space, an unreadable archive folder, an overlap, and a Library that is not a healthy V2 one refuse and write nothing")
     func refusals() throws {
         let f = try F.make(); defer { f.cleanup() }
         let other = LibraryWriteLease(lockDirectory: f.base.appending(path: "lease"))
@@ -253,6 +253,17 @@ struct V2BackupTests {
         let lease = LibraryWriteLease(lockDirectory: f.base.appending(path: "lease"))
         #expect(lease.acquire(rootURL: v1) == .writable); defer { lease.release() }
         #expect(throws: V2BackupError.self) { try LibraryV2BackupService(lease: lease).createBackup(rootURL: v1, backupDirectory: f.backups) }
+        // Also a V2 Library with a V1 folder beside its records, or with a layout marker that is damaged.
+        let oldFolder = f.root.appending(path: "batches", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: oldFolder, withIntermediateDirectories: true)
+        #expect(throws: V2BackupError.self) { try f.createBackup() }
+        try FileManager.default.removeItem(at: oldFolder)
+        let marker = LibraryLayoutRouter.markerURL(at: f.root), healthy = try Data(contentsOf: marker)
+        for damaged in ["{\"version\":1}", "not JSON"] {
+            try Data(damaged.utf8).write(to: marker)
+            #expect(throws: V2BackupError.self) { try f.createBackup() }
+        }
+        try healthy.write(to: marker)
         #expect(!FileManager.default.fileExists(atPath: f.backups.path))
 
         // Some volumes report zero for the important-usage estimate although there is space.
