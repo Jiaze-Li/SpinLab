@@ -18,6 +18,20 @@ struct GrowthCommitBoundaryTests {
         var uidA: String { a.sampleUID ?? a.id }
         var uidB: String { b.sampleUID ?? b.id }
         var uidC: String { c.sampleUID ?? c.id }
+        func saveBatch(_ batch: LibraryBatch) throws {
+            try store.batchRecords.save(in: batchJSON.deletingLastPathComponent()) { _ in batch }
+        }
+
+        func trashAndDelete(_ sample: LibrarySample) throws {
+            let trashed = try store.moveSampleToTrash(sample: sample, rootURL: root)
+            let uid = try #require(trashed.sampleUID)
+            let service = LibraryAssetService(libraryStore: store)
+            let plan = try service.planPermanentSampleDeletion(sampleUIDs: [uid], rootURL: root)
+            let result = try service.commitPermanentSampleDeletion(plan: plan, operationID: "del-1", rootURL: root)
+            #expect(result.sampleUIDs == [uid])
+            #expect(!FileManager.default.fileExists(atPath: sampleJSON(uid).path))
+        }
+
         var batchJSON: URL { root.appending(path: "records/batches/PN140/batch.json") }
         func sampleJSON(_ uid: String) -> URL { root.appending(path: "records/samples/\(uid)/sample.json") }
     }
@@ -289,8 +303,7 @@ struct GrowthCommitBoundaryTests {
         #expect(w.store.growthParticipantStates(of: g1.growth, batchID: w.batch, rootURL: w.root)[w.uidA] == .live)
 
         // permanent delete: sample gone, UID kept as a tombstone, Growth intact and still readable after restart
-        let trashedC = try w.store.moveSampleToTrash(sample: w.c, rootURL: w.root)
-        try w.store.permanentlyDeleteTrashedSample(sample: trashedC, rootURL: w.root)
+        try w.trashAndDelete(w.c)
         let restarted = LibraryStore()
         let rec = try record(w, store: restarted)
         #expect(rec.growths[0].sampleUIDs == [w.uidA, w.uidB, w.uidC] && rec.growths.count == 2)
@@ -303,8 +316,7 @@ struct GrowthCommitBoundaryTests {
     func allParticipantsDeleted() throws {
         let w = try makeWorld(); defer { cleanup(w) }
         let g1 = try append(w, op: "g1", uids: [w.uidA])
-        let trashed = try w.store.moveSampleToTrash(sample: w.a, rootURL: w.root)
-        try w.store.permanentlyDeleteTrashedSample(sample: trashed, rootURL: w.root)
+        try w.trashAndDelete(w.a)
         let fixed = try edit(w, op: "e", growth: g1.growth, fields: sro.map { $0.key == "frontEnergy" ? GrowthRawField("frontEnergy", "42") : $0 })
         #expect(fixed.growth.parameters["frontEnergy"] == .double(42) && fixed.growth.sampleUIDs == [w.uidA])
     }
@@ -324,7 +336,7 @@ struct GrowthCommitBoundaryTests {
 
         var edited = stale
         edited.displayName = "Renamed by a stale editor"
-        try w.store.updateBatch(edited, rootURL: w.root)
+        try w.saveBatch(edited)
 
         let after = try JSONSerialization.jsonObject(with: Data(contentsOf: w.batchJSON)) as! [String: Any]
         #expect(after["displayName"] as? String == "Renamed by a stale editor")
@@ -340,29 +352,29 @@ struct GrowthCommitBoundaryTests {
         var batch = try #require(w.store.decodeBatch(from: w.batchJSON))
         // before adoption the legacy write still works (V2 behaviour unchanged)
         batch.numericTags["氧压"] = 100
-        try w.store.updateBatch(batch, rootURL: w.root)
+        try w.saveBatch(batch)
         #expect(try #require(w.store.decodeBatch(from: w.batchJSON)).numericTags["氧压"] == 100)
 
         _ = try append(w, op: "g1", uids: [w.uidA])
         var tampered = try #require(w.store.decodeBatch(from: w.batchJSON))
         tampered.numericTags["氧压"] = 999
         let before = try Data(contentsOf: w.batchJSON)
-        #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) { try w.store.updateBatch(tampered, rootURL: w.root) }
+        #expect(throws: LibraryDrawerError.growthContractBatchRejectsLegacyWrite(batchId: "PN140")) { try w.saveBatch(tampered) }
         #expect(try Data(contentsOf: w.batchJSON) == before)
 
         var renamed = try #require(w.store.decodeBatch(from: w.batchJSON))
         renamed.displayName = "ok"
-        try w.store.updateBatch(renamed, rootURL: w.root)
+        try w.saveBatch(renamed)
         #expect(try record(w).growths.count == 1)
     }
 
-    @Test("A corrupt existing batch.json is never overwritten by the legacy writer; a missing one may be created")
-    func legacyWriteRefusesCorruptBatch() throws {
+    @Test("A whole-record save never overwrites a corrupt batch.json")
+    func saveRefusesCorruptBatch() throws {
         let w = try makeWorld(); defer { cleanup(w) }
         _ = try append(w, op: "g1", uids: [w.uidA])
         let batch = try #require(w.store.decodeBatch(from: w.batchJSON))
         try Data("{ not json".utf8).write(to: w.batchJSON)
-        #expect(throws: BatchRecordError.self) { try w.store.updateBatch(batch, rootURL: w.root) }
+        #expect(throws: BatchRecordError.self) { try w.saveBatch(batch) }
         #expect(try Data(contentsOf: w.batchJSON) == Data("{ not json".utf8))
     }
 
@@ -424,7 +436,7 @@ struct GrowthCommitBoundaryTests {
         #expect(throws: GrowthCommitError.batchUnreadable("PN140")) { try append(w, op: "g4", uids: [w.uidB], order: .acknowledged) }
     }
 
-    @Test("A V1 or uninitialised Library refuses Growth writes and reads as empty")
+    @Test("A V1 Library refuses Growth reads and writes")
     func v1LibraryIsUntouched() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_GrowthV1_\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
@@ -432,8 +444,8 @@ struct GrowthCommitBoundaryTests {
         let store = LibraryStore()
         let submission = GrowthAppendSubmission(operationID: "v1", batchID: "PN1", growthTypeID: "pld", fields: sro, sampleUIDs: ["smp_x"],
                                                 origin: .interactive, orderCheck: .acknowledged)
-        #expect(throws: GrowthCommitError.requiresV2Library) { try store.commitGrowthAppend(submission, rootURL: root) }
-        #expect(try store.loadGrowthRecord(batchID: "PN1", rootURL: root).growths.isEmpty)
+        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.commitGrowthAppend(submission, rootURL: root) }
+        #expect(throws: LibraryLayoutError.legacyLibrary) { try store.loadGrowthRecord(batchID: "PN1", rootURL: root) }
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["batches"])
     }
 

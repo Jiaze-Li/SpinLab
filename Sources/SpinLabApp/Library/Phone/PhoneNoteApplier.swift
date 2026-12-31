@@ -21,7 +21,7 @@ struct PhoneNoteApplier {
         mergedNotes: String? = nil,
         now: Date = Date()
     ) -> PhoneNoteOutcome {
-        guard store.resolveLayout(at: rootURL).isV2 else {
+        guard store.resolveLayout(at: rootURL) == .v2 else {
             return .held(
                 .targetInvalid("Mobile Note write-back requires a V2 Library."),
                 nil

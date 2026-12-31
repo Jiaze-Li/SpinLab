@@ -19,10 +19,12 @@ struct GrowthConversionTests {
             try store.initializeV2Library(at: root)
             for batch in ["ZZ1", "ZZ2"] {
                 samples[batch] = [try AssetTestSupport.makeSample(store: store, root: root, batch: batch), try AssetTestSupport.makeSample(store: store, root: root, batch: batch)]
-                try store.batchRecords.change(in: store.v2BatchDirectoryURL(root, batchID: batch)) {
-                    $0.metadata = Self.text
-                    $0.numericDisplay = Self.numbers
-                    $0.numericTags = ["温度": 90, "氧压": 55, "电阻": 5]
+                try store.batchRecords.save(in: store.v2BatchDirectoryURL(root, batchID: batch)) { existing in
+                    var record = try #require(existing)
+                    record.metadata = Self.text
+                    record.numericDisplay = Self.numbers
+                    record.numericTags = ["温度": 90, "氧压": 55, "电阻": 5]
+                    return record
                 }
             }
         }

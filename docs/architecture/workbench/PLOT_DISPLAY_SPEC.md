@@ -6,7 +6,7 @@ What a figure shows (labels, display units, override behavior) is ruled by [spec
 
 | Concept | Owner |
 |---|---|
-| Raw data lookup key (column, sidecar condition) and raw unit | Workflow adapter |
+| Raw data lookup key (column, Source condition) and raw unit | Workflow adapter |
 | Physical quantity identity (`WorkbenchPhysicalQuantity` case) | Shared vocabulary |
 | Display unit and numeric scale | Vocabulary default, a per-quantity user choice, or a special-case policy |
 | Default label | Vocabulary |

@@ -4,6 +4,8 @@ How the static Web Library is built, published and edited as a whole. How resear
 
 ## Source Of Truth
 
+The static exporter checks the Library layout before touching the previous export. It requires a layout 2 marker and the `records/batches/` and `records/samples/` directories. It refuses older or mixed layouts. The website receives `layoutVersion: 2` in `data/library.json`. Sample Results come from the Sample records. Formal Plots come from the asset database and are linked to each Sample through their input Datasets and active Source ownership.
+
 - Web Library UI source lives in `Resources/WebLibraryTemplate/` (and is packaged into `SpinLab.app/Contents/Resources/Publish/WebLibraryTemplate/` when building the desktop app).
 - Generated output lives in `<web_repo>/public/` (inside the local `SpinLab-Web-Library` repository configured in SpinLab). It is disposable: it may be replaced on every publish, manual edits there are lost, and it is never the source of truth.
 

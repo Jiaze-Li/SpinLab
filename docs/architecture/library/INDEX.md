@@ -9,7 +9,7 @@
 |---|---|---|
 | `INDEX.md` | — | Dispatch entry (this file) |
 | `BROWSE_AND_SELECTION.md` | Browse | Root view, column shell, selection, search/filter, detail section ordering |
-| `ARCHIVE_STORAGE.md` | Storage | Authority per layout, writers, sidecar file contract, V2 assets, backup commands and protected roots |
+| `ARCHIVE_STORAGE.md` | Storage | Record authority, writers, assets, backup commands and protected roots |
 | `SAMPLE_METADATA_EDITING.md` | Edit | Sample edit chain, stored records, display names, Results |
 | `ARTIFACTS_AND_PREVIEWS.md` | Artifacts | `LibraryAssetService` storage, formal Plot previews and Sample gallery |
 
@@ -26,13 +26,13 @@ Area rules add to the seven architecture rules in [`../INDEX.md`](../INDEX.md); 
 ## Reading Order
 
 1. **BROWSE_AND_SELECTION.md** — how Library presents and navigates archived measurements
-2. **ARCHIVE_STORAGE.md** — what is authoritative on disk, who writes it, and the sidecar contract
+2. **ARCHIVE_STORAGE.md** — what is authoritative on disk, who writes it and how assets are stored
 3. **SAMPLE_METADATA_EDITING.md** — how sample metadata is edited and stored
 4. **ARTIFACTS_AND_PREVIEWS.md** — how chart/metric artifacts are stored, resolved, and previewed
 
 ## Why Layer Names Differ from Inbox
 
-Inbox core verbs: parse/route/review/apply. Library core verbs: browse/select/edit/sync/preview. Applying Inbox layer names to Library would hide its distinct responsibilities: filesystem index maintenance, sample projection, sidecar maintenance, and artifact discovery.
+Inbox core verbs: parse/route/review/apply. Library core verbs: browse/select/edit/sync/preview. Applying Inbox layer names to Library would hide its distinct responsibilities: filesystem index maintenance, sample projection, asset lookup and Plot previews.
 
 ## Cross-Domain Boundaries
 
@@ -41,4 +41,4 @@ This directory describes Library-internal behavior only. Cross-domain contracts 
 - `specs/01_PRODUCT_RULES.md` — PO promises (audit log, Clear Imports safety, display name protection)
 - `specs/03_DATA_MODEL.md` — Sample-centred data model (entities, identifiers, K1–K13); existing formats must still be checked in code and owning contracts
 - `specs/04_UI_RULES.md` — Design tokens (fonts, spacing, buttons) consumed by Library UI
-- [`../inbox/CONFIRM_AND_APPLY.md`](../inbox/CONFIRM_AND_APPLY.md) — Inbox apply, which writes measurement files and sidecars into the Library
+- [`../inbox/CONFIRM_AND_APPLY.md`](../inbox/CONFIRM_AND_APPLY.md) — Inbox apply, which registers Sources and Datasets into the Library

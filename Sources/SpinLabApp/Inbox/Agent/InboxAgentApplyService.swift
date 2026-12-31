@@ -368,7 +368,7 @@ struct InboxAgentApplyService {
         draft.v2Targets = [V2IngestTarget(sampleUID: uid, ingestOperationID: operationID, effectiveChannelIDs: channels)]
         do {
             let applied = try applyService.apply(
-                pending: pending, targets: [], libraryIndex: Self.unusedV1Index, libraryStore: previewService.libraryStore,
+                pending: pending, libraryStore: previewService.libraryStore,
                 libraryRootURL: root, draft: draft, workflowDefinitions: workflowDefinitions
             )
             guard let target = applied.v2TargetResults.first else {
@@ -385,12 +385,6 @@ struct InboxAgentApplyService {
             return step
         }
     }
-
-    /// The V2 apply reads its targets from the draft; the V1 index argument is not used.
-    private static let unusedV1Index = LibraryIndex(
-        createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0), registryInternalPath: nil,
-        registrySourcePath: nil, metadataColumnOrder: [], batches: [], samples: []
-    )
 
     static func step(from target: V2TargetApplyResult, summary: inout InboxAgentApplyResult.LibrarySummary) -> InboxAgentApplyResult.LibraryStep {
         var step = InboxAgentApplyResult.LibraryStep(source: "failed", sourceIDs: [], sampleUID: target.sampleUID, dataset: "notReached")

@@ -30,19 +30,7 @@ const viewShowing = (text) => SL.waitFor(`window with "${text}"`, async () => {
 
 try {
 // 1. Workbench -> 3w -> Search -> Select All -> Analyze -> Scaling Law. The RT of the same device is used by itself.
-if (!(await SL.button(main, "3w"))) await SL.press(main, "Workbench");
-await SL.press(main, "3w");
-await SL.typeInto(main, "search", f => f.includes("workbench.searchField") || f.includes("e.g. PN20"), "3w PN501"); // an empty query is refused
-await SL.pressById(main, "workbench.searchButton");
-// "Select All" is inside a menu. The "All devices" row does the same; it is no button, but lies midway between two.
-const rowButton = (label) => SL.waitFor(`result row "${label}"`, async () =>
-  ((await main.query({ role: "button", name: label })) || []).find(b => b.label.startsWith(label)));
-const above = (await rowButton("PN501 STO(001)")).frame;
-const below = (await rowButton("30deg")).frame;
-await SL.clickPoint(main, below.x + below.w / 2, (above.y + above.h / 2 + below.y + below.h / 2) / 2);
-await SL.pressById(main, "workbench.analyzeButton");
-await SL.shows(main, "Analyzed 5 field-sweep file(s)", 30000, MAX);
-await main.setValue({ role: "popupbutton", name: "Tab" }, "Scaling Law");
+await SL.analyzeThreeOmegaFixture(main);
 // Buttons are found by what they say: a control group's own id hides the ids of the buttons in it.
 const buttonNamed = async (view, label) =>
   ((await view.query({ role: "button", name: label })) || []).filter(b => b.label === label && b.enabled !== false);

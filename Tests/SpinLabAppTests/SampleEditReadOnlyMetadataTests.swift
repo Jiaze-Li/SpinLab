@@ -59,9 +59,8 @@ struct SampleEditReadOnlyMetadataTests {
 
     @Test("The hint names Growth only where the Batch has a Growth record to change")
     func hintMatchesTheBatch() {
-        #expect(LibraryDetailView.readOnlyMetadataHint(isV2Library: true, hasGrowths: true).contains("with Growth on the Batch page"))
-        #expect(LibraryDetailView.readOnlyMetadataHint(isV2Library: true, hasGrowths: false).contains("has no Growth record"))
-        #expect(LibraryDetailView.readOnlyMetadataHint(isV2Library: false, hasGrowths: false).contains("Edit Batch"))
+        #expect(LibraryDetailView.readOnlyMetadataHint(hasGrowths: true).contains("with Growth on the Batch page"))
+        #expect(LibraryDetailView.readOnlyMetadataHint(hasGrowths: false).contains("has no Growth record"))
     }
 
     /// The values in the input fields of the real Detail page while `draft` is edited.

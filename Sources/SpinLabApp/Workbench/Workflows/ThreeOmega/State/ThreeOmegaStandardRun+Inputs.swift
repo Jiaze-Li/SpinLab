@@ -365,7 +365,7 @@ extension ThreeOmegaWorkspaceStore {
         // sets its method. It is nil only for a result restored from before methods were recorded, and is then shown as unknown.
         return SampleResultCandidate(
             metricName: metric.displayName, value: value, unit: metric.unit,
-            sourceSampleKey: sampleKey, sourceBatchID: plan.sweeps.first?.sampleMetadata?["batchID"] ?? "",
+            sourceSampleKey: sampleKey,
             inputSummary: "\(plan.sweeps.count) sweep(s), device \(plan.device ?? "unknown"), \(shownHarmonic)ω",
             conditions: conditions, origin: .computed, runToken: standardRun.scalingRunToken,
             sources: sources, confirmations: confirmations, method: scalingResult?.method

@@ -19,10 +19,10 @@ struct BuildSampleWorkSummariesUseCase {
         let workflowColumns: [WorkflowColumn]
     }
 
-    let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
+    let linkedDatasetIDs: @Sendable () async throws -> Set<String>
 
-    init(chartLinkedBasenamesForSample: @escaping @Sendable (String) async throws -> Set<String>) {
-        self.chartLinkedBasenamesForSample = chartLinkedBasenamesForSample
+    init(linkedDatasetIDs: @escaping @Sendable () async throws -> Set<String>) {
+        self.linkedDatasetIDs = linkedDatasetIDs
     }
 
     func execute(_ input: Input) async throws -> [SampleWorkSummary] {
@@ -38,13 +38,14 @@ struct BuildSampleWorkSummariesUseCase {
         var summaries: [SampleWorkSummary] = []
         summaries.reserveCapacity(groupedHits.count)
 
+        guard !groupedHits.isEmpty else { return [] }
+        let plottedIDs = try await linkedDatasetIDs()
         for (sampleKey, hits) in groupedHits {
-            let chartLinkedBasenames = try await chartLinkedBasenamesForSample(sampleKey)
             let workflowRows = buildWorkflowRows(
                 sampleKey: sampleKey,
                 hits: hits,
                 workflowColumns: workflowColumns,
-                chartLinkedBasenames: chartLinkedBasenames
+                plottedIDs: plottedIDs
             )
             let unknownWorkflowIDs = buildUnknownWorkflowIDs(
                 hits: hits,
@@ -71,15 +72,15 @@ struct BuildSampleWorkSummariesUseCase {
         sampleKey: String,
         hits: [WorkflowMeasurementSearchHit],
         workflowColumns: [WorkflowColumn],
-        chartLinkedBasenames: Set<String>
+        plottedIDs: Set<String>
     ) -> [WorkflowWorkSummary] {
         let hitsByWorkflowID = Dictionary(grouping: hits) { effectiveWorkflowID(for: $0) }
 
         return workflowColumns.map { column in
             let workflowHits = hitsByWorkflowID[column.id] ?? []
-            let fileBasenames = Set(workflowHits.map(sourceBasename(for:)))
-            let fileCount = fileBasenames.count
-            let chartLinkedFileCount = fileBasenames.intersection(chartLinkedBasenames).count
+            let datasetIDs = Set(workflowHits.compactMap { $0.inputRef?.datasetID })
+            let fileCount = datasetIDs.count
+            let chartLinkedFileCount = datasetIDs.intersection(plottedIDs).count
             return WorkflowWorkSummary(
                 sampleKey: sampleKey,
                 workflowID: column.id,
@@ -123,27 +124,6 @@ struct BuildSampleWorkSummariesUseCase {
         }
 
         return sampleKey
-    }
-
-    private func sourceBasename(for hit: WorkflowMeasurementSearchHit) -> String {
-        // A standard Library Dataset has no path; its Dataset identity is what makes it one file.
-        if let inputRef = hit.inputRef { return inputRef.stableID }
-        if let basename = basenameIfPresent(hit.sourceFilePath) {
-            return basename
-        }
-        if let basename = basenameIfPresent(hit.measurementFilePath) {
-            return basename
-        }
-        if let basename = basenameIfPresent(hit.sidecarPath) {
-            return basename
-        }
-        return "unknown-\(normalizedIdentifier(hit.workflowCanonicalID))-\(normalizedIdentifier(hit.workflowID))-\(Int(hit.appliedAt.timeIntervalSince1970))"
-    }
-
-    private func basenameIfPresent(_ value: String) -> String? {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return URL(fileURLWithPath: trimmed).lastPathComponent
     }
 
     private func normalizedSampleKey(_ value: String) -> String {

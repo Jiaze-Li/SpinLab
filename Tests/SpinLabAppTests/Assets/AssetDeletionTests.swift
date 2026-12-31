@@ -165,20 +165,18 @@ struct AssetDeletionTests {
         #expect(try assetRows(s) == 0)
     }
 
-    @Test("The pre-asset permanent-delete entry refuses samples with assets, pending work, or an untrusted database")
-    func legacyDeleteGate() throws {
+    @Test("Planning a deletion preserves assets and refuses an untrusted database")
+    func deletionPlanningGuard() throws {
         let s = try T.makeScenario()
         defer { try? FileManager.default.removeItem(at: s.root) }
         let r = try T.ingest(s, target: s.uidA)
-        let trashed = try s.store.moveSampleToTrash(sample: s.sampleA, rootURL: s.root)
-        #expect(throws: LibraryAssetError.deletionPlanRequired(s.uidA)) {
-            try s.store.permanentlyDeleteTrashedSample(sample: trashed, rootURL: s.root)
-        }
+        _ = try s.store.moveSampleToTrash(sample: s.sampleA, rootURL: s.root)
+        let plan = try s.service.planPermanentSampleDeletion(sampleUIDs: [s.uidA], rootURL: s.root)
         #expect(sampleExists(s, s.uidA) && T.exists(s, "storage/\(r.datasetIDs[0])/rev_1/matrices.bin"))
 
         // Sample without assets keeps the existing behaviour even though the database exists.
-        let trashedB = try s.store.moveSampleToTrash(sample: s.sampleB, rootURL: s.root)
-        try s.store.permanentlyDeleteTrashedSample(sample: trashedB, rootURL: s.root)
+        _ = try s.store.moveSampleToTrash(sample: s.sampleB, rootURL: s.root)
+        _ = try s.service.commitPermanentSampleDeletion(plan: s.service.planPermanentSampleDeletion(sampleUIDs: [s.uidB], rootURL: s.root), operationID: "delete-b", rootURL: s.root)
         #expect(!sampleExists(s, s.uidB))
 
         // Untrusted database: refuse.
@@ -187,7 +185,7 @@ struct AssetDeletionTests {
             try FileManager.default.removeItem(at: spinlab.appending(path: entry))
         }
         #expect(throws: LibraryAssetError.self) {
-            try s.store.permanentlyDeleteTrashedSample(sample: trashed, rootURL: s.root)
+            _ = try s.service.commitPermanentSampleDeletion(plan: plan, operationID: "delete-a", rootURL: s.root)
         }
         #expect(sampleExists(s, s.uidA))
     }

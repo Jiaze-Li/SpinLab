@@ -27,7 +27,15 @@ extension LibraryWriteLeaseTests {
         try await flow.settle(store)
         let segment = try #require(store.scalingResult?.segments.first)
         let alpha = try #require(store.resultCandidate(segment: segment, metric: .alpha))
-        #expect(alpha.sources.count == 6)
+        try #require(alpha.sources.count == 6)
+        #expect(SampleResultAssignmentSheet.targetUID(for: [alpha]) == f.e.s.uidA)
+        // A borrowed RT stays owned by the other Sample and cannot change the target of the primary sweep.
+        var borrowed = alpha
+        borrowed.sources[5] = SampleResultSource(sampleUID: f.e.s.uidB, datasetID: f.rtHit.id, revision: 1)
+        #expect(SampleResultAssignmentSheet.targetUID(for: [borrowed]) == f.e.s.uidA)
+        var other = alpha
+        other.sources = [borrowed.sources[5]]
+        #expect(SampleResultAssignmentSheet.targetUID(for: [alpha, other]) == nil)
         #expect(alpha.method == SampleResultMethod(extraction: "HFE", signal: "3ω X", algorithm: ThreeOmegaAlgorithm.version))
         #expect(Set(alpha.sources.map(\.datasetID)) == Set(f.hits.map(\.id) + [f.rtHit.id]))
 
@@ -132,7 +140,7 @@ extension LibraryWriteLeaseTests {
             sourceID: source, operationID: "dev", changes: SourceContextAmendment(conditions: ["device": "60deg"]), rootURL: f.e.root)
         let rtID = try #require(try P2a.standardize(f.e, source, name: "other_RT.lvm").datasetIDs.first)
         let otherRT = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: f.e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         ).first { $0.id == rtID })
         try flow.setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")

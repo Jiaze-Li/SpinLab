@@ -15,7 +15,7 @@ extension LibraryWriteLeaseTests {
         var sample: LibrarySample
         var other: LibrarySample
         var definition: ResultDefinition
-        var session: String
+        var session: String, datasetID: String
     }
 
     private func t12Temp(_ name: String) throws -> URL {
@@ -24,33 +24,22 @@ extension LibraryWriteLeaseTests {
         return url.resolvingSymlinksInPath()
     }
 
-    private func t12Sample(_ id: String, batch: String = "PN101") -> LibrarySample {
-        LibrarySample(
-            id: id, displayName: id, batchId: batch,
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO"],
-            substrateTags: ["STO"], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
-            updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: nil,
-            legacySampleKey: nil, origin: "native", deletedAt: nil)
-    }
-
     private func t12Bytes(_ root: URL) -> [String: Data] {
         var result: [String: Data] = [:]
         let enumerator = FileManager.default.enumerator(atPath: root.path)
         for case let rel as String in enumerator?.allObjects ?? [] {
+            // SQLite's shared-memory lock table changes on reads, even without a database write.
+            if rel == "_spinlab/library.sqlite-shm" { continue }
             if let data = FileManager.default.contents(atPath: root.appending(path: rel).path) { result[rel] = data }
         }
         return result
     }
 
     private func withFixture(unit: String = "mT", _ body: (Fixture) throws -> Void) throws {
-        let root = try t12Temp("lib"), lockDir = try t12Temp("locks")
-        let store = LibraryStore()
-        let sample = t12Sample("PN101-A"), other = t12Sample("PN101-B")
-        let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:],
-                                 sampleKeys: [sample.id, other.id], updatedAt: Date(), origin: "native")
-        try store.initializeLegacyFixture(at: root)
-        try store.createDrawer(for: sample, batch: batch, rootURL: root)
-        try store.createDrawer(for: other, batch: batch, rootURL: root)
+        let env = try WP3CatalogTests.makeEnv(), lockDir = try t12Temp("locks")
+        let root = env.s.root, store = env.s.store
+        let sample = env.s.sampleA, other = env.s.sampleB
+        let stored = try WP3CatalogTests.store(env, uid: env.s.uidA)
         let service = LibraryResultService(libraryStore: store)
         let definition = try service.createDefinition(name: "Hc", unit: unit, qualifier: "300 K", rootURL: root)
         LibraryWriteLease.shared.lockDirectory = lockDir
@@ -61,11 +50,11 @@ extension LibraryWriteLeaseTests {
         #expect(LibraryWriteLease.shared.acquire(rootURL: root) == .writable)
         let session = try #require(LibraryWriteLease.shared.sessionID)
         try body(Fixture(root: root, lockDir: lockDir, store: store, service: service, sample: sample, other: other,
-                         definition: definition, session: session))
+                         definition: definition, session: session, datasetID: stored.datasetIDs[0]))
     }
 
-    private func t12Guard(_ f: Fixture, batch: String = "PN101") -> ResultWriteGuard {
-        ResultWriteGuard(rootURL: f.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: batch)
+    private func t12Guard(_ f: Fixture, batch: String? = nil) -> ResultWriteGuard {
+        ResultWriteGuard(rootURL: f.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: batch ?? f.sample.batchId, v2Binding: .init(sampleUID: f.sample.id, sources: [.init(sampleUID: f.sample.id, datasetID: f.datasetID, revision: 1)]))
     }
 
     private func t12Value(_ f: Fixture, _ sample: LibrarySample) -> Double? {
@@ -83,7 +72,7 @@ extension LibraryWriteLeaseTests {
             #expect(t12Value(f, f.other) == nil)
             let after = t12Bytes(f.root)
             let changed = Set(after.keys).symmetricDifference(before.keys).union(after.keys.filter { before[$0] != after[$0] })
-            #expect(changed.allSatisfy { $0.hasSuffix("PN101-A/sample.json") }, "only the target sample.json changes: \(changed)")
+            #expect(changed.allSatisfy { $0.hasSuffix(f.sample.id + "/sample.json") }, "only the target sample.json changes: \(changed)")
             // Repeated confirmation (even with the same number) is refused, not written twice.
             #expect(throws: LibraryResultError.staleValue) {
                 try f.service.setValue(sample: f.sample, definitionID: f.definition.definitionID, newValue: 50, expectedCurrent: nil,
@@ -143,7 +132,7 @@ extension LibraryWriteLeaseTests {
             var trashed = try #require(f.store.decodeSample(from: url))
             trashed.deletedAt = Date()
             try f.store.writeJSONChecked(trashed, to: url)
-            #expect(throws: LibraryResultError.sampleInTrash) {
+            #expect(throws: LibraryResultError.targetUnavailable("A measurement behind this value is no longer available for an active Sample; nothing was written. Run the analysis again.")) {
                 try f.service.setValue(sample: f.sample, definitionID: f.definition.definitionID, newValue: 5, expectedCurrent: nil,
                                        rootURL: f.root, writeGuard: t12Guard(f))
             }
@@ -170,7 +159,7 @@ extension LibraryWriteLeaseTests {
             }
             // Same-root reopen.
             let reopenedGuard = ResultWriteGuard(rootURL: f.root, leaseSessionID: try #require(LibraryWriteLease.shared.sessionID),
-                                                 definition: f.definition, targetBatchID: "PN101")
+                                                 definition: f.definition, targetBatchID: f.sample.batchId, v2Binding: t12Guard(f).v2Binding)
             LibraryWriteLease.shared.acquire(rootURL: f.root)
             #expect(throws: LibraryResultError.libraryChanged("the Library was reopened")) {
                 try f.service.setValue(sample: f.sample, definitionID: f.definition.definitionID, newValue: 5, expectedCurrent: nil,
@@ -189,7 +178,7 @@ extension LibraryWriteLeaseTests {
             #expect(LibraryWriteLease.shared.acquire(rootURL: f.root) != .writable)
             defer { holder.release() }
             let readOnlyGuard = ResultWriteGuard(rootURL: f.root, leaseSessionID: try #require(LibraryWriteLease.shared.sessionID),
-                                                 definition: f.definition, targetBatchID: "PN101")
+                                                 definition: f.definition, targetBatchID: f.sample.batchId, v2Binding: t12Guard(f).v2Binding)
             let before = t12Bytes(f.root)
             #expect(throws: LibraryResultError.self) {
                 try f.service.setValue(sample: f.sample, definitionID: f.definition.definitionID, newValue: 5, expectedCurrent: nil,
@@ -207,19 +196,19 @@ extension LibraryWriteLeaseTests {
         }
     }
 
-    @Test("a Library that has become V2, or whose layout is unreadable, is refused and not written")
+    @Test("An old or unreadable layout is refused without writing")
     func layoutChanged() throws {
         try withFixture { f in
             let before = t12Bytes(f.root)
             let marker = f.root.appending(path: "_spinlab/layout_version.json")
             try FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("{\"version\": 2}".utf8).write(to: marker)
+            try Data(#"{"version":1}"#.utf8).write(to: marker)
             #expect(throws: LibraryResultError.self) {
                 try f.service.setValue(sample: f.sample, definitionID: f.definition.definitionID, newValue: 5, expectedCurrent: nil,
                                        rootURL: f.root, writeGuard: t12Guard(f))
             }
             #expect(throws: LibraryResultError.self) {
-                _ = try f.service.resolveV1AssignmentTarget(batchID: "PN101", sampleKey: f.sample.id, rootURL: f.root)
+                _ = try f.service.resolveV2AssignmentTarget(sampleUID: f.sample.id, sources: t12Guard(f).v2Binding.sources, rootURL: f.root)
             }
             try Data("{not json".utf8).write(to: marker)
             #expect(throws: LibraryResultError.self) {
@@ -229,7 +218,7 @@ extension LibraryWriteLeaseTests {
             try FileManager.default.removeItem(at: marker)
             // Nothing but our own marker file changed.
             let sampleURL = f.store.drawerRootURL(for: f.sample, rootURL: f.root).appending(path: "sample.json")
-            #expect(FileManager.default.contents(atPath: sampleURL.path) == before.first { $0.key.hasSuffix("PN101-A/sample.json") }?.value)
+            #expect(FileManager.default.contents(atPath: sampleURL.path) == before.first { $0.key.hasSuffix(f.sample.id + "/sample.json") }?.value)
         }
     }
 
@@ -268,32 +257,6 @@ extension LibraryWriteLeaseTests {
                                            rootURL: f.root, writeGuard: t12Guard(f))
                 }
             }
-        }
-    }
-
-    @Test("target resolution reads the formal V1 record; missing, mismatched, ambiguous and Trash samples are refused")
-    func targetResolution() throws {
-        try withFixture { f in
-            let resolved = try f.service.resolveV1AssignmentTarget(batchID: "PN101", sampleKey: f.sample.id, rootURL: f.root)
-            #expect(resolved.id == f.sample.id && resolved.batchId == "PN101")
-            // Batch unknown: unique by id.
-            #expect(try f.service.resolveV1AssignmentTarget(batchID: "", sampleKey: f.other.id, rootURL: f.root).id == f.other.id)
-            // Missing / wrong batch.
-            #expect(throws: LibraryResultError.self) { _ = try f.service.resolveV1AssignmentTarget(batchID: "PN101", sampleKey: "NOPE", rootURL: f.root) }
-            #expect(throws: LibraryResultError.self) { _ = try f.service.resolveV1AssignmentTarget(batchID: "PN555", sampleKey: f.sample.id, rootURL: f.root) }
-            #expect(throws: LibraryResultError.self) { _ = try f.service.resolveV1AssignmentTarget(batchID: "", sampleKey: "NOPE", rootURL: f.root) }
-            // Same id in a second batch: ambiguous without a batch, still exact with one.
-            let dup = t12Sample("PN101-A", batch: "PN202")
-            let batch2 = LibraryBatch(id: "PN202", displayName: "PN202", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:],
-                                      sampleKeys: [dup.id], updatedAt: Date(), origin: "native")
-            try f.store.createDrawer(for: dup, batch: batch2, rootURL: f.root)
-            #expect(throws: LibraryResultError.self) { _ = try f.service.resolveV1AssignmentTarget(batchID: "", sampleKey: "PN101-A", rootURL: f.root) }
-            #expect(try f.service.resolveV1AssignmentTarget(batchID: "PN202", sampleKey: "PN101-A", rootURL: f.root).batchId == "PN202")
-            // Trash.
-            let url = f.store.drawerRootURL(for: f.other, rootURL: f.root).appending(path: "sample.json")
-            var trashed = try #require(f.store.decodeSample(from: url)); trashed.deletedAt = Date()
-            try f.store.writeJSONChecked(trashed, to: url)
-            #expect(throws: LibraryResultError.sampleInTrash) { _ = try f.service.resolveV1AssignmentTarget(batchID: "PN101", sampleKey: f.other.id, rootURL: f.root) }
         }
     }
 

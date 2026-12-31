@@ -9,7 +9,7 @@ import SpinLabDomain
 struct SampleResultValue: Codable, Hashable, Sendable {
     var value: Double
     var updatedAt: Date
-    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
+    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values and
     /// values written before this field existed.
     var sources: [SampleResultSource]? = nil
     /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
@@ -201,37 +201,6 @@ struct LibraryBatch: Identifiable, Codable, Hashable, Sendable {
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
     }
-
-    /// Where a Batch came from is set once; saving one without an origin keeps the stored one.
-    func keepingOrigin(of existing: LibraryBatch?) -> LibraryBatch {
-        guard origin?.isEmpty != false, let existing else { return self }
-        var copy = self
-        copy.origin = existing.origin
-        return copy
-    }
-}
-
-struct AppliedMeasurement: Codable, Hashable, Identifiable, Sendable {
-    var id: String
-    /// Workflow identifier (matches WorkflowDefinition.id).
-    var workflow: String
-    /// Human-readable name captured from registry at apply time.
-    var workflowDisplayName: String
-    var conditions: [String: String]
-    var appliedAt: Date
-    var sourceFileName: String
-}
-
-/// User-created grouping of measurements within a single workflow.
-/// Pure UI organisation — does not affect search, analysis, or plotting.
-struct MeasurementSet: Codable, Hashable, Identifiable, Sendable {
-    var id: String
-    var name: String
-    /// Workflow ID this set belongs to (e.g. "ahe", "3w"). Matches AppliedMeasurement.workflow.
-    var workflow: String
-    /// Ordered list of sourceFileName values belonging to this set.
-    var memberFileNames: [String]
-    var createdAt: Date
 }
 
 /// Compact permanent receipt for a phone operation applied atomically to a Sample's `sample.json`.
@@ -258,10 +227,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var sourceSheetName: String?
     var sourceRowNumber: Int?
     var updatedAt: Date
-    // Runtime-only V2.6 projection from sidecar scans.
-    var appliedMeasurements: [AppliedMeasurement] = []
-    // Runtime-only: user-created measurement sets loaded from measurement_sets.json.
-    var measurementSets: [MeasurementSet] = []
 
     // Stable machine identity & provenance fields
     var sampleUID: String? = nil
@@ -355,8 +320,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         sourceSheetName: String? = nil,
         sourceRowNumber: Int? = nil,
         updatedAt: Date,
-        appliedMeasurements: [AppliedMeasurement] = [],
-        measurementSets: [MeasurementSet] = [],
         sampleUID: String? = nil,
         legacySampleKey: String? = nil,
         origin: String? = nil,
@@ -378,8 +341,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         self.sourceSheetName = sourceSheetName
         self.sourceRowNumber = sourceRowNumber
         self.updatedAt = updatedAt
-        self.appliedMeasurements = appliedMeasurements
-        self.measurementSets = measurementSets
         self.sampleUID = sampleUID
         self.legacySampleKey = legacySampleKey
         self.origin = origin
@@ -432,8 +393,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         sourceSheetName = try container.decodeIfPresent(String.self, forKey: .sourceSheetName)
         sourceRowNumber = try container.decodeIfPresent(Int.self, forKey: .sourceRowNumber)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-        appliedMeasurements = []
-        measurementSets = []
         sampleUID = try container.decodeIfPresent(String.self, forKey: .sampleUID)
         legacySampleKey = try container.decodeIfPresent(String.self, forKey: .legacySampleKey)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
@@ -452,9 +411,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
 }
 
 extension LibraryBatch {
-    static let legacyDateMetadataKey = "日期"
-    static let legacyMaterialMetadataKey = "靶"
-
     private static let nonGrowthBatchKeys: Set<String> = [
         "编号", "batch", "batchid", "batch id", "substrate", "衬底"
     ]

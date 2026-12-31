@@ -5,7 +5,7 @@
 #
 # Usage:
 #   run_session.sh --app <SpinLabGUITest.app> --fixture <dir> --run-dir <dir> \
-#     --flow <flow1.js> [--flow2 <flow2.js>] [--preset <empty|library|rt|3w>] \
+#     --flow <flow1.js> [--flow2 <flow2.js>] [--preset <empty|library|3w-batch>] \
 #     [--mode <virtual-display|background>] [--vd-state <task_vd.json>] \
 #     [--phase1 <launch1|launch2>] [--phase2 <launch1|launch2>] \
 #     [--shots <dir>] [--shots2 <dir>] [--require-mappings] [--skip-preflight] [--label <name>]

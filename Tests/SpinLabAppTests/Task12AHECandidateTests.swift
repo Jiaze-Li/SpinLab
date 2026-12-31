@@ -87,7 +87,6 @@ struct Task12AHECandidateTests {
             selections: [skipped, survivor], correctedSeries: [series(for: survivor)], metrics: metrics())
         guard case let .available(base)? = verdicts["S1"] else { Issue.record("expected candidate"); return }
         #expect(base.conditions == ["temperature": "80K"])
-        #expect(base.sourceBatchID == "PN9")
         #expect(base.inputSummary == "b.dat · ch2")
         #expect(base.hc == 0.05 && base.rAHE == 2)
     }

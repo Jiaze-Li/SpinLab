@@ -32,7 +32,7 @@ Analysis (fit, scale, render, save) consumes only the adapter's output, never ra
 | Parser entry point | Parser type and function that yield a typed parsed file |
 | Column / index mapping | Raw names or indices → semantic names, declared once by the adapter, never re-derived downstream |
 | Unit conversion | Done at the adapter boundary (e.g. Oe → T); the dataset carries declared units and no later stage re-applies or assumes conversion |
-| Sidecar condition injection | Temperature, file kind, shift, device applied before the dataset is final |
+| Confirmed Source conditions | Temperature, file kind, shift, device applied before the dataset is final |
 | Output type | The typed dataset all downstream stages consume |
 | Warning policy | Every failure path yields a typed warning or a parse error; silently switching to another meaning is forbidden |
 
@@ -49,12 +49,12 @@ An Assembly may declare auxiliary file selectors that feed analysis but are not 
 | Selection mode, requiredness | Declared per slot; optional unless a dependent tab/result needs it |
 | Analysis contribution | Input data only; selecting a hit never triggers analysis or defines physics |
 | Pack fingerprint | Auxiliary file identity joins pack identity only when the Assembly says so |
-| Persisted fields | Query text plus selected-hit identity or a stable sidecar/file bridge; results, messages and running flags are session-only |
-| Restore | May rebind from a saved sidecar/file bridge; if identity does not resolve, the slot stays unbound and the workflow warns |
+| Persisted fields | Query text plus selected-hit identity; results, messages and running flags are session-only |
+| Restore | Restore the selected hit from the Pack when present. Without it, the slot stays unbound. |
 | Warnings | Only through dependent workflow surfaces; never mutate Main Search or fall back to another role |
 | Multiplicity | Zero, one or many independent slots per workflow |
 
-The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file identity in the pack fingerprint. `runSearch` keeps only standard Datasets whose workflow is RT, plus files found by path (`inputRef == nil`); sidecar restore accepts workflow `3w` or `rt`. Files: `WorkbenchSecondaryInputSearchRuntime.swift`, `ThreeOmegaWorkspaceStore+RTSelection.swift`, `ThreeOmegaSpecificControls.swift`, `ThreeOmegaPackContracts.swift`, `ThreeOmegaWorkspaceStore+Pack.swift`.
+The one instance is 3ω: slot `rt`, label `RT / Rxx(T)`, single select, RT file identity in the pack fingerprint. `runSearch` keeps only standard Datasets whose workflow is RT. Files: `WorkbenchSecondaryInputSearchRuntime.swift`, `ThreeOmegaWorkspaceStore+RTSelection.swift`, `ThreeOmegaSpecificControls.swift`, `ThreeOmegaPackContracts.swift`, `ThreeOmegaWorkspaceStore+Pack.swift`.
 
 ## Where It Lives in Code
 

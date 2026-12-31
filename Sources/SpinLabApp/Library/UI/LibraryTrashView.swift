@@ -52,16 +52,7 @@ struct LibraryTrashPrimaryView: View {
         }
     }
 
-    /// V2 computes a single joint reference-closure plan across all trashed samples before confirmation; V1 keeps its original flow.
     private func beginEmptyTrash() {
-        guard appState.isV2LibraryLayout else {
-            confirmationContext = DeletionConfirmationContext(
-                kind: .emptyTrash(sampleCount: trashedSamples.count, plan: nil),
-                onConfirm: { appState.emptyTrash() },
-                onCancel: {}
-            )
-            return
-        }
         switch appState.planV2PermanentSampleDeletion(samples: trashedSamples) {
         case let .success(plan):
             confirmationContext = DeletionConfirmationContext(
@@ -110,31 +101,23 @@ struct LibraryTrashPrimaryView: View {
                     .buttonStyle(.bordered)
 
                     Button("Delete Permanently") {
-                        if appState.isV2LibraryLayout {
-                            switch appState.planV2PermanentSampleDeletion(samples: [sample]) {
-                            case let .success(plan):
-                                confirmationContext = DeletionConfirmationContext(
-                                    kind: .singleSample(displayName: sample.displayName, batchID: sample.batchId, plan: plan),
-                                    onConfirm: {
-                                        appState.commitV2PermanentSampleDeletion(
-                                            plan: plan,
-                                            operationPrefix: "trash-delete-\(sample.sampleUID ?? sample.id)",
-                                            successMessage: { result in
-                                                "Permanently deleted \(sample.displayName) (deleted \(result.deletedAssetIDs.count) asset(s), retained \(result.retainedAssetIDs.count))."
-                                            }
-                                        )
-                                    },
-                                    onCancel: {}
-                                )
-                            case let .failure(error):
-                                appState.library.libraryDrawerError = error.localizedDescription
-                            }
-                        } else {
+                        switch appState.planV2PermanentSampleDeletion(samples: [sample]) {
+                        case let .success(plan):
                             confirmationContext = DeletionConfirmationContext(
-                                kind: .singleSample(displayName: sample.displayName, batchID: sample.batchId, plan: nil),
-                                onConfirm: { appState.permanentlyDeleteTrashedSample(sample) },
+                                kind: .singleSample(displayName: sample.displayName, batchID: sample.batchId, plan: plan),
+                                onConfirm: {
+                                    appState.commitV2PermanentSampleDeletion(
+                                        plan: plan,
+                                        operationPrefix: "trash-delete-\(sample.sampleUID ?? sample.id)",
+                                        successMessage: { result in
+                                            "Permanently deleted \(sample.displayName) (deleted \(result.deletedAssetIDs.count) asset(s), retained \(result.retainedAssetIDs.count))."
+                                        }
+                                    )
+                                },
                                 onCancel: {}
                             )
+                        case let .failure(error):
+                            appState.library.libraryDrawerError = error.localizedDescription
                         }
                     }
                     .buttonStyle(.bordered)

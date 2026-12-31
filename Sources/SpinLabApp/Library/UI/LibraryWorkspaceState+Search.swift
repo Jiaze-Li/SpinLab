@@ -53,7 +53,6 @@ extension LibraryWorkspaceState {
         let batchesByID = appState.library.libraryExistingBatchesByID
         var recordCache: [String: GrowthBatchRecord?] = [:]
         func layers(for sample: LibrarySample) -> [[String: Double]]? {
-            guard appState.isV2LibraryLayout else { return nil }
             let record: GrowthBatchRecord?
             if let cached = recordCache[sample.batchId] { record = cached } else {
                 record = appState.loadGrowthRecord(batchID: sample.batchId)

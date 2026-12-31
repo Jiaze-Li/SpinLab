@@ -55,12 +55,17 @@ struct AHEResultAssignmentSection: View {
                     if let computed = offer.candidates.first {
                         Text("\(SampleResultAssignmentSheet.format(computed.value)) \(computed.unit)")
                             .font(WorkbenchUIStyle.controlValueFont.monospacedDigit())
-                        Button("Write to Sample Result…") {
-                            store.resultAssignmentMessage = nil
-                            presented = Presented(sampleKey: key, metric: metric, candidates: offer.candidates)
+                        if SampleResultAssignmentSheet.targetUID(for: offer.candidates) != nil {
+                            Button("Write to Sample Result…") {
+                                store.resultAssignmentMessage = nil
+                                presented = Presented(sampleKey: key, metric: metric, candidates: offer.candidates)
+                            }
+                            .buttonStyle(.bordered)
+                            .workbenchProbed("workbench.ahe.assign.open.\(key).\(metric.rawValue)")
+                        } else {
+                            Text("Analyze a Library Dataset to assign this value.")
+                                .font(WorkbenchUIStyle.controlHintFont)
                         }
-                        .buttonStyle(.bordered)
-                        .workbenchProbed("workbench.ahe.assign.open.\(key).\(metric.rawValue)")
                     } else if let reason = offer.unavailableReason {
                         Text(reason)
                             .font(WorkbenchUIStyle.controlHintFont)

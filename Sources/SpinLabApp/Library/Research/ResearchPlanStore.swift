@@ -46,7 +46,7 @@ struct ResearchPlanStore {
               !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .invalid }
         ResearchAssetLock.lock()
         defer { ResearchAssetLock.unlock() }
-        guard lease.holdsWritableLease(for: rootURL), LibraryLayoutRouter.isV2(rootPath: rootURL.path) else {
+        guard lease.holdsWritableLease(for: rootURL), LibraryLayoutRouter.isSupported(rootPath: rootURL.path) else {
             throw AppError.validation("Research Plan needs the writable V2 Library.")
         }
         let current = try read()

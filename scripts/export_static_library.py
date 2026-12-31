@@ -17,7 +17,6 @@ from web_library_export import (  # noqa: E402
     IMAGE_EXTENSIONS,
     NEW_SAMPLE_SCHEMA_PATH,
     RETIRED_WEB_TEMPLATE_FILES,
-    TAB_RANK,
     WARN_CHART_BYTES,
     WARN_IMAGE_BYTES,
     WARN_IMAGE_COUNT,
@@ -31,14 +30,13 @@ from web_library_export import (  # noqa: E402
     build_library_export,
     load_disk_sample_results,
     load_growth_projection,
-    load_layout_version,
+    validate_library_layout,
     load_library_identity,
     load_result_catalog,
     result_projection_digest,
     build_new_sample_form,
     build_report,
     build_warnings_and_errors,
-    chart_sort_key,
     clean_generated_output,
     collect_active_chart_sources,
     collect_news,
@@ -49,22 +47,14 @@ from web_library_export import (  # noqa: E402
     default_rules_book_dir,
     default_substrate_treatment,
     ensure_inside,
-    extract_angle_value,
     gather_string_list,
-    group_angle_for_measurement,
-    infer_sample_key,
-    load_sample_indexes,
-    measurement_group_angle,
     natural_key,
-    ordered_chart_paths_for_sample,
     raw_plot_limits,
     read_json,
     read_web_library_template,
     render_web_template,
-    resolved_tab_key,
     safe_slug,
     short_hash,
-    sort_asset_records,
     summarize_thresholds,
     unique_names,
     utc_now_iso,
@@ -80,7 +70,7 @@ from web_library_export import (  # noqa: E402
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export SpinLab library data to a static web bundle.")
-    parser.add_argument("--library-root", required=True, help="Root directory containing index/ and samples/")
+    parser.add_argument("--library-root", required=True, help="Root directory containing index/ and records/")
     parser.add_argument("--output-dir", required=True, help="Destination directory for the static export")
     parser.add_argument("--force", action="store_true", help="Allow export to continue past hard asset thresholds")
     parser.add_argument(
@@ -124,9 +114,15 @@ def main() -> int:
         print(f"[spinlab-export] library root not found: {library_root}", file=sys.stderr)
         return 2
 
+    try:
+        validate_library_layout(library_root)
+    except (RuntimeError, OSError) as error:
+        print(f"[spinlab-export] cannot open Library: {error}", file=sys.stderr)
+        return 2
+
     index_path = library_root / "index" / "library_index.json"
-    if not index_path.exists():
-        print(f"[spinlab-export] missing library index: {index_path}", file=sys.stderr)
+    if index_path.parent.is_symlink() or index_path.is_symlink() or not index_path.is_file():
+        print(f"[spinlab-export] missing or invalid library index: {index_path}", file=sys.stderr)
         return 2
 
     # The phone form options come from the Rules Book. Read them before anything in the output
@@ -135,14 +131,13 @@ def main() -> int:
         rules_book_dir = Path(args.rules_book_dir).expanduser() if args.rules_book_dir else default_rules_book_dir()
         schema_path = Path(args.schema_path).expanduser().resolve() if args.schema_path else None
         template_dir = web_library_template_dir(args.template_dir)
-        layout_version = load_layout_version(library_root)
         growth_projection = load_growth_projection(library_root)
         library_id = load_library_identity(library_root)
         result_catalog = load_result_catalog(library_root)
-        disk_samples = load_disk_sample_results(library_root, layout_version)
+        disk_samples = load_disk_sample_results(library_root)
         exported_at = utc_now_iso()
         index = read_json(index_path)
-        result_digest = result_projection_digest(layout_version, result_catalog, disk_samples)
+        result_digest = result_projection_digest(result_catalog, disk_samples)
         publish_seed = (
             f"{library_id or library_root.name}:"
             f"{index.get('updatedAt') or ''}:"
@@ -175,8 +170,7 @@ def main() -> int:
     )
     overview, overview_curves, overview_warnings = collect_overview(library_root, index.get("samples", []), sample_keys, disk_samples)
     limit_warnings, limit_errors = raw_plot_limits(len(raw_pictures))
-    asset_records = build_asset_records(library_root, output_dir, active_sources)
-    asset_records = sort_asset_records(library_root, asset_records)
+    asset_records = build_asset_records(output_dir, active_sources)
     warnings, errors = build_warnings_and_errors(asset_records)
     warnings = active_warnings + warnings + raw_warnings + news_warnings + overview_warnings + limit_warnings
     errors = errors + limit_errors
@@ -206,7 +200,6 @@ def main() -> int:
         growth_projection,
         library_id=library_id,
         publish_version=publish_version,
-        layout_version=layout_version,
         result_catalog=result_catalog,
         disk_samples_by_id=disk_samples,
     )

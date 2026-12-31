@@ -12,7 +12,7 @@
 
 | Workflow | `PackResult` holds | Restore rebuilds output by |
 |---|---|---|
-| AHE | `ingestionResult` (optional) | `rerenderForStyleChange()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
+| AHE | `ingestionResult` (optional) | `rerenderForStyleChange()`; nil result → one `runAnalysis` (legacy exception) |
 | IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()` |
 | RT | `rtResults` | `_rerenderAllTabs()` |
 | 3ω | `ingestionResult`, optional `scalingResult` | `_rerenderAllTabsFromRestoredState()`, `_snapshotAndCacheManifestPayloads()` |
@@ -32,7 +32,7 @@ Restore is the one documented exception to the sibling-mutation rule: it may wri
 | `tabs` display state (`restoreStates`, `activeTab`, `showPlotGrid`, `seriesRenderMode`, `chartStyleOverrides`, `legendAnchor`), `titleTemplate`, `minGapFraction` | AHE, IV, RT, XY, 3ω |
 | `heatmapDisplayState`; RSM `activeView`; AFM `processingConfiguration`, `scaleBar` | RSM, AFM |
 | Workflow physics settings: IV `ch1Component`, `ch2Component`, `xCurrentBasis`, fit and angular-fit settings, applied before re-render; XY `phiOffsetOverrides`, `centerBaseline`, `linearDetrend`; 3ω `geometry`, `fitRanges`, methods, scaling target, `temperatureDependenceDisplayState`, display units | per workflow |
-| 3ω `rt` slot: `rtQuery` (then `persistRTQuery()`), `selectedRTHit`, sidecar/file bridge | 3ω |
+| 3ω `rt` slot: `rtQuery` (then `persistRTQuery()`), `selectedRTHit` | 3ω |
 | `_titleTokens` rebuilt from restored hits | IV, RT, XY, 3ω |
 
 Restore must not:

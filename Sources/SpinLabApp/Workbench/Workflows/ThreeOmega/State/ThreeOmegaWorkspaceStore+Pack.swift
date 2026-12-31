@@ -86,9 +86,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         rtQuery = config.rtQuery
         persistRTQuery()
         selectedRTHit = config.selectedRTHit
-        // The pack's RT choice wins: drop a pending interaction-restore sidecar so the next
-        // search does not replace (or, for a pack with no RT, add) an RT curve.
-        pendingRTSidecarPath = nil
         if let rtHit = config.selectedRTHit {
             launchRTAnalysis(for: rtHit)
         }

@@ -193,7 +193,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
         let sheets = try source("Sources/SpinLabApp/Library/UI/LibrarySheets.swift")
         #expect(occurrences(of: "LibraryDialogsModifier(", in: host) == 1)
         #expect(occurrences(of: "confirmationDialog(\"Unsaved Edits\"", in: sheets) == 1)
-        #expect(occurrences(of: ".sheet(item: $state.conditionDetailMeasurement)", in: host) == 1)
+        #expect(!host.contains("conditionDetailMeasurement"))
         #expect(!host.contains("isShowingChartAudit"))
 
         // No other file in the app presents the Unsaved Edits dialog.

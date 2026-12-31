@@ -13,7 +13,7 @@ struct MeasurementMappingConfiguration: Sendable {
     var filenameRules: @Sendable () -> FilenameRuleSet?
 
     /// Production maps RT, AHE and 3ω (`3w`; Task 11 P2b/P3/P5a). By design (never silent rule installation,
-    /// never V1 fallback), V1 Libraries are unaffected and V2 Libraries require explicit installation
+    /// no fallback), Libraries require explicit installation
     /// of `measurement_mappings.default.json` as `measurement_mappings.json` in the active Rules Book;
     /// without a matching profile, enabled workflows stay Source-only with user-facing guidance.
     static let production = MeasurementMappingConfiguration(

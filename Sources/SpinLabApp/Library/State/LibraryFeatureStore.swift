@@ -41,11 +41,6 @@ final class LibraryFeatureStore {
         currentRoute = .sampleWorkspace(prefix: prefix, batchId: batchId)
     }
 
-    struct AppliedMeasurementsCacheEntry {
-        var sidecarFingerprint: String
-        var measurements: [AppliedMeasurement]
-    }
-
     var librarySampleEditIsDirty: Bool {
         guard let draft = librarySampleEditDraft,
               let original = libraryState.sampleEditOriginalDraft else {
@@ -103,38 +98,12 @@ final class LibraryFeatureStore {
     var libraryPendingSelectionChangePrompt: String?
     var libraryState = LibraryState()
 
-    // MARK: - Workbench Results projection (V3.4.2)
-
-    /// Most recent `WorkbenchResultsIndex` for the currently selected Library sample.
-    /// Nil when no sample is selected, the library root is not set, or no results file exists.
-    /// Updated each time the Library sample selection changes.
-    var workbenchResults: WorkbenchResultsIndex? = nil
-
-    // MARK: - Measurement Plot Index (v4.1.2.17)
-
-    /// Reverse index mapping source measurement filename → chart identity keys.
-    /// Stale keys (not present in `workbenchResults.references`) are filtered out in memory.
-    /// Nil when no sample is selected, the root is not set, or no index file exists.
-    var measurementPlotIndex: MeasurementPlotIndex? = nil
-
-    // MARK: - Measurement Data projection (V3.4.3)
-
-    /// Latest `WorkbenchMeasurementDataStore` for the currently selected Library sample.
-    /// Nil when no sample is selected, root is not set, or no measurement data file exists.
-    var measurementData: WorkbenchMeasurementDataStore? = nil
-
     @ObservationIgnored
     let librarySettingsStore: LibrarySettingsStore
     @ObservationIgnored
     let libraryStore: LibraryStore
     @ObservationIgnored
     let librarySampleEditService: LibrarySampleEditService
-    @ObservationIgnored
-    let librarySidecarService: any LibrarySidecarCapability
-    @ObservationIgnored
-    var appliedMeasurementsCacheBySampleID: [String: AppliedMeasurementsCacheEntry] = [:]
-    @ObservationIgnored
-    var measurementSetsPersistTask: Task<Void, Never>?
 
     // MARK: - Facade dependencies (injected via configureFacade)
     @ObservationIgnored
@@ -155,13 +124,11 @@ final class LibraryFeatureStore {
     init(
         librarySettingsStore: LibrarySettingsStore = LibrarySettingsStore(),
         libraryStore: LibraryStore = LibraryStore(),
-        librarySampleEditService: LibrarySampleEditService = LibrarySampleEditService(),
-        librarySidecarService: (any LibrarySidecarCapability)? = nil
+        librarySampleEditService: LibrarySampleEditService = LibrarySampleEditService()
     ) {
         self.librarySettingsStore = librarySettingsStore
         self.libraryStore = libraryStore
         self.librarySampleEditService = librarySampleEditService
-        self.librarySidecarService = librarySidecarService ?? LibrarySidecarService()
         self.librarySettings = librarySettingsStore.load(); refreshLibraryWriteLease()
     }
 

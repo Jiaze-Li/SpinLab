@@ -213,33 +213,6 @@ struct V5115SpinLabAppStateCharacterizationTests {
         #expect(matchByID.count == 2)
     }
 
-    // MARK: - 16. pendingTagReadiness: .notLibraryMatched for unrouted pending
-
-    @Test("pendingTagReadiness returns .notLibraryMatched for unrouted pending import")
-    func pendingTagReadinessNotLibraryMatchedForUnrouted() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let pending = makePending()
-        let state = makeAppState(root: root, pendingImports: [pending])
-        if case .notLibraryMatched = state.pendingTagReadiness(for: pending) {
-            // expected
-        } else {
-            Issue.record("Expected .notLibraryMatched for unrouted pending import")
-        }
-    }
-
-    // MARK: - 17. nameConflictChecker wired: false without library root
-
-    @Test("nameConflictChecker returns false when no library root is configured")
-    func nameConflictCheckerReturnsFalseWithoutLibraryRoot() throws {
-        let root = try makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let state = makeAppState(root: root)
-        // Library root not configured; checker must return false for any input
-        let result = state.inbox.inboxRoutingState.nameExistsInLibraryDrawer("test.dat", "S001", "3Omega")
-        #expect(result == false)
-    }
-
     // MARK: - 19. init restores selectedArea from saved interaction snapshot
 
     @Test("init restores selectedArea from pre-populated interaction snapshot")

@@ -49,6 +49,23 @@ struct NativeSampleUITests {
         #expect(appState.heldPhoneSubmissions == [held])
     }
 
+    private func submit(
+        _ draft: CreateNativeSampleDraft, to state: SpinLabAppState, operationID: String, replayed: Bool = false
+    ) throws -> LibrarySample {
+        let request = FirstGrowthRequest(
+            operationID: operationID, growthTypeID: "pld", fields: [GrowthRawField("material", "SRO")]
+        )
+        switch state.createNativeSamplesWithGrowth(drafts: [draft], growth: request, rules: .builtin) {
+        case let .failure(error):
+            throw error
+        case let .success(result):
+            #expect(result.replayed == replayed)
+            #expect(result.batch.id == draft.batchId)
+            #expect(result.samples.map(\.id) == [draft.sampleUID])
+            return try #require(result.samples.first)
+        }
+    }
+
     // MARK: - AC1: Creation & Navigation in UI
 
     @Test("Create a sample via appState, auto-navigate, and browse in Sample Workspace")
@@ -56,8 +73,7 @@ struct NativeSampleUITests {
         let root = try makeTempLibrary()
         defer { cleanup(root) }
 
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
+        try LibraryStore().initializeV2Library(at: root)
 
         let appState = makeAppState(root: root)
         appState.updateLibraryRoot(to: root)
@@ -71,18 +87,16 @@ struct NativeSampleUITests {
             substrateDescription: "STO(001)",
             displayName: "My Native Sample"
         )
-        let outcome = appState.createNativeSample(draft: draft)
-
-        guard case let .success(sample, batch, _) = outcome else {
-            Issue.record("Expected successful sample creation, got \(outcome)")
-            return
-        }
+        let sample = try submit(draft, to: appState, operationID: "new-sample")
+        let record = try #require(appState.loadGrowthRecord(batchID: "PN110"))
+        #expect(record.growths.map(\.sampleUIDs) == [[sample.id]])
+        #expect(record.growths.first?.growthTypeId == "pld")
 
         #expect(sample.id == sample.sampleUID)
         #expect(sample.id.hasPrefix("smp_"))
         #expect(sample.displayName == "My Native Sample")
         #expect(sample.origin == "native")
-        #expect(batch.id == "PN110")
+        #expect(sample.batchId == "PN110")
 
         // UI state assertions:
         // 1. Existing groups populated
@@ -99,7 +113,7 @@ struct NativeSampleUITests {
         #expect(appState.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN110"))
 
         // 3. User feedback message set
-        #expect(appState.library.libraryDrawerMessage?.contains("My Native Sample") == true)
+        #expect(appState.library.libraryDrawerMessage == "Created 1 sample with their growth.")
         #expect(appState.library.libraryDrawerError == nil)
     }
 
@@ -110,8 +124,7 @@ struct NativeSampleUITests {
         let root = try makeTempLibrary()
         defer { cleanup(root) }
 
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
+        try LibraryStore().initializeV2Library(at: root)
 
         var originalSampleUID: String = ""
 
@@ -125,11 +138,7 @@ struct NativeSampleUITests {
                 substrateDescription: "STO(001)",
                 displayName: "Persistent Sample"
             )
-            let outcome = appState1.createNativeSample(draft: draft)
-            guard case let .success(sample, _, _) = outcome else {
-                Issue.record("Session 1 creation failed")
-                return
-            }
+            let sample = try submit(draft, to: appState1, operationID: "persistent-sample")
             originalSampleUID = sample.sampleUID ?? ""
             #expect(!originalSampleUID.isEmpty)
         }
@@ -150,6 +159,8 @@ struct NativeSampleUITests {
             #expect(restoredSample?.persistentIdentity == originalSampleUID)
             #expect(restoredSample?.displayName == "Persistent Sample")
             #expect(restoredSample?.origin == "native")
+            let record = try #require(appState2.loadGrowthRecord(batchID: "PN110"))
+            #expect(record.growths.map(\.sampleUIDs) == [[originalSampleUID]])
         }
     }
 
@@ -160,27 +171,22 @@ struct NativeSampleUITests {
         let root = try makeTempLibrary()
         defer { cleanup(root) }
 
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
+        try LibraryStore().initializeV2Library(at: root)
 
         let appState = makeAppState(root: root)
         appState.updateLibraryRoot(to: root)
 
         let draftA = CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO(001)", displayName: "Same Name")
-        guard case let .success(a, _, _) = appState.createNativeSample(draft: draftA) else {
-            Issue.record("A creation failed"); return
-        }
-        // Double click on the same form: same UID submitted again.
-        guard case let .success(aAgain, _, _) = appState.createNativeSample(draft: draftA) else {
-            Issue.record("Re-submit should return the existing sample"); return
-        }
+        let a = try submit(draftA, to: appState, operationID: "form-a")
+        // Double click on the same form: both Sample and Growth retain their identities.
+        let aAgain = try submit(draftA, to: appState, operationID: "form-a", replayed: true)
         #expect(aAgain.id == a.id)
 
         // A second form with identical attributes is a different sample.
         let draftB = CreateNativeSampleDraft(batchId: "PN110", substrateDescription: "STO(001)", displayName: "Same Name")
-        guard case let .success(b, _, _) = appState.createNativeSample(draft: draftB) else {
-            Issue.record("B creation failed"); return
-        }
+        let b = try submit(draftB, to: appState, operationID: "form-b")
+        let record = try #require(appState.loadGrowthRecord(batchID: "PN110"))
+        #expect(record.growths.map(\.sampleUIDs) == [[a.id], [b.id]])
         #expect(b.id != a.id)
 
         let batchGroup = appState.library.libraryExistingGroups["PN"]?.first(where: { $0.batchId == "PN110" })

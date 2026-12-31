@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Pre-flight checks before launching or driving SpinLabGUITest.app.
 # Usage:
-#   preflight.sh [--preset <empty|library|rt|3w|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<SpinLabGUITest.app> <fixture-dir>]
+#   preflight.sh [--preset <empty|library|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<SpinLabGUITest.app> <fixture-dir>]
 set -euo pipefail
 
 HERE="${0:A:h}"
@@ -14,8 +14,11 @@ CHECK_SCREEN_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --preset)
-      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|rt|3w|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<app> <fixture-dir>]" >&2; exit 2; }
-      PRESET="$2"
+      [[ $# -ge 2 ]] || { echo "usage: $0 [--preset <empty|library|3w-batch>] [--require-mappings] [--check-screen-unlocked] [<app> <fixture-dir>]" >&2; exit 2; }
+      case "$2" in
+        empty|library|3w-batch) PRESET="$2" ;;
+        *) echo "unknown preset: $2" >&2; exit 2 ;;
+      esac
       shift 2
       ;;
     --require-mappings)
@@ -37,7 +40,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -ne 0 && $# -ne 2 ]]; then
-  echo "usage: $0 [--preset <empty|library|rt|3w|3w-batch>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
+  echo "usage: $0 [--preset <empty|library|3w-batch>] [<SpinLabGUITest.app> <fixture-dir>]" >&2
   exit 2
 fi
 
@@ -241,7 +244,7 @@ for root, dirs, files in os.walk(fx, followlinks=False):
             sys.exit(1)
 
 rules_cfg = os.path.join(fx, "config", "rules_book.json")
-if preset in ("library", "rt", "3w", "3w-batch") or os.path.exists(rules_cfg):
+if preset in ("library", "3w-batch") or os.path.exists(rules_cfg):
     if not os.path.isfile(rules_cfg):
         sys.stderr.write(f"FAIL: missing rules_book.json for preset '{preset}' at {rules_cfg}\n")
         sys.exit(1)
@@ -291,27 +294,14 @@ if preset == "3w-batch":
         sys.stderr.write("FAIL: 3w-batch pending_imports.json must be a non-empty list\n")
         sys.exit(1)
 
-if preset in ("rt", "3w"):
-    lib_root = os.path.realpath(os.path.join(fx, "library"))
-    sidecars = []
-    for root, _, files in os.walk(lib_root, followlinks=False):
-        for fn in files:
-            if fn.endswith(".spinlab.json"):
-                sidecars.append(os.path.join(root, fn))
-    if not sidecars:
-        sys.stderr.write("FAIL: rt/3w preset missing .spinlab.json sidecar\n")
-        sys.exit(1)
-    for sc in sidecars:
-        with open(sc, "r", encoding="utf-8") as sf:
-            data = json.load(sf)
-        src = data.get("sourceFilePath", "")
-        if not src or os.path.islink(src) or not os.path.isfile(src):
-            sys.stderr.write(f"FAIL: sidecar sourceFilePath missing or invalid: {src}\n")
-            sys.exit(1)
-        real_src = os.path.realpath(src)
-        if not real_src.startswith(lib_root + "/"):
-            sys.stderr.write(f"FAIL: sidecar sourceFilePath escapes isolated library ({lib_root}): {real_src}\n")
-            sys.exit(1)
+lib = os.path.join(fx, "library")
+if os.path.exists(os.path.join(lib, "batches")) or not all(
+    os.path.isdir(os.path.join(lib, "records", name)) for name in ("samples", "batches")
+):
+    raise SystemExit("FAIL: fixture needs a V2 Library layout")
+with open(os.path.join(lib, "_spinlab", "layout_version.json"), encoding="utf-8") as f:
+    if json.load(f)["version"] != 2:
+        raise SystemExit("FAIL: fixture needs a V2 Library marker")
 PY
 
 # 4. Headless isolated selftest (inspect JSON report for sampleCount and readIssues)
@@ -345,7 +335,7 @@ if issues:
     sys.exit(1)
 
 sample_count = report.get("sampleCount", 0)
-if preset in ("library", "rt", "3w", "3w-batch") and sample_count < 1:
+if preset in ("library", "3w-batch") and sample_count < 1:
     sys.stderr.write(f"FAIL: selftest sampleCount={sample_count} for preset '{preset}' (expected >= 1)\n")
     sys.exit(1)
 PY

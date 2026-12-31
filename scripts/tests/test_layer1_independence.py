@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
 EXPORT_SCRIPT = ROOT / "scripts" / "export_static_library.py"
@@ -32,7 +34,7 @@ def _png() -> bytes:
 def _make_v2_library(tmp_path: Path) -> Path:
     lib = tmp_path / "lib"
     uid = "smp_11111111111141118111111111111111"
-    _write_json(lib / "_spinlab" / "layout_version.json", {"version": 2})
+    initialize_library(lib)
     _write_json(lib / "_spinlab" / "library_identity.json", {"schemaVersion": 1, "libraryId": "lib-test-1"})
     _write_json(lib / "index" / "result_definitions.json", {"version": 1, "definitions": []})
     _write_json(

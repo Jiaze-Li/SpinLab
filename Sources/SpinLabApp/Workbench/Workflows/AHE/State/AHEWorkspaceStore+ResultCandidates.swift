@@ -42,7 +42,7 @@ extension AHEWorkspaceStore {
             func makeCandidate(value: Double, origin: SampleResultCandidate.Origin) -> SampleResultCandidate {
                 SampleResultCandidate(
                     metricName: metric.displayName, value: value, unit: metric.canonicalUnit,
-                    sourceSampleKey: base.sourceSampleKey, sourceBatchID: base.sourceBatchID,
+                    sourceSampleKey: base.sourceSampleKey,
                     inputSummary: base.inputSummary, conditions: base.conditions,
                     origin: origin, runToken: resultRunToken, sources: base.sources
                 )

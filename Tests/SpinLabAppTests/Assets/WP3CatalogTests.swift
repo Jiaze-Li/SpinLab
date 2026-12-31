@@ -183,7 +183,7 @@ struct WP3CatalogTests {
 
         let useCase = SearchWorkflowMeasurementsUseCase()
         let hits = try useCase.standardDatasetHits(
-            rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: ["ahe": "AHE", "afm": "AFM"]
+            rootURL: e.s.root, textTokens: [], numericTerms: [], displayNameByID: ["ahe": "AHE", "afm": "AFM"]
         )
         #expect(Set(hits.map(\.id)) == [ahe.datasetIDs[0], afm.datasetIDs[0]])
         let hit = try #require(hits.first { $0.id == ahe.datasetIDs[0] })
@@ -197,7 +197,7 @@ struct WP3CatalogTests {
 
         // Text search covers workflow, conditions, channels and file name; an unrelated word matches nothing.
         func ids(_ tokens: [String]) throws -> Set<String> {
-            Set(try useCase.standardDatasetHits(rootURL: e.s.root, libraryAccess: e.s.store, textTokens: tokens, numericTerms: [], displayNameByID: [:]).map(\.id))
+            Set(try useCase.standardDatasetHits(rootURL: e.s.root, textTokens: tokens, numericTerms: [], displayNameByID: [:]).map(\.id))
         }
         #expect(try ids(["ahe"]) == [ahe.datasetIDs[0]])
         #expect(try ids(["10k"]) == [ahe.datasetIDs[0]])
@@ -205,14 +205,14 @@ struct WP3CatalogTests {
         #expect(try ids(["nonexistentword"]).isEmpty)
     }
 
-    @Test("Numeric terms match the owning Sample's numeric tags like V1; a missing tag falls back to a text token")
+    @Test("Numeric terms match the owning Sample's numeric tags; a missing tag falls back to a text token")
     func numericTerms() throws {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
         let ahe = try Self.store(e, uid: e.s.uidA)
         let useCase = SearchWorkflowMeasurementsUseCase()
         // The fixture Sample has no numeric tags, so a numeric term can only match by text token.
         let none = try useCase.standardDatasetHits(
-            rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [],
+            rootURL: e.s.root, textTokens: [],
             numericTerms: [(value: 60, field: "能量", fallbackToken: "60mj")], displayNameByID: [:]
         )
         #expect(none.isEmpty)
@@ -241,7 +241,7 @@ struct WP3CatalogTests {
         try JSONSerialization.data(withJSONObject: json).write(to: batchURL)
         let useCase = SearchWorkflowMeasurementsUseCase()
         func ids(_ terms: [(value: Double, field: String, fallbackToken: String)]) throws -> Set<String> {
-            Set(try useCase.standardDatasetHits(rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: terms, displayNameByID: [:]).map(\.id))
+            Set(try useCase.standardDatasetHits(rootURL: e.s.root, textTokens: [], numericTerms: terms, displayNameByID: [:]).map(\.id))
         }
         #expect(try ids([(value: 800, field: "生长温度", fallbackToken: "800c")]) == Set(a.datasetIDs))
         #expect(try ids([(value: 810, field: "生长温度", fallbackToken: "810c")]) == Set(a.datasetIDs), "inside the default tolerance")
@@ -254,7 +254,7 @@ struct WP3CatalogTests {
         #expect(entry.sampleNumericTags["生长温度"] == 800)
     }
 
-    @Test("A V2 hit carries the owner Sample's key like a V1 hit, so the Workbench finds the Sample's numeric display")
+    @Test("A V2 hit carries the owner Sample's key, so the Workbench finds the Sample's numeric display")
     func hitSampleKeyFindsNumericDisplay() async throws {
         let e = try Self.makeEnv(); defer { try? FileManager.default.removeItem(at: e.s.root) }
         let a = try Self.store(e, uid: e.s.uidA)
@@ -267,7 +267,7 @@ struct WP3CatalogTests {
         _ = try e.s.store.syncIndexFromFilesystem(rootURL: e.s.root)
 
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: e.s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         let aheHit = try #require(hits.first { $0.id == a.datasetIDs[0] })
         let afmHit = try #require(hits.first { $0.id == afm.datasetIDs[0] })
@@ -287,7 +287,7 @@ struct WP3CatalogTests {
         let u = try Self.store(e, uid: e.s.uidA, workflow: nil, channels: nil, conditions: [:])
         func hitCount() throws -> Int {
             try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-                rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+                rootURL: e.s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
             ).count
         }
         #expect(try hitCount() == 0)

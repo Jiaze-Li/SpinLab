@@ -63,8 +63,7 @@ func loadSeededRulesForTest(prefix: String = "SL-seeded-rules") -> RuleLoader.Lo
     try! withTempRulesDirectory(prefix: prefix) { directoryURL, paths in
         RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: paths)
         RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
-        let internalPaths = AppInternalPaths(appSupportDirectoryURL: directoryURL)
-        return RuleLoader().load(from: paths, internalPaths: internalPaths)
+        return RuleLoader().load(from: paths)
     }
 }
 
@@ -145,12 +144,12 @@ func writeMinimalRulesBook(
 extension RuleLoader {
     static var currentInternalPaths: AppInternalPaths { snapshot().internalPaths }
 
-    func load(from bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths) -> LoadResult {
-        load(bookPaths: bookPaths, internalPaths: internalPaths)
+    func load(from bookPaths: RulesConfigPaths?) -> LoadResult {
+        load(bookPaths: bookPaths)
     }
 
     func load() -> LoadResult {
         let snapshot = Self.snapshot()
-        return load(from: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
+        return load(from: snapshot.bookPaths)
     }
 }

@@ -6,6 +6,18 @@ import Testing
 @MainActor
 struct ThreeOmegaRAHEMethodTabCoverageTests {
 
+    @Test func threeOmegaTabsKeepStableKeysAndOrder() {
+        #expect(ThreeOmegaTabKey.allCases.map(\.rawValue) == [
+            "rahe", "fieldSweep1omega", "fieldSweep3omega", "rahe1omegaVsT", "rahe3omegaVsT",
+            "rahe1omegaVsDevice", "rahe3omegaVsDevice", "hcVsT", "rtCurve", "scaling", "temperatureDependence",
+        ])
+        #expect(ThreeOmegaWorkbenchTab.allCases.map(\.stableKey) == ThreeOmegaTabKey.allCases.map(\.rawValue))
+        #expect(ThreeOmegaWorkbenchTab.visibleTabs == [
+            .rahe, .fieldSweep1omega, .fieldSweep3omega, .rahe1omegaVsDevice, .rahe3omegaVsDevice,
+            .hcVsT, .rtCurve, .scaling, .temperatureDependence,
+        ])
+    }
+
     // MARK: - activeRAHEMethod
 
     @Test("activeRAHEMethod returns nil for non-RAHE tab")

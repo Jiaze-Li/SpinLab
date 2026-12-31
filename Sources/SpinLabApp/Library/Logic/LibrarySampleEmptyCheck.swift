@@ -29,17 +29,8 @@ struct LibrarySampleEmptyCheck {
             reasons.append("Has numeric parameters")
         }
 
-        // 2. Applied measurements and measurement sets (in-memory)
-        if !sample.appliedMeasurements.isEmpty {
-            reasons.append("Has applied measurements")
-        }
-        if !sample.measurementSets.isEmpty {
-            reasons.append("Has measurement sets")
-        }
-
-        // 3. Physical sample drawer directory: batches/<batch>/samples/<sampleKey>/
         let layoutResolution = libraryStore.resolveLayout(at: rootURL)
-        if case .invalid = layoutResolution {
+        guard layoutResolution == .v2 else {
             return .unreadable(reason: "Library layout is invalid")
         }
         let sampleDir = libraryStore.drawerRootURL(for: sample, rootURL: rootURL)
@@ -55,20 +46,6 @@ struct LibrarySampleEmptyCheck {
             reasons.append("Has device dimensions")
         }
 
-        let measurementSetsURL = sampleDir.appending(path: LibraryStore.measurementSetsFileName)
-        if fileManager.fileExists(atPath: measurementSetsURL.path) {
-            do {
-                let data = try Data(contentsOf: measurementSetsURL)
-                let decoder = LibraryJSON.decoder()
-                let sets = try decoder.decode([MeasurementSet].self, from: data)
-                if !sets.isEmpty {
-                    reasons.append("Has saved measurement sets")
-                }
-            } catch {
-                return .unreadable(reason: "measurement_sets.json is unreadable or corrupt")
-            }
-        }
-
         switch checkDrawerFiles(at: sampleDir) {
         case .ok(let hasFiles):
             if hasFiles {
@@ -79,73 +56,14 @@ struct LibrarySampleEmptyCheck {
         }
 
         // 3b. V2 registered assets (Source / Dataset links in the asset database).
-        if layoutResolution.isV2 {
-            do {
-                let uid = sample.sampleUID ?? sample.id
-                if try LibraryAssetService.linkedAssetCount(sampleUID: uid, rootURL: rootURL) > 0 {
-                    reasons.append("Has registered data assets")
-                }
-            } catch {
-                return .unreadable(reason: "Asset database is unreadable: \(error.localizedDescription)")
+        do {
+            let uid = sample.sampleUID ?? sample.id
+            if try LibraryAssetService.linkedAssetCount(sampleUID: uid, rootURL: rootURL) > 0 {
+                reasons.append("Has registered data assets")
             }
+        } catch {
+            return .unreadable(reason: "Asset database is unreadable: \(error.localizedDescription)")
         }
-
-        // 4. Workbench artifact directory: samples/<sampleKey>/
-        let layout = LibraryArtifactLayout(libraryRootURL: rootURL)
-        let chartIndexStore = LibraryChartIndexStore(layout: layout)
-        let measurementDataStore = LibraryMeasurementDataStore(layout: layout)
-
-        let candidateKeys = Array(Set([sample.id, libraryStore.sanitizedPathComponent(sample.id)]))
-            .filter { !$0.isEmpty && $0 != "." && $0 != ".." }
-
-        for key in candidateKeys {
-            do {
-                if let store = try measurementDataStore.loadStrict(sampleKey: key) {
-                    if !store.records.isEmpty || !store.latestIndex.isEmpty {
-                        reasons.append("Has Workbench measurement data")
-                    }
-                }
-            } catch {
-                return .unreadable(reason: "measurement_data.json is unreadable or corrupt")
-            }
-
-            switch chartIndexStore.loadResultsIndexForAudit(sampleKey: key) {
-            case .missing:
-                break
-            case .corrupt:
-                return .unreadable(reason: "results_index.json is unreadable or corrupt")
-            case .ok(let index):
-                if !index.references.isEmpty {
-                    reasons.append("Has saved result charts")
-                }
-            }
-
-            do {
-                if let plotResult = try chartIndexStore.loadPlotIndexStrict(sampleKey: key),
-                   !plotResult.index.entries.isEmpty {
-                    reasons.append("Has measurement plot links")
-                }
-            } catch {
-                return .unreadable(reason: "measurement_plot_index.json is unreadable or corrupt")
-            }
-
-            do {
-                let chartsURL = try layout.pathResolver.absoluteURL(
-                    for: layout.singleSampleChartDirectoryRelativePath(sampleKey: key)
-                )
-                switch checkChartsDirectory(at: chartsURL) {
-                case .ok(let hasCharts):
-                    if hasCharts {
-                        reasons.append("Has chart files")
-                    }
-                case .unreadable(let reason):
-                    return .unreadable(reason: reason)
-                }
-            } catch {
-                return .unreadable(reason: "Invalid chart directory path")
-            }
-        }
-
         if reasons.isEmpty {
             return .empty
         }
@@ -188,39 +106,12 @@ struct LibrarySampleEmptyCheck {
             if values.isDirectory == true {
                 continue
             }
-            if values.isRegularFile == true, !SampleRecordStore.isRecord(fileName: name), name != LibraryStore.measurementSetsFileName {
+            if values.isRegularFile == true, !SampleRecordStore.isRecord(fileName: name) {
                 return .ok(hasNonEmptyFiles: true)
             }
         }
         if didFail {
             return .unreadable(reason: "Sample directory enumeration failed")
-        }
-        return .ok(hasNonEmptyFiles: false)
-    }
-
-    private func checkChartsDirectory(at chartsURL: URL) -> DirectoryCheckResult {
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: chartsURL.path, isDirectory: &isDirectory) else {
-            return .ok(hasNonEmptyFiles: false)
-        }
-        guard isDirectory.boolValue else {
-            return .unreadable(reason: "Charts path is not a directory")
-        }
-        let contents: [URL]
-        do {
-            contents = try fileManager.contentsOfDirectory(
-                at: chartsURL,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: []
-            )
-        } catch {
-            return .unreadable(reason: "Charts directory cannot be read")
-        }
-        for url in contents {
-            if url.lastPathComponent.hasPrefix(".") {
-                continue
-            }
-            return .ok(hasNonEmptyFiles: true)
         }
         return .ok(hasNonEmptyFiles: false)
     }

@@ -8,7 +8,7 @@ From a pending item to a committed Library write. The product contract (staged p
 - File-level sample information may fill a missing channel sample key; one channel never fills another.
 - Edits stay in the item's draft and do not re-route live: **Save Draft** stores them, **Revert Draft** restores the parsed baseline, **Recompute Route** re-reads every pending item with the current rules.
 - Drawer display: a matched sample is shown when exactly one candidate fits; `?` when none or several ([routing](ROUTING_PIPELINE.md#match)).
-- Apply asks for confirmation when required workflow tags are missing (`PendingTagReadiness`).
+- Apply Selected asks for confirmation when required workflow tags are missing (`pendingMissingRequiredTagLabels`).
 
 ## Discarded files (page)
 
@@ -16,24 +16,13 @@ Dropping or choosing a folder runs `InboxPageDiscardPlanner`, which uses the age
 
 ## Which items Apply takes
 
-`ApplyCoordinator.matchedPending` decides, per layout of the open Library (`LibraryLayoutRouter`):
+`ApplyCoordinator` checks the Library layout and migration markers before recording any confirmation. `InboxArchiveApplyService.apply` repeats that check before each file.
 
-- **V1**: an item is eligible when its routing verdict is `libraryMatched` with at least one target.
-- **V2**: an item is eligible when its draft has explicit `v2Targets`, each non-empty and unique, and every target not yet ingested names an active (not trashed) Sample (`InboxArchiveApplyService.canApplyV2`).
+`ApplyCoordinator.matchedPending` requires explicit `v2Targets` in the draft. Each Sample UID must be non-empty and unique. Every target awaiting ingestion must name an active Sample (`InboxArchiveApplyService.canApplyV2`).
 
-Apply Selected takes the selected item if eligible; Apply All takes every eligible item and leaves the rest (review-required items) in the queue. Items are applied one after another; a failure in one never undoes another.
+Apply Selected takes the selected item if eligible. Apply All takes every eligible item and leaves the rest in the queue. A failure in one item never undoes another.
 
-## V1 apply (`InboxArchiveApplyService.apply`)
-
-For each route target of one file:
-
-1. The destination is `<sample drawer>/measurements/<workflow>/<file name>` (`LibraryDestinationSubpath`, `General` without a workflow) with its sidecar `<file name>.spinlab.json` beside it.
-2. Measurement and sidecar both present: the target is skipped as already applied. Only one of them present: apply fails closed (`destinationArtifactMismatch`), nothing is overwritten or deleted.
-3. The copy and the sidecar are staged in one `LibraryWriteTransaction` for all targets of the file and committed together; any failure rolls back every target. An incomplete rollback is reported (`RollbackFailure` inside `CommitFailure`), never swallowed.
-
-The sidecar is composed at apply time from the confirmed draft (`SidecarCompositionUseCase.composeSidecarV2`): rule snapshot from the parsed hints, draft values that differ from the rule values as `userOverrides`, the final target sample as `sampleKey`, and the measurement timestamp resolved once per file. Its schema is described in [Library storage](../library/ARCHIVE_STORAGE.md#sidecar-v1).
-
-## V2 apply (`InboxArchiveApplyService.applyV2`)
+## Apply (`InboxArchiveApplyService.apply`)
 
 Each target Sample goes through separate stages, recorded in `V2TargetApplyResult`:
 
@@ -51,9 +40,8 @@ An item stays in the queue until every target has stored its Source and reached 
 
 `AuditLogger` appends one JSON line per event to `<Library Root>/Logs/import_audit.log` and to `import_audit.log` under the app's `logs/` folder in Application Support. Both edit-confirm and archive-apply actions are logged.
 
-- Edit-confirm (`InboxDraftAuditRecorder`): **Save Draft** writes `save_draft`, **Revert Draft** writes `revert_draft`, and Apply writes `confirm_draft` for each item it takes, before any of that item's apply events. Each event carries the draft's workflow, sample, conditions, V2 targets, the routing draft's file sample and channel overrides, and the Samples it points at (V2 targets, else the route's samples); a `confirm_draft` without an edited draft says `parsed values`. With no Library open, a draft event goes to the App Support log only.
-- V1 apply writes one `apply_import` event per file and attempt, with result `applied`, `skipped_existing` or `failed` (failures carry the reason and whether rollback was complete).
-- V2 apply writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
+- Edit-confirm (`InboxDraftAuditRecorder`): **Save Draft** writes `save_draft`, **Revert Draft** writes `revert_draft`, and Apply writes `confirm_draft` for each item it takes, before any of that item's apply events. Each event carries the draft's workflow, sample, conditions, V2 targets, the routing draft's file sample and channel overrides, and the Samples it points at (V2 targets, else the route's samples). Draft events go only to the App Support log when the Library is missing, uninitialized, unsupported or blocked by migration markers.
+- Apply writes `apply_import` events per target and stage (`stage` = `ingest` or `standardize`).
 - Rules Book saves write `save_rules_section` to the App Support log only, since a Rules Book belongs to the app, not to a Library ([saving](../rules/RULES_AUTHORING.md#saving)).
 - A log reaching 1 MB moves to the next numbered archive (`import_audit.log.1` is the oldest, then `.2`, ...) and a new file is started. Archives are never replaced or deleted, so the whole history stays. A failed log write is reported through `AppLogger` and does not fail the apply or the save.
 
@@ -63,17 +51,16 @@ Inbox fills the app-wide three-column shell: the queue and the operation panel (
 
 ## Tests
 
-`V230ApplyTests.swift`, `LibraryWriteTransactionRollbackTests.swift`, `V213InboxClosedLoopTests.swift`, `InboxDraftAuditTests.swift`, `V270AuditLoggerTests.swift`.
+`Task5BIntegrationTests.swift`, `WP1CoordinationTests.swift`, `V213InboxClosedLoopTests.swift`, `InboxDraftAuditTests.swift`, `V270AuditLoggerTests.swift`.
 
 ## Code Map
 
 - `Sources/SpinLabApp/Inbox/State/InboxFeatureStore.swift` — pending queue state, selection, import task
 - `Sources/SpinLabApp/Inbox/State/ApplyCoordinator.swift` — picks eligible items and applies them one by one
 - `Sources/SpinLabApp/Inbox/State/ApplyProgressState.swift` — apply progress model
-- `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — V1 transactional copy + sidecar, V2 staged ingest/standardize, audit events
+- `Sources/SpinLabApp/Inbox/State/InboxArchiveApplyService.swift` — Source ingestion, standardization, audit events
 - `Sources/SpinLabApp/Inbox/State/InboxDeviceTableSyncService.swift` — adds newly seen devices to a Sample's device table on V2 ingest
 - `Sources/SpinLabApp/Inbox/State/InboxDraftAuditRecorder.swift` — edit-confirm audit events (save, revert, confirm)
-- `Sources/SpinLabApp/Inbox/State/PendingTagReadiness.swift` — missing required tags before Apply
 - `Sources/SpinLabApp/Inbox/State/InboxWorkflowService.swift` — import and recompute orchestration over the queue
 - `Sources/SpinLabApp/Inbox/State/InboxFacade.swift` — App-level Inbox capability facade
 - `Sources/SpinLabApp/Inbox/State/PendingCleanupService.swift` — Clear Imports
@@ -84,7 +71,6 @@ Inbox fills the app-wide three-column shell: the queue and the operation panel (
 - `Sources/SpinLabApp/Inbox/UI/InboxInspectorPanel.swift` — Detail-column inspector
 - `Sources/SpinLabApp/Inbox/UI/InboxSelectionWorkbenchPanel.swift` — route and draft editing, V2 targets, Apply / Apply All
 - `Sources/SpinLabApp/Inbox/UI/InboxProgressOverlays.swift` — progress overlay during import and apply
-- `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — staged measurement + sidecar writes with commit and reported rollback (V1)
 - `Sources/SpinLabCore/AuditEvent.swift` — one audit event
 - `Sources/SpinLabCore/AuditLogger.swift` — audit log writer with size rotation
 - `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — injectable audit logging capability

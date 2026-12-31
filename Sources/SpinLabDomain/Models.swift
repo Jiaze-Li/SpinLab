@@ -28,7 +28,6 @@ extension SpinLabDomain {
         case channelSampleSignalWithoutToken = "channel-sample-signal-without-token"
         case noMatchingLibraryDrawer = "no-matching-library-drawer"
         case upstreamResolutionWarning = "upstream-resolution-warning"
-        case nameConflictInLibrary = "name-conflict-in-library"
     }
 
     package struct RouteChannelResolution: Codable, Hashable {
@@ -207,7 +206,6 @@ extension SpinLabDomain {
         package var unresolvedScopes: [String] = []
         package var conflicts: [String] = []
         package var routePlan: RoutePlan
-        package var nameConflictWarning: String?
         /// The file name's substrate fits none, or more than one, of the Library samples of its batch.
         package var substrateWarning: String?
 
@@ -218,7 +216,6 @@ extension SpinLabDomain {
             unresolvedScopes: [String] = [],
             conflicts: [String] = [],
             routePlan: RoutePlan,
-            nameConflictWarning: String? = nil,
             substrateWarning: String? = nil
         ) {
             self.mode = mode
@@ -227,7 +224,6 @@ extension SpinLabDomain {
             self.unresolvedScopes = unresolvedScopes
             self.conflicts = conflicts
             self.routePlan = routePlan
-            self.nameConflictWarning = nameConflictWarning
             self.substrateWarning = substrateWarning
         }
     }

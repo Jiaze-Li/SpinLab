@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_web_library_page as page_check  # noqa: E402
@@ -42,6 +44,7 @@ def add_record(library: Path, source: str, plots: list[dict], *, uid: str = UID,
 @pytest.fixture
 def library(tmp_path: Path) -> Path:
     root = tmp_path / "library"
+    initialize_library(root)
     _write_json(root / "index" / "library_index.json", {
         "version": 1, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z", "metadataColumnOrder": [],
         "batches": [{"id": "PN900", "displayName": "PN900", "sampleKeys": ["S1", "S2"]}],
@@ -153,8 +156,8 @@ def test_the_overview_names_every_sample_with_plots_and_its_tests(library: Path,
 def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_a", 3, "x")
     add_loop(library, "src_b", 3, "x", uid="smp_two")
-    _write_json(library / "batches" / "PN900" / "samples" / "S1" / "sample.json", {"id": "S1", "sampleUID": UID, "starred": True})
-    _write_json(library / "batches" / "PN900" / "samples" / "S2" / "sample.json", {"id": "S2", "sampleUID": "smp_two"})
+    _write_json(library / "records" / "samples" / UID / "sample.json", {"id": "S1", "sampleUID": UID, "starred": True})
+    _write_json(library / "records" / "samples" / "smp_two" / "sample.json", {"id": "S2", "sampleUID": "smp_two"})
     output = tmp_path / "public"
     export(library, output)
     assert {s["uid"]: s.get("starred") for s in overview(output)["samples"]} == {UID: True, "smp_two": None}
@@ -163,7 +166,7 @@ def test_stars_come_from_the_samples_in_the_library(library: Path, tmp_path: Pat
 
 def test_a_star_is_kept_for_a_sample_without_any_plot(library: Path, tmp_path: Path) -> None:
     add_loop(library, "src_a", 3, "x")
-    _write_json(library / "batches" / "PN900" / "samples" / "S2" / "sample.json", {"id": "S2", "sampleUID": "smp_two", "starred": True})
+    _write_json(library / "records" / "samples" / "smp_two" / "sample.json", {"id": "S2", "sampleUID": "smp_two", "starred": True})
     output = tmp_path / "public"
     export(library, output)
     other = {s["uid"]: s for s in overview(output)["samples"]}["smp_two"]

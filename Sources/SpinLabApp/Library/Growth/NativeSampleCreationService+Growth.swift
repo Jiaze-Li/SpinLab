@@ -46,7 +46,7 @@ extension NativeSampleCreationService {
     ) -> CreateSamplesWithGrowthOutcome {
         guard let rootURL else { return .failure(.missingLibraryRoot) }
         guard !rawDrafts.isEmpty else { return .failure(.invalidInput("Select at least one Sample.")) }
-        guard libraryStore.resolveLayout(at: rootURL).isV2 else {
+        guard libraryStore.resolveLayout(at: rootURL) == .v2 else {
             return .failure(.invalidInput("Growth records need a V2 Library."))
         }
 

@@ -28,10 +28,6 @@ extension LibraryWorkspaceState {
     /// to entering the Library *area* (not any one route's view).
     func didEnterLibraryArea(appState: any LibraryAppContext) {
         viewModel.validateLibraryCacheOnAppear()
-        // onChange(of: selectedSampleId) does not fire for a value that was
-        // already set (restored/initial selection), so load explicitly.
-        appState.library.loadWorkbenchResultsForCurrentSelection()
-        appState.library.loadMeasurementDataForCurrentSelection()
     }
 
     // MARK: Selection reconciliation
@@ -169,19 +165,6 @@ struct LibraryWorkspaceHost: ViewModifier {
             } message: {
                 Text("The saved index cannot be read. It will be rebuilt from the batch and sample files. Your damaged index is first copied, unchanged, to a new backup file next to it and is never deleted. Metadata that existed only in the damaged index cannot be guaranteed to come back.")
             }
-            .sheet(item: $state.conditionDetailMeasurement) { measurement in
-                MeasurementConditionDetailView(
-                    measurement: measurement,
-                    onLoadSidecar: { appState.library.loadSidecar(for: measurement) },
-                    onSaveOverride: { id, value in
-                        appState.library.saveConditionOverride(measurement: measurement, conditionId: id, value: value)
-                    },
-                    onRemoveOverride: { id in
-                        appState.library.removeConditionOverride(measurement: measurement, conditionId: id)
-                    },
-                    onDismiss: { state.conditionDetailMeasurement = nil }
-                )
-            }
     }
 }
 
@@ -199,7 +182,6 @@ private struct LibraryWorkspaceObservers: ViewModifier {
             .onChange(of: lib.librarySelectedPrefix) { _, _ in persist() }
             .onChange(of: lib.librarySelectedBatchId) { _, _ in persist() }
             .onChange(of: lib.librarySelectedSampleId) { _, _ in
-                reloadProjection()
                 persist()
             }
             .onChange(of: state.interactionSnapshot(appState: appState)) { _, _ in persist() }
@@ -217,11 +199,6 @@ private struct LibraryWorkspaceObservers: ViewModifier {
         appState.library.reconcileRouteWithLoadedData()
         state.syncDrawerSelection(appState: appState)
         persist()
-    }
-
-    private func reloadProjection() {
-        appState.library.loadWorkbenchResultsForCurrentSelection()
-        appState.library.loadMeasurementDataForCurrentSelection()
     }
 
     private func persist() {

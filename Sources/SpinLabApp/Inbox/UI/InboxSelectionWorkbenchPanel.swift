@@ -113,30 +113,13 @@ struct InboxSelectionWorkbenchPanel: View {
 
     private var routingDraftIsDirty: Bool { appState.isRoutingDraftDirty(routingDraft, for: pending) }
     private var hasUnsavedInfoDraft: Bool { draft != appState.pendingDisplayDraft(for: pending) }
-    private var channelKeys: [String] {
-        routingSnapshot.scopes
-            .map(\.scope)
-            .filter { $0 != "file" }
-    }
-    private var isChannelLevelMapping: Bool {
-        routingSnapshot.mode == .channelLevel
-    }
-    private var shouldRenderChannelMappingRows: Bool {
-        isChannelLevelMapping && !channelKeys.isEmpty
-    }
     private var canApplySelected: Bool {
-        if appState.isV2LibraryLayout {
-            return InboxArchiveApplyService.canApplyV2(
-                draft: draft, isValidActiveSample: { appState.isValidActiveV2TargetSampleUID($0) }
-            )
-        }
-        return routingSnapshot.verdict == .libraryMatched
+        return InboxArchiveApplyService.canApplyV2(
+            draft: draft, isValidActiveSample: { appState.isValidActiveV2TargetSampleUID($0) }
+        )
     }
     private var canApplyAll: Bool {
-        if appState.isV2LibraryLayout {
-            return appState.hasAnyV2ReadyPendingImports()
-        }
-        return appState.hasAnyAllGoodPendingImports()
+        return appState.hasAnyV2ReadyPendingImports()
     }
     private var missingTagLabelsForDraft: [String] {
         appState.pendingMissingRequiredTagLabels(for: pending, draftOverride: draft)
@@ -158,38 +141,10 @@ struct InboxSelectionWorkbenchPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
             GroupBox {
-                VStack(alignment: .leading, spacing: 10) {
-                    if appState.isV2LibraryLayout {
-                        v2TargetDepositRows
-                    } else if shouldRenderChannelMappingRows {
-                        ForEach(channelKeys, id: \.self) { channel in
-                            mappingRow(
-                                label: "\(channel) Sample",
-                                sample: Binding(
-                                    get: { editableSampleForChannel(channel) },
-                                    set: { setEditableSampleForChannel(channel, to: $0) }
-                                ),
-                                drawer: savedDrawerForChannel(channel)
-                            )
-                        }
-                        if !routingSnapshot.unresolvedScopes.isEmpty {
-                            MetadataValueRow(label: "Unresolved", value: routingSnapshot.unresolvedScopes.joined(separator: ", "))
-                        }
-                    } else {
-                        mappingRow(
-                            label: "Sample",
-                            sample: Binding(
-                                get: { editableSampleForFile() },
-                                set: { setEditableSampleForFile(to: $0) }
-                            ),
-                            drawer: savedDrawerForFile()
-                        )
-                        MetadataValueRow(label: "Channel Info", value: fileLevelChannelInfo())
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                v2TargetDepositRows
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 HStack {
                     Text("Deposit Mapping")
@@ -611,144 +566,9 @@ struct InboxSelectionWorkbenchPanel: View {
         persistDraftState()
     }
 
-    private func editableSampleForChannel(_ channel: String) -> String {
-        if let override = routingDraft.channelSampleKeyOverrides[channel], !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return displaySampleText(override)
-        }
-        if let sample = scopeEvaluation(channel)?.sampleId,
-           !sample.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return displaySampleText(sample)
-        }
-        return displaySampleText(draft.sampleName)
-    }
-
-    private func editableSampleForFile() -> String {
-        let draftValue = routingDraft.fileSampleKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !draftValue.isEmpty {
-            return displaySampleText(draftValue)
-        }
-        if let sample = scopeEvaluation("file")?.sampleId,
-           !sample.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return displaySampleText(sample)
-        }
-        return displaySampleText(draft.sampleName)
-    }
-
-    private func setEditableSampleForFile(to value: String) {
-        let normalized = normalizedSampleDisplay(value)
-        routingDraft.fileSampleKey = normalized
-        // Keep draft metadata aligned for legacy consumers still reading sampleName.
-        draft.sampleName = normalized
-    }
-
-    private func setEditableSampleForChannel(_ channel: String, to value: String) {
-        routingDraft.channelSampleKeyOverrides[channel] = value
-    }
-
-    private func savedDrawerForFile() -> String {
-        scopeEvaluation("file")?.matchedDrawer ?? "?"
-    }
-
-    private func savedDrawerForChannel(_ channel: String) -> String {
-        scopeEvaluation(channel)?.matchedDrawer ?? "?"
-    }
-
-    private func fileLevelChannelInfo() -> String {
-        if !pending.parsedHints.channelHints.isEmpty {
-            return pending.parsedHints.channelHints.map { hint in
-                let label = hint.testInfoTags.first ?? hint.tags.first ?? "test"
-                return "\(hint.channel)=\(label)"
-            }.joined(separator: ", ")
-        }
-        return "No channel-level hints"
-    }
-
-    private func scopeEvaluation(_ scope: String) -> SpinLabDomain.RoutingScopeEvaluation? {
-        routingSnapshot.scopes.first(where: { $0.scope == scope })
-    }
-
     private func normalizedSampleDisplay(_ sample: String) -> String {
         // Keep entered sample text as-is (except trim); matching/apply now rely on canonical sampleId, not display reformatting.
         let trimmed = sample.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed
     }
-
-    private func displaySampleText(_ rawSample: String) -> String {
-        let trimmed = rawSample.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            return ""
-        }
-
-        guard let descriptor = SampleSemanticDescriptor.fromSampleKey(trimmed) else {
-            return trimmed
-        }
-        guard let batch = descriptor.batch else {
-            return trimmed
-        }
-
-        var components: [String] = [batch]
-        let processing = descriptor.processingTokens
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0.caseInsensitiveCompare("UNKNOWN") != .orderedSame }
-            .sorted()
-        components.append(contentsOf: processing)
-        if let material = descriptor.material,
-           material.caseInsensitiveCompare("UNKNOWN") != .orderedSame {
-            components.append(material)
-        }
-        if let orientation = descriptor.orientation,
-           orientation.caseInsensitiveCompare("UNKNOWN") != .orderedSame {
-            components.append(orientation)
-        }
-        return components.joined(separator: " ")
-    }
-
-    @ViewBuilder
-    private func mappingRow(label: String, sample: Binding<String>, drawer: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 10) {
-                EditableMetadataField(label: label, value: sample)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Image(systemName: "arrow.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 8)
-
-                drawerChip(drawer)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                EditableMetadataField(label: label, value: sample)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.turn.down.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    drawerChip(drawer)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func drawerChip(_ drawer: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Drawer")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(drawer)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(drawer == "?" ? .orange : .primary)
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(minWidth: 92, maxWidth: 180, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.secondary.opacity(0.08))
-        )
-    }
-
 }

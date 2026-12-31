@@ -168,5 +168,22 @@ const SL = (() => {
     return checked;
   };
 
-  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot, clickPoint, typeInto, assertAllWindowsOnVD };
+  // Both result and display-unit checks start with the same five sweeps from resultWithoutChoosingRT.
+  const analyzeThreeOmegaFixture = async (main) => {
+    if (!(await button(main, "3w"))) await press(main, "Workbench");
+    await press(main, "3w");
+    await typeInto(main, "search", f => f.includes("workbench.searchField") || f.includes("e.g. PN20"), "3w PN501"); // an empty query is refused
+    await pressById(main, "workbench.searchButton");
+    // "Select All" is inside a menu. The "All devices" row does the same; it is no button, but lies midway between two.
+    const rowButton = (label) => waitFor(`result row "${label}"`, async () =>
+      ((await main.query({ role: "button", name: label })) || []).find(b => b.label.startsWith(label)));
+    const above = (await rowButton("PN501 STO(001)")).frame;
+    const below = (await rowButton("30deg")).frame;
+    await clickPoint(main, below.x + below.w / 2, (above.y + above.h / 2 + below.y + below.h / 2) / 2);
+    await pressById(main, "workbench.analyzeButton");
+    await shows(main, "Analyzed 5 field-sweep file(s)", 30000, 1100);
+    await main.setValue({ role: "popupbutton", name: "Tab" }, "Scaling Law");
+  };
+
+  return { windows, waitFor, mainWindow, treeState, tree, shows, findById, button, press, pressById, shot, clickPoint, typeInto, analyzeThreeOmegaFixture, assertAllWindowsOnVD };
 })();

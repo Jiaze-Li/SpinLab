@@ -8,12 +8,19 @@ struct NativeSampleCreationTests {
     private func makeTempLibrary() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-native-sample-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url.appending(path: "batches"), withIntermediateDirectories: true)
+        try LibraryStore().initializeV2Library(at: url)
         return url
     }
 
     private func cleanup(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
+    }
+
+    private func verifyMembership(_ batch: LibraryBatch, in index: LibraryIndex, expected: [String]) {
+        #expect(batch.sampleKeys.isEmpty)
+        let members = index.samples.filter { $0.batchId == batch.id }.map(\.id).sorted()
+        #expect(members == expected.sorted())
+        #expect(index.batches.first { $0.id == batch.id }?.sampleKeys == members)
     }
 
     // MARK: - AC1 & AC2: Creation in New Batch, Persistence, Re-read, Index Rebuild
@@ -55,10 +62,9 @@ struct NativeSampleCreationTests {
         #expect(sample.persistentIdentity == sample.sampleUID)
         #expect(batch.id == "PN110")
         #expect(batch.origin == "native")
-        #expect(batch.sampleKeys.contains(sample.id))
 
         // Verify on-disk file contents
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: sample.id)
+        let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: sample.id)
         let sampleFile = sampleDir.appending(path: "sample.json")
         #expect(FileManager.default.fileExists(atPath: sampleFile.path))
 
@@ -71,6 +77,7 @@ struct NativeSampleCreationTests {
 
         // Verify index rebuild from filesystem
         let rebuiltIndex = try store.syncIndexFromFilesystem(rootURL: root)
+        verifyMembership(batch, in: rebuiltIndex, expected: [sample.id])
         let indexedSample = rebuiltIndex.samples.first(where: { $0.id == sample.id })
         #expect(indexedSample != nil)
         #expect(indexedSample?.sampleUID == sample.sampleUID)
@@ -114,8 +121,7 @@ struct NativeSampleCreationTests {
 
         #expect(sample1.id != sample2.id)
         #expect(sample1.sampleUID != sample2.sampleUID)
-        #expect(batch2.sampleKeys.contains(sample1.id))
-        #expect(batch2.sampleKeys.contains(sample2.id))
+        verifyMembership(batch2, in: index2, expected: [sample1.id, sample2.id])
         #expect(index2.samples.count == 2)
     }
 
@@ -151,12 +157,12 @@ struct NativeSampleCreationTests {
             Issue.record("Second creation failed"); return
         }
         #expect(b.id != a.id)
-        #expect(Set(batch.sampleKeys) == Set([a.id, b.id]))
 
         let rebuilt = try store.syncIndexFromFilesystem(rootURL: root)
+        verifyMembership(batch, in: rebuilt, expected: [a.id, b.id])
         #expect(rebuilt.samples.count == 2)
-        let dirA = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: a.id)
-        let dirB = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: b.id)
+        let dirA = store.v2SampleDirectoryURL(root, sampleUID: a.id)
+        let dirB = store.v2SampleDirectoryURL(root, sampleUID: b.id)
         #expect(dirA != dirB)
         #expect(FileManager.default.fileExists(atPath: dirA.appending(path: "sample.json").path))
         #expect(FileManager.default.fileExists(atPath: dirB.appending(path: "sample.json").path))
@@ -174,13 +180,19 @@ struct NativeSampleCreationTests {
         guard case let .success(created, _, _) = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: .default) else {
             Issue.record("Creation failed"); return
         }
-        let dir = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: created.id)
-        let data = dir.appending(path: "measurements/curve.dat")
-        try "MEASUREMENT".write(to: data, atomically: true, encoding: .utf8)
+        let dir = store.v2SampleDirectoryURL(root, sampleUID: created.id)
+        let data = root.appending(path: "curve.dat")
+        let bytes = Data("MEASUREMENT".utf8)
+        try bytes.write(to: data)
+        let assets = LibraryAssetService(libraryStore: store)
+        let receipt = try assets.ingestSource(
+            SourceIngestRequest(sourceFileURL: data, targetSampleUID: created.id, operationID: "rename-source"),
+            rootURL: root
+        )
 
         var renamed = created
         renamed.displayName = "After"
-        try store.writeSampleChecked(renamed, to: dir)
+        try store.updateSample(renamed, rootURL: root)
 
         let index = try store.syncIndexFromFilesystem(rootURL: root)
         let reloaded = try #require(index.samples.first)
@@ -188,7 +200,9 @@ struct NativeSampleCreationTests {
         #expect(reloaded.displayName == "After")
         #expect(reloaded.id == created.id)
         #expect(reloaded.sampleUID == created.sampleUID)
-        #expect(try String(contentsOf: data, encoding: .utf8) == "MEASUREMENT")
+        #expect(store.v2SampleDirectoryURL(root, sampleUID: reloaded.id) == dir)
+        #expect(try assets.readSource(sourceID: receipt.sourceID, rootURL: root).bytes == bytes)
+        #expect(try assets.listAssets(forSampleUID: reloaded.id, rootURL: root).count == 1)
     }
 
     @Test("Malformed or path-escaping sample UID is rejected without writing")
@@ -366,7 +380,7 @@ struct NativeSampleCreationTests {
         #expect(output.nonFatalError == nil)
 
         // Verify edited sample on disk
-        let sampleFile = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: sample.id).appending(path: "sample.json")
+        let sampleFile = store.v2SampleDirectoryURL(root, sampleUID: sample.id).appending(path: "sample.json")
         let updatedOnDisk = store.decodeSample(from: sampleFile)
         #expect(updatedOnDisk?.substrateTags.contains("annealed") == true)
         #expect(updatedOnDisk?.sampleUID == sample.sampleUID)
@@ -374,77 +388,6 @@ struct NativeSampleCreationTests {
     }
 
     // MARK: - AC3: Legacy Sample Fixture with Measurement Artifacts Coexists Intact
-
-    @Test("Legacy sample with measurement and plot artifacts coexists with native samples")
-    func legacySampleWithArtifactsCoexistsIntact() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
-
-        // 1. Set up a legacy sample drawer with measurement and results index
-        let legacySample = LibrarySample(
-            id: "LEGACY_01",
-            displayName: "Legacy Sample 01",
-            batchId: "LEGACY_BATCH",
-            substrateRaw: "STO(110)",
-            substrateDisplay: "STO(110)",
-            substrateTokens: ["sto", "110"],
-            substrateTags: ["sto"],
-            metadata: ["GrowthDate": "2025-01-01"],
-            orderedMetadata: [],
-            numericTags: [:],
-            numericDisplay: [:],
-            sourceSheetName: "Historical",
-            sourceRowNumber: 5,
-            updatedAt: Date()
-        )
-        let legacyBatch = LibraryBatch(
-            id: "LEGACY_BATCH",
-            displayName: "LEGACY_BATCH",
-            sheetName: "Historical",
-            metadata: [:],
-            numericTags: [:],
-            numericDisplay: [:],
-            sampleKeys: ["LEGACY_01"],
-            updatedAt: Date()
-        )
-        try store.createDrawer(for: legacySample, batch: legacyBatch, rootURL: root)
-
-        // Add dummy measurement and results index inside drawer
-        let drawerURL = store.sampleDirectoryURL(root, batchID: "LEGACY_BATCH", sampleKey: "LEGACY_01")
-        let measurementsURL = drawerURL.appending(path: "measurements")
-        let dummyDataURL = measurementsURL.appending(path: "data_sample.dat")
-        try "DATA 1 2 3".write(to: dummyDataURL, atomically: true, encoding: .utf8)
-
-        // 2. Now create a native sample in the same library
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-        let nativeDraft = CreateNativeSampleDraft(
-            batchId: "NEW_BATCH",
-            substrateDescription: "LAO(001)"
-        )
-        let outcome = service.createSample(draft: nativeDraft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .success(nativeSample, _, index) = outcome else {
-            Issue.record("Native creation failed")
-            return
-        }
-
-        // Verify both coexist in library
-        #expect(index.samples.count == 2)
-        #expect(index.samples.contains(where: { $0.id == "LEGACY_01" }))
-        #expect(index.samples.contains(where: { $0.id == nativeSample.id }))
-
-        // Legacy measurement file still exists untouched
-        #expect(FileManager.default.fileExists(atPath: dummyDataURL.path))
-
-        // Legacy sample persistentIdentity is deterministic mapping
-        let reloadedLegacy = index.samples.first(where: { $0.id == "LEGACY_01" })
-        #expect(reloadedLegacy?.persistentIdentity == "legacy:LEGACY_BATCH:LEGACY_01")
-    }
-
-    // MARK: - AC5: Fault Injection Rollback & Retry Recovery
 
     @Test("Write failure injection rolls back batch and sample, and retry succeeds")
     func writeFailureInjectionRollbackAndRetry() throws {
@@ -461,9 +404,9 @@ struct NativeSampleCreationTests {
             batchId: "FAIL_BATCH"
         )
 
-        // Inject fault: Fail directory creation when creating measurements subfolder inside sample drawer
+        // Fail the Sample directory creation after the new Batch folder has been created.
         faultingFM.shouldFailCreateDirectory = true
-        faultingFM.failCreateDirectorySubstring = "measurements"
+        faultingFM.failCreateDirectorySubstring = draft.sampleUID
 
         // Attempt creation -> must fail cleanly with .writeFailed
         let failedOutcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
@@ -477,8 +420,9 @@ struct NativeSampleCreationTests {
         }
 
         // Verify batch directory was rolled back (no orphan batch left on disk)
-        let batchDir = store.preferredBatchDirectoryURL(root, batchID: "FAIL_BATCH")
-        #expect(!faultingFM.fileExists(atPath: batchDir.appending(path: "batch.json").path))
+        let batchDir = store.v2BatchDirectoryURL(root, batchID: "FAIL_BATCH")
+        #expect(!faultingFM.fileExists(atPath: batchDir.path))
+        #expect(!faultingFM.fileExists(atPath: store.v2SampleDirectoryURL(root, sampleUID: draft.sampleUID).path))
 
         // Clear fault
         faultingFM.shouldFailCreateDirectory = false
@@ -524,292 +468,8 @@ struct NativeSampleCreationTests {
         #expect(sample2.batchId == "PN110")
         #expect(sample2.id == draft2.sampleUID)
         #expect(batch2.id == "PN110")
-        #expect(batch2.sampleKeys.contains(sample1.id))
-        #expect(batch2.sampleKeys.contains(sample2.id))
+        verifyMembership(batch2, in: index, expected: [sample1.id, sample2.id])
         #expect(index.batches.count == 1)
-    }
-
-    @Test("Legacy sample with matching attributes does not block creation and is left untouched")
-    func legacySampleWithMatchingAttributesDoesNotBlockCreation() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        store.ensureRoot(at: root)
-
-        // Set up legacy sample
-        let legacySample = LibrarySample(
-            id: "PIECE_A",
-            displayName: "B1 - STO(110)",
-            batchId: "B1",
-            substrateRaw: "STO(110)",
-            substrateDisplay: "STO(110)",
-            substrateTokens: ["sto", "110"],
-            substrateTags: ["sto"],
-            metadata: [:],
-            orderedMetadata: [],
-            numericTags: [:],
-            numericDisplay: [:],
-            sourceSheetName: "Historical",
-            sourceRowNumber: 1,
-            updatedAt: Date()
-        )
-        let legacyBatch = LibraryBatch(
-            id: "B1",
-            displayName: "B1",
-            sheetName: "Historical",
-            metadata: [:],
-            numericTags: [:],
-            numericDisplay: [:],
-            sampleKeys: ["PIECE_A"],
-            updatedAt: Date()
-        )
-        try store.createDrawer(for: legacySample, batch: legacyBatch, rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        let legacyDir = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "PIECE_A")
-        let legacyBytes = try Data(contentsOf: legacyDir.appending(path: "sample.json"))
-
-        for substrate in ["PIECE_A", "STO(110)"] {
-            let draft = CreateNativeSampleDraft(batchId: "B1", substrateDescription: substrate)
-            guard case let .success(created, _, _) = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings) else {
-                Issue.record("Creation should succeed for substrate \(substrate)"); return
-            }
-            #expect(created.id != "PIECE_A")
-        }
-
-        let index = try store.syncIndexFromFilesystem(rootURL: root)
-        #expect(index.samples.count == 3)
-        #expect(index.samples.first(where: { $0.id == "PIECE_A" })?.sampleUID == nil)
-        #expect(try Data(contentsOf: legacyDir.appending(path: "sample.json")) == legacyBytes)
-    }
-
-    // MARK: - Post-Review Regression Tests (Issues 1 & 2)
-
-    @Test("Legacy Batch containing Sample, measurement, plot: failure in new Sample preserves all files and relationships")
-    func legacyBatchPreservedOnNewSampleFailure() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let faultingFM = TestFaultingFileManager()
-        let store = LibraryStore(fileManager: faultingFM)
-        try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        // 1. Manually establish a legacy layout batch at <root>/batches/B1 (NOT <root>/batches/B/B1)
-        let legacyBatchDir = store.legacyBatchDirectoryURL(root, batchID: "B1")
-        try FileManager.default.createDirectory(at: legacyBatchDir, withIntermediateDirectories: true)
-        let legacyBatch = LibraryBatch(
-            id: "B1",
-            displayName: "Batch B1",
-            sheetName: "Sheet1",
-            metadata: ["Original": "Value"],
-            numericTags: [:],
-            numericDisplay: [:],
-            sampleKeys: ["B1_S1"],
-            updatedAt: Date()
-        )
-        try store.writeBatchChecked(legacyBatch, to: legacyBatchDir)
-
-        // 2. Add an existing sample B1_S1 with measurements and plots in legacy batch
-        let legacySampleDir = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "B1_S1")
-        try FileManager.default.createDirectory(at: legacySampleDir, withIntermediateDirectories: true)
-        let legacySample = LibrarySample(
-            id: "B1_S1",
-            displayName: "B1 Sample 1",
-            batchId: "B1",
-            substrateRaw: "STO",
-            substrateDisplay: "STO",
-            substrateTokens: ["sto"],
-            substrateTags: ["S1"],
-            metadata: [:],
-            orderedMetadata: [],
-            numericTags: [:],
-            numericDisplay: [:],
-            sourceSheetName: nil,
-            sourceRowNumber: nil,
-            updatedAt: Date(),
-            sampleUID: "smp_legacy_1",
-            legacySampleKey: "B1_S1"
-        )
-        try store.writeSampleChecked(legacySample, to: legacySampleDir)
-
-        // Add real measurement and plot files
-        let measDir = legacySampleDir.appending(path: "measurements", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: measDir, withIntermediateDirectories: true)
-        let measFile = measDir.appending(path: "raw_sweep.dat")
-        try "field,current,voltage\n1,2,3\n".write(to: measFile, atomically: true, encoding: .utf8)
-
-        let plotsDir = legacySampleDir.appending(path: "plots", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: plotsDir, withIntermediateDirectories: true)
-        let plotFile = plotsDir.appending(path: "curve.png")
-        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: plotFile)
-
-        // Save initial index
-        let initialScan = store.scanIndexFromFilesystem(rootURL: root)
-        #expect(store.saveIndex(initialScan.index, to: root))
-        #expect(FileManager.default.fileExists(atPath: legacyBatchDir.path))
-        #expect(!FileManager.default.fileExists(atPath: store.preferredBatchDirectoryURL(root, batchID: "B1").path))
-
-        // 3. Inject write failure during createDrawer for new sample S2
-        faultingFM.shouldFailCreateDirectory = true
-        faultingFM.failCreateDirectorySubstring = "measurements"
-
-        let draft = CreateNativeSampleDraft(
-            batchId: "B1",
-            substrateDescription: "LAO"
-        )
-
-        let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .failure(error) = outcome else {
-            Issue.record("Expected failure when sample directory cannot be created")
-            return
-        }
-        guard case .writeFailed = error else {
-            Issue.record("Expected writeFailed error from createDrawer, got \(error)")
-            return
-        }
-
-        // 4. VERIFY:
-        // - Legacy batch directory is still at legacy path, NOT migrated, NOT deleted
-        #expect(FileManager.default.fileExists(atPath: legacyBatchDir.path))
-        #expect(!FileManager.default.fileExists(atPath: store.preferredBatchDirectoryURL(root, batchID: "B1").path))
-        // - S1 and its measurements and plots are 100% intact
-        #expect(FileManager.default.fileExists(atPath: measFile.path))
-        #expect(FileManager.default.fileExists(atPath: plotFile.path))
-        let readMeas = try String(contentsOf: measFile, encoding: .utf8)
-        #expect(readMeas.contains("field,current,voltage"))
-        // - Batch JSON was restored and only contains S1
-        let reloadedBatch = store.decodeBatch(from: legacyBatchDir.appending(path: "batch.json"))
-        #expect(reloadedBatch?.sampleKeys == ["B1_S1"])
-        // - Index does not contain S2
-        let currentIndex = store.loadIndex(from: root)
-        #expect(currentIndex?.samples.contains(where: { $0.id == "B1_S2" }) == false)
-    }
-
-    @Test("Legacy Batch normal sample creation succeeds, preserves layout without migration, and readback after restart is intact")
-    func legacyBatchNormalCreationAndRestartPreservesOldData() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        // 1. Establish an existing legacy batch at <root>/batches/LEGACY_01
-        let legacyBatchDir = store.legacyBatchDirectoryURL(root, batchID: "LEGACY_01")
-        try FileManager.default.createDirectory(at: legacyBatchDir, withIntermediateDirectories: true)
-        let legacyBatch = LibraryBatch(
-            id: "LEGACY_01",
-            displayName: "Legacy Batch 01",
-            sheetName: "Sheet1",
-            metadata: ["GrowthDate": "2024-01-01"],
-            numericTags: ["Temp": 750],
-            numericDisplay: ["Temp": "750"],
-            sampleKeys: ["LEGACY_01_S1"],
-            updatedAt: Date()
-        )
-        try store.writeBatchChecked(legacyBatch, to: legacyBatchDir)
-
-        // Add S1 sample in legacy batch
-        let s1Dir = store.sampleDirectoryURL(root, batchID: "LEGACY_01", sampleKey: "LEGACY_01_S1")
-        try FileManager.default.createDirectory(at: s1Dir, withIntermediateDirectories: true)
-        let s1 = LibrarySample(
-            id: "LEGACY_01_S1",
-            displayName: "LEGACY_01 - S1",
-            batchId: "LEGACY_01",
-            substrateRaw: "STO (001)",
-            substrateDisplay: "STO (001)",
-            substrateTokens: ["sto"],
-            substrateTags: ["S1"],
-            metadata: [:],
-            orderedMetadata: [],
-            numericTags: [:],
-            numericDisplay: [:],
-            sourceSheetName: nil,
-            sourceRowNumber: nil,
-            updatedAt: Date(),
-            sampleUID: "smp_legacy_s1",
-            legacySampleKey: "LEGACY_01_S1",
-            origin: "xlsx"
-        )
-        try store.writeSampleChecked(s1, to: s1Dir)
-
-        // Add real measurement and plot files
-        let measDir = s1Dir.appending(path: "measurements", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: measDir, withIntermediateDirectories: true)
-        let measFile = measDir.appending(path: "iv_curve.dat")
-        let rawMeasContent = "voltage,current\n0.1,0.002\n0.2,0.005\n"
-        try rawMeasContent.write(to: measFile, atomically: true, encoding: .utf8)
-
-        let plotsDir = s1Dir.appending(path: "plots", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: plotsDir, withIntermediateDirectories: true)
-        let plotFile = plotsDir.appending(path: "iv_plot.png")
-        let rawPlotBytes: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-        try Data(rawPlotBytes).write(to: plotFile)
-
-        // Save initial index
-        let initialScan = store.scanIndexFromFilesystem(rootURL: root)
-        #expect(store.saveIndex(initialScan.index, to: root))
-
-        // Preferred batch dir must NOT exist yet
-        let preferredBatchDir = store.preferredBatchDirectoryURL(root, batchID: "LEGACY_01")
-        #expect(!FileManager.default.fileExists(atPath: preferredBatchDir.path))
-
-        // 2. Create native sample S2 in this legacy batch
-        let draft = CreateNativeSampleDraft(
-            batchId: "LEGACY_01",
-            substrateDescription: "LAO substrate"
-        )
-        let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-
-        guard case let .success(createdSample, updatedBatch, index) = outcome else {
-            Issue.record("Expected successful native sample creation in legacy batch, got \(outcome)")
-            return
-        }
-
-        #expect(createdSample.id == draft.sampleUID)
-        #expect(createdSample.batchId == "LEGACY_01")
-        #expect(updatedBatch.sampleKeys.sorted() == ["LEGACY_01_S1", draft.sampleUID].sorted())
-        #expect(index.samples.count == 2)
-
-        // 3. Verify no accidental migration:
-        // Batch remains at legacyBatchDir! Preferred path was NOT created!
-        #expect(FileManager.default.fileExists(atPath: legacyBatchDir.path))
-        #expect(!FileManager.default.fileExists(atPath: preferredBatchDir.path))
-
-        // S1 measurement and plot files are 100% untouched
-        let currentMeas = try String(contentsOf: measFile, encoding: .utf8)
-        #expect(currentMeas == rawMeasContent)
-        let currentPlot = try Data(contentsOf: plotFile)
-        #expect(Array(currentPlot) == rawPlotBytes)
-
-        // 4. Simulate App Restart: fresh store and fresh service instance
-        let restartStore = LibraryStore()
-        let restartIndex = try restartStore.readOnlyCompleteIndex(rootURL: root)
-        #expect(restartIndex.batches.count == 1)
-        #expect(restartIndex.batches.first?.id == "LEGACY_01")
-        #expect(restartIndex.batches.first?.sampleKeys.sorted() == ["LEGACY_01_S1", draft.sampleUID].sorted())
-        #expect(restartIndex.samples.count == 2)
-
-        let reloadedS1 = restartIndex.samples.first(where: { $0.id == "LEGACY_01_S1" })
-        #expect(reloadedS1 != nil)
-        #expect(reloadedS1?.batchId == "LEGACY_01")
-
-        let reloadedS2 = restartIndex.samples.first(where: { $0.id == draft.sampleUID })
-        #expect(reloadedS2 != nil)
-        #expect(reloadedS2?.batchId == "LEGACY_01")
-
-        // Measurement and plot files remain intact after restart
-        #expect(FileManager.default.fileExists(atPath: measFile.path))
-        #expect(FileManager.default.fileExists(atPath: plotFile.path))
-        #expect((try? String(contentsOf: measFile, encoding: .utf8)) == rawMeasContent)
-        #expect((try? Data(contentsOf: plotFile)) == Data(rawPlotBytes))
     }
 
     @Test("Index save failure: new Sample is not marked as formally existing, rollback restores disk and index")
@@ -862,17 +522,18 @@ struct NativeSampleCreationTests {
 
         // VERIFY:
         // - S2 directory does NOT exist on disk
-        let s2Dir = store.sampleDirectoryURL(root, batchID: "PN100", sampleKey: draft2.sampleUID)
+        let s2Dir = store.v2SampleDirectoryURL(root, sampleUID: draft2.sampleUID)
         #expect(!FileManager.default.fileExists(atPath: s2Dir.path))
-        // - Batch JSON on disk has only S1
-        let batchFile = store.preferredBatchDirectoryURL(root, batchID: "PN100").appending(path: "batch.json")
-        let reloadedBatch = store.decodeBatch(from: batchFile)
-        #expect(reloadedBatch?.sampleKeys == [draft1.sampleUID])
+        // Membership is derived from the Sample records, never persisted on the Batch.
+        let batchFile = store.v2BatchDirectoryURL(root, batchID: "PN100").appending(path: "batch.json")
+        let reloadedBatch = try #require(store.decodeBatch(from: batchFile))
+        #expect(reloadedBatch.id == "PN100")
         // - Index file on disk matches preIndexData (no S2)
         let currentIndexData = try Data(contentsOf: indexFile)
         #expect(currentIndexData == preIndexData)
-        let reloadedIndex = store.loadIndex(from: root)
-        #expect(reloadedIndex?.samples.contains(where: { $0.id == draft2.sampleUID }) == false)
+        let reloadedIndex = try #require(store.loadIndex(from: root))
+        verifyMembership(reloadedBatch, in: reloadedIndex, expected: [draft1.sampleUID])
+        #expect(!reloadedIndex.samples.contains(where: { $0.id == draft2.sampleUID }))
     }
 
     @Test("Index save failure in a batch directory that had no batch.json: the batch.json we wrote is removed")
@@ -894,7 +555,7 @@ struct NativeSampleCreationTests {
         }
 
         // A batch directory that exists but has no batch.json.
-        let bareDir = store.preferredBatchDirectoryURL(root, batchID: "PN300")
+        let bareDir = store.v2BatchDirectoryURL(root, batchID: "PN300")
         try FileManager.default.createDirectory(at: bareDir, withIntermediateDirectories: true)
 
         let indexFile = store.indexFileURL(root)
@@ -912,7 +573,7 @@ struct NativeSampleCreationTests {
         // The directory stays, but no batch.json listing the deleted sample is left behind.
         #expect(FileManager.default.fileExists(atPath: bareDir.path))
         #expect(!FileManager.default.fileExists(atPath: bareDir.appending(path: "batch.json").path))
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "PN300", sampleKey: draft.sampleUID)
+        let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: draft.sampleUID)
         #expect(!FileManager.default.fileExists(atPath: sampleDir.path))
     }
 
@@ -965,7 +626,7 @@ struct NativeSampleCreationTests {
         }
 
         #expect(sample2.id == draft2.sampleUID)
-        #expect(batch2.sampleKeys.sorted() == [draft1.sampleUID, draft2.sampleUID].sorted())
+        verifyMembership(batch2, in: index2, expected: [draft1.sampleUID, draft2.sampleUID])
         #expect(index2.samples.count == 2)
         #expect(index2.samples.contains(where: { $0.id == draft1.sampleUID }))
         #expect(index2.samples.contains(where: { $0.id == draft2.sampleUID }))
@@ -1010,7 +671,7 @@ struct NativeSampleCreationTests {
         }
 
         // VERIFY: Newly created batch directory was removed!
-        let batchDir = store.preferredBatchDirectoryURL(root, batchID: "PN300")
+        let batchDir = store.v2BatchDirectoryURL(root, batchID: "PN300")
         #expect(!FileManager.default.fileExists(atPath: batchDir.path))
 
         // Lift failure condition
@@ -1088,7 +749,7 @@ struct NativeSampleCreationTests {
         #expect(batch1.id == "PN110-A")
         #expect(sample1.id == draft1.sampleUID)
 
-        let batchDir = store.resolvedBatchDirectoryURL(root, batchID: "PN110-A")
+        let batchDir = store.v2BatchDirectoryURL(root, batchID: "PN110-A")
         let batchFile = batchDir.appending(path: "batch.json")
         let originalBatchData = try Data(contentsOf: batchFile)
 
@@ -1112,16 +773,16 @@ struct NativeSampleCreationTests {
         // 3. Verify original batch.json and S1 sample are 100% intact
         let currentBatchData = try Data(contentsOf: batchFile)
         #expect(currentBatchData == originalBatchData)
-        let decodedBatch = store.decodeBatch(from: batchFile)
-        #expect(decodedBatch?.id == "PN110-A")
-        #expect(decodedBatch?.sampleKeys == [draft1.sampleUID])
+        let decodedBatch = try #require(store.decodeBatch(from: batchFile))
+        #expect(decodedBatch.id == "PN110-A")
 
         // S1 sample file must still exist
-        let s1File = store.sampleDirectoryURL(root, batchID: "PN110-A", sampleKey: draft1.sampleUID).appending(path: "sample.json")
+        let s1File = store.v2SampleDirectoryURL(root, sampleUID: draft1.sampleUID).appending(path: "sample.json")
         #expect(FileManager.default.fileExists(atPath: s1File.path))
 
-        // Index must still have exactly 1 batch "PN110-A" and 1 sample "PN110-A_S1"
+        // The index must still contain only the original Batch and Sample.
         let reloadedIndex = try store.readOnlyCompleteIndex(rootURL: root)
+        verifyMembership(decodedBatch, in: reloadedIndex, expected: [draft1.sampleUID])
         #expect(reloadedIndex.batches.count == 1)
         #expect(reloadedIndex.batches.first?.id == "PN110-A")
         #expect(reloadedIndex.samples.count == 1)
@@ -1139,7 +800,7 @@ struct NativeSampleCreationTests {
         let settings = LibrarySettings.default
 
         // Create an existing batch on disk whose ID is "PN110-A"
-        let batchDir = store.preferredBatchDirectoryURL(root, batchID: "PN110-A")
+        let batchDir = store.v2BatchDirectoryURL(root, batchID: "PN110-A")
         try FileManager.default.createDirectory(at: batchDir, withIntermediateDirectories: true)
         let diskBatch = LibraryBatch(
             id: "PN110-A",
@@ -1219,24 +880,26 @@ struct NativeSampleCreationTests {
         let settings = LibrarySettings.default
 
         // Create batch PN110 directory on disk
-        let batchDir = store.preferredBatchDirectoryURL(root, batchID: "PN110")
+        let batchDir = store.v2BatchDirectoryURL(root, batchID: "PN110")
         try FileManager.default.createDirectory(at: batchDir, withIntermediateDirectories: true)
-        let batch = LibraryBatch(id: "PN110", displayName: "PN110", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["PN110_Existing"], updatedAt: Date())
+        let batch = LibraryBatch(id: "PN110", displayName: "PN110", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [], updatedAt: Date())
         try store.writeBatchChecked(batch, to: batchDir)
 
-        // Put an existing sample drawer at path for "PN110_Colliding", but with sample.id == "PN110_Existing"
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "PN110", sampleKey: Self.collidingUID)
+        // Put a different, valid Sample in the directory requested by this draft.
+        let existingUID = SampleIdentityRule.makeRandomUID()
+        let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: Self.collidingUID)
         try FileManager.default.createDirectory(at: sampleDir, withIntermediateDirectories: true)
         let existingSample = LibrarySample(
-            id: "PN110_Existing", displayName: "PN110 - Existing", batchId: "PN110",
+            id: existingUID, displayName: "PN110 - Existing", batchId: "PN110",
             substrateRaw: "", substrateDisplay: "Existing", substrateTokens: [], substrateTags: [],
             metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
             sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(),
-            sampleUID: "smp_existing", legacySampleKey: "PN110_Existing", origin: "native"
+            sampleUID: existingUID, origin: "native"
         )
         try store.writeSampleChecked(existingSample, to: sampleDir)
 
         let scan = store.scanIndexFromFilesystem(rootURL: root)
+        #expect(scan.issues.isEmpty)
         #expect(store.saveIndex(scan.index, to: root))
 
         var draft = CreateNativeSampleDraft(batchId: "PN110")
@@ -1253,7 +916,7 @@ struct NativeSampleCreationTests {
 
         // Verify existing sample was not overwritten
         let reloadedSample = store.decodeSample(from: sampleDir.appending(path: "sample.json"))
-        #expect(reloadedSample?.id == "PN110_Existing")
+        #expect(reloadedSample?.id == existingUID)
     }
 
     @Test("Rollback failure visibility: if rollback itself fails, error surfaces failure details")
@@ -1315,7 +978,7 @@ struct NativeSampleCreationTests {
         defer { try? FileManager.default.removeItem(at: sandbox) }
 
         let libraryRoot = sandbox.appending(path: "library")
-        try FileManager.default.createDirectory(at: libraryRoot.appending(path: "batches"), withIntermediateDirectories: true)
+        try LibraryStore().initializeV2Library(at: libraryRoot)
 
         let externalSentinelFile = sandbox.appending(path: "sentinel.txt")
         let sentinelContent = "CRITICAL_EXTERNAL_DATA_\(UUID().uuidString)"
@@ -1380,7 +1043,7 @@ struct NativeSampleCreationTests {
         defer { try? FileManager.default.removeItem(at: sandbox) }
 
         let libraryRoot = sandbox.appending(path: "library")
-        try FileManager.default.createDirectory(at: libraryRoot.appending(path: "batches"), withIntermediateDirectories: true)
+        try LibraryStore().initializeV2Library(at: libraryRoot)
 
         let externalTarget = sandbox.appending(path: "external_target")
         try FileManager.default.createDirectory(at: externalTarget, withIntermediateDirectories: true)
@@ -1394,7 +1057,7 @@ struct NativeSampleCreationTests {
         let settings = LibrarySettings.default
 
         // Case A: Legacy layout symlink directly in batches directory (<root>/batches/SYMLINK_LEGACY)
-        let symlinkBatchURL = store.batchesDirectoryURL(libraryRoot).appending(path: "SYMLINK_LEGACY")
+        let symlinkBatchURL = store.v2BatchesDirectoryURL(libraryRoot).appending(path: "SYMLINK_LEGACY")
         try FileManager.default.createSymbolicLink(at: symlinkBatchURL, withDestinationURL: externalTarget)
 
         let draft1 = CreateNativeSampleDraft(batchId: "SYMLINK_LEGACY")
@@ -1412,7 +1075,7 @@ struct NativeSampleCreationTests {
         #expect(reason1.contains("symbolic link"), "Failure must specifically identify symbolic link traversal, got: \(reason1)")
 
         // Case B: Preferred layout symlink in prefix directory (<root>/batches/PR/PREF_SYMLINK)
-        let prefSymlinkURL = store.preferredBatchDirectoryURL(libraryRoot, batchID: "PREF_SYMLINK")
+        let prefSymlinkURL = store.v2BatchDirectoryURL(libraryRoot, batchID: "PREF_SYMLINK")
         try FileManager.default.createDirectory(at: prefSymlinkURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: prefSymlinkURL, withDestinationURL: externalTarget)
 
@@ -1448,10 +1111,6 @@ struct NativeSampleCreationTests {
         let store = LibraryStore()
 
         // Test prefix resolution
-        #expect(store.batchPrefix(for: "..") == "UNKNOWN")
-        #expect(store.batchPrefix(for: ".") == "UNKNOWN")
-        #expect(store.batchPrefix(for: "../escape") == "UNKNOWN")
-        #expect(store.batchPrefix(for: "...") == "UNKNOWN")
 
         // Test path sanitization
         #expect(store.sanitizedPathComponent("..") == "_dots_")
@@ -1460,156 +1119,12 @@ struct NativeSampleCreationTests {
         #expect(store.sanitizedPathComponent("PN110/A") == "PN110-A")
 
         // Preferred batch directory must stay inside batches directory
-        let dotBatchURL = store.preferredBatchDirectoryURL(root, batchID: "..")
-        #expect(store.isPathContained(dotBatchURL, within: store.batchesDirectoryURL(root)))
+        let dotBatchURL = store.v2BatchDirectoryURL(root, batchID: "..")
+        #expect(store.isPathContained(dotBatchURL, within: store.v2BatchesDirectoryURL(root)))
         #expect(store.isPathContained(dotBatchURL, within: root))
     }
 
     // MARK: - Post-Review Consolidated Findings (Findings 1 & 2)
-
-    @Test("Finding 1: Duplicate Batch ID across physical layouts is rejected fail-closed without modifying files")
-    func duplicateBatchIdAcrossPhysicalLayoutsIsRejectedFailClosed() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        // 1. Manually set up duplicate batch "DUP1" in BOTH Legacy and Preferred layouts.
-        // Legacy layout: <root>/batches/DUP1
-        let legacyBatchURL = store.legacyBatchDirectoryURL(root, batchID: "DUP1")
-        let legacySampleURL = legacyBatchURL.appending(path: "samples/DUP1_S_LEG", directoryHint: .isDirectory)
-        let legacyMeasurementsDir = legacySampleURL.appending(path: "measurements", directoryHint: .isDirectory)
-        let legacyPlotsDir = legacySampleURL.appending(path: "plots", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: legacyMeasurementsDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: legacyPlotsDir, withIntermediateDirectories: true)
-
-        let legacyBatch = LibraryBatch(id: "DUP1", displayName: "Legacy DUP1", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["DUP1_S_LEG"], updatedAt: Date())
-        let legacySample = LibrarySample(id: "DUP1_S_LEG", displayName: "DUP1 Legacy Sample", batchId: "DUP1", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: "smp_legacy_001", legacySampleKey: "DUP1_S_LEG", origin: "native")
-        try store.writeBatchChecked(legacyBatch, to: legacyBatchURL)
-        try store.writeSampleChecked(legacySample, to: legacySampleURL)
-
-        let legacyDataFile = legacyMeasurementsDir.appending(path: "run_legacy.dat")
-        let legacyPlotFile = legacyPlotsDir.appending(path: "plot_legacy.png")
-        try "LEGACY_DATA_CONTENT".write(to: legacyDataFile, atomically: true, encoding: .utf8)
-        try "LEGACY_PLOT_CONTENT".write(to: legacyPlotFile, atomically: true, encoding: .utf8)
-
-        // Preferred layout: <root>/batches/DU/DUP1
-        let prefBatchURL = store.preferredBatchDirectoryURL(root, batchID: "DUP1")
-        let prefSampleURL = prefBatchURL.appending(path: "samples/DUP1_S_PREF", directoryHint: .isDirectory)
-        let prefMeasurementsDir = prefSampleURL.appending(path: "measurements", directoryHint: .isDirectory)
-        let prefPlotsDir = prefSampleURL.appending(path: "plots", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: prefMeasurementsDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: prefPlotsDir, withIntermediateDirectories: true)
-
-        let prefBatch = LibraryBatch(id: "DUP1", displayName: "Preferred DUP1", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["DUP1_S_PREF"], updatedAt: Date())
-        let prefSample = LibrarySample(id: "DUP1_S_PREF", displayName: "DUP1 Preferred Sample", batchId: "DUP1", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: "smp_pref_002", legacySampleKey: "DUP1_S_PREF", origin: "native")
-        try store.writeBatchChecked(prefBatch, to: prefBatchURL)
-        try store.writeSampleChecked(prefSample, to: prefSampleURL)
-
-        let prefDataFile = prefMeasurementsDir.appending(path: "run_pref.dat")
-        let prefPlotFile = prefPlotsDir.appending(path: "plot_pref.png")
-        try "PREF_DATA_CONTENT".write(to: prefDataFile, atomically: true, encoding: .utf8)
-        try "PREF_PLOT_CONTENT".write(to: prefPlotFile, atomically: true, encoding: .utf8)
-
-        // 2. Scan index: must detect the duplicate Batch ID and report collision issue
-        let scan = store.scanIndexFromFilesystem(rootURL: root)
-        #expect(!scan.issues.isEmpty)
-        let collisionIssue = scan.issues.first { $0.contains("Batch ID collision") && $0.contains("DUP1") }
-        #expect(collisionIssue != nil, "Expected duplicate batch collision issue, got: \(scan.issues)")
-
-        // Neither directory must be picked as the sole truth in the scan index
-        #expect(!scan.index.batches.contains(where: { $0.id == "DUP1" }))
-        #expect(!scan.index.samples.contains(where: { $0.id == "DUP1_S_LEG" }))
-        #expect(!scan.index.samples.contains(where: { $0.id == "DUP1_S_PREF" }))
-
-        // readOnlyCompleteIndex must fail-closed
-        #expect(throws: LibraryIndexSyncError.self) {
-            try store.readOnlyCompleteIndex(rootURL: root)
-        }
-
-        // 3. Attempting to create a sample in "DUP1" must fail-closed
-        let draft = CreateNativeSampleDraft(batchId: "DUP1")
-        let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .failure(error) = outcome else {
-            Issue.record("Expected creation to fail due to layout collision, got: \(outcome)")
-            return
-        }
-        switch error {
-        case .unreadableLibrary, .directoryCollision:
-            break
-        default:
-            Issue.record("Unexpected error for duplicate batch layout: \(error)")
-        }
-
-        // 4. Verify all files and directories in BOTH layouts remain 100% intact
-        #expect(FileManager.default.fileExists(atPath: legacyBatchURL.appending(path: "batch.json").path))
-        #expect(FileManager.default.fileExists(atPath: legacySampleURL.appending(path: "sample.json").path))
-        #expect(try String(contentsOf: legacyDataFile, encoding: .utf8) == "LEGACY_DATA_CONTENT")
-        #expect(try String(contentsOf: legacyPlotFile, encoding: .utf8) == "LEGACY_PLOT_CONTENT")
-
-        #expect(FileManager.default.fileExists(atPath: prefBatchURL.appending(path: "batch.json").path))
-        #expect(FileManager.default.fileExists(atPath: prefSampleURL.appending(path: "sample.json").path))
-        #expect(try String(contentsOf: prefDataFile, encoding: .utf8) == "PREF_DATA_CONTENT")
-        #expect(try String(contentsOf: prefPlotFile, encoding: .utf8) == "PREF_PLOT_CONTENT")
-    }
-
-    @Test("Finding 1 regression: Single Legacy and single Preferred batches allow native sample creation normally")
-    func singleLegacyAndSinglePreferredBatchesWorkNormally() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        // Set up single legacy batch LEG1
-        let legacyBatchURL = store.legacyBatchDirectoryURL(root, batchID: "LEG1")
-        let legacySampleURL = legacyBatchURL.appending(path: "samples/LEG1_OLD", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: legacySampleURL, withIntermediateDirectories: true)
-        let legBatch = LibraryBatch(id: "LEG1", displayName: "LEG1", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["LEG1_OLD"], updatedAt: Date())
-        let legSample = LibrarySample(id: "LEG1_OLD", displayName: "LEG1 Old", batchId: "LEG1", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: "smp_leg_old", legacySampleKey: "LEG1_OLD", origin: "native")
-        try store.writeBatchChecked(legBatch, to: legacyBatchURL)
-        try store.writeSampleChecked(legSample, to: legacySampleURL)
-
-        // Set up single preferred batch PREF1
-        let prefBatchURL = store.preferredBatchDirectoryURL(root, batchID: "PREF1")
-        let prefSampleURL = prefBatchURL.appending(path: "samples/PREF1_OLD", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: prefSampleURL, withIntermediateDirectories: true)
-        let prBatch = LibraryBatch(id: "PREF1", displayName: "PREF1", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["PREF1_OLD"], updatedAt: Date())
-        let prSample = LibrarySample(id: "PREF1_OLD", displayName: "PREF1 Old", batchId: "PREF1", substrateRaw: "", substrateDisplay: "", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: "smp_pref_old", legacySampleKey: "PREF1_OLD", origin: "native")
-        try store.writeBatchChecked(prBatch, to: prefBatchURL)
-        try store.writeSampleChecked(prSample, to: prefSampleURL)
-
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        // Native sample creation in legacy batch succeeds
-        let legDraft = CreateNativeSampleDraft(batchId: "LEG1")
-        let legOutcome = service.createSample(draft: legDraft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .success(sampleLeg, batchLeg, _) = legOutcome else {
-            Issue.record("Expected creation in single legacy batch to succeed, got \(legOutcome)")
-            return
-        }
-        #expect(sampleLeg.id == legDraft.sampleUID)
-        #expect(batchLeg.sampleKeys.contains("LEG1_OLD"))
-        #expect(batchLeg.sampleKeys.contains(legDraft.sampleUID))
-
-        // Native sample creation in preferred batch succeeds
-        let prefDraft = CreateNativeSampleDraft(batchId: "PREF1")
-        let prefOutcome = service.createSample(draft: prefDraft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .success(samplePref, batchPref, _) = prefOutcome else {
-            Issue.record("Expected creation in single preferred batch to succeed, got \(prefOutcome)")
-            return
-        }
-        #expect(samplePref.id == prefDraft.sampleUID)
-        #expect(batchPref.sampleKeys.contains("PREF1_OLD"))
-        #expect(batchPref.sampleKeys.contains(prefDraft.sampleUID))
-    }
-
-    // MARK: - Post-Review Final Integrity Repair (Findings 1 & 2)
 
     @Test("Finding 2: An existing sample is never overwritten by creating one with the same ID")
     func existingSampleIsNotOverwrittenByCreation() throws {
@@ -1639,9 +1154,9 @@ struct NativeSampleCreationTests {
         #expect(createdNativeSample.origin == "native")
 
         // Write measurement and plot files in native sample drawer
-        let drawerURL = store.sampleDirectoryURL(root, batchID: "PROT_BATCH", sampleKey: createdNativeSample.id)
-        let measurementFile = drawerURL.appending(path: "measurements/hall_effect.dat")
-        let plotFile = drawerURL.appending(path: "plots/hall_curve.png")
+        let drawerURL = store.v2SampleDirectoryURL(root, sampleUID: createdNativeSample.id)
+        let measurementFile = drawerURL.appending(path: "hall_effect.dat")
+        let plotFile = drawerURL.appending(path: "hall_curve.png")
         try "RAW_HALL_DATA_12345".write(to: measurementFile, atomically: true, encoding: .utf8)
         try "PLOT_IMAGE_PIXELS_ABCDE".write(to: plotFile, atomically: true, encoding: .utf8)
 
@@ -1682,7 +1197,11 @@ struct NativeSampleCreationTests {
             #expect(diskSample?.origin == "native", "\(context): origin must remain native")
             #expect(diskSample?.displayName == "PROT_BATCH - Annealed STO", "\(context): displayName must not be overwritten")
             #expect(diskSample?.metadata["Target"] == "SrRuO3", "\(context): metadata must not be overwritten")
-            #expect(diskSample?.numericTags["thickness_nm"] == 45.0, "\(context): numericTags must not be overwritten")
+            #expect(diskSample?.numericTags.isEmpty == true)
+            let batchFile = store.v2BatchDirectoryURL(root, batchID: "PROT_BATCH").appending(path: "batch.json")
+            let diskBatch = try #require(store.decodeBatch(from: batchFile))
+            #expect(diskBatch.numericTags["thickness_nm"] == 45.0, "\(context): numericTags must not be overwritten")
+            #expect(diskBatch.numericDisplay["thickness_nm"] == "45 nm")
             #expect(diskSample?.substrateRaw == "STO(001) Special anneal", "\(context): substrateRaw must not be overwritten")
 
             // Measurement & plot files must remain untouched
@@ -1691,6 +1210,7 @@ struct NativeSampleCreationTests {
 
             // LibraryIndex from disk must also reflect the uncorrupted native sample
             let reloadedIndex = try store.readOnlyCompleteIndex(rootURL: root)
+            #expect(reloadedIndex.batches.first { $0.id == "PROT_BATCH" }?.numericTags["thickness_nm"] == 45.0)
             let indexedSample = reloadedIndex.samples.first { $0.id == createdNativeSample.id }
             #expect(indexedSample?.displayName == "PROT_BATCH - Annealed STO", "\(context): indexed sample displayName altered")
             #expect(indexedSample?.origin == "native")
@@ -1706,103 +1226,6 @@ struct NativeSampleCreationTests {
 
     // MARK: - Whole-Contract Identity & Failure-Path Repair (Findings 1, 2, 3)
 
-    @Test("Finding: recoverIndexFromFilesystem reconciles stale batch.json sampleKeys and index strictly matches physical disk")
-    func recoverIndexReconcilesBatchAndIndexMatchesDisk() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-
-        let s1 = LibrarySample(id: "REC_S1", displayName: "REC S1", batchId: "BATCH_REC", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date())
-        let s2 = LibrarySample(id: "REC_S2", displayName: "REC S2", batchId: "BATCH_REC", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 2, updatedAt: Date())
-        let batch = LibraryBatch(id: "BATCH_REC", displayName: "BATCH_REC", sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["REC_S1", "REC_S2"], updatedAt: Date())
-
-        try store.createDrawer(for: s1, batch: batch, rootURL: root)
-        try store.createDrawer(for: s2, batch: batch, rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        // Delete REC_S1 physical folder directly without updating batch.json
-        let s1Dir = store.sampleDirectoryURL(root, batchID: "BATCH_REC", sampleKey: "REC_S1")
-        try FileManager.default.removeItem(at: s1Dir)
-        #expect(!FileManager.default.fileExists(atPath: s1Dir.path))
-
-        let batchJSONURL = store.resolvedBatchDirectoryURL(root, batchID: "BATCH_REC").appending(path: "batch.json")
-        let diskBatchBefore = store.decodeBatch(from: batchJSONURL)
-        #expect(diskBatchBefore?.sampleKeys == ["REC_S1", "REC_S2"], "batch.json initially retains stale key REC_S1")
-
-        // Corrupt library_index.json to trigger index recovery
-        let indexURL = store.indexFileURL(root)
-        try Data("corrupted invalid json".utf8).write(to: indexURL)
-
-        // Perform recovery
-        let recovery = try store.recoverIndexFromFilesystem(rootURL: root)
-
-        // 1. Corrupt index was backed up
-        #expect(FileManager.default.fileExists(atPath: recovery.backupURL.path))
-        let backedUp = try String(contentsOf: recovery.backupURL, encoding: .utf8)
-        #expect(backedUp == "corrupted invalid json")
-
-        // 2. batch.json was reconciled: stale key REC_S1 removed
-        let diskBatchAfter = store.decodeBatch(from: batchJSONURL)
-        #expect(diskBatchAfter?.sampleKeys == ["REC_S2"], "Reconciled batch.json only contains REC_S2")
-
-        // 3. Saved and returned index strictly matches reconciled disk state without dangling association
-        #expect(recovery.index.batches.first { $0.id == "BATCH_REC" }?.sampleKeys == ["REC_S2"])
-        #expect(recovery.index.samples.map(\.id) == ["REC_S2"])
-
-        let diskIndex = store.loadIndex(from: root)
-        #expect(diskIndex?.batches.first { $0.id == "BATCH_REC" }?.sampleKeys == ["REC_S2"])
-        #expect(diskIndex?.samples.map(\.id) == ["REC_S2"])
-    }
-
-    @Test("Finding: recoverIndexFromFilesystem fails closed and reports error when reconciliation write fails")
-    func recoverIndexFailsWhenReconciliationWriteFails() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-
-        let s1 = LibrarySample(id: "FAIL_S1", displayName: "FAIL S1", batchId: "BATCH_FAIL", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date())
-        let s2 = LibrarySample(id: "FAIL_S2", displayName: "FAIL S2", batchId: "BATCH_FAIL", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 2, updatedAt: Date())
-        let batch = LibraryBatch(id: "BATCH_FAIL", displayName: "BATCH_FAIL", sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["FAIL_S1", "FAIL_S2"], updatedAt: Date())
-
-        try store.createDrawer(for: s1, batch: batch, rootURL: root)
-        try store.createDrawer(for: s2, batch: batch, rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        // Delete FAIL_S1 physical folder
-        let s1Dir = store.sampleDirectoryURL(root, batchID: "BATCH_FAIL", sampleKey: "FAIL_S1")
-        try FileManager.default.removeItem(at: s1Dir)
-
-        let batchJSONURL = store.resolvedBatchDirectoryURL(root, batchID: "BATCH_FAIL").appending(path: "batch.json")
-        defer {
-            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: batchJSONURL.path)
-        }
-
-        // Lock batch.json so reconciliation write fails
-        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: batchJSONURL.path)
-
-        // Corrupt library_index.json
-        let indexURL = store.indexFileURL(root)
-        try Data("corrupted invalid json".utf8).write(to: indexURL)
-
-        // Attempt recovery: must fail closed and throw reconciliationFailed
-        do {
-            _ = try store.recoverIndexFromFilesystem(rootURL: root)
-            Issue.record("recoverIndexFromFilesystem must throw when reconciliation write fails")
-        } catch let LibraryIndexSyncError.reconciliationFailed(reason) {
-            #expect(!reason.isEmpty)
-        } catch {
-            Issue.record("Expected LibraryIndexSyncError.reconciliationFailed, got \(error)")
-        }
-
-        // Verify damaged index was NOT replaced with a partially reconciled index
-        let indexData = try Data(contentsOf: indexURL)
-        #expect(String(data: indexData, encoding: .utf8) == "corrupted invalid json")
-    }
-
     @Test("Finding: recoverIndexFromFilesystem fails closed during initial scan when source file is unreadable")
     func recoverIndexFailsWhenInitialScanFindsDamagedSourceFile() throws {
         let root = try makeTempLibrary()
@@ -1811,8 +1234,9 @@ struct NativeSampleCreationTests {
         let store = LibraryStore()
         try store.ensureRootDirectories(at: root)
 
-        let s1 = LibrarySample(id: "INIT_S1", displayName: "INIT S1", batchId: "BATCH_INIT", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date())
-        let batch = LibraryBatch(id: "BATCH_INIT", displayName: "BATCH_INIT", sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["INIT_S1"], updatedAt: Date())
+        let uid = SampleIdentityRule.makeRandomUID()
+        let s1 = LibrarySample(id: uid, displayName: "INIT S1", batchId: "BATCH_INIT", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date(), sampleUID: uid)
+        let batch = LibraryBatch(id: "BATCH_INIT", displayName: "BATCH_INIT", sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [], updatedAt: Date())
 
         try store.createDrawer(for: s1, batch: batch, rootURL: root)
         _ = try store.syncIndexFromFilesystem(rootURL: root)
@@ -1822,7 +1246,7 @@ struct NativeSampleCreationTests {
         try Data("corrupted invalid json".utf8).write(to: indexURL)
 
         // Make sample.json unreadable before recovery starts
-        let s1SampleJSON = store.sampleDirectoryURL(root, batchID: "BATCH_INIT", sampleKey: "INIT_S1").appending(path: "sample.json")
+        let s1SampleJSON = store.v2SampleDirectoryURL(root, sampleUID: uid).appending(path: "sample.json")
         try Data("unreadable sample json".utf8).write(to: s1SampleJSON)
 
         do {
@@ -1838,64 +1262,6 @@ struct NativeSampleCreationTests {
         let backupFiles = try FileManager.default.contentsOfDirectory(at: store.indexDirectoryURL(root), includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.contains(".corrupt-") }
         #expect(backupFiles.isEmpty)
-    }
-
-    @Test("Finding: recoverIndexFromFilesystem fails closed if post-reconciliation scan discovers issues")
-    func recoverIndexFailsWhenPostReconciliationScanFindsIssues() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let faultingFM = PhasedFaultingFileManager()
-        let store = LibraryStore(fileManager: faultingFM)
-        try store.ensureRootDirectories(at: root)
-
-        let s1 = LibrarySample(id: "SCAN_S1", displayName: "SCAN S1", batchId: "BATCH_SCAN", substrateRaw: "STO", substrateDisplay: "STO", substrateTokens: [], substrateTags: [], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:], sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date())
-        let batch = LibraryBatch(id: "BATCH_SCAN", displayName: "BATCH_SCAN", sheetName: "Sheet1", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["SCAN_S1"], updatedAt: Date())
-
-        try store.createDrawer(for: s1, batch: batch, rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        // Inject stale key into batch.json
-        let batchJSONURL = store.resolvedBatchDirectoryURL(root, batchID: "BATCH_SCAN").appending(path: "batch.json")
-        if var diskBatch = store.decodeBatch(from: batchJSONURL) {
-            diskBatch.sampleKeys = ["SCAN_S1", "GHOST_KEY"]
-            try store.writeBatchChecked(diskBatch, to: store.resolvedBatchDirectoryURL(root, batchID: "BATCH_SCAN"))
-        }
-
-        // Corrupt library_index.json
-        let indexURL = store.indexFileURL(root)
-        try Data("corrupted invalid json".utf8).write(to: indexURL)
-
-        // Arm deterministic fault injection for post-reconciliation scan
-        faultingFM.failPostReconciliationSamplesRead = true
-
-        do {
-            _ = try store.recoverIndexFromFilesystem(rootURL: root)
-            Issue.record("Expected recoverIndexFromFilesystem to fail closed on post-reconciliation scan issue")
-        } catch let LibraryIndexSyncError.incomplete(issues) {
-            #expect(issues.contains(where: { $0.contains("BATCH_SCAN/samples") }) == true)
-        } catch {
-            Issue.record("Expected LibraryIndexSyncError.incomplete, got \(error)")
-        }
-
-        // 1. Proves reconciliation executed and post-reconciliation scan was intercepted
-        #expect(faultingFM.reconciliationDidExecute == true)
-        #expect(faultingFM.postReconciliationReadAttempted == true)
-
-        // 2. Proves phase 2 (backup) succeeded: backup was written and verified
-        let backupFiles = try FileManager.default.contentsOfDirectory(at: store.indexDirectoryURL(root), includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.contains(".corrupt-") }
-        #expect(!backupFiles.isEmpty)
-
-        // 3. Proves phase 3 (reconciliation) executed: GHOST_KEY was removed from batch.json
-        let diskBatchAfter = store.decodeBatch(from: batchJSONURL)
-        #expect(diskBatchAfter?.sampleKeys == ["SCAN_S1"])
-
-        // 4. Proves phase 4 failed closed: rebuilt index was NOT saved
-        let savedIndex = store.loadIndex(from: root)
-        #expect(savedIndex == nil)
-        let indexData = try Data(contentsOf: indexURL)
-        #expect(String(data: indexData, encoding: .utf8) == "corrupted invalid json")
     }
 
     @Test("Finding: Native sample creation in batch with stale key does not inherit invalid sampleKey")
@@ -1920,12 +1286,12 @@ struct NativeSampleCreationTests {
             return
         }
 
-        let batchJSONURL = store.resolvedBatchDirectoryURL(root, batchID: "BATCH_INH").appending(path: "batch.json")
+        let batchJSONURL = store.v2BatchDirectoryURL(root, batchID: "BATCH_INH").appending(path: "batch.json")
 
         // Manually inject a stale key "GHOST_DELETED" into batch.json (folder does not exist)
         if var diskBatch = store.decodeBatch(from: batchJSONURL) {
             diskBatch.sampleKeys.append("GHOST_DELETED")
-            try store.writeBatchChecked(diskBatch, to: store.resolvedBatchDirectoryURL(root, batchID: "BATCH_INH"))
+            try store.writeBatchChecked(diskBatch, to: store.v2BatchDirectoryURL(root, batchID: "BATCH_INH"))
         }
 
         let diskBatchWithGhost = store.decodeBatch(from: batchJSONURL)
@@ -1945,13 +1311,12 @@ struct NativeSampleCreationTests {
 
         let expectedKeys = [sample1.id, sample2.id].sorted()
 
-        // batch returned and batch.json on disk must NOT contain GHOST_DELETED
-        #expect(!batch2.sampleKeys.contains("GHOST_DELETED"))
-        #expect(batch2.sampleKeys.sorted() == expectedKeys)
+        // Neither the returned Batch nor the saved record carries a membership list.
+        verifyMembership(batch2, in: syncedIndex, expected: expectedKeys)
 
-        let diskBatchAfter = store.decodeBatch(from: batchJSONURL)
-        #expect(diskBatchAfter?.sampleKeys.contains("GHOST_DELETED") == false)
-        #expect(diskBatchAfter?.sampleKeys.sorted() == expectedKeys)
+        let batchData = try Data(contentsOf: batchJSONURL)
+        let fields = try #require(JSONSerialization.jsonObject(with: batchData) as? [String: Any])
+        #expect(fields["sampleKeys"] == nil)
 
         // Saved index must NOT contain GHOST_DELETED
         let indexBatch = syncedIndex.batches.first { $0.id == "BATCH_INH" }
@@ -1997,26 +1362,5 @@ private final class TestFaultingFileManager: FileManager {
             }
         }
         try super.removeItem(at: URL)
-    }
-}
-
-private final class PhasedFaultingFileManager: FileManager {
-    var reconciliationDidExecute: Bool = false
-    var failPostReconciliationSamplesRead: Bool = false
-    var postReconciliationReadAttempted: Bool = false
-
-    override func fileExists(atPath path: String) -> Bool {
-        if path.contains("GHOST_KEY") {
-            reconciliationDidExecute = true
-        }
-        return super.fileExists(atPath: path)
-    }
-
-    override func contentsOfDirectory(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?, options mask: FileManager.DirectoryEnumerationOptions = []) throws -> [URL] {
-        if failPostReconciliationSamplesRead && reconciliationDidExecute && url.path.hasSuffix("/samples") {
-            postReconciliationReadAttempted = true
-            throw CocoaError(.fileReadNoPermission)
-        }
-        return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
     }
 }

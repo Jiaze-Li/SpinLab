@@ -30,22 +30,11 @@ extension SpinLabAppState {
         let pendingImportsForScope: [SpinLabDomain.PendingImport]
         switch scope {
         case .all:
-            if case .v2 = LibraryLayoutRouter.resolve(rootURL: libraryRootURL) {
-                pendingImportsForScope = inboxFeatureStore.pendingImports.filter { pending in
-                    let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pending.id)
-                    return InboxArchiveApplyService.canApplyV2(
-                        draft: workspaceByPendingID[key]?.draft, isValidActiveSample: { isValidActiveV2TargetSampleUID($0) }
-                    )
-                }
-            } else {
-                pendingImportsForScope = inboxFeatureStore.pendingImports.filter { pending in
-                    let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pending.id)
-                    let draftOverride = workspaceByPendingID[key]?.draft
-                    if case .allGood = pendingTagReadiness(for: pending, draftOverride: draftOverride) {
-                        return true
-                    }
-                    return false
-                }
+            pendingImportsForScope = inboxFeatureStore.pendingImports.filter { pending in
+                let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pending.id)
+                return InboxArchiveApplyService.canApplyV2(
+                    draft: workspaceByPendingID[key]?.draft, isValidActiveSample: { isValidActiveV2TargetSampleUID($0) }
+                )
             }
         case .selected:
             pendingImportsForScope = inboxFeatureStore.pendingImports
@@ -64,7 +53,6 @@ extension SpinLabAppState {
             totalCount: 0,
             processedCount: 0,
             appliedCount: 0,
-            skippedCount: 0,
             failedCount: 0,
             currentFileName: ""
         )
@@ -84,7 +72,7 @@ extension SpinLabAppState {
                 onProgress: { [weak self] update in
                     self?.applyProgressState = .init(
                         isRunning: true, totalCount: update.totalCount, processedCount: update.processedCount,
-                        appliedCount: update.appliedCount, skippedCount: update.skippedCount,
+                        appliedCount: update.appliedCount,
                         failedCount: update.failedCount, currentFileName: update.currentFileName
                     )
                 },
@@ -102,7 +90,7 @@ extension SpinLabAppState {
     }
 
     private func finalizeApplyOutcome(_ outcome: InboxApplyOutcome, appliedSourceIDs: Set<String>) {
-        let processedIDs = outcome.processedIDs
+        let processedIDs = outcome.appliedIDs
 
         inboxFeatureStore.applyPending(processedIDs: processedIDs)
         for pendingID in processedIDs {
@@ -112,18 +100,18 @@ extension SpinLabAppState {
         switch outcome {
         case .nothingToApply:
             appLogger.info(.import, "Apply skipped: no matched pending imports")
-        case let .success(appliedIDs, skippedIDs, _):
-            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, addedDevices: outcome.addedDevices)
+        case let .success(appliedIDs, _):
+            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, addedDevices: outcome.addedDevices)
             if !outcome.addedDevices.isEmpty { libraryFeatureStore.libraryDrawerMessage = outcome.addedDevices.map { "new device \($0)" }.joined(separator: ", ") }
-            appLogger.info(.import, "Apply completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
+            appLogger.info(.import, "Apply completed", metadata: ["appliedCount": "\(appliedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
             if !appliedSourceIDs.isEmpty { workbenchFeatureStore.sampleWorkTracker.recordRecentImport(sourceIDs: appliedSourceIDs, queueStillHasPending: !inboxFeatureStore.pendingImports.isEmpty) }
-        case let .partialSuccess(appliedIDs, skippedIDs, failedIDs, _):
-            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)
-            appLogger.warning(.import, "Apply partially completed", metadata: ["appliedCount": "\(appliedIDs.count)", "skippedCount": "\(skippedIDs.count)", "failedCount": "\(failedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
+        case let .partialSuccess(appliedIDs, failedIDs, _):
+            inboxFeatureStore.lastApplySummary = InboxApplySummaryFormatter.summary(appliedCount: appliedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)
+            appLogger.warning(.import, "Apply partially completed", metadata: ["appliedCount": "\(appliedIDs.count)", "failedCount": "\(failedIDs.count)", "addedDevices": outcome.addedDevices.joined(separator: ", ")])
             if !appliedIDs.isEmpty { libraryFeatureStore.syncLibraryFromFiles() }
             if !appliedSourceIDs.isEmpty { workbenchFeatureStore.sampleWorkTracker.recordRecentImport(sourceIDs: appliedSourceIDs, queueStillHasPending: !inboxFeatureStore.pendingImports.isEmpty) }
-            present(error: .state(InboxApplySummaryFormatter.partialErrorDetail(appliedCount: appliedIDs.count, skippedCount: skippedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)), title: "Apply Partially Completed")
+            present(error: .state(InboxApplySummaryFormatter.partialErrorDetail(appliedCount: appliedIDs.count, failedCount: failedIDs.count, addedDevices: outcome.addedDevices)), title: "Apply Partially Completed")
         case let .failure(message):
             inboxFeatureStore.lastApplySummary = "Apply failed: \(message)"
             appLogger.error(.import, "Apply failed", metadata: ["reason": message])

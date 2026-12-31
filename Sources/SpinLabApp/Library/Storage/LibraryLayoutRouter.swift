@@ -3,7 +3,6 @@ import SpinLabCore
 
 /// On-disk layout versions and the checks that select a safe storage layout.
 enum LibraryLayoutVersion: Int, Codable, Equatable, Sendable {
-    case v1 = 1
     case v2 = 2
 }
 
@@ -17,7 +16,7 @@ enum LibraryLayoutError: LocalizedError, Equatable, Sendable {
     case corruptVersionMarker(String)
     case mixedLayouts(String)
     case layoutMismatch(String)
-    case v2UnsupportedOperation(String)
+    case legacyLibrary
     case duplicateSampleUID(String)
     case invalidV2SampleRecord(String)
 
@@ -33,8 +32,7 @@ enum LibraryLayoutError: LocalizedError, Equatable, Sendable {
             return "Mixed V1/V2 Library layout detected: \(reason). Refusing write (fail-closed)."
         case let .layoutMismatch(reason):
             return "Library layout mismatch: \(reason). Refusing write (fail-closed)."
-        case let .v2UnsupportedOperation(operation):
-            return "Operation '\(operation)' is not yet supported on Storage v2 libraries and was refused to prevent writing to V1 paths."
+        case .legacyLibrary: return "This Library uses an old format. Open it with an older version of SpinLab."
         case let .duplicateSampleUID(uid):
             return "Duplicate sampleUID '\(uid)' detected in Storage v2 library. Refusing write (fail-closed)."
         case let .invalidV2SampleRecord(reason):
@@ -44,15 +42,9 @@ enum LibraryLayoutError: LocalizedError, Equatable, Sendable {
 }
 
 enum LibraryLayoutResolution: Equatable, Sendable {
-    case v1
     case v2
     case uninitialized
     case invalid(LibraryLayoutError)
-
-    var isV2: Bool {
-        if case .v2 = self { return true }
-        return false
-    }
 }
 
 enum LibraryLayoutRouter {
@@ -63,9 +55,9 @@ enum LibraryLayoutRouter {
     }
 
     /// True when `rootPath` is a Library root that resolves to the V2 layout.
-    static func isV2(rootPath: String?) -> Bool {
+    static func isSupported(rootPath: String?) -> Bool {
         guard let rootPath, !rootPath.isEmpty else { return false }
-        return resolve(rootURL: URL(fileURLWithPath: rootPath)).isV2
+        return resolve(rootURL: URL(fileURLWithPath: rootPath)) == .v2
     }
 
     static func resolve(rootURL: URL, fileManager: FileManager = .default) -> LibraryLayoutResolution {
@@ -97,6 +89,7 @@ enum LibraryLayoutRouter {
 
         let markerFile = markerURL(at: rootURL)
         let batchesExists = fileManager.fileExists(atPath: rootURL.appending(path: "batches").path)
+        let samplesExist = fileManager.fileExists(atPath: rootURL.appending(path: "samples").path)
         let recordsExists = fileManager.fileExists(atPath: rootURL.appending(path: "records").path)
         let indexExists = fileManager.fileExists(atPath: rootURL.appending(path: "index").path)
 
@@ -116,8 +109,8 @@ enum LibraryLayoutRouter {
 
             switch marker.version {
             case LibraryLayoutVersion.v2.rawValue:
-                if batchesExists {
-                    return .invalid(.mixedLayouts("layout_version is 2, but V1 'batches/' directory exists."))
+                if batchesExists || samplesExist {
+                    return .invalid(.mixedLayouts("layout_version is 2, but an old batches or samples directory exists."))
                 }
                 if !recordsExists {
                     // The marker is published immediately before the atomic rename.
@@ -145,11 +138,8 @@ enum LibraryLayoutRouter {
                     return .invalid(.layoutMismatch("layout_version is 2, but 'records/samples/' directory is missing."))
                 }
                 return .v2
-            case LibraryLayoutVersion.v1.rawValue:
-                if recordsExists {
-                    return .invalid(.mixedLayouts("layout_version is 1, but V2 'records/' directory exists."))
-                }
-                return .v1
+            case 1:
+                return .invalid(.legacyLibrary)
             default:
                 return .invalid(.unknownVersion(marker.version))
             }
@@ -162,25 +152,18 @@ enum LibraryLayoutRouter {
         if recordsExists {
             return .invalid(.missingVersionMarkerForRecords)
         }
-        if batchesExists || indexExists {
-            return .v1
+        if batchesExists || samplesExist || indexExists {
+            return .invalid(.legacyLibrary)
         }
 
         return .uninitialized
     }
 
-    static func requireV1ArtifactWriteAllowed(
-        rootURL: URL,
-        operation: String,
-        fileManager: FileManager = .default
-    ) throws {
-        switch resolve(rootURL: rootURL, fileManager: fileManager) {
-        case .v1, .uninitialized:
-            return
-        case .v2:
-            throw LibraryLayoutError.v2UnsupportedOperation(operation)
-        case let .invalid(error):
-            throw error
+    static func requireSupportedRoot(_ rootURL: URL) throws {
+        switch resolve(rootURL: rootURL) {
+        case .v2: return
+        case let .invalid(error): throw error
+        case .uninitialized: throw LibraryLayoutError.layoutMismatch("Library is not initialized.")
         }
     }
 

@@ -77,31 +77,25 @@ struct RuleLoader {
         /// `ruleSet.loadWarnings` says what went wrong while loading.
         var ruleSet: FilenameRuleSet
         var metadata: RuleMetadata
-        var ruleSetVersion: Int
 
         var ruleSetFingerprint: String { metadata.fingerprint }
 
         init(
             ruleSet: FilenameRuleSet,
-            metadata: RuleMetadata,
-            ruleSetVersion: Int = 1
+            metadata: RuleMetadata
         ) {
             self.ruleSet = ruleSet
             self.metadata = metadata
-            self.ruleSetVersion = ruleSetVersion
         }
     }
 
-    func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {
+    func load(bookPaths: RulesConfigPaths?) -> LoadResult {
         var warnings: [String] = []
-        let ruleSetVersion = readRuleSetVersion(from: internalPaths.ruleSetStateURL)
-
         guard let paths = bookPaths else {
-            return notConfiguredResult(ruleSetVersion: ruleSetVersion)
+            return notConfiguredResult()
         }
 
-        if var result = tryLoadFromDirectory(paths, label: "RulesBook", warnings: &warnings) {
-            result.ruleSetVersion = ruleSetVersion
+        if let result = tryLoadFromDirectory(paths, label: "RulesBook", warnings: &warnings) {
             return result
         }
 
@@ -119,12 +113,11 @@ struct RuleLoader {
                 sourceLabel: "Fallback",
                 sourcePath: "builtin:fallback",
                 contentHash: hashHex(for: Data("fallback".utf8))
-            ),
-            ruleSetVersion: ruleSetVersion
+            )
         )
     }
 
-    private func notConfiguredResult(ruleSetVersion: Int) -> LoadResult {
+    private func notConfiguredResult() -> LoadResult {
         logger.warning(.import, "RuleLoader: no Rules Book configured — rule-dependent behavior unavailable")
         // See load()'s failure path above: empty, not fallback() — no Rule Book configured
         // means rule-dependent production behavior stays unavailable, not silently defaulted.
@@ -137,8 +130,7 @@ struct RuleLoader {
                 sourceLabel: "NotConfigured",
                 sourcePath: "not-configured",
                 contentHash: hashHex(for: Data("not-configured".utf8))
-            ),
-            ruleSetVersion: ruleSetVersion
+            )
         )
     }
 
@@ -148,14 +140,14 @@ struct RuleLoader {
            !shouldReloadCached(cached, bookPaths: snapshot.bookPaths) {
             return cached
         }
-        let reloaded = load(bookPaths: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
+        let reloaded = load(bookPaths: snapshot.bookPaths)
         Self.storeCached(reloaded, ifGeneration: snapshot.generation)
         return reloaded
     }
 
     func reloadCached() -> LoadResult {
         let snapshot = Self.snapshot()
-        let loaded = load(bookPaths: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
+        let loaded = load(bookPaths: snapshot.bookPaths)
         Self.storeCached(loaded, ifGeneration: snapshot.generation)
         return loaded
     }
@@ -336,15 +328,11 @@ struct RuleLoader {
         }
     }
 
-    private func readRuleSetVersion(from url: URL) -> Int {
-        readRuleSetState(from: url).ruleSetVersion
-    }
-
     /// Increments ruleSetVersion by 1 and atomically persists to rule_set_state.json.
     /// Call after a successful Rules Panel save (single section or Save All).
     @discardableResult
     func bumpRuleSetVersion() -> Result<Int, Error> {
-        let url = Self.withCacheLock { Self.configuredInternalPaths }.ruleSetStateURL
+        let url = Self.snapshot().internalPaths.ruleSetStateURL
         var state = readRuleSetState(from: url)
         state.ruleSetVersion += 1
         state.updatedAt = Date()
@@ -364,7 +352,6 @@ struct RuleLoader {
             return .failure(error)
         }
         let newVersion = state.ruleSetVersion
-        Self.withCacheLock { Self.cached?.ruleSetVersion = newVersion }
         logger.info(.import, "ruleSetVersion bumped",
                     metadata: ["version": "\(newVersion)"])
         return .success(newVersion)

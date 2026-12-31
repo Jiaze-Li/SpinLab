@@ -1,7 +1,4 @@
 {"in_area_dependencies": [
-  {"area": "Library", "from": "State", "to": "Storage", "type": "LibraryChartIndexStore"},
-  {"area": "Library", "from": "State", "to": "Storage", "type": "LibraryMeasurementDataStore"},
-  {"area": "Library", "from": "State", "to": "Storage", "type": "LibraryPathResolver"},
   {"area": "Library", "from": "State", "to": "Storage", "type": "LibrarySettingsStore"},
   {"area": "Library", "from": "State", "to": "Storage", "type": "LibraryStore"},
   {"area": "Library", "from": "UI", "to": "Logic", "type": "LibraryResultService"},

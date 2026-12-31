@@ -203,24 +203,6 @@ final class WorkbenchMainSearchRuntime {
             for: wf
         )
         searchRunning[wf] = false
-
-        if store.workflowKind(for: wf) == .threeOmega,
-           let rtPath = store.threeOmegaWorkspace.pendingRTSidecarPath {
-            let capturedWorkflowID = store.threeOmegaWorkspace.workflowID
-            let capturedRelatedRTWorkflowID = store.threeOmegaWorkspace.relatedRTWorkflowID
-            let hit = await Task.detached {
-                ThreeOmegaWorkspaceStore.rebuildRTHit(
-                    fromSidecarPath: rtPath,
-                    workflowID: capturedWorkflowID,
-                    relatedRTWorkflowID: capturedRelatedRTWorkflowID
-                )
-            }.value
-            if let hit {
-                store.threeOmegaWorkspace.applyRestoredRTHit(hit)
-            } else {
-                store.threeOmegaWorkspace.clearPendingRTRestore()
-            }
-        }
     }
 
     private func applySearchCancellation(workflowID wf: String) {

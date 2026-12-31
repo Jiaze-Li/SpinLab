@@ -1,6 +1,6 @@
 # Library Archive Storage
 
-What lives on disk, who writes it, and the sidecar file contract. Data-model rules (K1–K13) are in `specs/03_DATA_MODEL.md`.
+The Library stores authoritative records and assets. See [the data model](../../../specs/03_DATA_MODEL.md) for ownership and identity.
 
 ## Authority
 
@@ -8,10 +8,9 @@ The user-chosen Library Root is the archive. App Support is not archive authorit
 
 | Layout | Authority | Derived |
 |---|---|---|
-| V1 | `batches/.../samples/<key>/sample.json`, measurement files and their sidecars | `index/library_index.json` (cache; rebuilt from files by an explicit, fail-closed sync) |
 | V2 | `records/batches/`, `records/samples/` (`batch.json`, `sample.json`) plus `_spinlab/library.sqlite` and `storage/` | projections such as growth search facts |
 
-- `LibraryLayoutRouter` picks the layout from `_spinlab/layout_version.json`. A `records/` folder without the marker, an unknown version, a corrupt marker or a mixed V1/V2 layout refuses the write (fail-closed).
+- `LibraryLayoutRouter` validates the V2 marker and both record directories. Reject legacy, mixed, malformed or redirected layouts before writing. The index is a derived cache.
 - On a writable open, `LibraryOpenTasks` asks `LibraryStore.ensureRootDirectories` to initialize an empty root. `LibraryLayoutRouter` stages empty `batches` and `samples` under `.spinlab-new-records`, writes the V2 marker, then renames the staging folder to `records`. Only that empty staging tree and its expected metadata can resume. A missing root, unexpected contents or links inside the staging tree stop setup. The selected root may be a symbolic link. Layout routing rejects symlinks below it at the marker, index and record paths.
 - `LibraryWriteLease` gives one process the write lock for one Library (`flock` on a lock file outside the Library). Without the lease the Library is read-only. The holder writes whether it is the app or the background phone collector into the lock file; the app waits up to 15 seconds for the collector's short hold instead of opening read-only, and never waits for another app ([phone collection](../../PHONE_WRITEBACK_CONTRACT.md)).
 - Once archived, records must not be silently modified by any automated process.
@@ -27,30 +26,10 @@ For a single file in an existing directory, `AtomicFileWriter.writeInExistingDir
 
 Inbox owns the apply workflow; Library owns storage. Views never write to disk directly; writes go through the store and services below. The index is rebuilt from files, never files from the index.
 
-- **Inbox apply, V1:** `LibraryWriteTransaction` writes a measurement file and its sidecar together and rolls both back on failure. It is the only path for that paired write and is used only by V1 Inbox apply. Sequence: [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md).
 - **Inbox apply, V2:** `LibraryAssetService` (see Storage v2 assets).
 - **Sample edits, drawers, trash:** `LibraryStore` and the services in [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md).
-- **Sidecar overrides:** see Sidecar (V1).
-- `LibraryDiskCleanupService` removes `_spinlab` artifact folders when measurements are deleted. It must not interfere with active Workbench result writes.
 
 The import audit log (`AuditLogger`) is described in [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md#audit-log). `LibraryStore` owns filesystem persistence and node caches. `DomainRepositories` streams pending imports and archived records (`AsyncStream`) to feature stores. `LibrarySort` is a natural batch-ID sort with no persisted state.
-
-## Sidecar (V1)
-
-`SpinLabFileSidecar` (`<file>.spinlab.json`, next to the measurement file) is a cross-cutting file contract: Inbox writes it, Library reads and rewrites it, Workbench search reads it. Sidecars exist only in V1 Libraries; V2 keeps the confirmed context in SQLite.
-
-- Schema changes require migration and tests across Inbox, Library and Workbench, not local UI-only edits.
-- Do not add Library-only fields to the sidecar; use the Library index instead.
-- App index or state may mirror sidecar data for fast lookup but must not silently diverge.
-- Code that reads every sidecar under a root must go through `LibrarySidecarBulkReader`, which skips and logs a corrupt sidecar instead of failing the whole read.
-
-Fields (version 2): `version`, `workflow`, `autoDetectedWorkflow`, `workflowOverride`, `workflowSource`, `workflowDisplayName`, `channels`, `sourceFilePath`, `appliedAt`, `ruleSnapshot` (`ruleSetVersion`, `ruleSetFingerprint`, `appliedAt`, `fields`: `sampleID`, `conditions`, `substrateTags`, each with its rule source), `userOverrides.conditions`, and optional `sampleKey` and `measurementTimestamp`. A version-1 top-level `conditions` map is migrated on decode and never written. Effective conditions are the rule snapshot overlaid with user overrides.
-
-Library writes sidecars in three places:
-
-- Condition overrides from `MeasurementConditionDetailView`, saved by `LibraryFeatureStore+AppliedMeasurements`. A sidecar that cannot be read or written is logged and shown to the user.
-
-Views show sidecar values as stored; they must not reinterpret or re-normalise them beyond display formatting.
 
 ## Storage v2 assets
 
@@ -64,9 +43,9 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 
 ## Backup
 
-SpinLab checks the whole Library, including measurements, daily while open and on Sync Backup. A V1 Library has no backup.
+SpinLab checks the whole Library, including measurements, daily while open and on Sync Backup.
 
-- **Every day.** `LibraryBackupRun.keepDaily`, started by `SpinLabApp`, looks a minute after launch and then once an hour, and checks when the latest snapshot is older than today. A successful check of an unchanged version suppresses repeat checks of that version for the day while the app stays open. A new or empty Backup Path gets checked at the next look. A failed one is tried again an hour later, never sooner, and its error stands in the Library Overview and settings. An alert appears once when tries fail and the newest snapshot is more than two days old or there is none. Without a Backup Path, or with a Library that is V1 or read-only here, nothing is tried. Isolated launches and tests never start it. While the app is closed nothing is backed up; the next launch catches up.
+- **Every day.** `LibraryBackupRun.keepDaily`, started by `SpinLabApp`, looks a minute after launch and then once an hour, and checks when the latest snapshot is older than today. A successful check of an unchanged version suppresses repeat checks of that version for the day while the app stays open. A new or empty Backup Path gets checked at the next look. A failed one is tried again an hour later, never sooner, and its error stands in the Library Overview and settings. An alert appears once when tries fail and the newest snapshot is more than two days old or there is none. Without a Backup Path, or with a Library that is read-only here, nothing is tried. Isolated launches and tests never start it. While the app is closed nothing is backed up; the next launch catches up.
 - **Snapshot.** `LibraryV2BackupService` writes `spinlab-backup-<UTC>/` with everything below `records/`, `storage/`, `index/` and `_spinlab/`, and a `backup_manifest.json` that lists every file with its SHA-256. Only the pictures, curves and groups of raw-value plots (`RawPlotStore.derivedPaths`) are left out: `raw-plots draw` makes them again. SQLite is copied with the online backup API. A snapshot gets its name only after it was verified.
 - **History.** A changed path, directory (including an empty one), size, digest or Library identity matters. The backup time and app version do not. A verified match with the latest snapshot creates no version. SpinLab never expires completed snapshots. Allow enough space for an independent temporary copy even on a check with no changes.
 - **Local freeze.** A Backup Path registered by the owner with MacHost ArchiveLock uses one flat repository. Ordinary paths keep full snapshots without freeze protection. Registration is separate from choosing the Backup Path. Never point the ordinary automatic archive lock at a working directory. The helper verifies the registered directory and its local protection. SpinLab stages a native snapshot outside it, checks the Library ID, verifies reusable content, then submits missing `obj-<SHA256>` files followed by `snap-<UTC>-<SHA256>.zlib` (the compressed original manifest, named by the digest of its compressed bytes). Only a verified manifest and matching objects constitute a local version. Interrupted batches can leave reusable objects. A failed verification or missing confirmation is an error, never permission to remove history. A retry checks what actually reached the folder.
@@ -96,43 +75,28 @@ SpinLab checks the whole Library, including measurements, daily while open and o
 
 ## Tests
 
-Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResultTests.swift`, `V250SidecarTests.swift`.
+Start with `StorageV2LayoutRoutingTests.swift`, `P0ReadOnlyStartupTests.swift` and `V2BackupTests.swift`.
 
 ## Code Map
 
 - `Sources/SpinLabApp/Library/Storage/LibraryStore.swift` — owns library filesystem persistence and node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift` — maintains root verification and index rebuild persistence
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
 - `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift` — takes, verifies and lists backup snapshots; restore is in its `+Restore` file
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+SidecarEnumeration.swift` — enumerates sidecar URLs, snapshots, and decodes applied sidecars
-- `Sources/SpinLabApp/Library/Storage/LibraryLayoutRouter.swift` — detects V1/V2 layout from the version marker and refuses mixed or corrupt layouts
+- `Sources/SpinLabApp/Library/Storage/LibraryLayoutRouter.swift` — validates the V2 layout from the version marker and refuses mixed or corrupt layouts
 - `Sources/SpinLabCore/LibraryWriteLease.swift` — single-process write lease for the open Library
 - `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
 - `Sources/SpinLabApp/Library/State/LibraryBackupRun.swift` — the run of the Sync Backup button and of the daily backup: one at a time, and its message
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, and index recovery
-- `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, change log types)
+- `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, change log types)
 - `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreviewBatchGroup, edit drafts)
 - `Sources/SpinLabApp/Library/Domain/LibrarySort.swift` — natural batch-ID sort
-- `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — paired file + sidecar write with rollback for V1 Inbox apply
-- `Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
-- `Sources/SpinLabApp/Library/Storage/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes
 - `Sources/SpinLabApp/Library/Storage/DomainRepositories.swift` — AsyncStream repositories for pending imports and archived records
 - `Sources/SpinLabCore/AtomicFileWriter.swift` — atomic file writes with no partial file on disk, and creating a file only when its name is free (also between processes)
 - `Sources/SpinLabApp/Library/Storage/LibraryArchiveScanService.swift` — managed `measurements/` directory and managed-path detection
 - `Sources/SpinLabCore/ContentFingerprintService.swift` — SHA-256 content fingerprint computation for duplicate detection
-- `Sources/SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` — sidecar schema and Codable contract shared by Inbox, Library, and Workbench <!-- legitimate_cross_cutting -->
-- `Sources/SpinLabApp/Library/Storage/LibrarySidecarReader.swift` — reads and decodes one sidecar from disk
-- `Sources/SpinLabApp/Library/Storage/LibrarySidecarWriter.swift` — encodes and atomically writes one sidecar
-- `Sources/SpinLabApp/Library/Storage/LibrarySidecarBulkReader.swift` — the one bulk sidecar reader; skips and logs corrupt files
-- `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — activates scoped library-root traversal and enumerates measurement sidecars for search
-- `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar lookup and manual overrides
-- `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol for sidecar read/write
-- `Sources/SpinLabApp/Library/Logic/SidecarCompositionUseCase.swift` — composes a sidecar from parsed fields and the confirmed draft
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
-- `Sources/SpinLabApp/Library/UI/MeasurementConditionDetailView.swift` — shows and edits effective conditions of one measurement
+- `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — scoped access to the selected Library Root
 - `Sources/SpinLabApp/Library/Growth/LibraryStore+Growth.swift` — reads and writes V2 `batch.json` growths

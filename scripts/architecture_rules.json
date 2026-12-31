@@ -22,7 +22,6 @@
         "PhysicalQuantity",
         "Routing",
         "SampleWorkTracker",
-        "Sidecar",
         "Workflow"
       ],
       "unlayered_reason": "Domain vocabulary module (value types and pure rules) used by every area; its folders are topics, not layers."

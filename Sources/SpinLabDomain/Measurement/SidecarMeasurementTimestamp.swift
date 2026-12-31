@@ -10,8 +10,7 @@ package enum MeasurementTimestampProvenance: String, Codable, Hashable, Sendable
     case unknown
 }
 
-/// The measurement's actual clock time — distinct from `SpinLabFileSidecar.appliedAt`,
-/// which is sidecar/import/recompute write time and must never be used as a stand-in.
+/// Measurement clock time must never be inferred from import time.
 ///
 /// PPMS FILEOPENTIME (instrumentHeader provenance) carries no UTC offset — it is a
 /// local wall-clock reading from whatever machine ran the instrument software, with
@@ -19,7 +18,7 @@ package enum MeasurementTimestampProvenance: String, Codable, Hashable, Sendable
 /// time in the reading machine's current time zone (TimeZone.current), which is the
 /// best-effort interpretation available; it must not be treated as an authoritative
 /// absolute instant across time zones. `rawText` preserves the original source text
-/// verbatim so the ambiguity is always recoverable from the sidecar itself.
+/// verbatim so the ambiguity is always recoverable from the saved timestamp.
 package struct SidecarMeasurementTimestamp: Codable, Hashable, Sendable {
     package var value: Date?
     package var provenance: MeasurementTimestampProvenance

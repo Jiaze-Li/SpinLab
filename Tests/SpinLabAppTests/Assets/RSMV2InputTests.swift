@@ -41,7 +41,6 @@ struct RSMV2InputTests {
 
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
             rootURL: env.s.root,
-            libraryAccess: LibraryStore(),
             textTokens: ["rsm"],
             numericTerms: [],
             displayNameByID: [:]
@@ -142,7 +141,6 @@ struct RSMV2InputTests {
 
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
             rootURL: env.s.root,
-            libraryAccess: LibraryStore(),
             textTokens: ["rsm"],
             numericTerms: [],
             displayNameByID: [:]

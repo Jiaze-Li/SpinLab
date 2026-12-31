@@ -7,45 +7,6 @@ import Testing
 @Suite("LibraryHoverPreviewAndDividerCursor")
 struct LibraryHoverPreviewAndDividerCursorTests {
 
-    private func reference() -> WorkbenchResultReference {
-        WorkbenchResultReference(
-            chartIdentityKey: "k", chartImagePath: "charts/a.png", manifestPath: "charts/a.json",
-            workflowID: "afm", generatedAt: Date(timeIntervalSince1970: 0), tabKey: nil
-        )
-    }
-
-    private func row(_ refs: [WorkbenchResultReference]) -> some View {
-        Text("row").measurementPlotHoverPreview(
-            references: refs, libraryRootURL: nil, onDelete: { _ in }, onPresentedChanged: { _ in }
-        )
-    }
-
-    private func mountsHoverPopover(_ view: some View) -> Bool {
-        func walk(_ value: Any, depth: Int) -> Bool {
-            if depth > 14 { return false }
-            let name = String(describing: type(of: value))
-            if name.prefix(while: { $0 != "<" }) == "HoverPopoverModifier" { return true }
-            return Mirror(reflecting: value).children.contains { walk($0.value, depth: depth + 1) }
-        }
-        return walk(view, depth: 0)
-    }
-
-    @Test("predicate: only rows with linked charts get a preview")
-    func predicate() {
-        #expect(!LibraryMeasurementsDoneSection.shouldMountHoverPreview(references: []))
-        #expect(LibraryMeasurementsDoneSection.shouldMountHoverPreview(references: [reference()]))
-    }
-
-    @Test("a row without charts has no hover popover in its view tree")
-    func notMountedWithoutCharts() {
-        #expect(!mountsHoverPopover(row([])))
-    }
-
-    @Test("a row with charts keeps the existing hover popover")
-    func mountedWithCharts() {
-        #expect(mountsHoverPopover(row([reference()])))
-    }
-
     @Test("divider cursor view never intercepts clicks or drags")
     func cursorViewIsTransparentToHits() {
         let view = ResizeCursorRectView(frame: NSRect(x: 0, y: 0, width: 9, height: 100))

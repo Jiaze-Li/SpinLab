@@ -13,7 +13,7 @@ import Testing
 ///   - Isolation from main search / selection snapshots
 ///   - Pack fingerprint round-trip
 ///   - Missing RT → same nil behaviour / no crash
-///   - pendingRTSidecarPath / cachedRTFilePath semantics unchanged
+///   - cachedRTFilePath semantics unchanged
 @Suite("V7.3.0 Secondary Input Search — Selected Hit Provider (Gate 7.3 Step 3)")
 struct V730SecondaryInputSelectedHitProviderTests {
 

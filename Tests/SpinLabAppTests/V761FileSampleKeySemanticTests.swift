@@ -29,30 +29,6 @@ struct V761FileSampleKeySemanticTests {
         #expect(parsed.channelHints.first(where: { $0.channel == "ch1" })?.sampleID != nil)
     }
 
-    @Test("buildRuleSnapshot uses fileSampleKey for sidecar rule snapshot after single-channel promotion")
-    func buildRuleSnapshotUsesFileSampleKeyAfterPromotion() throws {
-        let loadResult = loadSeededRulesForTest()
-        guard loadResult.metadata.sourceLabel != "Fallback" else {
-            throw NSError(domain: "V761Tests", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Bundle rules unavailable: \(loadResult.ruleSet.loadWarnings.joined(separator: "; "))"
-            ])
-        }
-        let parser = FilenameRuleParser(ruleSet: loadResult.ruleSet)
-        let fileURL = URL(fileURLWithPath: "/tmp/misc/RT_1mA_ch1_SL134_Rxy_3T_device.dat")
-
-        let hints = parser.parse(from: fileURL)
-        let snapshot = SidecarCompositionUseCase.buildRuleSnapshot(
-            hints: hints,
-            ruleSetFingerprint: "test",
-            ruleSetVersion: 1,
-            evaluatedAt: Date(timeIntervalSince1970: 0)
-        )
-
-        #expect(hints.fileSampleKey == "SL134")
-        let sampleIDField = try #require(snapshot.fields.sampleID)
-        #expect(sampleIDField.value == "SL134")
-    }
-
     // MARK: - 2. Multi-channel: no automatic collapse
 
     @Test("multi-channel file does not collapse into one fileSampleKey")

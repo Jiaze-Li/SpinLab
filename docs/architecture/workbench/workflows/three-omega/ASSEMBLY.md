@@ -11,20 +11,19 @@ and the α/β scaling law with an RT curve. Physics and formulas:
 - Workflow ID `3w` (`WorkflowKey.threeOmega`); match tokens `3w`, `123w` from the Rule Book
   (`Sources/SpinLabApp/config/workflow.json`). Search matches workflow ID, display name and
   canonical ID with `ω`/`Ω` → `w`. RT is its own workflow (`RT`, token `rt`).
-- Takes legacy sidecar hits and standard Dataset hits (`WorkbenchV2InputRegistry`).
+- Search takes standard Dataset hits (`WorkbenchV2InputRegistry`).
 - Secondary input slot `rt` (`RT / Rxx(T)`), owned by `WorkbenchSecondaryInputSearchRuntime`:
   single select, required for scaling and every RT-dependent output, never backfills from Main
-  Search, never triggers analysis. Persisted: `rtQuery`, `selectedRTHit`, `pendingRTSidecarPath`.
-  Only RT standard Datasets are offered; legacy path hits are all offered and the restore bridge
-  accepts a `3w` or RT sidecar, so the legacy path is not RT-only.
+  Search, never triggers main analysis. Only RT Datasets are offered.
+  Packs preserve `rtQuery` and `selectedRTHit`.
 
 ## Input Adapter
 
 | Field | Contract |
 |---|---|
 | Legacy input | Zurich `.lvm` via `ThreeOmegaLVMParser.parse(fileURL:temperatureOverride:kindOverride:)` over `ZurichLVMLoader` (10–11 columns; positional indices never read outside the parser) |
-| File kind | sidecar canonical ID (`rt`/`RT` → RT, `3w` → field sweep), else name (`_RT_` or `RT_` prefix → RT) |
-| Field sweep | col 0 H (Oe), col 1 V1ω_X, col 5 Vnω_X, col 9 R_H; `I_rms` = mean(col 1 / col 9) over the first 20 valid rows; temperature from sidecar, else name `T_<value>K`; device from sidecar, else parent folder |
+| File kind | stored workflow ID (`rt`/`RT` → RT, `3w` → field sweep), else name (`_RT_` or `RT_` prefix → RT) |
+| Field sweep | col 0 H (Oe), col 1 V1ω_X, col 5 Vnω_X, col 9 R_H; `I_rms` = mean(col 1 / col 9) over the first 20 valid rows; temperature from stored conditions, else name `T_<value>K`; device from stored conditions, else parent folder |
 | RT curve | only from the `rt` slot, via `AnalyzeRTWorkflowUseCase` (LVM: col 0 T, col 9 Rxx; or PPMS `.dat`); an RT file in the main selection is not used and warns |
 | Standard input | `ThreeOmegaStandardReader.read(_:harmonic:)`: columns by meaning only; field canonical T; harmonic n ≥ 2 (1ω takes part when recorded; a Dataset without 1ω gives the nω curve and leaves every 1ω result missing, with a warning); a row missing any signal is dropped, never interpolated |
 | Units | H Oe → T once at fit entry (`ThreeOmegaFitUseCase.process`); results in SI; display conversion only in the renderer |
@@ -82,7 +81,7 @@ overlapping or degenerate segments.
   write. Only the part needing the missing piece stops.
 - A standard run is not an Analysis Pack (`packSupported` false); it saves formal Plots.
 
-V1 file selections are not covered by these rules.
+Pack file selections are not covered by these rules.
 
 ## Plot
 
@@ -134,8 +133,7 @@ equal to the fit's). `ThreeOmegaContactSheet` tiles the pictures of a batch. `Th
 `chartStyleOverrides`, `temperatureDependenceDisplayState`, `displayUnits`, `cachedSearchResults`,
 `selectedSearchResultIDs`, `selectedRTHit`, `rtQuery`, `searchQueryText`. `ThreeOmegaPackResult`: `ingestionResult`, optional `scalingResult`
 (restore rerenders without re-ingesting). RT identity is in the pack fingerprint. Restore rebinds
-the slot from `selectedRTHit` or `pendingRTSidecarPath` (`cachedRTFilePath` is derived), else
-leaves it unbound with a warning. Saved metrics are never packed.
+the slot from `selectedRTHit` when present. Otherwise it stays unbound. `cachedRTFilePath` is derived. Saved metrics are never packed.
 
 ## Tests
 
@@ -154,6 +152,6 @@ leaves it unbound with a warning. Saved metrics are never packed.
 `ThreeOmegaUniformGapOffsetTests`, `GapOnlyStackingTests`, `V563ThreeOmegaFieldSweepSeriesOrderTests`,
 `V563ThreeOmegaRAHESeriesOrderTests`, `V5118ThreeOmegaLabelMigrationRegressionTests`,
 `V557ThreeOmegaRunTraceAxisLabelTests`, `V5115ThreeOmegaWorkspaceStoreCharacterizationTests`,
-`V537ThreeOmegaSearchSnapshotConsumptionTests`, `V4111RTRestoreTests`,
+`V537ThreeOmegaSearchSnapshotConsumptionTests`, `V730SecondaryInputSearchBaselineTests`,
 `V537PackRestoreModuleBoundaryTests`, `WP4AHEStoreFlowTests`, `ThreeOmegaAutoPlotTests`,
 `ThreeOmegaBatchPlotRunTests`.

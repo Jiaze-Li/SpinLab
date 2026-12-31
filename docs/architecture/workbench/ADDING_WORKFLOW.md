@@ -128,8 +128,8 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
      RT, a canonical dataset for AFM; RSM re-reads its source). Never persist rendered
      pixels, layouts or other re-derivable state. Rules: [PACK_RESTORE.md](modules/PACK_RESTORE.md).
    - Implement `FormalPlotSaving` for workflows that can store Plots. Supply the Dataset inputs and figure through the workflow. Offer Sample Results separately.
-   - New controls: decide scope first (global default, workflow, tab, source, sidecar,
-     measurement set) and persist in that owner. New pack fields use `decodeIfPresent` with
+   - New controls: decide scope first (global default, workflow, tab, Source,
+     Dataset) and persist in that owner. New pack fields use `decodeIfPresent` with
      safe defaults; migrate a legacy label only when it equals a known old auto label, never
      over a manual override; never change raw data for display units.
 

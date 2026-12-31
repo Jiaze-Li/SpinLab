@@ -32,151 +32,6 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
 
     // MARK: - Deleting a measurement needs a selected sample (disk-real)
 
-    @Test("deleteAppliedMeasurement is a no-op with no sample selected and deletes for real with one")
-    func noSelection_deleteAppliedMeasurement_isNoOp_diskReal() throws {
-        let fm = FileManager.default
-        let root = fm.temporaryDirectory.appending(
-            path: "v570-detail-mutation-scope-\(UUID().uuidString)", directoryHint: .isDirectory
-        )
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: root) }
-
-        let sampleDir = root.appending(path: "batches/STO/B1/samples/B/measurements/AHE")
-        try fm.createDirectory(at: sampleDir, withIntermediateDirectories: true)
-        let dataFileURL = sampleDir.appending(path: "run1.dat")
-        try Data("measurement data".utf8).write(to: dataFileURL)
-        let sidecarURL = sampleDir.appending(path: "run1.dat.spinlab.json")
-        let sidecar = SpinLabFileSidecar(
-            workflow: "AHE",
-            workflowDisplayName: "AHE",
-            channels: [],
-            sourceFilePath: "/original/run1.dat",
-            appliedAt: Date(),
-            ruleSnapshot: SidecarRuleSnapshot(
-                ruleSetVersion: 0,
-                ruleSetFingerprint: "test:fixture",
-                appliedAt: Date(),
-                fields: SidecarRuleFields(sampleID: nil, conditions: [:], substrateTags: [])
-            )
-        )
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(sidecar).write(to: sidecarURL)
-
-        let measurement = AppliedMeasurement(
-            id: sidecarURL.path,
-            workflow: "AHE",
-            workflowDisplayName: "AHE",
-            conditions: [:],
-            appliedAt: Date(),
-            sourceFileName: "run1.dat"
-        )
-
-        let store = TestFixtures.makeStore()
-        store.librarySettings.rootPath = root.path
-
-        // No sample selected: the callback must not fire at all.
-        store.deleteAppliedMeasurement(measurement)
-        #expect(fm.fileExists(atPath: sidecarURL.path), "no sample is selected, so nothing may be deleted")
-        #expect(fm.fileExists(atPath: dataFileURL.path))
-
-        // With the sample selected, the same call deletes its measurement.
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
-        store.deleteAppliedMeasurement(measurement)
-        #expect(!fm.fileExists(atPath: sidecarURL.path), "the selected sample's measurement must be deleted")
-        #expect(!fm.fileExists(atPath: dataFileURL.path))
-    }
-
-    // MARK: - Creating a set needs a selected sample (in-memory)
-
-    @Test("createMeasurementSet is a no-op with no sample selected")
-    func noSelection_createMeasurementSet_isNoOp() {
-        let store = TestFixtures.makeStore()
-        let sample = TestFixtures.makeSample(id: "B", batchId: "B1")
-        store.libraryExistingGroups = [
-            "STO": [LibraryPreviewBatchGroup(batchId: "B1", samples: [sample])]
-        ]
-        store.librarySettings.rootPath = FileManager.default.temporaryDirectory.path
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-
-        store.createMeasurementSet(name: "New Set", workflow: "AHE", initialMember: nil)
-
-        let unchanged = store.libraryExistingGroups["STO"]?
-            .first(where: { $0.batchId == "B1" })?
-            .samples
-            .first(where: { $0.id == "B" })
-        #expect(unchanged?.measurementSets.isEmpty == true)
-    }
-
-    // MARK: - Deleting a metric record needs a selected sample (disk-real)
-
-    @Test("deleteMetricRecord is a no-op with no sample selected and deletes for real with one")
-    func noSelection_deleteMetricRecord_isNoOp_diskReal() throws {
-        let fm = FileManager.default
-        let root = fm.temporaryDirectory.appending(
-            path: "v570-detail-mutation-scope-metric-\(UUID().uuidString)", directoryHint: .isDirectory
-        )
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: root) }
-
-        let record = WorkbenchMetricRecord(
-            recordID: UUID().uuidString,
-            sampleKey: "B",
-            displayKey: "B",
-            workflowID: "AHE",
-            metric: "Hc",
-            value: 0.05,
-            canonicalUnit: "T",
-            conditions: [:],
-            generatedAt: Date(timeIntervalSince1970: 1_712_146_400),
-            runID: UUID().uuidString,
-            overrideInfo: nil
-        )
-        var dataStore = WorkbenchMeasurementDataStore()
-        dataStore.append(record)
-        let identityKey = record.recordID
-
-        let dir = root.appending(path: "samples/B/_spinlab", directoryHint: .isDirectory)
-        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(dataStore).write(to: dir.appending(path: "measurement_data.json"))
-
-
-        let store = TestFixtures.makeStore()
-        store.librarySettings.rootPath = root.path
-
-        store.deleteMetricRecord(identityKey: identityKey)
-
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let stillThere = try decoder.decode(
-            WorkbenchMeasurementDataStore.self,
-            from: Data(contentsOf: dir.appending(path: "measurement_data.json"))
-        )
-        #expect(stillThere.records.count == 1, "no sample is selected, so nothing may be deleted")
-
-        store.librarySelectedPrefix = "STO"
-        store.librarySelectedBatchId = "B1"
-        store.librarySelectedSampleId = "B"
-        store.deleteMetricRecord(identityKey: identityKey)
-
-        let afterDrawerDelete = try decoder.decode(
-            WorkbenchMeasurementDataStore.self,
-            from: Data(contentsOf: dir.appending(path: "measurement_data.json"))
-        )
-        #expect(afterDrawerDelete.records.isEmpty, "the selected sample's metric record must be deleted")
-    }
-
-    // MARK: - Save while no edit session exists fails and propagates the error
-
-    /// The gate must be edit-session ownership: a call to
-    /// save with no active Drawer draft must fail — and, critically, must set
-    /// `librarySampleEditError` so `saveAndContinuePendingLibrarySelectionChange`
-    /// can detect the failure and refuse to apply a pending selection change.
     @Test("saveLibrarySampleEdits with no active edit session fails and sets librarySampleEditError")
     func saveWithNoActiveEditSession_failsAndSetsError() {
         let store = TestFixtures.makeStore()
@@ -228,9 +83,9 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
             substrateRaw: "", substrateDisplay: "", substrateTokens: [],
             substrateTags: ["clean"], metadata: [:], orderedMetadata: [],
             numericTags: [:], numericDisplay: [:],
-            sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date()
+            sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), sampleUID: "smp_b"
         )
-        try appState.library.libraryStore.initializeLegacyFixture(at: root)
+        try appState.library.libraryStore.initializeV2Library(at: root)
         try appState.library.libraryStore.createDrawer(for: sampleB, batch: batch, rootURL: root)
 
         appState.library.librarySettings.rootPath = root.path

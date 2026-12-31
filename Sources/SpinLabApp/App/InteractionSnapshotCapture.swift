@@ -36,8 +36,6 @@ import SpinLabDomain
         snapshot.threeOmegaTitleTemplate = threeOmegaWorkspace.titleTemplate
         snapshot.threeOmegaMinGapFraction = threeOmegaWorkspace.minGapFraction
         snapshot.threeOmegaDisplayUnits = threeOmegaWorkspace.displayUnitSettings.persisted()
-        snapshot.threeOmegaRTSidecarPath = threeOmegaWorkspace.selectedRTHit?.sidecarPath
-            ?? threeOmegaWorkspace.pendingRTSidecarPath
         snapshot.threeOmegaFitRanges = threeOmegaWorkspace.fitRanges
         snapshot.threeOmegaPlotLegendPoints = nil   // decode-only; see workbenchPlotLegendPoints
         snapshot.aheTitleTemplate = aheWorkspace.titleTemplate

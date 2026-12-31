@@ -99,10 +99,10 @@ For deterministic regression of mature flows (`area_smoke`, `sample_gallery`, `t
 Runs preflight, production fingerprint, session-scoped virtual display creation (before Launch 1), launch(es), flow(s), fail-closed focus/isolation checks, cleanup, and a unified `timeline.jsonl` summary in one command (zero model polling).
 
 ```zsh
-# Single launch
+# Single launch using the Library exported by resultWithoutChoosingRT
 ./scripts/gui_validation/run_session.sh \
   --app "$APP" --fixture "$FX" --run-dir "$RUN_DIR" \
-  --preset 3w --flow scripts/gui_validation/three_omega_units_flow.js \
+  --preset library --flow scripts/gui_validation/three_omega_units_flow.js \
   --shots "$RUN_DIR/shots" --label 3w-units
 
 # Dual launch (reuses the SAME fixture and SAME virtual display; removes VD only after Launch 2 exits)
@@ -119,18 +119,10 @@ Runs preflight, production fingerprint, session-scoped virtual display creation 
 
 ## Presets (`prepare_fixture.sh`)
 
-- **Legacy empty fixture** (compatible with existing callers):
-  `./scripts/gui_validation/prepare_fixture.sh <fixture-dir>`
-- **Library preset** (bundled Rules Book from `Sources/SpinLabApp/config/` + synthetic batch `PN99` / sample `PN99|b|STO|111`):
-  `./scripts/gui_validation/prepare_fixture.sh --preset library <fixture-dir>`
-- **RT preset** (`library` preset + synthetic PPMS `.dat` measurement & `.spinlab.json` sidecar):
-  `./scripts/gui_validation/prepare_fixture.sh --preset rt <fixture-dir>`
-
-- **3w preset** (`library` preset + synthetic PPMS RT curve and eight multi-temperature (10-300 K) Zurich LVM 3ω field sweeps with sidecars, device `0deg`; the Library is already condition-converted so the #407 review sheet stays closed):
-  `./scripts/gui_validation/prepare_fixture.sh --preset 3w <fixture-dir>`
-  It uses the file layout, not standard Datasets, so the device dimensions are typed in the flow instead of read from a Sample device table.
-- **3w-batch preset** (`three_omega_batch_screening_flow.js`): exports `ThreeOmegaBatchOverviewTests` (or reuses `--export-dir <dir>`), replaces `library/batches`, installs `docs/architecture/spinlab/rules/measurement_mappings.default.json` as `measurement_mappings.json`, copies `incoming_batch/`, and rewrites `pending_imports.json` paths to the isolated fixture:
-  `./scripts/gui_validation/prepare_fixture.sh --preset 3w-batch [--export-dir <dir>] <fixture-dir>`
+- **Empty V2 Library** with isolation markers and no seeded rules or records. Run `./scripts/gui_validation/prepare_fixture.sh <fixture-dir>`.
+- **Library** with the bundled Rules Book and synthetic Batch PN99. Its Sample lives under `records/samples/<sampleUID>`. Run `./scripts/gui_validation/prepare_fixture.sh --preset library <fixture-dir>`.
+- **Exported V2 Library** with the bundled Rules Book. Run `./scripts/gui_validation/prepare_fixture.sh --preset library --export-dir <exported-library> <fixture-dir>`. This uses the exported Library alone, without a PN99 Sample. Supply a synthetic test export in a separate directory.
+- **3w-batch** uses the synthetic export from `ThreeOmegaBatchOverviewTests`, including the Library, incoming files and pending queue. It installs the default measurement mappings and rewrites the incoming paths for the isolated fixture. Run `./scripts/gui_validation/prepare_fixture.sh --preset 3w-batch [--export-dir <dir>] <fixture-dir>`.
 
 Target directories must be empty or non-existent, non-symlink, and outside the repo and real Application Support paths.
 
@@ -139,29 +131,27 @@ Target directories must be empty or non-existent, non-symlink, and outside the r
 Default root: `~/Library/Caches/spinlab-gui-work/<task-id>/` (override via `SPINLAB_GUI_WORK_ROOT`, still subject to symlink/overlap safety checks).
 
 ```zsh
-WORK=$(./scripts/gui_validation/workspace.sh init pr290 --preset rt)
+WORK=$(./scripts/gui_validation/workspace.sh init pr290 --preset library)
 ./scripts/gui_validation/build_test_bundle.sh "$WORK/app" >/dev/null
 APP="$WORK/app/SpinLabGUITest.app"
 
 RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
-./scripts/gui_validation/preflight.sh --preset rt "$APP" "$RUN_DIR/fixture"
+./scripts/gui_validation/preflight.sh --preset library "$APP" "$RUN_DIR/fixture"
 ./scripts/gui_validation/prod_fingerprint.sh > "$RUN_DIR/prod_before.txt"
 ./scripts/gui_validation/launch.sh "$APP" "$RUN_DIR/fixture" "$RUN_DIR/run.json"
-./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/rt_workflow_flow.js
-./scripts/gui_validation/verify_rt_artifacts.sh "$RUN_DIR/fixture"
 ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/library_preset_flow.js
 ./scripts/gui_validation/finish.sh "$RUN_DIR/run.json" "$RUN_DIR/prod_before.txt"
 ```
 
-- **3ω plot display units** (`3w` preset; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
+- **3ω plot display units** (use the `resultWithoutChoosingRT` export described below with `--preset library --export-dir <exported-library>`; screenshots for each claim are written to `SPINLAB_GUI_SHOTS_DIR`, which must exist):
   `mkdir -p "$RUN_DIR/shots"; SPINLAB_GUI_SHOTS_DIR="$RUN_DIR/shots" ./scripts/gui_validation/run_flow.sh "$RUN_DIR/run.json" scripts/gui_validation/three_omega_units_flow.js`
   The flow asserts the default units on the Scaling Law and Temperature Dependence axes, a same-dimension unit change, and a refused wrong-dimension unit, reading every value back from the app.
 - **How a saved 3ω result came about** (queue flow `three_omega_sample_result`): the fixture is the V2 Library that `resultWithoutChoosingRT` exports with `SPINLAB_3W_RESULT_GUI_EXPORT_DIR=<new dir>`. The flow writes α and β from the Workbench, types a number over α in the Library and reads the line under each value; the verifier also checks what `sample.json` holds.
-- **Sample gallery and restart** (`sample_gallery_flow.js`): export a synthetic V2 Library with `SPINLAB_GALLERY_GUI_EXPORT_DIR=<new dir> swift test --filter SampleGalleryTests`. As for the Detail fixture below, replace the `library` preset’s synthetic batches with this export. Run twice with separate screenshot directories, closing and relaunching the same fixture between runs. Require four figures and a new save on the first run, five after restart and AHE on the second Sample on the second run.
-- **Library Detail pane fit and move-photo sheet** (`library_detail_fit_flow.js`, screenshots in `SPINLAB_GUI_SHOTS_DIR`): export the two-Batch standard Library with `SPINLAB_DETAIL_GUI_EXPORT_DIR=<new dir> swift test --filter LibraryDetailPaneFitTests`, make a `library` preset fixture, delete its `library/batches`, copy the exported Library over `library/`, then run the flow on a fresh launch.
-- **Workbench speed on a real-size V2 Library** (`v2_real_size_rt_flow.js`, `v2_real_size_afm_flow.js`; one fresh launch per flow): export the synthetic Library with `SPINLAB_REAL_SIZE_EXPORT_DIR=<new dir> SPINLAB_REAL_SIZE_TIMING=1 swift test --filter RealSizeWorkbench` (it also prints the headless timings), make a `library` preset fixture, delete its `library/batches`, copy the exported Library over `library/`, then run the flows with `SPINLAB_GUI_SHOTS_DIR` set. Each flow takes one screenshot per second without reading the Accessibility tree (reading it loads the app's main thread and distorts the timing); the first screenshot equal to the last one is the time to result.
+- **Sample gallery and restart** (`sample_gallery_flow.js`): export a synthetic V2 Library with `SPINLAB_GALLERY_GUI_EXPORT_DIR=<new dir> swift test --filter SampleGalleryTests`. Prepare the fixture with `--preset library --export-dir <exported-library>`. Run twice with separate screenshot directories, closing and relaunching the same fixture between runs. Require four figures and a new save on the first run, five after restart and AHE on the second Sample on the second run.
+- **Library Detail pane fit and move-photo sheet** (`library_detail_fit_flow.js`, screenshots in `SPINLAB_GUI_SHOTS_DIR`): export the two-Batch standard Library with `SPINLAB_DETAIL_GUI_EXPORT_DIR=<new dir> swift test --filter LibraryDetailPaneFitTests`, prepare the fixture with `--preset library --export-dir <exported-library>`, then run the flow on a fresh launch.
+- **Workbench speed on a real-size V2 Library** (`v2_real_size_rt_flow.js`, `v2_real_size_afm_flow.js`; one fresh launch per flow): export the synthetic Library with `SPINLAB_REAL_SIZE_EXPORT_DIR=<new dir> SPINLAB_REAL_SIZE_TIMING=1 swift test --filter RealSizeWorkbench` (it also prints the headless timings), prepare the fixture with `--preset library --export-dir <exported-library>`, then run the flows with `SPINLAB_GUI_SHOTS_DIR` set. Each flow takes one screenshot per second without reading the Accessibility tree (reading it loads the app's main thread and distorts the timing); the first screenshot equal to the last one is the time to result.
 - **Reset fixture between runs** (refuses if active lock points to the workspace):
-  `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset rt`
+  `./scripts/gui_validation/workspace.sh reset-fixture pr290 --preset library`
 - **Clean up task workspace** (only deletes directories carrying `.spinlab-gui-work-root` with no active lock):
   `./scripts/gui_validation/workspace.sh clean pr290`
 
@@ -171,6 +161,6 @@ RUN_DIR=$(./scripts/gui_validation/workspace.sh new-run pr290)
 - **Preflight fails on GUI lock**: Another GUI run is active (`cat ~/Library/Caches/spinlab-gui-validation.lock/run`). Confirm with `ps aux | grep SpinLabGUITest` before ever removing the lock manually.
 - **Preflight fails on permissions**: Grant Accessibility and Screen Recording to `CuaDriver.app` (`cua-driver permissions status --json`).
 - **Selftest exits 78**: Isolated launch refused a path (symlink, missing `.spinlab-isolated-test-root`, or overlap with real settings). Re-run `selftest.sh <app> <fixture>` directly to read the JSON refusal reason.
-- **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/`, and verify the preset matches the flow (`rt` for `rt_workflow_flow.js`).
+- **`run_flow.sh` times out waiting for an element**: Check the returned `error` message (`timeout waiting for ...`), inspect the exact `accessibilityIdentifier` in `Sources/SpinLabApp/`, and verify the preset matches the flow.
 - **A flow waits on a system file or folder picker**: the Open/Save panel (`NSOpenPanel`) is not SpinLab's window, and background Accessibility cannot browse it (Cmd+Shift+G does not open its go-to sheet). A flow that has to drive it fails at that step, and the queue stops it after the second such failure. Reach the same saved data through the app's own non-GUI entry, as `archive_folders_settings_flow.js` does with `--inbox-agent archive-folders`, and check in the GUI that the result is shown; the picker step itself stays unverified and is listed as such.
 - **`finish.sh` fails on production fingerprint**: Do not ignore. Inspect the `diff` output and timestamps against launch time (e.g., concurrent `swift test` runs write `logs/app_events.log`).

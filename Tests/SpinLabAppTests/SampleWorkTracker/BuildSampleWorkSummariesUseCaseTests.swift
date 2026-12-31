@@ -6,12 +6,6 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
 
     private let defaultAppliedAt = Date(timeIntervalSince1970: 1_700_000_000)
 
-    private func makeUseCase(chartLinkedBySample: [String: Set<String>] = [:]) -> BuildSampleWorkSummariesUseCase {
-        BuildSampleWorkSummariesUseCase { sampleKey in
-            chartLinkedBySample[sampleKey] ?? []
-        }
-    }
-
     private func makeWorkflowColumn(id: String, displayName: String) -> BuildSampleWorkSummariesUseCase.WorkflowColumn {
         .init(id: id, displayName: displayName)
     }
@@ -26,10 +20,10 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         workflowCanonicalID: String = "3w",
         workflowDisplayName: String = "3ω",
         appliedAt: Date? = nil,
-        id: String = UUID().uuidString
+        id: String? = nil
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            sidecarPath: "",
             measurementFilePath: measurementFilePath,
             sourceFilePath: sourceFilePath,
             workflowID: workflowID,
@@ -40,16 +34,18 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
             sampleSubstrate: sampleSubstrate,
             conditions: [:],
             channels: [],
-            appliedAt: appliedAt ?? defaultAppliedAt
+            appliedAt: appliedAt ?? defaultAppliedAt,
+            inputRef: .datasetV2(datasetID: id ?? URL(fileURLWithPath: sourceFilePath).lastPathComponent,
+                                 sourceID: "src", sampleUID: sampleKey, originalFileName: "same-name.dat", channelIDs: [])
         )
     }
 
     private func execute(
         hits: [WorkflowMeasurementSearchHit],
         workflowColumns: [BuildSampleWorkSummariesUseCase.WorkflowColumn],
-        chartLinkedBySample: [String: Set<String>] = [:]
+        linked: Set<String> = []
     ) async throws -> [SampleWorkSummary] {
-        let useCase = makeUseCase(chartLinkedBySample: chartLinkedBySample)
+        let useCase = BuildSampleWorkSummariesUseCase { linked }
         return try await useCase.execute(
             .init(
                 hits: hits,
@@ -89,7 +85,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         let summaries = try await execute(
             hits: [hit],
             workflowColumns: [makeWorkflowColumn(id: "3w", displayName: "3ω")],
-            chartLinkedBySample: ["PN70|B|STO|111": ["run1.dat"]]
+            linked: ["run1.dat"]
         )
 
         guard let row = summaries.first?.workflowRows.first else {
@@ -109,7 +105,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         let summaries = try await execute(
             hits: hits,
             workflowColumns: [makeWorkflowColumn(id: "3w", displayName: "3ω")],
-            chartLinkedBySample: ["PN70|B|STO|111": ["run1.dat"]]
+            linked: ["run1.dat"]
         )
 
         guard let row = summaries.first?.workflowRows.first else {
@@ -184,7 +180,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         XCTAssertEqual(summary.workflowRows.map { $0.workflowID }, ["3w", "IV"])
     }
 
-    func test_chartLinkedBasenameFromOtherWorkflow_doesNotCountTowardThisWorkflow() async throws {
+    func test_linkedDatasetFromOtherWorkflow_doesNotCountTowardThisWorkflow() async throws {
         let hits = [
             makeHit(sourceFilePath: "/tmp/3w_run.dat", workflowCanonicalID: "3w", workflowDisplayName: "3ω"),
             makeHit(sourceFilePath: "/tmp/iv_run.dat", workflowID: "IV", workflowCanonicalID: "IV", workflowDisplayName: "IV")
@@ -195,7 +191,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
                 makeWorkflowColumn(id: "3w", displayName: "3ω"),
                 makeWorkflowColumn(id: "IV", displayName: "IV")
             ],
-            chartLinkedBySample: ["PN70|B|STO|111": ["iv_run.dat"]]
+            linked: ["iv_run.dat"]
         )
 
         guard let summary = summaries.first else {
@@ -319,7 +315,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         XCTAssertEqual(summary.displayTitle, "Unknown / Unmatched")
     }
 
-    func test_duplicateHitsSameSourceBasename_countOnce() async throws {
+    func test_duplicateHitsSameDataset_countOnce() async throws {
         let hits = [
             makeHit(sourceFilePath: "/tmp/one/run1.dat"),
             makeHit(sourceFilePath: "/var/tmp/another/run1.dat")
@@ -343,7 +339,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         let summaries = try await execute(
             hits: [hit],
             workflowColumns: [makeWorkflowColumn(id: "3w", displayName: "3ω")],
-            chartLinkedBySample: ["PN70|B|STO|111": []]
+            linked: []
         )
 
         guard let row = summaries.first?.workflowRows.first else {

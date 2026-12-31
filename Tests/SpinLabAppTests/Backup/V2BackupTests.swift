@@ -46,7 +46,7 @@ struct V2BackupTests {
         var now = try F.contents(restored)
         #expect(now.removeValue(forKey: LibraryV2BackupService.restoredMarkerPath) != nil)
         #expect(now == original)
-        #expect(LibraryLayoutRouter.resolve(rootURL: restored).isV2)
+        #expect(LibraryLayoutRouter.resolve(rootURL: restored) == .v2)
 
         // The restored Library works: the unfinished import is rolled back and the data of both channels reads as before.
         let service = LibraryAssetService(libraryStore: LibraryStore())
@@ -482,7 +482,7 @@ struct V2BackupTests {
             mode: "--restore-v2-backup", arguments: ["--restore-v2-backup", "--backup", snapshot.path, "--target", target.path],
             environment: .init(settingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")), isolation: nil)
         )
-        #expect(output == "Restored." && LibraryLayoutRouter.resolve(rootURL: target).isV2)
+        #expect(output == "Restored." && LibraryLayoutRouter.resolve(rootURL: target) == .v2)
     }
 
     @Test("Both markers prevent writes, including unreadable marker contents",

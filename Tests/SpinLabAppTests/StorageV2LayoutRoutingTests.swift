@@ -54,6 +54,8 @@ struct StorageV2LayoutRoutingTests {
         }
         let before = try V2BackupFixture.contents(root)
         let paths = try fm.subpathsOfDirectory(atPath: root.path).sorted()
+        #expect(LibraryStore().verifyRoot(at: root) == nil)
+        #expect(throws: LibraryLayoutError.self) { try LibraryStore().ensureRootDirectories(at: root) }
         let lease = LibraryWriteLease()
         defer { lease.release() }
         guard case let .readOnly(reason) = LibraryOpenGuard.acquire(lease, rootURL: root) else {
@@ -163,64 +165,6 @@ struct StorageV2LayoutRoutingTests {
     }
 
     // MARK: - 1. V1 Regression (both batch path forms)
-
-    @Test("Unmarked V1 libraries (preferred, legacy, and mixed) resolve as V1 and work without regression")
-    func v1BothBatchFormsWork() throws {
-        let root = try makeTempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let store = LibraryStore()
-        try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: false)
-        try store.ensureRootDirectories(at: root)
-        #expect(store.resolveLayout(at: root) == .v1)
-
-        // Create a legacy-layout batch directly under batches/<batchID>/
-        let legacyBatchURL = store.legacyBatchDirectoryURL(root, batchID: "PN101")
-        let legacySampleURL = legacyBatchURL.appending(path: "samples/PN101-STO", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: legacySampleURL, withIntermediateDirectories: true)
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
-        let legacyBatch = LibraryBatch(
-            id: "PN101", displayName: "PN101", sheetName: "", metadata: [:],
-            numericTags: [:], numericDisplay: [:], sampleKeys: ["PN101-STO"], updatedAt: now
-        )
-        let legacySample = LibrarySample(
-            id: "PN101-STO", displayName: "PN101 - STO", batchId: "PN101",
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO", "001"],
-            substrateTags: ["STO"], metadata: [:], numericTags: [:], numericDisplay: [:],
-            updatedAt: now, sampleUID: SampleIdentityRule.makeRandomUID()
-        )
-        try store.writeBatchChecked(legacyBatch, to: legacyBatchURL)
-        try store.writeSampleChecked(legacySample, to: legacySampleURL)
-
-        // Create a preferred-layout batch via NativeSampleCreationService
-        let creation = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let outcome = creation.createSample(
-            draft: CreateNativeSampleDraft(batchId: "PN102", substrateDescription: "MgO(001)"),
-            rootURL: root,
-            libraryStore: store,
-            settings: .default
-        )
-        guard case .success(let createdSample, _, let synced) = outcome else {
-            Issue.record("Expected V1 preferred batch creation to succeed, got \(outcome)")
-            return
-        }
-        #expect(synced.batches.contains(where: { $0.id == "PN101" }))
-        #expect(synced.batches.contains(where: { $0.id == "PN102" }))
-        #expect(synced.samples.contains(where: { $0.id == "PN101-STO" }))
-        #expect(synced.samples.contains(where: { $0.id == createdSample.id }))
-
-        // Trash, restore, permanent delete on V1
-        let trashed = try store.moveSampleToTrash(sample: createdSample, rootURL: root)
-        #expect(trashed.isTrashed)
-        let restored = try store.restoreSampleFromTrash(sample: trashed, rootURL: root)
-        #expect(!restored.isTrashed)
-        let trashedAgain = try store.moveSampleToTrash(sample: restored, rootURL: root)
-        try store.permanentlyDeleteTrashedSample(sample: trashedAgain, rootURL: root)
-        let afterDelete = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(!afterDelete.samples.contains(where: { $0.id == createdSample.id }))
-    }
-
-    // MARK: - 2. Version detection & fail-closed matrix
 
     @Test("Layout router fail-closed matrix rejects unmarked records, unknown versions, corrupt markers, and mixed layouts")
     func failClosedLayoutMatrix() throws {
@@ -353,7 +297,9 @@ struct StorageV2LayoutRoutingTests {
         // Trash -> restore -> permanent delete on V2
         let trashed = try store.moveSampleToTrash(sample: sample1, rootURL: root)
         #expect(trashed.isTrashed)
-        try store.permanentlyDeleteTrashedSample(sample: trashed, rootURL: root)
+        let assets = LibraryAssetService(libraryStore: store)
+        let plan = try assets.planPermanentSampleDeletion(sampleUIDs: [uid1], rootURL: root)
+        _ = try assets.commitPermanentSampleDeletion(plan: plan, operationID: "remove", rootURL: root)
         #expect(!FileManager.default.fileExists(atPath: expectedSampleJSON.path))
         try assertV2Invariants(at: root)
     }
@@ -396,15 +342,15 @@ struct StorageV2LayoutRoutingTests {
 
     // MARK: - 5. Unmigrated consumer V2 write protection
 
-    @Test("Unmigrated V1 artifact/sidecar/measurement/chart writers refuse on V2 without creating V1 paths")
-    func unmigratedConsumersRefuseOnV2() throws {
+    @Test("A missing target and backup without a lease leave the Library unchanged")
+    func missingTargetAndBackupRequireAuthorization() throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
         let uid = SampleIdentityRule.makeRandomUID()
-        guard case .success(let sample, _, let index) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
+        guard case .success = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: "PN400", substrateDescription: "STO(001)", sampleUID: uid),
             rootURL: root,
             libraryStore: store,
@@ -414,26 +360,17 @@ struct StorageV2LayoutRoutingTests {
             return
         }
 
-        // 3. MeasurementSets
         let dummyFile = root.appending(path: "tmp_source.dat")
         try Data("x,y\n0,1\n".utf8).write(to: dummyFile)
         defer { try? FileManager.default.removeItem(at: dummyFile) }
-        #expect(throws: LibraryLayoutError.self) {
-            try store.saveMeasurementSets([MeasurementSet(id: "s1", name: "Set 1", workflow: "ahe", memberFileNames: [], createdAt: Date())], for: sample, rootURL: root)
-        }
-
-        // 4. InboxArchiveApplyService
         let pending = SpinLabDomain.PendingImport(
             fileName: "tmp_source.dat",
             sourceFilePath: dummyFile.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints()
         )
-        let target = SpinLabDomain.RouteTarget(sampleId: sample.id)
-        #expect(throws: LibraryLayoutError.self) {
+        #expect(throws: LibraryAssetError.self) {
             _ = try InboxArchiveApplyService().apply(
                 pending: pending,
-                targets: [target],
-                libraryIndex: index,
                 libraryStore: store,
                 libraryRootURL: root
             )

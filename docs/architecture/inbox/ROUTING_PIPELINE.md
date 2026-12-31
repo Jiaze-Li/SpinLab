@@ -5,7 +5,7 @@ A dropped file becomes a pending item with a parsed reading, a route plan and a 
 ## Intake
 
 1. `InboxImportFilterService` expands the dropped files and folders (hidden files skipped) and keeps files whose extension is in `import_filters.json` `supportedFileExtensions` and not in `ignoredFileExtensions`; both lists are read live from the active Rules Book.
-2. Duplicates are dropped before a pending item exists. The rule is in [`specs/01_PRODUCT_RULES.md`](../../../specs/01_PRODUCT_RULES.md) (Safety contract). Implementation: `DuplicateGuard` refuses a file whose normalised original path or case-insensitive file name, and then `InboxFeatureStore.startImportFiles` one whose SHA-256 content fingerprint (`ContentFingerprintService`), is already in the pending queue, in the Workbench's archived records, in a V1 Library's `batches/**/measurements/` files or sidecars (`SpinLabAppState+ImportDeduplication.swift`), or earlier in the same drop. In a V2 Library the per-Sample check is `V2DuplicateSourceCheck`, shown when targets are confirmed.
+2. [Duplicate imports](../../../specs/01_PRODUCT_RULES.md) are checked before a pending item exists. `DuplicateGuard` compares normalized original paths and case-insensitive file names. `InboxFeatureStore.startImportFiles` compares SHA-256 fingerprints through `ContentFingerprintService`. Both check the pending queue, archived Workbench records and earlier files in the same drop. When targets are confirmed, `V2DuplicateSourceCheck` separately checks each Sample for duplicate Source content.
 3. `SpinLabImportPipeline` (`ImportPipeline.swift`) turns each accepted file into a `PendingImport` carrying the filename reading.
 
 ## Layers

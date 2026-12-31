@@ -21,14 +21,6 @@ private final class MockRuleLoader: @unchecked Sendable, RuleProviding {
     }
 }
 
-private struct FakeRuleProvider: SpinLabRuleProviding {
-    func loadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
-    func reloadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
-    func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
-    func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
-    func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }
-}
-
 // MARK: - Tests
 
 @Suite("V5.1.14 Shared Singleton Absence (INV-16)", .serialized, .rulesGlobalState)
@@ -54,49 +46,5 @@ struct V5114SharedSingletonAbsenceTests {
             #expect(mockLoader.calls.contains(.bumpRuleSetVersion),
                     "injected ruleLoader must receive bumpRuleSetVersion() after save")
         }
-    }
-
-    // INV-16b: InboxArchiveApplyService routes audit through injected AuditLogging
-    @Test("INV-16b: InboxArchiveApplyService routes audit log through injected AuditLogging")
-    func applyAuditUsesInjectedLogger() throws {
-        let fakeAudit = RecordingAuditLogger()
-        let service = InboxArchiveApplyService(auditLogger: fakeAudit)
-
-        let pending = SpinLabDomain.PendingImport(
-            fileName: "test.dat",
-            sourceFilePath: "/nonexistent/\(UUID().uuidString)/test.dat",
-            parsedHints: SpinLabDomain.ParsedFilenameHints()
-        )
-        let libraryIndex = LibraryIndex(
-            createdAt: Date(timeIntervalSince1970: 0),
-            updatedAt: Date(timeIntervalSince1970: 0),
-            registryInternalPath: nil,
-            registrySourcePath: nil,
-            batches: [],
-            samples: []
-        )
-
-        do {
-            _ = try service.apply(
-                pending: pending,
-                targets: [],
-                libraryIndex: libraryIndex,
-                libraryStore: LibraryStore(),
-                libraryRootURL: URL(fileURLWithPath: "/tmp/inv16-library")
-            )
-        } catch {
-            // Expected: sourceFileNotFound; audit event was logged before throwing
-        }
-
-        #expect(fakeAudit.importEvents.count >= 1,
-                "injected AuditLogging must receive logImportEvent() instead of AuditLogger.shared")
-    }
-
-    // INV-16c: InboxArchiveApplyService init accepts SpinLabRuleProviding substitute (compile-time)
-    @Test("INV-16c: InboxArchiveApplyService init accepts SpinLabRuleProviding substitute")
-    func applyServiceAcceptsRuleProviderSubstitute() {
-        let fakeProvider = FakeRuleProvider()
-        let service = InboxArchiveApplyService(ruleProvider: fakeProvider)
-        _ = service
     }
 }

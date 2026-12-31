@@ -24,7 +24,6 @@ struct ThreeOmegaCoverageLoader {
         guard let rootPath = settings.rootPath, !rootPath.isEmpty else { return [] }
         return await Task.detached(priority: .utility) {
             (try? LibraryRootAccess().withAccess(settings: settings) { rootURL in
-                guard case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) else { return [] }
                 return try ThreeOmegaCoverageLoader().facts(rootURL: rootURL)
             }) ?? []
         }.value

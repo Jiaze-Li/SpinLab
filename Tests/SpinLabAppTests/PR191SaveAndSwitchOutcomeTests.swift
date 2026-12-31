@@ -25,7 +25,7 @@ struct PR191SaveAndSwitchOutcomeTests {
             substrateRaw: "", substrateDisplay: "", substrateTokens: [],
             substrateTags: [], metadata: [:], orderedMetadata: [],
             numericTags: [:], numericDisplay: [:],
-            sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date()
+            sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date(), sampleUID: "smp_" + id.lowercased()
         )
     }
 
@@ -46,7 +46,7 @@ struct PR191SaveAndSwitchOutcomeTests {
             id: "B1", displayName: "B1", sheetName: "STO", metadata: [:], numericTags: [:],
             numericDisplay: [:], sampleKeys: ["A", "C"], updatedAt: Date()
         )
-        try store.initializeLegacyFixture(at: root)
+        try store.initializeV2Library(at: root)
         try store.createDrawer(for: makeSample("A"), batch: batch, rootURL: root)
         try store.createDrawer(for: makeSample("C"), batch: batch, rootURL: root)
         let index = try store.syncIndexFromFilesystem(rootURL: root)
@@ -64,7 +64,7 @@ struct PR191SaveAndSwitchOutcomeTests {
         let result = appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "B1", sampleId: "C"))
         #expect(result != .committed, "dirty draft must defer the navigation")
         #expect(lib.hasPendingSelectionChange())
-        let file = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "A").appending(path: "sample.json")
+        let file = store.sampleDirectoryURL(root, batchID: "B1", sampleKey: "smp_a").appending(path: "sample.json")
         return Fixture(root: root, appState: appState, sampleAFile: file)
     }
 
