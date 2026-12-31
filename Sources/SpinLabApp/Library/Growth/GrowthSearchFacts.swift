@@ -16,21 +16,6 @@ enum GrowthSearchFacts {
         }
     }
 
-    /// One dictionary of numeric Tag values per layer, in record order.
-    static func layerNumbers(forSampleUID uid: String, in record: GrowthBatchRecord) -> [[String: Double]] {
-        record.layers(forSampleUID: uid).map { layer in
-            var numbers: [String: Double] = [:]
-            for (tag, value) in layer.parameters {
-                switch value {
-                case .double(let d): numbers[tag] = d
-                case .integer(let i): numbers[tag] = Double(i)
-                default: break
-                }
-            }
-            return numbers
-        }
-    }
-
     struct Condition: Sendable {
         var tagIDs: [String]
         var expected: Double

@@ -43,9 +43,11 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/Storage/LibraryPathResolver.swift` — root-relative path construction with root-escape checks (shared by Library and Workbench)
 - `Sources/SpinLabApp/Library/Storage/LibraryChartIndexStore.swift` — chart index codec with missing-vs-corrupt read policy
 - `Sources/SpinLabApp/Library/Storage/LibraryMeasurementDataStore.swift` — measurement data codec with missing-vs-corrupt read policy
-- `Sources/SpinLabApp/Library/Storage/WorkbenchResultRecords.swift` — stored formats of Workbench results per sample: run manifests, results index, measurement-plot index and measurement data store (Workbench writes them, Library reads them)
+- `Sources/SpinLabApp/Library/Domain/WorkbenchResultRecords.swift` — stored formats of Workbench results per sample: run manifests, results index, measurement-plot index and measurement data store (Workbench writes them, Library reads them)
 - `Sources/SpinLabApp/Library/Storage/WorkbenchArtifactIdentity.swift` — chart and metric identity keys used in those stored formats
 - `Sources/SpinLabApp/Library/Logic/LoadMeasurementPlotIndexUseCase.swift` — reads the measurement plot index to discover charts
+- `Sources/SpinLabApp/Library/State/SamplePlotsOverviewState.swift` — sample grid refresh, index timestamp and load warnings
+- `Sources/SpinLabApp/Library/State/WorkflowGalleryState.swift` — gallery queries, selection and detail loading
 - `Sources/SpinLabApp/Library/UI/MeasurementPlotPreviewPanel.swift` — hover popover with chart thumbnails for one measurement file, with delete
 - `Sources/SpinLabApp/Library/UI/RecomputePreviewPanel.swift` — dry-run diff of a sidecar recompute
 - `Sources/SpinLabApp/Library/UI/RecomputeStaleBannerView.swift` — banner for sidecars computed with old rules

@@ -21,19 +21,6 @@ struct ResultDefinition: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// One confirmed current value of a Sample for a Definition. Stored in that Sample's `sample.json`.
-struct SampleResultValue: Codable, Hashable, Sendable {
-    var value: Double
-    var updatedAt: Date
-    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
-    /// values written before this field existed.
-    var sources: [SampleResultSource]? = nil
-    /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
-    var confirmations: [String]? = nil
-    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
-    var method: SampleResultMethod? = nil
-}
-
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
     var version: Int = 1
     var definitions: [ResultDefinition] = []

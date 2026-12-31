@@ -36,7 +36,7 @@ struct CreateNativeSampleSheetView: View {
     @State private var growthOperationID: String = UUID().uuidString.lowercased()
     @State private var isSaving: Bool = false
     /// Fixed when the form opens so a repeated submit returns the same sample instead of creating another.
-    @State private var pendingSampleUID: String = NativeSampleCreationService.makeSampleUID()
+    @State private var pendingSampleUID: String = SampleIdentityRule.makeRandomUID()
 
     struct SubstrateRow: Identifiable, Equatable {
         let id = UUID()

@@ -71,6 +71,9 @@ WORKFLOW_UI_DIRS = ("UI", "State")
 # Keep previously checked files in scope when their declarations move outside UI or State.
 EXTRA_FILES = (
     "Library/Logic/LibraryResultService.swift",
+    "Library/State/SamplePlotsOverviewState.swift",
+    "Library/State/WorkflowGalleryState.swift",
+    "Library/State/WorkflowThumbnailCache.swift",
     "Workbench/Shell/Logic/HeatmapTitleResolution.swift",
     "Workbench/Shell/Logic/SelectedHitsLayout.swift",
     "Workbench/Plot/PerfCounters.swift",

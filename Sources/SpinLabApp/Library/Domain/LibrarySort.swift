@@ -1,5 +1,6 @@
 import Foundation
 
+/// Natural order shared by batch records, stored paths and drawer lists.
 enum LibrarySort {
     static func batchSortKey(_ value: String) -> (prefix: String, number: Int?, suffix: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
