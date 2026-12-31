@@ -96,6 +96,26 @@ struct StorageV2LayoutRoutingTests {
         #expect(try fm.contentsOfDirectory(atPath: root.path) == [".spinlab-new-records"])
     }
 
+    @Test("Layout paths below a selected root cannot redirect writes",
+          arguments: ["batches", "index", "records", "records/batches", "records/samples", "_spinlab", "_spinlab/layout_version.json"])
+    func refuseRedirectedLayout(path: String) throws {
+        let fm = FileManager.default
+        let root = try makeTempRoot()
+        let other = try makeTempRoot()
+        let store = LibraryStore()
+        let entry = root.appending(path: path)
+        if path != "batches" {
+            try store.initializeV2Library(at: root)
+            try fm.moveItem(at: entry, to: other.appending(path: "target"))
+        }
+        let destination = path == "batches" ? other : other.appending(path: "target")
+        try fm.createSymbolicLink(at: entry, withDestinationURL: destination)
+        #expect(store.resolveLayout(at: root).isInvalid)
+        #expect(throws: LibraryLayoutError.self) { try store.ensureRootDirectories(at: root) }
+        #expect(!store.syncIndexFromFilesystemChecked(rootURL: root).persisted)
+        #expect(!fm.fileExists(atPath: destination.appending(path: "library_index.json").path))
+    }
+
     // MARK: - 1. V1 Regression (both batch path forms)
 
     @Test("Unmarked V1 libraries (preferred, legacy, and mixed) resolve as V1 and work without regression")

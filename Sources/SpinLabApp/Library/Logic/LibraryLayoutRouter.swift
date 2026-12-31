@@ -77,6 +77,20 @@ enum LibraryLayoutRouter {
             return .uninitialized
         }
 
+        // The chosen root may itself be a link. Check each child before descending,
+        // including dangling links that fileExists would treat as missing.
+        for path in ["_spinlab", markerRelativePath, "index", "index/library_index.json", "batches", "samples",
+                     "records", "records/batches", "records/samples", stagingName] {
+            var info = stat()
+            if lstat(rootURL.appending(path: path).path, &info) == 0 {
+                if (info.st_mode & S_IFMT) == S_IFLNK {
+                    return .invalid(.layoutMismatch("Symbolic link at '\(path)' inside the Library."))
+                }
+            } else if errno != ENOENT {
+                return .invalid(.layoutMismatch("Cannot inspect '\(path)' inside the Library."))
+            }
+        }
+
         let markerFile = markerURL(at: rootURL)
         let batchesExists = fileManager.fileExists(atPath: rootURL.appending(path: "batches").path)
         let recordsExists = fileManager.fileExists(atPath: rootURL.appending(path: "records").path)
