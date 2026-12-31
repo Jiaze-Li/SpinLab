@@ -190,6 +190,31 @@ struct InboxAgentApplyTests {
         #expect(throws: (any Error).self) { try FileManager.default.removeItem(at: archive.appending(path: "a/new.csv")) }
     }
 
+    @Test("an archive on another volume gets its copy next to the destination, and still replaces nothing")
+    func archiveOnAnotherVolume() throws {
+        let input = try Self.tempFolder("input")
+        let archive = try Self.tempFolder("archive")
+        defer { [input, archive].forEach { try? FileManager.default.removeItem(at: $0) } }
+        try Self.write("new", "new.csv", in: input)
+        try Self.write("mine", "taken.csv", in: input)
+        try Self.write("theirs", "a/taken.csv", in: archive)
+        var staged: [URL] = []
+        var writer = InboxAgentArchiveWriter(archiveRoot: archive)
+        // As renamex_np answers when only the archive's own folders are on its volume.
+        writer.rename = { from, to in
+            staged.append(from)
+            return InboxAgentArchivePlanner.isInside(from, of: archive) ? AtomicFileWriter.renameWithoutReplacing(from, to: to) : .otherVolume
+        }
+
+        #expect(writer.add(source: input.appending(path: "new.csv"), expectedSHA256: Self.sha("new"), at: "a/new.csv") == .added)
+        #expect(writer.add(source: input.appending(path: "taken.csv"), expectedSHA256: Self.sha("mine"), at: "a/taken.csv") == .conflict)
+        #expect(Self.treeState(archive).filter { $0.value != "dir" }.keys.sorted() == ["a/new.csv", "a/taken.csv"])
+        #expect(Self.read("a/taken.csv", in: archive) == "theirs")
+        // Once outside, once next to the destination, and neither copy is left behind.
+        #expect(staged.map { InboxAgentArchivePlanner.isInside($0, of: archive) } == [false, true])
+        #expect(staged.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+    }
+
     @Test("the no-replace rename refuses a taken name")
     func renameRefusesTakenName() throws {
         let folder = try Self.tempFolder("rename")

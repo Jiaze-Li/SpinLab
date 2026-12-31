@@ -18,7 +18,7 @@ This page says how to work. The science and the data rules live in their own doc
 
 ## Boundaries
 
-- **Read only by default.** Never run a command that writes as a way to look at data. The table below is the one list of what each agent command does and whether anything may leave this Mac; `scripts/check_agent_command_effects.py` fails when a command of the [agent command line](architecture/inbox/AGENT_CLI.md) is missing from it.
+- **Read only by default.** Never run a command that writes as a way to look at data, and never edit Library files directly ([rule](../specs/01_PRODUCT_RULES.md#library-metadata-editing)). The table below is the one list of what each agent command does and whether anything may leave this Mac; `scripts/check_agent_command_effects.py` fails when a command of the [agent command line](architecture/inbox/AGENT_CLI.md) is missing from it.
 
 | Kind of action | Commands | Writes | May leave this Mac |
 |---|---|---|---|
