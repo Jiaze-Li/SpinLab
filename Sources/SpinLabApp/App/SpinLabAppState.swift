@@ -51,7 +51,6 @@ final class SpinLabAppState {
     @ObservationIgnored
     var isInteractionSnapshotFlushPending = false
     @ObservationIgnored
-    @ObservationIgnored
     lazy var inboxFacade = InboxFacade(
         inboxWorkflowService: inboxWorkflowService,
         inboxStore: inboxFeatureStore,

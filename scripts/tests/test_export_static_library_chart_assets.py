@@ -303,3 +303,22 @@ def test_v2_library_without_asset_database_warns_instead_of_exporting_nothing_si
     assert result.returncode == 0, result.stderr + "\n" + result.stdout
     codes = [warning["code"] for warning in _read_report(output_dir)["warnings"]]
     assert codes == ["v2_asset_database_missing"]
+
+
+@pytest.mark.parametrize("relative", ["index", "index/library_index.json"])
+def test_linked_index_refused_before_writing(tmp_path: Path, relative: str) -> None:
+    root = tmp_path / "library"
+    initialize_library(root)
+    _setup_library_index(root)
+    path = root / relative
+    external = path.rename(tmp_path / "external")
+    path.symlink_to(external)
+    output = tmp_path / "out"
+    previous = output / "data" / "library.json"
+    _write_json(previous, {"previous": True})
+    before = previous.read_bytes()
+
+    result = _run_export(root, output)
+    assert result.returncode == 2, result.stderr + result.stdout
+    assert "library index" in result.stderr
+    assert previous.read_bytes() == before

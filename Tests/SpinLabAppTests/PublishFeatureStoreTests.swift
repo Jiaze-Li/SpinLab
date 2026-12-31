@@ -109,10 +109,13 @@ struct PublishFeatureStoreTests {
     }
 
     @Test("a second trigger while running does not start another run")
-    func reentrancyGuard() async {
+    func reentrancyGuard() async throws {
+        let library = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: library) }
+        try LibraryStore().initializeV2Library(at: library)
         let publisher = GatedPublisher(exitCode: 0, lines: ["No web snapshot changes to publish"])
         let state = makeState(publisher)
-        state.library.librarySettings.rootPath = "/chosen/library"
+        state.library.librarySettings.rootPath = library.path
         state.library.librarySettings.webLibraryRepoPath = "/chosen/web-repo"
         state.publish.publishWebLibrary(trigger: .manual)
         state.publish.publishWebLibrary(trigger: .automatic)
@@ -120,9 +123,9 @@ struct PublishFeatureStoreTests {
         #expect(state.publish.trigger == .manual)
         for _ in 0..<100 where state.publish.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
         #expect(publisher.calls == 1)
-        #expect(publisher.libraryRoots == ["/chosen/library"])
+        #expect(publisher.libraryRoots == [library.path])
         #expect(publisher.webRepoRoots == ["/chosen/web-repo"])
-        #expect(state.publish.libraryRootPath == "/chosen/library")
+        #expect(state.publish.libraryRootPath == library.path)
         #expect(state.publish.webRepoPath == "/chosen/web-repo")
         #expect(state.publish.outcome == .noChanges)
     }
@@ -209,7 +212,10 @@ struct PublishFeatureStoreTests {
     }
 
     @Test("every output line is in before the outcome is decided")
-    func outputIsCompleteBeforeOutcome() async {
+    func outputIsCompleteBeforeOutcome() async throws {
+        let library = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: library) }
+        try LibraryStore().initializeV2Library(at: library)
         var env = AppEnvironment.live()
         let lines = (0..<300).map { "line \($0)" } + ["No web snapshot changes to publish."]
         let publisher = GatedPublisher(exitCode: 0, lines: lines)
@@ -217,7 +223,7 @@ struct PublishFeatureStoreTests {
         for _ in 0..<5 {
             let state = SpinLabAppState(environment: env)
             state.publish.validatePathsOnDisk = false
-            state.library.librarySettings.rootPath = "/chosen/library"
+            state.library.librarySettings.rootPath = library.path
             state.library.librarySettings.webLibraryRepoPath = "/chosen/web-repo"
             state.publish.publishWebLibrary(trigger: .manual)
             for _ in 0..<200 where state.publish.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }

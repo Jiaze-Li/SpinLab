@@ -121,8 +121,8 @@ def main() -> int:
         return 2
 
     index_path = library_root / "index" / "library_index.json"
-    if not index_path.exists():
-        print(f"[spinlab-export] missing library index: {index_path}", file=sys.stderr)
+    if index_path.parent.is_symlink() or index_path.is_symlink() or not index_path.is_file():
+        print(f"[spinlab-export] missing or invalid library index: {index_path}", file=sys.stderr)
         return 2
 
     # The phone form options come from the Rules Book. Read them before anything in the output
