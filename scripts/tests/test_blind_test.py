@@ -274,6 +274,8 @@ def test_an_attempt_without_any_answer_does_not_use_up_the_four(tmp_path, monkey
     monkeypatch.setattr(blind.time, "sleep", lambda s: None)
     blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "m", "jobs": 1, "hours": 1}), folder)
     assert len(asked) == 7 and (folder / "logs/session01.jsonl").exists() and len(list((folder / "logs").glob("*.void*.jsonl"))) == 6
+    for path in (folder / "logs").glob("session01*.jsonl"):   # one attempt, one file: nothing is appended to an earlier stream
+        assert sum(json.loads(line)["type"] == "result" for line in path.read_text().splitlines()) == 1
 
 
 @pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 600)])

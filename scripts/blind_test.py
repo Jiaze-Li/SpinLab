@@ -453,7 +453,7 @@ def pack_numbers(r: Results, samples: list[str], out: Path) -> None:
             with open(out / f"{sample}_{t:g}K.csv", "w", newline="", encoding="utf-8") as f:
                 w = csv.writer(f)
                 w.writerow(header)
-                w.writerows([f"{b:g}", *values] for b, *values in zip(field, *columns))
+                w.writerows([f"{b:g}", *values] for b, *values in zip(field, *columns, strict=True))   # sweeps of unequal length stop the packing
 
 
 def pack_notes(r: Results, samples: list[str], out: Path, captions: str) -> None:
