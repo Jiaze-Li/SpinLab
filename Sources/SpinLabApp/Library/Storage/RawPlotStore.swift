@@ -37,72 +37,54 @@ struct RawPlotStore {
 
     private struct Schema: Decodable { let schema: String }
 
+    /// Listing can use valid siblings. Replacing a Sample's groups requires its whole index.
+    struct IndexScan {
+        fileprivate(set) var records: [RawPlotRecord] = []
+        fileprivate(set) var failures: [String: [String]] = [:]
+
+        fileprivate mutating func failed(_ uid: String, _ reason: String) {
+            failures[uid, default: []].append(reason)
+            AppLogger.shared.warning(.library, "Incomplete raw plot index", metadata: ["sampleUID": uid, "reason": reason])
+        }
+    }
+
     func records() throws -> [RawPlotRecord] {
-        let folder = rootURL.appending(path: Self.indexPath, directoryHint: .isDirectory)
-        guard fileManager.fileExists(atPath: folder.path) else { return [] }
-        let sampleEntries: [URL]
         do {
-            sampleEntries = try fileManager.contentsOfDirectory(
-                at: folder,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: .skipsHiddenFiles
-            )
-        } catch {
-            AppLogger.shared.warning(.library, "Failed to list raw plot index directory", metadata: [
-                "path": folder.path,
-                "reason": error.localizedDescription
-            ])
-            throw error
+            return try scanIndex().records
+        } catch CocoaError.fileReadNoSuchFile {
+            // A new Library has no raw plots until the first draw.
+            return []
         }
-        var results: [RawPlotRecord] = []
-        let decoder = JSONDecoder()
-        for sampleDir in sampleEntries {
-            guard (try? sampleDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
-            let expectedSampleUID = sampleDir.lastPathComponent
-            let files: [URL]
+    }
+
+    func scanIndex() throws -> IndexScan {
+        let folder = rootURL.appending(path: Self.indexPath, directoryHint: .isDirectory)
+        let entries = try fileManager.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles
+        )
+        var scan = IndexScan()
+        for sampleDir in entries {
+            let uid = sampleDir.lastPathComponent
             do {
-                files = try fileManager.contentsOfDirectory(at: sampleDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-            } catch {
-                AppLogger.shared.warning(.library, "Failed to list sample raw plot index directory", metadata: [
-                    "sampleUID": expectedSampleUID,
-                    "reason": error.localizedDescription
-                ])
-                continue
-            }
-            for fileURL in files where fileURL.pathExtension == "json" {
-                let expectedSourceID = fileURL.deletingPathExtension().lastPathComponent
-                do {
-                    let data = try Data(contentsOf: fileURL)
-                    let header = try decoder.decode(Schema.self, from: data)
-                    guard header.schema == RawPlotRecord.schemaName else {
-                        AppLogger.shared.warning(.library, "Unexpected schema in raw plot record", metadata: [
-                            "sampleUID": expectedSampleUID,
-                            "sourceID": expectedSourceID,
-                            "schema": header.schema
-                        ])
-                        continue
+                guard try sampleDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+                let files = try fileManager.contentsOfDirectory(at: sampleDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+                for file in files where file.pathExtension == "json" {
+                    let source = file.deletingPathExtension().lastPathComponent
+                    do {
+                        guard let value = try record(sampleUID: uid, sourceID: source) else {
+                            scan.failed(uid, "\(source): missing record, unexpected schema or identity mismatch.")
+                            continue
+                        }
+                        scan.records.append(value)
+                    } catch {
+                        scan.failed(uid, "\(source): \(error.localizedDescription)")
                     }
-                    let decoded = try decoder.decode(RawPlotRecord.self, from: data)
-                    guard decoded.sampleUID == expectedSampleUID, decoded.sourceID == expectedSourceID else {
-                        AppLogger.shared.warning(.library, "Raw plot record identity disagrees with path", metadata: [
-                            "expectedSampleUID": expectedSampleUID,
-                            "actualSampleUID": decoded.sampleUID,
-                            "expectedSourceID": expectedSourceID,
-                            "actualSourceID": decoded.sourceID
-                        ])
-                        continue
-                    }
-                    results.append(decoded)
-                } catch {
-                    AppLogger.shared.warning(.library, "Failed to read or decode raw plot record", metadata: [
-                        "sampleUID": expectedSampleUID,
-                        "sourceID": expectedSourceID,
-                        "reason": error.localizedDescription
-                    ])
                 }
+            } catch {
+                scan.failed(uid, "Cannot list the Sample directory. \(error.localizedDescription)")
             }
         }
-        return results
+        return scan
     }
 
     /// Whether the curves (readable, expected schema, matching identity) and every picture the record names are on disk with the recorded
@@ -164,11 +146,11 @@ struct RawPlotStore {
     }
 
     /// Removes the records, with their pictures, of Sources that no Sample of the Library has any more. Returns how many.
-    func removeRecords(notIn current: Set<[String]>) throws -> Int {
+    func removeRecords(notIn current: Set<[String]>, from scan: inout IndexScan) throws -> Int {
         guard lease.holdsWritableLease(for: rootURL) else {
             throw AppError.state("this SpinLab does not hold the write lease for the Library")
         }
-        let stale = try records().filter { !current.contains([$0.sampleUID, $0.sourceID]) }
+        let stale = scan.records.filter { !current.contains([$0.sampleUID, $0.sourceID]) }
         for record in stale {
             let folder = imagesURL(record.sampleUID, record.sourceID)
             if fileManager.fileExists(atPath: folder.path) { try fileManager.removeItem(at: folder) }
@@ -176,6 +158,7 @@ struct RawPlotStore {
             if fileManager.fileExists(atPath: curves.path) { try fileManager.removeItem(at: curves) }
             try fileManager.removeItem(at: recordURL(record.sampleUID, record.sourceID))
         }
+        scan.records.removeAll { !current.contains([$0.sampleUID, $0.sourceID]) }
         return stale.count
     }
 
