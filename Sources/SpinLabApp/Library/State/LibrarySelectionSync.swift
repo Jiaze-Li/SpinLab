@@ -1,3 +1,4 @@
+// Reconcile the drawer selection with the available Library groups.
 import Foundation
 
 struct LibrarySelectionSync {
