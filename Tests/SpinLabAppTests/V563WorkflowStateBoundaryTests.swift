@@ -1273,7 +1273,7 @@ struct V563WorkflowStateBoundaryTests {
         store.tabs.tabStates[.rahe1omegaVsT] = TabRenderState(titleOverride: "legacy-1ω")
         store.tabs.tabStates[.rahe3omegaVsT] = TabRenderState(titleOverride: "legacy-3ω")
 
-        let config = store._buildPackConfig()
+        let config = store.buildPackConfig()
 
         #expect(config.activeTab == "rahe")
         #expect(config.tabStates.isEmpty)

@@ -56,6 +56,10 @@ struct LibraryArtifactLayout {
 
     // MARK: - Absolute URLs
 
+    func chartImageURL(for reference: WorkbenchResultReference) throws -> URL {
+        try pathResolver.absoluteURL(for: reference.chartImagePath)
+    }
+
     func resultsIndexURL(sampleKey: String) throws -> URL {
         try pathResolver.absoluteURL(for: resultsIndexRelativePath(sampleKey: sampleKey))
     }

@@ -539,8 +539,6 @@ struct NativeSampleCreationService {
         return .success(sample: sample, batch: batch, syncedIndex: syncedIndex)
     }
 
-    static func makeSampleUID() -> String { SampleIdentityRule.makeRandomUID() }
-
     static func isValidSampleUID(_ value: String) -> Bool { SampleIdentityRule.isValidUID(value) }
 
     /// Validates that an input path component (such as batchId) does not contain

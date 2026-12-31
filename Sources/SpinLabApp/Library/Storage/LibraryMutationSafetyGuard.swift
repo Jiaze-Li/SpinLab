@@ -1,5 +1,6 @@
 import Foundation
 
+/// Blocks reuse of a locator when its stored artifacts cannot be ruled out.
 enum LibraryMutationSafetyError: LocalizedError, Equatable {
     /// AC4: Orphan artifact at samples/<sampleKey>/_spinlab or charts prevents re-creating same legacy locator.
     case orphanArtifactCollision(sampleKey: String, path: String)
@@ -58,6 +59,7 @@ enum LibraryMutationSafetyGuard {
             chartsDir = try layout.pathResolver.absoluteURL(for: chartRelPath)
             workbenchSampleDir = spinlabDir.deletingLastPathComponent()
         } catch {
+            // failure-handled: an unresolved path blocks reuse as an orphan collision.
             return (true, "samples/\(trimmedKey)")
         }
 
@@ -73,7 +75,7 @@ enum LibraryMutationSafetyGuard {
                     return (true, unknownTopLevel.first?.path ?? workbenchSampleDir.path)
                 }
             } catch {
-                // R02: Unreadable directory must fail-closed
+                // failure-handled: an unreadable directory blocks reuse as an orphan collision.
                 return (true, workbenchSampleDir.path)
             }
         }
@@ -89,7 +91,7 @@ enum LibraryMutationSafetyGuard {
                     return (true, spinlabDir.path)
                 }
             } catch {
-                // R02: Unreadable directory must fail-closed
+                // failure-handled: an unreadable directory blocks reuse as an orphan collision.
                 return (true, spinlabDir.path)
             }
         }
@@ -105,7 +107,7 @@ enum LibraryMutationSafetyGuard {
                     return (true, chartsDir.path)
                 }
             } catch {
-                // R02: Unreadable directory must fail-closed
+                // failure-handled: an unreadable directory blocks reuse as an orphan collision.
                 return (true, chartsDir.path)
             }
         }

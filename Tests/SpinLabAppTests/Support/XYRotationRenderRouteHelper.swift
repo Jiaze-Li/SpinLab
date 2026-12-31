@@ -2,7 +2,7 @@ import Foundation
 @testable import SpinLabApp
 
 /// Test-only mirror of the runtime XY Rotation render route
-/// (`XYRotationWorkspaceStore._buildTabRenderPlan`/`_rerenderActiveTab`):
+/// (`XYRotationWorkspaceStore._buildTabRenderPlan`/`rerenderForStyleChange`):
 /// `makeRxxVsPhiDisplayPayload`/`makeRxyVsPhiDisplayPayload` →
 /// `TabRenderManager.buildPipelineInput` → `WorkbenchRenderPipeline.render`.
 ///

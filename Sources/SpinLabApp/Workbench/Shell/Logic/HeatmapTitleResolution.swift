@@ -47,26 +47,3 @@ enum HeatmapTitleResolution {
         return templateTitle(state.titleTemplate, tokens: tokens)
     }
 }
-
-extension WorkbenchHeatmapControlsStore {
-    /// Numeric template values of the analyzed hit: the frozen snapshot, never the live search
-    /// cache. Only a legacy pack without a snapshot falls back to the cache.
-    var titleNumericDisplay: [String: String] {
-        if let analyzedNumericDisplay { return analyzedNumericDisplay }
-        guard let hit = analyzedHit else { return [:] }
-        return cachedSampleNumericDisplay[hit.sampleKey] ?? [:]
-    }
-
-    /// Display state to hand to a render or save: identical to the stored state except that the
-    /// title override carries the effective title (it names the saved Plot) and no title is drawn
-    /// (specs/06 CS-9). Never written back.
-    func heatmapRenderState(_ state: HeatmapTabRenderState, hit: WorkflowMeasurementSearchHit?, numeric: [String: String]) -> HeatmapTabRenderState {
-        var render = state
-        render.showTitle = false
-        render.titleOverride = HeatmapTitleResolution.renderTitleOverride(
-            for: state,
-            tokens: HeatmapTitleResolution.tokens(
-                tab: heatmapTitleTabToken, hit: hit, numeric: numeric))
-        return render
-    }
-}

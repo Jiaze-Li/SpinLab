@@ -7,7 +7,7 @@ import SwiftUI
 /// Displays every experimental plot associated with the selected sample.
 ///
 /// Features:
-/// - Direct read of sample's `results_index.json` via `SamplePlotsOverviewService`
+/// - Sample results loaded by `SamplePlotsOverviewState`
 /// - Surfacing 7 historical unlinked charts and any multi-sample comparison charts
 /// - Instant first-plot preview without vertical scrolling on standard window heights
 /// - Missing PNG detection with explicit placeholder cards and preserved metadata
@@ -33,23 +33,13 @@ struct SamplePlotsOverviewSection: View {
     var onFormalPlotDeleted: (() -> Void)? = nil
     @State private var selectedFormalID: String?
 
-    @State private var items: [WorkflowGalleryItem] = []
+    @State private var overview = SamplePlotsOverviewState()
     @State private var isShowingGallerySheet: Bool = false
     @State private var selectedItemForSheet: WorkflowGalleryItem? = nil
     @State private var fullScreenItem: WorkflowGalleryItem? = nil
     @State private var pendingDeleteRef: WorkbenchResultReference? = nil
     @State private var isShowingDeleteConfirm: Bool = false
     @State private var fallbackDeleteError: String? = nil
-    @State private var lastKnownDiskModDate: Date? = nil
-    @State private var loadIssue: LoadIssue? = nil
-
-    /// Why the grid is empty when it is not simply "no plots saved".
-    enum LoadIssue: Equatable {
-        case noLibraryRoot
-        case libraryRootMissing
-        case indexUnreadable
-    }
-
     private let diskPollTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
     private let cardWidth: CGFloat = 180
 
@@ -70,7 +60,7 @@ struct SamplePlotsOverviewSection: View {
             }
 
             // Content Area
-            if items.isEmpty && formalPlots.isEmpty {
+            if overview.items.isEmpty && formalPlots.isEmpty {
                 emptyStateView
             } else {
                 if let warning = partialLoadWarning {
@@ -91,16 +81,13 @@ struct SamplePlotsOverviewSection: View {
             checkDiskUpdates()
         }
         .onChange(of: sampleKey) { _, _ in
-            lastKnownDiskModDate = nil
+            overview.lastKnownDiskModDate = nil
             fallbackDeleteError = nil
             refreshItems()
             checkDiskUpdates()
         }
         .onChange(of: workbenchResults) { _, _ in
-            if let root = libraryRootURL {
-                SamplePlotsOverviewService.invalidateMultiSampleCache(for: root)
-            }
-            refreshItems()
+            refreshItems(invalidateCache: true)
         }
         .onChange(of: measurementPlotIndex) { _, _ in
             refreshItems()
@@ -117,7 +104,7 @@ struct SamplePlotsOverviewSection: View {
                 initialFormalID: selectedFormalID,
                 loadWarning: partialLoadWarning,
                 onFormalPlotDeleted: onFormalPlotDeleted,
-                items: items,
+                items: overview.items,
                 initialSelectedItem: selectedItemForSheet,
                 libraryRootURL: libraryRootURL,
                 canDeleteChart: canDeleteChart,
@@ -147,10 +134,7 @@ struct SamplePlotsOverviewSection: View {
                 if let ref = pendingDeleteRef {
                     if onDeleteChart?(ref) == true {
                         fallbackDeleteError = nil
-                        if let root = libraryRootURL {
-                            SamplePlotsOverviewService.invalidateMultiSampleCache(for: root)
-                        }
-                        refreshItems()
+                        refreshItems(invalidateCache: true)
                     } else if deleteErrorMessage == nil {
                         fallbackDeleteError = "Failed to delete chart."
                     }
@@ -172,7 +156,7 @@ struct SamplePlotsOverviewSection: View {
             Text("Plots")
                 .font(AppFontScale.sectionHeader)
 
-            let totalCount = items.count + formalPlots.count
+            let totalCount = overview.items.count + formalPlots.count
             if totalCount > 0 {
                 Text("\(totalCount)")
                     .font(WorkbenchUIStyle.controlLabelFont)
@@ -215,7 +199,7 @@ struct SamplePlotsOverviewSection: View {
             if let formalPlotsLoadError {
                 return ("exclamationmark.triangle", "Saved plots could not be loaded", formalPlotsLoadError)
             }
-            switch loadIssue {
+            switch overview.loadIssue {
             case .noLibraryRoot:
                 return ("externaldrive.badge.xmark", "No Library root selected", "Choose a Library root in Library Management to load plots.")
             case .libraryRootMissing:
@@ -229,7 +213,7 @@ struct SamplePlotsOverviewSection: View {
         return VStack(spacing: AppSpacing.sm) {
             Image(systemName: icon)
                 .font(.title2)
-                .foregroundStyle(loadIssue == nil && formalPlotsLoadError == nil ? Color.secondary.opacity(0.6) : Color.orange)
+                .foregroundStyle(overview.loadIssue == nil && formalPlotsLoadError == nil ? Color.secondary.opacity(0.6) : Color.orange)
             Text(title).font(.headline)
             Text(detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
@@ -255,7 +239,7 @@ struct SamplePlotsOverviewSection: View {
                         isShowingGallerySheet = true
                     }
                 }
-                ForEach(items) { item in
+                ForEach(overview.items) { item in
                     WorkflowGalleryThumbnailCard(
                         item: item,
                         isSelected: false,
@@ -295,7 +279,7 @@ struct SamplePlotsOverviewSection: View {
 
     private var partialLoadWarning: String? {
         if let formalPlotsLoadError { return "Saved plots could not be loaded: " + formalPlotsLoadError }
-        switch loadIssue {
+        switch overview.loadIssue {
         case .indexUnreadable: return "The sample’s chart index could not be read."
         case .libraryRootMissing, .noLibraryRoot: return "The Library folder is unavailable."
         case nil: return nil
@@ -305,55 +289,17 @@ struct SamplePlotsOverviewSection: View {
     // MARK: - Helpers
 
     private func checkDiskUpdates() {
-        guard let rootURL = libraryRootURL else { return }
-        let resolver = LibraryPathResolver(libraryRootURL: rootURL)
-        let layout = LibraryArtifactLayout(pathResolver: resolver)
-        guard let indexURL = try? layout.resultsIndexURL(sampleKey: sampleKey),
-              let attrs = try? FileManager.default.attributesOfItem(atPath: indexURL.path),
-              let modDate = attrs[.modificationDate] as? Date else {
-            return
-        }
-        if lastKnownDiskModDate == nil {
-            lastKnownDiskModDate = modDate
-            if items.isEmpty {
-                SamplePlotsOverviewService.invalidateMultiSampleCache(for: rootURL)
-                refreshItems()
-            }
-        } else if modDate > lastKnownDiskModDate! {
-            lastKnownDiskModDate = modDate
-            SamplePlotsOverviewService.invalidateMultiSampleCache(for: rootURL)
-            refreshItems()
+        if overview.indexChanged(sampleKey: sampleKey, rootURL: libraryRootURL) {
+            refreshItems(invalidateCache: true)
         }
     }
 
-    private func refreshItems() {
-        guard let rootURL = libraryRootURL else {
-            items = []
-            loadIssue = .noLibraryRoot
-            onItemsLoaded?([])
-            return
-        }
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: rootURL.path, isDirectory: &isDir), isDir.boolValue else {
-            items = []
-            loadIssue = .libraryRootMissing
-            onItemsLoaded?([])
-            return
-        }
-        let service = SamplePlotsOverviewService(
-            libraryRootURL: rootURL,
-            workflowDefinitions: workflowDefinitions
+    private func refreshItems(invalidateCache: Bool = false) {
+        overview.refresh(
+            sampleKey: sampleKey, rootURL: libraryRootURL, workflowDefinitions: workflowDefinitions,
+            results: workbenchResults, plotIndex: measurementPlotIndex, invalidateCache: invalidateCache
         )
-        var issue: LoadIssue?
-        let loaded = service.loadPlots(
-            for: sampleKey,
-            preloadedResults: workbenchResults,
-            preloadedPlotIndex: measurementPlotIndex,
-            onUnreadableIndex: { issue = .indexUnreadable }
-        )
-        items = loaded
-        loadIssue = issue
-        onItemsLoaded?(loaded)
+        onItemsLoaded?(overview.items)
     }
 
     private func makeResultReference(from item: WorkflowGalleryItem) -> WorkbenchResultReference? {

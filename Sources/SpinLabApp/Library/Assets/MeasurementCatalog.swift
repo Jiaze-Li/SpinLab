@@ -182,7 +182,7 @@ extension LibraryAssetService {
             }
             // A Batch without any Growth record has not adopted the contract: legacy values still answer.
             guard let record, !record.growths.isEmpty else { return nil }
-            return GrowthSearchFacts.layerNumbers(forSampleUID: uid, in: record)
+            return record.layerNumbers(forSampleUID: uid)
         }
 
         var narrowing = ""

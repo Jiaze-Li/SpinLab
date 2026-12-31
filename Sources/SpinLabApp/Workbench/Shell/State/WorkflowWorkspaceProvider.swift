@@ -40,7 +40,7 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
 
     // MARK: Clear
 
-    /// Clears search results, selection, and resets analysis state.
+    /// Clears the workflow's local search caches. 3ω also clears its secondary RT search.
     func clearResults()
     /// Clears only chart / tab render state (images, trace, layout).
     func clearPlot()
@@ -90,10 +90,22 @@ protocol WorkbenchWorkspaceProviding: WorkbenchPlottingStore, AnalysisPackProvid
     var saveMessage: String? { get }
 }
 
-
 // MARK: - Default implementations
 
 extension WorkbenchWorkspaceProviding {
+    func clearResults() {
+        cachedSearchResults = []
+        cachedSampleNumericDisplay = [:]
+    }
+
+    func cachedSearchPackLabel(device: String?) -> String {
+        analysisPackLabel(
+            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
+            device: device,
+            fallback: "Unknown"
+        )
+    }
+
     /// Render-path-agnostic export envelope composed from `activeImageData`/`activePdfData`.
     /// `WorkbenchPlotCanvas` consumes this without knowing which render path produced it.
     var activeExportArtifacts: WorkbenchGraphicExportArtifacts {

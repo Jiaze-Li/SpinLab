@@ -13,7 +13,6 @@
   "Sources/SpinLabApp/Library/Growth/PhoneGrowthSubmission.swift": 2,
   "Sources/SpinLabApp/Library/Logic/BackfillMeasurementPlotIndexUseCase.swift": 3,
   "Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift": 2,
-  "Sources/SpinLabApp/Library/Logic/LibraryMutationSafetyGuard.swift": 4,
   "Sources/SpinLabApp/Library/Logic/LibraryNoteMigrationRunner.swift": 1,
   "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift": 4,
   "Sources/SpinLabApp/Library/Logic/NewSampleFormSchema.swift": 2,
@@ -29,7 +28,5 @@
   "Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift": 2,
   "Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift": 1,
   "Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift": 3,
-  "Sources/SpinLabApp/Library/Storage/WorkbenchArtifactIdentity.swift": 1,
-  "Sources/SpinLabApp/Library/UI/SamplePlotsOverviewSection.swift": 1,
-  "Sources/SpinLabApp/Library/UI/WorkflowGallery/WorkflowGalleryState.swift": 2
+  "Sources/SpinLabApp/Library/Storage/WorkbenchArtifactIdentity.swift": 1
 }

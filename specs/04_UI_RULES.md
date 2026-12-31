@@ -12,7 +12,7 @@ Concrete values live only in the token files listed under Shared Components, nev
 
 ## Enforcement
 
-- `scripts/check_ui_rules.sh` (CI: UI Rules Guard) rejects new numeric spacing literals, `.caption`/`.caption2`/`.footnote`/`.subheadline` fonts, new hardcoded CJK UI literals (`cjk-ui-literal`), and new non-standard disclosure headers (`disclosure-group`: direct `DisclosureGroup(...)` calls or manual `chevron.down`/`chevron.right` toggles instead of `CollapsibleSectionHeader`) in the UI directories listed in `UI_SCOPE` of `scripts/ui_rules_check.py` (plus `Sources/SpinLabApp/Library/Logic/LibraryResultService.swift`). Existing occurrences are recorded in a per-file baseline (`scripts/ui_rules_baseline.json`) that may only shrink.
+- `scripts/check_ui_rules.sh` (CI: UI Rules Guard) rejects new numeric spacing literals, `.caption`/`.caption2`/`.footnote`/`.subheadline` fonts, new hardcoded CJK UI literals (`cjk-ui-literal`), and new non-standard disclosure headers (`disclosure-group`: direct `DisclosureGroup(...)` calls or manual `chevron.down`/`chevron.right` toggles instead of `CollapsibleSectionHeader`) in the UI directories listed in `UI_SCOPE` of `scripts/ui_rules_check.py` and the individual files listed in `EXTRA_FILES`. Existing occurrences are recorded in a per-file baseline (`scripts/ui_rules_baseline.json`) that may only shrink.
 - Not yet machine-checked: semantic text contrast and sheet/narrow-pane geometry; these rely on layout tests, real-window checks, and review.
 
 ## Font Readability

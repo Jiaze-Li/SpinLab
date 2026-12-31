@@ -112,7 +112,7 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+SidecarEnumeration.swift` — enumerates sidecar URLs, snapshots, and decodes applied sidecars
-- `Sources/SpinLabApp/Library/Logic/LibraryLayoutRouter.swift` — detects V1/V2 layout from the version marker and refuses mixed or corrupt layouts
+- `Sources/SpinLabApp/Library/Storage/LibraryLayoutRouter.swift` — detects V1/V2 layout from the version marker and refuses mixed or corrupt layouts
 - `Sources/SpinLabCore/LibraryWriteLease.swift` — single-process write lease for the open Library
 - `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
@@ -120,7 +120,7 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, index recovery and sidecar backfill
 - `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, change log types)
 - `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreviewBatchGroup, edit drafts)
-- `Sources/SpinLabApp/Library/Logic/LibrarySort.swift` — natural batch-ID sort
+- `Sources/SpinLabApp/Library/Domain/LibrarySort.swift` — natural batch-ID sort
 - `Sources/SpinLabApp/Library/Storage/LibraryWriteTransaction.swift` — paired file + sidecar write with rollback for V1 Inbox apply
 - `Sources/SpinLabApp/Library/State/LibraryDiskCleanupService.swift` — artifact directory cleanup on measurement deletion
 - `Sources/SpinLabApp/Library/Storage/LibraryDestinationSubpath.swift` — root-relative destination subpath computation for archive writes

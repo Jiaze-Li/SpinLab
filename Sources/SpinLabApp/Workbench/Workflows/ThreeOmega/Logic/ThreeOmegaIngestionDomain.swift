@@ -116,7 +116,7 @@ struct ThreeOmegaIngestionResult: Codable, Hashable, Sendable {
     /// internal Oe→Tesla migration (`ThreeOmegaFitUseCase.process()` converts raw Oe to Tesla at
     /// ingestion; `normalizedToInternalTesla()` below converts any legacy-Oe pack to Tesla at
     /// restore). This is the default for freshly-ingested results and the only marker a
-    /// `_buildPackResult()` save should ever need to write.
+    /// `buildPackResult()` save should ever need to write.
     static let teslaStorageUnit = "T"
 
     /// Schema version for `ThreeOmegaFieldSweepResult.hc1omega`/`hc3omega` extraction.
@@ -249,7 +249,7 @@ extension ThreeOmegaIngestionResult {
 
 extension ThreeOmegaIngestionResult {
     /// Defensive save-time backstop, called only from
-    /// `ThreeOmegaWorkspaceStore+Pack.swift._buildPackResult()` — the one place a
+    /// `ThreeOmegaWorkspaceStore+Pack.swift.buildPackResult()` — the one place a
     /// `ThreeOmegaPackResult` is constructed for writing to a pack.
     ///
     /// By the time this runs, the in-memory `ingestionResult` should already be canonical Tesla:

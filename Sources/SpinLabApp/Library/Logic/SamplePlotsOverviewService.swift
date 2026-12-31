@@ -150,7 +150,7 @@ struct SamplePlotsOverviewService: Sendable {
 
             // Disk presence check for image
             let imageStatus: WorkflowGalleryAssetStatus
-            if let imageURL = try? resolver.absoluteURL(for: ref.chartImagePath) {
+            if let imageURL = try? layout.chartImageURL(for: ref) {
                 imageStatus = fm.fileExists(atPath: imageURL.path) ? .available : .missingFile
             } else {
                 imageStatus = .missingFile

@@ -253,7 +253,7 @@ struct V730SecondaryInputSelectedHitProviderTests {
         )
     }
 
-    /// _buildPackConfig reads selectedRTHit via the forwarding property; the hit in the
+    /// buildPackConfig reads selectedRTHit via the forwarding property; the hit in the
     /// runtime is encoded into the pack config faithfully.
     @MainActor
     @Test("pack save: selectedRTHit from runtime is encoded into pack config")

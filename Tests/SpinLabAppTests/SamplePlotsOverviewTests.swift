@@ -472,6 +472,36 @@ struct SamplePlotsOverviewTests {
         #expect(isolatedCache.hasIndex(for: fix.rootURL) == false)
     }
 
+    @MainActor
+    @Test("Overview distinguishes missing roots, corrupt indexes and an empty sample, and polls once per modification")
+    func overviewRefresh() throws {
+        let fix = IsolatedFixture()
+        let overview = SamplePlotsOverviewState()
+        func refresh(_ root: URL?) {
+            overview.refresh(sampleKey: "S", rootURL: root, workflowDefinitions: defaultDefinitions(),
+                             results: nil, plotIndex: nil, invalidateCache: false)
+        }
+        refresh(nil)
+        #expect(overview.loadIssue == .noLibraryRoot)
+        refresh(fix.rootURL.appending(path: "missing"))
+        #expect(overview.loadIssue == .libraryRootMissing)
+        refresh(fix.rootURL)
+        #expect(overview.loadIssue == nil)
+        #expect(!overview.indexChanged(sampleKey: "S", rootURL: fix.rootURL))
+        fix.createSample(sampleKey: "S", isCorruptIndex: true)
+        #expect(overview.indexChanged(sampleKey: "S", rootURL: fix.rootURL))
+        #expect(!overview.indexChanged(sampleKey: "S", rootURL: fix.rootURL))
+        refresh(fix.rootURL)
+        #expect(overview.loadIssue == .indexUnreadable)
+        #expect(overview.items.isEmpty)
+
+        let index = try LibraryArtifactLayout(libraryRootURL: fix.rootURL).resultsIndexURL(sampleKey: "S")
+        let next = try #require(overview.lastKnownDiskModDate).addingTimeInterval(10)
+        try fix.fm.setAttributes([.modificationDate: next], ofItemAtPath: index.path)
+        #expect(overview.indexChanged(sampleKey: "S", rootURL: fix.rootURL))
+        #expect(!overview.indexChanged(sampleKey: "S", rootURL: fix.rootURL))
+    }
+
     @Test("Fail-soft behavior: corrupt results_index.json returns empty array without throwing")
     func testFailSoftOnCorruptedResultsIndex() {
         let fix = IsolatedFixture()
@@ -1385,6 +1415,15 @@ struct SamplePlotsOverviewTests {
         #expect(galleryState.manifestLoadingError == nil)
         #expect(galleryState.manifest?.appVersion == "5.11.0")
         #expect(galleryState.manifest?.workflowID == "3w")
+
+        let manifest = fix.rootURL.appending(path: relManifest)
+        try Data("invalid".utf8).write(to: manifest)
+        await galleryState.loadSelectedDetail(item: plots.first, libraryRootURL: fix.rootURL)
+        #expect(galleryState.manifest == nil)
+        #expect(galleryState.manifestLoadingError == "Corrupted manifest")
+        try fix.fm.removeItem(at: manifest)
+        await galleryState.loadSelectedDetail(item: plots.first, libraryRootURL: fix.rootURL)
+        #expect(galleryState.manifestLoadingError == "Manifest not found")
     }
 
     @Test("State Lifecycle: plotsOverviewItems is cleared when entering edit mode or clearing selection")

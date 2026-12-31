@@ -20,6 +20,7 @@ enum WorkflowGalleryFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Owns gallery queries, selection and asynchronous detail loading.
 @MainActor
 @Observable
 final class WorkflowGalleryState {
@@ -290,19 +291,18 @@ final class WorkflowGalleryState {
 
         // Load manifest synchronously
         let manifestURL = libraryRootURL.appending(path: item.manifestPath)
-        if FileManager.default.fileExists(atPath: manifestURL.path),
-           let data = try? Data(contentsOf: manifestURL) {
-            let decoder = LibraryJSON.decoder()
-            if let decoded = try? decoder.decode(WorkbenchRunManifest.self, from: data) {
-                self.manifest = decoded
-                self.manifestLoadingError = nil
-            } else {
-                self.manifest = nil
-                self.manifestLoadingError = "Corrupted manifest"
+        do {
+            let data = try Data(contentsOf: manifestURL)
+            do {
+                manifest = try LibraryJSON.decoder().decode(WorkbenchRunManifest.self, from: data)
+                manifestLoadingError = nil
+            } catch {
+                manifest = nil
+                manifestLoadingError = "Corrupted manifest"
             }
-        } else {
-            self.manifest = nil
-            self.manifestLoadingError = "Manifest not found"
+        } catch {
+            manifest = nil
+            manifestLoadingError = "Manifest not found"
         }
 
         // Load preview image asynchronously

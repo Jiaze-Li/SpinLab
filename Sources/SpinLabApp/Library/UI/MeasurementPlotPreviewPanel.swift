@@ -112,20 +112,17 @@ struct MeasurementPlotPreviewPanel: View {
 
     private func openChart(_ ref: WorkbenchResultReference) {
         guard let rootURL = libraryRootURL else { return }
-        let resolver = LibraryPathResolver(libraryRootURL: rootURL)
-        guard let chartURL = try? resolver.absoluteURL(for: ref.chartImagePath) else { return }
+        guard let chartURL = try? LibraryArtifactLayout(libraryRootURL: rootURL).chartImageURL(for: ref) else { return }
         NSWorkspace.shared.open(chartURL)
     }
 
     private func loadImageIfNeeded(_ ref: WorkbenchResultReference) {
         guard loadedImages[ref.chartIdentityKey] == nil,
               let rootURL = libraryRootURL else { return }
-        let chartPath = ref.chartImagePath
         let key = ref.chartIdentityKey
         Task {
             let image = await Task.detached(priority: .userInitiated) { () -> NSImage? in
-                let resolver = LibraryPathResolver(libraryRootURL: rootURL)
-                guard let url = try? resolver.absoluteURL(for: chartPath) else { return nil }
+                guard let url = try? LibraryArtifactLayout(libraryRootURL: rootURL).chartImageURL(for: ref) else { return nil }
                 return NSImage(contentsOf: url)
             }.value
             if let image { loadedImages[key] = image }

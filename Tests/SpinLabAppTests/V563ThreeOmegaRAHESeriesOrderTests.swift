@@ -193,7 +193,7 @@ struct V563ThreeOmegaRAHESeriesOrderTests {
             )
         ]
 
-        let config = sourceStore._buildPackConfig()
+        let config = sourceStore.buildPackConfig()
         let result = ThreeOmegaPackResult(ingestionResult: makeIngestionResult(), scalingResult: nil)
         let pack = try AnalysisPack(
             label: "3w RAHE Pack",

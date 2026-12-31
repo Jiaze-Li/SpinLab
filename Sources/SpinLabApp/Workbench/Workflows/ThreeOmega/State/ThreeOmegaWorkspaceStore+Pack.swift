@@ -7,7 +7,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackConfig = ThreeOmegaPackConfig
     typealias PackResult = ThreeOmegaPackResult
 
-    func _buildPackConfig() -> ThreeOmegaPackConfig {
+    func buildPackConfig() -> ThreeOmegaPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -48,7 +48,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         return config
     }
 
-    func _buildPackResult() -> ThreeOmegaPackResult {
+    func buildPackResult() -> ThreeOmegaPackResult {
         // Save-time invariant guard: the in-memory ingestionResult is already canonical Tesla
         // (see ThreeOmegaIngestionDomain.swift normalizedForPackSave()) — this is a defensive
         // no-op in the expected case, not the primary conversion path.
@@ -58,19 +58,9 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         )
     }
 
-    func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: ingestionResult?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: ingestionResult?.device)
     }
-
-        func buildPackConfig() -> ThreeOmegaPackConfig { _buildPackConfig() }
-
-    func buildPackResult() -> ThreeOmegaPackResult { _buildPackResult() }
-
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil

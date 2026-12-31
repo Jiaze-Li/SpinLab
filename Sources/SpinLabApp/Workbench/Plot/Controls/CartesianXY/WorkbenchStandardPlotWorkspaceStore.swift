@@ -30,6 +30,8 @@ extension WorkbenchTabRenderedPlotStore {
     var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
 
+    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
+
     var seriesRenderMode: SeriesRenderMode {
         get { tabs.seriesRenderMode }
         set { tabs.seriesRenderMode = newValue }
@@ -85,34 +87,3 @@ extension WorkbenchTabRenderedPlotStore {
         rerenderForStyleChange()
     }
 }
-
-/// Marks a workflow store as a full participant in the standard (stacked-curve) Cartesian
-/// XY plot controls surface — the shape shared by AHE, IV, RT, and XY Rotation.
-///
-/// Conforming stores expose everything `WorkbenchStandardPlotControls` needs to derive its
-/// ~25 value/binding inputs from `store` alone, via the `init(store:...)` overload in
-/// `WorkbenchStandardPlotControls+StoreDriven.swift`. Two fields — `canReorderSeries` and
-/// the current series order — are deliberately NOT derived here and stay explicit call-site
-/// parameters: AHE has no `activeSeriesOrder` or `canReorderSeries` of its own (its concrete
-/// reordering state lives only in `tabs.activeState.seriesOrder`), so folding those two
-/// through this protocol would silently disable AHE's series drag-reorder. RSM and 3ω are
-/// intentionally excluded — see `docs/architecture/workbench/modules/PLOT_SYSTEM.md`; 3ω shares
-/// the tab outputs and style edits above through `WorkbenchTabRenderedPlotStore`.
-@MainActor
-protocol WorkbenchStandardPlotWorkspaceStore: WorkbenchWorkspaceProviding, WorkbenchTabRenderedPlotStore
-where PlotTab: CaseIterable & Identifiable, PlotTab.AllCases: RandomAccessCollection {
-    var minGapFraction: Double { get set }
-}
-
-extension WorkbenchStandardPlotWorkspaceStore {
-    /// The active tab's drag-reorder order; an empty order goes back to the default order.
-    func updateSeriesOrder(_ order: [String]) {
-        tabs.updateSeriesOrder(order)
-    }
-}
-
-extension AHEWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
-extension IVWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
-extension RTWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
-extension XYRotationWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
-extension ThreeOmegaWorkspaceStore: WorkbenchTabRenderedPlotStore {}
