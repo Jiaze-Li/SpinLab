@@ -12,7 +12,7 @@ import XCTest
 //   - The pipeline applies titleOverride to payload.title (line 90) but restores only
 //     axisMapping (line 187), not payload.title.
 //   - AHE uses applyPipelineOutput which stores pipelineOutput.manifestPayload directly.
-//   - Note: the real AHE store (_rerenderActiveTab) pre-bakes the override into the payload
+//   - Note: the real AHE store (rerenderForStyleChange) pre-bakes the override into the payload
 //     title before calling buildPipelineInput — meaning the override is applied twice.
 //     These tests isolate the pipeline's behavior independently of that pre-baking.
 //
@@ -72,7 +72,7 @@ final class Stage4BAHEManifestTitleCharacterizationTests: XCTestCase {
 
     @MainActor
     func testManifestTitleMatchesRealStorePatternWhenOverridePreBaked() throws {
-        // Simulate _rerenderActiveTab: resolved title is already the override.
+        // Simulate rerenderForStyleChange: resolved title is already the override.
         let (store, payload) = makeStoreAndPayload(title: "User AHE Title")
         store.tabs.activeTab = .ahe
         store.tabs.setSavedTitleOverride("User AHE Title")

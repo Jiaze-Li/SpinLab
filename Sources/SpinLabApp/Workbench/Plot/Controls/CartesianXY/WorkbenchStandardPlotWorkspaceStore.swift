@@ -30,6 +30,8 @@ extension WorkbenchTabRenderedPlotStore {
     var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
     var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
 
+    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
+
     var seriesRenderMode: SeriesRenderMode {
         get { tabs.seriesRenderMode }
         set { tabs.seriesRenderMode = newValue }

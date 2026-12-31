@@ -7,6 +7,8 @@ protocol WorkbenchStandardPlotWorkspaceStore: WorkbenchWorkspaceProviding, Workb
 }
 
 extension WorkbenchStandardPlotWorkspaceStore {
+    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
+
     /// The active tab's drag-reorder order; an empty order goes back to the default order.
     func updateSeriesOrder(_ order: [String]) {
         tabs.updateSeriesOrder(order)
@@ -24,8 +26,8 @@ extension ThreeOmegaWorkspaceStore: WorkbenchTabRenderedPlotStore {}
 /// closures to the Surface; the shared UI never touches the store (CS-28, AC4).
 ///
 /// Per-workflow differences stay as explicit parameters: the snapshot-flush label used for
-/// diagnostics, the series-reorder state (AHE's protocol defaults report it differently from
-/// its real tab state), and the Specific content.
+/// diagnostics, the series-reorder state (AHE always allows reordering
+/// regardless of the manifest flag), and the Specific content.
 extension WorkbenchStandardPlotWorkspaceStore {
     @MainActor
     func standardControlsDescriptor(

@@ -195,7 +195,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Rerender (style-only, from cached ingestion)
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=AHE tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
@@ -293,11 +293,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         cachedInputFiles = []
         activePackID = nil
         libraryLink.clearRelatedCharts()
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
     }
 
     func updateHcCandidate(rawValue: String, rawReason: String) {
@@ -588,7 +583,7 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
 
         // Re-render (and refresh related charts) from cached ingestion, or re-analyse a legacy pack
         if ingestionResult != nil {
-            _rerenderActiveTab()
+            rerenderForStyleChange()
             refreshRelatedCharts()
         } else {
             // Legacy pack with no cached ingestion result: build a snapshot from the
@@ -766,8 +761,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             }
         }
     }
-
-    func rerenderForStyleChange() { _rerenderActiveTab() }
 
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }

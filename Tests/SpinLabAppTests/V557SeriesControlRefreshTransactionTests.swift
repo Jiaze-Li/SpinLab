@@ -13,14 +13,14 @@ import Testing
 /// produces exactly one render dispatch overall.
 ///
 /// Render-dispatch counting strategy:
-/// - RT/IV/AHE/XY: `_rerenderActiveTab()` increments the shared, synchronous
+/// - RT/IV/AHE/XY: `rerenderForStyleChange()` increments the shared, synchronous
 ///   `PerfCounters.renderCalls` as its first statement, before any async work
 ///   is spawned — a race-free per-call dispatch counter as long as no `await`
 ///   separates the "before" snapshot from the "after" assertion.
 /// - 3ω: its render-dispatch counter (`PerfCounters.renderCalls`) only
 ///   increments inside the detached render `Task`, so it is not race-free to
 ///   observe synchronously. `_renderRevision` is bumped synchronously at the
-///   top of `_rerenderActiveTab()` before that Task is spawned and — unlike
+///   top of `rerenderForStyleChange()` before that Task is spawned and — unlike
 ///   the other four stores, where it is `private` — is declared with internal
 ///   access on `ThreeOmegaWorkspaceStore`, so it is used here instead as the
 ///   equivalent race-free per-call dispatch counter for 3ω only.
@@ -29,7 +29,7 @@ struct V557SeriesControlRefreshTransactionTests {
 
     // MARK: - Fixtures
 
-    /// 3ω's `_rerenderActiveTab()` early-returns before bumping `_renderRevision`
+    /// 3ω's `rerenderForStyleChange()` early-returns before bumping `_renderRevision`
     /// when `ingestionResult` is nil, unlike RT/IV/AHE/XY whose render-dispatch
     /// counter increments unconditionally as the first statement. Give the 3ω
     /// store real (minimal) ingestion data so its revision bump is reachable.

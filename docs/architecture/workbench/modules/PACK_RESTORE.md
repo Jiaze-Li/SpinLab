@@ -12,7 +12,7 @@
 
 | Workflow | `PackResult` holds | Restore rebuilds output by |
 |---|---|---|
-| AHE | `ingestionResult` (optional) | `_rerenderActiveTab()`, `refreshRelatedCharts()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
+| AHE | `ingestionResult` (optional) | `rerenderForStyleChange()`, `refreshRelatedCharts()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
 | IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
 | RT | `rtResults` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
 | 3ω | `ingestionResult`, optional `scalingResult` | `_rerenderAllTabsFromRestoredState()`, `_snapshotAndCacheManifestPayloads()`, `refreshRelatedCharts()` |

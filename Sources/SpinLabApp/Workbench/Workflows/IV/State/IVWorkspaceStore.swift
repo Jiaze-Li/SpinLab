@@ -132,10 +132,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Re-render (style-only, no re-parse)
 
-    func rerenderForStyleChange() {
-        _rerenderActiveTab()
-    }
-
     func updateXCurrentBasis(_ basis: IVCurrentBasis, previousBasis: IVCurrentBasis? = nil) {
         guard xCurrentBasis != basis else { return }
         let sourceBasis = previousBasis ?? xCurrentBasis
@@ -175,11 +171,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         tabs.clearAll()
     }
 
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
     // MARK: - Save to Library
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
@@ -196,9 +187,8 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
             input: SaveActiveChartInput(
                 png: png,
                 payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
+                sampleKeys: cachedSampleKeys,
+                libraryRootPath: lastLibraryRootPath
             ),
             onComplete: onComplete
         )
@@ -224,9 +214,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    // MARK: - Private render
+    // MARK: - Render
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=IV tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
@@ -339,9 +329,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-    // MARK: - Pack helpers (private)
+    // MARK: - Pack snapshots
 
-    private func _buildPackConfig() -> IVPackConfig {
+    func buildPackConfig() -> IVPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -371,16 +361,12 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _buildPackResult() -> IVPackResult {
+    func buildPackResult() -> IVPackResult {
         IVPackResult(ingestionResult: ingestionResult!)
     }
 
-    private func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: ingestionResult?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
     private func _migrateXAxisLabelOverrides(from sourceBasis: IVCurrentBasis, to targetBasis: IVCurrentBasis) {
@@ -416,15 +402,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 extension IVWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 }
 
-// MARK: - ActiveChartProviding
-
-extension IVWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
@@ -432,10 +409,6 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackResult = IVPackResult
 
     var hasAnalysisResult: Bool { ingestionResult != nil }
-
-    func buildPackConfig() -> IVPackConfig { _buildPackConfig() }
-    func buildPackResult() -> IVPackResult { _buildPackResult() }
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -500,10 +473,6 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
 extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
-    }
-
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }
         return WorkbenchRunTraceProjection(
@@ -523,16 +492,8 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-
-    // MARK: - Private helpers
-
-    private func _sortedSelectedHits(_ hits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        hits.sorted(by: { $0.measurementFilePath < $1.measurementFilePath })
-    }
-
-    private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.measurementFilePath < $1.measurementFilePath }
         guard !selectedHits.isEmpty else {
             analysisMessage = "No files selected."
             return

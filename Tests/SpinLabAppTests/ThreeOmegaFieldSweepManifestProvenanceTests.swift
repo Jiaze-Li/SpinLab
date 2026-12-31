@@ -582,7 +582,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let stale = ThreeOmegaScalingResult(points: [], segments: [])
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         store.geometry = ThreeOmegaGeometry(lxx: 10, lxy: 5, dNm: 20)
-        let config = store._buildPackConfig()
+        let config = store.buildPackConfig()
         let result = ThreeOmegaPackResult(ingestionResult: ingestion, scalingResult: stale)
         let pack = try AnalysisPack(
             label: "old", workflowID: "3w", filePaths: [], sampleKeys: [], config: config, result: result)

@@ -6,17 +6,15 @@ import SpinLabDomain
 /// supplies only its axes, font roles and Specific content (CS-15, CS-28).
 @MainActor
 protocol WorkbenchHeatmapControlsStore: WorkbenchWorkspaceProviding {
-    var heatmapDisplayState: HeatmapTabRenderState { get }
+    var heatmapDisplayState: HeatmapTabRenderState { get set }
+    var renderedImageData: Data? { get }
+    var renderedPdfData: Data? { get }
     /// The hit that was actually analyzed; title tokens bind to it (never to the search list).
     var analyzedHit: WorkflowMeasurementSearchHit? { get }
     /// Numeric title values frozen when the hit was analyzed; nil only for legacy restored packs.
     var analyzedNumericDisplay: [String: String]? { get }
     /// Value of the `#tab` template token ("AFM" / "RSM").
     var heatmapTitleTabToken: String { get }
-    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode)
-    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode)
-    func updateHeatmapShowColorbar(_ isShown: Bool)
-    func updateHeatmapZDomainState(_ state: HeatmapZDomainState)
 }
 
 extension RSMWorkspaceStore: WorkbenchHeatmapControlsStore {
@@ -27,6 +25,41 @@ extension AFMWorkspaceStore: WorkbenchHeatmapControlsStore {
 }
 
 extension WorkbenchHeatmapControlsStore {
+    var activeImageData: Data? { renderedImageData }
+    var activePdfData: Data? { renderedPdfData }
+    var hasAnalysisResult: Bool { renderedImageData != nil }
+
+    // Heatmaps have no Cartesian layout, series or related charts.
+    var activeLayout: WorkbenchPlotLayout? { nil }
+    var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
+    var seriesLabelOverrides: [String: String] { [:] }
+    func refreshRelatedCharts() {}
+
+    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
+        guard heatmapDisplayState.colorScaleMode != mode else { return }
+        heatmapDisplayState.colorScaleMode = mode
+        rerenderForStyleChange()
+    }
+
+    /// Interpolation affects display only and leaves the measured grid untouched.
+    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode) {
+        guard heatmapDisplayState.interpolationMode != mode else { return }
+        heatmapDisplayState.interpolationMode = mode
+        rerenderForStyleChange()
+    }
+
+    func updateHeatmapShowColorbar(_ isShown: Bool) {
+        guard heatmapDisplayState.showColorbar != isShown else { return }
+        heatmapDisplayState.showColorbar = isShown
+        rerenderForStyleChange()
+    }
+
+    func updateHeatmapZDomainState(_ state: HeatmapZDomainState) {
+        guard heatmapDisplayState.zDomainState != state else { return }
+        heatmapDisplayState.zDomainState = state
+        rerenderForStyleChange()
+    }
+
     func heatmapControlsDescriptor(
         appState: any WorkbenchAppContext,
         globalPlotDefaults: Binding<[String: String]>,

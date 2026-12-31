@@ -98,11 +98,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit { analysisTask?.cancel() }
 
-    // MARK: - WorkbenchSaveCoordinating
-
-    /// This workflow shows no related charts.
-    func refreshRelatedCharts() {}
-
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset.
     func prepareToOpenFormalPlot(
         manifest: RSMPlotCodec.Manifest, target: FormalPlotReplaceTarget, libraryRootPath: String
@@ -128,21 +123,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         _rerenderHeatmap(dataset: dataset)
     }
 
-    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
-        guard heatmapDisplayState.colorScaleMode != mode else { return }
-        heatmapDisplayState.colorScaleMode = mode
-        rerenderForStyleChange()
-    }
-
-    /// Display-only. Nearest stays the scientifically safer default; Bilinear 2x is an
-    /// opt-in for smoother publication/export renders. Never touches CanonicalRSMDataset,
-    /// the parser, or the stored raw grid.
-    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode) {
-        guard heatmapDisplayState.interpolationMode != mode else { return }
-        heatmapDisplayState.interpolationMode = mode
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapXAxisLabel(_ label: String) {
         guard heatmapDisplayState.xLabelOverride != label else { return }
         heatmapDisplayState.xLabelOverride = label
@@ -161,12 +141,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         rerenderForStyleChange()
     }
 
-    func updateHeatmapShowColorbar(_ isShown: Bool) {
-        guard heatmapDisplayState.showColorbar != isShown else { return }
-        heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapXTickCount(_ count: Int) {
         let clamped = PlotTickConfiguration.clamp(count)
         guard heatmapDisplayState.xTickCount != clamped else { return }
@@ -178,12 +152,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         let clamped = PlotTickConfiguration.clamp(count)
         guard heatmapDisplayState.yTickCount != clamped else { return }
         heatmapDisplayState.yTickCount = clamped
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapZDomainState(_ state: HeatmapZDomainState) {
-        guard heatmapDisplayState.zDomainState != state else { return }
-        heatmapDisplayState.zDomainState = state
         rerenderForStyleChange()
     }
 
@@ -211,11 +179,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         cachedSampleKeys = []
         analyzedHit = nil
         analyzedNumericDisplay = nil
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
     }
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
@@ -299,12 +262,9 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
 extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
-    }
-
     /// Reads every selected file, then draws the first one; the pager draws the others on demand.
-    private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let hits = selectedHitsSnapshot.selectedHits
         guard !hits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -444,30 +404,18 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeImageData: Data? { renderedImageData }
-    var activePdfData: Data? { renderedPdfData }
-    var activeLayout: WorkbenchPlotLayout? { nil }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { renderedLayout?.axisHitGeometry }
-    var seriesLabelOverrides: [String: String] { [:] }
 }
 
 // MARK: - WorkbenchFigurePaging
 
 extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 
-// MARK: - ActiveChartProviding
-
-extension RSMWorkspaceStore: ActiveChartProviding {
-    var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = RSMPackConfig
     typealias PackResult = RSMPackResult
-
-    var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> RSMPackConfig {
         let searchContext = AnalysisPackSearchContext(

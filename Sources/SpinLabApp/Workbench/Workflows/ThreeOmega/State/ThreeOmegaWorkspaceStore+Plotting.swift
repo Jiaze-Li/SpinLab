@@ -127,7 +127,7 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
     func updateLegendPoint(_ point: CGPoint) {
         tabs.updateLegendPoint(point)
         tabs.legendAnchor = ""
-        _rerenderActiveTab()
+        rerenderForStyleChange()
     }
 
     func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
