@@ -6,13 +6,24 @@ enum LibraryOpenGuard {
     static let legacyReason = "This Library uses an old format. Open it with an older version of SpinLab."
 
     static func blockReason(rootURL: URL) -> String? {
+        let metadata = rootURL.appending(path: "_spinlab")
+        let unreadable = "Cannot inspect Library metadata safely. This Library is read-only."
+        var info = stat()
+        if lstat(metadata.path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFDIR else { return unreadable }
+        } else if errno != ENOENT {
+            return unreadable
+        }
         for (name, reason) in [
             ("migration_in_progress.json", "This Library has an unfinished migration. It is read-only."),
             ("migrated_to.json", "This Library was migrated or rolled back. It is read-only.")
         ] {
-            let marker = rootURL.appending(path: "_spinlab").appending(path: name)
-            var info = stat()
-            if lstat(marker.path, &info) == 0 || errno != ENOENT { return reason }
+            // A sentinel blocks even when corrupt. Never follow a link or open a pipe.
+            let marker = metadata.appending(path: name)
+            if lstat(marker.path, &info) == 0 {
+                return info.st_mode & S_IFMT == S_IFREG ? reason : unreadable
+            }
+            if errno != ENOENT { return unreadable }
         }
         switch LibraryLayoutRouter.resolve(rootURL: rootURL) {
         case .v1: return legacyReason

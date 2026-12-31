@@ -66,6 +66,26 @@ struct StorageV2LayoutRoutingTests {
         #expect(try V2BackupFixture.contents(root) == before)
     }
 
+    @Test("Unreadable metadata does not falsely report an interrupted migration")
+    func metadataInspectionFailure() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data().write(to: root.appending(path: "_spinlab"))
+        let reason = try #require(LibraryOpenGuard.blockReason(rootURL: root))
+        #expect(!reason.contains("migration"))
+    }
+
+    @Test("Named pipes at marker paths cannot block or authorize writes",
+          arguments: ["layout_version.json", "migration_in_progress.json", "migrated_to.json"])
+    func rejectPipeMarker(name: String) throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "_spinlab")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try #require(mkfifo(folder.appending(path: name).path, 0o600) == 0)
+        #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+    }
+
     @Test("Opening an existing empty folder creates a usable V2 Library")
     func openEmptyRoot() throws {
         let root = try makeTempRoot()

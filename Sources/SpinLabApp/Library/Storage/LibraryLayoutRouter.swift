@@ -84,6 +84,9 @@ enum LibraryLayoutRouter {
                      "records", "records/batches", "records/samples", stagingName] {
             var info = stat()
             if lstat(rootURL.appending(path: path).path, &info) == 0 {
+                if path == markerRelativePath, info.st_mode & S_IFMT != S_IFREG {
+                    return .invalid(.corruptVersionMarker("Expected a regular file."))
+                }
                 if (info.st_mode & S_IFMT) == S_IFLNK {
                     return .invalid(.layoutMismatch("Symbolic link at '\(path)' inside the Library."))
                 }
