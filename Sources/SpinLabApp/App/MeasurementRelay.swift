@@ -14,7 +14,7 @@ struct MeasurementRelay {
     var leaseHolder: LibraryWriteLease.Holder = .app
     var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
     var workflowDefinitions: () -> [WorkflowDefinition] = { WorkflowDefinitionStore().loadResult().definitions }
-    var configureRules: () -> String = LibraryMigrationRunner.configureRulesLikeTheApp
+    var configureRules: () -> String = RuleLoader.configureRulesLikeTheApp
     /// Tells the researcher that a folder stopped; false when it could not be shown.
     var notify: @Sendable (_ title: String, _ body: String) async -> Bool = { _, _ in false }
     /// Moves a verified input file to the Trash after all four steps passed; injectable for tests.

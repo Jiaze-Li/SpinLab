@@ -200,8 +200,7 @@ extension RulesBootstrapper {
             if let wfd = migratedWorkflowData {
                 try wfd.write(to: workflowURL, options: .atomic)
             }
-            // Legacy measuring_condition.json is intentionally preserved here; SidecarConditionConversion
-            // removes it only after all Library sidecars have been converted without errors.
+            // Preserve the user's legacy measuring_condition.json.
         } catch {
             AppLogger.shared.error(.import, "RulesBootstrapper migration failed: atomic replace failed", metadata: [
                 "reason": error.localizedDescription

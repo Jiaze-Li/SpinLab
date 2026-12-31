@@ -84,6 +84,9 @@ enum LibraryLayoutRouter {
                      "records", "records/batches", "records/samples", stagingName] {
             var info = stat()
             if lstat(rootURL.appending(path: path).path, &info) == 0 {
+                if path == markerRelativePath, info.st_mode & S_IFMT != S_IFREG {
+                    return .invalid(.corruptVersionMarker("Expected a regular file."))
+                }
                 if (info.st_mode & S_IFMT) == S_IFLNK {
                     return .invalid(.layoutMismatch("Symbolic link at '\(path)' inside the Library."))
                 }
@@ -117,6 +120,12 @@ enum LibraryLayoutRouter {
                     return .invalid(.mixedLayouts("layout_version is 2, but V1 'batches/' directory exists."))
                 }
                 if !recordsExists {
+                    // The marker is published immediately before the atomic rename.
+                    // Only the exact empty staging tree can still finish initialization.
+                    if setupPending(at: rootURL, fileManager: fileManager),
+                       (try? validatePublishedSetup(at: rootURL, fileManager: fileManager)) != nil {
+                        return .uninitialized
+                    }
                     return .invalid(.layoutMismatch("layout_version is 2, but 'records/' directory is missing."))
                 }
                 var isBatchesDir: ObjCBool = false
@@ -179,6 +188,20 @@ enum LibraryLayoutRouter {
 
     static func setupPending(at root: URL, fileManager: FileManager = .default) -> Bool {
         fileManager.fileExists(atPath: root.appending(path: stagingName).path)
+    }
+
+    private static func validatePublishedSetup(at root: URL, fileManager fm: FileManager) throws {
+        let stage = root.appending(path: stagingName)
+        for (url, expected) in [(root, [stagingName, "_spinlab"]),
+                                (root.appending(path: "_spinlab"), ["layout_version.json"]),
+                                (stage, ["batches", "samples"]),
+                                (stage.appending(path: "batches"), []),
+                                (stage.appending(path: "samples"), [])] {
+            guard try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeDirectory,
+                  Set(try fm.contentsOfDirectory(atPath: url.path)) == Set(expected) else {
+                throw LibraryLayoutError.layoutMismatch("Unexpected files in incomplete Library setup.")
+            }
+        }
     }
 
     /// Prepare both record folders before publishing them together. Only our exact empty

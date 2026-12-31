@@ -22,7 +22,7 @@ struct QuitProtection {
         let workspaces = WorkflowKey.allCases.compactMap { state.workbench.workspace(for: $0.rawValue) }
         let busy = state.inbox.importProgressState.isRunning || state.applyProgressState.isRunning
             || library.librarySampleEditIsSaving || library.libraryBackup.isRunning || library.isApplyingRecompute || library.isComputingRecomputePreview
-            || library.conditionConversionGate.isRunning || state.phonePickupInFlight || state.publish.isRunning
+            || state.phonePickupInFlight || state.publish.isRunning
             || state.publish.hasPendingWholeLibraryAutoPublish || state.publish.pendingScopeRequest != nil
             || workspaces.contains { $0.isAnalyzing }
         if busy { return Self(busy: true) }

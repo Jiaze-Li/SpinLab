@@ -16,7 +16,6 @@ struct RootSplitView: View {
 
     var body: some View {
         @Bindable var bindableAppState = appState
-        @Bindable var bindableGate = appState.libraryFeatureStore.conditionConversionGate
 
         AppWorkspaceShell {
             VStack(spacing: 0) {
@@ -126,19 +125,6 @@ struct RootSplitView: View {
                 dismissButton: .default(Text("OK")) {
                     appState.clearActiveAlert()
                 }
-            )
-        }
-        .sheet(item: $bindableGate.pendingPlan) { plan in
-            SidecarConditionConversionSheet(
-                plan: plan,
-                isRunning: appState.libraryFeatureStore.conditionConversionGate.isRunning,
-                onConfirm: {
-                    appState.libraryFeatureStore.conditionConversionGate.confirm(
-                        onError: { appState.libraryFeatureStore.libraryDrawerError = $0 },
-                        onComplete: { appState.loadExistingDrawers() }
-                    )
-                },
-                onDecline: { appState.libraryFeatureStore.conditionConversionGate.pendingPlan = nil }
             )
         }
     }

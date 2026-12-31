@@ -64,7 +64,6 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(kinds(src), [])
         owner = guard.RECORDS["LibrarySample"][1]
         self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', owner), [])
-        self.assertEqual(kinds('let u = dir.appending(path: "sample.json")\n', guard.RECORDS_NOT_CHECKED_IN + "A.swift"), [])
 
     def test_unknown_receiver_fails_closed(self):
         src = "func f(index: LibraryIndex) {\n var s = index.samples[0]\n s.metadata = [:]\n}\n"

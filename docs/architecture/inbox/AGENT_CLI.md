@@ -50,7 +50,7 @@ SpinLab --inbox-agent new-samples check | create --plan <plan.json> [--library <
   that only reads uses that Library when `--library` is not given.
 - **Every word is checked before a command does anything.** The first word must be `--inbox-agent`. A missing action or value,
   an unknown option, a word that belongs to no option and an option given twice are refused with exit 2, wherever they
-  stand. The isolated launch options may stand anywhere. `--background-intake run | status` and the migration modes follow
+  stand. The isolated launch options may stand anywhere. `--background-intake run | status` and the backup commands follow
   the same rule; the background run always works on the Library the app uses.
 - The Rules Book the app uses is read, never seeded or changed.
 - Without `--archive-root` the personal archive folder of each measurement comes from the Library settings' list "batch

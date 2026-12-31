@@ -40,6 +40,52 @@ struct StorageV2LayoutRoutingTests {
         }
     }
 
+    @Test("Opening a legacy Library refuses writes and leaves all bytes alone", arguments: [true, false])
+    func rejectLegacyRoot(marked: Bool) throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        let folder = root.appending(path: "batches/old")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: folder.appending(path: "sample.json"))
+        if marked {
+            try fm.createDirectory(at: root.appending(path: "_spinlab"), withIntermediateDirectories: true)
+            try Data(#"{"version":1}"#.utf8).write(to: LibraryLayoutRouter.markerURL(at: root))
+        }
+        let before = try V2BackupFixture.contents(root)
+        let paths = try fm.subpathsOfDirectory(atPath: root.path).sorted()
+        let lease = LibraryWriteLease()
+        defer { lease.release() }
+        guard case let .readOnly(reason) = LibraryOpenGuard.acquire(lease, rootURL: root) else {
+            Issue.record("The old Library was writable")
+            return
+        }
+        #expect(reason.contains("older version of SpinLab"))
+        #expect(LibraryOpenTasks(libraryStore: LibraryStore()).run(rootURL: root).errorMessage == reason)
+        #expect(try fm.subpathsOfDirectory(atPath: root.path).sorted() == paths)
+        #expect(try V2BackupFixture.contents(root) == before)
+    }
+
+    @Test("Unreadable metadata does not falsely report an interrupted migration")
+    func metadataInspectionFailure() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data().write(to: root.appending(path: "_spinlab"))
+        let reason = try #require(LibraryOpenGuard.blockReason(rootURL: root))
+        #expect(!reason.contains("migration"))
+    }
+
+    @Test("Named pipes at marker paths cannot block or authorize writes",
+          arguments: ["layout_version.json", "migration_in_progress.json", "migrated_to.json"])
+    func rejectPipeMarker(name: String) throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "_spinlab")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try #require(mkfifo(folder.appending(path: name).path, 0o600) == 0)
+        #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+    }
+
     @Test("Opening an existing empty folder creates a usable V2 Library")
     func openEmptyRoot() throws {
         let root = try makeTempRoot()
@@ -203,6 +249,10 @@ struct StorageV2LayoutRoutingTests {
         try Data("{not valid json".utf8).write(to: corruptMarker.appending(path: "_spinlab/layout_version.json"))
         #expect(store.resolveLayout(at: corruptMarker).isInvalid)
         #expect(throws: LibraryLayoutError.self) { try store.ensureRootDirectories(at: corruptMarker) }
+
+        for root in [unknownVersion, corruptMarker, unmarkedRecords] {
+            #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+        }
 
         // 2d. Mixed batches/ + records/
         let mixed = try makeTempRoot()

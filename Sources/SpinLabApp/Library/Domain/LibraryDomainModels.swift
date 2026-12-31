@@ -451,14 +451,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
-struct LibraryGrowthValueConflict: Equatable, Sendable {
-    var batchId: String
-    var sampleId: String
-    var key: String
-    var batchValue: Double
-    var sampleValue: Double
-}
-
 extension LibraryBatch {
     static let legacyDateMetadataKey = "日期"
     static let legacyMaterialMetadataKey = "靶"
@@ -481,24 +473,6 @@ extension LibraryBatch {
             return true
         }
         return LibraryFieldOwnershipRuleBook.shared.scope(for: key) == .batch
-    }
-
-    /// Reports any growth numeric tag conflicts between this Batch and a legacy V1 Sample
-    /// without auto-selecting a side. Used to block V2 merge/migration while keeping V1 readable.
-    func growthConflicts(with sample: LibrarySample) -> [LibraryGrowthValueConflict] {
-        var conflicts: [LibraryGrowthValueConflict] = []
-        for (key, batchVal) in numericTags.sorted(by: { $0.key < $1.key }) {
-            if let sampleVal = sample.numericTags[key], sampleVal != batchVal {
-                conflicts.append(LibraryGrowthValueConflict(
-                    batchId: id,
-                    sampleId: sample.id,
-                    key: key,
-                    batchValue: batchVal,
-                    sampleValue: sampleVal
-                ))
-            }
-        }
-        return conflicts
     }
 }
 

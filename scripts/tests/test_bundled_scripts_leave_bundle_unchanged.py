@@ -29,8 +29,12 @@ def test_running_a_bundled_script_adds_no_file_next_to_it(tmp_path: Path, name: 
 
 def test_the_app_starts_scripts_only_through_the_place_that_protects_the_bundle() -> None:
     starters = {p.name for p in (SCRIPTS.parent / "Sources").rglob("*.swift") if re.search(r"\bProcess\(\)", p.read_text(encoding="utf-8"))}
-    # The other one starts a macOS tool (`security`), no script. A script belongs in BundledScript.
-    assert starters == {"BundledScript.swift", "PhoneSamplePickup.swift"}
+    # Phone pickup uses security. Backup freeze invokes ArchiveLock directly, outside the bundle.
+    assert starters == {"BundledScript.swift", "PhoneSamplePickup.swift", "BackupFreeze.swift"}
+    freeze = (SCRIPTS.parent / "Sources/SpinLabApp/Library/Backup/BackupFreeze.swift").read_text(encoding="utf-8")
+    assert freeze.count("Process()") == 1
+    assert 'tool: URL = URL(fileURLWithPath: "/Library/ArchiveLock/archive-lock")' in freeze
+    assert "process.executableURL = tool" in freeze
 
 
 def test_every_bundled_script_that_imports_the_package_is_covered() -> None:

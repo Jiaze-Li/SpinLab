@@ -201,4 +201,3 @@ and one label/value component system.
 - Notes are sample-scoped plain text, edited from the detail panel and rendered with escaping.
 - A note edited on the web is a `noteSet` operation in the phone write-back queue (`POST /api/ops`); the desktop applies it to the Sample's `notes` in `sample.json`, and the exporter publishes `notes` and `notesHash` in `library.json`. Contract: [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
 - The queue lives in the same Pages app as the site (same origin) and relies on the site's Cloudflare Access protection.
-- Notes kept in the old Cloudflare D1 `sample_notes` table are moved into `sample.json` by `scripts/migrate_d1_sample_notes.py`, which never changes the D1 rows.

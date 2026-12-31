@@ -31,7 +31,7 @@ Workbench results (charts and metric data) stored in a V1 Library, and how Libra
 
 ## Saved 3ω α/β units
 
-A saved 3ω α/β is the physical value in its `canonicalUnit`, marked `valueIsPhysical`. Older V1 records that carry the plot multiplier are converted once when the Library is opened writable (`AlphaBetaUnitConversion`): the original `measurement_data.json` is first copied under `_spinlab/backups/`, each converted record ID is listed in `_spinlab/migrations/alpha_beta_converted_record_ids.json` after its file is written, and `_spinlab/migrations/alpha_beta_physical_units.json` records that the pass is complete.
+3ω α/β are offered as physical values through Sample Results. Opening a Library does not rescale saved values.
 
 ## Tests
 
@@ -52,7 +52,6 @@ Start with `V41217MeasurementPlotIndexTests.swift`.
 - `Sources/SpinLabApp/Library/UI/RecomputePreviewPanel.swift` — dry-run diff of a sidecar recompute
 - `Sources/SpinLabApp/Library/UI/RecomputeStaleBannerView.swift` — banner for sidecars computed with old rules
 - `Sources/SpinLabApp/Library/Logic/LibraryOpenTasks.swift` — on-disk work done when a Library is opened writable (V2 asset recovery, V1 α/β unit conversion)
-- `Sources/SpinLabApp/Library/Logic/AlphaBetaUnitConversion.swift` — one-time conversion of saved 3ω α/β to physical units, with backup
 - `Sources/SpinLabApp/Library/Assets/Plot/` — stored formal-plot formats and the display state they freeze (`XYCurvesPlotCodec`, `TabRenderState`, `HeatmapTabRenderState`); encoding and redrawing stay in the Workbench (`*+Rendering.swift`)
 - `Sources/SpinLabApp/Library/Assets/AFM/` — AFM source standardization (IBW reading, canonical dataset and its codec), the AFM plot format and the automatic-plot preset
 - `Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift` — classifies chart assets as active, orphan, or missing; archives orphan files into deleted-charts/

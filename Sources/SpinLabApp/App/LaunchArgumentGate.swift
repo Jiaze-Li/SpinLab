@@ -13,14 +13,13 @@ enum LaunchArgumentGate {
 
     /// What this binary does without a window.
     enum Tool: Equatable {
-        case noteMigration, libraryMigration, agent, backgroundIntake
+        case backup, agent, backgroundIntake
 
         init?(flag: String) {
             switch flag {
-            case LibraryNoteMigrationRunner.flag: self = .noteMigration
             case InboxAgentCommandLine.flag: self = .agent
             case BackgroundPhoneIntake.flag: self = .backgroundIntake
-            case _ where LibraryMigrationRunner.modes.contains(flag): self = .libraryMigration
+            case _ where LibraryBackupCommand.modes.contains(flag): self = .backup
             default: return nil
             }
         }
@@ -28,8 +27,7 @@ enum LaunchArgumentGate {
         /// Runs the tool and returns the process exit code.
         func launch(_ arguments: [String]) -> Int32 {
             switch self {
-            case .noteMigration: LibraryNoteMigrationRunner.run(arguments: arguments)
-            case .libraryMigration: LibraryMigrationRunner.launch(arguments: arguments)
+            case .backup: LibraryBackupCommand.launch(arguments: arguments)
             case .agent: InboxAgentCommandLine.launch(arguments: arguments)
             case .backgroundIntake: BackgroundPhoneIntake.launch(arguments: arguments)
             }

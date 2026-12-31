@@ -58,14 +58,6 @@ struct RuleLoader {
         withCacheLock { configuredBookPaths }
     }
 
-    static var currentInternalPaths: AppInternalPaths {
-        withCacheLock { configuredInternalPaths }
-    }
-
-    func load(from bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths) -> LoadResult {
-        load(bookPaths: bookPaths, internalPaths: internalPaths)
-    }
-
     struct RuleMetadata {
         var schemaVersion: Int
         var sourceLabel: String
@@ -100,12 +92,7 @@ struct RuleLoader {
         }
     }
 
-    func load() -> LoadResult {
-        let snapshot = Self.snapshot()
-        return load(from: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
-    }
-
-    private func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {
+    func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {
         var warnings: [String] = []
         let ruleSetVersion = readRuleSetVersion(from: internalPaths.ruleSetStateURL)
 
@@ -557,3 +544,19 @@ struct LibraryImportRulesFile: Decodable {
     }
 }
 
+
+// Load the configured Rules Book for commands that start before the app.
+extension RuleLoader {
+    static func configureRulesLikeTheApp() -> String {
+        MainActor.assumeIsolated {
+            let settings = RulesBookSettings()
+            guard let paths = settings.rulesBookPaths else {
+                if let problem = settings.loadProblem { return "\(problem). Table files stay Source-only." }
+                return "No Rules Book is configured on this Mac: table files stay Source-only."
+            }
+            RuleLoader.configure(bookPaths: paths, internalPaths: settings.internalPaths)
+            _ = RuleLoader.shared.reloadCached()
+            return "Rules Book in use: \(paths.configDirectoryURL.path)"
+        }
+    }
+}

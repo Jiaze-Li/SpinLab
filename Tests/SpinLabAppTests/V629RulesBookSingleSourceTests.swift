@@ -100,114 +100,6 @@ struct V629RulesBookSingleSourceTests {
         }
     }
 
-    @Test("SidecarConditionConversion blocks and preserves measuring_condition.json if workflow.json is v3")
-    func conversionBlocksWhenWorkflowIsV3() throws {
-        try withTempRulesDirectory(prefix: "SL-v3-block") { dir, paths in
-            seedBundledRulesForTest(at: paths)
-            let v3Workflow = """
-            {"version":3,"workflows":[{"id":"3w","displayName":"3w","conditionFieldIDs":["device"],"matchRules":[]}],"measurementTagRules":[]}
-            """
-            try Data(v3Workflow.utf8).write(to: paths.workflowURL)
-            let legacyURL = dir.appendingPathComponent("measuring_condition.json")
-            try Data("{\"version\":7}".utf8).write(to: legacyURL)
-
-            let libRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SL-lib-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: libRoot, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: libRoot) }
-
-            let ruleSet = loadSeededRulesForTest().ruleSet
-            let conversion = SidecarConditionConversion(
-                rootURL: libRoot,
-                ruleSet: ruleSet,
-                rulesConfigDirectoryURL: dir,
-                internalPaths: AppInternalPaths(appSupportDirectoryURL: dir)
-            )
-
-            let summary = try conversion.previewSummary()
-            #expect(summary?.blockingReason != nil)
-
-            try conversion.runIfNeeded()
-            #expect(FileManager.default.fileExists(atPath: legacyURL.path))
-            #expect(!FileManager.default.fileExists(atPath: libRoot.appendingPathComponent(SidecarConditionConversion.completionRelativePath).path))
-        }
-    }
-
-    @Test("previewSummary separates renamed, value-changed, and retained quantities with zero unexpected losses")
-    func previewSummaryClassifiesTransitions() throws {
-        try withTempRulesDirectory(prefix: "SL-summary") { dir, paths in
-            seedBundledRulesForTest(at: paths)
-            let internalPaths = AppInternalPaths(appSupportDirectoryURL: dir)
-            let ruleSet = RuleLoader().load(from: paths, internalPaths: internalPaths).ruleSet
-
-            let libRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SL-lib-sum-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: libRoot, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: libRoot) }
-
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            encoder.dateEncodingStrategy = .iso8601
-
-            func writeSidecar(_ rel: String, wf: String, conditions: [String: SourcedValue], sourcePath: String) throws {
-                let url = libRoot.appendingPathComponent(rel)
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                let sidecar = SpinLabFileSidecar(
-                    workflow: wf,
-                    workflowDisplayName: wf,
-                    channels: [],
-                    sourceFilePath: sourcePath,
-                    appliedAt: Date(),
-                    ruleSnapshot: SidecarRuleSnapshot(
-                        ruleSetVersion: 1,
-                        ruleSetFingerprint: "v1:test",
-                        appliedAt: Date(),
-                        fields: SidecarRuleFields(sampleID: nil, conditions: conditions, substrateTags: [])
-                    )
-                )
-                try encoder.encode(sidecar).write(to: url)
-            }
-
-            try writeSidecar(
-                "batches/PN/PN104/samples/PN104||STO|111/measurements/3w/20260812_PN104_111_60deg_3w_Iac_0.001000 A_T_90.001 K.lvm.spinlab.json",
-                wf: "3w",
-                conditions: [
-                    "device": SourcedValue(value: "60deg", source: "old"),
-                    "temperature": SourcedValue(value: "90K", source: "old"),
-                    "current": SourcedValue(value: "1mA", source: "old")
-                ],
-                sourcePath: "/tmp/20260812_PN104_111_60deg_3w_Iac_0.001000 A_T_90.001 K.lvm"
-            )
-            try writeSidecar(
-                "batches/PN/PN57/samples/PN57||STO|111/measurements/XY/XY_90shift_170K_PN57_wafer_8T_1mA.dat.spinlab.json",
-                wf: "XY",
-                conditions: [
-                    "device": SourcedValue(value: "wafer", source: "old"),
-                    "shift": SourcedValue(value: "90shift", source: "old"),
-                    "temperature": SourcedValue(value: "170K", source: "old"),
-                    "field": SourcedValue(value: "8T", source: "old"),
-                    "current": SourcedValue(value: "1mA", source: "old")
-                ],
-                sourcePath: "/tmp/XY_90shift_170K_PN57_wafer_8T_1mA.dat"
-            )
-
-            let conversion = SidecarConditionConversion(
-                rootURL: libRoot,
-                ruleSet: ruleSet,
-                rulesConfigDirectoryURL: dir,
-                internalPaths: internalPaths
-            )
-            let summary = try #require(try conversion.previewSummary())
-
-            #expect(summary.totalSidecars == 2)
-            #expect(summary.willChangeCount == 2)
-            #expect(summary.hasUnexpectedLoss == false)
-            #expect(summary.renamedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "shift → phiOffset" && $0.fileCount == 1 })
-            #expect(summary.valueChangedQuantities.contains { $0.workflowID == "3w" && $0.quantity == "temperature" && $0.fileCount == 1 })
-            #expect(summary.retainedQuantities.contains { $0.workflowID == "3w" && $0.quantity == "current" && $0.fileCount == 1 })
-            #expect(summary.valueChangedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "temperature" && $0.fileCount == 1 })
-            #expect(summary.retainedQuantities.contains { $0.workflowID == "XY" && $0.quantity == "field" && $0.fileCount == 1 })
-        }
-    }
-
     @Test("workflow.json v3->v4 migration rejects missing or non-integer version")
     func workflowMigrationRejectsMalformedVersion() throws {
         var warnings: [String] = []
@@ -220,48 +112,6 @@ struct V629RulesBookSingleSourceTests {
         #expect(throws: Error.self) {
             _ = try WorkflowRulesMigration.migrateV3ToV4IfNeeded(json: ["version": true, "workflows": []], warnings: &warnings)
         }
-    }
-
-    @Test("confirmConditionConversion refuses stale plan when Rules Book directory changed after preview")
-    func confirmRefusesStalePlanWhenRulesBookChanged() throws {
-        let savedPaths = RuleLoader.currentBookPaths
-        let savedInternal = RuleLoader.currentInternalPaths
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternal) }
-
-        let seeded1 = makeSeededRulesTempDirectory(prefix: "SL-gate-1")
-        let seeded2 = makeSeededRulesTempDirectory(prefix: "SL-gate-2")
-        defer {
-            try? FileManager.default.removeItem(at: seeded1.directoryURL)
-            try? FileManager.default.removeItem(at: seeded2.directoryURL)
-        }
-
-        RuleLoader.configure(bookPaths: seeded1.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded1.directoryURL))
-        let ruleSet1 = RuleLoader.shared.reloadCached().ruleSet
-        let summary = SidecarConditionConversionSummary(
-            totalSidecars: 1,
-            willChangeCount: 1,
-            unchangedCount: 0,
-            corruptCount: 0,
-            staleOverridesClearedCount: 0,
-            staleOverrideSidecarCount: 0,
-            preservedOverrideNoticeCount: 0,
-            renamedQuantities: [],
-            valueChangedQuantities: [],
-            retainedQuantities: [],
-            unexpectedLossQuantities: [],
-            unexpectedLossExamples: [],
-            blockingReason: nil
-        )
-        let plan = PendingConditionConversionPlan(
-            rootURL: seeded1.directoryURL,
-            ruleSet: ruleSet1,
-            rulesConfigDirectoryURL: seeded1.directoryURL,
-            summary: summary
-        )
-
-        RuleLoader.configure(bookPaths: seeded2.paths, internalPaths: AppInternalPaths(appSupportDirectoryURL: seeded2.directoryURL))
-        let err = LibraryOpenTasks.confirmConditionConversion(plan: plan)
-        #expect(err != nil)
     }
 
     @Test("XY workflow resolves T_ instrumentLabel temperature first and falls back to K/C filenameToken")
@@ -277,33 +127,5 @@ struct V629RulesBookSingleSourceTests {
 
         let legacyLVM = parser.parse(from: URL(fileURLWithPath: "/tmp/XY/wafer_Rxx_Rxy_8T_1mA_170K_20260123144931.lvm"))
         #expect(legacyLVM.typedConditions["temperature"] == .quantity(170, unit: "K"))
-    }
-
-    @Test("LibraryOpenTasks surfaces pendingConditionConversion with blockingReason when workflow.json is v3")
-    func libraryOpenTasksSurfacesBlockedPlan() throws {
-        let savedPaths = RuleLoader.currentBookPaths
-        let savedInternal = RuleLoader.currentInternalPaths
-        defer { RuleLoader.configure(bookPaths: savedPaths, internalPaths: savedInternal) }
-
-        try withTempRulesDirectory(prefix: "SL-open-blocked") { dir, paths in
-            seedBundledRulesForTest(at: paths)
-            let v3Workflow = """
-            {"version":3,"workflows":[{"id":"3w","displayName":"3w","conditionFieldIDs":["device"],"matchRules":[]}],"measurementTagRules":[]}
-            """
-            try Data(v3Workflow.utf8).write(to: paths.workflowURL)
-            let internalPaths = AppInternalPaths(appSupportDirectoryURL: dir)
-            RuleLoader.configure(bookPaths: paths, internalPaths: internalPaths)
-            _ = RuleLoader.shared.reloadCached()
-
-            let libRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SL-lib-open-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: libRoot.appendingPathComponent("batches"), withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: libRoot) }
-
-            let outcome = LibraryOpenTasks(libraryStore: LibraryStore()).run(rootURL: libRoot)
-            #expect(outcome.errorMessage != nil)
-            #expect(outcome.pendingConditionConversion != nil)
-            #expect(outcome.pendingConditionConversion?.summary.blockingReason != nil)
-            #expect(outcome.pendingConditionConversion?.summary.needsUserConfirmation == true)
-        }
     }
 }

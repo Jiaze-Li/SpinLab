@@ -47,7 +47,7 @@ enum BackgroundPhoneIntake {
     }
 
     struct Environment {
-        var configureRules: () -> String = LibraryMigrationRunner.configureRulesLikeTheApp
+        var configureRules: () -> String = RuleLoader.configureRulesLikeTheApp
         var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
         var settingsStore = LibrarySettingsStore()
         var libraryStore = LibraryStore()
@@ -215,7 +215,7 @@ enum BackgroundPhoneIntake {
     }
 
     private static func takeLease(_ lease: LibraryWriteLease, rootURL: URL) -> Bool {
-        LibraryMigrationGuard.acquire(lease, rootURL: rootURL, as: .background) == .writable
+        LibraryOpenGuard.acquire(lease, rootURL: rootURL, as: .background) == .writable
     }
 
     /// Only submissions the collector can apply count; held ones wait for a person in the app.

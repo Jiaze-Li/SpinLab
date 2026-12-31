@@ -478,10 +478,36 @@ struct V2BackupTests {
         manifest["assetCounts"] = ["assets": 0, "datasets": 0, "plots": 0, "pendingOperations": 0]
         try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
         let target = f.base.appending(path: "restored", directoryHint: .isDirectory)
-        let output = try LibraryMigrationRunner.execute(
+        let output = try LibraryBackupCommand.execute(
             mode: "--restore-v2-backup", arguments: ["--restore-v2-backup", "--backup", snapshot.path, "--target", target.path],
             environment: .init(settingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")), isolation: nil)
         )
         #expect(output == "Restored." && LibraryLayoutRouter.resolve(rootURL: target).isV2)
+    }
+
+    @Test("Both markers prevent writes, including unreadable marker contents",
+          arguments: ["migration_in_progress.json", "migrated_to.json"])
+    func markedRoot(_ name: String) throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let marker = f.root.appending(path: "_spinlab").appending(path: name)
+        try Data("invalid".utf8).write(to: marker)
+        let before = try F.contents(f.root)
+        let lease = LibraryWriteLease(lockDirectory: f.base.appending(path: "other-locks"))
+        defer { lease.release() }
+        if case .readOnly = LibraryOpenGuard.acquire(lease, rootURL: f.root) {} else { Issue.record("marker ignored") }
+        #expect(throws: (any Error).self) { try lease.ensureWritable(f.root) }
+        #expect(try F.contents(f.root) == before)
+    }
+
+    @Test("Backup commands reject malformed arguments before touching disk", arguments: [
+        ["--target"], ["--sorce", "x"], ["--backup", "x", "--backup", "y"], ["extra"], ["--Target", "x"], ["--inbox-agent"]
+    ])
+    func strictBackupArguments(words: [String]) {
+        for mode in LibraryBackupCommand.modes {
+            do {
+                _ = try LibraryBackupCommand.execute(mode: mode, arguments: [mode] + words)
+                Issue.record("Invalid backup arguments accepted")
+            } catch { #expect(error.localizedDescription.contains("Usage:")) }
+        }
     }
 }
