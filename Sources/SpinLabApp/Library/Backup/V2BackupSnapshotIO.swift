@@ -124,19 +124,28 @@ enum V2BackupTree {
         let rootPath = root.resolvingSymlinksInPath().standardizedFileURL.path
         for folder in rootFolders {
             let folderURL = root.appending(path: folder, directoryHint: .isDirectory)
-            var isDirectory: ObjCBool = false
-            guard fileManager.fileExists(atPath: folderURL.path, isDirectory: &isDirectory), isDirectory.boolValue else { continue }
+            var top = stat()
+            if lstat(folderURL.path, &top) != 0 {
+                if errno == ENOENT { continue }
+                throw V2BackupError.incomplete("Cannot inspect " + folder)
+            }
+            guard top.st_mode & S_IFMT == S_IFDIR else { throw V2BackupError.incomplete("Invalid folder " + folder) }
             listing.directories.insert(folder)
+            var scanError: Error?
             guard let enumerator = fileManager.enumerator(
                 at: folderURL.resolvingSymlinksInPath(),
                 includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
-                options: []
+                options: [], errorHandler: { _, error in scanError = error; return false }
             ) else { throw V2BackupSQLite.Failure(message: "cannot read \(folder)/") }
             for case let url as URL in enumerator {
                 let path = url.standardizedFileURL.path
-                guard path.hasPrefix(rootPath + "/") else { continue }
+                guard path.hasPrefix(rootPath + "/") else { throw V2BackupError.incomplete("Path outside the snapshot") }
                 let relative = String(path.dropFirst(rootPath.count + 1))
                 if isIgnored(relative) { continue }
+                var item = stat()
+                guard lstat(path, &item) == 0, item.st_flags & UInt32(SF_DATALESS) == 0,
+                      item.st_mode & S_IFMT == S_IFDIR || (item.st_mode & S_IFMT == S_IFREG && item.st_nlink == 1)
+                else { throw V2BackupError.incomplete("Linked, unavailable or unsupported file: " + relative) }
                 if !includeDatabaseFiles, isDatabaseFile(relative) { continue }
                 let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
                 if values.isDirectory == true {
@@ -145,6 +154,7 @@ enum V2BackupTree {
                     listing.files[relative] = (values.fileSize ?? 0, values.contentModificationDate?.timeIntervalSince1970 ?? 0)
                 }
             }
+            if let scanError { throw scanError }
         }
         return listing
     }

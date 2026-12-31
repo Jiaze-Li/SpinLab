@@ -70,8 +70,8 @@ struct V2BackupTests {
         manifest.formatVersion = 2
         try JSONEncoder().encode(manifest).write(to: old.appending(path: V2BackupManifest.fileName))
 
-        for _ in 0...LibraryV2BackupService.retention { _ = try f.createBackup() }
-        #expect(FileManager.default.fileExists(atPath: old.path) && f.service.listBackups(in: f.backups).count == LibraryV2BackupService.retention)
+        for _ in 0..<4 { _ = try f.createBackup() }
+        #expect(FileManager.default.fileExists(atPath: old.path) && f.service.listBackups(in: f.backups).count == 4)
         let restored = f.base.appending(path: "restored", directoryHint: .isDirectory)
         #expect { try f.service.restore(backupURL: old, to: restored) } throws: { $0.localizedDescription.contains("leaves out the measurement files") }
         #expect(!FileManager.default.fileExists(atPath: restored.path))
@@ -232,36 +232,21 @@ struct V2BackupTests {
         #expect(try !f.service.verifyBackup(at: next).files.contains { $0.path == "records/left.json" })
     }
 
-    @Test("The 3 newest snapshots are kept")
+    @Test("Changed backups remain restorable past both the old count and weekly limits")
     func retention() throws {
         let f = try F.make(); defer { f.cleanup() }
         let service = f.service
         var clock = Date(timeIntervalSince1970: 1_800_000_000)
         service.now = { clock }
-        let created = try (0..<4).map { _ in
-            clock.addTimeInterval(60)
+        let created = try (0..<8).map { revision in
+            clock.addTimeInterval(revision < 4 ? 60 : 604_800)
+            try Data([UInt8(revision)]).write(to: f.root.appending(path: "records/note"))
             return try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
         }
-        #expect(service.listBackups(in: f.backups).map(\.lastPathComponent) == created.suffix(3).reversed().map(\.lastPathComponent))
-    }
-
-    @Test("Daily backups over ten weeks leave the 3 newest and the last one of each of the 3 newest weeks")
-    func weeklyRetention() throws {
-        let f = try F.make(); defer { f.cleanup() }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate]
-        let week = 604_800.0, start = Date(timeIntervalSince1970: 3000 * week)
-        func name(_ day: Int) -> String {
-            LibraryV2BackupService.snapshotPrefix
-                + formatter.string(from: start.addingTimeInterval(Double(day) * 86_400)).replacingOccurrences(of: "-", with: "") + "T120000000Z"
-        }
-        for day in 0..<70 {
-            let folder = f.backups.appending(path: name(day), directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data("{}".utf8).write(to: folder.appending(path: V2BackupManifest.fileName))
-            f.service.removeExpired(in: f.backups)
-        }
-        #expect(f.names(in: f.backups) == [55, 62, 67, 68, 69].map(name))
+        #expect(service.listBackups(in: f.backups).map(\.lastPathComponent) == created.reversed().map(\.lastPathComponent))
+        let restored = f.base.appending(path: "old")
+        try service.restore(backupURL: created[0], to: restored)
+        #expect(try Data(contentsOf: restored.appending(path: "records/note")) == Data([0]))
     }
 
     @Test("A read-only instance, too little space, an overlap, and a Library that is not a healthy V2 one refuse and write nothing")
@@ -363,7 +348,7 @@ struct V2BackupTests {
         #expect(!FileManager.default.fileExists(atPath: f.backups.path))
 
         let done = await LibraryWriteLease.$testScoped.withValue(f.lease) { await LibraryBackupEntry.backup(settings: settings) }
-        try done.get()
+        _ = try done.get()
         #expect(f.service.listBackups(in: f.backups).count == 1)
     }
 
@@ -386,6 +371,10 @@ struct V2BackupTests {
         #expect(f.names(in: f.backups).count == 1 && !store.libraryBackup.isRunning)
         #expect(store.libraryBackup.error == nil && store.libraryBackup.message?.hasPrefix("Backup sync successful at now.") == true)
         await LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "later" } }?.value
+        #expect(f.names(in: f.backups).count == 1)
+        #expect(store.libraryBackup.message?.contains("unchanged") == true)
+        try Data("edited".utf8).write(to: f.root.appending(path: "records/note"))
+        await LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "changed" } }?.value
         #expect(f.names(in: f.backups).count == 2)
     }
 
@@ -418,6 +407,17 @@ struct V2BackupTests {
         // Another Backup Path has no backup yet, whatever was made today elsewhere.
         store.librarySettings.backupPath = f.base.appending(path: "other").path
         #expect(LibraryBackupEntry.lastBackup(settings: store.librarySettings) == nil)
+
+        // An unchanged successful check does not advance the last snapshot's date.
+        var checks = 0, looks = 0
+        await LibraryBackupRun().keepDaily(
+            lastBackup: { noon.addingTimeInterval(-86_400) },
+            backUp: { checks += 1; return Task {} },
+            onOverdue: { _ in Issue.record("no alert after verification") },
+            now: { noon },
+            sleep: { _ in looks += 1; if looks > 3 { throw CancellationError() } }
+        )
+        #expect(checks == 1)
 
         // Three days of hourly looks.
         var last: Date? = noon.addingTimeInterval(-86_400), hours = 0, days: [Int] = []

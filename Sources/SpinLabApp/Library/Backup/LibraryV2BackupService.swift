@@ -14,15 +14,13 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// The `spinlab-catalogue-…` snapshots of v7.67 left measurement data out: they are never listed, deleted or restored here.
     static let snapshotPrefix = "spinlab-backup-"
     static let partialPrefix = ".partial-"
-    /// How many of the newest snapshots are kept, and of how many weeks the last one is kept besides.
-    static let retention = 3
-    static let weeksKept = 3
     /// One run at a time in this process. Taken before `LibraryAssetService.commitLock`.
     private static let runLock = NSLock()
     static let restoredMarkerPath = "_spinlab/restored_from.json"
 
     let fileManager: FileManager
     let lease: LibraryWriteLease
+    var freeze: BackupFreeze?
     /// Test hook: runs after the files were copied, to write into the Library or to fail there.
     var afterFileCopy: () throws -> Void = {}
     var importantUsageCapacity: (URL) -> Int64? = LibraryV2BackupService.volumeAvailableCapacity
@@ -35,8 +33,25 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     // MARK: - Create
 
+    enum Outcome: Sendable, Equatable {
+        case created, unchanged, frozen(URL), unchangedFrozen(URL)
+    }
+
+    private static let syncLock = NSLock()
+
+    func sync(rootURL: URL, backupDirectory: URL) throws -> Outcome {
+        Self.syncLock.lock()
+        defer { Self.syncLock.unlock() }
+        if let freeze = try freeze ?? BackupFreeze.installed(in: backupDirectory) {
+            return try syncFrozen(root: rootURL, directory: backupDirectory, client: freeze)
+        }
+        let previous = listBackups(in: backupDirectory).first
+        let saved = try createBackup(rootURL: rootURL, backupDirectory: backupDirectory, comparing: previous)
+        return saved == previous ? .unchanged : .created
+    }
+
     @discardableResult
-    func createBackup(rootURL: URL, backupDirectory: URL) throws -> URL {
+    func createBackup(rootURL: URL, backupDirectory: URL, comparing previous: URL? = nil) throws -> URL {
         guard lease.holdsWritableLease(for: rootURL) else { throw V2BackupError.notWritableInstance }
         let layout = LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager)
         if case let .invalid(problem) = layout { throw V2BackupError.notV2Library(problem.localizedDescription) }
@@ -67,6 +82,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
             )
             try V2BackupTree.flushAll(root: partialURL, fileManager: fileManager)
             try verifyTree(root: partialURL, manifest: manifest, allowedExtra: [V2BackupManifest.fileName])
+            if let previous, let verified = try? verifyBackup(at: previous), manifest.sameContents(as: verified) {
+                try fileManager.removeItem(at: partialURL)
+                return previous
+            }
         } catch {
             removeLeftover(partialURL)
             throw error
@@ -74,8 +93,6 @@ final class LibraryV2BackupService: @unchecked Sendable {
         let finalURL = backupDirectory.appending(path: Self.snapshotPrefix + stamp, directoryHint: .isDirectory)
         try fileManager.moveItem(at: partialURL, to: finalURL)
         try V2BackupTree.fsync(path: backupDirectory.path)
-        // Only now, with the new snapshot verified and in place.
-        removeExpired(in: backupDirectory)
         return finalURL
     }
 
@@ -146,7 +163,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         )
     }
 
-    private static func libraryID(rootURL: URL) throws -> String? {
+    static func libraryID(rootURL: URL) throws -> String? {
         let url = rootURL.appending(path: "_spinlab/library_identity.json")
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
@@ -166,7 +183,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     /// When a snapshot was made, by its name.
     static func date(of snapshot: URL) -> Date? {
-        stampFormatter().date(from: String(snapshot.lastPathComponent.dropFirst(snapshotPrefix.count)))
+        let name = snapshot.lastPathComponent
+        return stampFormatter().date(from: FrozenSnapshot.stamp(of: name) ?? String(name.dropFirst(snapshotPrefix.count)))
     }
 
     private func uniqueStamp(in directory: URL) -> String {
@@ -253,21 +271,15 @@ final class LibraryV2BackupService: @unchecked Sendable {
 
     /// Complete snapshots, newest first. `.partial-*` folders and anything without a manifest are never listed.
     func listBackups(in backupDirectory: URL) -> [URL] {
-        names(in: backupDirectory).filter { $0.hasPrefix(Self.snapshotPrefix) }
+        let names = names(in: backupDirectory)
+        let frozen = names.filter { $0.hasPrefix(FrozenSnapshot.prefix) && FrozenSnapshot.stamp(of: $0) != nil }
+        if !frozen.isEmpty {
+            return frozen.sorted(by: >).map { backupDirectory.appending(path: $0, directoryHint: .notDirectory) }
+        }
+        return names.filter { $0.hasPrefix(Self.snapshotPrefix) }
             .sorted(by: >)
             .map { backupDirectory.appending(path: $0, directoryHint: .isDirectory) }
             .filter { fileManager.fileExists(atPath: $0.appending(path: V2BackupManifest.fileName).path) }
-    }
-
-    /// Keeps the newest snapshots and the last one of each of the newest weeks that have any, so a mistake that is
-    /// noticed weeks later has not pushed out every backup from before it.
-    func removeExpired(in directory: URL) {
-        var weeks: Set<Int?> = []
-        for (index, snapshot) in listBackups(in: directory).enumerated() {
-            let week = Self.date(of: snapshot).map { Int($0.timeIntervalSince1970 / 604_800) }
-            let isLastOfItsWeek = weeks.count < Self.weeksKept && weeks.insert(week).inserted
-            if index >= Self.retention, !isLastOfItsWeek { removeLeftover(snapshot) }
-        }
     }
 
     private func removeStalePartials(in directory: URL) {
@@ -284,7 +296,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
     private func removeLeftover(_ url: URL) {
         guard fileManager.fileExists(atPath: url.path) else { return }
         do { try fileManager.removeItem(at: url) } catch {
-            return // failure-handled: a .partial folder or an expired snapshot is ignored by every reader and removed next time
+            return // failure-handled: a .partial folder is ignored by every reader and removed next time
         }
     }
 }

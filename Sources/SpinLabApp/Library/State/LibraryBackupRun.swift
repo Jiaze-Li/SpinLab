@@ -8,6 +8,7 @@ final class LibraryBackupRun {
     private(set) var isRunning = false
     var message: String?
     var error: String?
+    private(set) var confirmation: LibraryBackupEntry.Check?
 
     /// Starts a backup, unless one is still running. `onSuccess` gets the time it ended. Returns the started run.
     @discardableResult
@@ -16,6 +17,7 @@ final class LibraryBackupRun {
     ) -> Task<Void, Never>? {
         guard !isRunning else { return nil }
         error = nil
+        confirmation = nil
         if case let .failure(refusal) = LibraryBackupEntry.locations(settings: settings) { error = refusal.text; return nil }
         isRunning = true
         message = "Backup in progress."
@@ -23,10 +25,21 @@ final class LibraryBackupRun {
             let outcome = await LibraryBackupEntry.backup(settings: settings)
             isRunning = false
             switch outcome {
-            case .success:
+            case let .success(result):
                 let syncedAt = Date()
+                if case let .frozen(version) = result {
+                    confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
+                } else if case let .unchangedFrozen(version) = result {
+                    confirmation = .init(root: settings.rootPath, version: version, time: syncedAt)
+                }
                 onSuccess(syncedAt)
-                (message, error) = ("Backup sync successful at \(formatSyncDate(syncedAt)).", nil)
+                switch result {
+                case .created: message = "Backup sync successful at \(formatSyncDate(syncedAt))."
+                case .unchanged: message = "Library unchanged. No new snapshot."
+                case .frozen: message = "Backup frozen locally at \(formatSyncDate(syncedAt))."
+                case .unchangedFrozen: message = "Library unchanged. Local freeze verified."
+                }
+                error = nil
             case let .failure(refusal): (message, error) = (nil, refusal.text)
             }
         }
@@ -40,11 +53,18 @@ final class LibraryBackupRun {
         now: () -> Date = Date.init, sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) async {
         var wait = Duration.seconds(60), warnedFor: Date? = .distantFuture
+        var checked: (snapshot: Date, day: Date)?
         while (try? await sleep(wait)) != nil {
             wait = .seconds(3600)
             let last = lastBackup()
-            if let last, Calendar.current.isDate(last, inSameDayAs: now()) { continue }
-            await backUp()?.value
+            let today = Calendar.current.startOfDay(for: now())
+            if let last, Calendar.current.isDate(last, inSameDayAs: today) { continue }
+            if let checked, checked.snapshot == last, checked.day == today, error == nil { continue }
+            if let task = backUp() {
+                await task.value
+                // An unchanged check leaves the newest version's timestamp alone.
+                if error == nil, let last { checked = (last, today) }
+            }
             if let error, last != warnedFor, last.map({ now().timeIntervalSince($0) > 2 * 86_400 }) ?? true {
                 warnedFor = last
                 onOverdue(error)

@@ -32,8 +32,12 @@ struct BatchRecordChange {
 struct BatchRecordStore {
     let library: LibraryStore
 
+    private static let recordName = "batch.json"
+
+    static func isRecord(fileName: String) -> Bool { fileName == recordName }
+
     /// Private on purpose: code that cannot locate the file cannot write it.
-    private func url(in batchURL: URL) -> URL { batchURL.appending(path: "batch.json") }
+    private func url(in batchURL: URL) -> URL { batchURL.appending(path: Self.recordName) }
 
     func exists(in batchURL: URL) -> Bool { library.fileManager.fileExists(atPath: url(in: batchURL).path) }
 
