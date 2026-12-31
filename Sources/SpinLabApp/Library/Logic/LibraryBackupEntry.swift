@@ -19,25 +19,34 @@ enum LibraryBackupEntry {
         return .success((rootURL, backupURL))
     }
 
-    /// When the newest snapshot in the Backup Path was made. The folder decides, not a remembered date, so a new or
-    /// emptied Backup Path counts as not backed up.
-    static func lastBackup(settings: LibrarySettings) -> Date? {
-        guard let path = settings.backupPath else { return nil }
-        return LibraryV2BackupService().listBackups(in: URL(fileURLWithPath: path)).first.flatMap(LibraryV2BackupService.date(of:))
+    struct Check {
+        let root: String?
+        let version: URL
+        let time: Date
+    }
+
+    /// A manifest name alone cannot prove local protection after failure or restart.
+    static func lastBackup(settings: LibrarySettings, confirmed: Check? = nil) -> Date? {
+        guard let path = settings.backupPath,
+              let last = LibraryV2BackupService().listBackups(in: URL(fileURLWithPath: path)).first else { return nil }
+        if last.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) {
+            guard let confirmed, confirmed.root == settings.rootPath, confirmed.version.path == last.path else { return nil }
+            return confirmed.time
+        }
+        return LibraryV2BackupService.date(of: last)
     }
 
     @MainActor
-    static func backup(settings: LibrarySettings) async -> Result<Void, Refusal> {
+    static func backup(settings: LibrarySettings) async -> Result<LibraryV2BackupService.Outcome, Refusal> {
         switch locations(settings: settings) {
         case let .failure(refusal): return .failure(refusal)
         case let .success((rootURL, backupURL)):
             // Read the app's write lease here, on the caller's context, and hand it to the detached task:
             // a detached task does not inherit task-local lease bindings.
             let service = LibraryV2BackupService(lease: .shared)
-            return await Task.detached(priority: .utility) { () -> Result<Void, Refusal> in
+            return await Task.detached(priority: .utility) { () -> Result<LibraryV2BackupService.Outcome, Refusal> in
                 do {
-                    try service.createBackup(rootURL: rootURL, backupDirectory: backupURL)
-                    return .success(())
+                    return .success(try service.sync(rootURL: rootURL, backupDirectory: backupURL))
                 } catch {
                     return .failure(Refusal(text: "Backup failed: \(error.localizedDescription)"))
                 }

@@ -22,7 +22,8 @@ enum LibraryMigrationRunner {
         "--migrate-v1-library": ["--source", "--target", "--report-dir", "--disposition-list", "--disposition-digest"],
         "--write-migration-tombstone": ["--source", "--target", "--report-dir"],
         "--rollback-migration": ["--source", "--target", "--report-dir"],
-        "--restore-v2-backup": ["--backup", "--target"],
+        "--compare-v2-backups": ["--before", "--after"],
+        "--restore-v2-backup": ["--backup", "--target", "--file"],
         "--switch-library-root": ["--target", "--report-dir"],
     ]
 
@@ -183,8 +184,29 @@ enum LibraryMigrationRunner {
             let settingsNote = restored ? "The previous settings are restored." : "No saved settings were found: choose the Library folder again in SpinLab."
             if outcome.alreadyRolledBack { return "Already rolled back. \(settingsNote)" }
             return "Rolled back. \(outcome.writesAfterSwitch.count) write(s) in the copy since the switch are listed in the report folder. \(settingsNote)"
+        case "--compare-v2-backups":
+            let diff = try BackupDifference(before: url("--before"), after: url("--after"), service: LibraryV2BackupService())
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            return String(decoding: try encoder.encode(diff), as: UTF8.self)
         default:
-            try LibraryV2BackupService().restore(backupURL: try url("--backup"), to: try url("--target"))
+            let service = LibraryV2BackupService()
+            let target = try url("--target")
+            let backup = try url("--backup")
+            let destination = LibraryWriteLease.canonicalPath(of: target)
+            let settings = environment.settingsStore.load()
+            let version = backup.lastPathComponent.hasPrefix(FrozenSnapshot.prefix) ? backup.deletingLastPathComponent() : backup
+            for path in [settings.rootPath, settings.backupPath, version.path].compactMap({ $0 }) where !path.isEmpty {
+                let root = LibraryWriteLease.canonicalPath(of: URL(fileURLWithPath: path))
+                guard destination != root, !destination.hasPrefix(root + "/") else {
+                    throw AppError.validation("Restore outside the Library and backup folders")
+                }
+            }
+            if let path = value("--file") {
+                try service.exportFile(path, from: backup, to: URL(fileURLWithPath: target.path, isDirectory: false))
+                return "Exported."
+            }
+            try service.restore(backupURL: backup, to: target)
             return "Restored."
         }
     }

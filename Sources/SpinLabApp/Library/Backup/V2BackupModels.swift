@@ -24,6 +24,13 @@ struct V2BackupManifest: Codable, Equatable, Sendable {
     var libraryId: String?
     var directories: [String]
     var files: [V2BackupFileEntry]
+
+    /// The capture time and producer version do not change the Library.
+    func sameContents(as other: Self) -> Bool {
+        libraryId == other.libraryId && layoutVersion == other.layoutVersion
+            && directories.sorted() == other.directories.sorted()
+            && files.sorted { $0.path < $1.path } == other.files.sorted { $0.path < $1.path }
+    }
 }
 
 enum V2BackupError: LocalizedError, Equatable {

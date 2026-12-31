@@ -54,7 +54,9 @@ struct SpinLabApp: App {
         if IsolatedLaunch.active == nil {
             Task {
                 await state.library.libraryBackup.keepDaily(
-                    lastBackup: { LibraryBackupEntry.lastBackup(settings: state.library.librarySettings) },
+                    lastBackup: {
+                        LibraryBackupEntry.lastBackup(settings: state.library.librarySettings, confirmed: state.library.libraryBackup.confirmation)
+                    },
                     backUp: {
                         // Asked anew at every look, so a Library or Backup Path chosen later is backed up within the hour. Without a
                         // Backup Path, or a V2 Library that is open for writing, there is nothing to try and nothing to warn about.
