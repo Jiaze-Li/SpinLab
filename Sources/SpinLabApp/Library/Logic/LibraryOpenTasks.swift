@@ -28,8 +28,6 @@ struct LibraryOpenTasks {
                 log("Failed to recover pending V2 asset operations on open", rootURL: rootURL, error: error)
             }
             return LibraryOpenOutcome(openedRoot: rootURL)
-        case .v1:
-            return LibraryOpenOutcome(errorMessage: LibraryOpenGuard.legacyReason)
         case let .invalid(error) where !LibraryLayoutRouter.setupPending(at: rootURL):
             return LibraryOpenOutcome(errorMessage: error.localizedDescription)
         case .uninitialized, .invalid:

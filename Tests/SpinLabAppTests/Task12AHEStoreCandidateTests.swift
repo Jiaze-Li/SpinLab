@@ -74,8 +74,9 @@ struct Task12AHEStoreCandidateTests {
         #expect(rahe.value == expected.rAHE && rahe.unit == "Ω")
         #expect(hc.conditions == ["temperature": "80K"])
         #expect(hc.inputSummary == "a.dat · ch1")
-        #expect(hc.sourceBatchID == "PN31" && hc.sourceSampleKey == h.sampleKey)
+        #expect(hc.sourceSampleKey == h.sampleKey)
         #expect(store.isCurrent(hc) && store.isCurrent(rahe))
+        #expect(SampleResultAssignmentSheet.targetUID(for: hcOffer.candidates) == nil, "A file-only run can display a value but cannot write it to a Library Sample.")
         #expect(hcOffer.candidates.count == 1, "no override, so only the computed value")
     }
 

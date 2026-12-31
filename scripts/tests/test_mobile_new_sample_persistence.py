@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_web_library_page as page_check
 
@@ -32,22 +34,22 @@ def _write_rules(rules_dir: Path) -> None:
     )
 
 
-def _export_library(lib_dir: Path, public_dir: Path, rules_dir: Path, *, v2: bool) -> None:
+def _export_library(lib_dir: Path, public_dir: Path, rules_dir: Path, *, with_growth: bool) -> None:
     (lib_dir / "index").mkdir(parents=True, exist_ok=True)
-    (lib_dir / "_spinlab").mkdir(parents=True, exist_ok=True)
+    initialize_library(lib_dir)
     (lib_dir / "_spinlab" / "library_identity.json").write_text(
         json.dumps({
             "schemaVersion": 1,
-            "libraryId": "11111111-2222-4333-8444-555555555555" if not v2 else "aaaa1111-2222-4333-8444-555555555555",
+            "libraryId": "11111111-2222-4333-8444-555555555555" if not with_growth else "aaaa1111-2222-4333-8444-555555555555",
             "createdAt": "2026-12-03T00:00:00Z",
         }),
         encoding="utf-8",
     )
     (lib_dir / "index" / "library_index.json").write_text(
-        json.dumps({"version": 2 if v2 else 1, "batches": [], "samples": []}),
+        json.dumps({"version": 2, "batches": [], "samples": []}),
         encoding="utf-8",
     )
-    if v2:
+    if with_growth:
         (lib_dir / "index" / "growth_projection.json").write_text(
             json.dumps({
                 "schemaVersion": 1,
@@ -91,8 +93,8 @@ def test_mobile_new_sample_persistence_reusable_and_receipts(tmp_path: Path) -> 
 
     legacy_public = tmp_path / "public_legacy"
     v2_public = tmp_path / "public_v2"
-    _export_library(tmp_path / "lib_legacy", legacy_public, rules_dir, v2=False)
-    _export_library(tmp_path / "lib_v2", v2_public, rules_dir, v2=True)
+    _export_library(tmp_path / "lib_without_growth", legacy_public, rules_dir, with_growth=False)
+    _export_library(tmp_path / "lib_v2", v2_public, rules_dir, with_growth=True)
 
     chrome = page_check.find_chrome()
     assert chrome is not None

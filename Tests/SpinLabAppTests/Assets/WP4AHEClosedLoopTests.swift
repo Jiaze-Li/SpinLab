@@ -88,7 +88,7 @@ struct WP4AHEClosedLoopTests {
     /// The V2 hit of one stored Dataset, built exactly like the search does.
     static func hit(_ e: Env, datasetID: String) throws -> WorkflowMeasurementSearchHit {
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: e.s.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: e.s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         return try #require(hits.first { $0.id == datasetID })
     }

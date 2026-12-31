@@ -170,7 +170,6 @@ struct V628WorkflowDeclaredInputsTests {
         let store = s.store
         let sampleUID = s.uidA
         let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: sampleUID)
-        let sample = try #require(store.decodeSample(from: sampleDir.appending(path: "sample.json")))
 
         let sourceDir = root.appending(path: "_input")
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
@@ -208,13 +207,9 @@ struct V628WorkflowDeclaredInputsTests {
             )
         }
 
-        let index = LibraryIndex(createdAt: Date(), updatedAt: Date(), registryInternalPath: nil, registrySourcePath: nil, batches: [], samples: [sample])
-
         // First import of 30deg adds row with empty dimensions and reports addedDevices
         let r1 = try service.apply(
             pending: makePending(file1, device: "30deg"),
-            targets: [],
-            libraryIndex: index,
             libraryStore: store,
             libraryRootURL: root,
             draft: makeDraft("30deg", opID: "op-1")
@@ -228,8 +223,6 @@ struct V628WorkflowDeclaredInputsTests {
         // Second import of 30deg does not duplicate or re-report
         let r2 = try service.apply(
             pending: makePending(file2, device: "30deg"),
-            targets: [],
-            libraryIndex: index,
             libraryStore: store,
             libraryRootURL: root,
             draft: makeDraft("30deg", opID: "op-2")
@@ -241,8 +234,6 @@ struct V628WorkflowDeclaredInputsTests {
         // Import of wafer does not add a row
         let r3 = try service.apply(
             pending: makePending(file3, device: "wafer"),
-            targets: [],
-            libraryIndex: index,
             libraryStore: store,
             libraryRootURL: root,
             draft: makeDraft("wafer", opID: "op-3")
@@ -318,7 +309,6 @@ struct V628WorkflowDeclaredInputsTests {
         #expect(outcome.addedDevices == ["45deg"])
         let summary = InboxApplySummaryFormatter.summary(
             appliedCount: outcome.appliedIDs.count,
-            skippedCount: outcome.skippedIDs.count,
             addedDevices: outcome.addedDevices
         )
         #expect(summary.contains("new device 45deg"))

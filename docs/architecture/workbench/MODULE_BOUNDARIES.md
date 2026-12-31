@@ -63,8 +63,7 @@ session-only and never packed. Save updates the trace from `outcome.trace` and n
 `WorkbenchSecondaryInputSearchRuntime` owns slot state (`rtQuery`, `rtSearchResults`,
 `isRTSearching`, `rtSearchMessage`, `showRTPopover`, `selectedRTHit`).
 `ThreeOmegaWorkspaceStore` keeps the RT meaning, eligibility, analysis contribution,
-forwarding properties, `pendingRTSidecarPath`, and `cachedRTFilePath` (derived from
-`selectedRTHit`, not a restore input).
+forwarding properties and `cachedRTFilePath` (derived from `selectedRTHit`).
 
 - The slot never writes Main Search state; slot state never enters `WorkbenchSearchSnapshot`.
 - `selectedRTHit` is separate from `WorkbenchSelectionRuntime` and never enters
@@ -102,7 +101,7 @@ failure result, never a throw.
 
 ## Persistence, Identity and Non-Plot State
 
-- `LibraryPathResolver` builds every root-relative path; `LibraryRootAccess` owns root
+- Library services own asset paths. `LibraryRootAccess` owns root
   discovery and security-scoped access. Search is never the write-path authority; save never
   depends on canvas internals.
 - Identities: series identity for reorder comes from `WorkbenchSeriesOrderKeyResolver`
@@ -110,10 +109,8 @@ failure result, never a throw.
   `WorkflowMeasurementSearchHit.id` is a selection/UI identity; the render cache uses
   `WorkbenchChartIdentity.makeSourceIdentityKey(from:)`. Legacy Int-string series keys are
   migrated in `TabRenderManager` (`TabRenderState` migration).
-- The sidecar (`SpinLabFileSidecar`) owns measurement metadata and workflow routing
-  (`autoDetectedWorkflow`, `workflowOverride`, `workflowSource`, `resolvedWorkflow`), never
-  plot state. Set membership is `MeasurementSet.memberFileNames` in the Library model, never
-  in the sidecar.
+- The measurement catalog supplies the confirmed Source metadata and workflow routing.
+  Plot state belongs to the saved figure.
 
 ## Compatibility Bridges
 

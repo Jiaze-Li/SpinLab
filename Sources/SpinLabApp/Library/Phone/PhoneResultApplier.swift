@@ -21,7 +21,7 @@ struct PhoneResultApplier {
         confirmedDetail: PhoneHeldResultDetail? = nil,
         now: Date = Date()
     ) -> PhoneResultOutcome {
-        guard store.resolveLayout(at: rootURL).isV2 else {
+        guard store.resolveLayout(at: rootURL) == .v2 else {
             return .held(
                 .targetInvalid("Mobile Result write-back requires a V2 Library."),
                 nil

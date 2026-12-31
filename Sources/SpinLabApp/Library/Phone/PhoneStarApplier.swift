@@ -24,7 +24,7 @@ struct PhoneStarApplier {
             return .rejected(reasonCode: "invalid_target", message: "Missing or invalid target sample_uid.")
         }
         let folder = store.v2SampleDirectoryURL(rootURL, sampleUID: uid)
-        guard store.resolveLayout(at: rootURL).isV2, store.sampleRecords.exists(in: folder) else {
+        guard store.resolveLayout(at: rootURL) == .v2, store.sampleRecords.exists(in: folder) else {
             return .rejected(reasonCode: "target_not_found", message: "Sample '\(uid)' was not found in this Library.")
         }
         var refused: PhoneOpOutcome?

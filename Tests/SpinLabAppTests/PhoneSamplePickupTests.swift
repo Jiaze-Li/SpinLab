@@ -45,7 +45,7 @@ struct PhoneSamplePickupTests {
             .appending(path: "spinlab-phone-pickup-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let store = LibraryStore()
-        try store.initializeLegacyFixture(at: url)
+        try store.initializeV2Library(at: url)
         return (url, store)
     }
 
@@ -162,9 +162,11 @@ struct PhoneSamplePickupTests {
         #expect(sample.id == "smp_22222222-bbbb")
         #expect(sample.sampleUID == "smp_22222222-bbbb")
         #expect(sample.displayName == "PN200 - o STO(001)")
-        #expect(sample.numericDisplay["生长温度"] == "700 °C")
-        #expect(sample.numericDisplay["氧压"] == "100 mT")
-        #expect(sample.numericDisplay["生长脉冲频率"] == "2 Hz")
+        #expect(sample.numericDisplay.isEmpty)
+        let batch = try #require(store.readOnlyCompleteIndex(rootURL: root).batches.first { $0.id == sample.batchId })
+        #expect(batch.numericDisplay["生长温度"] == "700 °C")
+        #expect(batch.numericDisplay["氧压"] == "100 mT")
+        #expect(batch.numericDisplay["生长脉冲频率"] == "2 Hz")
         #expect(transport.rows[0].received)
     }
 

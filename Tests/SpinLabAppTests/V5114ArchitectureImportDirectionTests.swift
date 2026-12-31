@@ -138,30 +138,6 @@ struct V5114ArchitectureImportDirectionTests {
                 "Workbench Logic must not reference Library UI projections — violations: \(violations)")
     }
 
-    // MARK: - INV-6: SpinLabFileSidecar lives in SpinLabDomain/Sidecar (not Library/)
-
-    // INV-6a: SpinLabFileSidecar is defined in SpinLabDomain/Sidecar/
-    @Test("INV-6a: SpinLabFileSidecar is defined in SpinLabDomain/Sidecar")
-    func sidecarInDomain() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabDomain/Sidecar", isDirectory: true)
-
-        let found = try swiftFilesContaining(pattern: "struct SpinLabFileSidecar:", under: domainDir)
-        #expect(!found.isEmpty,
-                "SpinLabFileSidecar must be in Sources/SpinLabDomain/Sidecar/ — found in: \(found)")
-    }
-
-    // INV-6b: SpinLabFileSidecar is NOT defined in Library/
-    @Test("INV-6b: SpinLabFileSidecar is absent from Library")
-    func sidecarAbsentFromLibrary() throws {
-        let libraryDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabApp/Library", isDirectory: true)
-
-        let found = try swiftFilesContaining(pattern: "struct SpinLabFileSidecar:", under: libraryDir)
-        #expect(found.isEmpty,
-                "SpinLabFileSidecar must not remain in Library/ — found in: \(found)")
-    }
-
     // MARK: - INV-14: FilenameRuleSetSchema lives in SpinLabDomain/Routing; compiled types stay in Import
 
     // INV-14a: FilenameRuleSetSchema enum is defined in SpinLabDomain/Routing/
@@ -281,26 +257,6 @@ struct V5114ArchitectureImportDirectionTests {
         }
         #expect(violations.isEmpty,
                 "SpinLabDomain/PhysicalQuantity must not depend on Workbench display types — violations: \(violations)")
-    }
-
-    // MARK: - INV-16: Sidecar <-> PhysicalQuantity dependency direction (Phase 3b)
-
-    // INV-16a: SpinLabDomain/PhysicalQuantity does not depend on SpinLabDomain/Sidecar
-    @Test("INV-16a: SpinLabDomain/PhysicalQuantity does not reference Sidecar types")
-    func domainPhysicalQuantityDoesNotDependOnSidecar() throws {
-        let domainDir = Self.projectRoot
-            .appendingPathComponent("Sources/SpinLabDomain/PhysicalQuantity", isDirectory: true)
-
-        let forbidden = ["SpinLabFileSidecar", "SourcedValue", "ManualValueOverride", "SidecarRuleFields"]
-        var violations: [String] = []
-        for typeName in forbidden {
-            let found = try swiftFilesContaining(pattern: typeName, under: domainDir)
-            if !found.isEmpty {
-                violations.append("\(typeName) found in: \(found)")
-            }
-        }
-        #expect(violations.isEmpty,
-                "SpinLabDomain/PhysicalQuantity must not depend on Sidecar — violations: \(violations)")
     }
 
     // INV-16b: SpinLabDomain/PhysicalQuantity does not depend on Library

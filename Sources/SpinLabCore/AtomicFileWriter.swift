@@ -14,11 +14,7 @@ package struct AtomicWriteEntry: Sendable {
     }
 }
 
-package protocol AtomicFileWritingCapability {
-    func write(_ data: Data, to destinationURL: URL) throws
-}
-
-package struct AtomicFileWriter: AtomicFileWritingCapability {
+package struct AtomicFileWriter {
     private let fileManager: FileManager
 
     package init(fileManager: FileManager = .default) {

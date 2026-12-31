@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -86,6 +88,7 @@ def test_form_carries_the_shared_field_definition(tmp_path: Path) -> None:
 
 def test_export_records_when_it_ran_for_the_sync_time_shown_on_the_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "library"
+    initialize_library(root)
     (root / "index").mkdir(parents=True)
     (root / "index" / "library_index.json").write_text(
         json.dumps({"version": 1, "batches": [], "samples": []}), encoding="utf-8"

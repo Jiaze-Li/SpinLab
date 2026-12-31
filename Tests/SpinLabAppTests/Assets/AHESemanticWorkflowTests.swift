@@ -97,7 +97,7 @@ struct AHESemanticWorkflowTests {
 
         let hit = try #require(
             try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-                rootURL: e.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+                rootURL: e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
             ).first { $0.id == datasetID }
         )
         let selection = AHEPlotSelectionItem(
@@ -152,7 +152,7 @@ struct AHESemanticWorkflowTests {
 
         let hit = try #require(
             try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-                rootURL: e.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+                rootURL: e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
             ).first { $0.id == datasetID }
         )
         let staleSelection = AHEPlotSelectionItem(

@@ -72,10 +72,6 @@ extension SpinLabAppState {
         )
     }
 
-    func pendingRouteStatus(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RouteStatus {
-        inboxFeatureStore.pendingRouteStatus(for: pending)
-    }
-
     func hasSavedRoutingDraft(for pending: SpinLabDomain.PendingImport) -> Bool {
         inboxFeatureStore.hasSavedRoutingDraft(for: pending)
     }
@@ -95,17 +91,6 @@ extension SpinLabAppState {
     func saveRoutingDraft(_ draft: PendingRoutingDraft, for pendingID: UUID) {
         inboxFeatureStore.saveRoutingDraft(draft, for: pendingID)
         bumpAppStateRevision()
-    }
-
-    func pendingTagReadiness(
-        for pending: SpinLabDomain.PendingImport,
-        draftOverride: PendingImportConfirmationDraft? = nil
-    ) -> PendingTagReadiness {
-        guard pendingRouteStatus(for: pending) == .libraryMatched else {
-            return .notLibraryMatched
-        }
-        let missing = pendingMissingRequiredTagLabels(for: pending, draftOverride: draftOverride)
-        return missing.isEmpty ? .allGood : .tagsMissing(missing)
     }
 
     func pendingMissingRequiredTagLabels(
@@ -128,18 +113,6 @@ extension SpinLabAppState {
                 return nil
             }
             return workbenchFeatureStore.conditionLabel(for: field.definitionID)
-        }
-    }
-
-    func hasAnyAllGoodPendingImports() -> Bool {
-        let workspaceByPendingID = interactionValue(\.inboxWorkspaceByPendingID)
-        return inboxFeatureStore.pendingImports.contains { pending in
-            let key = InteractionSnapshotKeyCodec.dictionaryKey(for: pending.id)
-            let draftOverride = workspaceByPendingID[key]?.draft
-            if case .allGood = pendingTagReadiness(for: pending, draftOverride: draftOverride) {
-                return true
-            }
-            return false
         }
     }
 

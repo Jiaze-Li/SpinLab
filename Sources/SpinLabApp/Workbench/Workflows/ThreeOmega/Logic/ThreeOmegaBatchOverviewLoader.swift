@@ -28,8 +28,8 @@ struct ThreeOmegaBatchOverviewLoader {
     }
 
     /// The overview of the Library at `rootURL`. A folder that cannot be opened, an unreadable layout and a
-    /// catalog that cannot be listed are reported in `loadFailure`, never shown as an empty Library; a readable
-    /// V1 or not yet initialized Library has no standard 3ω measurements and is empty without a failure.
+    /// catalog that cannot be listed are reported in `loadFailure`, never shown as an empty Library; an
+    /// uninitialized folder is empty without a failure.
     func snapshot(
         rootURL: URL, recentImportSourceIDs: Set<String>, requestedScope: ThreeOmegaBatchOverview.ScopeKind?,
         fileManager: FileManager = .default
@@ -45,7 +45,7 @@ struct ThreeOmegaBatchOverviewLoader {
         switch LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager) {
         case .v2:
             break
-        case .v1, .uninitialized:
+        case .uninitialized:
             return ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
         case let .invalid(error):
             return failed("The Library's layout cannot be read: \(error.localizedDescription)")

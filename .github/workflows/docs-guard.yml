@@ -100,7 +100,7 @@ jobs:
             scripts/tests/test_web_search_layers.py \
             --deselect=scripts/tests/test_web_library_publish_guards.py::test_packaged_spinlab_app_bundle_publishes_without_source_tree
 
-      - name: Test runner, machine guard and disposition list
+      - name: Test runner and machine guard
         run: &runner_tests |
           python3 -m pytest -q -rs \
             scripts/tests/test_cloud_full_run.py \
@@ -122,5 +122,5 @@ jobs:
           python3 -m py_compile scripts/delivery_checks $(git ls-files '*.py')
           python3 -m pip install --quiet pytest matplotlib
 
-      - name: Test runner, machine guard and disposition list, with that version
+      - name: Test runner and machine guard, with that version
         run: *runner_tests

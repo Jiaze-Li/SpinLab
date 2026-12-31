@@ -51,7 +51,6 @@ final class SpinLabAppState {
     @ObservationIgnored
     var isInteractionSnapshotFlushPending = false
     @ObservationIgnored
-    var libraryImportedOriginalPathsCache: (rootPath: String, batchesFingerprint: String, paths: Set<String>)?
     @ObservationIgnored
     lazy var inboxFacade = InboxFacade(
         inboxWorkflowService: inboxWorkflowService,
@@ -225,7 +224,6 @@ final class SpinLabAppState {
         migrateManagedMeasurementPathsToOriginalIfPossible()
         libraryArchiveScan.clearManagedMeasurementCopies()
         refreshRoutingRuleMetadata(forceReload: false)
-        wireNameConflictChecker()
         loadExistingDrawers()
         restoreInteractionSnapshot()
         notifyIfRoutingRulesChanged()

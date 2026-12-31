@@ -110,6 +110,7 @@ struct WP4AHEStoreFlowTests {
         store.librarySessionProvider = { "session-1" }
         await analyze(store, [hitA])
         let offer = store.resultOffer(sampleKey: hitA.sampleKey, metric: .hc)
+        #expect(SampleResultAssignmentSheet.targetUID(for: offer.candidates) == e.s.uidA)
         let candidate = try #require(offer.candidates.first)
         #expect(candidate.sources == [SampleResultSource(sampleUID: e.s.uidA, datasetID: a.datasetIDs[0], revision: 1)])
         #expect(candidate.conditions == ["temperature": "10K"] && candidate.inputSummary.hasSuffix("ch1"))

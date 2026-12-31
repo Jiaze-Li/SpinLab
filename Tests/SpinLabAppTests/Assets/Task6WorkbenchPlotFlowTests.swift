@@ -98,7 +98,7 @@ struct Task6WorkbenchPlotFlowTests {
         let r1 = try T.ingest(s, file: try T.writeFixture(seed: 0), target: s.uidA)
         let r2 = try T.ingest(s, file: try T.writeFixture(seed: 4, name: "b.ibw"), target: s.uidA)
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         return Env(
             s: s, lease: lease, lockDir: lockDir, d1: r1.datasetIDs[0], d2: r2.datasetIDs[0],

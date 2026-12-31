@@ -123,7 +123,7 @@ struct RSMFormalPlotTests {
             bytes: Data(Self.sampleRSM.utf8), workflow: "rsm", channels: nil, conditions: [:]
         )
         let hit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: env.s.root, libraryAccess: LibraryStore(), textTokens: ["rsm"], numericTerms: [], displayNameByID: [:]
+            rootURL: env.s.root, textTokens: ["rsm"], numericTerms: [], displayNameByID: [:]
         ).first)
 
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)

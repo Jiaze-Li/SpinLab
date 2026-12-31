@@ -55,7 +55,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         guard lease.holdsWritableLease(for: rootURL) else { throw V2BackupError.notWritableInstance }
         let layout = LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager)
         if case let .invalid(problem) = layout { throw V2BackupError.notV2Library(problem.localizedDescription) }
-        guard layout.isV2 else { throw V2BackupError.notV2Library("it has no Storage v2 layout marker") }
+        guard layout == .v2 else { throw V2BackupError.notV2Library("it has no Storage v2 layout marker") }
         let rootPath = LibraryWriteLease.canonicalPath(of: rootURL)
         let backupPath = LibraryWriteLease.canonicalPath(of: backupDirectory)
         guard backupPath != rootPath, !backupPath.hasPrefix(rootPath + "/"), !rootPath.hasPrefix(backupPath + "/") else {

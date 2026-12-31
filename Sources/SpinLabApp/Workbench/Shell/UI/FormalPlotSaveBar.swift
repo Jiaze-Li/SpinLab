@@ -56,7 +56,7 @@ struct FormalPlotSaveBar: View {
                         mode: .replace(FormalPlotReplaceTarget(
                             plotID: plot.plotID, expectedRevision: plot.revision, expectedInputs: plot.inputs
                         )),
-                        currentRootURL: appState.v2LibraryRootURL, service: nil, onComplete: afterSave
+                        currentRootURL: appState.v2LibraryRootURL, service: nil, onComplete: reload
                     )
                 }
             )
@@ -73,13 +73,7 @@ struct FormalPlotSaveBar: View {
     }
 
     private func saveNew(_ rootURL: URL?) {
-        store.saveFormalPlot(mode: .new, currentRootURL: rootURL, service: nil, onComplete: afterSave)
-    }
-
-    private func afterSave() {
-        appState.library.loadWorkbenchResultsForCurrentSelection()
-        appState.library.loadMeasurementDataForCurrentSelection()
-        reload()
+        store.saveFormalPlot(mode: .new, currentRootURL: rootURL, service: nil, onComplete: reload)
     }
 
     private func reload() {

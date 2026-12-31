@@ -209,7 +209,7 @@ struct RTPerChannelTests {
             v2Targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "op", effectiveChannelIDs: ["ch1", "ch2"])]
         )
         let result = try InboxArchiveApplyService(makeAssetService: { _ in e.service }).apply(
-            pending: pending, targets: [], libraryIndex: try e.s.store.syncIndexFromFilesystem(rootURL: e.root),
+            pending: pending,
             libraryStore: e.s.store, libraryRootURL: e.root, draft: draft
         )
         let source = try #require(result.v2TargetResults.first?.sourceID)

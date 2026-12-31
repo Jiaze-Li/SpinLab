@@ -8,14 +8,12 @@ enum LibraryIndexSyncError: Error, LocalizedError {
     case rootMissing(String)
     case backupFailed(String)
     case writeFailed
-    case reconciliationFailed(String)
 
     var issues: [String] {
         switch self {
         case let .incomplete(issues): return issues
         case let .rootMissing(path): return ["Library Root not found: \(path)"]
         case let .backupFailed(reason): return [reason]
-        case let .reconciliationFailed(reason): return [reason]
         case .writeFailed: return ["Could not write the index file."]
         }
     }
@@ -25,8 +23,6 @@ enum LibraryIndexSyncError: Error, LocalizedError {
         case let .rootMissing(path):
             return "Library Root not found: \(path). Nothing was created or changed."
         case let .backupFailed(reason):
-            return "\(reason) The damaged index was not replaced."
-        case let .reconciliationFailed(reason):
             return "\(reason) The damaged index was not replaced."
         case .writeFailed:
             return "The index file could not be written. The previous index was not replaced."
@@ -52,9 +48,6 @@ extension LibraryStore {
         case .invalid, .uninitialized:
             try LibraryLayoutRouter.initializeEmptyRoot(at: rootURL, fileManager: fileManager)
             invalidateNodeCache(at: rootURL)
-        case .v1:
-            let batches = batchesDirectoryURL(rootURL)
-            if !isDirectory(batches) { try fileManager.createDirectory(at: batches, withIntermediateDirectories: false) }
         case .v2:
             break
         }
@@ -74,13 +67,11 @@ extension LibraryStore {
             ])
             return
         }
-        if resolveLayout(at: rootURL) == .v1 {
-            migrateLegacyBatchLayoutIfNeeded(at: rootURL)
-        }
     }
 
     func verifyRoot(at rootURL: URL) -> URL? {
         guard isDirectory(rootURL), LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return nil }
+        if case .invalid = resolveLayout(at: rootURL) { return nil }
         let verifyURL = rootURL.appending(path: "__spinlab_library_root_check", directoryHint: .isDirectory)
         do {
             try fileManager.createDirectory(at: verifyURL, withIntermediateDirectories: false)
@@ -91,6 +82,7 @@ extension LibraryStore {
     }
 
     func loadIndex(from rootURL: URL) -> LibraryIndex? {
+        guard resolveLayout(at: rootURL) == .v2 else { return nil }
         let url = indexFileURL(rootURL)
         guard fileManager.fileExists(atPath: url.path) else {
             return nil
@@ -200,13 +192,6 @@ extension LibraryStore {
         } catch {
             throw LibraryIndexSyncError.backupFailed("The damaged index could not be backed up.")
         }
-        if !resolveLayout(at: rootURL).isV2 {
-            do {
-                try reconcileBatchSampleKeys(rootURL: rootURL)
-            } catch {
-                throw LibraryIndexSyncError.reconciliationFailed("Failed to reconcile batch sample keys: \(error.localizedDescription)")
-            }
-        }
         let finalScan = scanIndexFromFilesystem(rootURL: rootURL)
         let finalIssues = finalScan.issues.filter { $0 != Self.indexUnreadableIssue }
         guard finalIssues.isEmpty else { throw LibraryIndexSyncError.incomplete(finalIssues) }
@@ -271,7 +256,7 @@ extension LibraryStore {
         var batchDirectoriesByID: [String: URL] = [:]
         var conflictingBatchIDs: Set<String> = []
 
-        if layout.isV2 {
+        if layout == .v2 {
             var seenSampleUIDs: Set<String> = []
             var sampleIDsByBatchID: [String: Set<String>] = [:]
             let v2SamplesRoot = v2SamplesDirectoryURL(rootURL)
@@ -326,53 +311,6 @@ extension LibraryStore {
                     batchesByID[normalizedBatch.id] = normalizedBatch
                 }
             }
-        } else {
-            for batchDirectory in batchDirectories {
-                guard let batch = batchRecords.listed(in: batchDirectory) else {
-                    issues.append("Unreadable batch.json: \(batchDirectory.lastPathComponent)")
-                    continue
-                }
-
-                let normalizedBatchKey = batch.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                if let existingDir = batchDirectoriesByID[normalizedBatchKey] {
-                    issues.append("Batch ID collision: duplicate batch ID '\(batch.id)' found in multiple physical directories: '\(existingDir.path)' and '\(batchDirectory.path)'")
-                    conflictingBatchIDs.insert(normalizedBatchKey)
-                } else {
-                    batchDirectoriesByID[normalizedBatchKey] = batchDirectory
-                }
-
-                var sampleIDs: Set<String> = []
-                let samplesRoot = batchDirectory.appending(path: "samples", directoryHint: .isDirectory)
-                var sampleEntries: [URL] = []
-                if let listed = directoryEntries(at: samplesRoot) {
-                    sampleEntries = listed
-                } else if fileManager.fileExists(atPath: samplesRoot.path) {
-                    issues.append("Unreadable folder: \(batchDirectory.lastPathComponent)/samples")
-                }
-                for sampleDirectory in sampleEntries where isDirectory(sampleDirectory) {
-                    guard let sample = sampleRecords.listed(in: sampleDirectory) else {
-                        issues.append("Unreadable sample.json: \(batchDirectory.lastPathComponent)/\(sampleDirectory.lastPathComponent)")
-                        continue
-                    }
-                    if samplesByID[sample.id] != nil {
-                        issues.append("Sample ID collision: duplicate id '\(sample.id)' found in \(sampleDirectory.path)")
-                    }
-                    sampleIDs.insert(sample.id)
-                    samplesByID[sample.id] = sample
-                }
-
-                var normalizedBatch = batch
-                normalizedBatch.sampleKeys = sampleIDs.sorted()
-                if conflictingBatchIDs.contains(normalizedBatchKey) {
-                    // Fail-closed: do not select one conflicting directory as the sole truth.
-                    batchesByID.removeValue(forKey: normalizedBatch.id)
-                    for (id, b) in batchesByID where b.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedBatchKey {
-                        batchesByID.removeValue(forKey: id)
-                    }
-                } else {
-                    batchesByID[normalizedBatch.id] = normalizedBatch
-                }
-            }
         }
 
         if !conflictingBatchIDs.isEmpty {
@@ -400,7 +338,7 @@ extension LibraryStore {
     /// Returns true only if the index file was actually written.
     @discardableResult
     func saveIndex(_ index: LibraryIndex, to rootURL: URL) -> Bool {
-        guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return false }
+        guard resolveLayout(at: rootURL) == .v2, LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return false }
         let url = indexFileURL(rootURL)
         let encoder = LibraryJSON.encoder()
 
@@ -432,17 +370,11 @@ extension LibraryStore {
         guard let index = loadIndex(from: rootURL) else {
             return true
         }
-        if resolveLayout(at: rootURL).isV2 {
-            let batchesMod = modificationDate(of: v2BatchesDirectoryURL(rootURL))
-            let samplesMod = modificationDate(of: v2SamplesDirectoryURL(rootURL))
-            let latest = [batchesMod, samplesMod].compactMap { $0 }.max()
-            guard let latest else { return false }
-            return latest > index.updatedAt
-        }
-        let batchesRoot = batchesDirectoryURL(rootURL)
-        guard let modifiedAt = modificationDate(of: batchesRoot) else {
-            return false
-        }
-        return modifiedAt > index.updatedAt
+        guard resolveLayout(at: rootURL) == .v2 else { return true }
+        let batchesMod = modificationDate(of: v2BatchesDirectoryURL(rootURL))
+        let samplesMod = modificationDate(of: v2SamplesDirectoryURL(rootURL))
+        let latest = [batchesMod, samplesMod].compactMap { $0 }.max()
+        guard let latest else { return false }
+        return latest > index.updatedAt
     }
 }

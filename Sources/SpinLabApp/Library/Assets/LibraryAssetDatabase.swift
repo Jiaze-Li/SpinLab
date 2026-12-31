@@ -24,7 +24,6 @@ enum LibraryAssetError: LocalizedError, Equatable {
     case planChanged
     case sampleNotTrashed(String)
     case pendingOperations(Int)
-    case deletionPlanRequired(String)
     case lastDatasetDeletionRejected(datasetID: String, sourceID: String)
     case assetInUse(assetID: String, dependentCount: Int, dependentKinds: [String])
     case cleanupFailed(String)
@@ -89,8 +88,6 @@ enum LibraryAssetError: LocalizedError, Equatable {
             return "Sample '\(uid)' must be in the Trash before permanent deletion."
         case let .pendingOperations(count):
             return "\(count) unfinished asset operation(s) must be recovered before this action."
-        case let .deletionPlanRequired(uid):
-            return "Sample '\(uid)' still has registered assets. Permanent deletion must go through the asset deletion plan."
         case let .lastDatasetDeletionRejected(datasetID, sourceID):
             return "Dataset '\(datasetID)' is the only standardized dataset for source '\(sourceID)'. Delete the measurement (source) instead."
         case let .assetInUse(assetID, dependentCount, dependentKinds):

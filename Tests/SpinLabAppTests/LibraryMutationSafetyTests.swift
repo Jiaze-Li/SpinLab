@@ -8,7 +8,7 @@ struct LibraryMutationSafetyTests {
     private func makeTempLibrary() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-g1-01-safety-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url.appending(path: "batches"), withIntermediateDirectories: true)
+        try LibraryStore().initializeV2Library(at: url)
         return url
     }
 
@@ -52,7 +52,7 @@ struct LibraryMutationSafetyTests {
         let sample = makeRegistrySample(id: "DEL_S1", batch: "DEL_B1", metadata: ["Field": "v1"])
         let batch = makeRegistryBatch(id: "DEL_B1", keys: [sample.id])
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "DEL_B1", sampleKey: "DEL_S1")
+        let sampleDir = store.drawerRootURL(for: sample, rootURL: root)
         try "1,2\n3,4\n".write(to: sampleDir.appending(path: "curve.csv"), atomically: true, encoding: .utf8)
         try Data([0x89, 0x50, 0x4E, 0x47]).write(to: sampleDir.appending(path: "plot.png"))
         _ = try store.syncIndexFromFilesystem(rootURL: root)
@@ -99,7 +99,7 @@ struct LibraryMutationSafetyTests {
             sourceSheetName: "Sheet1",
             sourceRowNumber: 1,
             updatedAt: Date(),
-            sampleUID: "smp_ac1_corrupt_uid"
+            sampleUID: "smp_ac1"
         )
         let batch = LibraryBatch(
             id: "AC1_CORRUPT_B1",
@@ -114,7 +114,7 @@ struct LibraryMutationSafetyTests {
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
         _ = try store.syncIndexFromFilesystem(rootURL: root)
 
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "AC1_CORRUPT_B1", sampleKey: "AC1_CORRUPT_S1")
+        let sampleDir = store.v2SampleDirectoryURL(root, sampleUID: "smp_ac1")
         let sampleJSON = sampleDir.appending(path: "sample.json")
         let indexJSON = store.indexFileURL(root)
 
@@ -147,8 +147,8 @@ struct LibraryMutationSafetyTests {
         try originalIndexBytes.write(to: indexJSON)
 
         // --- Test C: Corrupt batch layout collision independently ---
-        let legacyBatchURL = store.legacyBatchDirectoryURL(root, batchID: "AC1_CORRUPT_B1")
-        let preferredBatchURL = store.preferredBatchDirectoryURL(root, batchID: "AC1_CORRUPT_B1")
+        let legacyBatchURL = store.v2BatchDirectoryURL(root, batchID: "second-copy")
+        let preferredBatchURL = store.v2BatchDirectoryURL(root, batchID: "AC1_CORRUPT_B1")
         try FileManager.default.createDirectory(at: legacyBatchURL.appending(path: "samples"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: preferredBatchURL.appending(path: "samples"), withIntermediateDirectories: true)
         try store.writeBatchChecked(batch, to: legacyBatchURL)
@@ -167,82 +167,6 @@ struct LibraryMutationSafetyTests {
     }
 
     // MARK: - AC4: Orphan Artifact Collision Blocks Re-creation (S3)
-
-    @Test("AC4: Orphan samples/<sampleKey>/_spinlab artifact blocks re-creation without cleanup or attachment")
-    func orphanArtifactBlocksRecreation() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        // Create an orphan artifact on disk at samples/smp_0a0a0a01/_spinlab/results_index.json
-        // Note: No active sample drawer exists in any batch!
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let orphanResultsURL = try layout.resultsIndexURL(sampleKey: "smp_0a0a0a01")
-        try FileManager.default.createDirectory(at: orphanResultsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let orphanRef = WorkbenchResultReference(
-            chartIdentityKey: "orphan_old_chart_key",
-            chartImagePath: "samples/smp_0a0a0a01/charts/old_chart.png",
-            manifestPath: "samples/smp_0a0a0a01/charts/old_chart.manifest.json",
-            workflowID: "AHE",
-            generatedAt: Date()
-        )
-        let orphanResults = WorkbenchResultsIndex(sampleKey: "smp_0a0a0a01", updatedAt: Date(), references: [orphanRef])
-        try LibraryChartIndexStore(layout: layout).encodeResultsIndex(orphanResults).write(to: orphanResultsURL)
-        let initialOrphanBytes = try Data(contentsOf: orphanResultsURL)
-
-        // 1. NativeSampleCreationService.createSample must be blocked
-        let draft = CreateNativeSampleDraft(
-            batchId: "ORPHAN",
-            substrateDescription: "STO",
-            displayName: "New Sample Same Locator",
-            sampleUID: "smp_0a0a0a01"
-        )
-        let outcome = service.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .failure(error) = outcome else {
-            Issue.record("Expected failure on orphan artifact collision, got \(outcome)")
-            return
-        }
-        guard case let .orphanArtifactCollision(msg) = error else {
-            Issue.record("Expected .orphanArtifactCollision error, got \(error)")
-            return
-        }
-        #expect(msg.contains("smp_0a0a0a01"))
-
-        // Assert: NO sample drawer created, orphan artifact untouched
-        let expectedSampleDir = store.sampleDirectoryURL(root, batchID: "ORPHAN", sampleKey: "smp_0a0a0a01")
-        #expect(!FileManager.default.fileExists(atPath: expectedSampleDir.path))
-        #expect(try Data(contentsOf: orphanResultsURL) == initialOrphanBytes)
-
-        // 2. LibraryStore.createDrawer must also be blocked
-        let sampleObj = LibrarySample(
-            id: "smp_0a0a0a01",
-            displayName: "New Sample",
-            batchId: "ORPHAN",
-            substrateRaw: "STO",
-            substrateDisplay: "STO",
-            substrateTokens: [],
-            substrateTags: [],
-            metadata: [:],
-            orderedMetadata: [],
-            numericTags: [:],
-            numericDisplay: [:],
-            sourceSheetName: nil,
-            sourceRowNumber: nil,
-            updatedAt: Date()
-        )
-        let batchObj = LibraryBatch(id: "ORPHAN", displayName: "ORPHAN", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: ["smp_0a0a0a01"], updatedAt: Date())
-        #expect(throws: LibraryMutationSafetyError.self) {
-            try store.createDrawer(for: sampleObj, batch: batchObj, rootURL: root)
-        }
-        #expect(!FileManager.default.fileExists(atPath: expectedSampleDir.path))
-        #expect(try Data(contentsOf: orphanResultsURL) == initialOrphanBytes)
-    }
-
-    // MARK: - AC6: Regression & Compatibility
 
     @Test("AC6: Native sample creation, edit, index rebuild, and safe updates function without regressions")
     func regressionAndCompatibilityVerification() throws {
@@ -291,170 +215,6 @@ struct LibraryMutationSafetyTests {
 
     // MARK: - F001 - F006 Data Integrity & Fail-Closed Tests
 
-    @Test("F004: Stale library_index does not mask orphan artifact collision during native creation")
-    func staleIndexDoesNotMaskOrphanArtifactDuringCreation() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-
-        let targetSampleId = "smp_0a0a0a02"
-
-        // 1. Create a library index that still records smp_0a0a0a02
-        let staleIndex = LibraryIndex(
-            createdAt: Date(),
-            updatedAt: Date(),
-            registryInternalPath: nil,
-            registrySourcePath: nil,
-            batches: [
-                LibraryBatch(
-                    id: "B_NEW",
-                    displayName: "B New",
-                    sheetName: "",
-                    metadata: [:],
-                    numericTags: [:],
-                    numericDisplay: [:],
-                    sampleKeys: [targetSampleId],
-                    updatedAt: Date()
-                )
-            ],
-            samples: [
-                LibrarySample(
-                    id: targetSampleId,
-                    displayName: "S Orphan",
-                    batchId: "B_NEW",
-                    substrateRaw: "STO",
-                    substrateDisplay: "STO",
-                    substrateTokens: [],
-                    substrateTags: [],
-                    metadata: [:],
-                    orderedMetadata: [],
-                    numericTags: [:],
-                    numericDisplay: [:],
-                    sourceSheetName: nil,
-                    sourceRowNumber: nil,
-                    updatedAt: Date()
-                )
-            ]
-        )
-        _ = store.saveIndex(staleIndex, to: root)
-
-        // Notice: Physical sample drawer for smp_0a0a0a02 does NOT exist on disk!
-        // But orphan artifact exists in samples/smp_0a0a0a02/_spinlab/
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let spinlabDir = root.appending(path: "samples/\(targetSampleId)/_spinlab", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: spinlabDir, withIntermediateDirectories: true)
-        let resultsURL = try layout.resultsIndexURL(sampleKey: targetSampleId)
-        let dummyIndex = WorkbenchResultsIndex(
-            sampleKey: targetSampleId,
-            updatedAt: Date(),
-            references: [
-                WorkbenchResultReference(
-                    chartIdentityKey: "orphan-chart-id",
-                    chartImagePath: "samples/\(targetSampleId)/charts/c1.png",
-                    manifestPath: "samples/\(targetSampleId)/charts/c1.manifest.json",
-                    workflowID: "transport",
-                    generatedAt: Date()
-                )
-            ]
-        )
-        try JSONEncoder().encode(dummyIndex).write(to: resultsURL)
-
-        // Verify detectOrphanArtifact directly detects the orphan despite stale index:
-        let (isOrphan, orphanPath) = LibraryMutationSafetyGuard.detectOrphanArtifact(
-            sampleKey: targetSampleId,
-            rootURL: root,
-            fileManager: store.fileManager
-        )
-        #expect(isOrphan == true, "Stale index must not mask orphan artifact")
-        #expect(orphanPath?.contains(targetSampleId) == true)
-
-        // 2. User attempts to create new sample with locator 'S_ORPHAN' in B_NEW
-        let draft = CreateNativeSampleDraft(
-            batchId: "B_NEW",
-            substrateDescription: "STO",
-            displayName: "New S Orphan",
-            sampleUID: "smp_0a0a0a02"
-        )
-
-        let creationService = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let result = creationService.createSample(draft: draft, rootURL: root, libraryStore: store, settings: .default)
-        guard case let .failure(error) = result else {
-            Issue.record("createSample must fail when orphan artifact exists, even if stale index lists the sampleKey")
-            return
-        }
-        guard case let .orphanArtifactCollision(msg) = error else {
-            Issue.record("Expected .orphanArtifactCollision error, got \(error)")
-            return
-        }
-        #expect(msg.contains(targetSampleId))
-
-        // Verify the orphan artifact was not touched or attached
-        let resultsData = try Data(contentsOf: resultsURL)
-        let reloaded = try JSONDecoder().decode(WorkbenchResultsIndex.self, from: resultsData)
-        #expect(reloaded.references.first?.chartIdentityKey == "orphan-chart-id")
-    }
-
-    // MARK: - R02: Unreadable Orphan Directory Fails Closed
-
-    @Test("R02: Unreadable orphan Workbench directory fails closed during native sample creation",
-          .disabled(if: geteuid() == 0, "root ignores POSIX permission bits, so the directory cannot be made unreadable"))
-    func unreadableOrphanWorkbenchDirectoryFailsClosedDuringCreation() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        let creationService = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let settings = LibrarySettings.default
-
-        let targetKey = "smp_0a0a0a03"
-
-        // Create orphan Workbench _spinlab directory without an active sample drawer
-        let spinlabDir = root.appending(path: "samples/\(targetKey)/_spinlab", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: spinlabDir, withIntermediateDirectories: true)
-        let dummyFile = spinlabDir.appending(path: "results_index.json")
-        try "{}".write(to: dummyFile, atomically: true, encoding: .utf8)
-
-        // Make spinlab directory unreadable (permission 0o000)
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: spinlabDir.path)
-        defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: spinlabDir.path)
-        }
-
-        // 1. detectOrphanArtifact must return true fail-closed
-        let (isOrphan, orphanPath) = LibraryMutationSafetyGuard.detectOrphanArtifact(sampleKey: targetKey, rootURL: root)
-        #expect(isOrphan, "detectOrphanArtifact must fail-closed on unreadable directory")
-        #expect(orphanPath != nil)
-
-        // 2. Attempting to create native sample with this locator must fail-closed
-        let draft = CreateNativeSampleDraft(
-            batchId: "R02_B1",
-            substrateDescription: "STO",
-            displayName: "Test R02",
-            sampleUID: "smp_0a0a0a03"
-        )
-        let outcome = creationService.createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-        switch outcome {
-        case .failure(let err):
-            switch err {
-            case .orphanArtifactCollision(let msg):
-                #expect(msg.contains("smp_0a0a0a03") || msg.contains("samples/"))
-            default:
-                #expect(err.localizedDescription.contains("Orphan artifact") || err.localizedDescription.contains("smp_0a0a0a03"))
-            }
-        default:
-            Issue.record("Expected .failure but got \(outcome)")
-        }
-
-        // Verify zero drawers created under batches/
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "R02_B1", sampleKey: targetKey)
-        #expect(!FileManager.default.fileExists(atPath: sampleDir.path), "Sample drawer must not be created")
-    }
-
-    // MARK: - Fixtures
-
     private func makeRegistrySample(
         id: String, batch: String, metadata: [String: String], numericTags: [String: Double] = [:]
     ) -> LibrarySample {
@@ -463,7 +223,7 @@ struct LibraryMutationSafetyTests {
             substrateTokens: [], substrateTags: [], metadata: metadata,
             orderedMetadata: metadata.keys.sorted().map { LibraryMetadataItem(key: $0, value: metadata[$0] ?? "") },
             numericTags: numericTags, numericDisplay: [:],
-            sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date()
+            sourceSheetName: "Sheet1", sourceRowNumber: 1, updatedAt: Date(), sampleUID: SampleIdentityRule.makeRandomUID()
         )
     }
 

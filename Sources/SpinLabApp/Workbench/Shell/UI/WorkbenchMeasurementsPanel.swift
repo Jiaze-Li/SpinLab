@@ -82,7 +82,7 @@ struct WorkbenchMeasurementsPanel: View {
         let message: String = {
             if runtime.isRefreshing { return "Loading…" }
             if runtime.lastRefreshAt == nil { return "Press Refresh to load measurement history." }
-            return "No measurement sidecars found in Library."
+            return "No measurement Datasets found in Library."
         }()
         return Text(message)
             .font(WorkbenchUIStyle.minimumReadableFont)

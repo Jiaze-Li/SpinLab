@@ -4,7 +4,7 @@ import SpinLabCore
 extension LibraryStore {
     /// The Sample's history, newest first. A history that cannot be read is an error, never an empty one.
     func sampleChangeLog(for sample: LibrarySample, rootURL: URL) throws -> [LibrarySampleChangeLogEntry] {
-        let sampleURL = sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
+        let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
         return try readChangeLog(at: sampleChangeLogURL(sampleURL: sampleURL)).sorted { $0.changedAt > $1.changedAt }
     }
 

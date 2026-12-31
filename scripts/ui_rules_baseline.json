@@ -14,8 +14,8 @@
     "small-text": 4
   },
   "Inbox/UI/InboxSelectionWorkbenchPanel.swift": {
-    "numeric-spacing": 14,
-    "small-text": 5
+    "numeric-spacing": 5,
+    "small-text": 2
   },
   "Inbox/UI/InboxView.swift": {
     "numeric-spacing": 1
@@ -23,10 +23,6 @@
   "Library/UI/LibraryDetailView.swift": {
     "numeric-spacing": 17,
     "small-text": 4
-  },
-  "Library/UI/LibraryMeasurementsDoneSection.swift": {
-    "numeric-spacing": 15,
-    "small-text": 3
   },
   "Library/UI/LibraryPrimaryView.swift": {
     "numeric-spacing": 5,
@@ -47,18 +43,6 @@
   "Library/UI/LibraryWorkspaceSections.swift": {
     "numeric-spacing": 11,
     "small-text": 15
-  },
-  "Library/UI/MeasurementConditionDetailView.swift": {
-    "cjk-ui-literal": 22,
-    "small-text": 8
-  },
-  "Library/UI/MeasurementDataSectionView.swift": {
-    "numeric-spacing": 6,
-    "small-text": 3
-  },
-  "Library/UI/MeasurementPlotPreviewPanel.swift": {
-    "numeric-spacing": 4,
-    "small-text": 1
   },
   "Rules/UI/Components/MatchRulesEditor.swift": {
     "small-text": 2

@@ -22,7 +22,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
 
     private let hitsProvider: @Sendable () async throws -> [WorkflowMeasurementSearchHit]
     private let workflowColumnsProvider: @Sendable () -> [BuildSampleWorkSummariesUseCase.WorkflowColumn]
-    private let chartLinkedBasenamesForSample: @Sendable (String) async throws -> Set<String>
+    private let linkedDatasetIDs: @Sendable () async throws -> Set<String>
     private let coverageProvider: @Sendable () async -> [ThreeOmegaCoverageFacts]
     private let overviewProvider: @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot
     private let libraryRootPathProvider: @MainActor () -> String?
@@ -40,7 +40,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
     init(
         hitsProvider: @escaping @Sendable () async throws -> [WorkflowMeasurementSearchHit],
         workflowColumnsProvider: @escaping @Sendable () -> [BuildSampleWorkSummariesUseCase.WorkflowColumn],
-        chartLinkedBasenamesForSample: @escaping @Sendable (String) async throws -> Set<String>,
+        linkedDatasetIDs: @escaping @Sendable () async throws -> Set<String>,
         coverageProvider: @escaping @Sendable () async -> [ThreeOmegaCoverageFacts] = { [] },
         overviewProvider: @escaping @Sendable (Set<String>, ThreeOmegaBatchOverview.ScopeKind?) async -> ThreeOmegaBatchOverview.Snapshot = { _, _ in
             ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
@@ -50,7 +50,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
     ) {
         self.hitsProvider = hitsProvider
         self.workflowColumnsProvider = workflowColumnsProvider
-        self.chartLinkedBasenamesForSample = chartLinkedBasenamesForSample
+        self.linkedDatasetIDs = linkedDatasetIDs
         self.coverageProvider = coverageProvider
         self.overviewProvider = overviewProvider
         self.libraryRootPathProvider = libraryRootPathProvider
@@ -116,7 +116,7 @@ final class WorkbenchSampleWorkTrackerRuntime {
         let generation = refreshGeneration
 
         let useCase = BuildSampleWorkSummariesUseCase(
-            chartLinkedBasenamesForSample: chartLinkedBasenamesForSample
+            linkedDatasetIDs: linkedDatasetIDs
         )
 
         refreshTask = Task(priority: userInitiated ? .userInitiated : nil) { [weak self] in

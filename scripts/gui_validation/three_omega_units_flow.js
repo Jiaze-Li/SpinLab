@@ -1,6 +1,7 @@
-// 3ω plot display-unit acceptance (#412 via #421) against the `3w` preset fixture.
+// @use-helpers
+// 3ω plot display-unit acceptance (#412 via #421) against the V2 resultWithoutChoosingRT export.
 // Asserts, reading every value back from the app's own controls:
-//   1. Search finds the 8 seeded 3w sweeps; with the seeded RT curve and device geometry, Analyze runs and the
+//   1. Search finds the 5 seeded 3w sweeps; with the seeded RT curve and device geometry, Analyze runs and the
 //      Scaling Law tab reports "up to date".
 //   2. Scaling Law defaults: X unit kS²/cm², Y unit mΩ·μm³/V², axis labels carry those units and no "× 10".
 //   3. Temperature Dependence defaults: left Y unit μm²/V², right Y unit kS/cm, labels likewise.
@@ -31,17 +32,6 @@ const waitFor = async (fn, {timeoutMs = 10000, intervalMs = 250, label = "condit
 const treeLines = async (app) => {
   const st = await app.getState({include_screenshot: false, max_elements: 800});
   return {snapshot: st.snapshot_id, lines: (st.tree_markdown || "").split("\n")};
-};
-const findById = async (app, id, {enabledOnly = false, textIncludes = null} = {}) => {
-  const {snapshot, lines} = await treeLines(app);
-  for (const line of lines) {
-    if (!line.includes(`[id=${id}]`) && !line.includes(`[id=${id} `)) continue;
-    if (enabledOnly && /\benabled=false\b/i.test(line)) continue;
-    if (textIncludes && !line.includes(textIncludes)) continue;
-    const m = line.match(/^\s*-\s*\[(\d+)\]/);
-    if (m && snapshot) return {token: `${snapshot}:${m[1]}`, line};
-  }
-  return null;
 };
 // The text value of the field with this accessibility id ("" when absent).
 const fieldValue = async (app, id) => {
@@ -88,41 +78,9 @@ const mainWin = await waitFor(
 );
 const app = await cua.getApp({pid: PID, windowId: mainWin.window_id});
 
-// 1. Workbench -> 3w -> Search -> Select All -> RT curve -> Analyze
-const q = async (role, name) => { const m = await app.query({role, name}); return m && m.length ? m[0] : null; };
-if (!(await q("button", "3w"))) {
-  await app.click((await waitFor(() => q("button", "Workbench"), {label: "Workbench sidebar item"})).element_token);
-}
-await app.click((await waitFor(() => q("button", "3w"), {label: "3w sidebar item"})).element_token);
-const searchBtn = await waitFor(() => findById(app, "workbench.searchButton", {enabledOnly: true}), {label: "enabled search"});
-await app.click(searchBtn.token);
-const selectAll = await waitFor(() => findById(app, "workbench.selectAll", {enabledOnly: true, textIncludes: "Select All"}), {label: "enabled Select All"});
-await app.click(selectAll.token);
-out.checks.foundEightSweeps = await treeHas(app, "Found 8 file(s).");
-const rtBtn = await waitFor(
-  async () => (await treeLines(app)).lines.some(l => l.includes("Selected (8)")) ? findById(app, "controls.specific.auxiliaryInput.rtSelection", {textIncludes: "AXButton"}) : null,
-  {label: "RT file button"}
-);
-await app.click(rtBtn.token);
-const rtItem = await waitFor(async () => {
-  const {snapshot, lines} = await treeLines(app);
-  const line = lines.find(l => l.includes("RT_PN99_0deg_ch1.dat, device=0deg"));
-  const m = line && line.match(/\[(\d+)\]/);
-  return m ? `${snapshot}:${m[1]}` : null;
-}, {label: "RT popover item"});
-await app.click(rtItem);
-await waitFor(() => treeHas(app, "RT_PN99_0deg_ch1.dat") , {label: "RT chosen"});
-const analyze = await waitFor(() => findById(app, "workbench.analyzeButton", {enabledOnly: true}), {label: "enabled Analyze"});
-await app.click(analyze.token);
-await waitFor(() => findById(app, "workbench.resultMessage", {textIncludes: "Analyzed 8 field-sweep file(s), RT curve loaded."}), {timeoutMs: 20000, label: "analysis result message"});
-out.checks.analyzedWithRT = true;
-
-// Scaling Law needs Lxx / Lxy / d. The 3w fixture is the legacy file layout, so the dimensions are typed
-// (a Sample device table is read only for standard Datasets). Untouched dimension fields read "0".
-await selectTab(app, "Scaling Law");
-for (const value of ["200", "50", "20"]) {
-  await typeIntoField(app, mainWin.window_id, e => e.value === "0", value);
-}
+// 1. Analyze the five standard Datasets using the Sample's stored geometry and same-device RT.
+await SL.analyzeThreeOmegaFixture(app);
+out.checks.foundFiveSweeps = true;
 await waitFor(() => treeHas(app, "Scaling Law is up to date."), {timeoutMs: 20000, label: "Scaling Law up to date"});
 out.checks.scalingUpToDate = true;
 

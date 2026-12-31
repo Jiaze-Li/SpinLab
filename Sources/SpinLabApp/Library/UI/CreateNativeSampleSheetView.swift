@@ -16,18 +16,7 @@ struct CreateNativeSampleSheetView: View {
     @State private var substrateRows: [SubstrateRow] = [SubstrateRow()]
     private let substrateChoices = NativeSampleSubstrateChoices.current()
     private static let otherTag = "__other__"
-    private let labOptions = NewSampleFields.labOptions()
-    private let growthMaterialOptions = NewSampleFields.growthMaterialOptions()
-    /// Fields come from the one shared definition, the same one the phone page is drawn from.
-    private let schema = NewSampleFormSchema.shared
-    @State private var date: Date = Date()
-    @State private var lab: String = ""
-    @State private var growthMaterial: String = ""
-    /// Number fields are typed as text; empty means "not given".
-    @State private var numberTexts: [String: String] = [:]
-    @State private var hasAttenuator: Bool = false
-    @State private var rheedTexts: [String: String] = [:]
-    @State private var showsRheed: Bool = false
+    private static let controlColumnWidth: CGFloat = 120
     @State private var noteText: String = ""
     @State private var errorMessage: String? = nil
     /// V2 Libraries: the first Growth is a dynamic form (Tag Dictionary + Growth Type), one operation per form.
@@ -112,20 +101,6 @@ struct CreateNativeSampleSheetView: View {
         return appState.library.libraryExistingBatchesByID[id]
     }
 
-    private var existingBatchGrowthMaterial: String {
-        guard let existingBatch else { return "" }
-        let mat = existingBatch.metadata["material"] ?? existingBatch.metadata[LibraryBatch.legacyMaterialMetadataKey] ?? ""
-        return mat.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// True only when an existing Batch already carries recorded growth parameters (including material).
-    /// Legacy V1 native batches with empty Batch metadata keep the editable Growth form instead of hiding it.
-    private var usesReadOnlyExistingBatchGrowth: Bool {
-        guard let existingBatch, !existingBatchGrowthMaterial.isEmpty else { return false }
-        return !existingBatchReadOnlyCells(existingBatch).isEmpty
-    }
-
-    private var usesGrowthContract: Bool { appState.isV2LibraryLayout }
     private var growthRulesResult: Result<GrowthRules, Error> { appState.growthRulesResult() }
     private var growthDefinition: GrowthFormDefinition? {
         guard case let .success(rules) = growthRulesResult else { return nil }
@@ -137,98 +112,8 @@ struct CreateNativeSampleSheetView: View {
     }
 
     private var isCreateDisabled: Bool {
-        if usesGrowthContract {
-            return effectiveBatchId.isEmpty || newBatchNumberIsInvalid || growthRequiredMissing
-                || substrateDescription == nil || hasHalfFilledExtraRow || isSaving
-        }
-        return effectiveBatchId.isEmpty ||
-        newBatchNumberIsInvalid ||
-        (!usesReadOnlyExistingBatchGrowth && growthMaterial.isEmpty) ||
-        substrateDescription == nil ||
-        hasHalfFilledExtraRow ||
-        isSaving
-    }
-
-    private struct FieldCell: Identifiable {
-        let id: String
-        let label: String
-        let control: AnyView
-    }
-
-    /// Three label+control pairs per line so a wide window is not one field per row (identical column edges, VC-9).
-    private static let pairsPerLine = 3
-    /// Width of every control column in the growth grid; menus never go below their widest option.
-    private static let controlColumnWidth: CGFloat = 120
-
-    private func pairedGrid(_ cells: [FieldCell]) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: AppSpacing.lg, verticalSpacing: AppSpacing.md) {
-            ForEach(Array(stride(from: 0, to: cells.count, by: Self.pairsPerLine)), id: \.self) { start in
-                GridRow {
-                    ForEach(0..<Self.pairsPerLine, id: \.self) { offset in
-                        let i = start + offset
-                        if i < cells.count {
-                            Text(cells[i].label).font(WorkbenchUIStyle.controlLabelFont)
-                                .gridColumnAlignment(.leading)
-                                .padding(.leading, offset == 0 ? 0 : AppSpacing.lg)
-                            cells[i].control
-                        } else {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var growthCells: [FieldCell] {
-        var cells: [FieldCell] = [
-            FieldCell(id: "date", label: "Date", control: AnyView(
-                DatePicker("", selection: $date, displayedComponents: .date)
-                    .labelsHidden()
-                .fixedSize()
-                .frame(minWidth: Self.controlColumnWidth, alignment: .leading)
-                    .accessibilityIdentifier("CreateSampleSheet.DatePicker"))),
-            FieldCell(id: "lab", label: "Lab", control: AnyView(
-                Picker("", selection: $lab) {
-                    Text("None").tag("")
-                    ForEach(labOptions, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .frame(minWidth: Self.controlColumnWidth, alignment: .leading)
-                .accessibilityIdentifier("CreateSampleSheet.LabPicker"))),
-            FieldCell(id: "material", label: "Material *", control: AnyView(
-                Picker("", selection: $growthMaterial) {
-                    Text("Select material").tag("")
-                    ForEach(growthMaterialOptions, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .frame(minWidth: Self.controlColumnWidth, alignment: .leading)
-                .accessibilityIdentifier("CreateSampleSheet.GrowthMaterialPicker")))
-        ]
-        for field in schema.numberFields {
-            cells.append(FieldCell(id: field.key, label: field.displayLabel, control: AnyView(
-                TextField(field.placeholder.map { "Default \($0)" } ?? "", text: numberBinding(field.key))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: Self.controlColumnWidth)
-                    .accessibilityIdentifier("CreateSampleSheet.Number.\(field.key)"))))
-        }
-        cells.append(FieldCell(id: "attenuator", label: "Attenuator", control: AnyView(
-            Toggle("In the beam path", isOn: $hasAttenuator)
-                .accessibilityIdentifier("CreateSampleSheet.AttenuatorToggle"))))
-        return cells
-    }
-
-    private var rheedCells: [FieldCell] {
-        schema.rheedFields.map { field in
-            FieldCell(id: field.key, label: field.label, control: AnyView(
-                TextField("", text: rheedBinding(field.key))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: Self.controlColumnWidth)
-                    .accessibilityIdentifier("CreateSampleSheet.Rheed.\(field.key)")))
-        }
+        return effectiveBatchId.isEmpty || newBatchNumberIsInvalid || growthRequiredMissing
+            || substrateDescription == nil || hasHalfFilledExtraRow || isSaving
     }
 
     var body: some View {
@@ -319,33 +204,7 @@ struct CreateNativeSampleSheetView: View {
                     Text("Batch & substrate").font(AppFontScale.groupHeader)
                 }
 
-                // Growth: editable for a new batch (or legacy V1 batch without recorded growth info);
-                // read-only from the batch when adding to an existing batch that already has growth info.
-                if usesGrowthContract {
-                    growthContractBox
-                } else {
-                GroupBox {
-                    VStack(alignment: .leading, spacing: AppSpacing.md) {
-                        if usesReadOnlyExistingBatchGrowth, let batch = existingBatch {
-                            existingBatchGrowthSummary(batch)
-                        } else {
-                            pairedGrid(growthCells)
-                            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                                CollapsibleSectionHeader(title: "RHEED", isExpanded: $showsRheed)
-                                if showsRheed {
-                                    pairedGrid(rheedCells)
-                                        .padding(.leading, CollapsibleSectionHeader<EmptyView>.contentIndent)
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(AppSpacing.md)
-                } label: {
-                    Text(usesReadOnlyExistingBatchGrowth ? "Growth (from existing batch)" : "Growth")
-                        .font(AppFontScale.groupHeader)
-                }
-                }
+                growthContractBox
 
                 GroupBox {
                     TextField("Optional note for this sample", text: $noteText, axis: .vertical)
@@ -395,7 +254,7 @@ struct CreateNativeSampleSheetView: View {
         }
         .onAppear {
             setupInitialState()
-            if usesGrowthContract { growthInputs = growthDefinition?.initialInputs ?? [:] }
+            growthInputs = growthDefinition?.initialInputs ?? [:]
         }
     }
 
@@ -533,129 +392,9 @@ struct CreateNativeSampleSheetView: View {
         }
     }
 
-    private func numberBinding(_ key: String) -> Binding<String> {
-        Binding(get: { numberTexts[key] ?? "" }, set: { numberTexts[key] = $0 })
-    }
-
-    private func rheedBinding(_ key: String) -> Binding<String> {
-        Binding(get: { rheedTexts[key] ?? "" }, set: { rheedTexts[key] = $0 })
-    }
-
-    /// Empty -> nil (not given). Anything that is not a plain number is an error naming the field.
-    private func parsedNumber(_ text: String?, label: String) throws -> Double? {
-        let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        guard let value = Double(trimmed) else { throw FieldError(message: "\(label) needs a number, for example 250.") }
-        return value
-    }
-
-    private struct FieldError: Error { let message: String }
-
-    @ViewBuilder
-    private func existingBatchGrowthSummary(_ batch: LibraryBatch) -> some View {
-        let cells = existingBatchReadOnlyCells(batch)
-        if cells.isEmpty {
-            Text("This batch has no recorded growth parameters. Edit them on the batch.")
-                .font(WorkbenchUIStyle.controlHintFont)
-        } else {
-            pairedGrid(cells)
-            Text("Growth parameters belong to the batch and are read-only here.")
-                .font(WorkbenchUIStyle.controlHintFont)
-        }
-    }
-
-    private func existingBatchReadOnlyCells(_ batch: LibraryBatch) -> [FieldCell] {
-        var cells: [FieldCell] = []
-        let dateText = batch.metadata["date"] ?? batch.metadata[LibraryBatch.legacyDateMetadataKey] ?? ""
-        if !dateText.isEmpty {
-            cells.append(FieldCell(id: "ro.date", label: "Date", control: AnyView(Text(dateText).font(WorkbenchUIStyle.controlValueFont))))
-        }
-        let labText = batch.metadata["lab"] ?? ""
-        if !labText.isEmpty {
-            cells.append(FieldCell(id: "ro.lab", label: "Lab", control: AnyView(Text(labText).font(WorkbenchUIStyle.controlValueFont))))
-        }
-        let matText = batch.metadata["material"] ?? batch.metadata[LibraryBatch.legacyMaterialMetadataKey] ?? ""
-        if !matText.isEmpty {
-            cells.append(FieldCell(id: "ro.material", label: "Material", control: AnyView(Text(matText).font(WorkbenchUIStyle.controlValueFont))))
-        }
-        for field in schema.numberFields {
-            if let display = batch.numericDisplay[field.tag], !display.isEmpty {
-                cells.append(FieldCell(id: "ro.\(field.key)", label: field.label, control: AnyView(Text(display).font(WorkbenchUIStyle.controlValueFont))))
-            }
-        }
-        if batch.metadata["attenuator"] == "yes" {
-            cells.append(FieldCell(id: "ro.attenuator", label: "Attenuator", control: AnyView(Text("In the beam path").font(WorkbenchUIStyle.controlValueFont))))
-        }
-        for field in schema.rheedFields {
-            if let val = batch.metadata[field.metadataKey], !val.isEmpty {
-                cells.append(FieldCell(id: "ro.rheed.\(field.key)", label: "RHEED \(field.label)", control: AnyView(Text(val).font(WorkbenchUIStyle.controlValueFont))))
-            }
-        }
-        return cells
-    }
-
-    private func collectFields() throws -> NewSampleFields {
-        let dateFormatter = DateFormatter()
-        dateFormatter.calendar = Calendar(identifier: .gregorian)
-        dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-        dateFormatter.dateFormat = "yyyy-MM-dd"
-        var fields = NewSampleFields()
-        if usesReadOnlyExistingBatchGrowth {
-            fields.growthMaterial = existingBatchGrowthMaterial
-        } else {
-            fields.date = dateFormatter.string(from: date)
-            fields.lab = lab
-            fields.growthMaterial = growthMaterial
-            for field in schema.numberFields {
-                fields.setNumber(try parsedNumber(numberTexts[field.key], label: field.displayLabel), forKey: field.key)
-            }
-            fields.hasAttenuator = hasAttenuator
-            for field in schema.rheedFields {
-                fields.setRheed(try parsedNumber(rheedTexts[field.key], label: "RHEED \(field.label)"), forKey: field.key)
-            }
-        }
-        fields.batch = effectiveBatchId
-        let first = resolvedSubstrate(substrateRows[0])
-        fields.substrateTreatment = first.treatment
-        fields.substrateMaterial = first.material
-        fields.substrateOrientation = first.orientation
-        fields.extraSubstrates = substrateRows.dropFirst().map(resolvedSubstrate)
-        fields.note = noteText
-        return fields
-    }
-
     private func createSample() {
         guard !isSaving else { return }
         errorMessage = nil
-        if usesGrowthContract { createSampleWithGrowth(); return }
-
-        let fields: NewSampleFields
-        do {
-            fields = try collectFields()
-        } catch let error as FieldError {
-            errorMessage = error.message
-            return
-        } catch {
-            errorMessage = error.localizedDescription
-            return
-        }
-        let drafts: [CreateNativeSampleDraft]
-        switch fields.makeDrafts(sampleUID: pendingSampleUID, choices: substrateChoices) {
-        case let .success(made): drafts = made
-        case let .failure(error):
-            errorMessage = error.localizedDescription
-            return
-        }
-        isSaving = true
-        defer { isSaving = false }
-
-        // Stop at the first failure; pressing Create again finds the ones already saved (same ids) and makes the rest.
-        for draft in drafts {
-            if case let .failure(error) = appState.createNativeSample(draft: draft) {
-                errorMessage = error.localizedDescription
-                return
-            }
-        }
-        isPresented = false
+        createSampleWithGrowth()
     }
 }

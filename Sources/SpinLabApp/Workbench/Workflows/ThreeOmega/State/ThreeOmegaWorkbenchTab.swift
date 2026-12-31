@@ -1,5 +1,11 @@
 import Foundation
 
+/// Persisted order and identifiers of the 3ω tabs. Keep raw values stable for saved analyses.
+enum ThreeOmegaTabKey: String, CaseIterable {
+    case rahe, fieldSweep1omega, fieldSweep3omega, rahe1omegaVsT, rahe3omegaVsT
+    case rahe1omegaVsDevice, rahe3omegaVsDevice, hcVsT, rtCurve, scaling, temperatureDependence
+}
+
 /// The 3ω tabs and their stable persistence keys.
 enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
     case rahe                = "RAHE"
@@ -26,7 +32,7 @@ enum ThreeOmegaWorkbenchTab: String, CaseIterable, Identifiable {
         allCases.filter { $0 != .rahe1omegaVsT && $0 != .rahe3omegaVsT }
     }
 
-    /// Every tab, in the order the Library keeps.
+    /// Every tab, in persistence order.
     static let allCases = ThreeOmegaTabKey.allCases.map(Self.init)
 
     init(_ key: ThreeOmegaTabKey) {

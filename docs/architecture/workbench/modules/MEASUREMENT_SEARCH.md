@@ -5,10 +5,10 @@
 ## Search Semantics
 
 - Search returns hits only: no artifact loading and no analysis on completion.
-- `SearchWorkflowMeasurementsUseCase` returns two kinds of hit. Legacy hits come from Library sidecars and use sidecar condition names, never invented variable names. Standard (V2) hits come from the Dataset catalog: workflow, conditions, channels and time come from the stored Source context (never a path or file name), identity is the Dataset ID, and only workflows registered in `WorkbenchV2InputRegistry` (`afm`, `ahe`, `3w`, `RT`, `rsm`, `IV`, `XY`) receive them.
-- Text matching uses workflow aliases, Sample key, batch, file name, conditions and channels; numeric terms match the Sample's numeric tags within tolerance. Workflow aliases are the normalized workflow ID, display name and canonical ID from the Rule Book definitions, so a Rule Book workflow ID is searchable with no code change; there is no alias table.
+- `SearchWorkflowMeasurementsUseCase` reads the Dataset catalog under security-scoped Library access. For each hit, workflow, conditions, channels and time come from the stored Source context (never a path or file name), identity is the Dataset ID, and only workflows registered in `WorkbenchV2InputRegistry` (`afm`, `ahe`, `3w`, `RT`, `rsm`, `IV`, `XY`) receive them.
+- Text matching uses workflow aliases, Sample key, batch, file name, conditions and channels; numeric terms match within tolerance in one Growth layer, or use earlier numeric tags for unmigrated records. Workflow aliases are the normalized workflow ID, display name and canonical ID from the Rule Book definitions, so a Rule Book workflow ID is searchable with no code change; there is no alias table.
 - Condition projection from Rules lives in `WorkbenchFeatureStore`.
-- Cross-domain contracts: sidecar file contract [ARCHIVE_STORAGE.md](../../library/ARCHIVE_STORAGE.md#sidecar-v1) (Inbox apply → Workbench read); sample-key semantics (`SampleKeyNormalizer`, `SampleSemanticDescriptor`) change Inbox drawer matching, search and ingestion together.
+- The [Library](../../library/ARCHIVE_STORAGE.md) owns the Source context and Sample identity. A missing or invalid Library raises a search error. An uninitialized folder has no hits.
 
 ## Three Representations
 
@@ -34,6 +34,6 @@
 
 ## Code
 
-`Shell/State/WorkbenchMainSearchRuntime.swift`, `WorkbenchSelectionRuntime.swift`, `WorkbenchSelectedHitsSnapshot.swift`; `Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`, `WorkbenchV2InputRegistry.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `Shell/UI/WorkflowHitRow.swift`; `Library/Storage/LibraryAccessCapability.swift` (index reads for search).
+`Shell/State/WorkbenchMainSearchRuntime.swift`, `WorkbenchSelectionRuntime.swift`, `WorkbenchSelectedHitsSnapshot.swift`; `Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`, `WorkbenchV2InputRegistry.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `Shell/UI/WorkflowHitRow.swift`; `LibraryRootAccess` (bookmark scope).
 
-Guard tests: `V320WorkflowSearchAcrossDrawersTests`, `V5114SearchUseCaseCapabilityInjectionTests`, `V537WorkbenchSearchMirrorTests`, `V537AHESearchSnapshotConsumptionTests`, `V537XYSearchSnapshotConsumptionTests`, `V537ThreeOmegaSearchSnapshotConsumptionTests`, `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `SelectionSemanticsConvergenceGuardTests`.
+Guard tests: `WP3CatalogTests`, `PR148SecurityScopedSearchTests`, `V537WorkbenchSearchMirrorTests`, `V537AHESearchSnapshotConsumptionTests`, `V537XYSearchSnapshotConsumptionTests`, `V537ThreeOmegaSearchSnapshotConsumptionTests`, `V537WorkbenchSelectionShellTests`, `V537WorkbenchSelectedHitsSnapshotTests`, `SelectionSemanticsConvergenceGuardTests`.

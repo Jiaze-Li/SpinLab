@@ -82,17 +82,4 @@ struct ThreeOmegaAlgorithmVersionTests {
         #expect(SampleResultMethod.text(.init(extraction: "WA")) == "WA, signal unknown, algorithm unknown")
     }
 
-    @Test("α/β saved with a chart show their version and signal in the Library; an older record shows an unknown version")
-    func savedChartValues() {
-        func card(_ conditions: [String: String]) -> String? {
-            var data = WorkbenchMeasurementDataStore()
-            data.append(WorkbenchMetricRecord(
-                recordID: "r", sampleKey: "S", displayKey: "S", workflowID: WorkflowKey.threeOmega.rawValue, metric: "alpha",
-                value: 1, canonicalUnit: "u", conditions: conditions, generatedAt: Date(timeIntervalSince1970: 0), runID: "run"
-            ))
-            return LibraryMeasurementDataPresenter.buildDeviceGroups(from: data).first?.cards.first?.method
-        }
-        #expect(card(["v3method": "HFE", "algorithm": "1", "signal": "2ω Y"]) == "HFE, 2ω Y, algorithm 1 (alpha: u)")
-        #expect(card(["v3method": "HFE"]) == "HFE, algorithm unknown (alpha: u)")
-    }
 }

@@ -256,12 +256,6 @@ extension LibraryAssetDatabase {
 }
 
 extension LibraryStore {
-    /// A pre-existing unmarked Library for tests of the old paths.
-    func initializeLegacyFixture(at root: URL) throws {
-        try fileManager.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
-        try ensureRootDirectories(at: root)
-    }
-
     /// Explicitly initializes a Storage v2 library root (for isolated test libraries).
     /// Refuses if the root is already V1 or in an invalid/mixed state.
     func initializeV2Library(at rootURL: URL) throws {
@@ -269,8 +263,6 @@ extension LibraryStore {
         switch resolveLayout(at: rootURL) {
         case .uninitialized, .v2:
             break
-        case .v1:
-            throw LibraryLayoutError.mixedLayouts("Cannot initialize Storage v2 in an existing V1 library.")
         case let .invalid(layoutError):
             throw layoutError
         }

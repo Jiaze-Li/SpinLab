@@ -68,7 +68,7 @@ struct RTSemanticWorkflowTests {
 
     private func hit(_ e: Env, _ datasetID: String) throws -> WorkflowMeasurementSearchHit {
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: e.base.root, libraryAccess: e.base.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: e.base.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         return try #require(hits.first { $0.id == datasetID })
     }
@@ -105,7 +105,7 @@ struct RTSemanticWorkflowTests {
         let e = try makeEnv(); defer { cleanup(e) }
         let id = try dataset(e, name: "ch2_smp_RT.dat", bytes: F.ppms(), channels: ["ch2"])
         let second = try dataset(e, name: "smp_RT.lvm", bytes: F.lvm(), channels: nil)
-        let summaries = try await BuildSampleWorkSummariesUseCase(chartLinkedBasenamesForSample: { _ in [] }).execute(.init(
+        let summaries = try await BuildSampleWorkSummariesUseCase(linkedDatasetIDs: { [] }).execute(.init(
             hits: [try hit(e, id), try hit(e, second)], workflowColumns: [.init(id: WorkflowKey.rt.rawValue, displayName: "RT")]
         ))
         #expect(summaries.first?.unknownWorkflowIDs == [])
@@ -157,6 +157,18 @@ struct RTSemanticWorkflowTests {
         for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
         let row = try #require(try e.base.service.listPlots(rootURL: e.base.root).first, "\(store.saveMessage ?? "")")
         #expect(row.record.format == XYCurvesPlotCodec.format && row.inputs.count == 3 && row.record.liveState == "current")
+
+        // The two channels of the same raw file and the LVM input are three distinct plotted Datasets.
+        let persistence = LocalPersistenceStub(archivedRecords: [], projects: [])
+        let workbench = WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: persistence))
+        workbench.workflowDefinitions = [WorkflowDefinition(id: WorkflowKey.rt.rawValue, displayName: "RT", conditionFields: [])]
+        workbench.trackerLibrarySettings.rootPath = e.base.root.path
+        let tracker = workbench.sampleWorkTracker
+        tracker.refresh()
+        await tracker.refreshTask?.value
+        #expect(tracker.lastErrorMessage == nil)
+        let progress = try #require(tracker.summaries.first?.workflowRows.first)
+        #expect(progress.fileCount == 3 && progress.chartLinkedFileCount == 3 && progress.status == .hasChart)
 
         let summary = try #require(try FormalPlotLibrary(service: e.base.service).summaries(rootURL: e.base.root).first)
         #expect(summary.workflowLabel == "RT")

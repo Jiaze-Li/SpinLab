@@ -58,7 +58,6 @@ struct BuildAHEResultCandidatesUseCase {
             let fileName = selection.displayFileName
             verdicts[key] = .available(AHECandidateBase(
                 sourceSampleKey: key,
-                sourceBatchID: selection.batchID,
                 inputSummary: "\(fileName) · \(selection.channel.rawValue)",
                 conditions: conditions,
                 hc: hc,

@@ -99,6 +99,5 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Library/Assets/MeasurementMappingBook.swift` — Mapping Book schema, loader and checks
 - `Sources/SpinLabApp/Library/Assets/MeasurementMappingConfiguration.swift` — enabled workflows and where the book is read
 - `Sources/SpinLabCore/AppInternalPaths.swift` — Application Support paths for rules state files
-- `Sources/SpinLabDomain/Sidecar/RuleRef.swift` — rule reference recorded in sidecars
+- `Sources/SpinLabDomain/Measurement/RuleRef.swift` — references to filename rules
 - `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — audit logging capability (Rules Book save events)
-- `Sources/SpinLabDomain/Capabilities/AppLogging.swift` — injectable general logging capability

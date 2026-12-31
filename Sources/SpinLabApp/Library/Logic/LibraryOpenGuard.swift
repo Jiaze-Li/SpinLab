@@ -3,7 +3,6 @@ import SpinLabCore
 
 /// Keep interrupted copies and previously migrated or rolled-back roots read-only.
 enum LibraryOpenGuard {
-    static let legacyReason = "This Library uses an old format. Open it with an older version of SpinLab."
 
     static func blockReason(rootURL: URL) -> String? {
         let metadata = rootURL.appending(path: "_spinlab")
@@ -26,7 +25,6 @@ enum LibraryOpenGuard {
             if errno != ENOENT { return unreadable }
         }
         switch LibraryLayoutRouter.resolve(rootURL: rootURL) {
-        case .v1: return legacyReason
         case .v2, .uninitialized: return nil
         case let .invalid(error): return error.localizedDescription
         }

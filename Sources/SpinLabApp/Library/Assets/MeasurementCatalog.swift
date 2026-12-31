@@ -33,7 +33,7 @@ struct MeasurementCatalogEntry: Equatable, Sendable {
     /// Per-layer numeric Growth values (Tag IDs) of the owner Sample; never flattened across layers.
     /// `nil` when the Batch has no Growth record (legacy values still apply); non-nil means the Batch adopted the contract.
     var growthLayers: [[String: Double]]? = nil
-    /// The owner Sample's key (`sample.id`), the same key a V1 sidecar hit carries. Display and
+    /// The owner Sample's key (`sample.id`). Display and
     /// cache key only (numeric display, legends); identity stays `sampleUID`.
     var sampleKey: String = ""
     /// The owner Sample's device table (read-only here), for facts that need to know whether dimensions are entered.
@@ -154,7 +154,7 @@ extension LibraryAssetService {
         }
 
         // Growth parameters belong to the Batch in a standard Library (design: Sample keeps none); the Batch
-        // overrides a Sample value of the same key exactly as the V1 search does.
+        // overrides a Sample value of the same key.
         var batchTagCache: [String: [String: Double]] = [:]
         func batchNumericTags(_ batchID: String) -> [String: Double] {
             if let cached = batchTagCache[batchID] { return cached }

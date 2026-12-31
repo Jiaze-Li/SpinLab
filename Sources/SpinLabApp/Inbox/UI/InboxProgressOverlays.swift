@@ -24,7 +24,7 @@ struct ApplyProgressOverlay: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Text("Applied \(progress.appliedCount) · Skipped \(progress.skippedCount) · Failed \(progress.failedCount)")
+            Text("Applied \(progress.appliedCount) · Failed \(progress.failedCount)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }

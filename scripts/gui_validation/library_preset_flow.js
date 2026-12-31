@@ -1,4 +1,4 @@
-// Reusable public Library GUI flow against the `library` or `rt` preset fixture.
+// Reusable public Library GUI flow against the `library` preset fixture.
 // Asserts:
 //   1. Main window SpinLabGUITest is present and navigates to Library.
 //   2. Library controls ("New Sample", "Sync Files") are available.
@@ -64,9 +64,9 @@ const sheetApp = await cua.getApp({pid: PID, windowId: sheetWin.window_id});
 const tempField = await waitFor(
   async () => {
     const st = await sheetApp.getState({include_screenshot: false, max_elements: 400});
-    return (st.tree_markdown || "").includes("CreateSampleSheet.Number.temperature") ? true : null;
+    return (st.tree_markdown || "").includes("CreateSampleSheet.Growth.growthTemperature") ? true : null;
   },
-  {timeoutMs: 8000, label: "CreateSampleSheet.Number.temperature field"}
+  {timeoutMs: 8000, label: "CreateSampleSheet.Growth.growthTemperature field"}
 );
 out.checks.newSampleSheetReady = Boolean(tempField);
 

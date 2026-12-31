@@ -25,7 +25,6 @@ struct ResearchTopicService {
     func layoutRefusal() -> String? {
         switch LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager) {
         case .v2: return nil
-        case .v1: return "This is a V1 Library. Research topics are stored in a SpinLab V2 Library only; nothing was written."
         case .uninitialized: return "There is no SpinLab Library at this folder."
         case let .invalid(error): return error.localizedDescription
         }

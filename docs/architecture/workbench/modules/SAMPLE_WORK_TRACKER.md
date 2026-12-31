@@ -2,8 +2,7 @@
 
 Common read-model module behind the Workbench root **Measurements** panel. For every
 concrete sample and every known workflow it shows how much data has a saved chart. It is
-a read-only projection of Library facts: the tracker runs no analysis, writes no sidecar,
-and persists no derived status.
+a read-only projection of Library facts. The tracker runs no analysis and persists no derived status.
 
 ```
 PN70 B STO111
@@ -16,23 +15,21 @@ PN70 B STO111
 
 | Concern | Owner |
 |---------|-------|
-| Sample identity, `sampleKey` | `SampleKeyNormalizer` / `SampleSemanticDescriptor` (Import) — consumed, never redefined |
+| Sample identity, `sampleKey` | Sample record through the measurement catalog |
 | Search hits | `SearchWorkflowMeasurementsUseCase` (full-library scan with an empty query) |
-| Chart linkage | `LoadMeasurementPlotIndexUseCase` (read only) |
+| Chart linkage | `LibraryAssetService.listPlots` (read only) |
 | Columns | `WorkbenchFeatureStore.workflowDefinitions` (Rule Book) |
-| Paths | `LibraryPathResolver` / `LibraryRootAccess` — no hand-built paths |
+| Paths | `LibraryRootAccess` — no hand-built paths |
 | Summaries | `BuildSampleWorkSummariesUseCase` |
 | Runtime state | `WorkbenchSampleWorkTrackerRuntime` (`WorkbenchFeatureStore.sampleWorkTracker`) |
 | UI | `WorkbenchMeasurementsPanel`, `WorkbenchMeasurementsSampleRow`, `WorkbenchMeasurementsWorkflowCell` |
 | Open-and-analyze handoff | `WorkbenchSampleHandoffCoordinator` |
 
-The tracker scans **all** Library sidecars on its own; it never reads a workflow panel's
-search results and is not refreshed by them.
+The tracker queries the registered Datasets independently of each workflow panel’s search results.
 
 ## Keys
 
-- Top-level row = `sampleKey` (`"{batchID}|{processingTokens}|{material}|{orientation}"`,
-  e.g. `"PN70|B|STO|111"`). **Never group by bare `batchID`**: one batch holds several
+- Each top-level row uses the catalog’s `sampleKey`. **Never group by bare `batchID`**: one batch holds several
   sample identities.
 - Status unit = `sampleKey × workflowID`.
 - Hits with an empty `sampleKey` form their own "unknown" row, sorted last; they are never
@@ -49,11 +46,9 @@ search results and is not refreshed by them.
 | `partial` | `0 < linked < fileCount` | partial |
 | `hasChart` | every file chart-linked | done |
 
-- `fileCount` = distinct source files among hits for this `sampleKey × workflowID`.
-- `chartLinkedFileCount` = those basenames that appear as keys of the sample's
-  `MeasurementPlotIndex.entries`. Count only basenames in this workflow's own file set —
-  never `entries.keys.count`, which mixes workflows of the same sample.
-- A missing or unreadable plot index means 0 linked files, not an error.
+- `fileCount` counts distinct Dataset IDs among hits for this `sampleKey × workflowID`.
+- `chartLinkedFileCount` counts those IDs present among the inputs of saved formal Plots.
+  A refresh reads the Plot list once for all Samples. A failed read surfaces as a refresh error.
 
 ## Columns and Read Model
 
@@ -75,8 +70,7 @@ summaries and never block or fail them; a generation counter drops results of an
 
 ## Forbidden
 
-The tracker never writes a sidecar, a per-file status file, `MeasurementPlotIndex` or any
-other Library artifact; never writes sibling-module state; never calls save use cases.
+The tracker never writes Library artifacts or sibling-module state and never calls save use cases.
 
 ## UI and Handoff
 

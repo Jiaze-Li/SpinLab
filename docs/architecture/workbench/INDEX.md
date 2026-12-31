@@ -11,7 +11,7 @@ The model is Workflow → Workflow Assembly → Main Board → Modules. Region-l
 | [SHELL_BLOCKS.md](SHELL_BLOCKS.md) | Model, Main Board readiness and layout, workflow dispatch, where each block of code starts |
 | [WORKFLOW_ASSEMBLY.md](WORKFLOW_ASSEMBLY.md) | Assembly contract fields, input adapter, secondary input slots |
 | [ADDING_WORKFLOW.md](ADDING_WORKFLOW.md) | The single guide for adding or extending a workflow: steps, registration surfaces, Main Board invariants |
-| [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) | Module ownership, analysis lifecycle, fit modules, persistence and sidecar state, capability lookup |
+| [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) | Module ownership, analysis lifecycle, fit modules, persistence and Dataset references, capability lookup |
 | [PLOT_DISPLAY_SPEC.md](PLOT_DISPLAY_SPEC.md) | How the display rules in specs/05 are implemented (vocabulary, unit conversion, special cases) |
 | [modules/MEASUREMENT_SEARCH.md](modules/MEASUREMENT_SEARCH.md) | Search, condition projection, result semantics |
 | [modules/PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md) | Render paths (Cartesian XY, DualAxis, Heatmap), canvas, controls, preservation, plot state scopes |
@@ -54,7 +54,7 @@ through; after implementing, report compliance briefly. If a change conflicts wi
 | Readiness, gating, layout | `SHELL_BLOCKS.md` | `Workbench/Shell/UI/WorkbenchView.swift`; `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift`; `Workbench/Shell/State/WorkflowWorkspaceProvider.swift` |
 | Workflow assembly / registration | `WORKFLOW_ASSEMBLY.md` | `SpinLabDomain/Workflow/WorkflowKey.swift`; `Rules/Logic/WorkflowDefinition.swift`; `Rules/Logic/WorkflowRegistry.swift` |
 | Module ownership | `MODULE_BOUNDARIES.md` | `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift`; the workflow store |
-| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` |
+| Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `SpinLabDomain/WorkflowSearchModels.swift` |
 | Save formal Plots | `MODULE_BOUNDARIES.md` | `Workbench/Shell/State/FormalPlotSaving.swift`, `Workbench/Shell/State/FormalPlotCommitting.swift` |
 | Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `SpinLabDomain/AnalysisPack.swift`; `Workbench/Shell/State/AnalysisPackProviding.swift` |
 
@@ -63,14 +63,13 @@ through; after implementing, report compliance briefly. If a change conflicts wi
 | Shared point | Classification | Risk |
 |---|---|---|
 | Condition projection from Rules lives in Workbench store | coordination_surface | Verify the rule reload path when editing condition definitions or Workbench condition options. |
-| Workbench search reads Library sidecars and Import semantics | coordination_surface | Sample key semantics affect search, ingestion and drawer matching together. |
-| Workbench writes Library `_spinlab` artifacts/indexes | coordination_surface | Workbench owns generation; Library owns the storage namespace and cleanup invariants. |
-| `LibraryPathResolver` shared across Library and Workbench | legitimate_cross_cutting | Use it for root-relative paths; no hand-built absolute/relative path logic. |
+| Workbench search reads the Library measurement catalog | coordination_surface | Sample key semantics affect search, ingestion and drawer matching together. |
+| Workbench saves formal Plots and Sample Results via Library services | coordination_surface | Workbench owns generation; Library owns the storage namespace and cleanup invariants. |
 | Shared plot / workflow shells | shell candidates | Do not extract more shell code without checking semantic equality across workflows. |
 
 ## Tests
 
-Start with `V310WorkbenchFoundationTests`, `V320WorkflowSearchAcrossDrawersTests`,
+Start with `V310WorkbenchFoundationTests`, `WP3CatalogTests`,
 `V330WorkbenchShellContractTests`, `V532WorkbenchRenderPipelineTests`,
 `Task6WorkbenchPlotFlowTests`, `V413ThreeOmegaFitUseCaseTests`,
 `V321AHEIngestionAxisDetectionTests`.
@@ -86,5 +85,5 @@ Library layer names. Cross-domain contracts live in:
 - `specs/01_PRODUCT_RULES.md` — product promises (core workflow, registration invariants)
 - `specs/03_DATA_MODEL.md` — sample-centred data model (Source/Dataset/Result/Plot)
 - `specs/04_UI_RULES.md` — design tokens consumed by Workbench UI
-- `docs/architecture/library/ARCHIVE_STORAGE.md` — sidecar file contract (Sidecar (V1) section)
-- `docs/architecture/library/ARTIFACTS_AND_PREVIEWS.md` — Library view of chart/metric artifacts
+- `docs/architecture/library/ARCHIVE_STORAGE.md` — Library storage contract
+- `docs/architecture/library/ARTIFACTS_AND_PREVIEWS.md` — Library view of formal Plots

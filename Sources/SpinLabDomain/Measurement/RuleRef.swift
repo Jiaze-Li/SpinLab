@@ -34,10 +34,4 @@ package enum RuleRef {
     package static func measurementNameRule(index: Int) -> String {
         "rule:measurementName.rules#\(index)"
     }
-
-    // MARK: - migration namespace
-
-    package static func migrationV1(fieldPath: String) -> String {
-        "rule:migration.v1.\(fieldPath).default"
-    }
 }

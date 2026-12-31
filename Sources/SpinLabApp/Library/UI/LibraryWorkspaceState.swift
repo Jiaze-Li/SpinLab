@@ -23,7 +23,6 @@ final class LibraryWorkspaceState {
     // MARK: - Dialogs/sheets set in Detail, presented from Primary
 
     var isShowingSampleChangeLog = false
-    var conditionDetailMeasurement: AppliedMeasurement?
 
     // MARK: - Detail-rendered, Primary-persisted interaction state
 

@@ -231,6 +231,13 @@ struct SampleResultAssignmentSheet: View {
 
     // MARK: - Actions
 
+    /// File-only results have no target. Keep a borrowed RT bound to its own Sample after the primary sweep.
+    static func targetUID(for candidates: [SampleResultCandidate]) -> String? {
+        guard let uid = candidates.first?.sources.first?.sampleUID, !uid.isEmpty,
+              candidates.allSatisfy({ $0.sources.first?.sampleUID == uid }) else { return nil }
+        return uid
+    }
+
     private func prepare() {
         errorMessage = nil
         guard !candidates.isEmpty else {
@@ -247,14 +254,12 @@ struct SampleResultAssignmentSheet: View {
         }
         let first = candidates[0]
         do {
-            let sample: LibrarySample
-            if let uid = first.sources.first?.sampleUID {
-                // Standard inputs are bound by Sample UID and Dataset revision, never by a name.
-                sample = try resolved.service.resolveV2AssignmentTarget(sampleUID: uid, sources: first.sources, rootURL: resolved.rootURL)
-            } else {
-                sample = try resolved.service.resolveV1AssignmentTarget(
-                    batchID: first.sourceBatchID, sampleKey: first.sourceSampleKey, rootURL: resolved.rootURL)
+            guard let uid = Self.targetUID(for: candidates) else {
+                loadError = "Choose results with a single target Sample in the Library."
+                return
             }
+            let sample = try resolved.service.resolveV2AssignmentTarget(
+                sampleUID: uid, sources: first.sources, rootURL: resolved.rootURL)
             switch resolved.service.loadCatalog(rootURL: resolved.rootURL) {
             case .missing:
                 context = Context(service: resolved.service, rootURL: resolved.rootURL, sample: sample,
@@ -288,14 +293,8 @@ struct SampleResultAssignmentSheet: View {
         }
     }
 
-    /// Set only for standard inputs: every source is re-verified against the live Library right before the write.
-    private var v2Binding: ResultWriteGuard.V2Binding? {
-        guard let candidate = selectedCandidate ?? candidates.first, let uid = candidate.sources.first?.sampleUID else { return nil }
-        return ResultWriteGuard.V2Binding(sampleUID: uid, sources: candidate.sources, confirmations: candidate.confirmations)
-    }
-
     private func confirm() {
-        guard canConfirm, let context,
+        guard canConfirm, let context, let candidate = selectedCandidate, let uid = candidate.sources.first?.sampleUID,
               let definition = selectedDefinition, let value = conversion?.writableValue else {
             // Something the store cannot announce (a file on disk) may have outdated the value: say so.
             if isStale { errorMessage = "Nothing was written: the value is out of date." }
@@ -316,8 +315,8 @@ struct SampleResultAssignmentSheet: View {
                     leaseSessionID: context.leaseSessionID,
                     definition: definition,
                     targetBatchID: context.sample.batchId,
-                    v2Binding: v2Binding,
-                    method: selectedCandidate?.method))
+                    v2Binding: .init(sampleUID: uid, sources: candidate.sources, confirmations: candidate.confirmations),
+                    method: candidate.method))
             appState.refreshLibraryAfterResultChange()
             store.noteResultAssigned(metricName: metricName, definitionLabel: definition.displayLabel, value: value)
             onClose()

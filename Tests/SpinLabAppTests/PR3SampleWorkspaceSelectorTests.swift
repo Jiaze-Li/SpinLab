@@ -95,8 +95,8 @@ struct PR3SampleWorkspaceSelectorTests {
             #expect(!primary.contains(forbidden), "\(forbidden) must not appear in the Sample Workspace page")
         }
         let detail = try source("Sources/SpinLabApp/Library/UI/LibraryDetailView.swift")
-        #expect(detail.contains("MeasurementDataSectionView("))
-        #expect(detail.contains("LibraryMeasurementsDoneSection("))
+        #expect(detail.contains("SampleResultsSection("))
+        #expect(detail.contains("LibraryV2AssetsSection("))
     }
 
     @Test("Sample switching writes no selection directly; it uses the guarded transaction")

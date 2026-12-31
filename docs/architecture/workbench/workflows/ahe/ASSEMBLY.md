@@ -8,7 +8,7 @@ restated here.
 
 - Workflow ID `ahe` (`WorkflowKey.ahe`); display name and match token `AHE` from the Rule
   Book (`Sources/SpinLabApp/config/workflow.json`). No secondary input slots.
-- Receives both legacy sidecar hits and standard Dataset hits (`WorkbenchV2InputRegistry`).
+- Search receives Dataset hits through `WorkbenchV2InputRegistry`. Only Library-backed candidates can be assigned to a Sample. File-only analyses can still display values.
 
 ## Input Adapter
 

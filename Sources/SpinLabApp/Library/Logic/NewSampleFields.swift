@@ -68,21 +68,6 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         }
     }
 
-    mutating func setNumber(_ value: Double?, forKey key: String) {
-        switch key {
-        case "temperature": temperature = value
-        case "pressure": pressure = value
-        case "sampleHeight": sampleHeight = value
-        case "frontEnergy": frontEnergy = value
-        case "laserVoltage": laserVoltage = value
-        case "laserOutputEnergy": laserOutputEnergy = value
-        case "prePulseCount": prePulseCount = value
-        case "growthPulseCount": growthPulseCount = value
-        case "frequency": frequency = value
-        default: break
-        }
-    }
-
     func rheedValue(forKey key: String) -> Double? {
         switch key {
         case "grid": return rheed.grid
@@ -92,18 +77,6 @@ struct NewSampleFields: Codable, Equatable, Sendable {
         case "y2": return rheed.y2
         case "x2": return rheed.x2
         default: return nil
-        }
-    }
-
-    mutating func setRheed(_ value: Double?, forKey key: String) {
-        switch key {
-        case "grid": rheed.grid = value
-        case "focus": rheed.focus = value
-        case "x1": rheed.x1 = value
-        case "y1": rheed.y1 = value
-        case "y2": rheed.y2 = value
-        case "x2": rheed.x2 = value
-        default: break
         }
     }
 

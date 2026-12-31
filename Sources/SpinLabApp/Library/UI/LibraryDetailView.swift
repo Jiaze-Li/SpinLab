@@ -106,82 +106,29 @@ struct LibraryDetailView: View {
                                 )
                             }
 
-                            if appState.isV2LibraryLayout {
-                                SampleGrowthLayersSection(sample: sample)
-                                    .id(sample.id)
-                            }
+                            SampleGrowthLayersSection(sample: sample)
+                                .id(sample.id)
 
                             Divider()
                             sampleNotesSection(for: sample)
 
-                            if appState.isV2LibraryLayout {
-                                Divider()
-                                SampleAttachmentsSection(sample: sample)
-                                    .id(sample.id)
-                            }
+                            Divider()
+                            SampleAttachmentsSection(sample: sample)
+                                .id(sample.id)
 
                             Divider()
                             SampleResultsSection(sample: sample)
                                 .id(sample.id)
 
-                            if appState.isV2LibraryLayout {
-                                Divider()
-                                SampleDeviceGeometrySection(sample: sample)
+                            Divider()
+                            SampleDeviceGeometrySection(sample: sample)
+                                .id(sample.id)
+                            Divider()
+                            LibraryV2AssetsSection(sample: sample, onMeasurementsChanged: { state.measurementRevision += 1 })
+                                .id(sample.id)
+                            if case .management = lib.currentRoute {
+                                SamplePlotPane(sample: sample, measurementRevision: state.measurementRevision, readOnly: true)
                                     .id(sample.id)
-                                Divider()
-                                LibraryV2AssetsSection(sample: sample, onMeasurementsChanged: { state.measurementRevision += 1 })
-                                    .id(sample.id)
-                                if case .management = lib.currentRoute {
-                                    SamplePlotPane(sample: sample, measurementRevision: state.measurementRevision, readOnly: true)
-                                        .id(sample.id)
-                                }
-
-                                let measurementGroups = LibraryMeasurementDataPresenter.buildDeviceGroups(
-                                    from: appState.library.measurementData
-                                )
-                                if !measurementGroups.isEmpty {
-                                    Divider()
-                                    MeasurementDataSectionView(
-                                        measurementData: appState.library.measurementData,
-                                        availableWidth: sectionWidth,
-                                        onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
-                                            appState.library.deleteMetricRecord(identityKey: identityKey)
-                                        } : nil
-                                    )
-                                }
-                            } else {
-                                Divider()
-                                MeasurementDataSectionView(
-                                    measurementData: appState.library.measurementData,
-                                    availableWidth: sectionWidth,
-                                    onDeleteMetric: appState.library.canMutateLibraryDetailSelection ? { identityKey in
-                                        appState.library.deleteMetricRecord(identityKey: identityKey)
-                                    } : nil
-                                )
-
-                                Divider()
-                                LibraryMeasurementsDoneSection(
-                                    measurements: sample.appliedMeasurements,
-                                    measurementSets: sample.measurementSets,
-                                    workflowDisplayNameByID: workflowDisplayNameByID,
-                                    workflowConditionOrderByID: workflowConditionOrderByID,
-                                    onDelete: appState.library.canMutateLibraryDetailSelection ? { m in appState.library.deleteAppliedMeasurement(m) } : nil,
-                                    workbenchResults: appState.library.workbenchResults,
-                                    measurementPlotIndex: appState.library.measurementPlotIndex,
-                                    libraryRootURL: appState.library.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
-                                    onDeleteChart: appState.library.canMutateLibraryDetailSelection ? { ref in _ = appState.library.deleteWorkbenchResult(ref) } : nil,
-                                    onCreateSet: appState.library.canMutateLibraryDetailSelection ? { name, wf, member in appState.library.createMeasurementSet(name: name, workflow: wf, initialMember: member) } : nil,
-                                    onAddToSet: appState.library.canMutateLibraryDetailSelection ? { setID, fileName in appState.library.addToMeasurementSet(setID: setID, fileName: fileName) } : nil,
-                                    onRenameSet: appState.library.canMutateLibraryDetailSelection ? { setID, newName in appState.library.renameMeasurementSet(setID: setID, newName: newName) } : nil,
-                                    onDeleteSet: appState.library.canMutateLibraryDetailSelection ? { setID in appState.library.deleteMeasurementSet(setID: setID) } : nil,
-                                    onRemoveFromSet: appState.library.canMutateLibraryDetailSelection ? { setID, fileName in appState.library.removeFromMeasurementSet(setID: setID, fileName: fileName) } : nil,
-                                    onSetWorkflowOverride: appState.library.canMutateLibraryDetailSelection ? { measurement, workflowID in appState.library.saveWorkflowOverride(measurement: measurement, workflowOverride: workflowID) } : nil,
-                                    onRevertWorkflowToAuto: appState.library.canMutateLibraryDetailSelection ? { measurement in appState.library.clearWorkflowOverride(measurement: measurement) } : nil,
-                                    onShowConditionDetail: { m in state.conditionDetailMeasurement = m },
-                                    expandedWorkflows: $state.expandedWorkflows,
-                                    expandedSets: $state.expandedSets,
-                                    expandedUncategorized: $state.expandedUncategorized
-                                )
                             }
 
                             Divider()
@@ -230,16 +177,6 @@ struct LibraryDetailView: View {
 
     var selectedSample: LibrarySample? {
         state.selectedExistingSample(appState)
-    }
-
-    var workflowDisplayNameByID: [String: String] {
-        Dictionary(uniqueKeysWithValues: appState.workflowDefinitions.map { ($0.id, $0.displayName) })
-    }
-
-    var workflowConditionOrderByID: [String: [String]] {
-        Dictionary(uniqueKeysWithValues: appState.workflowDefinitions.map { definition in
-            (definition.id, definition.conditionFields.map(\.definitionID))
-        })
     }
 
     @ViewBuilder
@@ -331,7 +268,7 @@ struct LibraryDetailView: View {
     @ViewBuilder
     func editNumericSection(draft: LibrarySampleEditDraft) -> some View {
         // In a V2 Library growth conditions belong to the Batch: a Sample edit cannot change what is shown for them.
-        let values = draft.numericValues.filter { !appState.isV2LibraryLayout || !GrowthNumericFields.isGrowthCondition($0.key) }
+        let values = draft.numericValues.filter { !GrowthNumericFields.isGrowthCondition($0.key) }
         VStack(alignment: .leading, spacing: 8) {
             Text("Numeric Tags")
                 .font(.headline)
@@ -399,7 +336,7 @@ struct LibraryDetailView: View {
                     }
                 }
                 if !readOnlyFields.isEmpty {
-                    Text(Self.readOnlyMetadataHint(isV2Library: appState.isV2LibraryLayout, hasGrowths: appState.loadGrowthRecord(batchID: draft.batchId)?.growths.isEmpty == false))
+                    Text(Self.readOnlyMetadataHint(hasGrowths: appState.loadGrowthRecord(batchID: draft.batchId)?.growths.isEmpty == false))
                         .font(WorkbenchUIStyle.controlHintFont)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -415,13 +352,11 @@ struct LibraryDetailView: View {
     }
 
     /// Says where the values are changed.
-    static func readOnlyMetadataHint(isV2Library: Bool, hasGrowths: Bool) -> String {
-        guard !isV2Library || hasGrowths else {
+    static func readOnlyMetadataHint(hasGrowths: Bool) -> String {
+        guard hasGrowths else {
             return "These values are shown as they were first recorded. This Batch has no Growth record, so they cannot be changed here."
         }
-        return "These values cannot be changed from a Sample. " + (isV2Library
-            ? "Growth values are changed with Growth on the Batch page."
-            : "Growth values are changed with Edit Batch on the Batch page.")
+        return "These values cannot be changed from a Sample. Growth values are changed with Growth on the Batch page."
     }
 
     @ViewBuilder

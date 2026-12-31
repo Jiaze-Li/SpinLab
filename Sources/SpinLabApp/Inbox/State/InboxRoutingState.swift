@@ -20,8 +20,6 @@ final class InboxRoutingState {
     private var drawerMatchRuleFingerprint: String = "unknown"
     private var routingRuleFingerprint: String = "unknown"
 
-    var nameExistsInLibraryDrawer: (_ fileName: String, _ matchedSampleID: String, _ workflowID: String?) -> Bool = { _, _, _ in false }
-
     init(
         routingCapabilities: RoutingCapabilities,
         ruleRuntime: any RuleRuntimeCapability
@@ -95,10 +93,6 @@ final class InboxRoutingState {
 
     func pendingRoutePlan(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RoutePlan {
         pendingRoutingSnapshot(for: pending).routePlan
-    }
-
-    func pendingRouteStatus(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RouteStatus {
-        pendingRoutingSnapshot(for: pending).verdict
     }
 
     func pendingRoutePresentation(for pending: SpinLabDomain.PendingImport) -> PendingRoutePresentation {
@@ -235,11 +229,6 @@ final class InboxRoutingState {
                 self?.matchedExistingLibraryDrawer(sampleInput: sampleInput)
             }
         )
-        snapshot.nameConflictWarning = resolveNameConflictWarning(
-            fileName: pending.fileName,
-            scopes: snapshot.scopes,
-            workflowID: parsed.workflowID
-        )
         snapshot.substrateWarning = librarySubstrateWarning(for: pending)
         return snapshot
     }
@@ -260,20 +249,6 @@ final class InboxRoutingState {
                 originalFilePath: pending.originalFilePath
             )
         )
-    }
-
-    private func resolveNameConflictWarning(
-        fileName: String,
-        scopes: [SpinLabDomain.RoutingScopeEvaluation],
-        workflowID: String?
-    ) -> String? {
-        for scope in scopes {
-            guard let matchedDrawer = scope.matchedDrawer else { continue }
-            if nameExistsInLibraryDrawer(fileName, matchedDrawer, workflowID) {
-                return RoutingExplanationBook.nameConflictInLibrary().message
-            }
-        }
-        return nil
     }
 
     private func parsedHintsApplyingRoutingDraft(

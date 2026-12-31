@@ -469,10 +469,9 @@ struct P2a2CorrectionTests {
                 v2Targets: [V2IngestTarget(sampleUID: e.s.uidA, ingestOperationID: "dep", effectiveChannelIDs: ["ch2"])]
             )
             let inbox = InboxArchiveApplyService(makeAssetService: { _ in e.service })
-            let index = try e.s.store.syncIndexFromFilesystem(rootURL: e.root)
             func apply() throws -> V2TargetApplyResult {
                 try #require(try inbox.apply(
-                    pending: pending, targets: [], libraryIndex: index, libraryStore: e.s.store, libraryRootURL: e.root, draft: draft
+                    pending: pending, libraryStore: e.s.store, libraryRootURL: e.root, draft: draft
                 ).v2TargetResults.first)
             }
             e.service.faultHook = { if $0 == .standardizeBeforeCommit { throw P.T.Crash() } }

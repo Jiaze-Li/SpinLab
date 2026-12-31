@@ -160,16 +160,4 @@ extension LibraryWriteLeaseTests {
         }
     }
 
-    @Test("A V1 guard (no binding) is still refused on a standard Library and a V2 guard on a V1 Library")
-    func layoutMismatchStillRefused() throws {
-        try withV2Fixture { f in
-            let target = try f.service.resolveV2AssignmentTarget(sampleUID: f.s.uidA, sources: [src(f, f.datasetID)], rootURL: f.s.root)
-            let v1Guard = ResultWriteGuard(rootURL: f.s.root, leaseSessionID: f.session, definition: f.definition, targetBatchID: target.batchId)
-            #expect(throws: LibraryResultError.self) {
-                try f.service.setValue(sample: target, definitionID: f.definition.definitionID, newValue: 0.3, expectedCurrent: nil,
-                                       rootURL: f.s.root, writeGuard: v1Guard)
-            }
-            #expect(v2Value(f, f.s.sampleA) == nil)
-        }
-    }
 }

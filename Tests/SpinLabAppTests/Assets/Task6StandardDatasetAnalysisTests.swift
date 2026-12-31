@@ -98,16 +98,16 @@ struct Task6StandardDatasetAnalysisTests {
         let r = try ingestThree(s)
         let useCase = SearchWorkflowMeasurementsUseCase()
         let all = try useCase.standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: ["afm"], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: ["afm"], numericTerms: [], displayNameByID: [:]
         )
         #expect(Set(all.map(\.id)) == Set(r.a1.datasetIDs + r.a2.datasetIDs + r.b.datasetIDs))
         #expect(all.allSatisfy { $0.sidecarPath.isEmpty && $0.measurementFilePath.isEmpty && $0.inputRef != nil })
         let byFile = try useCase.standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: ["other"], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: ["other"], numericTerms: [], displayNameByID: [:]
         )
         #expect(byFile.map(\.id) == r.b.datasetIDs)
         let none = try useCase.standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: ["ahe"], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: ["ahe"], numericTerms: [], displayNameByID: [:]
         )
         #expect(none.isEmpty)
         // Title resolution must never match a V2 hit by Sample key: two hits share a Sample.
@@ -199,7 +199,7 @@ struct Task6StandardDatasetAnalysisTests {
         defer { try? FileManager.default.removeItem(at: s.root) }
         let r = try ingestThree(s)
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         let target = try #require(hits.first { $0.id == r.a2.datasetIDs[0] })
         #expect(!FileManager.default.fileExists(atPath: target.measurementFilePath), "no path exists for a V2 hit")
@@ -241,7 +241,7 @@ struct Task6StandardDatasetAnalysisTests {
         defer { try? FileManager.default.removeItem(at: s.root) }
         let r = try ingestThree(s)
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         let target = try #require(hits.first { $0.id == r.a1.datasetIDs[0] })
 
@@ -285,7 +285,7 @@ extension Task6StandardDatasetAnalysisTests {
         s.service.writeLease = lease
         let r = try ingestThree(s)
         let hits = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: s.root, libraryAccess: LibraryStore(), textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: s.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         let first = try #require(hits.first { $0.id == r.a1.datasetIDs[0] })
         let second = try #require(hits.first { $0.id == r.a2.datasetIDs[0] })

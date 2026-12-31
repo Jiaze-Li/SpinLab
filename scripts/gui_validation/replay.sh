@@ -216,10 +216,7 @@ prepare_flow_fixture() {
         rm -rf "$gexp"
         (cd "$REPO_ROOT" && SPINLAB_GALLERY_GUI_EXPORT_DIR="$gexp" swift test --filter SampleGalleryTests >/dev/null)
       fi
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      rm -rf "$fx_dir/library/batches"
-      cp -R "$gexp/." "$fx_dir/library/"
-      print -rn -- "spinlab-isolated-test-root-v1" > "$fx_dir/library/.spinlab-isolated-test-root"
+      "$HERE/prepare_fixture.sh" --preset library --export-dir "$gexp" "$fx_dir" >/dev/null
       ;;
     three_omega_batch_screening)
       if [[ -n "$THREEW_EXPORT" ]]; then
@@ -263,19 +260,18 @@ prepare_flow_fixture() {
         rm -rf "$rexp"
         (cd "$REPO_ROOT" && SPINLAB_3W_RESULT_GUI_EXPORT_DIR="$rexp" swift test --filter resultWithoutChoosingRT >/dev/null)
       fi
-      "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      rm -rf "$fx_dir/library/batches"
-      cp -R "$rexp/." "$fx_dir/library/"
-      print -rn -- "spinlab-isolated-test-root-v1" > "$fx_dir/library/.spinlab-isolated-test-root"
+      "$HERE/prepare_fixture.sh" --preset library --export-dir "$rexp" "$fx_dir" >/dev/null
       ;;
     sample_history_warning)
       "$HERE/prepare_fixture.sh" --preset library "$fx_dir" >/dev/null
-      print -r -- "not a history" > "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample_change_log.json"
-      python3 -I - "$fx_dir/library/batches/PN/PN99/samples/PN99|b|STO|111/sample.json" <<'PY'
+      python3 -I - "$fx_dir/library/records/samples" <<'PY'
 import json, sys
-sample = json.load(open(sys.argv[1], encoding="utf-8"))
+from pathlib import Path
+record, = Path(sys.argv[1]).glob("*/sample.json")
+record.with_name("sample_change_log.json").write_text("not a history")
+sample = json.loads(record.read_text())
 sample.update(numericTags={"thickness": 12}, numericDisplay={"thickness": "12 nm"})  # a value that a Sample edit may change
-json.dump(sample, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+record.write_text(json.dumps(sample, indent=2))
 PY
       ;;
     publish_page)
@@ -308,9 +304,8 @@ settings["webLibraryRepoPath"] = web
 settings.setdefault("allowedBatchPrefixes", ["PN"])  # required: without it the app ignores the whole file
 with open(settings_path, "w") as f: json.dump(settings, f, indent=2)
 # Research topics live in a V2 Library: turn the synthetic library preset into an empty one.
-shutil.rmtree(os.path.join(lib, "batches"))
+shutil.rmtree(os.path.join(lib, "records"))
 for folder in ("records/samples", "records/batches", "index"): os.makedirs(os.path.join(lib, folder), exist_ok=True)
-with open(os.path.join(lib, "_spinlab", "layout_version.json"), "w") as f: json.dump({"version": 2}, f)
 lib_id = "lib-gui-publish-test"
 with open(os.path.join(lib, "_spinlab", "library_identity.json"), "w") as f:
     json.dump({"schemaVersion": 1, "libraryId": lib_id, "createdAt": "2026-12-20T00:00:00Z"}, f)

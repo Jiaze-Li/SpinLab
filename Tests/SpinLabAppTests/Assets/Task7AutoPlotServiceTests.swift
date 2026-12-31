@@ -311,7 +311,6 @@ struct Task7AutoPlotServiceTests {
             id: UUID(), fileName: url.lastPathComponent, sourceFilePath: url.path, originalFilePath: url.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints(workflowID: "afm")
         )
-        let index = try e.s.store.syncIndexFromFilesystem(rootURL: e.s.root)
         func draft(_ op: String) -> PendingImportConfirmationDraft {
             PendingImportConfirmationDraft(
                 batchName: "", sampleName: "", measurementName: "", workflowID: "afm", conditionValues: [:],
@@ -321,7 +320,7 @@ struct Task7AutoPlotServiceTests {
         }
         let apply = InboxArchiveApplyService()
         func go(_ op: String) throws -> InboxArchiveApplyResult {
-            try apply.apply(pending: pending, targets: [], libraryIndex: index, libraryStore: e.s.store, libraryRootURL: e.s.root, draft: draft(op))
+            try apply.apply(pending: pending, libraryStore: e.s.store, libraryRootURL: e.s.root, draft: draft(op))
         }
         // Off by default.
         #expect(try go("off-op").autoPlotTriggers.isEmpty)

@@ -31,26 +31,28 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("save routing draft updates route plan and status")
-    func saveRoutingDraftUpdatesRoute() {
+    func saveRoutingDraftUpdatesRoute() throws {
         let pending = makePending(idSeed: "A", fileName: "RT_1mA_ch2_PN41_STO001_AMR.dat", fileSampleKey: "PN41")
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
-        installExistingDrawers(
-            sampleDisplayNames: ["PN40 - STO(001)"],
-            into: appState
-        )
+        try withSeededRulesBook { _, _ in
+            try installExistingDrawers(
+                sampleDisplayNames: ["PN40 - STO(001)"],
+                into: appState
+            )
 
-        var draft = appState.routingDraft(for: pending)
-        draft.fileSampleKey = "PN40"
-        appState.saveRoutingDraft(draft, for: pending.id)
+            var draft = appState.routingDraft(for: pending)
+            draft.fileSampleKey = "PN40"
+            appState.saveRoutingDraft(draft, for: pending.id)
 
-        let plan = appState.pendingRoutePlan(for: pending)
-        #expect(appState.pendingRouteStatus(for: pending) == .libraryMatched)
-        #expect(plan.targets.first?.sampleId == "PN40||STO|001")
+            let plan = appState.pendingRoutePlan(for: pending)
+            #expect(appState.pendingRoutingSnapshot(for: pending).verdict == .libraryMatched)
+            #expect(plan.targets.first?.sampleId == "PN40||STO|001")
+        }
     }
 
     @Test("manual sample preview updates drawer match before save")
-    func manualSamplePreviewUpdatesDrawerMatchBeforeSave() {
+    func manualSamplePreviewUpdatesDrawerMatchBeforeSave() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000021")!,
             workflow: .amrPhe,
@@ -74,7 +76,7 @@ struct V213InboxClosedLoopTests {
             RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
             try? FileManager.default.removeItem(at: seeded.directoryURL)
         }
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN40 - STO(001)"],
             into: appState
         )
@@ -89,13 +91,13 @@ struct V213InboxClosedLoopTests {
         )
 
         #expect(pending.parsedHints.fileSampleKey == nil)
-        #expect(appState.pendingRouteStatus(for: pending) == .reviewRequired)
+        #expect(appState.pendingRoutingSnapshot(for: pending).verdict == .reviewRequired)
         #expect(preview.verdict == .libraryMatched)
         #expect(preview.scopes.first?.sampleId == "PN40||STO|001")
         #expect(preview.scopes.first?.matchedDrawer == "PN40||STO|001")
 
         appState.saveRoutingDraft(draft, for: pending.id)
-        #expect(appState.pendingRouteStatus(for: pending) == .libraryMatched)
+        #expect(appState.pendingRoutingSnapshot(for: pending).verdict == .libraryMatched)
         #expect(appState.routingDraft(for: pending).fileSampleKey == "PN40 - STO(001)")
     }
 
@@ -181,7 +183,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("file-level queue is library matched when mapped drawer exists")
-    func fileLevelQueueMatchesByDrawerMapping() {
+    func fileLevelQueueMatchesByDrawerMapping() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000014")!,
             workflow: .amrPhe,
@@ -198,7 +200,7 @@ struct V213InboxClosedLoopTests {
         )
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN41 - STO(001)"],
             into: appState
         )
@@ -207,7 +209,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("channel-level queue requires all reported channels to map drawers")
-    func channelLevelQueueRequiresAllChannelsMapped() {
+    func channelLevelQueueRequiresAllChannelsMapped() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000015")!,
             workflow: .amrPhe,
@@ -228,7 +230,7 @@ struct V213InboxClosedLoopTests {
 
         let partialPersistence = MockPersistenceForV213(pendingImports: [pending])
         let partialState = makeAppState(persistence: partialPersistence)
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN41 - STO(001)"],
             into: partialState
         )
@@ -236,7 +238,7 @@ struct V213InboxClosedLoopTests {
 
         let fullPersistence = MockPersistenceForV213(pendingImports: [pending])
         let fullState = makeAppState(persistence: fullPersistence)
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN41 - STO(001)", "PN42 - STO(001)"],
             into: fullState
         )
@@ -244,7 +246,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("manual channel override preview updates drawer match before save")
-    func manualChannelOverridePreviewUpdatesDrawerMatchBeforeSave() {
+    func manualChannelOverridePreviewUpdatesDrawerMatchBeforeSave() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000022")!,
             workflow: .amrPhe,
@@ -270,7 +272,7 @@ struct V213InboxClosedLoopTests {
             RuleLoader.configure(bookPaths: nil, internalPaths: AppInternalPaths())
             try? FileManager.default.removeItem(at: seeded.directoryURL)
         }
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN14 - STO(001)"],
             into: appState
         )
@@ -287,11 +289,11 @@ struct V213InboxClosedLoopTests {
         #expect(preview.scopes.first?.scope == "ch2")
         #expect(preview.scopes.first?.sampleId == "PN14||STO|001")
         #expect(preview.scopes.first?.matchedDrawer == "PN14||STO|001")
-        #expect(appState.pendingRouteStatus(for: pending) == .reviewRequired)
+        #expect(appState.pendingRoutingSnapshot(for: pending).verdict == .reviewRequired)
     }
 
     @Test("single-sample multi-channel routing collapses to file-level and remains library matched")
-    func singleSampleMultiChannelCollapsesToFileLevelMapping() {
+    func singleSampleMultiChannelCollapsesToFileLevelMapping() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000016")!,
             workflow: .amrPhe,
@@ -311,7 +313,7 @@ struct V213InboxClosedLoopTests {
         )
         let persistence = MockPersistenceForV213(pendingImports: [pending])
         let appState = makeAppState(persistence: persistence)
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN32 - o STO(111)"],
             into: appState
         )
@@ -328,7 +330,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("channel sample token drives verdict when it does not match a drawer")
-    func channelSampleTokenDrivesVerdict() {
+    func channelSampleTokenDrivesVerdict() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000019")!,
             workflow: .amrPhe,
@@ -356,7 +358,7 @@ struct V213InboxClosedLoopTests {
             try? FileManager.default.removeItem(at: seeded.directoryURL)
         }
 
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: ["PN32 - b STO(111)"],
             into: appState
         )
@@ -373,7 +375,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("channel-level queue follows displayed sample mapping when route fallback is generic")
-    func channelLevelQueueUsesDisplayedSampleFallback() {
+    func channelLevelQueueUsesDisplayedSampleFallback() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000017")!,
             workflow: .amrPhe,
@@ -403,7 +405,7 @@ struct V213InboxClosedLoopTests {
             try? FileManager.default.removeItem(at: seeded.directoryURL)
         }
 
-        installExistingDrawers(
+        try installExistingDrawers(
             sampleDisplayNames: [
                 "PN32 - o STO(111)",
                 "PN32 - b STO(111)"
@@ -417,7 +419,7 @@ struct V213InboxClosedLoopTests {
     }
 
     @Test("drawer matching uses per-drawer substrate tokens and ignores shared substrate raw text")
-    func drawerMatchingUsesPerDrawerSubstrateTokens() {
+    func drawerMatchingUsesPerDrawerSubstrateTokens() throws {
         let pending = SpinLabDomain.PendingImport(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000018")!,
             workflow: .amrPhe,
@@ -454,7 +456,7 @@ struct V213InboxClosedLoopTests {
         b.substrateTokens = ["b", "STO", "111"]
         origin.substrateTokens = ["o", "STO", "111"]
 
-        installExistingLibrarySamples([hf, b, origin], into: appState)
+        try installExistingLibrarySamples([hf, b, origin], into: appState)
         let matched = appState.matchedExistingLibraryDrawer(sampleInput: "PN32 b STO")
 
         #expect(matched == "PN32|b|STO|111")
@@ -470,58 +472,37 @@ struct V213InboxClosedLoopTests {
         )
     }
 
-    private func installExistingDrawers(sampleDisplayNames: [String], into appState: SpinLabAppState) {
-        let samples = sampleDisplayNames.compactMap(makeLibrarySample(displayName:))
-        installExistingLibrarySamples(samples, into: appState)
+    private func installExistingDrawers(sampleDisplayNames: [String], into appState: SpinLabAppState) throws {
+        let samples = try sampleDisplayNames.map { name in
+            try #require(makeLibrarySample(displayName: name))
+        }
+        try installExistingLibrarySamples(samples, into: appState)
     }
 
-    private func installExistingLibrarySamples(_ samples: [LibrarySample], into appState: SpinLabAppState) {
+    private func installExistingLibrarySamples(_ samples: [LibrarySample], into appState: SpinLabAppState) throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinlab-v213-library-\(UUID().uuidString)", isDirectory: true)
-        let fileManager = FileManager.default
-        try? fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        let batchesRoot = rootURL.appendingPathComponent("batches", isDirectory: true)
-        try? fileManager.createDirectory(at: batchesRoot, withIntermediateDirectories: true)
-
-        var samplesByBatch: [String: [LibrarySample]] = [:]
+        let store = appState.library.libraryStore
+        try store.initializeV2Library(at: rootURL)
         for sample in samples {
-            samplesByBatch[sample.batchId, default: []].append(sample)
-        }
-
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-
-        for (batchID, batchSamples) in samplesByBatch {
-            let batchURL = batchesRoot.appendingPathComponent(batchID, isDirectory: true)
-            let samplesURL = batchURL.appendingPathComponent("samples", isDirectory: true)
-            try? fileManager.createDirectory(at: samplesURL, withIntermediateDirectories: true)
-
             let batch = LibraryBatch(
-                id: batchID,
-                displayName: batchID,
+                id: sample.batchId,
+                displayName: sample.batchId,
                 sheetName: "TestSheet",
                 metadata: [:],
                 numericTags: [:],
                 numericDisplay: [:],
-                sampleKeys: batchSamples.map(\.id).sorted(),
+                sampleKeys: [],
                 updatedAt: .now
             )
-            if let batchData = try? encoder.encode(batch) {
-                try? batchData.write(to: batchURL.appendingPathComponent("batch.json"), options: .atomic)
-            }
-
-            for sample in batchSamples {
-                let sampleURL = samplesURL.appendingPathComponent(sample.id, isDirectory: true)
-                try? fileManager.createDirectory(at: sampleURL, withIntermediateDirectories: true)
-                if let sampleData = try? encoder.encode(sample) {
-                    try? sampleData.write(to: sampleURL.appendingPathComponent("sample.json"), options: .atomic)
-                }
-            }
+            try store.createDrawer(for: sample, batch: batch, rootURL: rootURL)
         }
 
         appState.library.librarySettings.rootPath = rootURL.path
         appState.loadExistingDrawers()
-        appState.refreshPendingDrawerMatches()
+        try #require(appState.library.libraryReadIssues.isEmpty)
+        let loaded = appState.library.libraryExistingBatchesByID.values.flatMap(\.sampleKeys)
+        try #require(Set(loaded) == Set(samples.map(\.id)))
     }
 
     private func makeLibrarySample(displayName: String) -> LibrarySample? {
@@ -573,7 +554,9 @@ struct V213InboxClosedLoopTests {
             metadata: [:],
             numericTags: [:],
             numericDisplay: [:],
-            updatedAt: .now
+            updatedAt: .now,
+            sampleUID: SampleIdentityRule.makeRandomUID(),
+            legacySampleKey: sampleKey
         )
     }
 

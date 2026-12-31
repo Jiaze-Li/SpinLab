@@ -173,7 +173,7 @@ struct ThreeOmegaBatchOverviewTests {
             WorkbenchSampleWorkTrackerRuntime(
                 hitsProvider: { [] },
                 workflowColumnsProvider: { [] },
-                chartLinkedBasenamesForSample: { _ in [] },
+                linkedDatasetIDs: { [] },
                 libraryRootPathProvider: { rootPath },
                 recentImportDefaults: defaults
             )

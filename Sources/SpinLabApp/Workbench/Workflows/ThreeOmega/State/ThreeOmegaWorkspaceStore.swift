@@ -23,7 +23,6 @@ enum ThreeOmegaTransportDerivedStatus: Hashable, Sendable {
 @Observable
 final class ThreeOmegaWorkspaceStore {
     let workflowID: String
-    let relatedRTWorkflowID: String?
     @ObservationIgnored let env: WorkbenchEnvironment
 
     // MARK: - Search / Selection bridge
@@ -98,9 +97,6 @@ final class ThreeOmegaWorkspaceStore {
         }
     }
 
-    /// Set during restore; consumed on first 3w search to rebuild selectedRTHit.
-    var pendingRTSidecarPath: String?
-
     // MARK: - RT analysis state (set by selectRTHit, cleared by clearRTSelection)
 
     var cachedRTResult: RTAnalysisResult?
@@ -108,9 +104,8 @@ final class ThreeOmegaWorkspaceStore {
     var isAnalyzingRT: Bool = false
     var rtAnalysisMessage: String?
 
-    init(workflowID: String, relatedRTWorkflowID: String? = nil, env: WorkbenchEnvironment = .live) {
+    init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.relatedRTWorkflowID = relatedRTWorkflowID
         self.env = env
         self.libraryLink = WorkbenchLibraryLink()
         self._rtQuery = UserDefaults.standard.string(forKey: Self.rtQueryDefaultsKey) ?? ""

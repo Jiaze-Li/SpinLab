@@ -10,7 +10,6 @@ protocol LibraryAppContext: AnyObject {
     var workflowDefinitions: [WorkflowDefinition] { get }
     /// The Workbench's workflow definitions, used when the app-level list is still empty.
     /// Changes whenever the Workbench saves AHE results, so the Library reloads what it shows.
-    var isV2LibraryLayout: Bool { get }
     var v2LibraryRootURL: URL? { get }
     var heldPhoneSubmissions: [HeldPhoneSubmission] { get }
     var autoPlotUnavailableReason: String? { get }
@@ -33,14 +32,10 @@ protocol LibraryAppContext: AnyObject {
     @discardableResult func syncLibraryBackup() -> Task<Void, Never>?
     func saveAndContinuePendingLibrarySelectionChange()
     func discardAndContinuePendingLibrarySelectionChange()
-    @discardableResult func createNativeSample(draft: CreateNativeSampleDraft) -> CreateNativeSampleOutcome
     @discardableResult func saveSampleNotes(sample: LibrarySample, notes: String) -> Bool
-    @discardableResult func saveBatchGrowthEdits(_ updatedBatch: LibraryBatch) -> Bool
     func evaluateSampleEmptyCheck(sample: LibrarySample) -> LibrarySampleEmptyCheckResult
     @discardableResult func moveSampleToTrash(_ sample: LibrarySample) -> Bool
     @discardableResult func restoreSampleFromTrash(_ sample: LibrarySample) -> Bool
-    @discardableResult func permanentlyDeleteTrashedSample(_ sample: LibrarySample) -> Bool
-    @discardableResult func emptyTrash() -> Bool
     func pickUpPhoneSamples(manual: Bool)
     @discardableResult func confirmHeldPhoneSubmission(_ held: HeldPhoneSubmission, mergedNotes: String?) -> String?
     func discardHeldPhoneSubmission(_ held: HeldPhoneSubmission)
