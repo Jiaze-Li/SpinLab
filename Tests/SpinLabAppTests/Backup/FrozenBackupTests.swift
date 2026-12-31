@@ -51,7 +51,7 @@ struct FrozenBackupTests {
         let extra = Set(f.names(in: f.backups)).subtracting(names)
         try #require(extra.count == 1 && extra.first?.hasPrefix("snap-") == true)
         let after = try #require(extra.first)
-        let diff = try LibraryMigrationRunner.execute(
+        let diff = try LibraryBackupCommand.execute(
             mode: "--compare-v2-backups", arguments: ["--compare-v2-backups", "--before", f.backups.appending(path: snapshot).path,
                                                        "--after", f.backups.appending(path: after).path],
             environment: .init(isolation: nil))
@@ -68,7 +68,7 @@ struct FrozenBackupTests {
             let restore = ["--restore-v2-backup", "--backup", f.backups.appending(path: snapshot).path, "--target", target.path]
             for args in [restore, restore + ["--file", "records/old.txt"]] {
                 #expect(throws: (any Error).self) {
-                    try LibraryMigrationRunner.execute(mode: args[0], arguments: args, environment: .init(settingsStore: store, isolation: nil))
+                    try LibraryBackupCommand.execute(mode: args[0], arguments: args, environment: .init(settingsStore: store, isolation: nil))
                 }
                 #expect(!fm.fileExists(atPath: target.path))
             }
@@ -76,16 +76,16 @@ struct FrozenBackupTests {
         let exported = f.base.appending(path: "export.txt")
         let args = ["--restore-v2-backup", "--backup", f.backups.appending(path: snapshot).path,
                     "--file", "records/old.txt", "--target", exported.path]
-        _ = try LibraryMigrationRunner.execute(mode: args[0], arguments: args, environment: .init(isolation: nil))
+        _ = try LibraryBackupCommand.execute(mode: args[0], arguments: args, environment: .init(isolation: nil))
         #expect(try Data(contentsOf: exported) == Data("unique note".utf8))
         try Data("edited".utf8).write(to: exported)
         #expect(throws: (any Error).self) {
-            try LibraryMigrationRunner.execute(mode: args[0], arguments: args, environment: .init(isolation: nil))
+            try LibraryBackupCommand.execute(mode: args[0], arguments: args, environment: .init(isolation: nil))
         }
         #expect(try Data(contentsOf: exported) == Data("edited".utf8))
         for (key, file) in [(snapshot, "old.txt"), (after, "new.txt")] {
             let dest = f.base.appending(path: "restore-" + file)
-            _ = try LibraryMigrationRunner.execute(
+            _ = try LibraryBackupCommand.execute(
                 mode: "--restore-v2-backup", arguments: ["--restore-v2-backup", "--backup", f.backups.appending(path: key).path,
                                                        "--target", dest.path], environment: .init(isolation: nil))
             #expect(try String(contentsOf: dest.appending(path: "records/" + file), encoding: .utf8) == "unique note")

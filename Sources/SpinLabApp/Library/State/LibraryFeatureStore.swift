@@ -110,7 +110,6 @@ final class LibraryFeatureStore {
     var growthRevision: Int = 0
     var libraryDrawerMessage: String?
     var libraryDrawerError: String?
-    let conditionConversionGate = ConditionConversionGateState()
     var librarySampleEditDraft: LibrarySampleEditDraft?
     var librarySampleEditError: String?
     var librarySampleEditMessage: String?
@@ -209,9 +208,15 @@ final class LibraryFeatureStore {
     /// previous one. Must run before any Library write on open and whenever the root changes.
     func refreshLibraryWriteLease() {
         let rootURL = librarySettings.rootPath.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-        libraryWriteState = LibraryMigrationGuard.acquire(LibraryWriteLease.shared, rootURL: rootURL)
-        guard libraryWriteState == .writable, let rootURL else { conditionConversionGate.pendingPlan = nil; return }
-        conditionConversionGate.apply(openOutcome: LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL), onError: { libraryDrawerError = $0 })
+        libraryWriteState = LibraryOpenGuard.acquire(LibraryWriteLease.shared, rootURL: rootURL)
+        guard libraryWriteState == .writable, let rootURL else {
+            if case let .readOnly(reason) = libraryWriteState { libraryDrawerError = reason }
+            return
+        }
+        if let error = LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL).errorMessage {
+            libraryDrawerError = error
+            return
+        }
         if case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) { onWritableV2LibraryOpened?(rootURL) }
     }
 

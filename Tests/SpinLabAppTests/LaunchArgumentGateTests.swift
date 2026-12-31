@@ -9,6 +9,13 @@ struct LaunchArgumentGateTests {
         LaunchArgumentGate.decide(arguments: ["/Applications/SpinLab.app/Contents/MacOS/SpinLab"] + arguments)
     }
 
+    @Test("Retired migration commands fail before startup", arguments: [
+        "--migrate-d1-notes", "--migrate-v1-library", "--write-migration-tombstone", "--rollback-migration", "--switch-library-root"
+    ])
+    func retired(flag: String) {
+        #expect(decide(flag) == .refuse(flag))
+    }
+
     @Test("--version prints the version and never starts the app")
     func version() {
         #expect(decide("--version") == .printVersion)
@@ -40,7 +47,7 @@ struct LaunchArgumentGateTests {
     func toolFirst() {
         let isolated = [IsolatedLaunch.configDirectoryArgument, "/tmp/c", IsolatedLaunch.libraryRootArgument + "=/tmp/l"]
         for (flag, tool) in [("--inbox-agent", LaunchArgumentGate.Tool.agent), ("--background-intake", .backgroundIntake),
-                             ("--migrate-d1-notes", .noteMigration), ("--rollback-migration", .libraryMigration)] {
+                             ("--restore-v2-backup", .backup), ("--compare-v2-backups", .backup)] {
             for words in [[flag, "run"], isolated + [flag, "run"], [flag, "run"] + isolated] {
                 guard case let .run(chosen, arguments) = LaunchArgumentGate.decide(arguments: ["SpinLab"] + words) else {
                     Issue.record("not run: \(words)")
@@ -57,7 +64,7 @@ struct LaunchArgumentGateTests {
         "--inbox-agent", "--background-intake",
     ])
     func wordBeforeTool(word: String) {
-        for flag in ["--inbox-agent", "--background-intake", "--migrate-d1-notes", "--switch-library-root"] where flag != word {
+        for flag in ["--inbox-agent", "--background-intake", "--restore-v2-backup", "--compare-v2-backups"] where flag != word {
             let decision = decide(word, flag, "run")
             if LaunchArgumentGate.Tool(flag: word) == nil {
                 #expect(decision == .refuse(word))

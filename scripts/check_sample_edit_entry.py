@@ -70,8 +70,6 @@ RECORDS = {
     "LibrarySample": ("sample.json", "Sources/SpinLabApp/Library/Storage/SampleRecordStore.swift"),
     "LibraryBatch": ("batch.json", "Sources/SpinLabApp/Library/Storage/BatchRecordStore.swift"),
 }
-# Migration reads one Library and builds another; neither is the open one.
-RECORDS_NOT_CHECKED_IN = "Sources/SpinLabApp/Library/Migration/"
 
 HOW_TO_FIX_RECORD = ("Read and change a stored record only through its owner (RECORDS in this script): "
                      "`sampleRecords` or `batchRecords`: `read` / `listed`, and `change { $0.field = ... }`.")
@@ -217,8 +215,6 @@ def resolve(code: str, name: str, pos: int, spans, seen: frozenset[str] = frozen
 
 def scan_records(path: str, text: str) -> list[Finding]:
     """Stored records located, decoded or replaced whole outside their owner file."""
-    if path.startswith(RECORDS_NOT_CHECKED_IN):
-        return []
     code = strip_comments_and_strings(text, keep_strings=True)
     findings: list[Finding] = []
     for record_type, (file_name, owner) in RECORDS.items():

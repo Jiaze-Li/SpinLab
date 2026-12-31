@@ -265,7 +265,7 @@ struct InboxAgentApplyService {
                 detail = "Only a SpinLab V2 Library can be written by a confirmed run."
                 return
             }
-            switch LibraryMigrationGuard.acquire(lease, rootURL: root, as: holder) {
+            switch LibraryOpenGuard.acquire(lease, rootURL: root, as: holder) {
             case .writable:
                 state = "written"
                 holds = true

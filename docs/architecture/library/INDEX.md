@@ -9,7 +9,7 @@
 |---|---|---|
 | `INDEX.md` | — | Dispatch entry (this file) |
 | `BROWSE_AND_SELECTION.md` | Browse | Root view, column shell, selection, search/filter, detail section ordering |
-| `ARCHIVE_STORAGE.md` | Storage | Authority per layout, writers, sidecar file contract, V2 assets, V1→V2 migration |
+| `ARCHIVE_STORAGE.md` | Storage | Authority per layout, writers, sidecar file contract, V2 assets, backup commands and protected roots |
 | `SAMPLE_METADATA_EDITING.md` | Edit | Sample edit chain, stored records, display names, Results |
 | `ARTIFACTS_AND_PREVIEWS.md` | Artifacts | `_spinlab` chart/metric layout, readers and writers, recompute banner, chart audit |
 

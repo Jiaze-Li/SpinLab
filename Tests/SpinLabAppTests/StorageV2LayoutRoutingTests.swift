@@ -40,6 +40,32 @@ struct StorageV2LayoutRoutingTests {
         }
     }
 
+    @Test("Opening a legacy Library refuses writes and leaves all bytes alone", arguments: [true, false])
+    func rejectLegacyRoot(marked: Bool) throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        let folder = root.appending(path: "batches/old")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: folder.appending(path: "sample.json"))
+        if marked {
+            try fm.createDirectory(at: root.appending(path: "_spinlab"), withIntermediateDirectories: true)
+            try Data(#"{"version":1}"#.utf8).write(to: LibraryLayoutRouter.markerURL(at: root))
+        }
+        let before = try V2BackupFixture.contents(root)
+        let paths = try fm.subpathsOfDirectory(atPath: root.path).sorted()
+        let lease = LibraryWriteLease()
+        defer { lease.release() }
+        guard case let .readOnly(reason) = LibraryOpenGuard.acquire(lease, rootURL: root) else {
+            Issue.record("The old Library was writable")
+            return
+        }
+        #expect(reason.contains("older version of SpinLab"))
+        #expect(LibraryOpenTasks(libraryStore: LibraryStore()).run(rootURL: root).errorMessage == reason)
+        #expect(try fm.subpathsOfDirectory(atPath: root.path).sorted() == paths)
+        #expect(try V2BackupFixture.contents(root) == before)
+    }
+
     @Test("Opening an existing empty folder creates a usable V2 Library")
     func openEmptyRoot() throws {
         let root = try makeTempRoot()

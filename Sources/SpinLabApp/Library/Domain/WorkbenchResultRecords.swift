@@ -42,7 +42,7 @@ struct WorkbenchMetricRecord: Codable, Hashable, Identifiable, Sendable {
     var runID: String
     var overrideInfo: WorkbenchMetricOverrideInfo?
     /// True on a 3ω α/β whose value is the physical value in `canonicalUnit`. Absent on one saved with
-    /// the old plot multiplier, until `AlphaBetaUnitConversion` has divided it out.
+    /// the old plot multiplier.
     var valueIsPhysical: Bool?
 
     var id: String { recordID }

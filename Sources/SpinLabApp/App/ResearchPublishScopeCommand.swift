@@ -120,7 +120,7 @@ enum ResearchPublishScopeCommand {
         }
         var libraryID = try LibraryIdentityService.readLibraryId(rootURL: libraryRoot)
         if libraryID == nil {
-            let state = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
+            let state = LibraryOpenGuard.acquire(environment.lease, rootURL: libraryRoot)
             defer { environment.lease.release() }
             guard state == .writable else {
                 throw AppError.validation("This Library has no identity yet and it is open elsewhere. Open it once in SpinLab, then request authorization again.")

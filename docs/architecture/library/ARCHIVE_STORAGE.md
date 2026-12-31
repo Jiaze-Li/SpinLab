@@ -50,7 +50,6 @@ Library writes sidecars in three places:
 
 - Condition overrides from `MeasurementConditionDetailView`, saved by `LibraryFeatureStore+AppliedMeasurements`. A sidecar that cannot be read or written is logged and shown to the user.
 - Recompute: when a sidecar's rule fingerprint is stale, `RecomputeStaleBannerView` offers a preview and bulk recompute (`LibraryFeatureStore+Recompute`, `LibrarySidecarService`).
-- `SidecarConditionConversion` is a one-time conversion of legacy condition values to workflow-declared typed inputs. It reports and keeps old values with their sources when no replacement was resolved. A successful rename uses only the new key. It copies each sidecar under `_spinlab/backups/` before rewriting it and writes a completion marker under `_spinlab/migrations/`.
 
 Views show sidecar values as stored; they must not reinterpret or re-normalise them beyond display formatting.
 
@@ -90,15 +89,11 @@ SpinLab checks the whole Library, including measurements, daily while open and o
 - Reading assets: Dataset existence, owner Sample and revision come from `listMeasurementCatalog`; nothing in `storage/` or SQLite is written.
 - Command: `--inbox-agent topics list | show | save | submit` (`InboxAgentCommandLine+Topics`, strict words). Figures come from a prepared folder (`figures.json` next to its files) given with `--figures`; only a folder that `topics submit` drew is accepted, because every figure must carry SpinLab's origin and seal (`ResearchFigureSeal`), and publishing checks the stored pictures against it again. The seal's key is made once, on the first drawing, in SpinLab's own data folder: `AtomicFileWriter.createIfAbsent` never replaces an existing file, so the app, the background collector and the command line all get the same key, and a damaged or unreadable key is an error, never a reason to make a new one.
 
-## V1 to V2 migration
+## Protected roots and backup commands
 
-`Sources/SpinLabApp/Library/Migration/` is a headless mode of the same binary (`--migrate-v1-library`, `--write-migration-tombstone`, `--rollback-migration`, `--restore-v2-backup`; see `LibraryMigrationRunner.swift`).
+`LibraryOpenGuard` makes a Library read-only whenever either historical marker exists, even if the marker is unreadable. The paths are `_spinlab/migration_in_progress.json` and `_spinlab/migrated_to.json`. An old-format root is refused before recovery or setup. Opening a writable current Library recovers pending asset operations. SpinLab never completes or rolls back an old migration.
 
-- It scans the V1 source read-only under a freeze lock and writes the copy behind a `_spinlab/migration_in_progress.json` sentinel, removed only after reconcile.
-- Each Source is ingested through `LibraryAssetService.ingestAsset` with deterministic operation IDs, standardised with the Rules Book the app uses.
-- The report is kept outside both Libraries. In the same run that holds the source lock, the source is marked with `_spinlab/migrated_to.json` once the user confirms the switch; `--write-migration-tombstone` only finishes a crashed run.
-- `batch.json` is copied with a structural remap only; growths are not converted. Preflight reports growth duplicates and conflicts.
-- `LibraryMigrationGuard` (open path only) makes a sentinel copy or a tombstoned Library read-only.
+`LibraryBackupCommand` handles `--restore-v2-backup` (including individual files) and `--compare-v2-backups`. Both use strict arguments and respect isolated launch paths. The restore target must be outside the Library and backup folders.
 
 ## Tests
 
@@ -138,7 +133,6 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — activates scoped library-root traversal and enumerates measurement sidecars for search
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar recompute and dry-run diff
 - `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol for sidecar read/write/recompute
-- `Sources/SpinLabApp/Library/Logic/SidecarConditionConversion.swift` — one-time conversion of legacy sidecar conditions to workflow-declared inputs, with backups
 - `Sources/SpinLabApp/Library/Logic/SidecarCompositionUseCase.swift` — composes a sidecar from parsed fields and the confirmed draft
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Recompute.swift` — stale sidecar detection, recompute preview, and bulk recompute apply
