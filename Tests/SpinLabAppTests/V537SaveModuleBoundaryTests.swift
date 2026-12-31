@@ -98,6 +98,29 @@ struct V537SaveModuleBoundaryTests {
         )
     }
 
+    @MainActor
+    @Test("Each workspace retains its own save outcome until its plot is cleared")
+    func independentSaveOutcomes() {
+        let workbench = makeWorkbenchStore()
+        let stores: [any WorkbenchWorkspaceProviding] = [
+            workbench.aheWorkspace, workbench.afmWorkspace, workbench.ivWorkspace,
+            workbench.rsmWorkspace, workbench.rtWorkspace, workbench.threeOmegaWorkspace,
+            workbench.xyRotationWorkspace
+        ]
+        for store in stores {
+            store.applyPersistenceOutcome(.failure(store.workflowID))
+        }
+        for store in stores {
+            guard case .failure(let message)? = store.persistenceOutcome else {
+                Issue.record("Missing save outcome for \(store.workflowID)")
+                continue
+            }
+            #expect(message == store.workflowID)
+            store.clearPlot()
+            #expect(store.persistenceOutcome == nil)
+        }
+    }
+
     // Source inspection helpers
 
     private func loadSource(file: String) throws -> String {

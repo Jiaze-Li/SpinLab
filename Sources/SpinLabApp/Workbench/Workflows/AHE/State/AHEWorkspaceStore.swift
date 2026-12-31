@@ -28,10 +28,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Persistence outcome
 
-    /// Set after each `persistToLibrary()` call.
-    /// Nil when no persist has occurred or after `clearPlot()`.
-    private(set) var persistenceOutcome: PersistenceOutcome? = nil
-
     /// Incremented every time a persist completes (success or partial).
     /// Use this for `onChange` observation — avoids requiring `PersistenceOutcome: Equatable`.
     private(set) var persistCount: Int = 0
@@ -288,7 +284,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         cachedCorrectedSeries = nil
         analysisCapture = nil
         openedFormalPlotTarget = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         pendingMetricOverride = nil
         pendingRAHEOverride = nil
         lastExtractedMetrics = [:]
@@ -367,10 +363,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
             ),
             onComplete: onComplete
         )
-    }
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
     }
 
     func didCompleteSave(outcome: PersistenceOutcome) {
@@ -500,11 +492,9 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     typealias PackConfig = AHEPackConfig
     typealias PackResult = AHEPackResult
 
-    var packWorkflowID: String { workflowID }
     /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold paths/series, not Library identity).
     var packSupported: Bool { analysisCapture == nil }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { lastRenderedSampleKeys }
+    var cachedSampleKeys: [String] { lastRenderedSampleKeys }
     var hasAnalysisResult: Bool { tabs.activeImageData != nil }
 
     var analysisMessage: String? {
@@ -670,7 +660,7 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         // and clear axisRangeOverride via the centralized path below.
         tabs.clearOutputPreservingSourceIdentity(for: .ahe)
         currentRunTrace = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
 
         let seriesCount = selections.count
         let capturedDisplayUnits = displayUnitSettings.units

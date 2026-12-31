@@ -18,7 +18,7 @@ import SpinLabDomain
 /// What conformers provide (workflow):
 /// - What to save: `buildPackConfig()` / `buildPackResult()`
 /// - How to restore: `restoreFromPack(config:result:pack:restoreSearchState:)`
-/// - Identity: `packWorkflowID`, `packInputFiles`, `packSampleKeys`
+/// - Identity: `workflowID`, `packInputFiles`, `cachedSampleKeys`
 /// - Display label: `autoPackLabel()`
 @MainActor
 protocol AnalysisPackProviding: AnyObject {
@@ -33,7 +33,7 @@ protocol AnalysisPackProviding: AnyObject {
 
     // MARK: - Workflow identity
 
-    var packWorkflowID: String { get }
+    var workflowID: String { get }
 
     // MARK: - Snapshot builders (workflow-specific)
 
@@ -43,8 +43,10 @@ protocol AnalysisPackProviding: AnyObject {
 
     // MARK: - Fingerprint inputs
 
+    var cachedInputFiles: [String] { get }
+    /// AFM excludes standard Dataset identities from file-based fingerprints.
     var packInputFiles: [String] { get }
-    var packSampleKeys: [String] { get }
+    var cachedSampleKeys: [String] { get }
     /// Non-nil for workflows that include an RT file in fingerprint (3ω).
     var packRTFilePath: String? { get }
 
@@ -121,6 +123,7 @@ func analysisPackLabel(sampleBatchAndSubstrate: String?, device: String?, fallba
 
 extension AnalysisPackProviding {
 
+    var packInputFiles: [String] { cachedInputFiles }
     var packRTFilePath: String? { nil }
     var packSupported: Bool { true }
     var packUnsupportedMessage: String { "Analysis Pack is not supported for this input." }
@@ -135,7 +138,7 @@ extension AnalysisPackProviding {
 
     var matchingVaultPack: AnalysisPack? {
         guard packSupported, hasAnalysisResult, let vault else { return nil }
-        return vault.pack(forWorkflow: packWorkflowID, fingerprint: sourceFingerprint)
+        return vault.pack(forWorkflow: workflowID, fingerprint: sourceFingerprint)
             ?? activePackID.flatMap { vault.get(id: $0) }
     }
 
@@ -169,7 +172,7 @@ extension AnalysisPackProviding {
         let result = buildPackResult()
         let fp = sourceFingerprint
 
-        let existing = vault.pack(forWorkflow: packWorkflowID, fingerprint: fp)
+        let existing = vault.pack(forWorkflow: workflowID, fingerprint: fp)
             ?? activePackID.flatMap { vault.get(id: $0) }
 
         if let existing {
@@ -180,7 +183,7 @@ extension AnalysisPackProviding {
                 pack.config = try enc.encode(config)
                 pack.result = try enc.encode(result)
                 pack.filePaths = packInputFiles
-                pack.sampleKeys = packSampleKeys
+                pack.sampleKeys = cachedSampleKeys
                 pack.sourceFingerprint = fp
                 vault.update(pack)
                 activePackID = pack.id
@@ -192,9 +195,9 @@ extension AnalysisPackProviding {
             do {
                 let pack = try AnalysisPack(
                     label: autoPackLabel(),
-                    workflowID: packWorkflowID,
+                    workflowID: workflowID,
                     filePaths: packInputFiles,
-                    sampleKeys: packSampleKeys,
+                    sampleKeys: cachedSampleKeys,
                     sourceFingerprint: fp,
                     config: config,
                     result: result
