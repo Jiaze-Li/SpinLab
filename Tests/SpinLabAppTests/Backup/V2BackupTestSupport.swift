@@ -33,6 +33,8 @@ struct V2BackupFixture {
             ), rootURL: s.root
         ).sourceID
         #expect(try P2a.standardize(env, source).datasetIDs.count == 2)
+        // Same name and size, other content: only the content decides.
+        _ = try f.archived(T.fixtureIBW(seed: 5), as: "PN/map.ibw")
         let map = try T.ingest(s, file: try f.archived(T.fixtureIBW(), as: "PT/map.ibw"), target: s.uidA)
         _ = try s.service.registerDerivedAsset(kind: "plot", inputAssetIDs: map.datasetIDs, rootURL: s.root)
         _ = try s.service.ingestAsset(

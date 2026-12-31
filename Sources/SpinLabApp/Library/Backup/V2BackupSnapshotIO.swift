@@ -67,10 +67,11 @@ enum V2BackupSQLite {
         }
     }
 
-    /// Runs a read-only query; every column comes back as text (`nil` for NULL).
+    /// Runs a query that only reads; every column comes back as text (`nil` for NULL). Opened for writing all the
+    /// same, because SQLite cannot open a Library's database read-only while its `-wal` side files are absent.
     static func query(at url: URL, sql: String) throws -> [[String?]] {
         var handle: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK, let handle else {
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK, let handle else {
             if let handle { sqlite3_close(handle) }
             throw Failure(message: "cannot open the asset database")
         }

@@ -33,7 +33,7 @@ enum LibraryBackupEntry {
                 do {
                     let snapshot = try service.createBackup(rootURL: rootURL, backupDirectory: backupURL, archiveFolders: archiveFolders)
                     let unarchived = try service.readManifest(at: snapshot).unarchivedOriginals
-                    return .success(unarchived == 0 ? "" : " \(unarchived) measurement file(s) are in no archive folder, so the backup holds them itself.")
+                    return .success(unarchived == 0 ? "" : " \(unarchived) measurement file(s) are in none of the folders under Archive Folders, so the backup holds them itself.")
                 } catch {
                     return .failure(Refusal(text: "Backup failed: \(error.localizedDescription)"))
                 }

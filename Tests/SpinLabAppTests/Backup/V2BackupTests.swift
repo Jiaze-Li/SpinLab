@@ -116,11 +116,14 @@ struct V2BackupTests {
         let old = f.backups.appending(path: "spinlab-backup-20261230T000000000Z", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: f.backups, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: f.root, to: old)
+        for name in f.names(in: old.appending(path: "_spinlab")) where name.hasPrefix(V2BackupTree.databaseName) {
+            try FileManager.default.removeItem(at: old.appending(path: "_spinlab/\(name)"))
+        }
+        try V2BackupSQLite.onlineBackup(from: LibraryAssetDatabase.databaseURL(rootURL: f.root), to: LibraryAssetDatabase.databaseURL(rootURL: old))
         let listing = try V2BackupTree.list(root: old, fileManager: .default, includeDatabaseFiles: true)
-        let files = try listing.files.filter { !$0.key.hasSuffix("-wal") && !$0.key.hasSuffix("-shm") }.map { path, file in
+        let files = try listing.files.map { path, file in
             ["path": path, "size": file.size, "sha256": try V2BackupTree.sha256Hex(of: old.appending(path: path))] as [String: Any]
         }
-        for suffix in ["-wal", "-shm"] { try? FileManager.default.removeItem(at: old.appending(path: "_spinlab/library.sqlite" + suffix)) }
         try JSONSerialization.data(withJSONObject: [
             "formatVersion": 1, "createdAtUTC": "2026-12-30T00:00:00Z", "appVersion": "7.65.0", "layoutVersion": 2,
             "directories": listing.directories.sorted(), "files": files, "externalItems": [],
@@ -155,6 +158,20 @@ struct V2BackupTests {
         #expect(try V2BackupRegisteredAsset.ready(in: snapshot).contains { $0.id == added.sourceID })
         #expect(!f.names(in: snapshot.appending(path: "_spinlab")).contains { $0.hasSuffix("-wal") || $0.hasSuffix("-shm") })
         withExtendedLifetime(holder) {}
+    }
+
+    @Test("A Library whose database has no side files, as after copying it, is backed up as well")
+    func databaseWithoutSideFiles() throws {
+        let f = try F.make(); defer { f.cleanup() }
+        do {
+            let db = try #require(try LibraryAssetDatabase.open(rootURL: f.root, createIfMissing: false))
+            _ = try db.query("PRAGMA wal_checkpoint(TRUNCATE);")
+        }
+        for suffix in ["-wal", "-shm"] {
+            let url = f.root.appending(path: "_spinlab/library.sqlite" + suffix)
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        }
+        #expect(try f.service.verifyBackup(at: f.createBackup()).leftOut?.count == 5)
     }
 
     @Test("Asset commits wait while the snapshot is taken")
