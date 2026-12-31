@@ -75,6 +75,7 @@ struct SpinLabApp: App {
                 .environment(\.appContext, appState)
                 .frame(minWidth: WorkspaceLayoutDefaults.standard.minimumTotalWindowWidth, minHeight: 520)
                 .onAppear {
+                    appDelegate.updates.attach(appState)
                     let open = openWindow
                     MainWindowReopener.shared.install { open(id: MainWindowReopenPolicy.mainWindowID) }
                 }
