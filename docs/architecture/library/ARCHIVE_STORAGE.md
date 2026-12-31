@@ -60,15 +60,30 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 - Fail-closed (K13): a missing database with a non-empty `storage/`, a corrupt database or an unknown schema version stop with an error; they are never read as empty.
 - The pre-asset `permanentlyDeleteTrashedSample` refuses V2 samples that have assets or while an operation is pending; deletion goes through `planPermanentSampleDeletion` / `commitPermanentSampleDeletion`.
 - `AssetDeletionPlanner` computes the affected assets, file counts and fingerprint for samples and individual assets. `LibraryAssetService` builds a fresh plan inside the commit transaction and checks it against the preview before recording a pending deletion.
-- V2 backup is a verified snapshot folder (`Library/Backup/`: `spinlab-backup-<UTC>/` with `backup_manifest.json`, SQLite online backup, 3 kept, restore only into an empty folder), taken by `syncBackup` / `LibraryBackupEntry`, never the V1 file mirror. The pictures of the raw-value plots (`RawPlotStore.imagesPath`) are left out: `raw-plots draw` makes them again.
+- Backup and restore: see [Backup](#backup).
 - Growth records live in V2 `batch.json` `growths` (`LibraryStore+Growth`); `GrowthProjection` is rebuilt from them and is not an authority. Once a Batch has Growths, the old numbers of its growth conditions stay stored but are not shown: `GrowthNumericFields` gives readers the Growth values instead. `GrowthConversion` makes the first Growth of an old Batch from a reviewed plan ([`growths`](../inbox/AGENT_CLI.md#old-growth-conditions-growths-spinlabgrowth-conversionv1)).
+
+## Backup
+
+The Sync Backup button saves what only the Library has. The measurement data already has its second copy: the user's personal archive folders. A V1 Library has no backup.
+
+| In the backup | Left out |
+|---|---|
+| `records/`: Samples, Batches with their growth records, confirmed Results, notes, Research Plan, research topics with their frozen figures | the stored copy of an original file (`payload.bin` of a Source), when an archive folder has a file with the same SHA-256 |
+| `_spinlab/`: the asset database (which file belongs to which Sample, device and measurement), Result Definitions, presets, saved analyses | the numbers of a Dataset (`values.bin`, `matrices.bin`), when this SpinLab makes the same bytes again from its Source |
+| `index/` | the pictures, curves and groups of raw-value plots (`RawPlotStore.derivedPaths`) |
+| from `storage/`: photos, saved Plots (their titles, ranges and styles were set by hand and exist nowhere else), and the JSON of every Source and Dataset (columns, units, mapping, confirmed context) | |
+
+- **Proof, not assumption.** Each run compares contents with the archive folders of the Library settings and remakes every Dataset (`V2BackupMeasurementData`). Whatever cannot be shown to come back stays in the backup, so without archive folders the backup holds the originals itself. The button's message says how many. An archive folder that cannot be read refuses the backup.
+- **Snapshot.** `LibraryV2BackupService` writes `spinlab-catalogue-<UTC>/` with `backup_manifest.json`, which lists every file with its SHA-256 and every file left out. SQLite is copied with the online backup API. A snapshot gets its name only after it was verified, and the 3 newest are kept. Whole-Library backups of earlier versions (`spinlab-backup-<UTC>/`) are never deleted by SpinLab and can still be restored.
+- **Restore.** `--restore-v2-backup --backup <snapshot> --target <empty folder> [--archive <folder>]…` copies the snapshot, fetches the originals from the archive by content (names and places there do not matter) and makes the Dataset values again with the mapping each Dataset recorded. IDs, revisions and links stay the same. Without `--archive` the folders of the Library settings are searched. A file that cannot be brought back is named; the rest is usable. The restored folder is then chosen as Library Root.
 
 ## Research topics
 
 `ResearchPlanStore` keeps one Library-wide Markdown file per confirmed revision at `records/research-plan/<revision>-<sha256>.md`. This is a sibling of the topics folder and is included in the existing V2 backup of records. The Library write lease, asset lock and atomic file writer protect the append. Reads verify the file against its name. Use the Research editor for changes. Never edit, rename or replace these historical files outside SpinLab.
 
 - Owner: `ResearchTopicService` (validation, save, list, show) over `ResearchTopicStore` (disk), both in `Library/Research/`; the Contract v1 models are `ResearchTopicModels`. The data meaning is in [`specs/03_DATA_MODEL.md`](../../../specs/03_DATA_MODEL.md#research-topics).
-- Location: `records/research/<topicID>/` in a V2 Library. It sits under `records/`, so the V2 backup (`V2BackupTree.rootFolders`) and restore carry it with no special case, and `LibraryLayoutRouter` and the Sample/Batch scans (`records/samples`, `records/batches`) never see it. Sample deletion works on registered assets and Sample records only, so it neither fails on topics nor removes them.
+- Location: `records/research/<topicID>/` in a V2 Library. It sits under `records/`, so the backup (`V2BackupTree.rootFolders`) and restore carry it with no special case, and `LibraryLayoutRouter` and the Sample/Batch scans (`records/samples`, `records/batches`) never see it. Sample deletion works on registered assets and Sample records only, so it neither fails on topics nor removes them.
 - Writing: an update is staged in a hidden `.partial-…` folder and renamed into `updates/`; only then does `topic.json` list it. A crash in between leaves a complete, unlisted update, which the next save lists (`ResearchTopicStore.recover`); hidden leftovers are removed. A new topic is staged whole and renamed. Readers skip hidden names and throw on any unreadable or inconsistent record (K13).
 - Write lease: `save` needs `LibraryWriteLease.holdsWritableLease`; otherwise `ResearchTopicService` reports `readOnly` and writes nothing. When the CLI sees the Library is held writable by an open SpinLab process (and not migration-blocked), it hands the draft and figures over through `ResearchTopicSaveQueue` (`research-save-requests/` outside the Library, atomic renames `pending-` → `processing-` → `done-`); the open app re-validates and saves through `ResearchTopicService` without starting whole-Library automatic publish. It also takes `ResearchAssetLock` (`LibraryAssetService.commitLock`) while writing, so a backup never sees a half-written update.
 - Evidence numbers: `save` takes a required `ResearchEvidenceFilling`, asks it for the numbers of the draft's evidence before anything is written, and compares or fills them (`ResearchTopicService+Evidence`). Library defines the interface and never computes; `App/` passes the 3ω implementation to the command and to the open app alike.
@@ -95,7 +110,8 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+RootAndIndex.swift` — maintains root verification and index rebuild persistence
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
-- `Sources/SpinLabApp/Library/Storage/LibraryStore+Backup.swift` — mirrors a V1 library root into backup storage; a V2 root goes to `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift`
+- `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift` — takes, verifies and lists backup snapshots; restore is in its `+Restore` file
+- `Sources/SpinLabApp/Library/Backup/V2BackupMeasurementData.swift` — which measurement data a backup leaves out, and how a restore brings it back
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections

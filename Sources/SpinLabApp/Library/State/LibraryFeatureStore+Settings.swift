@@ -66,15 +66,15 @@ import SpinLabCore
         libraryBackupError = nil
         if case let .failure(refusal) = LibraryBackupEntry.locations(settings: settings) { libraryBackupError = refusal.text; return }
         libraryBackupMessage = "Backup in progress."
-        Task { [weak self, libraryStore] in
-            let outcome = await LibraryBackupEntry.backup(settings: settings, store: libraryStore)
+        Task { [weak self] in
+            let outcome = await LibraryBackupEntry.backup(settings: settings)
             guard let self else { return }
             switch outcome {
-            case .success:
+            case let .success(note):
                 let syncedAt = Date()
                 librarySettings.backupLastSyncedAt = syncedAt
                 librarySettingsStore.saveLoggingFailure(librarySettings)
-                libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
+                libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt)).\(note)"
             case let .failure(refusal): (libraryBackupMessage, libraryBackupError) = (nil, refusal.text)
             }
         }

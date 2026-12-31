@@ -214,17 +214,6 @@ struct AssetDeletionTests {
         }
     }
 
-    @Test("V2 backup is refused and nothing is written to the destination")
-    func backupRefused() throws {
-        let s = try T.makeScenario()
-        defer { try? FileManager.default.removeItem(at: s.root) }
-        try T.ingest(s, target: s.uidA)
-        let backup = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Task5A_backup_\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: backup) }
-        #expect(s.store.syncBackup(from: s.root, to: backup) == false)
-        #expect(!FileManager.default.fileExists(atPath: backup.path))
-    }
-
     @Test("Independent source deletion removes only the target source and its datasets, preserving sibling measurements and samples")
     func independentSourceDeletion() throws {
         let s = try T.makeScenario()

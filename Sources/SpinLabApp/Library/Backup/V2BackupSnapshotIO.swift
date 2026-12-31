@@ -67,25 +67,30 @@ enum V2BackupSQLite {
         }
     }
 
-    /// Runs a read-only query; every column comes back as text (`nil` for NULL).
+    /// Runs a query that only reads; every column comes back as text (`nil` for NULL). Opened for writing all the
+    /// same, because SQLite cannot open a Library's database read-only while its `-wal` side files are absent.
     static func query(at url: URL, sql: String) throws -> [[String?]] {
         var handle: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK, let handle else {
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK, let handle else {
             if let handle { sqlite3_close(handle) }
-            throw Failure(message: "cannot open the database snapshot")
+            throw Failure(message: "cannot open the asset database")
         }
         defer { sqlite3_close(handle) }
+        sqlite3_busy_timeout(handle, 5000)
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
             throw Failure(message: String(cString: sqlite3_errmsg(handle)))
         }
         defer { sqlite3_finalize(statement) }
         var rows: [[String?]] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        var step = sqlite3_step(statement)
+        while step == SQLITE_ROW {
             rows.append((0..<sqlite3_column_count(statement)).map { column in
                 sqlite3_column_text(statement, column).map { String(cString: $0) }
             })
+            step = sqlite3_step(statement)
         }
+        guard step == SQLITE_DONE else { throw Failure(message: String(cString: sqlite3_errmsg(handle))) }
         return rows
     }
 }
@@ -93,7 +98,6 @@ enum V2BackupSQLite {
 enum V2BackupTree {
     /// Top-level folders a snapshot carries.
     static let rootFolders = ["records", "storage", "index", "_spinlab"]
-    static let databaseName = "library.sqlite"
 
     /// The database trio and the writer's side file are covered by the online backup, not copied or compared.
     static func isDatabaseFile(_ relativePath: String) -> Bool {

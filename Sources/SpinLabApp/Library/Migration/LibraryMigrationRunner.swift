@@ -84,7 +84,8 @@ enum LibraryMigrationRunner {
     /// A place that is not configured is still listed (empty path), so the preflight reports it as missing.
     static func externalItemsLikeTheApp(settingsStore: LibrarySettingsStore) -> [MigrationPreflight.ExternalItem] {
         let settings = settingsStore.load()
-        var items = V2BackupExternalItem.items(from: settings).map { MigrationPreflight.ExternalItem(name: $0.name, path: $0.path) }
+        var items: [MigrationPreflight.ExternalItem] = []
+        if let web = settings.webLibraryRepoPath, !web.isEmpty { items.append(.init(name: "Web Library repository", path: web)) }
         items.append(.init(name: "Backup folder", path: settings.backupPath ?? ""))
         let rulesBook = MainActor.assumeIsolated { RulesBookSettings().rulesBookURL?.path }
         items.append(.init(name: "Rules Book", path: rulesBook ?? ""))
@@ -98,9 +99,10 @@ enum LibraryMigrationRunner {
     static func execute(mode: String, arguments: [String], environment: Environment = Environment()) throws -> String {
         let known = options[mode] ?? []
         let migrates = mode == "--migrate-v1-library"
+        let repeatable: Set<String> = migrates ? ["--accept"] : mode == "--restore-v2-backup" ? ["--archive"] : []
         let words = try StrictArguments.parse(
-            arguments, after: 0, values: known, flags: migrates ? ["--no-3omega-list"] : [], repeatable: migrates ? ["--accept"] : [],
-            usage: ([mode] + known.sorted().map { "\($0) <…>" } + (migrates ? ["--no-3omega-list", "--accept <id>"] : [])).joined(separator: " ")
+            arguments, after: 0, values: known, flags: migrates ? ["--no-3omega-list"] : [], repeatable: repeatable,
+            usage: ([mode] + known.sorted().map { "\($0) <…>" } + (migrates ? ["--no-3omega-list"] : []) + repeatable.map { "\($0) <…>" }).joined(separator: " ")
         )
         func value(_ flag: String) -> String? { words[flag] }
         func url(_ flag: String) throws -> URL {
@@ -183,8 +185,16 @@ enum LibraryMigrationRunner {
             if outcome.alreadyRolledBack { return "Already rolled back. \(settingsNote)" }
             return "Rolled back. \(outcome.writesAfterSwitch.count) write(s) in the copy since the switch are listed in the report folder. \(settingsNote)"
         default:
-            let restored = try LibraryV2BackupService().restore(backupURL: try url("--backup"), to: try url("--target"))
-            return "Restored backup of \(restored.layoutVersion)."
+            // Without --archive the folders of the Library settings are searched for the measurement files.
+            let named = try words.all("--archive").map { try insideIsolation(URL(fileURLWithPath: $0, isDirectory: true), "--archive") }
+            let missing = try LibraryV2BackupService().restore(
+                backupURL: try url("--backup"), to: try url("--target"),
+                archiveFolders: named.isEmpty ? ArchiveRootSettings.folders(environment.settingsStore.load()) : named
+            )
+            guard !missing.isEmpty else { return "Restored." }
+            let lines = missing.map { "  \($0.archivePath ?? $0.path)" }
+            return "Restored, but \(missing.count) measurement file(s) could not be brought back:\n" + lines.joined(separator: "\n")
+                + "\nTo try again, restore into another empty folder and name the folders that hold them with --archive <folder>."
         }
     }
 }

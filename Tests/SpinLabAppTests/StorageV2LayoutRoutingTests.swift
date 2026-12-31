@@ -4,6 +4,13 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
+private extension LibraryLayoutResolution {
+    var isInvalid: Bool {
+        if case .invalid = self { return true }
+        return false
+    }
+}
+
 @Suite("Storage v2 Layout Routing & Write Protection (Task 10A)")
 struct StorageV2LayoutRoutingTests {
     private func makeTempRoot() throws -> URL {
@@ -347,9 +354,8 @@ struct StorageV2LayoutRoutingTests {
         // 6. Backup of a V2 Library by an instance that holds no write lease is refused and writes nothing
         let backupRoot = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: backupRoot) }
-        #expect(store.syncBackup(from: root, to: backupRoot) == false)
-        #expect(!FileManager.default.fileExists(atPath: backupRoot.appending(path: "_spinlab/layout_version.json").path))
-        #expect(!FileManager.default.fileExists(atPath: backupRoot.appending(path: "records/samples/\(uid)/sample.json").path))
+        #expect(throws: V2BackupError.notWritableInstance) { try LibraryV2BackupService().createBackup(rootURL: root, backupDirectory: backupRoot) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).isEmpty)
 
         try assertV2Invariants(at: root)
     }
