@@ -52,11 +52,6 @@ enum LibraryLayoutResolution: Equatable, Sendable {
         if case .v2 = self { return true }
         return false
     }
-
-    var isInvalid: Bool {
-        if case .invalid = self { return true }
-        return false
-    }
 }
 
 enum LibraryLayoutRouter {

@@ -116,7 +116,7 @@ struct V2BackupTests {
         let old = f.backups.appending(path: "spinlab-backup-20261230T000000000Z", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: f.backups, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: f.root, to: old)
-        for name in f.names(in: old.appending(path: "_spinlab")) where name.hasPrefix(V2BackupTree.databaseName) {
+        for name in f.names(in: old.appending(path: "_spinlab")) where name.hasPrefix("library.sqlite") {
             try FileManager.default.removeItem(at: old.appending(path: "_spinlab/\(name)"))
         }
         try V2BackupSQLite.onlineBackup(from: LibraryAssetDatabase.databaseURL(rootURL: f.root), to: LibraryAssetDatabase.databaseURL(rootURL: old))

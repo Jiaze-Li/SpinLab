@@ -4,6 +4,13 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
+private extension LibraryLayoutResolution {
+    var isInvalid: Bool {
+        if case .invalid = self { return true }
+        return false
+    }
+}
+
 @Suite("Storage v2 Layout Routing & Write Protection (Task 10A)")
 struct StorageV2LayoutRoutingTests {
     private func makeTempRoot() throws -> URL {

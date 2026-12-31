@@ -98,7 +98,6 @@ enum V2BackupSQLite {
 enum V2BackupTree {
     /// Top-level folders a snapshot carries.
     static let rootFolders = ["records", "storage", "index", "_spinlab"]
-    static let databaseName = "library.sqlite"
 
     /// The database trio and the writer's side file are covered by the online backup, not copied or compared.
     static func isDatabaseFile(_ relativePath: String) -> Bool {
