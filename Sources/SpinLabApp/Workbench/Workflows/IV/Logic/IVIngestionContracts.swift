@@ -78,6 +78,7 @@ struct IVChannelState: Codable, Hashable, Sendable {
 /// All channel data preserved; component selection is deferred to the store.
 struct IVSweep: Codable, Hashable, Sendable, Identifiable {
     var id: String {
+        if measurementFilePath == nil, let sourceHitID { return sourceHitID }
         let path = measurementFilePath ?? ""
         return path.isEmpty ? stem : path
     }

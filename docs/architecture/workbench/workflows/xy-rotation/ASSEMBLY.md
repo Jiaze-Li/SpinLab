@@ -6,24 +6,25 @@ Common search, selection, lifecycle, plot and save mechanics are not restated he
 ## Identity
 
 - Workflow ID `XY` (`WorkflowKey.xyRotation`); Rule Book condition fields include `phiOffset`
-  and `temperature`. No secondary input slots. Legacy sidecar hits only (not in
-  `WorkbenchV2InputRegistry`).
+  and `temperature`. No secondary input slots. `WorkbenchV2InputRegistry` uses the archive name for search.
 
 ## Input Adapter
 
-`IngestXYRotationSelectionsUseCase` deduplicates hits by file path, sorts by path, dispatches by
-extension, and returns `XYRotationIngestionResult` (one `XYRotationAngleSweep` per file, sorted
-by temperature). The sweep measures stage position (`rotatorAngle`) in degrees. The device orientation stays fixed during a sweep.
+`IngestXYRotationSelectionsUseCase` and `analyze options` check stored columns, independently of the archive name.
+Workbench deduplicates by Dataset ID and checks the owning Sample, confirmed file channel and temperature.
+A faithful table must match the declared Zurich Position layout or the PPMS labels below.
+An empty optional bridge leaves only Rxx. Mapped tables use a rotator sweep axis, DC Rxx and optional DC Rxy.
+The retained readings must still cover a full turn. The sweep measures stage position (`rotatorAngle`) in degrees. The device orientation stays fixed during a sweep.
 
 | Format | Parser | Mapping |
 |---|---|---|
 | Zurich `.lvm` | `XYRotationLVMParser` (over `ZurichLVMLoader`) | col 0 angle (deg); col 1 V1ω_X; col 5 V2ω_X; col 9 1st R_H. `I_rms = mean(col1 / col9)` over the first rows; `Rxx = col9`; `Rxy = col5 / I_rms` |
 | PPMS `.dat` | `XYRotationDATParser` | `Sample Position (deg)` → angle (no fallback name); `Bridge 2 Resistance (Ohms)` → Rxx; `Bridge 3 Resistance (Ohms)` → optional Rxy (a row is kept only if Bridge 3 is valid when that column exists) |
 
-- Temperature: sidecar value, else the `.dat` `Temperature (K)` mean, else the file name.
+- Temperature: confirmed Dataset condition.
 - φ offset: the hit's `phiOffsetDeg` (condition `phiOffset`, or legacy `shift`) becomes the
   sweep's `defaultPhiOffset`.
-- Device: sidecar device; mixed devices warn and the first sorted one is used.
+- Device: confirmed device; mixed devices warn and the first sorted one is used.
 - Warnings (file skipped): "No files selected."; unsupported extension; parse failure (LVM: no
   rows, no temperature, `I_rms` not derivable, unsupported column layout; DAT: missing angle or
   Rxx column, no valid rows, no temperature).

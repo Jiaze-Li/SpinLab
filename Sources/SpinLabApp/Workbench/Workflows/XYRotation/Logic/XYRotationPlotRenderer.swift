@@ -183,7 +183,7 @@ struct XYRotationPlotRenderer {
                 label: _tempLabel(sweep.temperatureK),
                 x: WorkbenchDisplayUnitSettings.convert(paired.x, for: .angleOffset, to: xUnit),
                 y: WorkbenchDisplayUnitSettings.convert(paired.y, for: yQuantity, to: yUnit),
-                sourceRef: (sweep.measurementFilePath ?? "").isEmpty ? sweep.stem : (sweep.measurementFilePath ?? ""),
+                sourceRef: (sweep.measurementFilePath ?? "").isEmpty ? (sweep.sourceHitID ?? sweep.stem) : (sweep.measurementFilePath ?? ""),
                 sampleID: sweep.id,
                 metadata: _seriesMetadata(
                     base: sweep.sampleMetadata ?? [:],

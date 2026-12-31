@@ -62,7 +62,11 @@ struct ThreeOmegaAnalysisFactsTests {
         let drawn = try ThreeOmegaStandardFigureRun.load(selection: .init(datasetIDs: [iv.dataset]), rootURL: e.root, service: e.service)
         #expect(drawn.inputs.failed == 0 && drawn.inputs.excluded == 1)
         let options = try DatasetAnalysisOptionsRun.run(datasetIDs: [iv.dataset], sourceIDs: [], sampleUIDs: [], rootURL: e.root, service: e.service)
-        #expect(options.datasets[0].analyses.isEmpty && options.datasets[0].problem?.contains("IV") == true && options.state != "partial")
+        // The archive name alone cannot make this temperature table an IV sweep.
+        let item = try #require(options.datasets.first)
+        #expect(item.workflowName == "IV" && item.problem == nil && options.state == "done")
+        let option = try #require(item.analyses.first { $0.analysis == "IV" })
+        #expect(option.state == .needsConfirmation && option.signals.isEmpty && !option.toConfirm.isEmpty)
         let listed = try A.list(rootURL: e.root, service: e.service)
         #expect(listed.otherByType == ["IV": .init(datasets: 1, sampleUIDs: [e.s.uidA])])
 

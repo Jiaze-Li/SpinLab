@@ -101,7 +101,7 @@ struct IVLVMParser {
     /// col0 → current, col1/col2 → ch1X/ch1Y, col5/col6 → ch2X/ch2Y, col3/col4/col7/col8/col9/
     /// col10 → raw audit/reference arrays. This positional-to-named mapping is IV workflow
     /// interpretation (audit §9), not something `ZurichLVMLoader` performs.
-    private static func _buildIVSweep(from loaded: LoadedMeasurement,
+    static func _buildIVSweep(from loaded: LoadedMeasurement,
                                        stem: String,
                                        temperatureK: Double,
                                        fieldT: Double,
