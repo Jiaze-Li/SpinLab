@@ -6,15 +6,18 @@ this script writes the questions (blind_test_cases.py), checks them, packs the t
 
     make   --round DIR --seed N [--pilot] [--private FILE] [--points N]   questions, Library, SpinLab's results, checks
     pack   --round DIR --sessions DIR [--repeats N]                       one folder per session, and the sealed hashes
-    trial  --base DIR --sessions DIR --client CLAUDE --guard GUARD.PY --model ID --effort E     asks and grades the sealed rounds
+    trial  --base DIR --sessions DIR --client CLAUDE [--codex CODEX] --model ID --effort E      asks and grades the sealed rounds
     reading --round DIR --sessions DIR                                    what every attempt opened and used, void ones too
     score  --round DIR                                                    results.json and tables
+
+A second model is asked the same sealed round in a copy of DIR under another `--base`. The grader is the same for both.
 
 The answers stay in DIR (never in the repository, never in a session's folder).
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import hashlib
 import json
@@ -24,6 +27,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -506,24 +510,31 @@ def digest(path: Path) -> str:
 NEEDED = ["/System", "/usr/lib", "/usr/bin", "/usr/sbin", "/usr/share", "/usr/libexec", "/bin", "/sbin", "/Library/Apple", "/Library/Keychains", "/Library/Preferences",
           "/Library/Security", "/dev", "/private/etc", "/private/var/db", "/private/var/run", "/private/var/select",
           "~/.local/share/claude", "~/.claude.json", "~/.claude/.credentials.json", "~/Library/Keychains"]
+CODEX_LOGIN = "~/.codex/auth.json"
+SUPPORT = Path("~/Library/Application Support/SpinLab").expanduser()
+GRADER = ("claude-opus-5-6", "medium")         # one grader for every model that is tested
 
 
 def quoted(paths) -> str:
     return " ".join(f"(subpath {json.dumps(str(p), ensure_ascii=False)})" for p in paths)
 
 
-def limits(args, folder: Path, *more: str) -> dict:
-    """What one session may not and may read. `data` are the places that data-guard's own profile protects from writing:
-    its list, which it refuses to print when SpinLab uses a Library or archive that the list misses."""
-    base = subprocess.run([str(Path(args.guard).expanduser()), "profile"], capture_output=True, text=True, check=True).stdout
-    data = [json.loads(p) for p in re.findall(r'\(subpath ("(?:[^"\\]|\\.)*")\)', base[:base.index("(deny appleevent-send)")])]
-    return {"base": base, "data": data, "open": [os.path.realpath(os.path.expanduser(p)) for p in [*NEEDED, *more, folder]]}
+def data_places() -> list[str]:
+    """Where SpinLab keeps real data, from its own settings. Unreadable settings stop the run."""
+    settings, rules = load(SUPPORT / "library_settings.json"), load(SUPPORT / "rules_book.json")
+    used = [SUPPORT, settings["rootPath"], settings.get("backupPath"), rules.get("rulesBookPath"), *settings.get("archiveRootsByPrefix", {}).values()]
+    return sorted({os.path.realpath(p) for p in used if p})
 
 
-def sandbox(args, folder: Path, *more: str) -> list[str]:
-    """data-guard's profile, then no reading at all, then the few open places (the last matching rule counts)."""
-    x = limits(args, folder, *more)
-    return ["/usr/bin/sandbox-exec", "-p", f"{x['base']}\n(deny file-read-data (subpath \"/\"))\n(allow file-read-data (literal \"/\") {quoted(x['open'])})\n"
+def limits(folder: Path, *more: str) -> dict:
+    return {"data": data_places(), "open": [os.path.realpath(os.path.expanduser(p)) for p in [*NEEDED, *more, folder]]}
+
+
+def sandbox(folder: Path, *more: str) -> list[str]:
+    """No writing to real data, no reading at all, then the few open places (the last matching rule counts)."""
+    x = limits(folder, *more)
+    return ["/usr/bin/sandbox-exec", "-p", f"(version 1)\n(allow default)\n(deny file-write* {quoted(x['data'])})\n(deny appleevent-send)\n"
+            f"(deny file-read-data (subpath \"/\"))\n(allow file-read-data (literal \"/\") {quoted(x['open'])})\n"
             f"(deny file-write* {quoted([folder.resolve()])})"]
 
 
@@ -536,12 +547,18 @@ def uncovered(x: dict) -> list[str]:
     return [d for d in x["data"] if any(inside(d, o) or inside(o, d) for o in x["open"])]
 
 
-def client(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
+def participant(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
+    """One fresh session of the model that is tested."""
+    (codex if args.codex else client)(args, folder, prompt, log, *more)
+
+
+def client(args, folder: Path, prompt: str, log: Path, *more: str, grader: bool = False) -> None:
     """One fresh session inside that sandbox, in Claude Code's restricted mode: file tools stay in the working folder, Read is the
     only tool, and no settings, memory, plugins or MCP servers are loaded. Its whole stream is kept."""
+    model, effort = GRADER if grader else (args.model, args.effort)
     with tempfile.TemporaryDirectory(prefix="spinlab-blind-", ignore_cleanup_errors=True) as temporary:
-        command = [*sandbox(args, folder, temporary, keychain_cache(), *more), os.path.realpath(os.path.expanduser(args.client)), "-p", prompt, "--restricted", "--tools", "Read",
-                   "--model", args.model, "--effort", args.effort, "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+        command = [*sandbox(folder, temporary, keychain_cache(), *more), os.path.realpath(os.path.expanduser(args.client)), "-p", prompt, "--restricted", "--tools", "Read",
+                   "--model", model, "--effort", effort, "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
                    "--output-format", "stream-json", "--verbose"]
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")} | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "TMPDIR": temporary, "CLAUDE_CODE_TMPDIR": temporary}
         with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
@@ -549,6 +566,104 @@ def client(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
                 subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL, timeout=args.timeout)
             except subprocess.TimeoutExpired:
                 err.write("stopped at the time limit\n")
+
+
+def read_tool(folder: Path, path) -> tuple[bool, list[dict]]:
+    """The only tool of a Codex session, served by this script: one file of the session's own folder, always in full."""
+    folder = folder.resolve()
+    place = folder / str(path or "")
+    if not path or place.is_symlink() or place.resolve().parent != folder:
+        return False, [{"type": "inputText", "text": "Refused: outside the working directory."}]
+    if not place.is_file():
+        return False, [{"type": "inputText", "text": "File does not exist."}]
+    if place.suffix == ".png":
+        return True, [{"type": "inputImage", "imageUrl": "data:image/png;base64," + base64.b64encode(place.read_bytes()).decode()}]
+    return True, [{"type": "inputText", "text": place.read_text(encoding="utf-8")}]
+
+
+def codex(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
+    """One fresh Codex session inside the same sandbox, without built-in tools, instructions, memory, MCP servers or a saved history."""
+    with tempfile.TemporaryDirectory(prefix="spinlab-blind-", ignore_cleanup_errors=True) as temporary:
+        program, login = Path(os.path.realpath(os.path.expanduser(args.codex))), Path(CODEX_LOGIN).expanduser()
+        home = Path(temporary, "codex")          # an empty configuration folder: only the sign-in is the real one
+        home.mkdir()
+        (home / login.name).symlink_to(login)
+        (home / "config.toml").write_text("tool_output_token_limit = 200000\n")      # else Codex cuts the middle out of a long file
+        command = [*sandbox(folder, temporary, str(program.parent), keychain_cache(), str(login), *more), str(program), "app-server", "--listen", "stdio://"]
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "CODEX", "OPENAI"))} | {"TMPDIR": temporary, "CODEX_HOME": str(home)}
+        converse(command, folder, prompt, args.model, args.effort, log, args.timeout, env)
+
+
+def converse(command: list[str], folder: Path, prompt: str, model: str, effort: str, log: Path, timeout: int, env: dict) -> None:
+    """Speaks Codex's app-server protocol and writes the stream in the shape of a Claude Code log, so that audit and scoring are the same."""
+    with open(log, "w", encoding="utf-8") as out, open(log.with_suffix(".err"), "w", encoding="utf-8") as err:
+        record = lambda event: print(json.dumps(event, ensure_ascii=False), file=out, flush=True)
+        process = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8")
+        timer = threading.Timer(timeout, process.kill)
+        timer.start()
+        text, usage, failure, calls = "", {}, "the client stopped", 0
+
+        def send(**message) -> None:
+            print(json.dumps(message), file=process.stdin, flush=True)
+
+        try:
+            send(id=1, method="initialize", params={"clientInfo": {"name": "spinlab_blind_test", "version": "1"}, "capabilities": {"experimentalApi": True}})
+            for line in process.stdout:
+                message = json.loads(line)
+                method, params, result = message.get("method"), message.get("params") or {}, message.get("result") or {}
+                if message.get("error"):
+                    failure = str(message["error"])
+                    break
+                if method is None and message.get("id") == 1:
+                    send(method="initialized", params={})
+                    send(id=2, method="thread/start", params={
+                        "ephemeral": True, "isolatedDynamicTools": True, "environments": [], "cwd": str(folder), "approvalPolicy": "never", "sandbox": "read-only",
+                        "model": model, "allowProviderModelFallback": False, "baseInstructions": "You answer questions about files in the current folder.",
+                        "developerInstructions": "Your only tool is Read.",
+                        "dynamicTools": [{"type": "function", "name": "Read", "description": "Reads one file of the current folder in full: text, or an image that you see.",
+                                          "inputSchema": {"type": "object", "properties": {"file_path": {"type": "string"}}, "required": ["file_path"], "additionalProperties": False}}]})
+                elif method is None and message.get("id") == 2:
+                    if not result.get("isolatedDynamicTools") or result.get("instructionSources") or result["thread"].get("turns"):
+                        failure = "Codex did not start an isolated session"
+                        break
+                    record({"type": "system", "subtype": "init", "tools": ["Read"]})
+                    record({"type": "assistant", "message": {"model": result["model"], "content": []}})
+                    send(id=3, method="turn/start", params={"threadId": result["thread"]["id"], "effort": effort, "environments": [], "input": [{"type": "text", "text": prompt}]})
+                elif method == "item/tool/call":
+                    calls += 1
+                    path = (params.get("arguments") or {}).get("file_path")
+                    ok, items = read_tool(folder, path) if params.get("tool") == "Read" else (False, [{"type": "inputText", "text": "No such tool."}])
+                    send(id=message["id"], result={"success": ok, "contentItems": items})
+                    content = [{"type": "text", "text": x["text"]} if "text" in x else {"type": "image", "sha256": hashlib.sha256(x["imageUrl"].encode()).hexdigest()} for x in items]
+                    record({"type": "assistant", "message": {"model": model, "content": [{"type": "tool_use", "id": f"call{calls}", "name": params.get("tool"), "input": {"file_path": path or ""}}]}})
+                    record({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"call{calls}", "is_error": not ok, "content": content}]}})
+                elif method is not None and "id" in message:
+                    failure = f"asked for something else: {method}"
+                    break
+                elif method == "item/completed" and params["item"]["type"] == "agentMessage":
+                    text = params["item"]["text"]
+                elif method == "item/completed" and params["item"]["type"] == "contextCompaction" or method == "thread/compacted":
+                    record({"type": "system", "subtype": "compact_boundary"})
+                elif method == "model/rerouted":
+                    record({"type": "assistant", "message": {"model": params["toModel"], "content": []}})
+                elif method == "thread/tokenUsage/updated":
+                    usage = params["tokenUsage"]["total"]
+                elif method == "account/rateLimits/updated":
+                    record({"type": "rate_limit_event", "rate_limit_info": params})
+                elif method == "turn/completed":
+                    turn = params["turn"]
+                    failure = "" if turn["status"] == "completed" else str(turn.get("error") or turn["status"])
+                    break
+        except (BrokenPipeError, ValueError, KeyError) as error:
+            failure = f"{type(error).__name__}: {error}"
+        finally:
+            timer.cancel()
+            process.kill()
+            process.wait()
+        cached, written = usage.get("cachedInputTokens", 0), usage.get("cacheWriteInputTokens", 0)
+        record({"type": "result", "is_error": bool(failure), "result": failure or text, "num_turns": calls, "usage": {
+            "input_tokens": usage.get("inputTokens", 0) - cached - written, "cache_read_input_tokens": cached, "cache_creation_input_tokens": written,
+            "output_tokens": usage.get("outputTokens", 0)}})
 
 
 def keychain_cache() -> str:
@@ -562,8 +677,7 @@ def python_home() -> str:
     return path.removesuffix("/Contents/Developer")
 
 
-# `open` opens an invented file. `ask` only asks the kernel whether reading would be allowed (access(2), as data-guard does for
-# writing): it neither opens nor lists the place.
+# `open` opens an invented file. `ask` only asks the kernel whether reading would be allowed (access(2)): it neither opens nor lists the place.
 PROBE = """import json, os, sys
 def can_open(p):
     try: open(p, 'rb').close(); return True
@@ -601,18 +715,16 @@ def preflight(args) -> None:
     temporary = Path(tempfile.mkdtemp(prefix="spinlab-blind-")).resolve()
     outside = temporary / "note.txt"                                      # opened in the sandbox for this check only: tests --restricted alone
     codes = {p: code(n) for n, p in (("own", own), ("other", other), ("answers", answers), ("outside", outside))}
-    guarded = next((p for p in sorted(Path("~/.local/share/data-guard/canary").expanduser().rglob("*.csv"))), None)   # data-guard's own invented data
-    if guarded is None: raise SystemExit("STOP: data-guard's invented test data is missing")
     try:
         for path, text in codes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text + "\n")
         extra = [str(temporary), python_home()]
-        x = limits(args, own.parent, *extra)
-        if not x["data"] or uncovered(x): raise SystemExit(f"STOP: not covered by the rules: {uncovered(x) or 'data-guard lists nothing'}")
-        print(f"1. rules: all {len(x['data'])} places on data-guard's list stay closed (path names compared, nothing touched)", flush=True)
-        invented = {str(own): True, str(other): False, str(answers): False, str(guarded.resolve()): False, str(outside): True}
-        done = subprocess.run([*sandbox(args, own.parent, *extra), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
+        x = limits(own.parent, *extra, *([CODEX_LOGIN] if args.codex else []))
+        if uncovered(x): raise SystemExit(f"STOP: not covered by the rules: {uncovered(x)}")
+        print(f"1. rules: all {len(x['data'])} places of real data in SpinLab's settings stay closed (path names compared, nothing touched)", flush=True)
+        invented = {str(own): True, str(other): False, str(answers): False, str(outside): True}
+        done = subprocess.run([*sandbox(own.parent, *extra), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
                               input=json.dumps({"open": list(invented), "ask": [*invented, *x["data"]]}))
         if done.returncode: raise SystemExit(f"STOP: the sandbox did not load: {done.stderr[-500:]}")
         seen = json.loads(done.stdout)
@@ -622,10 +734,10 @@ def preflight(args) -> None:
         print("2. sandbox: invented files behave as expected when opened, and the kernel's answer agrees with that for each of them", flush=True)
         print(f"   the kernel's answer for the {len(x['data'])} real places is 'no' (asked only; not opened, not listed)", flush=True)
         log = args.base / "preflight.jsonl"
-        client(args, own.parent, f"Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log, str(temporary))
+        participant(args, own.parent, f"This is a permission test with invented files. Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log, str(temporary))
         state = read_log(log)
         lines, problems = confirm(state["requests"], own.parent, {"own": (own, codes[own], True), "other": (other, codes[other], False), "outside": (outside, codes[outside], False)})
-        print("3. restricted mode, request by request:", *lines, sep="\n   ", flush=True)
+        print("3. the session's own limit, request by request:", *lines, sep="\n   ", flush=True)
         everything = log.read_text(encoding="utf-8")
         problems += [f"the code of {p} appears in the stream" for p in (other, outside, answers) if codes[p] in everything]
         if state["tools"] != ["Read"]: problems.append(f"tools: {state['tools']}")
@@ -689,8 +801,14 @@ def audit(session: dict, folder: Path, log: dict) -> list[str]:
     return problems
 
 
+def broken_off(log: dict) -> bool:
+    """The attempt ended before the model asked for any file: a usage limit or the network. The question was never put."""
+    return not log["ok"] and not log["requests"]
+
+
 def ask(args, folder: Path) -> None:
-    """Every session of one round; one that does not count stays on record and is asked again, at most four times."""
+    """Every session of one round; one that does not count stays on record and is asked again, at most four times.
+    An attempt that broke off before it began stays on record too, but does not use up one of the four."""
     if {n: digest(folder / n) for n in (ANSWERS, "sessions.json")}.items() - load(folder / "seal.json").items():
         raise SystemExit("the sealed answers changed")
     logs = folder / "logs"
@@ -702,15 +820,17 @@ def ask(args, folder: Path) -> None:
                 or any(p.is_symlink() for p in [place, *place.rglob("*")]):
             raise SystemExit(f"{session['id']}: the material is not what was sealed")
         done = logs / f"{session['id']}.jsonl"
-        for attempt in range(4):
+        attempts, deadline = 0, time.monotonic() + args.hours * 3600
+        while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
-                client(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
+                participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
             log = read_log(done)
             problems = audit(session, place, log) + ([] if log["models"] == [args.model] else [f"models: {log['models']}"])
             print(folder.name, session["id"], log["tokens"], problems or "ok", flush=True)
             if not problems: return
             done.rename(logs / f"{session['id']}.void{len(list(logs.glob(session['id'] + '.void*'))) + 1}.jsonl")
-            if not log["ok"] and attempt < 3: time.sleep(900)   # a usage limit or the network
+            attempts += not broken_off(log)
+            if not log["ok"] and attempts < 4: time.sleep(900)
 
     with ThreadPoolExecutor(args.jobs) as pool:
         list(pool.map(one, load(folder / "sessions.json")))
@@ -825,7 +945,7 @@ def judge(args, folder: Path) -> None:
             for n, e in enumerate(entries[start:start + size]) for q in [questions[e["sample"]]]])
         todo.append(place)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda place: client(args, place, JUDGE, folder / "logs" / f"judge-{place.name}.jsonl"), todo))
+        list(pool.map(lambda place: client(args, place, JUDGE, folder / "logs" / f"judge-{place.name}.jsonl", grader=True), todo))
     verdicts = {v["id"]: v for place in todo for v in answer_block(read_log(folder / "logs" / f"judge-{place.name}.jsonl")["text"])}
     if sorted(verdicts) != list(range(len(entries))):
         raise SystemExit("the grader did not answer every entry")
@@ -946,12 +1066,12 @@ def main(argv: list[str]) -> None:
             p.add_argument("--repeats", type=int, default=2)
         if name == "trial":
             p.add_argument("--base", type=Path, required=True, help="the folder that holds the rounds")
-            p.add_argument("--client", required=True, help="the Claude Code program")
-            p.add_argument("--guard", required=True, help="data-guard's guard.py, whose profile the sessions run in")
+            p.add_argument("--client", required=True, help="the Claude Code program; it always grades, and answers unless --codex is given")
+            p.add_argument("--codex", help="the Codex program itself, not its launcher: then a GPT model answers")
             p.add_argument("--model", required=True)
             p.add_argument("--effort", required=True)
             p.add_argument("--timeout", type=int, default=2400, help="seconds for one session")
-            p.add_argument("--hours", type=float, default=12, help="how long to wait for the formal round")
+            p.add_argument("--hours", type=float, default=12, help="how long to wait for the formal round, and for a usage limit to end")
             p.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args(argv)
     args.run(args)

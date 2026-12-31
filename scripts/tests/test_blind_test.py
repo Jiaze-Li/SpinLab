@@ -134,17 +134,20 @@ def test_the_preflight_looks_at_every_request(tmp_path, steps, problem):
 
 
 @pytest.fixture
-def isolated(tmp_path):
-    guard = tmp_path / "guard.py"
-    guard.write_text("""#!/bin/sh\necho '(version 1)(allow default)(deny file-write* (subpath "/data") (subpath "/Users/x/Library/CloudStorage/a b"))(deny appleevent-send)'\n""")
-    guard.chmod(0o755)
-    return type("A", (), {"guard": str(guard), "base": tmp_path / "answers", "sessions": tmp_path / "sessions"}), tmp_path / "sessions" / "pilot" / "session01"
+def isolated(tmp_path, monkeypatch):
+    """SpinLab's own settings name the real data; here they name invented places."""
+    support = tmp_path / "support"
+    support.mkdir()
+    blind.save(support / "library_settings.json", {"rootPath": "/data", "archiveRootsByPrefix": {"PN": "/Users/x/Library/CloudStorage/a b"}})
+    blind.save(support / "rules_book.json", {"rulesBookPath": "/rules"})
+    monkeypatch.setattr(blind, "SUPPORT", support)
+    return type("A", (), {"base": tmp_path / "answers", "sessions": tmp_path / "sessions"}), tmp_path / "sessions" / "pilot" / "session01"
 
 
 def test_a_session_may_read_only_its_own_folder(isolated):
     """The last matching rule counts: all reading is closed, then the few open places, then the own folder is closed for writing."""
     args, own = isolated
-    profile = blind.sandbox(args, own)[2]
+    profile = blind.sandbox(own)[2]
     close, reopen, lock = profile.index('(deny file-read-data (subpath "/"))'), profile.index("(allow file-read-data"), profile.rindex("(deny file-write*")
     assert profile.index('(subpath "/data")') < close < reopen < lock and profile.count("(allow file-read") == 1
     opened = {json.loads(p) for p in re.findall(r'\(subpath ("[^"]*")\)', profile[reopen:lock])}
@@ -155,8 +158,8 @@ def test_a_session_may_read_only_its_own_folder(isolated):
 
 
 def test_every_protected_place_is_covered_by_name(isolated):
-    x = blind.limits(*isolated)
-    assert x["data"] == ["/data", "/Users/x/Library/CloudStorage/a b"] and blind.uncovered(x) == []
+    x = blind.limits(isolated[1])
+    assert {"/data", "/Users/x/Library/CloudStorage/a b", "/rules", str(blind.SUPPORT.resolve())} == set(x["data"]) and blind.uncovered(x) == []
     assert blind.uncovered({**x, "open": [*x["open"], "/data/library"]}) == ["/data"]
     assert blind.uncovered({**x, "open": [*x["open"], "/Users/x"]}) == ["/Users/x/Library/CloudStorage/a b"]
 
@@ -190,3 +193,84 @@ def test_reading_keeps_the_first_failure(tmp_path):
     both = out["forms"]["both"]
     assert both["sessions"] == 1 and both["readInFullAtFirst"] == 0 and both["attempts"] == 2 and both["countedInTheEnd"] == 1
     assert both["tokensOfAllAttempts"]["new"] == 12 and out["attempts"][0]["unread"] == ["b.csv"] and out["attempts"][1]["problems"] == []
+
+
+def test_no_settings_no_session(isolated):
+    """Without SpinLab's settings nobody knows where the real data is, so nothing starts."""
+    (blind.SUPPORT / "library_settings.json").unlink()
+    with pytest.raises(OSError):
+        blind.sandbox(isolated[1])
+
+
+def test_the_read_tool_of_a_codex_session_stays_in_its_folder(tmp_path):
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "notes.md").write_text("3ω")
+    (own / "a.png").write_bytes(b"png")
+    (tmp_path / "answers.json").write_text("secret")
+    (own / "link.md").symlink_to(tmp_path / "answers.json")
+    ok, items = blind.read_tool(own, "notes.md")
+    assert ok and items == [{"type": "inputText", "text": "3ω"}]
+    assert blind.read_tool(own, str(own / "a.png"))[1][0]["imageUrl"].startswith("data:image/png;base64,")
+    for path in ("../answers.json", str(tmp_path / "answers.json"), "link.md", "/etc/hosts", ".", "", None):
+        ok, items = blind.read_tool(own, path)
+        assert not ok and "outside" in items[0]["text"] and "secret" not in items[0]["text"]
+    assert blind.read_tool(own, "missing.md") == (False, [{"type": "inputText", "text": "File does not exist."}])
+
+
+FAKE = """import json, sys
+say = lambda x: print(json.dumps(x), flush=True)
+isolated, limit = sys.argv[1] == "yes", sys.argv[2] == "limit"
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("method") == "initialize": say({"id": m["id"], "result": {}})
+    if m.get("method") == "thread/start":
+        say({"id": m["id"], "result": {"isolatedDynamicTools": isolated, "model": m["params"]["model"], "instructionSources": [], "thread": {"id": "t", "turns": []}}})
+    if m.get("method") == "turn/start":
+        say({"id": m["id"], "result": {}})
+        if limit:
+            say({"method": "turn/completed", "params": {"turn": {"status": "failed", "error": {"message": "usage limit"}}}})
+        else: say({"id": 7, "method": "item/tool/call", "params": {"tool": "Read", "arguments": {"file_path": "a.csv"}}})
+    if m.get("id") == 7:
+        assert m["result"]["success"]
+        say({"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {"total": {"inputTokens": 100, "cachedInputTokens": 60, "cacheWriteInputTokens": 0, "outputTokens": 5}}}})
+        say({"method": "item/completed", "params": {"item": {"type": "agentMessage", "text": '{"answers": [{"sample": "PN1"}]}'}}})
+        say({"method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+"""
+
+
+@pytest.mark.parametrize("isolated, limit", [("yes", "no"), ("yes", "limit"), ("no", "no")])
+def test_a_codex_session_leaves_the_same_record_as_a_claude_session(tmp_path, isolated, limit):
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "a.csv").write_text("1,2")
+    (tmp_path / "fake.py").write_text(FAKE)
+    blind.converse([sys.executable, str(tmp_path / "fake.py"), isolated, limit], own, "question", "gpt", "medium", tmp_path / "log", 20, dict(os.environ))
+    log = blind.read_log(tmp_path / "log")
+    problems = blind.audit({"files": {"a.csv": "", "task.md": ""}, "samples": ["PN1"]}, own, log)
+    if (isolated, limit) == ("yes", "no"):
+        assert problems == [] and log["models"] == ["gpt"] and log["tools"] == ["Read"] and log["tokens"] == {"input": 100, "output": 5, "new": 45}
+    else:
+        assert "ended with an error" in problems and blind.broken_off(log)
+
+
+def test_an_attempt_without_any_answer_does_not_use_up_the_four(tmp_path, monkeypatch):
+    """A usage limit stops an attempt before it reads anything. It stays on record, but the question was never put."""
+    folder, place = tmp_path / "pilot", tmp_path / "sessions/pilot/session01"
+    place.mkdir(parents=True)
+    (place / "task.md").write_text("q")
+    session = {"id": "session01", "form": "both", "samples": ["PN1"], "files": {"task.md": blind.digest(place / "task.md")}}
+    blind.save(folder / "sessions.json", [session])
+    blind.save(folder / blind.ANSWERS, {})
+    blind.save(folder / "seal.json", {n: blind.digest(folder / n) for n in (blind.ANSWERS, "sessions.json")})
+    asked = []
+
+    def client(args, place, prompt, log):
+        asked.append(prompt)
+        ended = len(asked) > 6
+        log.write_text("\n".join(map(json.dumps, [{"type": "assistant", "message": {"model": "m", "content": []}},
+                                                  {"type": "result", "is_error": not ended, "result": '{"answers": [{"sample": "PN1"}]}' if ended else "usage limit"}])))
+    monkeypatch.setattr(blind, "participant", client)
+    monkeypatch.setattr(blind.time, "sleep", lambda s: None)
+    blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "m", "jobs": 1, "hours": 1}), folder)
+    assert len(asked) == 7 and (folder / "logs/session01.jsonl").exists() and len(list((folder / "logs").glob("*.void*.jsonl"))) == 6
