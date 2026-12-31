@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 enum LibraryLayoutVersion: Int, Codable, Equatable, Sendable {
     case v1 = 1
@@ -164,12 +165,11 @@ enum LibraryLayoutRouter {
         }
     }
 
-    static func writeV2Marker(at rootURL: URL, fileManager: FileManager = .default) throws {
+    /// The migration sentinel already prepared the folder. Never rebuild a lost target.
+    static func writeV2Marker(at rootURL: URL) throws {
         let url = markerURL(at: rootURL)
-        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         let data = try encoder.encode(LibraryLayoutMarker(version: LibraryLayoutVersion.v2.rawValue))
-        try data.write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: url)
     }
 }

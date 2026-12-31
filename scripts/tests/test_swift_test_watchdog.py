@@ -397,5 +397,88 @@ class SwiftTestWatchdogTests(unittest.TestCase):
             self.assertFalse(is_pid_alive(pids["child"]), "child leaked on log open failure")
 
 
+class DetachedWriterTests(unittest.TestCase):
+    def test_lost_watchdog_and_storage_limits(self):
+        # The SwiftPM helper has its own session. ps cannot be relied on in a sandbox.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "probe.c"
+            source.write_text(r"""
+#include "TestRunGuard.h"
+int main(int argc, char **argv) {
+    if (argc == 1) {
+        // Half-hour disk samples from the incident, in decimal GB.
+        double samples[] = {72.3,67.9,59.2,50.7,43.4,35.2,30.2,18,15,12.2,6.2,0.9,0.1};
+        for (int i=0; i<13; i++)
+            if (unsafe_space(samples[i]*1e9, 0) != (i >= 5)) return 1;
+        if (!unsafe_space(49e9, 1) || unsafe_space(50e9, 1)) return 2;
+        if (!over_budget(50000,0) || !over_budget(1,5000000000ULL) || over_budget(49999,1)) return 3;
+        return 0;
+    }
+    if (argc == 2) {
+        uint64_t entries = 49999, bytes = 0;
+        count_files(open(argv[1], O_RDONLY | O_DIRECTORY), 0, &entries, &bytes);
+        return 4;
+    }
+    guard_test_run(argv[1]);
+    puts("started"); fflush(stdout);
+    for (int i = 0; i < 1200; ++i) {
+        FILE *file = fopen(argv[2], "a");
+        if (!file) return 2;
+        fputc('x', file);
+        fclose(file);
+        usleep(10000);
+    }
+    return 1;
+}
+""")
+            probe = root / "probe"
+            subprocess.run(["cc", "-pthread", "-I", str(REPO_ROOT / "Tests/TestFilesBoundary"),
+                            str(source), "-o", str(probe)], check=True, timeout=30)
+            subprocess.run([probe], check=True, timeout=5)
+            full = subprocess.run([probe, root], capture_output=True, timeout=5)
+            self.assertEqual(full.returncode, 75)
+            self.assertIn(b"temporary storage limit", full.stderr)
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                ready = root / str(sig)
+                command = [sys.executable, "-c", """
+import pathlib, subprocess, sys
+p = subprocess.Popen(sys.argv[1:3]+[sys.argv[3]+".writes"], start_new_session=True, stdout=subprocess.PIPE,
+                     stderr=open(sys.argv[3]+".log", "wb"))
+assert p.stdout.readline() == b'started\\n'
+pathlib.Path(sys.argv[3]).touch()
+sys.exit(p.wait())
+""", str(probe), str(root), str(ready)]
+                with subprocess.Popen([sys.executable, str(WATCHDOG), "--artifact-dir", tmp, "--",
+                                       *command], stderr=subprocess.PIPE) as owner:
+                    try:
+                        for _ in range(100):
+                            if ready.exists() or owner.poll() is not None:
+                                break
+                            time.sleep(.05)
+                        self.assertTrue(ready.exists())
+                        writes = ready.with_suffix(".writes")
+                        for _ in range(100):
+                            if writes.exists() and writes.stat().st_size:
+                                break
+                            time.sleep(.01)
+                        self.assertGreater(writes.stat().st_size, 0)
+                        owner.send_signal(sig)
+                        _, watchdog_log = owner.communicate(timeout=7)
+                        for _ in range(100):
+                            err = ready.with_suffix(".log").read_bytes()
+                            if err:
+                                break
+                            time.sleep(.05)
+                        self.assertRegex(err, b"watchdog gone|test parent gone")
+                        size = writes.stat().st_size
+                        time.sleep(.3)
+                        self.assertEqual(writes.stat().st_size, size)
+                        self.assertNotIn(b"test_helpers_still_active", watchdog_log)
+                    finally:
+                        if owner.poll() is None:
+                            owner.kill()
+
+
 if __name__ == "__main__":
     unittest.main()

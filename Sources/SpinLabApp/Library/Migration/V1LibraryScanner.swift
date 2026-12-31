@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 // MARK: - WP8 — read-only scan of a V1 Library
@@ -263,11 +264,7 @@ struct V1LibraryScanner {
         )
     }
 
-    static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return decoder
-    }()
+    static let decoder = LibraryJSON.decoder()
 }
 
 /// The digest and manifest of every file of a Library folder, so "the source did not change" is a comparison.

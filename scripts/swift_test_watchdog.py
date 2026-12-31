@@ -18,6 +18,7 @@ When tests fail, it saves and prints a record of what was going on at that momen
 from __future__ import annotations
 
 import argparse
+import fcntl
 import collections
 import datetime as dt
 import json
@@ -455,6 +456,10 @@ def run_watchdog(args: argparse.Namespace) -> int:
     log_path = artifact_dir / "output.log"
     meta_path = artifact_dir / "metadata.json"
     notes_path = artifact_dir / "notes.tsv"
+    # The helper cannot rely on ps or process groups. Closing this file also works on SIGKILL.
+    owner = (artifact_dir / "owner").open("xb")
+    helpers = (artifact_dir / "helpers").open("xb")
+    fcntl.flock(owner, fcntl.LOCK_EX)
     lines_seen: List[Tuple[float, str]] = []
     loads: List[Tuple[float, float]] = []
 
@@ -488,9 +493,12 @@ def run_watchdog(args: argparse.Namespace) -> int:
             stderr=subprocess.PIPE,
             start_new_session=True,
             bufsize=0,
-            env=dict(os.environ, SPINLAB_TEST_NOTES=str(notes_path)),
+            env=dict(os.environ, SPINLAB_TEST_NOTES=str(notes_path),
+                     SPINLAB_WATCHDOG_LEASE=str(artifact_dir.resolve())),
         )
     except BaseException:
+        owner.close()
+        helpers.close()
         signal.signal(signal.SIGINT, prev_sigint)
         signal.signal(signal.SIGTERM, prev_sigterm)
         raise
@@ -542,6 +550,7 @@ def run_watchdog(args: argparse.Namespace) -> int:
         with log_path.open("wb") as log_file:
             while True:
                 if interrupted_sig is not None:
+                    owner.close()
                     terminate_owned_tree(root_pid, root_pgid, args.term_grace_sec)
                     exit_code = 128 + interrupted_sig
                     hang_reason = f"interrupted_by_signal_{interrupted_sig}"
@@ -642,12 +651,25 @@ def run_watchdog(args: argparse.Namespace) -> int:
                 except subprocess.TimeoutExpired:
                     pass
     finally:
+        owner.close()
         if proc.poll() is None or find_owned_processes(root_pid, root_pgid):
             terminate_owned_tree(root_pid, root_pgid, args.term_grace_sec)
             try:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 pass
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                fcntl.flock(helpers, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    exit_code = EXIT_MAX_TIMEOUT
+                    hang_reason = "test_helpers_still_active"
+                    break
+                time.sleep(.05)
+        helpers.close()
         sel.close()
         signal.signal(signal.SIGINT, prev_sigint)
         signal.signal(signal.SIGTERM, prev_sigterm)

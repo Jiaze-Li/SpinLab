@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 
 extension LibraryStore {
     /// The Sample's history, newest first. A history that cannot be read is an error, never an empty one.
@@ -33,8 +34,7 @@ extension LibraryStore {
 
     private func readChangeLog(at url: URL) throws -> [LibrarySampleChangeLogEntry] {
         guard fileManager.fileExists(atPath: url.path) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         return try decoder.decode([LibrarySampleChangeLogEntry].self, from: Data(contentsOf: url))
     }
 

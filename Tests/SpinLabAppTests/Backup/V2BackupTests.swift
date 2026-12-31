@@ -3,8 +3,9 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
+// Limit simultaneous fixtures competing for the global commit lock. The writer test still races a real thread.
 /// WP0 — consistent Storage v2 backup and restore (design-11 §6.6.3, WP0 list).
-@Suite("WP0: consistent V2 backup and restore", .isolatedWriteLease)
+@Suite("WP0: consistent V2 backup and restore", .isolatedWriteLease, .serialized)
 struct V2BackupTests {
     typealias S = V2BackupTestSupport
 
@@ -128,6 +129,17 @@ struct V2BackupTests {
         #expect(S.partials(in: lib.backupDirectory).isEmpty)
     }
 
+    @Test("A zero important-usage estimate still permits a verified snapshot when ordinary free space suffices")
+    func zeroEstimateWithFreeSpace() throws {
+        let lib = try S.makeRichLibrary(withPending: false)
+        defer { lib.cleanup() }
+        let service = lib.service()
+        service.importantUsageCapacity = { _ in 0 }
+        let snapshot = try service.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory)
+        let manifest = try service.verifyBackup(at: snapshot)
+        #expect(manifest.assetCounts.datasets == 1)
+    }
+
     @Test("A read-only instance, too little space and a backup folder inside the Library all refuse and write nothing")
     func refusals() throws {
         let lib = try S.makeRichLibrary(withPending: false)
@@ -140,7 +152,7 @@ struct V2BackupTests {
         #expect(!FileManager.default.fileExists(atPath: lib.backupDirectory.path))
 
         let small = lib.service()
-        small.availableCapacity = { _ in 10 }
+        small.importantUsageCapacity = { _ in 10 }
         #expect(throws: V2BackupError.self) { _ = try small.createBackup(rootURL: lib.root, backupDirectory: lib.backupDirectory) }
         // F-eb02d: a refusal for space creates nothing at the destination, not even its folder.
         #expect(!FileManager.default.fileExists(atPath: lib.backupDirectory.path))

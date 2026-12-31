@@ -144,19 +144,19 @@ struct RawPlotStore {
         }
         let folder = imagesURL(record.sampleUID, record.sourceID)
         if !images.isEmpty { try fileManager.createDirectory(at: folder, withIntermediateDirectories: true) }
-        for (name, data) in images { try data.write(to: folder.appending(path: name), options: .atomic) }
+        for (name, data) in images { try AtomicFileWriter.writeInExistingDirectory(data, to: folder.appending(path: name)) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let curvesURL = curvesURL(record.sampleUID, record.sourceID)
         try fileManager.createDirectory(at: curvesURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let curvesData = try encoder.encode(RawPlotCurves(sourceID: record.sourceID, sampleUID: record.sampleUID, curves: curves))
-        try curvesData.write(to: curvesURL, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(curvesData, to: curvesURL)
         var record = record
         record.curvesSHA256 = AssetHashing.sha256Hex(curvesData)
         let url = recordURL(record.sampleUID, record.sourceID)
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         encoder.outputFormatting.insert(.prettyPrinted)
-        try encoder.encode(record).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(record), to: url)
         guard fileManager.fileExists(atPath: folder.path) else { return }
         for old in try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where images[old.lastPathComponent] == nil {
             try fileManager.removeItem(at: old)
@@ -218,7 +218,7 @@ struct RawPlotStore {
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
-        try encoder.encode(groups).write(to: url, options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(groups), to: url)
     }
 
     func removeGroups(notIn liveSampleUIDs: Set<String>) throws -> Int {

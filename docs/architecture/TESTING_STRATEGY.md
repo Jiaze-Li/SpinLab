@@ -265,9 +265,11 @@ run worthless, so everything that can still ask for a change comes before it.
 - **A full run during development** is only for a problem that targeted tests cannot show:
   `--diagnostic --reason "what needs the full run"`. It is never evidence for a merge. Do not run the
   unchanged baseline as a routine.
-- **Plan at the start, run in order.** List the complete required set up front from
-  [Closeout Scope](#closeout-scope) and the task, including the slow checks and the environment they
-  need. Postponing a check never removes it: a missing or stale required result blocks the merge.
+- **Plan at the start, confirm before each push.** Before editing, list the files you expect to change, the
+  checks they require ([Closeout Scope](#closeout-scope) and the task) and the environment of each, such as Jack's
+  Mac. Before each push, compare that list with the actual change through `python3 scripts/delivery_checks` and
+  `MAC_ONLY` in `scripts/run_python_tests.py`, because a fix can require more, and run the existing quick checks first.
+  Postponing a check never removes it: a missing or stale required result blocks the merge.
 - **Evidence belongs to one commit.** Any later commit needs the slow checks again, so make optional
   edits before step 4 or not at all. A valid result for the same commit, inputs and environment is not
   repeated, also not because another agent took over. Results of steps 1 and 2 go into the PR
@@ -533,6 +535,15 @@ change takes the strictest row. Stricter task or project acceptance still applie
   verifies filesystem access.
 
 ## Test files are always deleted
+
+The Swift test bundle checks its original parent and, under the watchdog, a per-run file lock.
+A helper in another process group exits when either disappears, even when the sandbox denies
+process listing. The watchdog checks a second lock for surviving helpers before returning.
+The bundle samples its private temporary tree without following symlinks every three seconds
+and stops at 50,000 entries or 5 GB of allocated blocks. On local machines it also requires
+50 GB free to start and stops below 40 GB. These are sampled limits, so bursts can overshoot.
+They do not limit writes outside the temporary tree or cumulative rewrites of one file.
+
 
 Every test process works in one private temporary folder, `spinlab-tests.<random>`, that is deleted
 when the process ends, whether it passed, failed, crashed or was killed. No test has to clean up

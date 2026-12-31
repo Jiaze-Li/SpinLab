@@ -5,6 +5,7 @@
 //
 // Isolated on purpose: C and libSystem only, no SpinLab module, and part of the test bundle only.
 #include "TestFilesBoundary.h"
+#include "TestRunGuard.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -59,6 +60,7 @@ __attribute__((constructor)) static void enter(void) {
     const char *parent = getenv("SPINLAB_TEST_FILES");  // a child of a test process shares its folder
     if (parent && stat(parent, &info) == 0 && S_ISDIR(info.st_mode)) {
         strlcpy(folder, parent, sizeof folder);
+        guard_test_run(folder);
         return;
     }
     char cache[PATH_MAX], now[PATH_MAX];
@@ -77,5 +79,6 @@ __attribute__((constructor)) static void enter(void) {
     setenv("SPINLAB_TEST_FILES", folder, 1);
     setenv("TMPDIR", slash, 1);
     setenv("DIRHELPER_USER_DIR_SUFFIX", name, 1);
+    guard_test_run(folder);
     if (!confstr(_CS_DARWIN_USER_TEMP_DIR, now, sizeof now) || strcmp(now, slash)) stop("macOS still uses the shared temporary folder");
 }

@@ -69,7 +69,7 @@ struct V563SeriesVisualPlannerSourceInspectionTests {
 
     @Test("3ω manifest cache ordering derives from planner output")
     func threeOmegaManifestCacheOrderingDerivesFromPlannerOutput() throws {
-        let cacheSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaWorkspaceStore+ManifestCache.swift")
+        let cacheSource = try loadSource("Sources/SpinLabApp/Workbench/Workflows/ThreeOmega/State/ThreeOmegaFormalFigure.swift")
         // Field sweeps build their manifest in `fieldSweepManifestPayload`, shared by the page cache and
         // automatic plotting (#452).
         let buildPayload = try #require(extractFunction("fieldSweepManifestPayload", from: cacheSource))

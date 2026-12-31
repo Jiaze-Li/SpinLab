@@ -325,10 +325,6 @@ extension XYRotationWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 extension XYRotationWorkspaceStore: ActiveChartProviding {
 
-    var activeChartPNG: Data? { tabs.activeImageData }
-
-    var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }
-
     var activeChartSampleKeys: [String] { cachedSampleKeys }
 
     func buildActiveChartMetrics() -> [PendingMetricEntry] {
@@ -444,11 +440,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             generatedAt: Date()
         )
     }
-
-    var activeImageData: Data? { tabs.activeImageData }
-    var activePdfData: Data? { tabs.activePdfData }
-    var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
-    var seriesLabelOverrides: [String: String] { tabs.activeSeriesLabelOverrides }
 
     var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
     var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }

@@ -22,18 +22,9 @@ final class AnalysisVault {
     /// The library root path that was used to configure persistence, if any.
     @ObservationIgnored private(set) var libraryRootPath: String?
 
-    @ObservationIgnored private static let encoder: JSONEncoder = {
-        let e = JSONEncoder()
-        e.dateEncodingStrategy = .iso8601
-        e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return e
-    }()
+    @ObservationIgnored private static let encoder = LibraryJSON.encoder()
 
-    @ObservationIgnored private static let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }()
+    @ObservationIgnored private static let decoder = LibraryJSON.decoder()
 
     // MARK: - Persistence configuration
 
@@ -104,7 +95,7 @@ final class AnalysisVault {
             let dir = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let data = try Self.encoder.encode(pack)
-            try data.write(to: url, options: .atomic)
+            try AtomicFileWriter.writeInExistingDirectory(data, to: url)
         } catch {
             AppLogger.shared.error(.library, "AnalysisVault: saved analysis could not be written",
                                    metadata: ["pack": pack.id.uuidString, "reason": error.localizedDescription])

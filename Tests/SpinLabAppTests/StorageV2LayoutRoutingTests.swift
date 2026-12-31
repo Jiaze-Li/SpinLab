@@ -139,6 +139,9 @@ struct StorageV2LayoutRoutingTests {
         // 2f. Marker v2 without records/
         let v2MissingRecords = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: v2MissingRecords) }
+        try FileManager.default.createDirectory(
+            at: LibraryLayoutRouter.markerURL(at: v2MissingRecords).deletingLastPathComponent(), withIntermediateDirectories: true
+        )
         try LibraryLayoutRouter.writeV2Marker(at: v2MissingRecords)
         #expect(store.resolveLayout(at: v2MissingRecords).isInvalid)
 

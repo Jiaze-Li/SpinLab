@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 // MARK: - Task 11 P2a — the mapped form of `measurement_table_v1` (codec version 2)
@@ -137,8 +138,7 @@ extension MeasurementTableCodec {
             rawMetadata: dataset.rawMetadata, mappingProvenance: dataset.mappingProvenance,
             effectiveContextSnapshot: dataset.effectiveContext
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         return StandardizedDatasetContent(format: format, files: [
             StandardizedFile(name: columnsFile, data: try encoder.encode(stored)),
             StandardizedFile(name: valuesFile, data: encodeValues(dataset.columns.map(\.values), rowCount: dataset.rowCount))

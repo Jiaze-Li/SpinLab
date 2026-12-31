@@ -44,11 +44,11 @@ struct MigrationReport: Codable, Equatable {
     }
 
     func write(to directory: URL, fileManager: FileManager = .default) throws {
+        try LibraryWriteLease.shared.ensureWritable(directory)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(self).write(to: Self.reportURL(directory: directory, migrationID: migrationID), options: .atomic)
-        try Data(summaryText.utf8).write(to: Self.summaryURL(directory: directory, migrationID: migrationID), options: .atomic)
+        let encoder = LibraryJSON.encoder(.manifest)
+        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(self), to: Self.reportURL(directory: directory, migrationID: migrationID))
+        try AtomicFileWriter.writeInExistingDirectory(Data(summaryText.utf8), to: Self.summaryURL(directory: directory, migrationID: migrationID))
     }
 
     var summaryText: String {

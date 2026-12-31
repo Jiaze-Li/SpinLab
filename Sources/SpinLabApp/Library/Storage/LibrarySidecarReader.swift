@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 /// Distinguishes why a sidecar failed to load, so callers can react differently
@@ -28,11 +29,7 @@ protocol LibrarySidecarReaderCapability {
 }
 
 struct LibrarySidecarReader: LibrarySidecarReaderCapability {
-    private let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }()
+    private let decoder = LibraryJSON.decoder()
 
     func loadSidecar(atPath path: String) -> Result<SpinLabFileSidecar, SidecarReadError> {
         loadSidecar(at: URL(fileURLWithPath: path))

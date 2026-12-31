@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SpinLabCore
 import Observation
 
 enum WorkflowGallerySortOrder: String, CaseIterable, Identifiable {
@@ -291,8 +292,7 @@ final class WorkflowGalleryState {
         let manifestURL = libraryRootURL.appending(path: item.manifestPath)
         if FileManager.default.fileExists(atPath: manifestURL.path),
            let data = try? Data(contentsOf: manifestURL) {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
+            let decoder = LibraryJSON.decoder()
             if let decoded = try? decoder.decode(WorkbenchRunManifest.self, from: data) {
                 self.manifest = decoded
                 self.manifestLoadingError = nil

@@ -104,19 +104,16 @@ struct SampleRecordStore {
 
     /// Never creates the folder: a Sample that is gone stays gone.
     private func store(_ sample: LibrarySample, in sampleURL: URL) throws -> LibrarySample {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         let data = try encoder.encode(sample)
-        try data.write(to: url(in: sampleURL), options: .atomic)
+        try AtomicFileWriter.writeInExistingDirectory(data, to: url(in: sampleURL))
         library.invalidateNodeCache(at: sampleURL)
         library.invalidateNodeCache(at: sampleURL.deletingLastPathComponent())
         return try Self.decode(data)
     }
 
     private static func decode(_ data: Data) throws -> LibrarySample {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        let decoder = LibraryJSON.decoder()
         return try decoder.decode(LibrarySample.self, from: data)
     }
 }

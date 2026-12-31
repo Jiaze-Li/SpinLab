@@ -61,7 +61,7 @@ struct WP1SourceIngestTests {
         #expect(stored.sourceMTime == ISO8601DateFormatter().string(from: modified))
         #expect(try reopened.effectiveChannels(sourceID: receipt.sourceID, rootURL: s.root) == [EffectiveChannel(id: "ch1", role: "Vxy")])
         let record = try #require(try reopened.listAssets(forSampleUID: s.uidA, rootURL: s.root).first)
-        #expect(record.format == LibraryAssetService.genericSourceFormat && record.originalFilename == "AHE_sweep.dat")
+        #expect(record.format == "source_file_v1" && record.originalFilename == "AHE_sweep.dat")
         // The Library copy is byte-identical and there is no Dataset.
         #expect(try reopened.readSource(sourceID: receipt.sourceID, rootURL: s.root).bytes == Self.sample)
         #expect(try rowCount(s, "asset_dependencies") == 0)

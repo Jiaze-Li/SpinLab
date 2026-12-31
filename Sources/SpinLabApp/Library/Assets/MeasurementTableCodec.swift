@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 // MARK: - WP2 — standard table Dataset (`measurement_table_v1`)
@@ -86,8 +87,7 @@ struct MeasurementTableCodec: DatasetPayloadCodec {
             },
             rawMetadata: measurement.rawMetadata
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let encoder = LibraryJSON.encoder(.manifest)
         let bytes = encodeValues(measurement.signals.map(\.values), rowCount: measurement.rowCount)
         return StandardizedDatasetContent(format: format, files: [
             StandardizedFile(name: columnsFile, data: try encoder.encode(stored)),

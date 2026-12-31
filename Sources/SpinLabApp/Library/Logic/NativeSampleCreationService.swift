@@ -460,7 +460,7 @@ struct NativeSampleCreationService {
                         let currentIndexData = try? Data(contentsOf: indexURL)
                         if currentIndexData != originalIndexData {
                             do {
-                                try originalIndexData.write(to: indexURL, options: .atomic)
+                                try AtomicFileWriter.writeInExistingDirectory(originalIndexData, to: indexURL)
                             } catch {
                                 rollbackFailures.append("Failed to restore original library_index.json: \(error.localizedDescription)")
                             }

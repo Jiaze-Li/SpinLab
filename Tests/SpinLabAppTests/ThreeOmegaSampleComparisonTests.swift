@@ -234,6 +234,7 @@ struct ThreeOmegaSampleComparisonTests {
         #expect(r.notComparableGroups[0].distinctAngles == [0.0])
         #expect(r.deviceSeries.count == 2)
         let notes = ThreeOmegaSampleComparison.notes(r, view: .byTemperature)
+        #expect(!notes.contains { $0.contains("No temperature was measured") })
         #expect(notes.contains { $0.contains("one crystal angle only") && $0.contains("0deg_A") && $0.contains("0deg_B") })
     }
 
@@ -245,11 +246,14 @@ struct ThreeOmegaSampleComparisonTests {
             datasetID: "ds-2w", revision: 1, sourceID: "src-1", sampleUID: "smp-1",
             harmonic: 2, device: "30deg", concerns: []
         )
-        let manifest2w = ThreeOmegaWorkspaceStore.fieldSweepManifestPayload(
+        s.sampleID = "S1#70"
+        let manifest2w = ThreeOmegaFormalFigure.fieldSweepManifestPayload(
             .fieldSweep3omega, workflowID: "3w", device: "30deg", deviceMode: "single", devices: ["30deg"],
             inputFiles: ["ds-2w"], fieldSweeps: [s], seriesOrder: nil,
             titleTemplate: "#tab #device #sample", titleTokens: ["sample": "S1"]
         )
+        #expect(manifest2w.series.map(\.sourceRef) == ["ds-2w"])
+        #expect(manifest2w.series.map(\.sampleID) == ["S1#70"])
         #expect(manifest2w.title.contains("R(2ω)"))
         #expect(manifest2w.axisMapping.yField.contains("R(2ω)"))
         #expect(manifest2w.semanticParams["harmonic"] == "2ω")
