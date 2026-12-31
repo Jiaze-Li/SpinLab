@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 @testable import SpinLabApp
@@ -132,6 +133,61 @@ struct InboxAgentApplyTests {
         #expect(Self.treeState(outside).isEmpty)
         #expect(Self.read("escape.csv", in: archive.deletingLastPathComponent()) == nil)
         #expect(Self.read("a/file.csv", in: input) == "changed")
+    }
+
+    /// The access rule of a locked archive: anyone may add, nobody may rename, replace or delete, and what is made
+    /// inside inherits that at once. A nil rule takes it off again.
+    private static func setAccessRule(_ rule: String?, on url: URL) throws {
+        let acl = try #require(rule.map { acl_from_text($0) } ?? acl_init(0))
+        defer { acl_free(UnsafeMutableRawPointer(acl)) }
+        try #require(acl_set_file(url.path, ACL_TYPE_EXTENDED, acl) == 0, "\(String(cString: strerror(errno)))")
+    }
+
+    private static let addOnly = "!#acl 1\ngroup:ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C:everyone:12:"
+        + "deny,file_inherit,directory_inherit:delete,delete_child\n"
+
+    private static func unlock(_ root: URL) {
+        try? setAccessRule(nil, on: root)
+        for case let url as URL in FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) ?? .init() {
+            try? setAccessRule(nil, on: url)
+        }
+    }
+
+    @Test("a locked archive that refuses rename and delete still takes new files, and nothing in it is replaced")
+    func lockedArchiveTakesNewFiles() throws {
+        let input = try Self.tempFolder("input")
+        let archive = try Self.tempFolder("locked")
+        defer {
+            Self.unlock(archive)
+            [input, archive].forEach { try? FileManager.default.removeItem(at: $0) }
+        }
+        try Self.write("new", "a/new.csv", in: input)
+        try Self.write("mine", "a/taken.csv", in: input)
+        try Self.setAccessRule(Self.addOnly, on: archive)
+        try Self.write("theirs", "a/taken.csv", in: archive)
+        // The lock is real: what is inside can be neither renamed nor deleted.
+        let taken = archive.appending(path: "a/taken.csv", directoryHint: .notDirectory)
+        guard case .failed = AtomicFileWriter.renameWithoutReplacing(taken, to: archive.appending(path: "a/other.csv")) else {
+            Issue.record("the folder allowed a rename"); return
+        }
+        #expect(throws: (any Error).self) { try FileManager.default.removeItem(at: taken) }
+
+        let writer = InboxAgentArchiveWriter(archiveRoot: archive)
+        let new = input.appending(path: "a/new.csv"), mine = input.appending(path: "a/taken.csv")
+        #expect(writer.add(source: new, expectedSHA256: Self.sha("new"), at: "a/new.csv") == .added)
+        #expect(writer.add(source: new, expectedSHA256: Self.sha("new"), at: "3w/PN1 001/0deg/new.csv") == .added)
+        #expect(writer.add(source: new, expectedSHA256: Self.sha("new"), at: "a/new.csv") == .alreadyPresent)
+        #expect(writer.add(source: mine, expectedSHA256: Self.sha("mine"), at: "a/taken.csv") == .conflict)
+        guard case .failed = writer.add(source: new, expectedSHA256: Self.sha("planned"), at: "a/changed.csv") else {
+            Issue.record("a changed file was added"); return
+        }
+        // Exactly the two new files, and no staging copy that could never be removed.
+        let files = Self.treeState(archive).filter { $0.value != "dir" }.keys.sorted()
+        #expect(files == ["3w/PN1 001/0deg/new.csv", "a/new.csv", "a/taken.csv"])
+        #expect(Self.read("a/taken.csv", in: archive) == "theirs")
+        #expect(Self.read("a/new.csv", in: input) == "new")
+        // What was added is held by the folder's rule too.
+        #expect(throws: (any Error).self) { try FileManager.default.removeItem(at: archive.appending(path: "a/new.csv")) }
     }
 
     @Test("the no-replace rename refuses a taken name")
