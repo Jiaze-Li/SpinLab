@@ -209,15 +209,9 @@ final class LibraryFeatureStore {
     func refreshLibraryWriteLease() {
         let rootURL = librarySettings.rootPath.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
         libraryWriteState = LibraryOpenGuard.acquire(LibraryWriteLease.shared, rootURL: rootURL)
-        guard libraryWriteState == .writable, let rootURL else {
-            if case let .readOnly(reason) = libraryWriteState { libraryDrawerError = reason }
-            return
-        }
-        if let error = LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL).errorMessage {
-            libraryDrawerError = error
-            return
-        }
-        if case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) { onWritableV2LibraryOpened?(rootURL) }
+        let outcome = LibraryOpenTasks(libraryStore: libraryStore).open(rootURL: rootURL, state: libraryWriteState)
+        libraryDrawerError = outcome.errorMessage
+        if let root = outcome.openedRoot { onWritableV2LibraryOpened?(root) }
     }
 
     func configureFacade(

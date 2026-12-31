@@ -33,15 +33,4 @@ struct RulesFileStepsTests {
         try Data("{\"a\":1}".utf8).write(to: legacy)
         #expect(RulesFileSteps.readLegacyForBackup(legacy) == Data("{\"a\":1}".utf8))
     }
-
-    @Test("Workflow schema version: missing file and broken file both give nil")
-    func workflowSchemaVersion() throws {
-        let dir = try tempDir()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        #expect(WorkflowRulesMigration.workflowSchemaVersion(in: dir) == nil)
-        try Data("not json".utf8).write(to: dir.appendingPathComponent("workflow.json"))
-        #expect(WorkflowRulesMigration.workflowSchemaVersion(in: dir) == nil)
-        try Data("{\"version\":4}".utf8).write(to: dir.appendingPathComponent("workflow.json"))
-        #expect(WorkflowRulesMigration.workflowSchemaVersion(in: dir) == 4)
-    }
 }

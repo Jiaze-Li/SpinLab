@@ -1,64 +1,10 @@
 import Foundation
 
-// MARK: - WP1 step ④ — coordination of ingest → standardize (and the auto-plot follow-up row)
-//
-// The only place where the independent steps are called one after another. Ingest and
-// standardization never call each other; this layer sequences them and owns the
-// `coordinator_followup` row that remembers an automatic-plot intent across a crash.
-
+/// Standardization operation identity and durable follow-up requests shared by Inbox and the coordinator.
 extension LibraryAssetService {
     /// Operation ID of the standardize step that belongs to an ingest operation.
     static let standardizeOperationSuffix = "-std"
     static func standardizeOperationID(forIngest operationID: String) -> String { operationID + standardizeOperationSuffix }
-
-    /// Sequential ingest then standardize. Standardization problems never undo the stored Source:
-    /// a refusal is reported through an empty `datasetIDs`; a technical error is thrown after the
-    /// Source is already safe, and a retry only repeats the standardize step.
-    func ingestAsset(
-        sourceFileURL: URL,
-        adapter: (any AssetStandardizationAdapter)?,
-        targetSampleUID: String,
-        operationID: String,
-        reuseSourceID: String? = nil,
-        context: SourceContextInput? = nil,
-        effectiveChannels: [EffectiveChannel]? = nil,
-        autoPlotIntent: AutoPlotIntent? = nil,
-        rootURL: URL
-    ) throws -> AssetIngestResult {
-        let receipt = try ingestSource(
-            SourceIngestRequest(
-                sourceFileURL: sourceFileURL, targetSampleUID: targetSampleUID, operationID: operationID,
-                context: context ?? SourceContextInput(legacyPath: sourceFileURL.path),
-                effectiveChannels: effectiveChannels, reuseSourceID: reuseSourceID
-            ),
-            rootURL: rootURL
-        )
-        let standardizeOp = Self.standardizeOperationID(forIngest: operationID)
-        // A replay keeps the intent persisted by the first attempt and ignores a newly supplied one.
-        if let autoPlotIntent, try !operationExists(standardizeOp, rootURL: rootURL) {
-            try recordFollowup(
-                standardizeOperationID: standardizeOp, sourceID: receipt.sourceID,
-                kind: Self.autoPlotFollowupKind, requestJSON: encodeJSON(autoPlotIntent), rootURL: rootURL
-            )
-        }
-        let storedIntent = try followupIntent(standardizeOperationID: standardizeOp, rootURL: rootURL)
-        let result = try standardizeSource(
-            sourceID: receipt.sourceID, adapter: adapter, operationID: standardizeOp, rootURL: rootURL
-        )
-        switch result {
-        case let .standardized(datasetIDs, revision):
-            return AssetIngestResult(
-                sourceID: receipt.sourceID, datasetIDs: datasetIDs, sampleUID: receipt.sampleUID,
-                datasetRevision: revision, reusedSource: receipt.reusedSource, autoPlotIntent: storedIntent,
-                supersededByRevision: try supersedingRevision(standardizeOperationID: standardizeOp, rootURL: rootURL)
-            )
-        case .notStandardized:
-            return AssetIngestResult(
-                sourceID: receipt.sourceID, datasetIDs: [], sampleUID: receipt.sampleUID,
-                datasetRevision: 1, reusedSource: receipt.reusedSource, autoPlotIntent: nil
-            )
-        }
-    }
 
     // MARK: Follow-up rows (coordinator-owned); whether an operation with this ID was ever started
 

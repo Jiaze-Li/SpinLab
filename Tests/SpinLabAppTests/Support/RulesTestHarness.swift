@@ -141,3 +141,16 @@ func writeMinimalRulesBook(
     {"version":1,"workflows":[],"measurementTagRules":[]}
     """.data(using: .utf8)!.write(to: paths.workflowURL)
 }
+
+extension RuleLoader {
+    static var currentInternalPaths: AppInternalPaths { snapshot().internalPaths }
+
+    func load(from bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths) -> LoadResult {
+        load(bookPaths: bookPaths, internalPaths: internalPaths)
+    }
+
+    func load() -> LoadResult {
+        let snapshot = Self.snapshot()
+        return load(from: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
+    }
+}

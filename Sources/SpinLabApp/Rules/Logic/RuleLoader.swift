@@ -58,14 +58,6 @@ struct RuleLoader {
         withCacheLock { configuredBookPaths }
     }
 
-    static var currentInternalPaths: AppInternalPaths {
-        withCacheLock { configuredInternalPaths }
-    }
-
-    func load(from bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths = RuleLoader.currentInternalPaths) -> LoadResult {
-        load(bookPaths: bookPaths, internalPaths: internalPaths)
-    }
-
     struct RuleMetadata {
         var schemaVersion: Int
         var sourceLabel: String
@@ -100,12 +92,7 @@ struct RuleLoader {
         }
     }
 
-    func load() -> LoadResult {
-        let snapshot = Self.snapshot()
-        return load(from: snapshot.bookPaths, internalPaths: snapshot.internalPaths)
-    }
-
-    private func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {
+    func load(bookPaths: RulesConfigPaths?, internalPaths: AppInternalPaths) -> LoadResult {
         var warnings: [String] = []
         let ruleSetVersion = readRuleSetVersion(from: internalPaths.ruleSetStateURL)
 

@@ -77,20 +77,4 @@ enum WorkflowRulesMigration {
         }
         return Result(migrated: migrated)
     }
-
-    /// Reads the `version` integer of `workflow.json` in `configDirectoryURL`, or `nil` if missing/unreadable.
-    static func workflowSchemaVersion(in configDirectoryURL: URL) -> Int? {
-        let workflowURL = configDirectoryURL.appendingPathComponent("workflow.json")
-        let json: [String: Any]?
-        do {
-            json = try JSONSerialization.jsonObject(with: Data(contentsOf: workflowURL)) as? [String: Any]
-        } catch let nsErr as NSError where nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoSuchFileError {
-            return nil
-        } catch {
-            AppLogger.shared.warning(.import, "WorkflowRulesMigration: workflow.json unreadable; schema version unknown",
-                                     metadata: ["reason": error.localizedDescription])
-            return nil
-        }
-        return json?["version"] as? Int
-    }
 }

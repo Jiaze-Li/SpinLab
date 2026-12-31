@@ -185,27 +185,6 @@ struct BatchGrowthAuthorityTests {
         #expect(found.metadata["note"] == nil)
     }
 
-    @Test("Legacy V1 batch-vs-sample numeric conflict is reported without auto-picking a side")
-    func v1ConflictDetection() {
-        let batch = LibraryBatch(
-            id: "PN100", displayName: "PN100", sheetName: "",
-            metadata: [:], numericTags: ["生长温度": 650], numericDisplay: ["生长温度": "650 °C"],
-            sampleKeys: ["s1"], updatedAt: Date()
-        )
-        let sample = LibrarySample(
-            id: "s1", displayName: "s1", batchId: "PN100",
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)",
-            substrateTokens: [], substrateTags: [],
-            metadata: [:], numericTags: ["生长温度": 700], numericDisplay: ["生长温度": "700 °C"],
-            updatedAt: Date()
-        )
-        let conflicts = batch.growthConflicts(with: sample)
-        #expect(conflicts.count == 1)
-        #expect(conflicts[0].key == "生长温度")
-        #expect(conflicts[0].batchValue == 650)
-        #expect(conflicts[0].sampleValue == 700)
-    }
-
     @Test("V1 new Batch creation writes growth parameters to Batch as well as Sample")
     func v1NewBatchWritesGrowthToBatchAsWellAsSample() throws {
         let root = try makeTempRoot()
