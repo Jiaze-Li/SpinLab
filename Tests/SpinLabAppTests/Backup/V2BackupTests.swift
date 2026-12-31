@@ -415,7 +415,7 @@ struct V2BackupTests {
         await first?.value
         #expect(f.names(in: f.backups).count == 1 && !store.libraryBackup.isRunning)
         #expect(store.libraryBackup.error == nil && store.libraryBackup.message?.hasPrefix("Backup sync successful at now.") == true)
-        await store.syncLibraryBackup { _ in "later" }?.value
+        await LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "later" } }?.value
         #expect(f.names(in: f.backups).count == 2)
     }
 
