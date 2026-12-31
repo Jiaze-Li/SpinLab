@@ -99,10 +99,9 @@ enum LibraryMigrationRunner {
     static func execute(mode: String, arguments: [String], environment: Environment = Environment()) throws -> String {
         let known = options[mode] ?? []
         let migrates = mode == "--migrate-v1-library"
-        let repeatable: Set<String> = migrates ? ["--accept"] : mode == "--restore-v2-backup" ? ["--archive"] : []
         let words = try StrictArguments.parse(
-            arguments, after: 0, values: known, flags: migrates ? ["--no-3omega-list"] : [], repeatable: repeatable,
-            usage: ([mode] + known.sorted().map { "\($0) <…>" } + (migrates ? ["--no-3omega-list"] : []) + repeatable.map { "\($0) <…>" }).joined(separator: " ")
+            arguments, after: 0, values: known, flags: migrates ? ["--no-3omega-list"] : [], repeatable: migrates ? ["--accept"] : [],
+            usage: ([mode] + known.sorted().map { "\($0) <…>" } + (migrates ? ["--no-3omega-list", "--accept <id>"] : [])).joined(separator: " ")
         )
         func value(_ flag: String) -> String? { words[flag] }
         func url(_ flag: String) throws -> URL {
@@ -185,16 +184,8 @@ enum LibraryMigrationRunner {
             if outcome.alreadyRolledBack { return "Already rolled back. \(settingsNote)" }
             return "Rolled back. \(outcome.writesAfterSwitch.count) write(s) in the copy since the switch are listed in the report folder. \(settingsNote)"
         default:
-            // Without --archive the folders of the Library settings are searched for the measurement files.
-            let named = try words.all("--archive").map { try insideIsolation(URL(fileURLWithPath: $0, isDirectory: true), "--archive") }
-            let missing = try LibraryV2BackupService().restore(
-                backupURL: try url("--backup"), to: try url("--target"),
-                archiveFolders: named.isEmpty ? ArchiveRootSettings.folders(environment.settingsStore.load()) : named
-            )
-            guard !missing.isEmpty else { return "Restored." }
-            let lines = missing.map { "  \($0.archivePath ?? $0.path)" }
-            return "Restored, but \(missing.count) measurement file(s) could not be brought back:\n" + lines.joined(separator: "\n")
-                + "\nTo try again, restore into another empty folder and name the folders that hold them with --archive <folder>."
+            try LibraryV2BackupService().restore(backupURL: try url("--backup"), to: try url("--target"))
+            return "Restored."
         }
     }
 }

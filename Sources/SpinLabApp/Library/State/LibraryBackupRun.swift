@@ -23,10 +23,10 @@ final class LibraryBackupRun {
             let outcome = await LibraryBackupEntry.backup(settings: settings)
             isRunning = false
             switch outcome {
-            case let .success(note):
+            case .success:
                 let syncedAt = Date()
                 onSuccess(syncedAt)
-                (message, error) = ("Backup sync successful at \(formatSyncDate(syncedAt)).\(note)", nil)
+                (message, error) = ("Backup sync successful at \(formatSyncDate(syncedAt)).", nil)
             case let .failure(refusal): (message, error) = (nil, refusal.text)
             }
         }

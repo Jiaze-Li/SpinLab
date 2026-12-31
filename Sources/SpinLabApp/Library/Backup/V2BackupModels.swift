@@ -2,21 +2,19 @@ import Foundation
 
 // MARK: - Storage v2 backup: vocabulary
 //
-// A backup is one complete snapshot directory (`spinlab-catalogue-<UTC>/`) with what only the Library has. Its
+// A backup is one complete snapshot directory (`spinlab-backup-<UTC>/`) with the whole Library. Its
 // `backup_manifest.json` is written last and lists every file with size and SHA-256, so a snapshot can be
-// checked on its own at any later time, and also every file it leaves out (`V2BackupMeasurementData`).
+// checked on its own at any later time.
 
 struct V2BackupFileEntry: Codable, Equatable, Sendable {
     var path: String
     var size: Int
     var sha256: String
-    /// Only for an original file that was left out: where the personal archive had the same content.
-    var archivePath: String? = nil
 }
 
 struct V2BackupManifest: Codable, Equatable, Sendable {
-    /// Version 1 was the backup of the whole Library, which left nothing out. It can still be restored.
-    static let currentFormatVersion = 2
+    /// Version 2, of v7.67 alone, left out measurement data and cannot be restored on its own.
+    static let currentFormatVersion = 1
     static let fileName = "backup_manifest.json"
 
     var formatVersion: Int
@@ -26,10 +24,6 @@ struct V2BackupManifest: Codable, Equatable, Sendable {
     var libraryId: String?
     var directories: [String]
     var files: [V2BackupFileEntry]
-    var leftOut: [V2BackupFileEntry]? = nil
-
-    /// Original files that no archive folder has, so the backup holds them itself.
-    var unarchivedOriginals: Int { files.filter { $0.path.hasSuffix("/payload.bin") }.count }
 }
 
 enum V2BackupError: LocalizedError, Equatable {
@@ -57,6 +51,8 @@ enum V2BackupError: LocalizedError, Equatable {
             return "The backup could not be completed: \(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). The previous backups are unchanged."
         case let .verificationFailed(problems):
             return "The backup failed verification: \(problems.prefix(3).joined(separator: "; "))"
+        case .unknownFormat(2):
+            return "This backup leaves out the measurement files, so it is not a whole Library. Only SpinLab 7.67 can restore it, with the archive folders."
         case let .unknownFormat(version):
             return "This backup has an unknown format version (\(version)); it will not be restored."
         case let .restoreTargetNotEmpty(path):

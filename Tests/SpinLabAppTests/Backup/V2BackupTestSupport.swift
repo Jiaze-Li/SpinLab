@@ -3,7 +3,7 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
-/// A synthetic Storage v2 Library with a personal archive beside it. Temp folders only; never a real Library.
+/// A synthetic Storage v2 Library with the measured files it was filled from beside it. Temp folders only; never a real Library.
 struct V2BackupFixture {
     typealias T = AssetTestSupport
 
@@ -12,11 +12,10 @@ struct V2BackupFixture {
     let lease: LibraryWriteLease
     var root: URL { env.root }
     var backups: URL { base.appending(path: "backups", directoryHint: .isDirectory) }
-    var archive: URL { base.appending(path: "archive", directoryHint: .isDirectory) }
+    var measured: URL { base.appending(path: "measured", directoryHint: .isDirectory) }
     var service: LibraryV2BackupService { LibraryV2BackupService(lease: lease) }
 
-    /// Archived: a two-channel RT file (mapped, one Dataset per channel) and a scan map. In no archive folder: a file
-    /// without a Dataset. Also a photo, a Plot record, a Sample in the Trash and one unfinished operation.
+    /// A two-channel RT file (mapped, one Dataset per channel), a scan map and a file without a Dataset. Also a photo, a Plot record, a Sample in the Trash and one unfinished operation.
     static func make() throws -> V2BackupFixture {
         let base = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Backup_\(UUID().uuidString)", directoryHint: .isDirectory)
         let env = try RTFixtures.makeEnv()
@@ -24,7 +23,7 @@ struct V2BackupFixture {
         let f = V2BackupFixture(env: env, base: base, lease: lease)
         let s = env.s
 
-        let table = try f.archived(RTFixtures.ppms(), as: "PN/run1/two_RT.dat")
+        let table = try f.write(RTFixtures.ppms(), as: "PN/run1/two_RT.dat")
         let source = try s.service.ingestSource(
             SourceIngestRequest(
                 sourceFileURL: table, targetSampleUID: s.uidA, operationID: "rt",
@@ -33,13 +32,11 @@ struct V2BackupFixture {
             ), rootURL: s.root
         ).sourceID
         #expect(try P2a.standardize(env, source).datasetIDs.count == 2)
-        // Same name and size, other content: only the content decides.
-        _ = try f.archived(T.fixtureIBW(seed: 5), as: "PN/map.ibw")
-        let map = try T.ingest(s, file: try f.archived(T.fixtureIBW(), as: "PT/map.ibw"), target: s.uidA)
+        let map = try T.ingest(s, file: try f.write(T.fixtureIBW(), as: "PT/map.ibw"), target: s.uidA)
         _ = try s.service.registerDerivedAsset(kind: "plot", inputAssetIDs: map.datasetIDs, rootURL: s.root)
         _ = try s.service.ingestAsset(
-            sourceFileURL: try T.writeFixture(seed: 3, name: "nowhere-else.bin"), adapter: nil, targetSampleUID: s.uidB,
-            operationID: "unarchived", rootURL: s.root
+            sourceFileURL: try T.writeFixture(seed: 3, name: "other.bin"), adapter: nil, targetSampleUID: s.uidB,
+            operationID: "other", rootURL: s.root
         )
         _ = try SampleAttachmentService(assets: s.service).add(
             SampleAttachmentRequest(sampleUID: s.uidA, data: SampleAttachmentTests.jpeg(), originalFilename: "wafer.jpg", caption: nil, takenAt: nil, originOperationID: nil),
@@ -56,8 +53,8 @@ struct V2BackupFixture {
         return f
     }
 
-    func archived(_ data: Data, as path: String) throws -> URL {
-        let url = archive.appending(path: path)
+    func write(_ data: Data, as path: String) throws -> URL {
+        let url = measured.appending(path: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url)
         return url
@@ -69,7 +66,7 @@ struct V2BackupFixture {
         try? FileManager.default.removeItem(at: base)
     }
 
-    func createBackup() throws -> URL { try service.createBackup(rootURL: root, backupDirectory: backups, archiveFolders: [archive]) }
+    func createBackup() throws -> URL { try service.createBackup(rootURL: root, backupDirectory: backups) }
 
     /// Every file below the Library's own folders except the database, with its SHA-256.
     static func contents(_ root: URL) throws -> [String: String] {
