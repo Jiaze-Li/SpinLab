@@ -7,9 +7,6 @@ protocol LibrarySidecarCapability {
     func removeConditionOverride(sidecarPath: String, conditionId: String) throws
     func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) throws
     func clearWorkflowOverride(sidecarPath: String) throws
-    func recomputeAllMeasurementSidecars(rootURL: URL) -> LibraryStore.BackfillSidecarsResult
-    func computeStaleCount(rootURL: URL, currentFingerprint: String) -> Int
-    func computeRecomputeDiff(rootURL: URL) -> [RecomputeDiffItem]
 }
 
 extension LibrarySidecarService: LibrarySidecarCapability {}

@@ -77,78 +77,6 @@ struct LibraryMutationSafetyTests {
     }
 
     // MARK: - AC1: Read-Only Audit / Preview Integrity
-
-    @Test("AC1: A read-only audit has zero file/mtime/content changes and no UID assignment")
-    func readOnlyAuditZeroFileChanges() throws {
-        let root = try makeTempLibrary()
-        defer { cleanup(root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-
-        let sample = LibrarySample(
-            id: "AC1_S1",
-            displayName: "AC1 Sample 1",
-            batchId: "AC1_B1",
-            substrateRaw: "STO",
-            substrateDisplay: "STO",
-            substrateTokens: [],
-            substrateTags: [],
-            metadata: ["Target": "SRO"],
-            orderedMetadata: [LibraryMetadataItem(key: "Target", value: "SRO")],
-            numericTags: ["Thickness": 50.0],
-            numericDisplay: ["Thickness": "50 nm"],
-            sourceSheetName: "Sheet1",
-            sourceRowNumber: 1,
-            updatedAt: Date(),
-            sampleUID: "smp_ac1_fixed_uid"
-        )
-        let batch = LibraryBatch(
-            id: "AC1_B1",
-            displayName: "AC1 Batch 1",
-            sheetName: "Sheet1",
-            metadata: [:],
-            numericTags: [:],
-            numericDisplay: [:],
-            sampleKeys: ["AC1_S1"],
-            updatedAt: Date()
-        )
-        try store.createDrawer(for: sample, batch: batch, rootURL: root)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        // Add real measurement and plot files
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "AC1_B1", sampleKey: "AC1_S1")
-        let measFile = sampleDir.appending(path: "measurements/curve.dat")
-        try "meas_data_ac1".write(to: measFile, atomically: true, encoding: .utf8)
-
-        let plotFile = sampleDir.appending(path: "plots/plot.png")
-        try "png_data_ac1".write(to: plotFile, atomically: true, encoding: .utf8)
-
-        // Snapshot initial disk state
-        let beforeSnapshot = try snapshotDirectoryTree(at: root)
-
-        // Run ChartAssetAuditService.audit
-        let auditReport = ChartAssetAuditService.audit(rootURL: root)
-        #expect(auditReport.unreadableIndexSampleKeys.isEmpty)
-
-        // Verify that exact filesystem remains 100% byte-for-byte and mtime identical
-        let afterSnapshot = try snapshotDirectoryTree(at: root)
-        #expect(beforeSnapshot.count == afterSnapshot.count)
-        for (path, beforeEntry) in beforeSnapshot {
-            guard let afterEntry = afterSnapshot[path] else {
-                Issue.record("Missing file after read-only audit: \(path)")
-                continue
-            }
-            #expect(beforeEntry.size == afterEntry.size, "File size changed for \(path)")
-            #expect(beforeEntry.data == afterEntry.data, "File content changed for \(path)")
-            #expect(beforeEntry.mtime == afterEntry.mtime, "File mtime changed for \(path)")
-        }
-
-        // Verify no UID backfill or mutation occurred in sample.json
-        let diskSample = store.decodeSample(from: sampleDir.appending(path: "sample.json"))
-        #expect(diskSample?.sampleUID == "smp_ac1_fixed_uid")
-    }
-
     @Test("AC1: Corrupt sample.json, index, batch layout, and reference index independently assert targeted errors and leave filesystem unchanged")
     func readOnlyIndependentCorruptionZeroChanges() throws {
         let root = try makeTempLibrary()
@@ -236,18 +164,6 @@ struct LibraryMutationSafetyTests {
         // Cleanup duplicate legacy batch
         try FileManager.default.removeItem(at: legacyBatchURL)
 
-        // --- Test D: Corrupt reference index independently (results_index.json) ---
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let resultsIndexURL = try layout.resultsIndexURL(sampleKey: "AC1_CORRUPT_S1")
-        try FileManager.default.createDirectory(at: resultsIndexURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try "{ corrupt_results_index_syntax_error:".write(to: resultsIndexURL, atomically: true, encoding: .utf8)
-        let snapshotRefCorrupt = try snapshotDirectoryTree(at: root)
-
-        let report = ChartAssetAuditService.audit(rootURL: root)
-        #expect(report.unreadableIndexSampleKeys.contains("AC1_CORRUPT_S1"))
-
-        let afterRefCorrupt = try snapshotDirectoryTree(at: root)
-        #expect(snapshotRefCorrupt == afterRefCorrupt, "Filesystem modified after corrupt reference index audit")
     }
 
     // MARK: - AC4: Orphan Artifact Collision Blocks Re-creation (S3)

@@ -6,8 +6,6 @@ enum SidebarMenuNodeKind: Hashable {
     case workbenchWorkflow(id: String)
     case librarySearch
     case libraryTrash
-    case libraryWorkflowsGroup
-    case libraryWorkflowGallery(id: String)
     case libraryPrefix(String)
     case libraryBatch(prefix: String, batchId: String, sampleId: String?)
     case info
@@ -73,14 +71,6 @@ enum SidebarMenuNodeID {
         "library-trash"
     }
 
-    static func libraryWorkflowsGroup() -> String {
-        "library-workflows-group"
-    }
-
-    static func libraryWorkflowGallery(_ id: String) -> String {
-        "library-workflow:\(id)"
-    }
-
     static func libraryPrefix(_ prefix: String) -> String {
         "library-prefix:\(prefix)"
     }
@@ -107,8 +97,6 @@ extension SidebarMenuNodeID {
             return [libraryTrash()]
         case let .sampleWorkspace(prefix, batchId):
             return [libraryBatch(prefix: prefix, batchID: batchId)]
-        case let .workflowGallery(id):
-            return [libraryWorkflowGallery(id)]
         }
     }
 }

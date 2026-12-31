@@ -2,12 +2,6 @@ import Foundation
 import SpinLabCore
 
 final class LibraryStore {
-    struct BackfillSidecarsResult: Equatable {
-        var createdSidecarCount: Int
-        var updatedSidecarCount: Int
-        var failedSidecarCount: Int
-    }
-
     struct DirectoryEntriesCacheEntry {
         let modificationDate: Date?
         let entries: [URL]

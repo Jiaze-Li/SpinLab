@@ -217,20 +217,6 @@ extension LibraryStore {
         return values.isDirectory == true
     }
 
-    func decodeSamples(from batchDirectory: URL) -> [LibrarySample] {
-        let samplesRoot = batchDirectory.appending(path: "samples", directoryHint: .isDirectory)
-        guard let sampleDirectories = directoryEntries(at: samplesRoot) else {
-            return []
-        }
-
-        return sampleDirectories.filter { isDirectory($0) }.compactMap { sampleRecords.listed(in: $0) }
-    }
-
-    func discoverBatchDirectories(rootURL: URL) -> [URL] {
-        var ignored: [String] = []
-        return discoverBatchDirectories(rootURL: rootURL, issues: &ignored)
-    }
-
     /// Same discovery, but a directory that exists yet cannot be listed is
     /// recorded in `issues` instead of silently looking empty.
     func discoverBatchDirectories(rootURL: URL, issues: inout [String]) -> [URL] {

@@ -28,8 +28,6 @@ struct AppPrimaryContent: View {
             case .trash:
                 LibraryTrashPrimaryView()
                     .safeAreaPadding(.top, 20)
-            case let .workflowGallery(workflowID):
-                WorkflowGalleryPrimaryView(workflowID: workflowID, galleryState: libraryState.galleryState)
                     .safeAreaPadding(.top, 20)
             }
         case .workbench:

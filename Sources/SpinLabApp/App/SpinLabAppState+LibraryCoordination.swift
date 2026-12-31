@@ -81,18 +81,7 @@ extension SpinLabAppState {
             // Saved (possibly with a warning). It stays visible: the "Saved with a Warning" alert was
             // raised by the save itself and librarySampleEditMessage/Error keep the explicit text.
             break
-        case let .failure(error):
-            // The legacy Detail editor already presents the save error itself;
-            // raise the host alert only where no editor is on screen (Gallery),
-            // so a single failure never produces two popups.
-            if libraryFeatureStore.currentRoute.isWorkflowGallery {
-                libraryFeatureStore.libraryNavigationFailureMessage = error.localizedDescription
-            }
-            return
-        case nil:
-            if libraryFeatureStore.currentRoute.isWorkflowGallery {
-                libraryFeatureStore.libraryNavigationFailureMessage = "Save could not start."
-            }
+        case .failure, nil:
             return
         }
         continuePendingNavigation()

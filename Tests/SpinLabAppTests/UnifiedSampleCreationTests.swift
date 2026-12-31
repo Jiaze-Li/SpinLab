@@ -3,7 +3,7 @@ import Testing
 @testable import SpinLabApp
 
 /// Creating samples uses fixed rules here, so the rules another suite loads cannot change the result.
-@Suite("Unified Sample creation, legacy backfill and authority guard (PR 220)")
+@Suite("Unified Sample creation and authority guard (PR 220)")
 struct UnifiedSampleCreationTests {
     // MARK: helpers
 
@@ -98,130 +98,6 @@ struct UnifiedSampleCreationTests {
         }
         #expect(desktop.origin == "native" && phone.origin == "native")
         #expect(Set(index.samples.map(\.id)).count == 2)
-    }
-
-    // MARK: AC-4 / AC-5 backfill
-
-    @Test("Backfill: dry run writes nothing; real run issues smp_ in place, records the old key and is idempotent")
-    func backfillHappyPathAndIdempotence() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
-        try legacyDrawer(store, root: root, id: "LEG_01")
-        try legacyDrawer(store, root: root, id: "LEG_02")
-        let measurement = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "measurements/data.dat")
-        try FileManager.default.createDirectory(at: measurement.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try "1 2 3".write(to: measurement, atomically: true, encoding: .utf8)
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-
-        let before = try snapshot(root)
-        let dry = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: true)
-        #expect(dry.pending.count == 2 && dry.issued == 0)
-        #expect(try snapshot(root) == before, "dry run must leave the disk untouched")
-
-        var rebuilds = 0
-        var service = LegacySampleBackfillService()
-        service.hooks.onIndexRebuild = { rebuilds += 1 }
-        let report = try service.run(libraryStore: store, rootURL: root, dryRun: false)
-        #expect(report.succeeded && report.issued == 2 && rebuilds == 1 && report.indexRebuilds == 1)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "_smp_backfill_backups").path).count == 1, "one backup folder")
-        let index = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(Set(index.samples.map(\.id)) == ["LEG_01", "LEG_02"], "ids and folders do not change")
-        for s in index.samples {
-            #expect(SampleIdentityRule.isValidUID(s.sampleUID ?? ""))
-            #expect(s.legacySampleKey == s.id)
-        }
-        #expect(try String(contentsOf: measurement, encoding: .utf8) == "1 2 3")
-
-        let uids = Set(index.samples.compactMap(\.sampleUID))
-        let again = try service.run(libraryStore: store, rootURL: root, dryRun: false)
-        #expect(again.issued == 0 && again.skippedAlreadyIssued == 2)
-        #expect(Set(try store.readOnlyCompleteIndex(rootURL: root).samples.compactMap(\.sampleUID)) == uids)
-    }
-
-    @Test("Backfill: a failed backup aborts before any sample is written")
-    func backfillBackupFailureWritesNothing() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
-        try legacyDrawer(store, root: root, id: "LEG_01")
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-        let before = try snapshot(root)
-        var service = LegacySampleBackfillService()
-        struct Boom: Error {}
-        service.hooks.beforeBackup = { throw Boom() }
-        #expect(throws: LegacySampleBackfillService.BackfillError.self) {
-            try service.run(libraryStore: store, rootURL: root, dryRun: false)
-        }
-        #expect(try snapshot(root) == before)
-    }
-
-    @Test("Backfill: one failed sample write keeps that file intact, issues no ghost UID and the run reports failure")
-    func backfillSingleWriteFailure() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
-        try legacyDrawer(store, root: root, id: "LEG_01")
-        try legacyDrawer(store, root: root, id: "LEG_02")
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-        let failingFile = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_02").appending(path: "sample.json")
-        let original = try Data(contentsOf: failingFile)
-
-        var service = LegacySampleBackfillService()
-        struct WriteBoom: Error {}
-        service.hooks.beforeSampleWrite = { if $0.id == "LEG_02" { throw WriteBoom() } }
-        var rebuilds = 0
-        service.hooks.onIndexRebuild = { rebuilds += 1 }
-        let report = try service.run(libraryStore: store, rootURL: root, dryRun: false)
-
-        #expect(!report.succeeded && report.issued == 1 && report.failures.count == 1)
-        #expect(report.missingAfterwards == ["LEG_02"], "completeness check must flag the sample without an ID")
-        #expect(rebuilds == 1)
-        #expect(try Data(contentsOf: failingFile) == original)
-        let index = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(index.samples.first { $0.id == "LEG_02" }?.sampleUID == nil)
-        #expect(SampleIdentityRule.isValidUID(index.samples.first { $0.id == "LEG_01" }?.sampleUID ?? ""))
-    }
-
-    @Test("Backfill is exclusive: a second run while one is in progress changes nothing, and the lock is released afterwards")
-    func backfillIsExclusive() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
-        try legacyDrawer(store, root: root, id: "LEG_01")
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-        let file = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "sample.json")
-        let original = try Data(contentsOf: file)
-
-        var inner: Error?
-        var service = LegacySampleBackfillService()
-        // While the first run is in progress (before its first sample write), start a second real run.
-        service.hooks.beforeSampleWrite = { _ in
-            do { _ = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: false) } catch { inner = error }
-        }
-        // The nested run must be refused; the outer run proceeds normally.
-        _ = try service.run(libraryStore: store, rootURL: root, dryRun: false)
-        #expect((inner as? LegacySampleBackfillService.BackfillError) == .alreadyRunning)
-        #expect(try Data(contentsOf: file) != original, "the first run still issued its ID")
-
-        // Lock released: a later run is allowed (nothing pending, so it is a no-op that succeeds).
-        let again = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: false)
-        #expect(again.succeeded && again.issued == 0)
-    }
-
-    @Test("Backfill never overwrites a UID another run issued after the plan was read")
-    func backfillKeepsConcurrentlyIssuedUID() throws {
-        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
-        try legacyDrawer(store, root: root, id: "LEG_01")
-        _ = try store.syncIndexFromFilesystem(rootURL: root)
-        let file = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "sample.json")
-        let rival = "smp_aaaa-bbbb"
-        var service = LegacySampleBackfillService()
-        service.hooks.beforeSampleWrite = { _ in
-            var other = try #require(store.decodeSample(from: file))
-            other.sampleUID = rival
-            try store.writeSampleChecked(other, to: file.deletingLastPathComponent())
-        }
-        let report = try service.run(libraryStore: store, rootURL: root, dryRun: false)
-        #expect(report.issued == 0 && report.succeeded)
-        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.first?.sampleUID == rival)
     }
 
     // MARK: AC-6 UI

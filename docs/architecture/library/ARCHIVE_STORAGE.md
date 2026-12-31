@@ -30,7 +30,7 @@ Inbox owns the apply workflow; Library owns storage. Views never write to disk d
 - **Inbox apply, V1:** `LibraryWriteTransaction` writes a measurement file and its sidecar together and rolls both back on failure. It is the only path for that paired write and is used only by V1 Inbox apply. Sequence: [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md).
 - **Inbox apply, V2:** `LibraryAssetService` (see Storage v2 assets).
 - **Sample edits, drawers, trash:** `LibraryStore` and the services in [SAMPLE_METADATA_EDITING.md](SAMPLE_METADATA_EDITING.md).
-- **Sidecar overrides and recompute:** see Sidecar (V1).
+- **Sidecar overrides:** see Sidecar (V1).
 - `LibraryDiskCleanupService` removes `_spinlab` artifact folders when measurements are deleted. It must not interfere with active Workbench result writes.
 
 The import audit log (`AuditLogger`) is described in [CONFIRM_AND_APPLY.md](../inbox/CONFIRM_AND_APPLY.md#audit-log). `LibraryStore` owns filesystem persistence and node caches. `DomainRepositories` streams pending imports and archived records (`AsyncStream`) to feature stores. `LibrarySort` is a natural batch-ID sort with no persisted state.
@@ -49,7 +49,6 @@ Fields (version 2): `version`, `workflow`, `autoDetectedWorkflow`, `workflowOver
 Library writes sidecars in three places:
 
 - Condition overrides from `MeasurementConditionDetailView`, saved by `LibraryFeatureStore+AppliedMeasurements`. A sidecar that cannot be read or written is logged and shown to the user.
-- Recompute: when a sidecar's rule fingerprint is stale, `RecomputeStaleBannerView` offers a preview and bulk recompute (`LibraryFeatureStore+Recompute`, `LibrarySidecarService`).
 
 Views show sidecar values as stored; they must not reinterpret or re-normalise them beyond display formatting.
 
@@ -115,7 +114,7 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
 - `Sources/SpinLabApp/Library/State/LibraryBackupRun.swift` — the run of the Sync Backup button and of the daily backup: one at a time, and its message
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, index recovery and sidecar backfill
+- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, and index recovery
 - `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, change log types)
 - `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreviewBatchGroup, edit drafts)
 - `Sources/SpinLabApp/Library/Domain/LibrarySort.swift` — natural batch-ID sort
@@ -131,10 +130,9 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibrarySidecarWriter.swift` — encodes and atomically writes one sidecar
 - `Sources/SpinLabApp/Library/Storage/LibrarySidecarBulkReader.swift` — the one bulk sidecar reader; skips and logs corrupt files
 - `Sources/SpinLabApp/Library/Storage/LibraryRootAccess.swift` — activates scoped library-root traversal and enumerates measurement sidecars for search
-- `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar recompute and dry-run diff
-- `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol for sidecar read/write/recompute
+- `Sources/SpinLabApp/Library/Logic/LibrarySidecarService.swift` — sidecar lookup and manual overrides
+- `Sources/SpinLabApp/Library/Logic/LibrarySidecarCapability.swift` — capability protocol for sidecar read/write
 - `Sources/SpinLabApp/Library/Logic/SidecarCompositionUseCase.swift` — composes a sidecar from parsed fields and the confirmed draft
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+AppliedMeasurements.swift` — applied measurement projection, sidecar loading, and condition override persistence
-- `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Recompute.swift` — stale sidecar detection, recompute preview, and bulk recompute apply
 - `Sources/SpinLabApp/Library/UI/MeasurementConditionDetailView.swift` — shows and edits effective conditions of one measurement
 - `Sources/SpinLabApp/Library/Growth/LibraryStore+Growth.swift` — reads and writes V2 `batch.json` growths

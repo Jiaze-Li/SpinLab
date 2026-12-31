@@ -201,10 +201,6 @@ struct RootSplitView: View {
             toggleSidebarNodeExpansion(node.id)
             return
         }
-        if case .libraryWorkflowsGroup = node.kind {
-            toggleSidebarNodeExpansion(node.id)
-            return
-        }
 
         guard let path = appRouter.routePath(for: node.kind) else {
             return

@@ -41,7 +41,7 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 ## The old sample spreadsheet
 
-SpinLab does not read or write the laboratory spreadsheet (the "Registry" XLSX): the Library and New Sample replaced it (#580). A sample that came from it keeps its ID, values, `origin: "registry"` and `legacySampleKey`; `SampleLegacyKeyMapping` still finds a stored sample by that old key. The index fields `registryInternalPath`, `registrySourcePath` and `metadataColumnOrder` stay in the file format and are only carried along.
+SpinLab does not read or write the laboratory spreadsheet (the "Registry" XLSX): the Library and New Sample replaced it (#580). A sample that came from it keeps its ID, values, `origin: "registry"` and `legacySampleKey`. The index fields `registryInternalPath`, `registrySourcePath` and `metadataColumnOrder` stay in the file format and are only carried along.
 
 ## Results
 

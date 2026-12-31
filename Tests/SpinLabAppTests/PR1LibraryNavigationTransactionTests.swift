@@ -76,8 +76,6 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.library.currentRoute == .search)
         #expect(s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a")) == .committed)
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
-        #expect(s.navigate(to: .libraryWorkflowGallery(id: "3w")) == .committed)
-        #expect(s.library.currentRoute == .workflowGallery(workflowID: "3w"))
         #expect(s.selectedArea == .library)
     }
 
@@ -151,21 +149,7 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(snap(s) == before)
         #expect(s.library.librarySampleEditIsDirty)
         #expect(s.library.librarySampleEditError != nil, "the editor presents the failure")
-        #expect(s.library.libraryNavigationFailureMessage == nil, "no second popup while the editor is on screen")
         #expect(s.library.hasPendingSelectionChange(), "request kept for retry until the user cancels")
-    }
-
-    @Test("Save failure on the Gallery route (no editor on screen) raises the host alert")
-    func saveFailureOnGalleryRaisesHostAlert() {
-        let s = makeState()
-        _ = s.navigate(to: .libraryWorkflowGallery(id: "3w"))
-        s.library.libraryState.sampleEditOriginalDraft = draft("clean")
-        s.library.librarySampleEditDraft = draft("dirty")
-        _ = s.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a"))
-        s.saveAndContinuePendingLibrarySelectionChange()
-        #expect(s.library.currentRoute == .workflowGallery(workflowID: "3w"))
-        #expect(s.library.libraryNavigationFailureMessage != nil)
-        #expect(s.library.librarySampleEditIsDirty)
     }
 
     @Test("a stale request (selection moved under the prompt) never discards a different draft")
@@ -208,10 +192,10 @@ struct PR1LibraryNavigationTransactionTests {
 
     // MARK: - C: leaving the editing workspace
 
-    @Test("dirty Drawer → Management / Search / Gallery / Inbox / Workbench all defer")
+    @Test("dirty Drawer → Management / Search / Inbox / Workbench all defer")
     func dirtyLeavingEditingWorkspaceDefers() {
         let targets: [AppRoutePath] = [
-            .library, .librarySearch, .libraryWorkflowGallery(id: "3w"),
+            .library, .librarySearch,
             .inbox, .workbench, .workbenchWorkflow(id: "3w")
         ]
         for target in targets {
@@ -397,7 +381,7 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(r.deepLinkToRouteStack("library")?.terminalPath == .library)
         #expect(r.deepLinkToRouteStack("library/P/B001")?.terminalPath == .libraryDrawer(prefix: "P", batchId: "B001", sampleId: nil))
         #expect(r.deepLinkToRouteStack("library/P/B001/S1")?.terminalPath == .libraryDrawer(prefix: "P", batchId: "B001", sampleId: "S1"))
-        #expect(r.deepLinkToRouteStack("library/workflows/3w")?.terminalPath == .libraryWorkflowGallery(id: "3w"))
+        #expect(r.deepLinkToRouteStack("library/workflows/3w") == nil)
         #expect(r.deepLinkToRouteStack("library/search")?.terminalPath == .librarySearch)
         #expect(r.deepLinkToRouteStack("library/management")?.terminalPath == .library)
         #expect(r.deepLinkToRouteStack("nonsense") == nil)
@@ -412,7 +396,6 @@ struct PR1LibraryNavigationTransactionTests {
             .libraryDrawer(prefix: "PN", batchId: "PN/SRO2", sampleId: "a/b/c"),
             .libraryDrawer(prefix: "P%N", batchId: "B 1", sampleId: "100%/x"),
             .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: nil),
-            .libraryWorkflowGallery(id: "a/b"),
             .workbenchWorkflow(id: "w/1")
         ]
         for route in routes {
@@ -428,25 +411,6 @@ struct PR1LibraryNavigationTransactionTests {
         #expect(s.openDeepLink(try #require(r.deepLink(for: .libraryDrawer(prefix: "PN", batchId: "PN3", sampleId: "PN3/x|y")))))
         #expect(s.library.librarySelectedSampleId == "PN3/x|y")
         #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN3"))
-    }
-
-    // MARK: - Gallery jump, search jump
-
-    @Test("Gallery Open Sample with a dirty draft defers on the Gallery route and commits after Discard")
-    func galleryJumpDirty() {
-        let s = makeState()
-        #expect(s.navigate(to: .libraryWorkflowGallery(id: "3w")) == .committed)
-        s.library.libraryState.sampleEditOriginalDraft = draft("clean")
-        s.library.librarySampleEditDraft = draft("dirty")
-        var asked = false
-        WorkflowGalleryDetailView.requestJumpToSample(sampleKey: "PN2-a", in: s) { asked = true }
-        #expect(asked)
-        #expect(s.library.currentRoute == .workflowGallery(workflowID: "3w"))
-        #expect(s.library.librarySelectedSampleId == "PN1-a")
-
-        s.discardAndContinuePendingLibrarySelectionChange()
-        #expect(s.library.currentRoute == .sampleWorkspace(prefix: "PN", batchId: "PN2"))
-        #expect(s.library.librarySelectedSampleId == "PN2-a")
     }
 
     @Test("Search / Drawer-picker selection goes through the same transaction")

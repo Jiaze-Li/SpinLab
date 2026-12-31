@@ -53,8 +53,6 @@ extension AppRouter {
                 link += "/\(enc(sampleId))"
             }
             return link
-        case let .libraryWorkflowGallery(id):
-            return "library/workflows/\(enc(id))"
         }
     }
 
@@ -91,9 +89,6 @@ extension AppRouter {
             }
             if components.count == 2 && components[1].lowercased() == "management" {
                 return AppRouteStack(.library)
-            }
-            if components.count == 3 && components[1].lowercased() == "workflows" {
-                return AppRouteStack(paths: [.library, .libraryWorkflowGallery(id: components[2])])
             }
             if components[1].lowercased() == "workflows" {
                 return components.count == 2 ? AppRouteStack(.library) : nil

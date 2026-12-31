@@ -184,7 +184,7 @@ struct LibraryTrashAndTieredDeletionTests {
         #expect(restoredBatch.samples.map(\.id) == ["PN102-S1"])
     }
 
-    @Test("trashed samples are hidden from Workbench sidecar search and single-sample Gallery, while shared multi-sample charts stay visible")
+    @Test("trashed samples are hidden from Workbench sidecar search")
     func searchAndGalleryIsolation() throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -256,9 +256,6 @@ struct LibraryTrashAndTieredDeletionTests {
         )
         #expect(hits.map(\.sampleKey) == ["PN103-B"])
 
-        // Workflow Gallery should hide single-A and keep shared-AB
-        let gallery = WorkflowGalleryQueryService(libraryRootURL: root, workflowDefinitions: []).execute()
-        #expect(gallery.items.map(\.chartIdentityKey) == ["shared-AB"])
     }
 
     @Test("permanent delete requires trash, deletes only sample own folders and preserves shared multi-sample charts")

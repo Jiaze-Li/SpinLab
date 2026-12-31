@@ -499,7 +499,6 @@ change takes the strictest row. Stricter task or project acceptance still applie
 - `V515RulesSaveImmediateEffectTests`
 - `V5114SharedSingletonAbsenceTests`
 - `V515RulesBootstrapperMigrationTests`
-- `V5116RecomputeBannerFalsePositiveTests`
 
 ### Workbench Main Search
 

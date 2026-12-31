@@ -18,16 +18,6 @@ private final class FakeLibrarySidecarCapability: LibrarySidecarCapability {
     func removeConditionOverride(sidecarPath: String, conditionId: String) throws {}
     func saveWorkflowOverride(sidecarPath: String, workflowOverride: String) throws {}
     func clearWorkflowOverride(sidecarPath: String) throws {}
-    func recomputeAllMeasurementSidecars(rootURL: URL) -> LibraryStore.BackfillSidecarsResult {
-        LibraryStore.BackfillSidecarsResult(
-            createdSidecarCount: 0,
-            updatedSidecarCount: 0,
-            failedSidecarCount: 0
-        )
-    }
-
-    func computeStaleCount(rootURL: URL, currentFingerprint: String) -> Int { 0 }
-    func computeRecomputeDiff(rootURL: URL) -> [RecomputeDiffItem] { [] }
 }
 
 @Suite("V5.1.14 LibraryFeatureStore Side-Effect Injection")

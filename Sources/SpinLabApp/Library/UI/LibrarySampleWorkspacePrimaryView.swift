@@ -53,10 +53,6 @@ struct LibrarySampleWorkspacePrimaryView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("SampleWorkspace.Primary")
         .animation(nil, value: lib.librarySelectedSampleId)
-        .onChange(of: state.selectedExistingSample(appState)?.id) { _, newId in
-            if newId == nil { lib.plotsOverviewItems = [] }
-        }
-        .onDisappear { lib.plotsOverviewItems = [] }
         .sheet(isPresented: $isShowingCreateSampleSheet) {
             CreateNativeSampleSheetView(
                 isPresented: $isShowingCreateSampleSheet,
@@ -312,15 +308,7 @@ struct SamplePlotPane: View {
             sampleKey: sample.id,
             sampleUIDText: sample.displaySampleUID,
             sampleDisplayName: sample.displayName,
-            libraryRootURL: lib.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
-            workbenchResults: lib.workbenchResults,
-            measurementPlotIndex: lib.measurementPlotIndex,
-            workflowDefinitions: appState.workflowDefinitions,
             canDeleteChart: canDelete,
-            onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
-            deleteErrorMessage: lib.librarySampleEditError,
-            onDismissDeleteError: { lib.librarySampleEditError = nil },
-            onItemsLoaded: readOnly ? nil : { items in lib.plotsOverviewItems = items },
             formalPlots: formalPlots,
             formalPlotsLoadError: formalPlotsLoadError,
             onFormalPlotDeleted: { reloadFormalPlots(for: sample) }

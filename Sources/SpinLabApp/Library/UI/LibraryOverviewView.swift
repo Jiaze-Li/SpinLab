@@ -33,10 +33,6 @@ struct LibraryOverviewView: View {
                 overviewGroup("Result Definitions") {
                     ResultDefinitionManagerView()
                 }
-
-                overviewGroup("Audit") {
-                    statusLine(lib.chartAuditMessage ?? "No chart audit has run.")
-                }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.horizontal, AppSpacing.xxl)

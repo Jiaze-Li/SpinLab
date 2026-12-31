@@ -9,7 +9,6 @@ import SwiftUI
 @MainActor
 struct LibraryDetailView: View {
     @AppContext var appState: any LibraryAppContext
-    @Environment(\.openWindow) private var openWindow
     @Bindable var state: LibraryWorkspaceState
     let computationService = LibraryViewComputationService()
     @State private var pendingTrashSample: LibrarySample?
@@ -58,14 +57,6 @@ struct LibraryDetailView: View {
             let sectionSpacing = adaptiveDetailSectionSpacing(for: detailHeight)
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: sectionSpacing) {
-                    if appState.library.recomputeStaleCount > 0 {
-                        RecomputeStaleBannerView(
-                            staleCount: appState.library.recomputeStaleCount,
-                            onDismiss: { appState.library.dismissRecomputeBanner() },
-                            onViewPreview: { openRecomputeWindow() }
-                        )
-                    }
-
                     sampleDetailHeader
 
                     if let sample = selectedSample {
@@ -235,11 +226,6 @@ struct LibraryDetailView: View {
 
     var lib: LibraryFeatureStore {
         appState.library
-    }
-
-    func openRecomputeWindow() {
-        appState.library.openRecomputePreview()
-        openWindow(id: "recompute-preview")
     }
 
     var selectedSample: LibrarySample? {

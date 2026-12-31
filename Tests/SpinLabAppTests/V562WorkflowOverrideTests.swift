@@ -169,7 +169,7 @@ struct V562WorkflowOverrideTests {
         )
         let fallback = try #require(items.first(where: { $0.kind == .fallback }))
 
-        let sidecarService = LibrarySidecarService(libraryStore: fixture.libraryStore)
+        let sidecarService = LibrarySidecarService()
         LibraryMeasurementsDoneSection.handleWorkflowOverrideMenuSelection(
             fallback,
             measurement: measurement,
@@ -213,7 +213,7 @@ struct V562WorkflowOverrideTests {
 
         let sample = try fixture.sample(withID: "PN18")
         let measurement = try #require(fixture.libraryStore.loadAppliedMeasurements(for: sample, rootURL: fixture.libraryRootURL).first)
-        let sidecarService = LibrarySidecarService(libraryStore: fixture.libraryStore)
+        let sidecarService = LibrarySidecarService()
 
         LibraryMeasurementsDoneSection.handleNewSetCreation(
             name: "IV Set New",
@@ -300,7 +300,7 @@ struct V562WorkflowOverrideTests {
         let existingSet = try #require(items.first(where: { $0.kind == .existingSet }))
         #expect(existingSet.title == setName)
 
-        let sidecarService = LibrarySidecarService(libraryStore: fixture.libraryStore)
+        let sidecarService = LibrarySidecarService()
         LibraryMeasurementsDoneSection.handleWorkflowOverrideMenuSelection(
             existingSet,
             measurement: measurement,
@@ -470,7 +470,7 @@ struct V562WorkflowOverrideTests {
             )
         )
 
-        let service = LibrarySidecarService(libraryStore: fixture.libraryStore)
+        let service = LibrarySidecarService()
         try service.clearWorkflowOverride(sidecarPath: sidecarURL.path)
 
         try fixture.assertResolvedWorkflow(
