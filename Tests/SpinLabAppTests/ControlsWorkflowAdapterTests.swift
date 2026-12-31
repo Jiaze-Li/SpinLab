@@ -164,7 +164,7 @@ private enum DualAxisAxisRangeOverrideFixture {
 }
 
 /// View wiring that behaviour tests cannot reach without UI automation: the adapter tests pass
-/// constant bindings, so only the workflow views decide what the shared controls receive.
+/// constant bindings, so check the live bindings at the shell and registry boundaries.
 @Suite("Controls adapters — workflow view wiring (source)")
 struct ControlsWorkflowViewWiringTests {
     private func view(_ name: String) throws -> String {
@@ -173,10 +173,17 @@ struct ControlsWorkflowViewWiringTests {
         return try String(contentsOf: workbenchSourceURL("\(name).swift", projectRoot: root), encoding: .utf8)
     }
 
-    @Test("Every workflow view binds the shared plot defaults")
+    @Test("The result area binds shared defaults for display and editing through every workflow adapter")
     func viewsBindGlobalPlotDefaults() throws {
-        for name in ["AHE", "IV", "RT", "XYRotation", "ThreeOmega", "RSM", "AFM"] {
-            #expect(try view("\(name)WorkspaceView").contains("globalPlotDefaults: $workbench.globalPlotDefaults"), "\(name)")
+        let area = try view("WorkflowWorkspaceResultArea")
+        let calls = area.components(separatedBy: ".controlsDescriptor(").dropFirst()
+        #expect(calls.count == 2)
+        for call in calls {
+            #expect(call.prefix { $0 != ")" }.contains("globalPlotDefaults: $bindableWorkbench.globalPlotDefaults"))
+        }
+        let registry = try view("WorkbenchControlsRegistry")
+        for name in ["ahe", "iv", "rt", "xyRotation", "threeOmega", "rsm", "afm"] {
+            #expect(registry.contains("case .\(name): return workbench.\(name)Workspace.controlsDescriptor(appState: appState, globalPlotDefaults: globalPlotDefaults)"))
         }
     }
 

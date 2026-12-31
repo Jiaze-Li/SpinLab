@@ -41,7 +41,7 @@ Layout is spatial placement only and is not an architecture layer.
 
 - The app workspace is one stable three-pane `AppWorkspaceShell` (Navigation / Primary / Detail; `Shared/UI/AppWorkspaceShell.swift`). Workflow and area switches replace pane content and keep the same SwiftUI environment and shell identity; no workflow builds its own split container or standalone two-column view.
 - `WorkspaceLayoutState` alone persists the left/right preferred widths, and only on completed divider drags. Window resize, layout observation and workflow switches use its pure `layout(for:)` projection and never overwrite those preferences. The center width is derived, never persisted. Guards: `AppWorkspaceShellContractTests`, `WorkspaceLayoutStateContractTests`. Retired `AppColumnShell` / `NSSplitView` designs are not requirements ([incident record](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md)).
-- A workflow view composes `WorkflowWorkspaceLeftColumn(workflowID:store:workbench:controls:searchExtra:leftExtra:actionBarTrailing:)` and `WorkflowWorkspaceRightColumn(workflowID:store:workbench:rightExtra:)`. Its only injection points:
+- A workflow view composes `WorkflowWorkspaceLeftColumn(workflowID:store:workbench:searchExtra:leftExtra:actionBarTrailing:)` and `WorkflowWorkspaceRightColumn(workflowID:store:workbench:rightExtra:)`. Its only injection points:
 
 | Injection point | Placement |
 |---|---|

@@ -23,7 +23,6 @@ struct WorkflowWorkspaceLeftColumn<
         workflowID: String,
         store: Store,
         workbench: WorkbenchFeatureStore,
-        controls: WorkbenchControlsDescriptor,
         @ViewBuilder searchExtra: () -> SearchExtra,
         @ViewBuilder leftExtra: () -> LeftExtra,
         @ViewBuilder actionBarTrailing: () -> ActionBarTrailing
@@ -31,7 +30,6 @@ struct WorkflowWorkspaceLeftColumn<
         self.workflowID = workflowID
         self.store = store
         self.workbench = workbench
-        _ = controls
         self.searchExtra = searchExtra()
         self.leftExtra = leftExtra()
         self.actionBarTrailing = actionBarTrailing()

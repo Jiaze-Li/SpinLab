@@ -89,27 +89,17 @@ def declaration_conformances(path, text):
     return found
 
 
-def deny_identifiers(root, facts, required=False):
-    """The width-measuring identifiers from WorkbenchLayoutPolicyIdentifiers.swift. Fixture trees
-    without that file get a built-in core list; with ``required`` (the real source tree) a missing
-    file or list is an error, so deleting or renaming it cannot silently weaken the scan."""
-    for f in facts:
-        if f.base == "WorkbenchLayoutPolicyIdentifiers.swift":
-            raw = open(f.path).read()
-            block = re.search(r"widthMeasuring[^=]*=\s*\[(.*?)\]", raw, re.S)
-            if block:
-                return set(re.findall(r'"([^"]+)"', block.group(1)))
-    if required:
-        raise RuntimeError("WorkbenchLayoutPolicyIdentifiers.widthMeasuring not found under "
-                           f"{root}; it is the deny list of rule I4b")
-    return {"GeometryReader", "ViewThatFits", "onGeometryChange", "containerRelativeFrame", "Layout", "AnyLayout"}
+# I4b applies identically to fixture trees and the app.
+WIDTH_MEASURING = {
+    "GeometryReader", "ViewThatFits", "onGeometryChange", "containerRelativeFrame",
+    "Layout", "AnyLayout", "WeightedRowLayout", "FlowLayout",
+    "WorkbenchControlFlow", "WorkbenchControlRow", "WorkbenchControlGroup",
+}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
-    ap.add_argument("--require-deny-list", action="store_true",
-                    help="fail if WorkbenchLayoutPolicyIdentifiers.widthMeasuring is missing")
     args = ap.parse_args()
 
     files = []
@@ -127,11 +117,6 @@ def main():
         print(f"controls-contract: tool error: {error}", file=sys.stderr)
         return 2
 
-    try:
-        deny = deny_identifiers(args.root, facts, required=args.require_deny_list)
-    except RuntimeError as error:
-        print(f"controls-contract: tool error: {error}", file=sys.stderr)
-        return 2
     violations = []
 
     def is_workflow_side(f):
@@ -152,6 +137,9 @@ def main():
     shared_count = sum(1 for f in facts if in_surface(f))
     if os.path.abspath(args.root) == REAL_ROOT:
         empty = [d for d in SHARED_DIRS if not any(d in f.path.replace(os.sep, "/") for f in facts)]
+        if not any("WorkflowWorkspaceResultArea" in f.decls for f in facts):
+            print("controls-contract: tool error: no result area found", file=sys.stderr)
+            return 2
         if empty or not workflow_types:
             print(f"controls-contract: tool error: no files under {empty} or no workflow types discovered", file=sys.stderr)
             return 2
@@ -175,13 +163,14 @@ def main():
         declares_workspace_view = any(d.endswith("WorkspaceView") for d in f.decls) \
             and is_workflow_side(f)
         if declares_workspace_view and not is_workspace_view:
-            violations.append(("bypasses-surface", f, "a workspace view must mount through WorkflowWorkspaceLeftColumn(controls:), not build its own left column"))
+            violations.append(("bypasses-surface", f, "a workspace view must mount through WorkflowWorkspaceLeftColumn, not build its own left column"))
+
+        if "WorkflowWorkspaceResultArea" in f.decls:
+            missing = {"controlsDescriptor", "WorkbenchControlsSurface"} - f.idents
+            if missing:
+                violations.append(("bypasses-surface", f, "missing " + ", ".join(sorted(missing))))
 
         if is_workspace_view:
-            # `controls:` is the only parameter of WorkflowWorkspaceLeftColumn that carries
-            # controls, and its type is the descriptor, so the label proves the Surface mount.
-            if "controls" not in f.idents:
-                violations.append(("bypasses-surface", f, "workspace view does not mount the Controls Surface via controls:"))
             if uses_legacy_label:
                 violations.append(("uses-legacy-path", f, "legacyPlotControls no longer exists"))
             hit = f.idents & (COMMON_PLOT_COMPONENTS | LEGACY_COMPONENTS)
@@ -204,7 +193,7 @@ def main():
 
         # I4b — Specific/leaf code must not measure width or place groups.
         if f.idents & SPECIFIC_MARKERS:
-            hit = f.idents & deny
+            hit = f.idents & WIDTH_MEASURING
             if hit:
                 violations.append(("specific-sets-layout-policy", f, ", ".join(sorted(hit))))
 
