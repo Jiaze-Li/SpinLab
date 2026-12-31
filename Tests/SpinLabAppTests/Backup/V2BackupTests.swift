@@ -278,7 +278,8 @@ struct V2BackupTests {
         try bytes.write(to: url)
         // A file that is neither in the backup nor named as left out.
         var silent = manifest
-        let dropped = try #require(silent.leftOut?.removeFirst())
+        let dropped = try #require(manifest.leftOut?.first)
+        silent.leftOut?.removeFirst()
         try writeManifest(silent)
         expectFailure(naming: dropped.path)
         try writeManifest(manifest)
