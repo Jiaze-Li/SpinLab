@@ -107,10 +107,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     let libraryLink: WorkbenchLibraryLink
 
-    // MARK: - Persistence (Save to Library)
-
-    private(set) var persistenceOutcome: PersistenceOutcome?
-
     // MARK: - Analysis Pack (vault integration)
 
     @ObservationIgnored var vault: AnalysisVault?
@@ -172,7 +168,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
@@ -185,10 +181,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
         guard let png = activeChartPNG else {
@@ -439,9 +431,6 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = IVPackConfig
     typealias PackResult = IVPackResult
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { ingestionResult != nil }
 
     func buildPackConfig() -> IVPackConfig { _buildPackConfig() }

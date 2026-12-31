@@ -72,7 +72,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Persistence
 
-    private(set) var persistenceOutcome: PersistenceOutcome?
     var currentRunTrace: WorkbenchRunTraceProjection?
 
     // MARK: - Warning log
@@ -103,10 +102,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
         guard let png = activeChartPNG else {
@@ -142,7 +137,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         analysisCapture = nil
         openedFormalPlotTarget = nil
         isDisplayRendering = false
@@ -294,11 +289,8 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = RTPackConfig
     typealias PackResult = RTPackResult
 
-    var packWorkflowID: String { workflowID }
     /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold series, not Library identity).
     var packSupported: Bool { analysisCapture == nil }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { !rtResults.isEmpty }
 
     func buildPackConfig() -> RTPackConfig { _buildPackConfig() }

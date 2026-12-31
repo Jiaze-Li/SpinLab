@@ -68,7 +68,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     @ObservationIgnored var vault: AnalysisVault?
     var activePackID: AnalysisPack.ID?
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // MARK: - Context
 
@@ -103,10 +102,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     /// This workflow shows no related charts.
     func refreshRelatedCharts() {}
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
 
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset.
     func prepareToOpenFormalPlot(
@@ -211,7 +206,7 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
@@ -472,9 +467,6 @@ extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     typealias PackConfig = RSMPackConfig
     typealias PackResult = RSMPackResult
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> RSMPackConfig {

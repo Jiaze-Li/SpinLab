@@ -64,10 +64,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     let libraryLink: WorkbenchLibraryLink
 
-    // MARK: - Persistence (Save to Library)
-
-    private(set) var persistenceOutcome: PersistenceOutcome?
-
     // cachedManifestPayloads now managed by tabs (TabRenderManager)
 
     // MARK: - Analysis Pack (vault integration)
@@ -186,7 +182,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
@@ -199,10 +195,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
         guard let png = activeChartPNG else {
@@ -339,9 +331,6 @@ extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
     typealias PackConfig = XYRotationPackConfig
     typealias PackResult = XYRotationPackResult
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { ingestionResult != nil }
 
     func buildPackConfig() -> XYRotationPackConfig { _buildPackConfig() }

@@ -461,7 +461,7 @@ struct V537PackRestoreModuleBoundaryTests {
     }
 
     @MainActor
-    @Test("XY restore does not set persistenceOutcome or saveMessage")
+    @Test("XY restore preserves pack identity without restoring save status")
     func xyRestoreDoesNotSetSessionOnlyFields() throws {
         let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
         let hits = [makeHit(id: "xy-session", workflowID: "xy", workflowCanonicalID: "xyRotation")]
@@ -470,6 +470,10 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
+        let provider: any AnalysisPackProviding = store
+        #expect(provider.workflowID == WorkflowKey.xyRotation.rawValue)
+        #expect(provider.packInputFiles == pack.filePaths)
+        #expect(provider.cachedSampleKeys == pack.sampleKeys)
         #expect(store.persistenceOutcome == nil,
                 "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,

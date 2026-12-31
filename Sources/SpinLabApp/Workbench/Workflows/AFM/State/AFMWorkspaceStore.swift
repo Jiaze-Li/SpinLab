@@ -73,7 +73,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
     @ObservationIgnored var vault: AnalysisVault?
     var activePackID: AnalysisPack.ID?
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // MARK: - Context
 
@@ -112,10 +111,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
     /// This workflow shows no related charts.
     func refreshRelatedCharts() {}
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
 
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset. The typed title
     /// belongs to this Plot, so the input identity is pre-seeded and the title survives the analysis.
@@ -218,7 +213,7 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
+        resetPersistenceOutcome()
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
@@ -518,11 +513,9 @@ extension AFMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     typealias PackConfig = AFMPackConfig
     typealias PackResult = AFMPackResult
 
-    var packWorkflowID: String { workflowID }
     var packInputFiles: [String] { analysisCapture == nil ? cachedInputFiles : [] }
     var packSupported: Bool { analysisCapture == nil }
     var packUnsupportedMessage: String { "Analysis Pack is not supported for standard datasets yet." }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> AFMPackConfig {

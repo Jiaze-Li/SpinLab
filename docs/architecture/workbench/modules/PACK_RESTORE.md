@@ -5,7 +5,7 @@
 ## Pack Envelope
 
 - `AnalysisPack` (`SpinLabDomain/AnalysisPack.swift`) holds a workflow's `PackConfig` (UI and analysis settings) and `PackResult` (analysis output) plus provenance. `AnalysisVault` (`Shell/State/AnalysisVault.swift`) keeps the packs of a measurement.
-- `AnalysisPackProviding` (`Plot/AnalysisPackProviding.swift`) gives every store `packWorkflowID`, `packInputFiles`, `packSampleKeys`, fingerprint lookup and `loadPack`. `packWorkflowID` is the store's `workflowID`: `ahe`, `IV`, `RT`, `XY`, `3w`, `rsm`, `afm`.
+- `AnalysisPackProviding` (`Plot/AnalysisPackProviding.swift`) uses each store’s `workflowID` and `cachedSampleKeys` (AHE uses `lastRenderedSampleKeys`). For fingerprint lookup and saving, `packInputFiles` defaults to `cachedInputFiles`. AFM excludes standard Dataset identities from file paths.
 - A new workflow defines `PackConfig` / `PackResult` (`Codable`, plus `Hashable`, `Sendable` where possible), implements `AnalysisPackProviding`, and conforms `PackConfig` to `SearchQueryTextInjectable`.
 - New pack fields decode with `decodeIfPresent` and a safe default; old packs must load. Decode-time migrations are allowed only on an explicitly backward-compatible path (the 3ω `migrateStateIfNeeded` moves Int-string series keys to `sampleID` keys; AHE decode rejects packs from the retired axis-override module with a message to re-run AHE).
 - `cachedSearchResults` is the pack `CodingKey` in every config; renaming it needs a decode path for both names in every config.
@@ -65,7 +65,7 @@ Workbench owns artifact generation; Library owns the storage namespace and clean
 
 `FormalPlotReopening` (RT, 3ω) lets `App/SpinLabAppState+FormalPlots.swift` reopen a saved Plot into its workspace.
 
-**Legacy save.** `persistToLibrary()` runs through `WorkbenchSaveCoordinating` (`Shell/State/WorkbenchSaveCoordinating.swift`): `executeSave` → `SaveActiveChartToLibraryUseCase` (`PersistChartArtifactUseCase` + `PersistMeasurementDataUseCase`) for AHE, IV, RT, XY, 3ω; `executeRSMSave` → `SaveRSMChartToLibraryUseCase` with an `RSMSaveProjection` built inline in `RSMWorkspaceStore`; `executeAFMSave` → `SaveAFMChartToLibraryUseCase`. Each writes `persistenceOutcome`, sets `currentRunTrace = outcome.trace` (the save-side trace update, distinct from `commitRunTrace()`, which save never calls), sets `saveMessage`, then calls `refreshRelatedCharts()`.
+**Legacy save.** `persistToLibrary()` runs through `WorkbenchSaveCoordinating` (`Shell/State/WorkbenchSaveCoordinating.swift`): `executeSave` → `SaveActiveChartToLibraryUseCase` (`PersistChartArtifactUseCase` + `PersistMeasurementDataUseCase`) for AHE, IV, RT, XY, 3ω; `executeRSMSave` → `SaveRSMChartToLibraryUseCase` with an `RSMSaveProjection` built inline in `RSMWorkspaceStore`; `executeAFMSave` → `SaveAFMChartToLibraryUseCase`. The coordinator records `persistenceOutcome` on the workflow’s own `WorkbenchLibraryLink`, sets `currentRunTrace = outcome.trace` without calling `commitRunTrace()`, calls `didCompleteSave`, then sets `saveMessage`. Success and partial success also refresh related charts before the completion callback.
 
 - All seven stores conform to `ActiveChartProviding` (PNG, manifest, sample keys, `buildActiveChartMetrics()` → `PendingMetricEntry`). The save use cases persist this projection and never infer metric names, units, view identity or workflow semantics.
 - Save must not mutate search, selection, `TabRenderState`, `ingestionResult`, vault state, or trigger analysis or re-render.

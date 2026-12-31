@@ -121,7 +121,7 @@ extension WorkbenchWorkspaceProviding {
     var relatedCharts: [WorkbenchResultReference]? { libraryLink.relatedCharts(for: activeChartManifestPayload) }
 
     /// Reloads the charts already saved for the Samples of the current analysis.
-    func refreshRelatedCharts() { libraryLink.refreshRelatedCharts(sampleKeys: packSampleKeys) }
+    func refreshRelatedCharts() { libraryLink.refreshRelatedCharts(sampleKeys: cachedSampleKeys) }
 
     var activeLegendDragGeometry: PlotLegendDragGeometry? { activeLayout?.legendDragGeometry }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { activeLayout?.axisHitGeometry }

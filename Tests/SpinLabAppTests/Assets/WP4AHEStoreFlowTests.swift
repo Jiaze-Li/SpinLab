@@ -194,6 +194,8 @@ struct WP4AHEStoreFlowTests {
 
         await analyze(store, [hitA, hitB])
         #expect(store.lastRenderedSampleKeys == [hitB.sampleKey])
+        let provider: any AnalysisPackProviding = store
+        #expect(provider.cachedSampleKeys == [hitB.sampleKey])
         #expect(store.lastRenderedConditionsBySampleKey[hitA.sampleKey] == nil)
         #expect(store.lastRenderedConditionsBySampleKey[hitB.sampleKey]?["temperature"] == "77K")
         #expect(store.titleDataTokens["测试温度"] == "77K")

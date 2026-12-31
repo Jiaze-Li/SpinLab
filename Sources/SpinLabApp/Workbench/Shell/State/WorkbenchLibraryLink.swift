@@ -12,6 +12,8 @@ import SpinLabDomain
 final class WorkbenchLibraryLink {
     /// Set by the Shell on a search, by a pack restore or by a reopened Plot; empty before that.
     var rootPath: String = ""
+    /// Session-only result for this workflow. Pack restore never supplies a save outcome.
+    fileprivate(set) var persistenceOutcome: PersistenceOutcome?
     /// Saved charts grouped by canonical input-files key.
     private(set) var relatedChartsGrouped: [String: [WorkbenchResultReference]] = [:]
     @ObservationIgnored private(set) var relatedChartsTask: Task<Void, Never>?
@@ -66,6 +68,16 @@ protocol WorkbenchLibraryLinked: AnyObject {
 }
 
 extension WorkbenchLibraryLinked {
+    var persistenceOutcome: PersistenceOutcome? { libraryLink.persistenceOutcome }
+
+    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
+        libraryLink.persistenceOutcome = outcome
+    }
+
+    func resetPersistenceOutcome() {
+        libraryLink.persistenceOutcome = nil
+    }
+
     var lastLibraryRootPath: String {
         get { libraryLink.rootPath }
         set { libraryLink.rootPath = newValue }
