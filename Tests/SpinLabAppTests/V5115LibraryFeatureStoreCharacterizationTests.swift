@@ -172,8 +172,8 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
 
             store.syncLibraryBackup(formatSyncDate: { _ in "now" })
 
-            #expect(store.libraryBackupError != nil)
-            #expect(store.libraryBackupError?.lowercased().contains("overlap") == true)
+            #expect(store.libraryBackup.error != nil)
+            #expect(store.libraryBackup.error?.lowercased().contains("overlap") == true)
         }
     }
 

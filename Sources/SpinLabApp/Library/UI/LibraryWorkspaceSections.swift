@@ -87,14 +87,14 @@ struct LibrarySettingsSectionView: View {
                             Button("Sync Backup") {
                                 onSyncBackup()
                             }
-                            .disabled(library.librarySettings.rootPath == nil || library.librarySettings.backupPath == nil)
+                            .disabled(library.librarySettings.rootPath == nil || library.librarySettings.backupPath == nil || library.libraryBackup.isRunning)
                         }
 
-                        if let error = library.libraryBackupError {
+                        if let error = library.libraryBackup.error {
                             Text(error)
                                 .font(.caption)
                                 .foregroundStyle(.red)
-                        } else if let message = library.libraryBackupMessage {
+                        } else if let message = library.libraryBackup.message {
                             Text(message)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

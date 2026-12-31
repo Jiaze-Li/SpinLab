@@ -5,7 +5,7 @@
   "types": {
     "AHEWorkspaceStore": 947,
     "LibraryAssetService": 3996,
-    "LibraryFeatureStore": 1375,
+    "LibraryFeatureStore": 1364,
     "LibraryStore": 1677,
     "RulesBootstrapper": 976,
     "SpinLabAppState": 2799,
