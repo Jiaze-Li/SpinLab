@@ -65,18 +65,14 @@ Views show sidecar values as stored; they must not reinterpret or re-normalise t
 
 ## Backup
 
-The Sync Backup button saves what only the Library has. The measurement data already has its second copy: the user's personal archive folders. A V1 Library has no backup.
+SpinLab copies the whole Library, measurement data included: by itself once a day while the app is open, and when Sync Backup is pressed. A V1 Library has no backup.
 
-| In the backup | Left out |
-|---|---|
-| `records/`: Samples, Batches with their growth records, confirmed Results, notes, Research Plan, research topics with their frozen figures | the stored copy of an original file (`payload.bin` of a Source), when an archive folder has a file with the same SHA-256 |
-| `_spinlab/`: the asset database (which file belongs to which Sample, device and measurement), Result Definitions, presets, saved analyses | the numbers of a Dataset (`values.bin`, `matrices.bin`), when this SpinLab makes the same bytes again from its Source |
-| `index/` | the pictures, curves and groups of raw-value plots (`RawPlotStore.derivedPaths`) |
-| from `storage/`: photos, saved Plots (their titles, ranges and styles were set by hand and exist nowhere else), and the JSON of every Source and Dataset (columns, units, mapping, confirmed context) | |
-
-- **Proof, not assumption.** Each run compares contents with the archive folders of the Library settings and remakes every Dataset (`V2BackupMeasurementData`). Whatever cannot be shown to come back stays in the backup, so without archive folders the backup holds the originals itself. The button's message says how many. An archive folder that cannot be read refuses the backup.
-- **Snapshot.** `LibraryV2BackupService` writes `spinlab-catalogue-<UTC>/` with `backup_manifest.json`, which lists every file with its SHA-256 and every file left out. SQLite is copied with the online backup API. A snapshot gets its name only after it was verified, and the 3 newest are kept. One backup runs at a time: the button starts none while one runs, and a run removes unfinished `.partial-catalogue-<UTC>/` folders only while it holds the asset commit lock, so never the folder of a run that is still copying. Whole-Library backups of earlier versions (`spinlab-backup-<UTC>/`) are never deleted by SpinLab and can still be restored.
-- **Restore.** `--restore-v2-backup --backup <snapshot> --target <empty folder> [--archive <folder>]…` copies the snapshot, fetches the originals from the archive by content (names and places there do not matter) and makes the Dataset values again with the mapping each Dataset recorded. IDs, revisions and links stay the same. Without `--archive` the folders of the Library settings are searched. A file that cannot be brought back is named; the rest is usable. The restored folder is then chosen as Library Root.
+- **Every day.** `LibraryBackupRun.keepDaily`, started by `SpinLabApp`, looks a minute after launch and then once an hour, and starts a backup when the newest snapshot in the Backup Path is not from today, so a new or emptied Backup Path gets one at the next look. A failed one is tried again an hour later, never sooner, and its error stands in the Library Overview and settings. An alert appears once when tries fail and the newest snapshot is more than two days old or there is none. Without a Backup Path, or with a Library that is V1 or read-only here, nothing is tried. Isolated launches and tests never start it. While the app is closed nothing is backed up; the next launch catches up.
+- **Snapshot.** `LibraryV2BackupService` writes `spinlab-backup-<UTC>/` with everything below `records/`, `storage/`, `index/` and `_spinlab/`, and a `backup_manifest.json` that lists every file with its SHA-256. Only the pictures, curves and groups of raw-value plots (`RawPlotStore.derivedPaths`) are left out: `raw-plots draw` makes them again. SQLite is copied with the online backup API. A snapshot gets its name only after it was verified.
+- **How many.** The 3 newest are kept, and the last one of each of the 3 newest weeks that have any, so at most 5. Whole-Library snapshots of versions before v7.67 have the same name and format and count as well.
+- **One at a time.** The button starts none while one runs, and a run removes unfinished `.partial-<UTC>/` folders only while it holds the run lock, so never the folder of another run. Asset commits wait only while the files are copied.
+- **Restore.** `--restore-v2-backup --backup <snapshot> --target <empty folder>` copies the snapshot and checks the copy. IDs, revisions and links stay the same. The restored folder is then chosen as Library Root.
+- **Snapshots of v7.67** (`spinlab-catalogue-<UTC>/`) leave out the measurement files that were in the archive. SpinLab never lists, counts or deletes them, and refuses to restore one: only v7.67 can, together with the archive folders.
 
 ## Research topics
 
@@ -111,7 +107,6 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Drawers.swift` — writes and removes batch and sample drawer files
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+MeasurementSets.swift` — persists per-sample measurement set selections
 - `Sources/SpinLabApp/Library/Backup/LibraryV2BackupService.swift` — takes, verifies and lists backup snapshots; restore is in its `+Restore` file
-- `Sources/SpinLabApp/Library/Backup/V2BackupMeasurementData.swift` — which measurement data a backup leaves out, and how a restore brings it back
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+ChangeLogs.swift` — records append-only sample and batch edit logs
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+PathsAndCache.swift` — resolves library paths and maintains node caches
 - `Sources/SpinLabApp/Library/Storage/LibraryStore+Measurements.swift` — copies measurement files and loads applied sidecar projections
@@ -120,7 +115,7 @@ Start with `V416DeleteAppliedMeasurementTests.swift`, `V343DeleteWorkbenchResult
 - `Sources/SpinLabCore/LibraryWriteLease.swift` — single-process write lease for the open Library
 - `Sources/SpinLabApp/Library/Storage/LibrarySettingsStore.swift` — Library Root path and user preferences persistence
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+Settings.swift` — library root/backup path updates, verification, and backup sync coordination
-- `Sources/SpinLabApp/Library/State/LibraryBackupRun.swift` — the run of the Sync Backup button: one at a time, and its message
+- `Sources/SpinLabApp/Library/State/LibraryBackupRun.swift` — the run of the Sync Backup button and of the daily backup: one at a time, and its message
 - `Sources/SpinLabApp/Library/State/LibraryFeatureStore+FileSync.swift` — brings the index and the page in line with the files on disk, index recovery and sidecar backfill
 - `Sources/SpinLabApp/Library/Domain/LibraryDomainModels.swift` — Library domain entities (LibraryIndex, LibrarySample, LibraryBatch, AppliedMeasurement, change log types)
 - `Sources/SpinLabApp/Library/Logic/LibraryModels.swift` — Library UI projections (LibraryPreviewBatchGroup, edit drafts)

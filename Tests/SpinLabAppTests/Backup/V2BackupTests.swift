@@ -4,56 +4,20 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabCore
 
-/// The backup of what only the Library has, and the restore that brings the measurement data back from the archive.
+/// The backup of the whole Library, by hand and daily, and its restore.
 @Suite("Library backup and restore", .isolatedWriteLease, .serialized)
 struct V2BackupTests {
     typealias F = V2BackupFixture
 
     // MARK: What it contains
 
-    @Test("Archived originals and Dataset values stay out; everything that exists nowhere else is in, also an original that is not archived")
+    @Test("Every file of the Library is in the snapshot, measurement data included")
     func contents() throws {
         let f = try F.make(); defer { f.cleanup() }
-        let snapshot = try f.createBackup()
-        let manifest = try f.service.verifyBackup(at: snapshot)
-        let assets = try V2BackupRegisteredAsset.ready(in: f.root)
-        func data(_ name: String) throws -> [String] { try #require(assets.first { $0.fileName == name }).dataFiles.map(\.path) }
-
-        let leftOut = Set(try #require(manifest.leftOut).map(\.path))
-        #expect(leftOut == Set(try data("two_RT.dat") + data("map.ibw") + assets.filter { $0.kind == "dataset" }.flatMap(\.dataFiles).map(\.path)))
-        #expect(leftOut.count == 5, "two originals, the values of two channels and of one map: \(leftOut)")
-        let kept = Set(manifest.files.map(\.path))
-        #expect(kept.isSuperset(of: try data("nowhere-else.bin")) && manifest.unarchivedOriginals == 2, "the unfinished import is kept as well")
-        #expect(kept.contains { $0.hasSuffix("/photo.jpg") } && kept.contains("_spinlab/library.sqlite"))
-        #expect(kept.filter { $0.hasSuffix("/\(MeasurementTableCodec.columnsFile)") }.count == 2, "columns, units, mapping and context stay")
-        // Nothing of the Library is unaccounted for.
-        #expect(try Set(F.contents(f.root).keys).union(["_spinlab/library.sqlite"]) == kept.union(leftOut))
-    }
-
-    @Test("Without archive folders the backup still leaves out only what SpinLab makes again")
-    func noArchive() throws {
-        let f = try F.make(); defer { f.cleanup() }
-        let manifest = try f.service.verifyBackup(at: f.service.createBackup(rootURL: f.root, backupDirectory: f.backups))
-        #expect(manifest.unarchivedOriginals == 4 && manifest.leftOut?.count == 3)
-    }
-
-    @Test("Dataset values that this SpinLab would make differently stay in the backup")
-    func valuesThatCannotBeRemade() throws {
-        struct OtherVersion: AssetStandardizationAdapter {
-            var adapterID: String { "older@1" }
-            func standardize(sourceBytes: Data, originalFileName: String) throws -> [StandardizedDatasetItem] {
-                let other = Data(String(decoding: sourceBytes, as: UTF8.self).replacingOccurrences(of: ",20,", with: ",21,").utf8)
-                return try PPMSDATStandardizationAdapter().standardize(sourceBytes: other, originalFileName: originalFileName)
-            }
-        }
-        let f = try F.make(); defer { f.cleanup() }
-        let made = try f.env.service.ingestAsset(
-            sourceFileURL: try f.archived(P2a.ppms(), as: "PN/old.dat"), adapter: OtherVersion(), targetSampleUID: f.env.s.uidA,
-            operationID: "older", rootURL: f.root
-        )
-        let manifest = try f.service.verifyBackup(at: f.createBackup())
-        #expect(manifest.files.contains { $0.path.hasPrefix("storage/\(made.datasetIDs[0])/") && $0.path.hasSuffix(MeasurementTableCodec.valuesFile) })
-        #expect(manifest.leftOut?.contains { $0.path.hasPrefix("storage/\(made.sourceID)/") } == true)
+        let files = try f.service.verifyBackup(at: f.createBackup()).files
+        #expect(try Set(files.map(\.path)) == Set(F.contents(f.root).keys).union(["_spinlab/library.sqlite"]))
+        #expect(files.filter { $0.path.hasSuffix("/payload.bin") }.count == 4, "three originals and the unfinished import")
+        #expect(files.filter { $0.path.hasSuffix("/\(MeasurementTableCodec.valuesFile)") }.count == 2 && files.contains { $0.path.hasSuffix("/photo.jpg") })
     }
 
     @Test("Raw-value pictures and curves stay out of a snapshot; their record is in it")
@@ -70,71 +34,47 @@ struct V2BackupTests {
 
     // MARK: Restore
 
-    @Test("Backup and archive together give back the whole Library: the same files byte for byte, readable data, IDs unchanged")
-    func restoreFromBackupAndArchive() throws {
+    @Test("The backup alone gives back the whole Library: the same files byte for byte, readable data, IDs unchanged")
+    func restoreWholeLibrary() throws {
         let f = try F.make(); defer { f.cleanup() }
         let original = try F.contents(f.root)
-        // The archive is locked: its files must not hand their access rules to the Library.
-        let locked = f.archive.appending(path: "PT/map.ibw")
-        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: locked.path)
         let snapshot = try f.createBackup()
+        try FileManager.default.removeItem(at: f.measured)
         let restored = f.base.appending(path: "restored", directoryHint: .isDirectory)
-        #expect(try f.service.restore(backupURL: snapshot, to: restored, archiveFolders: [f.archive]).isEmpty)
+        try f.service.restore(backupURL: snapshot, to: restored)
 
         var now = try F.contents(restored)
         #expect(now.removeValue(forKey: LibraryV2BackupService.restoredMarkerPath) != nil)
         #expect(now == original)
         #expect(LibraryLayoutRouter.resolve(rootURL: restored).isV2)
-        let assets = try V2BackupRegisteredAsset.ready(in: restored)
-        let map = try #require(assets.first { $0.fileName == "map.ibw" }?.dataFiles.first)
-        #expect(FileManager.default.isWritableFile(atPath: restored.appending(path: map.path).path))
 
         // The restored Library works: the unfinished import is rolled back and the data of both channels reads as before.
         let service = LibraryAssetService(libraryStore: LibraryStore())
         #expect(try service.recoverPendingOperations(rootURL: restored).abortedOperations.count == 1)
-        let tables = assets.filter { $0.kind == "dataset" && $0.format == MeasurementTableCodec.format }
-        let values = try tables.map { try P2a.longitudinalResistance(service.resolveMeasurementInput(datasetID: $0.id, rootURL: restored)) }
+        let tables = try V2BackupSQLite.query(
+            at: LibraryAssetDatabase.databaseURL(rootURL: restored),
+            sql: "SELECT asset_id FROM assets WHERE kind = 'dataset' AND format = '\(MeasurementTableCodec.format)' AND status = 'ready';"
+        ).compactMap(\.first).compactMap { $0 }
+        let values = try tables.map { try P2a.longitudinalResistance(service.resolveMeasurementInput(datasetID: $0, rootURL: restored)) }
         #expect(values.contains(["ch1": [1, 2, 3]]) && values.contains(["ch2": [120.5, 45.25, 80]]))
         #expect(try LibraryStore().sampleRecords.read(in: LibraryStore().v2SampleDirectoryURL(restored, sampleUID: f.env.s.uidA)).batchId == "PN501")
         _ = try f.service.verifyBackup(at: snapshot)
     }
 
-    @Test("An original that the archive lost since is named; the rest of the Library is restored")
-    func restoreWithoutOneOriginal() throws {
+    @Test("A v7.67 snapshot, which leaves measurement files out, is never listed or deleted, and restoring it is refused with the reason")
+    func snapshotWithoutMeasurementFiles() throws {
         let f = try F.make(); defer { f.cleanup() }
-        let snapshot = try f.createBackup()
-        try FileManager.default.removeItem(at: f.archive.appending(path: "PT/map.ibw"))
-        let restored = f.base.appending(path: "restored", directoryHint: .isDirectory)
-        let missing = try f.service.restore(backupURL: snapshot, to: restored, archiveFolders: [f.archive])
-        #expect(missing.count == 2 && missing.contains { $0.archivePath?.hasSuffix("PT/map.ibw") == true }, "\(missing)")
-        #expect(try F.contents(f.root).count - 2 == F.contents(restored).count - 1)
-    }
-
-    @Test("A whole-Library backup of an earlier version is neither listed nor deleted, and can still be restored")
-    func earlierWholeLibraryBackup() throws {
-        let f = try F.make(); defer { f.cleanup() }
-        let old = f.backups.appending(path: "spinlab-backup-20261230T000000000Z", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: f.backups, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: f.root, to: old)
-        for name in f.names(in: old.appending(path: "_spinlab")) where name.hasPrefix("library.sqlite") {
-            try FileManager.default.removeItem(at: old.appending(path: "_spinlab/\(name)"))
-        }
-        try V2BackupSQLite.onlineBackup(from: LibraryAssetDatabase.databaseURL(rootURL: f.root), to: LibraryAssetDatabase.databaseURL(rootURL: old))
-        let listing = try V2BackupTree.list(root: old, fileManager: .default, includeDatabaseFiles: true)
-        let files = try listing.files.map { path, file in
-            ["path": path, "size": file.size, "sha256": try V2BackupTree.sha256Hex(of: old.appending(path: path))] as [String: Any]
-        }
-        try JSONSerialization.data(withJSONObject: [
-            "formatVersion": 1, "createdAtUTC": "2026-12-30T00:00:00Z", "appVersion": "7.65.0", "layoutVersion": 2,
-            "directories": listing.directories.sorted(), "files": files, "externalItems": [],
-            "assetCounts": ["assets": 0, "datasets": 0, "plots": 0, "pendingOperations": 0]
-        ] as [String: Any]).write(to: old.appending(path: V2BackupManifest.fileName))
+        let old = f.backups.appending(path: "spinlab-catalogue-20261231T100000000Z", directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: f.createBackup(), to: old)
+        var manifest = try f.service.readManifest(at: old)
+        manifest.formatVersion = 2
+        try JSONEncoder().encode(manifest).write(to: old.appending(path: V2BackupManifest.fileName))
 
         for _ in 0...LibraryV2BackupService.retention { _ = try f.createBackup() }
-        #expect(!f.service.listBackups(in: f.backups).contains { $0.lastPathComponent == old.lastPathComponent })
+        #expect(FileManager.default.fileExists(atPath: old.path) && f.service.listBackups(in: f.backups).count == LibraryV2BackupService.retention)
         let restored = f.base.appending(path: "restored", directoryHint: .isDirectory)
-        #expect(try f.service.restore(backupURL: old, to: restored).isEmpty)
-        #expect(try F.contents(restored).count == F.contents(f.root).count + 1)
+        #expect { try f.service.restore(backupURL: old, to: restored) } throws: { $0.localizedDescription.contains("leaves out the measurement files") }
+        #expect(!FileManager.default.fileExists(atPath: restored.path))
     }
 
     @Test("Restore refuses a folder that is not empty")
@@ -155,7 +95,8 @@ struct V2BackupTests {
         try holder.execute("PRAGMA wal_autocheckpoint = 0;")
         let added = try F.T.ingest(f.env.s, file: try F.T.writeFixture(seed: 9), target: f.env.s.uidA)
         let snapshot = try f.createBackup()
-        #expect(try V2BackupRegisteredAsset.ready(in: snapshot).contains { $0.id == added.sourceID })
+        let stored = try V2BackupSQLite.query(at: LibraryAssetDatabase.databaseURL(rootURL: snapshot), sql: "SELECT asset_id FROM assets;")
+        #expect(stored.contains([added.sourceID]))
         #expect(!f.names(in: snapshot.appending(path: "_spinlab")).contains { $0.hasSuffix("-wal") || $0.hasSuffix("-shm") })
         withExtendedLifetime(holder) {}
     }
@@ -171,16 +112,16 @@ struct V2BackupTests {
             let url = f.root.appending(path: "_spinlab/library.sqlite" + suffix)
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
         }
-        #expect(try f.service.verifyBackup(at: f.createBackup()).leftOut?.count == 5)
+        try f.service.verifyBackup(at: f.createBackup())
     }
 
-    /// Calls `onListing` before a folder is listed and `onCopy` before a file is copied.
+    /// Calls `onCopy` before a file is copied and `onMove` before the snapshot gets its name.
     private final class WatchedFileManager: FileManager, @unchecked Sendable {
-        var onListing: () -> Void = {}
+        var onMove: () -> Void = {}
         var onCopy: (URL) -> Void = { _ in }
-        override func contentsOfDirectory(atPath path: String) throws -> [String] {
-            onListing()
-            return try super.contentsOfDirectory(atPath: path)
+        override func moveItem(at source: URL, to destination: URL) throws {
+            onMove()
+            try super.moveItem(at: source, to: destination)
         }
         override func copyItem(at source: URL, to destination: URL) throws {
             onCopy(destination)
@@ -188,27 +129,28 @@ struct V2BackupTests {
         }
     }
 
-    @Test("Asset commits and other backups wait while the snapshot is taken and unfinished ones are cleaned up")
+    @Test("Asset commits wait while the files are copied, and not while the snapshot is checked and named")
     func holdsTheCommitLock() throws {
         let f = try F.make(); defer { f.cleanup() }
         let files = WatchedFileManager()
         let service = LibraryV2BackupService(lease: f.lease, fileManager: files)
         let free = OSAllocatedUnfairLock(initialState: [Bool]())
-        let probe = {
+        /// Other suites take the same lock for moments, so a probe that expects it to be free waits for it.
+        func probe(waiting seconds: TimeInterval) {
             let probed = DispatchSemaphore(value: 0)
             Thread.detachNewThread {
-                let acquired = LibraryAssetService.commitLock.try()
+                let acquired = LibraryAssetService.commitLock.lock(before: Date(timeIntervalSinceNow: seconds))
                 if acquired { LibraryAssetService.commitLock.unlock() }
                 free.withLock { $0.append(acquired) }
                 probed.signal()
             }
-            _ = probed.wait(timeout: .now() + 10)
+            probed.wait()
         }
-        files.onListing = probe
-        service.afterFileCopy = probe
+        files.onMove = { probe(waiting: 30) }
+        service.afterFileCopy = { probe(waiting: 0) }
         try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
         let seen = free.withLock { $0 }
-        #expect(seen.count >= 2 && !seen.contains(true), "\(seen)")
+        #expect(seen == [false, true], "after the copy, then before the name")
     }
 
     @Test("A second backup that starts while the first is copying waits for it: both finish and are complete")
@@ -216,7 +158,6 @@ struct V2BackupTests {
         let f = try F.make(); defer { f.cleanup() }
         let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
         let second = f.service
-        second.importantUsageCapacity = { _ in started.signal(); return nil }
         let outcome = OSAllocatedUnfairLock<Result<URL, any Error>?>(initialState: nil)
         let files = WatchedFileManager()
         var isFirstCopy = true
@@ -224,14 +165,17 @@ struct V2BackupTests {
             guard isFirstCopy else { return }
             isFirstCopy = false
             Thread.detachNewThread {
-                let result = Result { try second.createBackup(rootURL: f.root, backupDirectory: f.backups, archiveFolders: [f.archive]) }
+                started.signal()
+                let result = Result { try second.createBackup(rootURL: f.root, backupDirectory: f.backups) }
                 outcome.withLock { $0 = result }
                 finished.signal()
             }
             _ = started.wait(timeout: .now() + 10)
+            // Time enough for the second to remove this unfinished folder, if it did not wait.
+            #expect(finished.wait(timeout: .now() + 1) == .timedOut)
         }
         let first = try LibraryV2BackupService(lease: f.lease, fileManager: files)
-            .createBackup(rootURL: f.root, backupDirectory: f.backups, archiveFolders: [f.archive])
+            .createBackup(rootURL: f.root, backupDirectory: f.backups)
         try #require(finished.wait(timeout: .now() + 10) == .success)
         let other = try #require(outcome.withLock { $0 }).get()
         #expect(f.names(in: f.backups) == [first.lastPathComponent, other.lastPathComponent].sorted())
@@ -269,6 +213,12 @@ struct V2BackupTests {
         _ = try f.createBackup()
         #expect(!FileManager.default.fileExists(atPath: partial.path))
 
+        // What an interrupted run left goes before the space is measured, or it could block every later run.
+        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
+        let full = f.service
+        full.importantUsageCapacity = { _ in FileManager.default.fileExists(atPath: partial.path) ? 10 : nil }
+        _ = try full.createBackup(rootURL: f.root, backupDirectory: f.backups)
+
         // One that cannot be removed: its name is never used again, so its files cannot get into a backup.
         final class NothingIsRemoved: FileManager, @unchecked Sendable {
             override func removeItem(at url: URL) throws { throw CocoaError(.fileWriteNoPermission) }
@@ -282,26 +232,39 @@ struct V2BackupTests {
         #expect(try !f.service.verifyBackup(at: next).files.contains { $0.path == "records/left.json" })
     }
 
-    @Test("The 3 newest snapshots are kept; a snapshot inside the archive folder does not count as archived data")
+    @Test("The 3 newest snapshots are kept")
     func retention() throws {
         let f = try F.make(); defer { f.cleanup() }
         let service = f.service
         var clock = Date(timeIntervalSince1970: 1_800_000_000)
         service.now = { clock }
-        // The first run knows no archive and holds every original itself; the later ones must not lean on it.
-        let inside = f.archive.appending(path: "backups", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: f.archive, withIntermediateDirectories: true)
-        var created = [try service.createBackup(rootURL: f.root, backupDirectory: inside)]
-        try FileManager.default.removeItem(at: f.archive.appending(path: "PT"))
-        for _ in 0..<3 {
+        let created = try (0..<4).map { _ in
             clock.addTimeInterval(60)
-            created.append(try service.createBackup(rootURL: f.root, backupDirectory: inside, archiveFolders: [f.archive]))
+            return try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
         }
-        #expect(service.listBackups(in: inside).map(\.lastPathComponent) == created.suffix(3).reversed().map(\.lastPathComponent))
-        #expect(try service.readManifest(at: created[3]).unarchivedOriginals == 3, "the map is no longer archived, so the backup holds it")
+        #expect(service.listBackups(in: f.backups).map(\.lastPathComponent) == created.suffix(3).reversed().map(\.lastPathComponent))
     }
 
-    @Test("A read-only instance, too little space, an unreadable archive folder, an overlap, and a Library that is not a healthy V2 one refuse and write nothing")
+    @Test("Daily backups over ten weeks leave the 3 newest and the last one of each of the 3 newest weeks")
+    func weeklyRetention() throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        let week = 604_800.0, start = Date(timeIntervalSince1970: 3000 * week)
+        func name(_ day: Int) -> String {
+            LibraryV2BackupService.snapshotPrefix
+                + formatter.string(from: start.addingTimeInterval(Double(day) * 86_400)).replacingOccurrences(of: "-", with: "") + "T120000000Z"
+        }
+        for day in 0..<70 {
+            let folder = f.backups.appending(path: name(day), directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: folder.appending(path: V2BackupManifest.fileName))
+            f.service.removeExpired(in: f.backups)
+        }
+        #expect(f.names(in: f.backups) == [55, 62, 67, 68, 69].map(name))
+    }
+
+    @Test("A read-only instance, too little space, an overlap, and a Library that is not a healthy V2 one refuse and write nothing")
     func refusals() throws {
         let f = try F.make(); defer { f.cleanup() }
         let other = LibraryWriteLease(lockDirectory: f.base.appending(path: "lease"))
@@ -312,9 +275,6 @@ struct V2BackupTests {
         let small = f.service
         small.importantUsageCapacity = { _ in 10 }
         #expect(throws: V2BackupError.self) { try small.createBackup(rootURL: f.root, backupDirectory: f.backups) }
-        #expect(throws: V2BackupError.self) {
-            try f.service.createBackup(rootURL: f.root, backupDirectory: f.backups, archiveFolders: [f.base.appending(path: "unplugged-disk")])
-        }
         #expect(throws: V2BackupError.self) { try f.service.createBackup(rootURL: f.root, backupDirectory: f.root.appending(path: "backups")) }
         #expect(!FileManager.default.fileExists(atPath: f.backups.path) && !FileManager.default.fileExists(atPath: f.root.appending(path: "backups").path))
 
@@ -346,11 +306,11 @@ struct V2BackupTests {
         let f = try F.make(); defer { f.cleanup() }
         let snapshot = try f.createBackup()
         let manifest = try f.service.readManifest(at: snapshot)
-        let target = try #require(V2BackupRegisteredAsset.ready(in: snapshot).first { $0.fileName == "nowhere-else.bin" }?.dataFiles.first)
+        let target = try #require(manifest.files.first { $0.path.hasSuffix("/\(MeasurementTableCodec.valuesFile)") })
         let url = snapshot.appending(path: target.path)
         let restored = f.base.appending(path: "restored", directoryHint: .isDirectory)
         func expectFailure(naming fragment: String) {
-            #expect { try f.service.restore(backupURL: snapshot, to: restored, archiveFolders: [f.archive]) } throws: { error in
+            #expect { try f.service.restore(backupURL: snapshot, to: restored) } throws: { error in
                 guard case let V2BackupError.verificationFailed(problems) = error else { return false }
                 return problems.contains { $0.contains(fragment) }
             }
@@ -373,13 +333,12 @@ struct V2BackupTests {
         try writeManifest(manifest)
         try FileManager.default.removeItem(at: url)
         expectFailure(naming: target.path)
-        try bytes.write(to: url)
-        // A file that is neither in the backup nor named as left out.
+        // The list does not name the lost file either: only the asset registration can tell.
         var silent = manifest
-        let dropped = try #require(manifest.leftOut?.first)
-        silent.leftOut?.removeFirst()
+        silent.files.remove(at: index)
         try writeManifest(silent)
-        expectFailure(naming: dropped.path)
+        expectFailure(naming: target.path)
+        try bytes.write(to: url)
         try writeManifest(manifest)
         let extra = snapshot.appending(path: "records/batches/extra.txt")
         try Data("x".utf8).write(to: extra)
@@ -391,13 +350,12 @@ struct V2BackupTests {
     // MARK: Entries
 
     @MainActor
-    @Test("The app's entry uses its own write lease and the archive folders of the settings, and says how many originals are not archived")
+    @Test("The app's entry uses its own write lease")
     func appEntry() async throws {
         let f = try F.make(); defer { f.cleanup() }
         var settings = LibrarySettings.default
         settings.rootPath = f.root.path
         settings.backupPath = f.backups.path
-        settings.archiveRootsByPrefix = ["PN": f.archive.path, "PT": f.archive.path]
         let other = LibraryWriteLease(lockDirectory: f.base.appending(path: "lease"))
         #expect(other.acquire(rootURL: f.root) != .writable)
         let refused = await LibraryWriteLease.$testScoped.withValue(other) { await LibraryBackupEntry.backup(settings: settings) }
@@ -405,7 +363,7 @@ struct V2BackupTests {
         #expect(!FileManager.default.fileExists(atPath: f.backups.path))
 
         let done = await LibraryWriteLease.$testScoped.withValue(f.lease) { await LibraryBackupEntry.backup(settings: settings) }
-        #expect(try done.get().contains("2 measurement file(s)"))
+        try done.get()
         #expect(f.service.listBackups(in: f.backups).count == 1)
     }
 
@@ -431,19 +389,99 @@ struct V2BackupTests {
         #expect(f.names(in: f.backups).count == 2)
     }
 
-    @Test("The restore command searches the folders named with --archive and lists what it could not bring back")
+    @MainActor
+    @Test("With the app open, one backup is made on each day, when a look finds a new day or a Backup Path that was not set before")
+    func onceADay() async throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let store = LibraryFeatureStore(
+            librarySettingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")),
+            libraryStore: LibraryStore(), librarySampleEditService: LibrarySampleEditService()
+        )
+        store.librarySettings.rootPath = f.root.path
+        var waits: [Duration] = [], runs = 0
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        await store.libraryBackup.keepDaily(
+            lastBackup: { LibraryBackupEntry.lastBackup(settings: store.librarySettings) },
+            backUp: {
+                // As when the Backup Path is chosen some time after launch.
+                if waits.count == 5 { store.librarySettings.backupPath = f.backups.path }
+                guard store.librarySettings.backupPath != nil else { return nil }
+                runs += 1
+                return LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "now" } }
+            },
+            onOverdue: { Issue.record("no alert after a backup: \($0)") },
+            now: { noon },
+            sleep: { waits.append($0); if waits.count > 30 { throw CancellationError() } }
+        )
+        #expect(waits.first == .seconds(60) && Set(waits.dropFirst()) == [.seconds(3600)])
+        #expect(runs == 1 && f.names(in: f.backups).count == 1 && store.libraryBackup.error == nil)
+        // Another Backup Path has no backup yet, whatever was made today elsewhere.
+        store.librarySettings.backupPath = f.base.appending(path: "other").path
+        #expect(LibraryBackupEntry.lastBackup(settings: store.librarySettings) == nil)
+
+        // Three days of hourly looks.
+        var last: Date? = noon.addingTimeInterval(-86_400), hours = 0, days: [Int] = []
+        await LibraryBackupRun().keepDaily(
+            lastBackup: { last },
+            backUp: { last = noon.addingTimeInterval(Double(hours) * 3600); days.append(hours); return nil },
+            onOverdue: { _ in Issue.record("no alert without a failure") },
+            now: { noon.addingTimeInterval(Double(hours) * 3600) },
+            sleep: { _ in hours += 1; if hours > 60 { throw CancellationError() } }
+        )
+        #expect(days == [1, 12, 36, 60])
+    }
+
+    @MainActor
+    @Test("A backup that keeps failing is tried once an hour, writes nothing, stays on the page and is announced once for each last backup")
+    func failsForDays() async throws {
+        let f = try F.make(); defer { f.cleanup() }
+        var settings = LibrarySettings.default
+        settings.rootPath = f.root.path
+        // A file where the backup folder should be, so that every try fails after its first checks.
+        try Data("not a folder".utf8).write(to: f.backups)
+        settings.backupPath = f.backups.path
+        let run = LibraryBackupRun(), launch = Date()
+        var hours = 0, runs = 0, alerts: [(hour: Int, text: String)] = [], last: Date? = launch.addingTimeInterval(-36 * 3600)
+        await run.keepDaily(
+            lastBackup: { last },
+            backUp: {
+                runs += 1
+                return LibraryWriteLease.$testScoped.withValue(f.lease) { run.start(settings: settings, formatSyncDate: { _ in "" }, onSuccess: { _ in }) }
+            },
+            onOverdue: { alerts.append((hours, $0)) },
+            now: { launch.addingTimeInterval(Double(hours) * 3600) },
+            sleep: { _ in
+                hours += 1
+                // A backup by hand at hour 24, after which the tries fail again. At hour 100 the folder is gone.
+                if hours == 24 { last = launch.addingTimeInterval(23.5 * 3600) }
+                if hours == 100 { last = nil }
+                if hours > 120 { throw CancellationError() }
+            }
+        )
+        let looksOnTheDayOfTheBackup = (24...120).filter {
+            Calendar.current.isDate(launch.addingTimeInterval(23.5 * 3600), inSameDayAs: launch.addingTimeInterval(Double($0) * 3600)) && $0 < 100
+        }.count
+        #expect(runs == 120 - looksOnTheDayOfTheBackup, "one try for each look, none in between")
+        #expect(alerts.map(\.hour) == [13, 72, 100] && alerts.allSatisfy { $0.text == run.error })
+        #expect(run.error?.hasPrefix("Backup failed: ") == true && !run.isRunning)
+        #expect(try Data(contentsOf: f.backups) == Data("not a folder".utf8))
+    }
+
+    @Test("The restore command restores a snapshot into an empty folder, also one from before v7.67")
     func restoreCommand() throws {
         let f = try F.make(); defer { f.cleanup() }
-        let snapshot = try f.createBackup()
-        func run(into name: String, archive: [String]) throws -> String {
-            try LibraryMigrationRunner.execute(
-                mode: "--restore-v2-backup",
-                arguments: ["--restore-v2-backup", "--backup", snapshot.path, "--target", f.base.appending(path: name).path] + archive,
-                environment: .init(settingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")), isolation: nil)
-            )
-        }
-        #expect(try run(into: "a", archive: ["--archive", f.archive.appending(path: "PN").path, "--archive", f.archive.appending(path: "PT").path]) == "Restored.")
-        let partly = try run(into: "b", archive: ["--archive", f.archive.appending(path: "PN").path])
-        #expect(partly.contains("2 measurement file(s)") && partly.contains("PT/map.ibw") && partly.contains("--archive <folder>"))
+        let snapshot = try f.createBackup(), manifestURL = snapshot.appending(path: V2BackupManifest.fileName)
+        // The list as versions before v7.67 wrote it.
+        var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        manifest["libraryId"] = nil
+        manifest["externalItems"] = [String]()
+        manifest["assetCounts"] = ["assets": 0, "datasets": 0, "plots": 0, "pendingOperations": 0]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
+        let target = f.base.appending(path: "restored", directoryHint: .isDirectory)
+        let output = try LibraryMigrationRunner.execute(
+            mode: "--restore-v2-backup", arguments: ["--restore-v2-backup", "--backup", snapshot.path, "--target", target.path],
+            environment: .init(settingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")), isolation: nil)
+        )
+        #expect(output == "Restored." && LibraryLayoutRouter.resolve(rootURL: target).isV2)
     }
 }

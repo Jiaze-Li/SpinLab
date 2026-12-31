@@ -34,11 +34,6 @@ enum ArchiveRootSettings {
         (settings.archiveRootsByPrefix ?? [:]).mapValues { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
-    /// Each archive folder once, for reading: several prefixes may share one.
-    static func folders(_ settings: LibrarySettings) -> [URL] {
-        Set((settings.archiveRootsByPrefix ?? [:]).values).sorted().map { URL(fileURLWithPath: $0, isDirectory: true) }
-    }
-
     static func setting(
         _ folder: URL, for prefix: String, in settings: LibrarySettings, isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
     ) -> Result<LibrarySettings, Refusal> {

@@ -19,21 +19,25 @@ enum LibraryBackupEntry {
         return .success((rootURL, backupURL))
     }
 
-    /// Returns what the user should know about the finished backup: empty when every original is archived.
+    /// When the newest snapshot in the Backup Path was made. The folder decides, not a remembered date, so a new or
+    /// emptied Backup Path counts as not backed up.
+    static func lastBackup(settings: LibrarySettings) -> Date? {
+        guard let path = settings.backupPath else { return nil }
+        return LibraryV2BackupService().listBackups(in: URL(fileURLWithPath: path)).first.flatMap(LibraryV2BackupService.date(of:))
+    }
+
     @MainActor
-    static func backup(settings: LibrarySettings) async -> Result<String, Refusal> {
+    static func backup(settings: LibrarySettings) async -> Result<Void, Refusal> {
         switch locations(settings: settings) {
         case let .failure(refusal): return .failure(refusal)
         case let .success((rootURL, backupURL)):
             // Read the app's write lease here, on the caller's context, and hand it to the detached task:
             // a detached task does not inherit task-local lease bindings.
             let service = LibraryV2BackupService(lease: .shared)
-            let archiveFolders = ArchiveRootSettings.folders(settings)
-            return await Task.detached(priority: .utility) { () -> Result<String, Refusal> in
+            return await Task.detached(priority: .utility) { () -> Result<Void, Refusal> in
                 do {
-                    let snapshot = try service.createBackup(rootURL: rootURL, backupDirectory: backupURL, archiveFolders: archiveFolders)
-                    let unarchived = try service.readManifest(at: snapshot).unarchivedOriginals
-                    return .success(unarchived == 0 ? "" : " \(unarchived) measurement file(s) are in none of the folders under Archive Folders, so the backup holds them itself.")
+                    try service.createBackup(rootURL: rootURL, backupDirectory: backupURL)
+                    return .success(())
                 } catch {
                     return .failure(Refusal(text: "Backup failed: \(error.localizedDescription)"))
                 }
