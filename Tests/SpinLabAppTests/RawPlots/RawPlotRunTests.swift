@@ -48,6 +48,65 @@ struct RawPlotRunTests {
         try ThreeOmegaReadOnlyAnalysisTests().snapshot(root).filter { !$0.key.contains("/\(RawPlotStore.folderPath)/") }
     }
 
+    @Test("A failed index listing leaves the last complete raw plot grouping intact")
+    func incompleteIndexRoot() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let fixture = try #require(Bundle.module.resourceURL).appending(path: "TestData/ThreeOmega/3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
+        let bytes = try Data(contentsOf: fixture)
+        let source = try P5aLVMDispositionTests.ingest(e, bytes, name: fixture.lastPathComponent, disposition: .declined)
+        let words = ["draw", "--source", source]
+        try #require(try report(words, e).state == "done")
+        let curveFile = e.root.appending(path: "\(RawPlotStore.curvesPath)/\(e.s.uidA)/\(source).json")
+        let curves = try JSONDecoder().decode(RawPlotCurves.self, from: Data(contentsOf: curveFile))
+        // The first field and X voltage in the recorded sweep, after Oe → T and ten-digit storage.
+        #expect(curves.curves.contains { $0.x.first == 2.000054492 && $0.y.first == -0.000248911 })
+        let groups = e.root.appending(path: "\(RawPlotStore.groupsPath)/\(e.s.uidA).json")
+        let original = try Data(contentsOf: groups)
+        let index = e.root.appending(path: RawPlotStore.indexPath)
+        let moved = e.root.appending(path: "saved-index")
+        try FileManager.default.moveItem(at: index, to: moved)
+        try Data("not a directory".utf8).write(to: index)
+        let failed = try report(words, e)
+        #expect(failed.state == "partial")
+        #expect(failed.detail?.contains("index") == true)
+        #expect(try Data(contentsOf: groups) == original)
+        #expect(try report(["draw", "--all"], e).state == "partial")
+        #expect(try Data(contentsOf: groups) == original)
+        try FileManager.default.removeItem(at: index)
+        try FileManager.default.moveItem(at: moved, to: index)
+        #expect(try report(words, e).state == "done")
+    }
+
+    @Test("A corrupt unselected sibling blocks only its own Sample's group refresh until repaired")
+    func incompleteIndexSibling() throws {
+        let e = try R.env(); defer { P2a.cleanup(e) }
+        let selected = try R.dataset(e, csv: R.csv(R.fieldsOe()), conditions: R.conditions()).identity.sourceID
+        let sibling = try P5aLVMDispositionTests.ingest(e, R.lvm(R.fieldsOe()), disposition: .declined)
+        let independent = try P2a.ingest(e, uid: e.s.uidB)
+        try #require(try report(["draw", "--all"], e).state == "done")
+        let groups = e.root.appending(path: "\(RawPlotStore.groupsPath)/\(e.s.uidA).json")
+        let other = e.root.appending(path: "\(RawPlotStore.groupsPath)/\(e.s.uidB).json")
+        let original = try Data(contentsOf: groups)
+        let otherOriginal = try Data(contentsOf: other)
+        let damaged = e.root.appending(path: "\(RawPlotStore.indexPath)/\(e.s.uidA)/\(sibling).json")
+        let valid = try Data(contentsOf: damaged)
+        try Data("{".utf8).write(to: damaged)
+        let words = ["draw", "--source", selected]
+        let failed = try report(words, e)
+        #expect(failed.state == "partial")
+        #expect(failed.detail?.contains(e.s.uidA) == true)
+        #expect(failed.detail?.contains(sibling) == true)
+        #expect(try Data(contentsOf: groups) == original)
+        try FileManager.default.removeItem(at: other)
+        #expect(try report(["draw", "--source", "\(selected),\(independent)"], e).state == "partial")
+        #expect(try Data(contentsOf: other) == otherOriginal)
+        #expect(try Data(contentsOf: groups) == original)
+        try valid.write(to: damaged)
+        try FileManager.default.removeItem(at: groups)
+        #expect(try report(words, e).state == "done")
+        #expect(try Data(contentsOf: groups) == original)
+    }
+
     @Test("A Dataset and a stored-only file are both drawn; the stored files and the registration stay as they were")
     func drawsBoth() throws {
         let e = try R.env(); defer { P2a.cleanup(e) }
