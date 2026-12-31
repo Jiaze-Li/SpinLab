@@ -252,8 +252,6 @@ struct PR2LibraryManagementSearchTests {
         #expect(SidebarMenuNodeID.selectedLibraryNodeIDs(for: .search) == [SidebarMenuNodeID.librarySearch()])
         #expect(SidebarMenuNodeID.selectedLibraryNodeIDs(for: .sampleWorkspace(prefix: "PN", batchId: "PN2"))
                 == [SidebarMenuNodeID.libraryBatch(prefix: "PN", batchID: "PN2")])
-        #expect(SidebarMenuNodeID.selectedLibraryNodeIDs(for: .workflowGallery(workflowID: "3w"))
-                == [SidebarMenuNodeID.libraryWorkflowGallery("3w")])
         _ = s
     }
 

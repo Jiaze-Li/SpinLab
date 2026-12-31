@@ -439,11 +439,6 @@ struct StorageV2LayoutRoutingTests {
             )
         }
 
-        // 5. LegacySampleBackfillService
-        #expect(throws: LegacySampleBackfillService.BackfillError.self) {
-            _ = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: false)
-        }
-
         // 6. Backup of a V2 Library by an instance that holds no write lease is refused and writes nothing
         let backupRoot = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: backupRoot) }

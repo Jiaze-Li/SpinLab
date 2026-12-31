@@ -3,45 +3,8 @@ import Testing
 @testable import SpinLabApp
 @testable import SpinLabDomain
 
-private struct BundledRuleProvider: SpinLabRuleProviding {
-    func loadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
-    func reloadResult() -> RuleLoader.LoadResult { loadSeededRulesForTest() }
-    func ruleSet() -> FilenameRuleSet { loadResult().ruleSet }
-    func registryRules() -> FilenameRuleSet.RegistryRules? { ruleSet().registry }
-    func importRules() -> FilenameRuleSet.ImportRules { ruleSet().importRules ?? FilenameRuleSet.fallback().importRules! }
-}
-
-@Suite("V5.1.7 Recompute UI — stale count + diff + override write")
+@Suite("V5.1.7 Condition override write")
 struct V517RecomputeUITests {
-
-    // MARK: - Stale count
-
-    @Test("staleCount counts sidecars whose fingerprint differs from current")
-    func staleCountCountsMismatch() throws {
-        let dir = makeTempDir(suffix: "stale")
-        defer { cleanup(dir) }
-
-        writeSidecar(fingerprint: "v4:aaa", to: dir.appending(path: "a.csv.spinlab.json"))
-        writeSidecar(fingerprint: "v4:bbb", to: dir.appending(path: "b.csv.spinlab.json"))
-        writeSidecar(fingerprint: "v4:aaa", to: dir.appending(path: "c.csv.spinlab.json"))
-
-        let svc = LibrarySidecarService(libraryStore: LibraryStore(), ruleProvider: BundledRuleProvider())
-        let count = svc.computeStaleCount(rootURL: dir, currentFingerprint: "v4:aaa")
-        #expect(count == 1)
-    }
-
-    @Test("staleCount returns 0 when all fingerprints match")
-    func staleCountZeroWhenAllMatch() throws {
-        let dir = makeTempDir(suffix: "stale0")
-        defer { cleanup(dir) }
-
-        writeSidecar(fingerprint: "v4:aaa", to: dir.appending(path: "a.csv.spinlab.json"))
-        writeSidecar(fingerprint: "v4:aaa", to: dir.appending(path: "b.csv.spinlab.json"))
-
-        let svc = LibrarySidecarService(libraryStore: LibraryStore(), ruleProvider: BundledRuleProvider())
-        #expect(svc.computeStaleCount(rootURL: dir, currentFingerprint: "v4:aaa") == 0)
-    }
-
     // MARK: - Condition override write-back
 
     @Test("saveConditionOverride writes userOverrides to sidecar file")
@@ -52,7 +15,7 @@ struct V517RecomputeUITests {
         let sidecarURL = dir.appending(path: "test.csv.spinlab.json")
         writeSidecar(fingerprint: "v4:xxx", conditions: ["temperature": ("300K", "rule:condition.temperature.unitSuffix#0")], to: sidecarURL)
 
-        let svc = LibrarySidecarService(libraryStore: LibraryStore())
+        let svc = LibrarySidecarService()
         try svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "295K")
 
         let reloaded = try loadSidecar(at: sidecarURL)
@@ -73,7 +36,7 @@ struct V517RecomputeUITests {
         sidecar.userOverrides.conditions["temperature"] = ManualValueOverride(value: "295K", reason: "manual", at: .now)
         writeSidecarDirect(sidecar, to: sidecarURL)
 
-        let svc = LibrarySidecarService(libraryStore: LibraryStore())
+        let svc = LibrarySidecarService()
         // Set value back to rule value → override should be removed
         try svc.saveConditionOverride(sidecarPath: sidecarURL.path, conditionId: "temperature", value: "300K")
 
@@ -91,7 +54,7 @@ struct V517RecomputeUITests {
         sidecar.userOverrides.conditions["voltage"] = ManualValueOverride(value: "5kV", reason: "manual", at: .now)
         writeSidecarDirect(sidecar, to: sidecarURL)
 
-        let svc = LibrarySidecarService(libraryStore: LibraryStore())
+        let svc = LibrarySidecarService()
         try svc.removeConditionOverride(sidecarPath: sidecarURL.path, conditionId: "voltage")
 
         let reloaded = try loadSidecar(at: sidecarURL)

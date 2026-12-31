@@ -3,10 +3,10 @@
   "types": {
     "AHEWorkspaceStore": 840,
     "LibraryAssetService": 3942,
-    "LibraryFeatureStore": 1363,
-    "LibraryStore": 1671,
+    "LibraryFeatureStore": 1096,
+    "LibraryStore": 1636,
     "RulesBootstrapper": 975,
-    "SpinLabAppState": 2795,
+    "SpinLabAppState": 2776,
     "ThreeOmegaWorkspaceStore": 2136
   }
 }

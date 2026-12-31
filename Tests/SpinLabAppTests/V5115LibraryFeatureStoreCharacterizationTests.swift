@@ -101,21 +101,6 @@ struct V5115LibraryFeatureStoreCharacterizationTests {
     // 4–6 (dirty selection guard, cancel, continue) run on the real navigation path:
     // PR1LibraryNavigationTransactionTests.
 
-    // MARK: - 8. dismissRecomputeBanner stores fingerprint and zeroes count
-
-    @Test("dismissRecomputeBanner stores fingerprint and zeroes stale count")
-    func dismissRecomputeBannerStoresFingerprintAndZeroesCount() throws {
-        try withIsolatedFeatureStore { store, _ in
-            store.librarySettings = LibrarySettings(rootPath: "/tmp/fake-root", allowedBatchPrefixes: [])
-            store.recomputeStaleCount = 5
-
-            store.dismissRecomputeBanner()
-
-            #expect(store.recomputeStaleCount == 0)
-            #expect(store.recomputeDismissedFingerprintByRoot["/tmp/fake-root"] != nil)
-        }
-    }
-
     // MARK: - 9. updateLibraryRoot clears verification state and stores bookmark
 
     @Test("updateLibraryRoot clears verification state and stores bookmark data")

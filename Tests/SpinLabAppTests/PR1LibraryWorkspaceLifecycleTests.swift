@@ -103,7 +103,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
 
         // User edits page-local persisted fields, then routes around.
         state.searchSubstrateText = "STO"
-        appState.navigate(to: .libraryWorkflowGallery(id: "3w"))
+        appState.navigate(to: .libraryTrash)
         state.start(appState: appState)
         appState.navigate(to: .library)
         state.start(appState: appState)
@@ -122,7 +122,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
         state.start(appState: appState)
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN2", sampleId: "PN2-a"))
 
-        appState.navigate(to: .libraryWorkflowGallery(id: "3w"))
+        appState.navigate(to: .libraryTrash)
         appState.navigate(to: .library)
 
         #expect(appState.library.librarySelectedBatchId == "PN2")
@@ -164,13 +164,13 @@ struct PR1LibraryWorkspaceLifecycleTests {
 
     // MARK: - AC2: dialogs are presented by the stable owner, never by a route's view
 
-    @Test("pending-navigation prompt state exists while the Gallery route (not the legacy page) is active")
+    @Test("pending-navigation prompt state exists while the Trash route (not the legacy page) is active")
     func pendingPromptIndependentOfMountedPage() {
         let appState = makeAppState()
         let state = LibraryWorkspaceState()
         state.start(appState: appState)
         appState.navigate(to: .libraryDrawer(prefix: "PN", batchId: "PN1", sampleId: "PN1-a"))
-        appState.navigate(to: .libraryWorkflowGallery(id: "3w"))
+        appState.navigate(to: .libraryTrash)
         appState.library.librarySampleEditDraft = LibrarySampleEditDraft(
             sampleId: "PN1-a", batchId: "PN1", baseUpdatedAt: Date(), substrateTagsText: "dirty",
             numericValues: [], metadataValues: []
@@ -184,7 +184,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
 
         #expect(outcome == .deferred)
         #expect(appState.library.hasPendingSelectionChange())
-        #expect(appState.library.currentRoute == .workflowGallery(workflowID: "3w"))
+        #expect(appState.library.currentRoute == .trash)
     }
 
     @Test("exactly one Unsaved Edits dialog and one of each global sheet exist, all in the host")
@@ -194,7 +194,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
         #expect(occurrences(of: "LibraryDialogsModifier(", in: host) == 1)
         #expect(occurrences(of: "confirmationDialog(\"Unsaved Edits\"", in: sheets) == 1)
         #expect(occurrences(of: ".sheet(item: $state.conditionDetailMeasurement)", in: host) == 1)
-        #expect(occurrences(of: "isShowingChartAudit", in: host) >= 1)
+        #expect(!host.contains("isShowingChartAudit"))
 
         // No other file in the app presents the Unsaved Edits dialog.
         let sourcesRoot = repoRoot().appendingPathComponent("Sources/SpinLabApp")
@@ -214,8 +214,7 @@ struct PR1LibraryWorkspaceLifecycleTests {
     func primaryViewOwnsNoGlobalDuties() throws {
         for path in [
             "Sources/SpinLabApp/Library/UI/LibraryPrimaryView.swift",
-            "Sources/SpinLabApp/Library/UI/WorkflowGallery/WorkflowGalleryDetailView.swift",
-            "Sources/SpinLabApp/Library/UI/WorkflowGallery/WorkflowGalleryPrimaryView.swift"
+            "Sources/SpinLabApp/Library/UI/LibraryDetailView.swift"
         ] {
             let text = try source(path)
             #expect(!text.contains("LibraryDialogsModifier"), "\(path)")

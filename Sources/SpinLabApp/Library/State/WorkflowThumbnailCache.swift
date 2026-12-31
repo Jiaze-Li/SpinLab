@@ -2,12 +2,12 @@ import AppKit
 import Foundation
 import ImageIO
 
-/// Thread-safe in-memory cache and downsampler for Workflow Gallery thumbnails.
+/// Thread-safe in-memory cache and downsampler for research thumbnails.
 ///
 /// Bounded decoding guarantees:
 /// - Downsamples full-resolution PNGs during decode using ImageIO (`kCGImageSourceThumbnailMaxPixelSize`),
 ///   preventing unconstrained memory allocation.
-/// - Limits memory cache to 150 items or ~80MB cost limit.
+/// - Limits memory cache to 200 items or ~80MB cost limit.
 /// - Performs disk reads and decoding on background tasks off the main actor.
 final class WorkflowThumbnailCache: @unchecked Sendable {
     static let shared = WorkflowThumbnailCache()
@@ -18,11 +18,6 @@ final class WorkflowThumbnailCache: @unchecked Sendable {
     init(countLimit: Int = 200, totalCostLimit: Int = 80 * 1024 * 1024) {
         cache.countLimit = countLimit
         cache.totalCostLimit = totalCostLimit
-    }
-
-    /// Include decode size: a 480px grid image is not a valid 960px detail cache hit.
-    static func cacheKey(rootURL: URL, relativePath: String, maxPixelSize: CGFloat = 480) -> String {
-        "\(rootURL.standardizedFileURL.path)::\(relativePath)::pixels:\(Int(maxPixelSize.rounded(.up)))"
     }
 
     /// Retrieves an already decoded thumbnail from cache if present.

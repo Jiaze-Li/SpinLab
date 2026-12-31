@@ -28,29 +28,3 @@ enum SampleIdentityRule {
         return value.dropFirst(prefix.count).allSatisfy { ($0.isASCII && $0.isNumber) || ("a"..."f").contains($0) || $0 == "-" }
     }
 }
-
-/// L2: the single issuing entry for Sample UIDs.
-enum SampleIDIssuer {
-    enum LegacyIssue: Equatable {
-        case alreadyIssued(String)
-        case issued(String)
-    }
-
-    /// Skips samples that already carry a valid permanent UID; otherwise issues a new one.
-    static func issueForLegacyBackfill(sample: LibrarySample) -> LegacyIssue {
-        if let existing = sample.sampleUID, SampleIdentityRule.isValidUID(existing) {
-            return .alreadyIssued(existing)
-        }
-        return .issued(SampleIdentityRule.makeRandomUID())
-    }
-}
-
-/// L3: the single place that reads the `smp_` <-> legacy Sample Key correspondence.
-/// The record lives on each sample (`sampleUID` + `legacySampleKey` inside its own `sample.json`).
-enum SampleLegacyKeyMapping {
-    /// The legacy key a stored sample answers to (its recorded key, or its old id for un-backfilled samples).
-    static func legacyKey(of sample: LibrarySample) -> String {
-        if let key = sample.legacySampleKey, !key.isEmpty { return key }
-        return sample.id
-    }
-}

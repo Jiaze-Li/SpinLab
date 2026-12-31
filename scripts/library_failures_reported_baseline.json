@@ -12,7 +12,6 @@
   "Sources/SpinLabApp/Library/Growth/NativeSampleCreationService+Growth.swift": 2,
   "Sources/SpinLabApp/Library/Growth/PhoneGrowthSubmission.swift": 2,
   "Sources/SpinLabApp/Library/Logic/BackfillMeasurementPlotIndexUseCase.swift": 3,
-  "Sources/SpinLabApp/Library/Logic/ChartAssetAuditService.swift": 2,
   "Sources/SpinLabApp/Library/Logic/NativeSampleCreationService.swift": 4,
   "Sources/SpinLabApp/Library/Logic/NewSampleFormSchema.swift": 2,
   "Sources/SpinLabApp/Library/Phone/PhoneOpsTransport.swift": 2,

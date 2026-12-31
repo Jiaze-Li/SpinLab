@@ -243,14 +243,6 @@ struct LibraryFeatureStorePureLogicTests {
         #expect(store.libraryRootVerificationMessage == "No Library Root selected.")
     }
 
-    // MARK: - backfillSidecarsForCurrentRoot
-
-    @Test("backfillSidecarsForCurrentRoot returns nil when no root")
-    func backfillSidecars_noRoot() {
-        let store = TestFixtures.makeStore()
-        let outcome = store.backfillSidecarsForCurrentRoot()
-        #expect(outcome == nil)
-    }
 }
 
 // MARK: - Facade callback wiring tests

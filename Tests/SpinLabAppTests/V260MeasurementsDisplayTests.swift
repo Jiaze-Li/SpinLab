@@ -160,33 +160,6 @@ struct V260MeasurementsDisplayTests {
         #expect(after != before)
     }
 
-    @Test("backfill creates missing sidecars for measurement files")
-    func backfillCreatesMissingSidecars() throws {
-        let fixture = try Fixture.make(sampleIDs: ["PN96"])
-        defer { fixture.cleanup() }
-
-        try fixture.writeMeasurementFile(
-            sampleID: "PN96",
-            workflowFolder: "RT",
-            fileName: "pn96_rt_legacy.dat",
-            contents: "legacy-data"
-        )
-
-        let rootURL = fixture.libraryRootURL
-        let result = LibrarySidecarService(libraryStore: fixture.libraryStore).recomputeAllMeasurementSidecars(rootURL: rootURL)
-        #expect(result.createdSidecarCount == 1)
-        #expect(result.failedSidecarCount == 0)
-
-        guard let sample = fixture.samplesByID["PN96"] else {
-            Issue.record("Expected fixture sample PN96.")
-            return
-        }
-        let measurements = fixture.libraryStore.loadAppliedMeasurements(for: sample, rootURL: rootURL)
-        #expect(measurements.count == 1)
-        #expect(measurements[0].workflow == "RT")
-        #expect(measurements[0].sourceFileName == "pn96_rt_legacy.dat")
-    }
-
     @Test("sample json does not include appliedMeasurements key")
     func sampleJSONDoesNotIncludeAppliedMeasurementsKey() throws {
         let fixture = try Fixture.make(sampleIDs: [])

@@ -42,8 +42,6 @@ struct AppDetailContent: View {
             case .trash:
                 LibraryTrashDetailView()
                     .safeAreaPadding(.top, 20)
-            case let .workflowGallery(workflowID):
-                WorkflowGalleryDetailView(workflowID: workflowID, galleryState: libraryState.galleryState)
                     .safeAreaPadding(.top, 20)
             }
         case .workbench:

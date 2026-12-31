@@ -98,11 +98,6 @@ struct SpinLabApp: App {
                 .environment(appState)
                 .environment(\.appContext, appState)
         }
-
-        Window("Recompute Preview", id: "recompute-preview") {
-            RecomputePreviewPanel(library: appState.library)
-        }
-        .defaultSize(width: 900, height: 600)
     }
 
 }

@@ -14,31 +14,17 @@ enum LibraryRoute: Equatable {
     /// Cross-Batch parameter search.
     case search
     case trash
-    case workflowGallery(workflowID: String)
-
-    var isWorkflowGallery: Bool {
-        if case .workflowGallery = self { return true }
-        return false
-    }
 }
 
 @MainActor
 @Observable
 final class LibraryFeatureStore {
     var currentRoute: LibraryRoute = .management
-    var selectedWorkflowGalleryID: String?
-    /// Set when a pending navigation could not proceed (e.g. Save failed).
-    var libraryNavigationFailureMessage: String?
     /// Bumped when the Result Definition Catalog may have changed, so open Sample Results sections reload it.
     var resultCatalogRevision = 0
 
     // Route commit primitives. Only the navigation transaction in
     // `SpinLabAppState` calls these, after the dirty-draft guard has cleared.
-    func selectWorkflowGallery(_ id: String) {
-        currentRoute = .workflowGallery(workflowID: id)
-        selectedWorkflowGalleryID = id
-    }
-
     func selectManagement() {
         currentRoute = .management
     }
@@ -114,8 +100,6 @@ final class LibraryFeatureStore {
     var librarySampleEditError: String?
     var librarySampleEditMessage: String?
     var librarySampleEditIsSaving: Bool = false
-    /// Overview items for the currently displayed sample in LibraryDetailView.
-    var plotsOverviewItems: [WorkflowGalleryItem] = []
     var libraryPendingSelectionChangePrompt: String?
     var libraryState = LibraryState()
 
@@ -138,29 +122,6 @@ final class LibraryFeatureStore {
     /// Latest `WorkbenchMeasurementDataStore` for the currently selected Library sample.
     /// Nil when no sample is selected, root is not set, or no measurement data file exists.
     var measurementData: WorkbenchMeasurementDataStore? = nil
-
-    // MARK: - Recompute stale banner (§3.1)
-
-    var recomputeStaleCount: Int = 0
-
-    // MARK: - Chart Asset Audit (v5.3.8)
-
-    var chartAuditReport: ChartAssetAuditReport? = nil
-    var isChartAuditRunning: Bool = false
-    var chartAuditMessage: String? = nil
-    var isShowingChartAudit: Bool = false
-
-    // MARK: - Recompute preview panel (§3.2 / §3.3)
-
-    var isShowingRecomputePreview: Bool = false
-    var recomputeDiffItems: [RecomputeDiffItem] = []
-    var isComputingRecomputePreview: Bool = false
-    var recomputeApplyMessage: String? = nil
-    var recomputeApplyError: String? = nil
-    var isApplyingRecompute: Bool = false
-
-    @ObservationIgnored
-    var recomputeDismissedFingerprintByRoot: [String: String] = [:]
 
     @ObservationIgnored
     let librarySettingsStore: LibrarySettingsStore
@@ -200,7 +161,7 @@ final class LibraryFeatureStore {
         self.librarySettingsStore = librarySettingsStore
         self.libraryStore = libraryStore
         self.librarySampleEditService = librarySampleEditService
-        self.librarySidecarService = librarySidecarService ?? LibrarySidecarService(libraryStore: libraryStore)
+        self.librarySidecarService = librarySidecarService ?? LibrarySidecarService()
         self.librarySettings = librarySettingsStore.load(); refreshLibraryWriteLease()
     }
 

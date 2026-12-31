@@ -40,10 +40,6 @@ extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppConte
         updateInteractionValue(\.libraryView, to: state, source: source)
     }
 
-    var workbenchWorkflowDefinitions: [WorkflowDefinition] {
-        workbenchFeatureStore.workflowDefinitions
-    }
-
     var autoPlotReports: [AutoPlotReport] {
         autoPlotRunner.reports
     }

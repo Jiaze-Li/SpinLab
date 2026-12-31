@@ -4,7 +4,7 @@ import SwiftUI
 //
 // Everything below used to run from `LibraryPrimaryView` (onAppear/onChange/
 // onDisappear), which meant it only ran while the legacy Library page was the
-// mounted Primary view — and re-ran on every remount (e.g. Gallery → Samples).
+// mounted Primary view — and re-ran on every remount (e.g. Trash → Samples).
 // `LibraryWorkspaceState` is owned by `RootSplitView`, which never unmounts, so
 // the lifecycle is hosted here and driven by `LibraryWorkspaceHost`.
 
@@ -32,7 +32,6 @@ extension LibraryWorkspaceState {
         // already set (restored/initial selection), so load explicitly.
         appState.library.loadWorkbenchResultsForCurrentSelection()
         appState.library.loadMeasurementDataForCurrentSelection()
-        appState.library.refreshRecomputeStaleCount()
     }
 
     // MARK: Selection reconciliation
@@ -157,17 +156,6 @@ struct LibraryWorkspaceHost: ViewModifier {
                 selectedSample: state.selectedExistingSample(appState),
                 changeLog: state.selectedExistingSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? ([], nil)
             ))
-            .alert(
-                "Unable to Switch Sample",
-                isPresented: Binding(
-                    get: { appState.library.libraryNavigationFailureMessage != nil },
-                    set: { if !$0 { appState.library.libraryNavigationFailureMessage = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(appState.library.libraryNavigationFailureMessage ?? "The sample switch was not completed. Your pending changes are preserved.")
-            }
             .confirmationDialog(
                 "Rebuild the damaged Library index?",
                 isPresented: Binding(
@@ -192,28 +180,6 @@ struct LibraryWorkspaceHost: ViewModifier {
                         appState.library.removeConditionOverride(measurement: measurement, conditionId: id)
                     },
                     onDismiss: { state.conditionDetailMeasurement = nil }
-                )
-            }
-            .sheet(isPresented: Binding(
-                get: { appState.library.isShowingChartAudit },
-                set: { appState.library.isShowingChartAudit = $0 }
-            )) {
-                ChartAssetAuditView(
-                    report: appState.library.chartAuditReport,
-                    isRunning: appState.library.isChartAuditRunning,
-                    message: appState.library.chartAuditMessage,
-                    onRefresh: { appState.library.runChartAssetAudit() },
-                    onDeleteSelected: { paths in
-                        appState.library.deleteOrphanCharts(relativePaths: paths)
-                    },
-                    onDeleteAll: {
-                        let report = appState.library.chartAuditReport
-                        let allPaths = (report?.orphanImages ?? []).map(\.relativePath)
-                            + (report?.orphanManifests ?? []).map(\.relativePath)
-                        appState.library.deleteOrphanCharts(relativePaths: allPaths)
-                    },
-                    onCleanMissingRefs: { appState.library.cleanMissingReferences() },
-                    onDismiss: { appState.library.isShowingChartAudit = false }
                 )
             }
     }

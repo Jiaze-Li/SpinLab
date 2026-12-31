@@ -99,29 +99,6 @@ final class SpinLabSidebarMenuProvider {
             )
         ]
 
-        // 1. Workflow Gallery section
-        let defs = appState.workflowDefinitions.isEmpty ? appState.workbench.workflowDefinitions : appState.workflowDefinitions
-        let workflowChildren = defs.map { def in
-            SidebarMenuNode(
-                id: SidebarMenuNodeID.libraryWorkflowGallery(def.id),
-                kind: .libraryWorkflowGallery(id: def.id),
-                title: def.displayName.isEmpty ? def.id : def.displayName,
-                systemImage: "square.grid.2x2"
-            )
-        }
-
-        let workflowsGroup = SidebarMenuNode(
-            id: SidebarMenuNodeID.libraryWorkflowsGroup(),
-            kind: .libraryWorkflowsGroup,
-            title: "Workflows",
-            systemImage: "photo.stack",
-            children: workflowChildren,
-            canExpandWhenChildrenEmpty: false,
-            isSelectable: false
-        )
-        nodes.append(workflowsGroup)
-
-        // 2. Existing Drawers / Prefixes section
         let prefixes = orderedLibraryPrefixes(appState: appState)
         if prefixes.isEmpty {
             nodes.append(

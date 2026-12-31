@@ -9,7 +9,6 @@ protocol LibraryAppContext: AnyObject {
     var selectedArea: AppArea { get }
     var workflowDefinitions: [WorkflowDefinition] { get }
     /// The Workbench's workflow definitions, used when the app-level list is still empty.
-    var workbenchWorkflowDefinitions: [WorkflowDefinition] { get }
     /// Changes whenever the Workbench saves AHE results, so the Library reloads what it shows.
     var isV2LibraryLayout: Bool { get }
     var v2LibraryRootURL: URL? { get }

@@ -5,36 +5,30 @@ import Testing
 @MainActor
 @Suite("Saved plots in the sample gallery", .rulesGlobalState)
 struct SampleGalleryTests {
-    @Test("Charts and formal plots share search, ordering and selections without sharing deletion identities")
-    func mixedEntries() throws {
-        let state = WorkflowGalleryState()
-        let chart = WorkflowGalleryItem(
-            chartIdentityKey: "same", chartImagePath: "c.png", manifestPath: "c.json",
-            canonicalWorkflowID: "ahe", rawWorkflowID: "ahe", generatedAt: .distantPast,
-            tabKey: nil, associatedSampleKeys: ["A"], isMultiSample: false, imageStatus: .missingFile, hasMeasurementAssociation: false, displayTitle: "History"
-        )
+    @Test("Saved plots support search, ordering and multi-sample filtering")
+    func formalEntries() {
+        var state = SampleGalleryState()
         let plot = FormalPlotSummary(
             plotID: "same", revision: 2, isStale: true, title: "Field sweep", workflowLabel: "3ω",
             savedAt: Date(), inputs: [], sampleUIDs: ["A", "B"], sampleLabels: ["PN501", "PN502"],
             batchLabels: [], fileNames: ["scan.lvm"], channelSummary: "bridge 1"
         )
-        state.configureForSample(items: [chart], libraryRootURL: nil)
-        func ids() -> [String] { state.sampleEntries(formalPlots: [plot]).map(\.id) }
-        #expect(ids() == ["plot:same", "chart:same"])
+        let other = FormalPlotSummary(
+            plotID: "older", revision: 1, isStale: false, title: "Temperature", workflowLabel: "RT",
+            savedAt: .distantPast, inputs: [], sampleUIDs: ["A"], sampleLabels: ["PN501"],
+            batchLabels: [], fileNames: [], channelSummary: ""
+        )
+        func ids() -> [String] { state.sampleEntries(formalPlots: [other, plot]).map(\.id) }
+        #expect(ids() == [plot.id, other.id])
         state.sortOrder = .oldestFirst
-        #expect(ids() == ["chart:same", "plot:same"])
+        #expect(ids() == [other.id, plot.id])
         state.filterOption = .multiSampleOnly
-        #expect(ids() == ["plot:same"])
-        state.filterOption = .missingOnly
-        #expect(ids() == ["chart:same"])
+        #expect(ids() == [plot.id])
         state.filterOption = .all
         state.searchText = "PN502 SCAN.lvm"
-        #expect(ids() == ["plot:same"])
+        #expect(ids() == [plot.id])
         state.searchText = "history"
-        #expect(ids() == ["chart:same"])
-        state.searchText = ""
-        state.configureForSample(items: [], libraryRootURL: nil)
-        #expect(ids() == ["plot:same"])
+        #expect(ids().isEmpty)
     }
 
     @Test("Automatic and manual plots survive a fresh catalog read and remain scoped after a supplementary measurement")

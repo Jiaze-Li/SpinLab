@@ -78,19 +78,4 @@ extension LibraryStore {
 
         return signatures.sorted()
     }
-
-    func enumerateAllSidecarURLs(rootURL: URL) -> [URL] {
-        guard let enumerator = fileManager.enumerator(
-            at: rootURL,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-        var urls: [URL] = []
-        for case let url as URL in enumerator {
-            guard url.lastPathComponent.hasSuffix(".spinlab.json"),
-                  (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
-            urls.append(url)
-        }
-        return urls
-    }
 }

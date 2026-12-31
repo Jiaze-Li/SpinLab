@@ -59,7 +59,7 @@ struct V5114SidecarServiceSplitTests {
     func loadSidecarRoutesToReader() {
         let fakeReader = FakeReader()
         let fakeWriter = FakeWriter()
-        let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
+        let service = LibrarySidecarService(reader: fakeReader, writer: fakeWriter)
         _ = service.loadSidecar(atPath: "/tmp/test.spinlab.json")
         #expect(fakeReader.loadAtPathCallCount == 1, "reader must receive the loadSidecar(atPath:) call")
     }
@@ -69,7 +69,7 @@ struct V5114SidecarServiceSplitTests {
         let fakeReader = FakeReader()
         let fakeWriter = FakeWriter()
         fakeReader.stubbedSidecar = makeSidecar()
-        let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
+        let service = LibrarySidecarService(reader: fakeReader, writer: fakeWriter)
         try service.saveConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature", value: "300K")
         #expect(fakeReader.loadAtURLCallCount == 1, "reader must be consulted before write")
         #expect(fakeWriter.saveSidecarCallCount == 1, "writer must receive the save call")
@@ -82,7 +82,7 @@ struct V5114SidecarServiceSplitTests {
         var sidecar = makeSidecar()
         sidecar.userOverrides.conditions["temperature"] = ManualValueOverride(value: "300K", reason: "manual", at: Date())
         fakeReader.stubbedSidecar = sidecar
-        let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
+        let service = LibrarySidecarService(reader: fakeReader, writer: fakeWriter)
         try service.removeConditionOverride(sidecarPath: "/tmp/test.spinlab.json", conditionId: "temperature")
         #expect(fakeReader.loadAtURLCallCount == 1, "reader must be consulted before write")
         #expect(fakeWriter.saveSidecarCallCount == 1, "writer must receive the save call")
@@ -93,7 +93,7 @@ struct V5114SidecarServiceSplitTests {
         let fakeReader = FakeReader()
         let fakeWriter = FakeWriter()
         // stubbedSidecar remains nil
-        let service = LibrarySidecarService(libraryStore: LibraryStore(), reader: fakeReader, writer: fakeWriter)
+        let service = LibrarySidecarService(reader: fakeReader, writer: fakeWriter)
         #expect(throws: SidecarReadError.self) {
             try service.saveConditionOverride(sidecarPath: "/tmp/missing.spinlab.json", conditionId: "temperature", value: "300K")
         }
