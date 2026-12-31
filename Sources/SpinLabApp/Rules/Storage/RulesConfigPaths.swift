@@ -1,3 +1,4 @@
+// Resolve file locations within the selected Rules Book.
 import Foundation
 
 struct RulesConfigPaths {

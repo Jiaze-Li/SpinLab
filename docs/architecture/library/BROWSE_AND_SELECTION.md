@@ -57,7 +57,7 @@ Start with `V513LibraryFeatureStoreFacadeTests.swift`, `V260MeasurementsDisplayT
 - `Sources/SpinLabApp/Library/UI/LibraryDetailView.swift` — Detail pane of the selected sample
 - `Sources/SpinLabApp/Library/UI/LibraryWorkspaceState.swift` — cross-pane UI state shared between Primary and Detail (dialogs, disclosure state, search)
 - `Sources/SpinLabApp/Library/UI/LibraryViewModel.swift` — AppState action forwarder + interaction state binding for the Library panes
-- `Sources/SpinLabApp/Library/UI/LibrarySelectionSync.swift` — pure selection reconciliation (`syncDrawerSelection`)
+- `Sources/SpinLabApp/Library/State/LibrarySelectionSync.swift` — pure selection reconciliation (`syncDrawerSelection`)
 - `Sources/SpinLabApp/Library/State/LibraryInteractionModels.swift` — `LibraryInteractionState`
 - `Sources/SpinLabApp/App/InteractionStateModels.swift` — the `SpinLabInteractionSnapshot` fields that persist the selection; `Sources/SpinLabApp/App/InteractionSnapshotCapture.swift` copies the Library store's selection into them
 - `Sources/SpinLabApp/Library/UI/LibraryAppContext.swift` — what the Library panes read from and ask of the running app (App implements it)
