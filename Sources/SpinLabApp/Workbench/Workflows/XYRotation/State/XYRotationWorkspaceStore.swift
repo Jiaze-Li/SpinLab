@@ -528,7 +528,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             }
 
             // Snapshot for persistence
-            self.cachedInputFiles = result.sweeps.map { $0.measurementFilePath ?? $0.id }
+            self.cachedInputFiles = selectedHits.map(\.sweepKey)
             self.cachedSampleKeys = Array(Set(selectedHits.map(\.sampleKey))).sorted()
 
             self.commitRunTrace()
