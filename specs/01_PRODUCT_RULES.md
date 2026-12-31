@@ -51,6 +51,7 @@ The Rules Book has four required sections (`Import Filters`, `Filename Tokenizat
 Execution details: `docs/architecture/library/SAMPLE_METADATA_EDITING.md`
 
 - User-defined display names must never be renamed by AI or automated processes.
+- An AI agent never edits files of the real Library directly. It writes there only through SpinLab's own commands, each with the confirmation it needs ([what each command writes](../docs/SCIENCE_OPERATIONS.md#boundaries)). Changing a growth condition that is already stored needs the user's word for that change first. Creating Samples (`new-samples`) and converting old growth text (`growths`) keep their own commands and confirmations.
 - Sample metadata edits go through `LibrarySampleEditService`; views never write the repository directly. The only other writer is the sample creation entry ([architecture rule 1c](../docs/architecture/INDEX.md)).
 
 ## Audit and traceability

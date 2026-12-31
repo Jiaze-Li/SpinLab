@@ -184,11 +184,13 @@ conditions, archive destination, which measurements are stored), not how far an 
   measurement, what is different, so it can be confirmed again.
 - **Personal archive** (every measurement that is not skipped, and `otherFiles`): each file is added under its
   planned path. A file already there with the same bytes counts as present; one with other bytes is a conflict and
-  both stay. A copy goes to a hidden staging name in the destination folder, is checked against the planned hash,
-  and is then renamed with an atomic no-replace rename (`renamex_np` with `RENAME_EXCL`), so nothing existing is
-  ever replaced. The run never changes, moves or deletes a file of the archive or the input folder; it removes
-  only its own staging copy. A run stopped between copy and rename can leave such a hidden staging copy; it never
-  gets an archive name and is not cleaned up automatically.
+  both stay. A copy goes to the temporary folder, is checked against the planned hash, and is then moved to its
+  archive name with an atomic no-replace rename (`renamex_np` with `RENAME_EXCL`), so nothing existing is ever
+  replaced. The run never changes, moves or deletes a file of the archive or the input folder; it removes only its
+  own staging copy. So it also works in an archive whose access rules only allow adding files. A rename cannot reach
+  another volume: for an archive there the staging copy has a hidden name in the destination folder, which such
+  access rules would refuse. A run stopped between copy and rename can leave a staging copy (`.spinlab-adding-…`); it
+  never gets an archive name. macOS clears the temporary folder, not the one in an archive on another volume.
 - **SpinLab Library** (measurements whose plan is `apply`, a V2 Library only): the run holds the Library write lease;
   when the app holds it, the Library part reports `readOnly` and the archive part still runs. Each file is stored
   through `InboxArchiveApplyService` with an operation ID derived from the Library, measurement, sample, bytes and

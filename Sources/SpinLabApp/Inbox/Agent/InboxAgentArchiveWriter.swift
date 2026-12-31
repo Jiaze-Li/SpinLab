@@ -4,10 +4,14 @@ import SpinLabCore
 /// The only way the local Agent writes into the researcher's personal archive (#528).
 ///
 /// It can add a file and nothing else: there is no operation to change, replace, move or delete a
-/// file that is in the archive. A file is first copied next to its destination under a name of its own,
-/// checked against the bytes the confirmed plan saw, and only then given its final name with a rename
+/// file that is in the archive. A file is first copied into the temporary folder under a name of its own,
+/// checked against the bytes the confirmed plan saw, and only then moved to its final name with a rename
 /// that fails when that name is taken, so an existing archive file is never overwritten, not even in a
-/// race. The original file is only read.
+/// race. The original file is only read. Nothing in the archive is renamed or deleted, so this also works in
+/// an archive whose access rules only let files be added.
+///
+/// A rename cannot reach another volume. For an archive there, the copy is made next to its destination
+/// instead, which needs an archive that lets SpinLab rename and delete that copy.
 ///
 /// Limit, stated plainly: this protects what SpinLab itself does. The operating system does not stop
 /// another program, or the Agent's own shell, from writing in the archive folder.
@@ -27,6 +31,7 @@ struct InboxAgentArchiveWriter {
 
     let archiveRoot: URL
     var fileManager = FileManager.default
+    var rename: (URL, URL) -> AtomicFileWriter.RenameResult = { AtomicFileWriter.renameWithoutReplacing($0, to: $1) }
 
     init(archiveRoot: URL) {
         self.archiveRoot = InboxAgentArchivePlanner.canonical(archiveRoot)
@@ -54,7 +59,15 @@ struct InboxAgentArchiveWriter {
         guard InboxAgentArchivePlanner.isInside(folder, of: archiveRoot) else {
             return .failed("The destination folder leads outside the personal archive.")
         }
-        let staging = folder.appending(path: Self.stagingPrefix + UUID().uuidString, directoryHint: .notDirectory)
+        return copyAndRename(source, expectedSHA256, to: destination, stagingIn: fileManager.temporaryDirectory)
+            ?? copyAndRename(source, expectedSHA256, to: destination, stagingIn: folder)
+            ?? .failed("The copy could not be given its name: it is on another volume.")
+    }
+
+    /// Copies, checks and renames through a staging copy in `stagingFolder`; nil when that folder is on another
+    /// volume than the destination, with nothing added.
+    private func copyAndRename(_ source: URL, _ expectedSHA256: String, to destination: URL, stagingIn stagingFolder: URL) -> Outcome? {
+        let staging = stagingFolder.appending(path: Self.stagingPrefix + UUID().uuidString, directoryHint: .notDirectory)
         do {
             try fileManager.copyItem(at: source, to: staging)
         } catch {
@@ -65,12 +78,15 @@ struct InboxAgentArchiveWriter {
             removeStaging(staging)
             return .failed("The original file changed after the plan was confirmed, so nothing was added.")
         }
-        switch AtomicFileWriter.renameWithoutReplacing(staging, to: destination) {
+        switch rename(staging, destination) {
         case .renamed:
             break
         case .nameTaken:
             removeStaging(staging)
             return sameBytes(destination, expectedSHA256) ? .alreadyPresent : .conflict
+        case .otherVolume:
+            removeStaging(staging)
+            return nil
         case let .failed(reason):
             removeStaging(staging)
             return .failed("The copy could not be given its name: \(reason)")
