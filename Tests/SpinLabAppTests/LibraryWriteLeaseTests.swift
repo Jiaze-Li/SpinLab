@@ -253,8 +253,6 @@ struct LibraryWriteLeaseTests {
 
             let store = LibraryStore()
             #expect(throws: AppError.self) { try store.writeJSONChecked(["k": "v"], to: lib.appending(path: "y.json")) }
-            let backup = try makeTemp("backup")
-            #expect(store.syncBackup(from: lib, to: backup) == false)
             #expect(LibraryDiskCleanupService.deleteMetricRecordOnDisk(identityKey: "k", sampleKey: "S1", rootURL: lib) == false)
             #expect(snapshot(lib).isEmpty)
         }
