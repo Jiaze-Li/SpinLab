@@ -54,7 +54,7 @@ enum V2BackupError: LocalizedError, Equatable {
         case .unstableLibrary:
             return "The Library kept changing while it was being copied. No backup was made; try again when nothing is writing."
         case let .incomplete(reason):
-            return "The backup could not be completed: \(reason). The previous backups are unchanged."
+            return "The backup could not be completed: \(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). The previous backups are unchanged."
         case let .verificationFailed(problems):
             return "The backup failed verification: \(problems.prefix(3).joined(separator: "; "))"
         case let .unknownFormat(version):

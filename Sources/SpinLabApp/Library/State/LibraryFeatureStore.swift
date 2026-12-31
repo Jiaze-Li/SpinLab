@@ -95,8 +95,7 @@ final class LibraryFeatureStore {
     }
     var libraryRootVerificationPath: String?
     var libraryRootVerificationMessage: String?
-    var libraryBackupMessage: String?
-    var libraryBackupError: String?
+    let libraryBackup = LibraryBackupRun()
     var libraryExistingGroups: [String: [LibraryPreviewBatchGroup]] = [:]
     var libraryExistingBatchesByID: [String: LibraryBatch] = [:]
     var libraryTrashedSamples: [LibrarySample] = []

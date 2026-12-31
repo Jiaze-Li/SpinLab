@@ -26,8 +26,8 @@ struct LibraryOverviewView: View {
 
                 overviewGroup("Backup") {
                     MetadataValueRow(label: "Path", value: lib.librarySettings.backupPath ?? "Not set", monospaced: true)
-                    statusLine(lib.libraryBackupError, isError: true)
-                    statusLine(lib.libraryBackupError == nil ? lib.libraryBackupMessage : nil)
+                    statusLine(lib.libraryBackup.error, isError: true)
+                    statusLine(lib.libraryBackup.error == nil ? lib.libraryBackup.message : nil)
                 }
 
                 overviewGroup("Result Definitions") {

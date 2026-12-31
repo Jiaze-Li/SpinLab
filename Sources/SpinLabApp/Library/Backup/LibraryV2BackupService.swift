@@ -53,11 +53,12 @@ final class LibraryV2BackupService: @unchecked Sendable {
         try requireSpace(rootURL: rootURL, leavingOut: Set(recoverable.map(\.path)), backupDirectory: backupDirectory)
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
-        removeStalePartials(in: backupDirectory)
 
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
 
+        // Only under the lock: another run that is still copying holds it, and its partial folder is not stale.
+        removeStalePartials(in: backupDirectory)
         let stamp = uniqueStamp(in: backupDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
         do {
@@ -118,7 +119,9 @@ final class LibraryV2BackupService: @unchecked Sendable {
             do { try fileManager.copyItem(at: rootURL.appending(path: path), to: partialURL.appending(path: path)) } catch {
                 // A file that disappeared mid-copy is a writer at work; anything else is a real failure.
                 guard fileManager.fileExists(atPath: rootURL.appending(path: path).path) else { throw V2BackupError.unstableLibrary }
-                throw V2BackupError.incomplete("cannot copy '\(path)': \(error.localizedDescription)")
+                let folderIsThere = fileManager.fileExists(atPath: partialURL.appending(path: path).deletingLastPathComponent().path)
+                let reason = folderIsThere ? error.localizedDescription : "something else removed the unfinished backup from the backup folder"
+                throw V2BackupError.incomplete("cannot copy '\(path)': \(reason)")
             }
         }
         try afterFileCopy()
@@ -165,7 +168,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMdd'T'HHmmssSSS'Z'"
         var date = now()
-        while fileManager.fileExists(atPath: directory.appending(path: Self.snapshotPrefix + formatter.string(from: date)).path) {
+        // An unfinished folder that could not be removed keeps its name to itself.
+        while [Self.snapshotPrefix, Self.partialPrefix].contains(where: { fileManager.fileExists(atPath: directory.appending(path: $0 + formatter.string(from: date)).path) }) {
             date = date.addingTimeInterval(0.001)
         }
         return formatter.string(from: date)
