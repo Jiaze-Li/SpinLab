@@ -31,10 +31,11 @@ struct QuitProtection {
         var editing = app.windows.contains {
             $0.isDocumentEdited || $0.attachedSheet != nil || $0.firstResponder is NSTextView
         }
-        if case .sampleWorkspace = library.currentRoute, state.selectedArea == .library { editing = true }
+        if case .sampleWorkspace = library.currentRoute { editing = true }
         if state.selectedArea == .inbox, !state.inbox.pendingImports.isEmpty { editing = true }
         return Self(
-            sample: library.librarySampleEditIsDirty,
+            // A field editor can own a change before the binding updates the draft.
+            sample: library.librarySampleEditDraft != nil,
             rules: !state.rulesPanel.dirtySections.isEmpty,
             analysis: workspaces.contains { $0.packSupported ? $0.hasUnsavedAnalysis : $0.hasAnalysisResult },
             editing: editing
@@ -52,9 +53,14 @@ struct RestartTicket: Codable, Equatable {
                      installed: String, commit: String) -> Self? {
         guard let data = try? Data(contentsOf: url),
               let ticket = try? JSONDecoder().decode(Self.self, from: data),
-              ticket.pid == pid, ticket.expires > now, ticket.expires <= now + 180,
+              ticket.pid == pid, ticket.expires <= now + 180,
               ticket.version == installed, ticket.commit == commit,
               installed.compare(running, options: .numeric) == .orderedDescending else { return nil }
+        if url.lastPathComponent == "waiting.json" {
+            // The installer refreshes this exact claim every ten seconds, including during modal UI.
+            guard let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  (0...30).contains(now - modified.timeIntervalSince1970) else { return nil }
+        } else if ticket.expires <= now { return nil }
         return ticket
     }
 }
@@ -63,10 +69,13 @@ struct RestartTicket: Codable, Equatable {
 final class UpdateRestart {
     private weak var state: SpinLabAppState?
     private var monitor: Task<Void, Never>?
+    private var claimed: RestartTicket?
     private var pending: RestartTicket?
     private var deciding = false
     private let folder = URL.applicationSupportDirectory.appending(path: "SpinLabUpdater")
     private var request: URL { folder.appending(path: "restart.json") }
+
+    private var waiting: URL { folder.appending(path: "waiting.json") }
 
     func attach(_ state: SpinLabAppState) {
         self.state = state
@@ -81,22 +90,29 @@ final class UpdateRestart {
         }
     }
 
-    private func ticket() -> RestartTicket? {
-        guard FileManager.default.fileExists(atPath: request.path),
+    private func ticket(at url: URL) -> RestartTicket? {
+        guard FileManager.default.fileExists(atPath: url.path),
               let data = try? Data(contentsOf: Bundle.main.bundleURL.appending(path: "Contents/Info.plist")),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let installed = info["CFBundleShortVersionString"] as? String,
               let commit = info["SpinLabSourceCommit"] as? String else { return nil }
-        return RestartTicket.read(request, pid: ProcessInfo.processInfo.processIdentifier,
+        return RestartTicket.read(url, pid: ProcessInfo.processInfo.processIdentifier,
                                   now: Date().timeIntervalSince1970, running: AppVersion.current,
                                   installed: installed, commit: commit)
     }
 
     // Only the installer can relaunch. A normal quit never consumes a ticket.
     private func checkUpdate() {
-        guard !deciding, pending == nil, let ticket = ticket(), state != nil,
-              NSApp.modalWindow == nil, !NSApp.windows.contains(where: { $0.attachedSheet != nil }) else { return }
-        pending = ticket
+        guard !deciding, pending == nil, state != nil else { return }
+        if let ticket = ticket(at: request) {
+            // Claim first, even if a sheet will outlive the short initial delivery deadline.
+            do { try FileManager.default.moveItem(at: request, to: waiting) }
+            catch { return }
+            claimed = ticket
+        }
+        guard let claimed, ticket(at: waiting) == claimed, NSApp.modalWindow == nil,
+              !NSApp.windows.contains(where: { $0.attachedSheet != nil }) else { return }
+        pending = claimed
         NSApp.terminate(nil)
         pending = nil
     }
@@ -123,7 +139,10 @@ final class UpdateRestart {
             return .terminateCancel
         case .confirm:
             guard Self.confirmation(restarting: pending != nil).runModal() == .alertSecondButtonReturn else {
-                if let pending, pending == ticket() { try? FileManager.default.removeItem(at: request) }
+                if let pending {
+                    claimed = nil
+                    if pending == ticket(at: waiting) { try? FileManager.default.removeItem(at: waiting) }
+                }
                 return .terminateCancel
             }
             guard !QuitProtection.current(state, app: app).busy else { return .terminateCancel }
@@ -131,8 +150,8 @@ final class UpdateRestart {
         }
         if let pending {
             // The installer may have stopped waiting while the confirmation was open.
-            guard pending == ticket() else { return .terminateCancel }
-            do { try FileManager.default.moveItem(at: request, to: folder.appending(path: "accepted.json")) }
+            guard pending == ticket(at: waiting) else { return .terminateCancel }
+            do { try FileManager.default.moveItem(at: waiting, to: folder.appending(path: "accepted.json")) }
             catch { return .terminateCancel }
         }
         return .terminateNow

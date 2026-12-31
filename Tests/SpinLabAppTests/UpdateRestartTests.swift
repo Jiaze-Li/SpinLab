@@ -29,6 +29,11 @@ struct UpdateRestartTests {
                     rootURL: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
                 )
             )
+            // An editor can hold typed text before the draft binding commits it.
+            state.library.librarySampleEditDraft = .init(sampleId: "A", batchId: "B", baseUpdatedAt: Date(),
+                substrateTagsText: "", numericValues: [], metadataValues: [])
+            #expect(!state.library.librarySampleEditIsDirty)
+            #expect(QuitProtection.current(state, app: .shared).sample)
             state.rulesPanel.updateImportFilters(.init(version: 1, config: .init(
                 supportedFileExtensions: [], ignoredFileExtensions: []
             )))
@@ -71,6 +76,15 @@ struct UpdateRestartTests {
         #expect(read(41, 121) == nil)
         #expect(read(41, 100, "other") == nil)
         #expect(RestartTicket.read(request, pid: 41, now: 100, running: "v2.0.1", installed: "v2.0.1", commit: "new") == nil)
+        let waiting = directory.appendingPathComponent("waiting.json")
+        try FileManager.default.moveItem(at: request, to: waiting)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 280)], ofItemAtPath: waiting.path)
+        // A sheet can stay open past the original expiry. Only a live updater keeps the claim fresh.
+        func claimed(_ now: Double) -> RestartTicket? {
+            RestartTicket.read(waiting, pid: 41, now: now, running: "v2.0.0", installed: "v2.0.1", commit: "new")
+        }
+        #expect(claimed(290) == ticket)
+        #expect(claimed(400) == nil)
         try Data("invalid".utf8).write(to: request)
         #expect(read() == nil)
     }
