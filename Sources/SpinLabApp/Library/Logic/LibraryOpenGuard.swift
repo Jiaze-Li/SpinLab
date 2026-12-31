@@ -14,8 +14,11 @@ enum LibraryOpenGuard {
             var info = stat()
             if lstat(marker.path, &info) == 0 || errno != ENOENT { return reason }
         }
-        if case .v1 = LibraryLayoutRouter.resolve(rootURL: rootURL) { return legacyReason }
-        return nil
+        switch LibraryLayoutRouter.resolve(rootURL: rootURL) {
+        case .v1: return legacyReason
+        case .v2, .uninitialized: return nil
+        case let .invalid(error): return error.localizedDescription
+        }
     }
 
     @discardableResult

@@ -230,6 +230,10 @@ struct StorageV2LayoutRoutingTests {
         #expect(store.resolveLayout(at: corruptMarker).isInvalid)
         #expect(throws: LibraryLayoutError.self) { try store.ensureRootDirectories(at: corruptMarker) }
 
+        for root in [unknownVersion, corruptMarker, unmarkedRecords] {
+            #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+        }
+
         // 2d. Mixed batches/ + records/
         let mixed = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: mixed) }
