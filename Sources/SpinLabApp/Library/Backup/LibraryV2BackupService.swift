@@ -11,12 +11,16 @@ import SpinLabCore
 /// fingerprints: a change means that something wrote meanwhile, and no backup is made. Restore only ever goes
 /// into an empty folder.
 ///
-/// Meant to run off the main thread: it reads the archive, and asset commits pause while the snapshot is taken.
+/// Meant to run off the main thread: it reads the archive, and asset commits pause while the files are copied.
 final class LibraryV2BackupService: @unchecked Sendable {
     /// Whole-Library backups of earlier versions are named `spinlab-backup-…`: they are never listed or deleted here.
     static let snapshotPrefix = "spinlab-catalogue-"
     static let partialPrefix = ".partial-catalogue-"
+    /// How many of the newest snapshots are kept, and of how many weeks the last one is kept besides.
     static let retention = 3
+    static let weeksKept = 4
+    /// One run at a time in this process. Taken before `LibraryAssetService.commitLock`.
+    private static let runLock = NSLock()
     static let restoredMarkerPath = "_spinlab/restored_from.json"
 
     static func isSnapshotName(_ name: String) -> Bool { name.hasPrefix(snapshotPrefix) || name.hasPrefix("spinlab-backup-") }
@@ -54,15 +58,17 @@ final class LibraryV2BackupService: @unchecked Sendable {
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
         try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
 
-        LibraryAssetService.commitLock.lock()
-        defer { LibraryAssetService.commitLock.unlock() }
-
-        // Only under the lock: another run that is still copying holds it, and its partial folder is not stale.
+        // From here to the end: the partial folder of another run that has not finished is not stale.
+        Self.runLock.lock()
+        defer { Self.runLock.unlock() }
         removeStalePartials(in: backupDirectory)
         let stamp = uniqueStamp(in: backupDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
         do {
-            let leftOut = try copyFiles(rootURL: rootURL, into: partialURL, leavingOut: recoverable)
+            // Imports and saves wait only for the copy, not for the checks after it.
+            let leftOut = try LibraryAssetService.commitLock.withLock {
+                try copyFiles(rootURL: rootURL, into: partialURL, leavingOut: recoverable)
+            }
             let manifest = try buildManifest(rootURL: rootURL, snapshotURL: partialURL, leftOut: leftOut)
             try AtomicFileWriter.writeInExistingDirectory(
                 LibraryJSON.encoder(.manifest).encode(manifest), to: partialURL.appending(path: V2BackupManifest.fileName)
@@ -77,7 +83,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
         try fileManager.moveItem(at: partialURL, to: finalURL)
         try V2BackupTree.fsync(path: backupDirectory.path)
         // Only now, with the new snapshot verified and in place.
-        for stale in listBackups(in: backupDirectory).dropFirst(Self.retention) { removeLeftover(stale) }
+        removeExpired(in: backupDirectory)
         return finalURL
     }
 
@@ -162,11 +168,16 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
     }
 
-    private func uniqueStamp(in directory: URL) -> String {
+    private static func stampFormatter() -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMdd'T'HHmmssSSS'Z'"
+        return formatter
+    }
+
+    private func uniqueStamp(in directory: URL) -> String {
+        let formatter = Self.stampFormatter()
         var date = now()
         // An unfinished folder that could not be removed keeps its name to itself.
         while [Self.snapshotPrefix, Self.partialPrefix].contains(where: { fileManager.fileExists(atPath: directory.appending(path: $0 + formatter.string(from: date)).path) }) {
@@ -250,6 +261,18 @@ final class LibraryV2BackupService: @unchecked Sendable {
             .sorted(by: >)
             .map { backupDirectory.appending(path: $0, directoryHint: .isDirectory) }
             .filter { fileManager.fileExists(atPath: $0.appending(path: V2BackupManifest.fileName).path) }
+    }
+
+    /// Keeps the newest snapshots and the last one of each of the newest weeks that have any, so a mistake that is
+    /// noticed weeks later has not pushed out every backup from before it.
+    func removeExpired(in directory: URL) {
+        let formatter = Self.stampFormatter()
+        var weeks: Set<Int?> = []
+        for (index, snapshot) in listBackups(in: directory).enumerated() {
+            let made = formatter.date(from: String(snapshot.lastPathComponent.dropFirst(Self.snapshotPrefix.count)))
+            let isLastOfItsWeek = weeks.count < Self.weeksKept && weeks.insert(made.map { Int($0.timeIntervalSince1970 / 604_800) }).inserted
+            if index >= Self.retention, !isLastOfItsWeek { removeLeftover(snapshot) }
+        }
     }
 
     private func removeStalePartials(in directory: URL) {

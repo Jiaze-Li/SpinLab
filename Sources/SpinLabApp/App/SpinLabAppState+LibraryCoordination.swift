@@ -125,7 +125,7 @@ extension SpinLabAppState {
         loadExistingDrawers()
     }
 
-    func syncLibraryBackup() {
+    @discardableResult func syncLibraryBackup() -> Task<Void, Never>? {
         libraryFeatureStore.syncLibraryBackup(formatSyncDate: { Self.syncStatusTimeFormatter.string(from: $0) })
     }
 

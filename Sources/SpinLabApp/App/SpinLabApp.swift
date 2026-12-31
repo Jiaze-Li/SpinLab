@@ -50,6 +50,16 @@ struct SpinLabApp: App {
         }
         let seededDrop = InboxSeededDrop.folders()
         if !seededDrop.isEmpty { state.importFiles(from: seededDrop) }
+        // Only here, so no test, preview or isolated launch ever backs up by itself.
+        if IsolatedLaunch.active == nil {
+            Task {
+                await state.library.libraryBackup.keepDaily(
+                    lastSuccess: { state.library.librarySettings.backupLastSyncedAt },
+                    backUp: { state.syncLibraryBackup() },
+                    onOverdue: { state.presentAlert(title: "No Library backup for more than two days", message: $0) }
+                )
+            }
+        }
     }
 
     var body: some Scene {

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpinLabCore
 
-/// The Sync Backup button's run: at most one at a time, and what the page says about it.
+/// The run of the Sync Backup button and of the daily backup: at most one at a time, and what the page says about it.
 @MainActor @Observable
 final class LibraryBackupRun {
     private(set) var isRunning = false
@@ -28,6 +28,27 @@ final class LibraryBackupRun {
                 onSuccess(syncedAt)
                 (message, error) = ("Backup sync successful at \(formatSyncDate(syncedAt)).\(note)", nil)
             case let .failure(refusal): (message, error) = (nil, refusal.text)
+            }
+        }
+    }
+
+    /// Backs up by itself on every day the app is open: it looks a minute after launch and then once an hour, and starts
+    /// a backup when the last success is not from today. So a backup that keeps failing is tried once an hour at most.
+    /// `onOverdue` gets the error once when tries fail and the last success is more than two days old.
+    func keepDaily(
+        lastSuccess: () -> Date?, backUp: () -> Task<Void, Never>?, onOverdue: (String) -> Void,
+        now: () -> Date = Date.init, sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async {
+        var wait = Duration.seconds(60), hasWarned = false
+        while (try? await sleep(wait)) != nil {
+            wait = .seconds(3600)
+            let last = lastSuccess()
+            if let last, Calendar.current.isDate(last, inSameDayAs: now()) { continue }
+            await backUp()?.value
+            guard let error else { hasWarned = false; continue }
+            if !hasWarned, let last, now().timeIntervalSince(last) > 2 * 86_400 {
+                hasWarned = true
+                onOverdue(error)
             }
         }
     }

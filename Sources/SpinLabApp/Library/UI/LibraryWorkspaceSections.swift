@@ -75,7 +75,7 @@ struct LibrarySettingsSectionView: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .fixedSize(horizontal: false, vertical: true)
 
-                        Text("Backs up what only the Library has: samples, growth conditions, results, research topics, which file belongs where, photos and saved plots. Measurement files stay in your archive folders and are not copied again.")
+                        Text("Backs up what only the Library has: samples, growth conditions, results, research topics, which file belongs where, photos and saved plots. Measurement files stay in your archive folders and are not copied again. SpinLab does this by itself once a day while it is open.")
                             .font(AppFontScale.minimumReadable)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

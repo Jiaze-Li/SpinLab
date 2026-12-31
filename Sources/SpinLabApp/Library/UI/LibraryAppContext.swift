@@ -32,7 +32,7 @@ protocol LibraryAppContext: AnyObject {
     // Library coordination
     func validateLibraryCacheOnAppear()
     func updateLibraryRoot(to url: URL)
-    func syncLibraryBackup()
+    @discardableResult func syncLibraryBackup() -> Task<Void, Never>?
     func saveAndContinuePendingLibrarySelectionChange()
     func discardAndContinuePendingLibrarySelectionChange()
     @discardableResult func createNativeSample(draft: CreateNativeSampleDraft) -> CreateNativeSampleOutcome

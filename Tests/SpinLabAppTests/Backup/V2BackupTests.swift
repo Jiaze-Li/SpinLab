@@ -174,13 +174,13 @@ struct V2BackupTests {
         #expect(try f.service.verifyBackup(at: f.createBackup()).leftOut?.count == 5)
     }
 
-    /// Calls `onListing` before a folder is listed and `onCopy` before a file is copied.
+    /// Calls `onCopy` before a file is copied and `onMove` before the snapshot gets its name.
     private final class WatchedFileManager: FileManager, @unchecked Sendable {
-        var onListing: () -> Void = {}
+        var onMove: () -> Void = {}
         var onCopy: (URL) -> Void = { _ in }
-        override func contentsOfDirectory(atPath path: String) throws -> [String] {
-            onListing()
-            return try super.contentsOfDirectory(atPath: path)
+        override func moveItem(at source: URL, to destination: URL) throws {
+            onMove()
+            try super.moveItem(at: source, to: destination)
         }
         override func copyItem(at source: URL, to destination: URL) throws {
             onCopy(destination)
@@ -188,7 +188,7 @@ struct V2BackupTests {
         }
     }
 
-    @Test("Asset commits and other backups wait while the snapshot is taken and unfinished ones are cleaned up")
+    @Test("Asset commits wait while the files are copied, and not while the snapshot is checked and named")
     func holdsTheCommitLock() throws {
         let f = try F.make(); defer { f.cleanup() }
         let files = WatchedFileManager()
@@ -204,11 +204,11 @@ struct V2BackupTests {
             }
             _ = probed.wait(timeout: .now() + 10)
         }
-        files.onListing = probe
+        files.onMove = probe
         service.afterFileCopy = probe
         try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
         let seen = free.withLock { $0 }
-        #expect(seen.count >= 2 && !seen.contains(true), "\(seen)")
+        #expect(seen == [false, true], "after the copy, then before the name")
     }
 
     @Test("A second backup that starts while the first is copying waits for it: both finish and are complete")
@@ -299,6 +299,25 @@ struct V2BackupTests {
         }
         #expect(service.listBackups(in: inside).map(\.lastPathComponent) == created.suffix(3).reversed().map(\.lastPathComponent))
         #expect(try service.readManifest(at: created[3]).unarchivedOriginals == 3, "the map is no longer archived, so the backup holds it")
+    }
+
+    @Test("Daily backups over ten weeks leave the 3 newest and the last one of each of the 4 newest weeks")
+    func weeklyRetention() throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        let week = 604_800.0, start = Date(timeIntervalSince1970: 3000 * week)
+        func name(_ day: Int) -> String {
+            LibraryV2BackupService.snapshotPrefix
+                + formatter.string(from: start.addingTimeInterval(Double(day) * 86_400)).replacingOccurrences(of: "-", with: "") + "T120000000Z"
+        }
+        for day in 0..<70 {
+            let folder = f.backups.appending(path: name(day), directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: folder.appending(path: V2BackupManifest.fileName))
+            f.service.removeExpired(in: f.backups)
+        }
+        #expect(f.names(in: f.backups) == [48, 55, 62, 67, 68, 69].map(name))
     }
 
     @Test("A read-only instance, too little space, an unreadable archive folder, an overlap, and a Library that is not a healthy V2 one refuse and write nothing")
@@ -429,6 +448,78 @@ struct V2BackupTests {
         #expect(store.libraryBackup.error == nil && store.libraryBackup.message?.hasPrefix("Backup sync successful at now.") == true)
         await LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "later" } }?.value
         #expect(f.names(in: f.backups).count == 2)
+    }
+
+    @MainActor
+    @Test("With the app open, one backup is made on each day, soon after launch and then when an hourly look finds a new day")
+    func onceADay() async throws {
+        let f = try F.make(); defer { f.cleanup() }
+        let store = LibraryFeatureStore(
+            librarySettingsStore: LibrarySettingsStore(settingsURL: f.base.appending(path: "settings.json")),
+            libraryStore: LibraryStore(), librarySampleEditService: LibrarySampleEditService()
+        )
+        store.librarySettings.rootPath = f.root.path
+        store.librarySettings.backupPath = f.backups.path
+        var waits: [Duration] = [], runs = 0
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        await store.libraryBackup.keepDaily(
+            lastSuccess: { store.librarySettings.backupLastSyncedAt },
+            backUp: {
+                runs += 1
+                return LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "now" } }
+            },
+            onOverdue: { Issue.record("no alert after a success: \($0)") },
+            now: { noon },
+            sleep: { waits.append($0); if waits.count > 30 { throw CancellationError() } }
+        )
+        #expect(waits.first == .seconds(60) && Set(waits.dropFirst()) == [.seconds(3600)])
+        #expect(runs == 1 && f.names(in: f.backups).count == 1 && store.libraryBackup.error == nil)
+
+        // Three days of hourly looks, the last success as the app would record it.
+        var last: Date? = noon.addingTimeInterval(-86_400), hours = 0, days: [Int] = []
+        await LibraryBackupRun().keepDaily(
+            lastSuccess: { last },
+            backUp: { last = noon.addingTimeInterval(Double(hours) * 3600); days.append(hours); return nil },
+            onOverdue: { _ in Issue.record("no alert without a failure") },
+            now: { noon.addingTimeInterval(Double(hours) * 3600) },
+            sleep: { _ in hours += 1; if hours > 60 { throw CancellationError() } }
+        )
+        #expect(days == [1, 12, 36, 60])
+    }
+
+    @MainActor
+    @Test("A backup that keeps failing is tried once an hour, writes nothing, stays on the page and is announced once after two days")
+    func failsForDays() async throws {
+        let f = try F.make(); defer { f.cleanup() }
+        var settings = LibrarySettings.default
+        settings.rootPath = f.root.path
+        settings.backupPath = f.backups.path
+        settings.archiveRootsByPrefix = ["PN": f.base.appending(path: "unplugged-disk").path]
+        let run = LibraryBackupRun(), launch = Date()
+        var hours = 0, runs = 0, alerts: [(hour: Int, text: String)] = []
+        await run.keepDaily(
+            lastSuccess: { launch.addingTimeInterval(-36 * 3600) },
+            backUp: {
+                runs += 1
+                return LibraryWriteLease.$testScoped.withValue(f.lease) { run.start(settings: settings, formatSyncDate: { _ in "" }, onSuccess: { _ in }) }
+            },
+            onOverdue: { alerts.append((hours, $0)) },
+            now: { launch.addingTimeInterval(Double(hours) * 3600) },
+            sleep: { _ in hours += 1; if hours > 72 { throw CancellationError() } }
+        )
+        #expect(runs == 72, "one try for each look, none in between")
+        #expect(alerts.map(\.hour) == [13] && alerts.first?.text == run.error)
+        #expect(run.error?.contains("unplugged-disk") == true && !run.isRunning)
+        #expect(f.names(in: f.backups).isEmpty)
+
+        // Never backed up and no Backup Path yet: the page says so, without an alert.
+        let unset = LibraryBackupRun()
+        var looks = 0
+        await unset.keepDaily(
+            lastSuccess: { nil }, backUp: { unset.start(settings: .default, formatSyncDate: { _ in "" }, onSuccess: { _ in }) },
+            onOverdue: { Issue.record("no alert: \($0)") }, sleep: { _ in looks += 1; if looks > 3 { throw CancellationError() } }
+        )
+        #expect(unset.error != nil)
     }
 
     @Test("The restore command searches the folders named with --archive and lists what it could not bring back")
