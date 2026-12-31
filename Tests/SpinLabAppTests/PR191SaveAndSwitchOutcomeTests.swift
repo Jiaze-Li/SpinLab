@@ -46,6 +46,7 @@ struct PR191SaveAndSwitchOutcomeTests {
             id: "B1", displayName: "B1", sheetName: "STO", metadata: [:], numericTags: [:],
             numericDisplay: [:], sampleKeys: ["A", "C"], updatedAt: Date()
         )
+        try store.initializeLegacyFixture(at: root)
         try store.createDrawer(for: makeSample("A"), batch: batch, rootURL: root)
         try store.createDrawer(for: makeSample("C"), batch: batch, rootURL: root)
         let index = try store.syncIndexFromFilesystem(rootURL: root)

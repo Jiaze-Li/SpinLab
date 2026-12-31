@@ -96,6 +96,9 @@ struct NativeSampleCreationService {
         let completeIndex: LibraryIndex
         do {
             completeIndex = try libraryStore.readOnlyCompleteIndex(rootURL: rootURL)
+            if libraryStore.resolveLayout(at: rootURL) == .uninitialized {
+                try libraryStore.ensureRootDirectories(at: rootURL)
+            }
         } catch {
             return .failure(error: .unreadableLibrary(error.localizedDescription))
         }

@@ -47,31 +47,24 @@ extension LibraryStore {
     func ensureRootDirectories(at rootURL: URL) throws {
         try LibraryWriteLease.shared.ensureWritable(rootURL)
         switch resolveLayout(at: rootURL) {
-        case let .invalid(layoutError):
-            throw layoutError
+        case .invalid(let error) where !LibraryLayoutRouter.setupPending(at: rootURL, fileManager: fileManager):
+            throw error
+        case .invalid, .uninitialized:
+            try LibraryLayoutRouter.initializeEmptyRoot(at: rootURL, fileManager: fileManager)
+            invalidateNodeCache(at: rootURL)
+        case .v1:
+            let batches = batchesDirectoryURL(rootURL)
+            if !isDirectory(batches) { try fileManager.createDirectory(at: batches, withIntermediateDirectories: false) }
         case .v2:
-            try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        case .v1, .uninitialized:
-            try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: batchesDirectoryURL(rootURL), withIntermediateDirectories: true)
+            break
         }
+        let index = indexDirectoryURL(rootURL)
+        if !isDirectory(index) { try fileManager.createDirectory(at: index, withIntermediateDirectories: false) }
     }
 
     func ensureRoot(at rootURL: URL) {
         // Read-only (another SpinLab owns this Library): create, migrate and touch nothing.
         guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return }
-        let layout = resolveLayout(at: rootURL)
-        if case let .invalid(layoutError) = layout {
-            logger.error(.library, "Refused ensureRoot on invalid library layout", metadata: [
-                "path": rootURL.path,
-                "reason": layoutError.localizedDescription
-            ])
-            return
-        }
         do {
             try ensureRootDirectories(at: rootURL)
         } catch {
@@ -79,17 +72,18 @@ extension LibraryStore {
                 "path": rootURL.path,
                 "reason": error.localizedDescription
             ])
+            return
         }
-        if !layout.isV2 {
+        if resolveLayout(at: rootURL) == .v1 {
             migrateLegacyBatchLayoutIfNeeded(at: rootURL)
         }
     }
 
     func verifyRoot(at rootURL: URL) -> URL? {
-        guard LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return nil }
+        guard isDirectory(rootURL), LibraryWriteLease.shared.allowsWrite(to: rootURL) else { return nil }
         let verifyURL = rootURL.appending(path: "__spinlab_library_root_check", directoryHint: .isDirectory)
         do {
-            try fileManager.createDirectory(at: verifyURL, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: verifyURL, withIntermediateDirectories: false)
             return verifyURL
         } catch {
             return nil

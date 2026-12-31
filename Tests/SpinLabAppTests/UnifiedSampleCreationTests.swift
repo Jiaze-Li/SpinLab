@@ -105,7 +105,7 @@ struct UnifiedSampleCreationTests {
     @Test("Backfill: dry run writes nothing; real run issues smp_ in place, records the old key and is idempotent")
     func backfillHappyPathAndIdempotence() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
+        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
         try legacyDrawer(store, root: root, id: "LEG_01")
         try legacyDrawer(store, root: root, id: "LEG_02")
         let measurement = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "measurements/data.dat")
@@ -141,7 +141,7 @@ struct UnifiedSampleCreationTests {
     @Test("Backfill: a failed backup aborts before any sample is written")
     func backfillBackupFailureWritesNothing() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
+        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
         try legacyDrawer(store, root: root, id: "LEG_01")
         _ = try store.syncIndexFromFilesystem(rootURL: root)
         let before = try snapshot(root)
@@ -157,7 +157,7 @@ struct UnifiedSampleCreationTests {
     @Test("Backfill: one failed sample write keeps that file intact, issues no ghost UID and the run reports failure")
     func backfillSingleWriteFailure() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
+        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
         try legacyDrawer(store, root: root, id: "LEG_01")
         try legacyDrawer(store, root: root, id: "LEG_02")
         _ = try store.syncIndexFromFilesystem(rootURL: root)
@@ -183,7 +183,7 @@ struct UnifiedSampleCreationTests {
     @Test("Backfill is exclusive: a second run while one is in progress changes nothing, and the lock is released afterwards")
     func backfillIsExclusive() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
+        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
         try legacyDrawer(store, root: root, id: "LEG_01")
         _ = try store.syncIndexFromFilesystem(rootURL: root)
         let file = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "sample.json")
@@ -208,7 +208,7 @@ struct UnifiedSampleCreationTests {
     @Test("Backfill never overwrites a UID another run issued after the plan was read")
     func backfillKeepsConcurrentlyIssuedUID() throws {
         let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore(); store.ensureRoot(at: root)
+        let store = LibraryStore(); try store.initializeLegacyFixture(at: root)
         try legacyDrawer(store, root: root, id: "LEG_01")
         _ = try store.syncIndexFromFilesystem(rootURL: root)
         let file = store.sampleDirectoryURL(root, batchID: "OLD", sampleKey: "LEG_01").appending(path: "sample.json")

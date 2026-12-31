@@ -285,7 +285,7 @@ struct AssetIngestAndReadTests {
         defer { try? FileManager.default.removeItem(at: v1) }
         let store = LibraryStore()
         try FileManager.default.createDirectory(at: v1, withIntermediateDirectories: true)
-        try store.ensureRootDirectories(at: v1)
+        try store.initializeLegacyFixture(at: v1)
         #expect(throws: LibraryAssetError.v2Required) {
             _ = try s.service.listAssets(forSampleUID: s.uidA, rootURL: v1)
         }

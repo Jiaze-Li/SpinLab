@@ -98,6 +98,8 @@ On disk (V2 only; a V1 Library refuses with a reason): `records/research/<topicI
 
 ### V2 layout
 
+Opening an existing empty folder for writing creates a V2 Library. A missing root is never recreated. An unrelated nonempty folder cannot become a Library. Only an interrupted initialization with its own empty staging tree can resume.
+
 ```text
 Library/
 ├── records/                            # V2 top level; avoids known V1 path conflicts (does not make old versions safe)

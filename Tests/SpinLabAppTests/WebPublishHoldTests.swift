@@ -82,7 +82,7 @@ struct WebPublishHoldTests {
         }
         LibraryWriteLease.shared.acquire(rootURL: fixture.library)
         let store = LibraryStore()
-        store.ensureRoot(at: fixture.library)
+        try store.initializeLegacyFixture(at: fixture.library)
         _ = try LibraryIdentityService.ensureLibraryId(rootURL: fixture.library, libraryStore: store)
         LibraryWriteLease.shared.release()
         try fixture.write(Site())

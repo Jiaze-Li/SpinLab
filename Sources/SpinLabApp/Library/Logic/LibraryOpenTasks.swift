@@ -32,7 +32,14 @@ struct LibraryOpenTasks {
                 )
             }
             return prepareConditionConversion(rootURL: rootURL)
+        case .invalid where !LibraryLayoutRouter.setupPending(at: rootURL):
+            return LibraryOpenOutcome(errorMessage: nil, pendingConditionConversion: nil)
         case .uninitialized, .invalid:
+            do {
+                try libraryStore.ensureRootDirectories(at: rootURL)
+            } catch {
+                return LibraryOpenOutcome(errorMessage: error.localizedDescription, pendingConditionConversion: nil)
+            }
             return LibraryOpenOutcome(errorMessage: nil, pendingConditionConversion: nil)
         }
     }

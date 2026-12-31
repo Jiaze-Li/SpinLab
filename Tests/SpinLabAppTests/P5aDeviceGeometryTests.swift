@@ -20,6 +20,7 @@ struct P5aDeviceGeometryTests {
             updatedAt: Date(), sampleUID: UUID().uuidString, origin: "native"
         )
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [sample.id], updatedAt: Date(), origin: "native")
+        try store.initializeLegacyFixture(at: root)
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
         return (store, sample)
     }
