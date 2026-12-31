@@ -135,18 +135,19 @@ struct V2BackupTests {
         let files = WatchedFileManager()
         let service = LibraryV2BackupService(lease: f.lease, fileManager: files)
         let free = OSAllocatedUnfairLock(initialState: [Bool]())
-        let probe = {
+        /// Other suites take the same lock for moments, so a probe that expects it to be free waits for it.
+        func probe(waiting seconds: TimeInterval) {
             let probed = DispatchSemaphore(value: 0)
             Thread.detachNewThread {
-                let acquired = LibraryAssetService.commitLock.try()
+                let acquired = LibraryAssetService.commitLock.lock(before: Date(timeIntervalSinceNow: seconds))
                 if acquired { LibraryAssetService.commitLock.unlock() }
                 free.withLock { $0.append(acquired) }
                 probed.signal()
             }
-            _ = probed.wait(timeout: .now() + 10)
+            probed.wait()
         }
-        files.onMove = probe
-        service.afterFileCopy = probe
+        files.onMove = { probe(waiting: 30) }
+        service.afterFileCopy = { probe(waiting: 0) }
         try service.createBackup(rootURL: f.root, backupDirectory: f.backups)
         let seen = free.withLock { $0 }
         #expect(seen == [false, true], "after the copy, then before the name")
