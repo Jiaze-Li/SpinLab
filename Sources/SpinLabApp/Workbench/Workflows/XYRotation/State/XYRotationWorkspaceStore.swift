@@ -397,7 +397,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
     }
 
     func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.measurementFilePath < $1.measurementFilePath }
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.sweepKey < $1.sweepKey }
         guard !selectedHits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -430,6 +430,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
         let capturedNumericDisplay = cachedSampleNumericDisplay
 
+        let rootPath = lastLibraryRootPath
         analysisTask = Task { [weak self] in
             guard let self else { return }
 
@@ -437,7 +438,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             // Display/control overrides are not yet applied.
             let (result, rxxData, rxyData) = await Task.detached(priority: .userInitiated) {
                 () -> (XYRotationIngestionResult, XYRotationPlotComputation.PlotData?, XYRotationPlotComputation.PlotData?) in
-                let result = XYRotationPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: capturedNumericDisplay)
+                let result = XYRotationPlotComputation.ingest(hits: selectedHits, rootPath: rootPath, numericDisplayBySample: capturedNumericDisplay)
                 let rxxData = XYRotationPlotComputation.freshPlotData(
                     .rxxVsPhi, ingestion: result, settings: settings,
                     seriesOrder: capturedOrderRxx, hiddenSeriesKeys: capturedHiddenRxx
@@ -527,7 +528,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             }
 
             // Snapshot for persistence
-            self.cachedInputFiles = selectedHits.map(\.measurementFilePath)
+            self.cachedInputFiles = result.sweeps.map { $0.measurementFilePath ?? $0.id }
             self.cachedSampleKeys = Array(Set(selectedHits.map(\.sampleKey))).sorted()
 
             self.commitRunTrace()

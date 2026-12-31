@@ -120,7 +120,7 @@ struct XYRotationLVMParser {
     /// col0/col1/col5/col9 → angle/V1w_X/V2w_X/R_H, plus I_rms and Rxy derivation. This
     /// positional-to-named mapping and the physics derivation are XY Rotation workflow
     /// interpretation (audit §9), not something `ZurichLVMLoader` performs.
-    private static func _buildAngleSweep(
+    static func _buildAngleSweep(
         from loaded: LoadedMeasurement,
         stem: String,
         temperatureK: Double,

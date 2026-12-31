@@ -221,7 +221,7 @@ struct IVPlotRenderer {
         var projectionsByIdentityKey: [String: IVPowerLawFitAdapter.SeriesProjection] = [:]
         for sweep in sweeps {
             let tempLabel = _tempLabel(sweep.temperatureK)
-            let ref = (sweep.measurementFilePath ?? "").isEmpty ? sweep.stem : (sweep.measurementFilePath ?? "")
+            let ref = (sweep.measurementFilePath ?? "").isEmpty ? (sweep.sourceHitID ?? sweep.stem) : (sweep.measurementFilePath ?? "")
             let stableSemanticID = WorkbenchSeriesIdentityMetadata.stableSemanticID(
                 sourceRef: sweep.measurementFilePath,
                 sampleID: sweep.id,

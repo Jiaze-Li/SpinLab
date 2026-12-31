@@ -493,7 +493,7 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
     }
 
     func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.measurementFilePath < $1.measurementFilePath }
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.sweepKey < $1.sweepKey }
         guard !selectedHits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -513,17 +513,18 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
 
         let snapshot = cachedSampleNumericDisplay
         analysisTask?.cancel()
+        let rootPath = lastLibraryRootPath
         analysisTask = Task { [weak self] in
             guard let self else { return }
 
             let result = await Task.detached(priority: .userInitiated) {
-                IVPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: snapshot)
+                IVPlotComputation.ingest(hits: selectedHits, rootPath: rootPath, numericDisplayBySample: snapshot)
             }.value
 
             guard !Task.isCancelled else { return }
 
             self.ingestionResult = result
-            self.cachedInputFiles = result.sweeps.compactMap { $0.measurementFilePath }
+            self.cachedInputFiles = result.sweeps.map(\.id)
             self.cachedSampleKeys = selectedHits.map { $0.sampleKey }
 
             // Auto-fill channel mapping from ingestion result.

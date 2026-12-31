@@ -11,6 +11,7 @@ enum XYRotationFileKind: String, Codable, Hashable, Sendable {
 /// One angle-sweep at a given temperature.
 struct XYRotationAngleSweep: Codable, Hashable, Sendable, Identifiable {
     var id: String {
+        if measurementFilePath == nil, let sourceHitID { return sourceHitID }
         let path = measurementFilePath ?? ""
         let pathHash = path.isEmpty ? stem : String(path.hashValue)
         return "\(pathHash)_\(String(format: "%.1f", temperatureK))K"

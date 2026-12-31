@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 // MARK: - IngestIVSelectionsUseCase
@@ -9,7 +10,7 @@ import SpinLabDomain
 
 struct IngestIVSelectionsUseCase {
 
-    func execute(hits: [WorkflowMeasurementSearchHit],
+    func execute(hits: [WorkflowMeasurementSearchHit], rootPath: String = "",
                  numericDisplayBySample: [String: [String: String]] = [:]) -> IVIngestionResult {
         guard !hits.isEmpty else {
             return IVIngestionResult(warnings: ["No files selected."])
@@ -17,38 +18,40 @@ struct IngestIVSelectionsUseCase {
 
         var seen = Set<String>()
         let uniqueHits = hits
-            .sorted(by: { $0.measurementFilePath < $1.measurementFilePath })
-            .filter { seen.insert($0.measurementFilePath).inserted }
+            .sorted(by: { $0.sweepKey < $1.sweepKey })
+            .filter { seen.insert($0.sweepKey).inserted }
 
         var sweeps: [IVSweep] = []
         var warnings: [String] = []
         var devices = Set<String>()
 
         for hit in uniqueHits {
-            let url = URL(fileURLWithPath: hit.measurementFilePath)
+            let url = URL(fileURLWithPath: hit.inputRef == nil ? hit.measurementFilePath : "/" + hit.fileName)
 
             let temperatureK: Double? = hit.temperatureK
             let fieldT: Double? = hit.fieldT
 
-            if let d = hit.deviceName {
-                devices.insert(d)
-            }
-
             do {
-                let parsed = try IVLVMParser().parseWithDiagnostics(
-                    fileURL: url,
-                    temperatureOverride: temperatureK,
-                    fieldOverride: fieldT
-                )
-                var sweep = parsed.sweep
-                warnings.append(contentsOf: parsed.diagnostics.map {
-                    $0.asWorkflowWarning(fileName: url.lastPathComponent)
-                })
+                var sweep: IVSweep
+                if hit.inputRef != nil {
+                    sweep = try Self.read(hit.resolveSweep(rootPath: rootPath))
+                } else {
+                    let parsed = try IVLVMParser().parseWithDiagnostics(
+                        fileURL: url,
+                        temperatureOverride: temperatureK,
+                        fieldOverride: fieldT
+                    )
+                    sweep = parsed.sweep
+                    warnings.append(contentsOf: parsed.diagnostics.map {
+                        $0.asWorkflowWarning(fileName: url.lastPathComponent)
+                    })
+                }
                 sweep.sampleMetadata = _buildSampleMetadata(
                     from: hit,
                     numericDisplay: numericDisplayBySample[hit.sampleKey] ?? [:]
                 )
                 sweep.sourceHitID = hit.id
+                if let device = hit.deviceName { devices.insert(device) }
                 sweeps.append(sweep)
             } catch {
                 let stem = url.deletingPathExtension().lastPathComponent
@@ -132,5 +135,38 @@ struct IngestIVSelectionsUseCase {
         return n % 2 == 0
             ? (sorted[n / 2 - 1] + sorted[n / 2]) / 2
             : sorted[n / 2]
+    }
+}
+
+extension IngestIVSelectionsUseCase {
+    static func read(_ input: ResolvedMeasurement) throws -> IVSweep {
+        let temperature = try input.sweepTemperature()
+        let field = TypedConditionAccessor.fieldT(conditions: input.conditions) ?? 0
+        let id = input.identity.datasetID
+        let url = URL(fileURLWithPath: "/" + input.identity.originalFileName)
+        if !input.isSemanticallyMapped {
+            let table = try input.zurichSweep(axis: "Current")
+            var sweep = try IVLVMParser._buildIVSweep(
+                from: table, stem: input.sweepStem, temperatureK: temperature, fieldT: field, fileURL: url
+            )
+            sweep.measurementFilePath = nil
+            sweep.sourceHitID = id
+            return sweep
+        }
+        let axis = try input.requireUniqueColumn(.init(quantity: .current, role: .sweepAxis, harmonic: .order(1)))
+        guard axis.semantics.amplitudeBasis == .peak else { throw AppError.validation("IV requires peak current.") }
+        try input.requireFileChannel()
+        func voltage(_ order: Int, _ component: SignalComponent) throws -> [Double] {
+            let column = try input.requireUniqueColumn(.init(quantity: .voltage, harmonic: .order(order), component: component))
+            guard column.semantics.amplitudeBasis == .rms else { throw AppError.validation("IV requires RMS voltage.") }
+            return column.values
+        }
+        let current = axis.values.map { CurrentUnitConverter.convert($0, from: .milliampere, to: .ampere) }
+        let x = try voltage(1, .x), y = try voltage(1, .y), u = try voltage(2, .x), v = try voltage(2, .y)
+        let valid = current.indices.filter { current[$0].isFinite && x[$0].isFinite && y[$0].isFinite && u[$0].isFinite && v[$0].isFinite }
+        guard !valid.isEmpty else { throw IVLVMParser.ParseError.noDataRows(url) }
+        func keep(_ values: [Double]) -> [Double] { valid.map { values[$0] } }
+        return IVSweep(stem: input.sweepStem, temperatureK: temperature, fieldT: field, current: keep(current),
+                       ch1X: keep(x), ch1Y: keep(y), ch2X: keep(u), ch2Y: keep(v), sourceHitID: id)
     }
 }

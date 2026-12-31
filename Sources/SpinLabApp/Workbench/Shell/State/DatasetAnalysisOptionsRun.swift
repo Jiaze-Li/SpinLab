@@ -14,7 +14,7 @@ enum DatasetAnalysisOptionsRun {
         /// Selected Sources and Samples without a Dataset, and IDs that are not listed: nothing can be judged for them.
         var notJudged: [NotJudged] = []
         var notes = [
-            "XY Rotation, IV, RSM and AFM are not judged here yet.",
+            "RSM and AFM are not judged here yet.",
             "α/β needs more than one Dataset (a 3ω field sweep with 1ω and an RT curve) and the device's dimensions.",
         ]
     }
@@ -38,7 +38,14 @@ enum DatasetAnalysisOptionsRun {
     }
 
     static func options(of resolved: ResolvedMeasurement) -> [DatasetAnalysisOption] {
-        [ThreeOmegaStandardReader.option(resolved), IngestAHESelectionsUseCase.option(resolved), AnalyzeRTWorkflowUseCase.option(resolved)]
+        [ThreeOmegaStandardReader.option(resolved), IngestAHESelectionsUseCase.option(resolved), AnalyzeRTWorkflowUseCase.option(resolved),
+         resolved.sweepOption("IV") {
+             _ = try IngestIVSelectionsUseCase.read(resolved)
+             return ["1ω X/Y", "2ω X/Y"]
+         },
+         resolved.sweepOption("XY Rotation") {
+             try IngestXYRotationSelectionsUseCase.read(resolved).resistanceXY == nil ? ["Rxx"] : ["Rxx", "Rxy"]
+         }]
     }
 
     static func run(datasetIDs: [String], sourceIDs: [String], sampleUIDs: [String], rootURL: URL, service: LibraryAssetService) throws -> Report {
@@ -57,13 +64,7 @@ enum DatasetAnalysisOptionsRun {
             } else {
                 do {
                     let resolved = try service.resolveMeasurementInput(datasetID: entry.datasetID, expectedSampleUID: entry.sampleUID, rootURL: rootURL)
-                    if !resolved.isSemanticallyMapped, let reason = ThreeOmegaReadOnlyAnalysis.otherTypeReason(
-                        entry, SemanticColumnLookupError.unmappedDataset(datasetID: entry.datasetID)
-                    ) {
-                        item.problem = reason
-                    } else {
-                        item.analyses = options(of: resolved)
-                    }
+                    item.analyses = options(of: resolved)
                 } catch {
                     item.problem = error.localizedDescription
                     unread = true
