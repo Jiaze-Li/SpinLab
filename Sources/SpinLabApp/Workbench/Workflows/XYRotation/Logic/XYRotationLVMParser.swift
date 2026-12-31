@@ -112,7 +112,7 @@ struct XYRotationLVMParser {
     private static func _applyXYRotationUnitInterpretation(to loaded: LoadedMeasurement) -> LoadedMeasurement {
         var loaded = loaded
         guard loaded.signals.indices.contains(0) else { return loaded }
-        loaded.signals[0].physicalQuantityID = .deviceAngle
+        loaded.signals[0].physicalQuantityID = .rotatorAngle
         loaded.signals[0].sourceUnit = .raw("deg")
         return loaded
     }

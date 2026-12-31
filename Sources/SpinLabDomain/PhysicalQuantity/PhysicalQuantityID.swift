@@ -16,6 +16,7 @@ package enum PhysicalQuantityID: String, Codable, Hashable, Sendable, CaseIterab
     case coerciveField = "Hc"
     case temperature = "temperature"
     case deviceAngle = "deviceAngle"
+    case rotatorAngle = "rotatorAngle"
     case angleOffset = "angleOffset"
     case current = "current"
     case voltage = "voltage"

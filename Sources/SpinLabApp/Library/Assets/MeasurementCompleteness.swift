@@ -19,7 +19,7 @@ enum MeasurementCompleteness {
         switch quantity {
         case .externalMagneticField:
             return checkFieldLoop(axis.values)
-        case .deviceAngle, .angleOffset:
+        case .rotatorAngle:
             return checkAngleRotation(axis.values)
         default:
             return .complete

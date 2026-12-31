@@ -29,7 +29,7 @@ package enum PhysicalQuantityRegistry {
         case .externalMagneticField, .coerciveField: return .magneticField
         case .temperature: return .temperature
         case .current: return .current
-        case .deviceAngle, .angleOffset: return .angle
+        case .deviceAngle, .rotatorAngle, .angleOffset: return .angle
         case .voltage: return .voltage
         case .resistance1omega, .resistance3omega, .rxx, .rxy: return .resistance
         case .frequency: return .frequency

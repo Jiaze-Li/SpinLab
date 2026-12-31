@@ -263,6 +263,29 @@ struct Layer1ObjectiveConversionTests {
         #expect(MeasurementCompleteness.checkFieldLoop([25000, 24000]) != .complete)
     }
 
+    @Test("Only the rotator sweep must cover a full turn, independent of device angles")
+    func rotatorAndDeviceAreDistinct() throws {
+        let rotator = try #require(PhysicalQuantityID(rawValue: "rotatorAngle"))
+        #expect(rotator != .deviceAngle && rotator != .angleOffset)
+        #expect(PhysicalQuantityRegistry.unitFamily(for: rotator) == .angle)
+        let base = MeasurementTableFormatFreezeTests.mappedSample()
+        let source = MeasurementTableFormatFreezeTests.unmappedSample()
+        func check(_ quantity: PhysicalQuantityID, _ values: [Double]) -> MeasurementCompleteness.CheckResult {
+            let axis = SemanticDatasetColumn(
+                stableSourceKey: "col0", sourceColumnIndex: 0, rawLabel: nil, instrumentChannelLabel: nil,
+                values: values, valueUnit: .angle(.degree), sourceUnit: .angle(.degree),
+                semantics: .init(quantity: quantity, role: .sweepAxis, harmonic: .unspecified, component: nil,
+                                 amplitudeBasis: nil, valueOrigin: .measured, channelSlot: "file"))
+            let data = StandardizedTableDataset(
+                loaderFormat: .zurichLVM, rowCount: values.count, columns: [axis], diagnostics: [],
+                rawMetadata: nil, mappingProvenance: base.mappingProvenance, effectiveContext: base.effectiveContext)
+            return MeasurementCompleteness.checkMappedSlice(data, source: source)
+        }
+        #expect(check(rotator, [0, 90, 180]) != .complete)
+        #expect(check(rotator, [0, 90, 180, 270, 360]) == .complete)
+        #expect(check(.deviceAngle, [0, 45, 90]) == .complete)
+    }
+
     @Test("Angle rotation completeness requires full 360° span")
     func angleRotationCompleteness() {
         #expect(MeasurementCompleteness.checkAngleRotation([0, 90, 180, 270, 360]) == .complete)
