@@ -157,7 +157,6 @@ struct V2BackupTests {
         let f = try F.make(); defer { f.cleanup() }
         let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
         let second = f.service
-        second.importantUsageCapacity = { _ in started.signal(); return nil }
         let outcome = OSAllocatedUnfairLock<Result<URL, any Error>?>(initialState: nil)
         let files = WatchedFileManager()
         var isFirstCopy = true
@@ -165,11 +164,14 @@ struct V2BackupTests {
             guard isFirstCopy else { return }
             isFirstCopy = false
             Thread.detachNewThread {
+                started.signal()
                 let result = Result { try second.createBackup(rootURL: f.root, backupDirectory: f.backups) }
                 outcome.withLock { $0 = result }
                 finished.signal()
             }
             _ = started.wait(timeout: .now() + 10)
+            // Time enough for the second to remove this unfinished folder, if it did not wait.
+            #expect(finished.wait(timeout: .now() + 1) == .timedOut)
         }
         let first = try LibraryV2BackupService(lease: f.lease, fileManager: files)
             .createBackup(rootURL: f.root, backupDirectory: f.backups)
@@ -209,6 +211,12 @@ struct V2BackupTests {
         #expect(f.service.listBackups(in: f.backups).map(\.lastPathComponent) == [good.lastPathComponent])
         _ = try f.createBackup()
         #expect(!FileManager.default.fileExists(atPath: partial.path))
+
+        // What an interrupted run left goes before the space is measured, or it could block every later run.
+        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
+        let full = f.service
+        full.importantUsageCapacity = { _ in FileManager.default.fileExists(atPath: partial.path) ? 10 : nil }
+        _ = try full.createBackup(rootURL: f.root, backupDirectory: f.backups)
 
         // One that cannot be removed: its name is never used again, so its files cannot get into a backup.
         final class NothingIsRemoved: FileManager, @unchecked Sendable {
@@ -393,22 +401,25 @@ struct V2BackupTests {
         var waits: [Duration] = [], runs = 0
         let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
         await store.libraryBackup.keepDaily(
-            lastSuccess: { store.librarySettings.backupLastSyncedAt },
+            lastBackup: { LibraryBackupEntry.lastBackup(settings: store.librarySettings) },
             backUp: {
                 runs += 1
                 return LibraryWriteLease.$testScoped.withValue(f.lease) { store.syncLibraryBackup { _ in "now" } }
             },
-            onOverdue: { Issue.record("no alert after a success: \($0)") },
+            onOverdue: { Issue.record("no alert after a backup: \($0)") },
             now: { noon },
             sleep: { waits.append($0); if waits.count > 30 { throw CancellationError() } }
         )
         #expect(waits.first == .seconds(60) && Set(waits.dropFirst()) == [.seconds(3600)])
         #expect(runs == 1 && f.names(in: f.backups).count == 1 && store.libraryBackup.error == nil)
+        // Another Backup Path has no backup yet, whatever was made today elsewhere.
+        store.librarySettings.backupPath = f.base.appending(path: "other").path
+        #expect(LibraryBackupEntry.lastBackup(settings: store.librarySettings) == nil)
 
-        // Three days of hourly looks, the last success as the app would record it.
+        // Three days of hourly looks.
         var last: Date? = noon.addingTimeInterval(-86_400), hours = 0, days: [Int] = []
         await LibraryBackupRun().keepDaily(
-            lastSuccess: { last },
+            lastBackup: { last },
             backUp: { last = noon.addingTimeInterval(Double(hours) * 3600); days.append(hours); return nil },
             onOverdue: { _ in Issue.record("no alert without a failure") },
             now: { noon.addingTimeInterval(Double(hours) * 3600) },
@@ -418,7 +429,7 @@ struct V2BackupTests {
     }
 
     @MainActor
-    @Test("A backup that keeps failing is tried once an hour, writes nothing, stays on the page and is announced once after two days")
+    @Test("A backup that keeps failing is tried once an hour, writes nothing, stays on the page and is announced once for each last backup")
     func failsForDays() async throws {
         let f = try F.make(); defer { f.cleanup() }
         var settings = LibrarySettings.default
@@ -427,36 +438,42 @@ struct V2BackupTests {
         try Data("not a folder".utf8).write(to: f.backups)
         settings.backupPath = f.backups.path
         let run = LibraryBackupRun(), launch = Date()
-        var hours = 0, runs = 0, alerts: [(hour: Int, text: String)] = []
+        var hours = 0, runs = 0, alerts: [(hour: Int, text: String)] = [], last: Date? = launch.addingTimeInterval(-36 * 3600)
         await run.keepDaily(
-            lastSuccess: { launch.addingTimeInterval(-36 * 3600) },
+            lastBackup: { last },
             backUp: {
                 runs += 1
                 return LibraryWriteLease.$testScoped.withValue(f.lease) { run.start(settings: settings, formatSyncDate: { _ in "" }, onSuccess: { _ in }) }
             },
             onOverdue: { alerts.append((hours, $0)) },
             now: { launch.addingTimeInterval(Double(hours) * 3600) },
-            sleep: { _ in hours += 1; if hours > 72 { throw CancellationError() } }
+            sleep: { _ in
+                hours += 1
+                // A backup by hand at hour 24, after which the tries fail again. At hour 100 the folder is gone.
+                if hours == 24 { last = launch.addingTimeInterval(23.5 * 3600) }
+                if hours == 100 { last = nil }
+                if hours > 120 { throw CancellationError() }
+            }
         )
-        #expect(runs == 72, "one try for each look, none in between")
-        #expect(alerts.map(\.hour) == [13] && alerts.first?.text == run.error)
+        let looksOnTheDayOfTheBackup = (24...120).filter {
+            Calendar.current.isDate(launch.addingTimeInterval(23.5 * 3600), inSameDayAs: launch.addingTimeInterval(Double($0) * 3600)) && $0 < 100
+        }.count
+        #expect(runs == 120 - looksOnTheDayOfTheBackup, "one try for each look, none in between")
+        #expect(alerts.map(\.hour) == [13, 72, 100] && alerts.allSatisfy { $0.text == run.error })
         #expect(run.error?.hasPrefix("Backup failed: ") == true && !run.isRunning)
         #expect(try Data(contentsOf: f.backups) == Data("not a folder".utf8))
-
-        // Never backed up and no Backup Path yet: the page says so, without an alert.
-        let unset = LibraryBackupRun()
-        var looks = 0
-        await unset.keepDaily(
-            lastSuccess: { nil }, backUp: { unset.start(settings: .default, formatSyncDate: { _ in "" }, onSuccess: { _ in }) },
-            onOverdue: { Issue.record("no alert: \($0)") }, sleep: { _ in looks += 1; if looks > 3 { throw CancellationError() } }
-        )
-        #expect(unset.error != nil)
     }
 
-    @Test("The restore command restores a snapshot into an empty folder")
+    @Test("The restore command restores a snapshot into an empty folder, also one from before v7.67")
     func restoreCommand() throws {
         let f = try F.make(); defer { f.cleanup() }
-        let snapshot = try f.createBackup()
+        let snapshot = try f.createBackup(), manifestURL = snapshot.appending(path: V2BackupManifest.fileName)
+        // The list as versions before v7.67 wrote it.
+        var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        manifest["libraryId"] = nil
+        manifest["externalItems"] = [String]()
+        manifest["assetCounts"] = ["assets": 0, "datasets": 0, "plots": 0, "pendingOperations": 0]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
         let target = f.base.appending(path: "restored", directoryHint: .isDirectory)
         let output = try LibraryMigrationRunner.execute(
             mode: "--restore-v2-backup", arguments: ["--restore-v2-backup", "--backup", snapshot.path, "--target", target.path],

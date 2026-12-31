@@ -19,6 +19,13 @@ enum LibraryBackupEntry {
         return .success((rootURL, backupURL))
     }
 
+    /// When the newest snapshot in the Backup Path was made. The folder decides, not a remembered date, so a new or
+    /// emptied Backup Path counts as not backed up.
+    static func lastBackup(settings: LibrarySettings) -> Date? {
+        guard let path = settings.backupPath else { return nil }
+        return LibraryV2BackupService().listBackups(in: URL(fileURLWithPath: path)).first.flatMap(LibraryV2BackupService.date(of:))
+    }
+
     @MainActor
     static func backup(settings: LibrarySettings) async -> Result<Void, Refusal> {
         switch locations(settings: settings) {

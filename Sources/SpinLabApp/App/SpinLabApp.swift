@@ -54,9 +54,14 @@ struct SpinLabApp: App {
         if IsolatedLaunch.active == nil {
             Task {
                 await state.library.libraryBackup.keepDaily(
-                    lastSuccess: { state.library.librarySettings.backupLastSyncedAt },
-                    backUp: { state.syncLibraryBackup() },
-                    onOverdue: { state.presentAlert(title: "No Library backup for more than two days", message: $0) }
+                    lastBackup: { LibraryBackupEntry.lastBackup(settings: state.library.librarySettings) },
+                    backUp: {
+                        // Nothing to try, and nothing to warn about, without a Backup Path or a V2 Library that is open for writing.
+                        guard state.library.librarySettings.backupPath != nil, state.v2LibraryRootURL != nil, !state.library.isLibraryReadOnly
+                        else { return nil }
+                        return state.syncLibraryBackup()
+                    },
+                    onOverdue: { state.presentAlert(title: "The Library has no recent backup", message: $0) }
                 )
             }
         }

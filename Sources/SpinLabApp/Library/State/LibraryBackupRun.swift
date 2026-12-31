@@ -33,21 +33,20 @@ final class LibraryBackupRun {
     }
 
     /// Backs up by itself on every day the app is open: it looks a minute after launch and then once an hour, and starts
-    /// a backup when the last success is not from today. So a backup that keeps failing is tried once an hour at most.
-    /// `onOverdue` gets the error once when tries fail and the last success is more than two days old.
+    /// a backup when the last one is not from today. So a backup that keeps failing is tried once an hour at most.
+    /// `onOverdue` gets the error, once for each last backup, when tries fail and that one is more than two days old or there is none.
     func keepDaily(
-        lastSuccess: () -> Date?, backUp: () -> Task<Void, Never>?, onOverdue: (String) -> Void,
+        lastBackup: () -> Date?, backUp: () -> Task<Void, Never>?, onOverdue: (String) -> Void,
         now: () -> Date = Date.init, sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) async {
-        var wait = Duration.seconds(60), hasWarned = false
+        var wait = Duration.seconds(60), warnedFor: Date? = .distantFuture
         while (try? await sleep(wait)) != nil {
             wait = .seconds(3600)
-            let last = lastSuccess()
+            let last = lastBackup()
             if let last, Calendar.current.isDate(last, inSameDayAs: now()) { continue }
             await backUp()?.value
-            guard let error else { hasWarned = false; continue }
-            if !hasWarned, let last, now().timeIntervalSince(last) > 2 * 86_400 {
-                hasWarned = true
+            if let error, last != warnedFor, last.map({ now().timeIntervalSince($0) > 2 * 86_400 }) ?? true {
+                warnedFor = last
                 onOverdue(error)
             }
         }

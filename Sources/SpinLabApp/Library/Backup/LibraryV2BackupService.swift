@@ -46,15 +46,16 @@ final class LibraryV2BackupService: @unchecked Sendable {
         guard backupPath != rootPath, !backupPath.hasPrefix(rootPath + "/"), !rootPath.hasPrefix(backupPath + "/") else {
             throw V2BackupError.incomplete("the backup folder overlaps the Library")
         }
-        // The space check comes first: a refused backup must not create the destination folder.
-        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
-        try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
 
         // From here to the end: the partial folder of another run that has not finished is not stale.
         Self.runLock.lock()
         defer { Self.runLock.unlock() }
+        // Before the space check, or what an interrupted run left behind could block every later one.
         removeStalePartials(in: backupDirectory)
+        // Before the folder is made: a refused backup must not create it.
+        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
+        try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let stamp = uniqueStamp(in: backupDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
         do {
@@ -163,6 +164,11 @@ final class LibraryV2BackupService: @unchecked Sendable {
         return formatter
     }
 
+    /// When a snapshot was made, by its name.
+    static func date(of snapshot: URL) -> Date? {
+        stampFormatter().date(from: String(snapshot.lastPathComponent.dropFirst(snapshotPrefix.count)))
+    }
+
     private func uniqueStamp(in directory: URL) -> String {
         let formatter = Self.stampFormatter()
         var date = now()
@@ -256,11 +262,10 @@ final class LibraryV2BackupService: @unchecked Sendable {
     /// Keeps the newest snapshots and the last one of each of the newest weeks that have any, so a mistake that is
     /// noticed weeks later has not pushed out every backup from before it.
     func removeExpired(in directory: URL) {
-        let formatter = Self.stampFormatter()
         var weeks: Set<Int?> = []
         for (index, snapshot) in listBackups(in: directory).enumerated() {
-            let made = formatter.date(from: String(snapshot.lastPathComponent.dropFirst(Self.snapshotPrefix.count)))
-            let isLastOfItsWeek = weeks.count < Self.weeksKept && weeks.insert(made.map { Int($0.timeIntervalSince1970 / 604_800) }).inserted
+            let week = Self.date(of: snapshot).map { Int($0.timeIntervalSince1970 / 604_800) }
+            let isLastOfItsWeek = weeks.count < Self.weeksKept && weeks.insert(week).inserted
             if index >= Self.retention, !isLastOfItsWeek { removeLeftover(snapshot) }
         }
     }
