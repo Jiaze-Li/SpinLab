@@ -48,6 +48,7 @@ extension LibraryWriteLeaseTests {
         let sample = t12Sample("PN101-A"), other = t12Sample("PN101-B")
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:],
                                  sampleKeys: [sample.id, other.id], updatedAt: Date(), origin: "native")
+        try store.initializeLegacyFixture(at: root)
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
         try store.createDrawer(for: other, batch: batch, rootURL: root)
         let service = LibraryResultService(libraryStore: store)

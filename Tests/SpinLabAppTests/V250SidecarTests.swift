@@ -313,7 +313,7 @@ private struct Fixture {
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         let libraryRootURL = rootURL.appendingPathComponent("library", isDirectory: true)
         let libraryStore = LibraryStore()
-        libraryStore.ensureRoot(at: libraryRootURL)
+        try libraryStore.initializeLegacyFixture(at: libraryRootURL)
 
         let batch = LibraryBatch(
             id: "PN",

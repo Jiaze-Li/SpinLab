@@ -51,7 +51,7 @@ struct P0ReadOnlyStartupTests {
     private func makeRoot() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "p0-readonly-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url.appending(path: "batches"), withIntermediateDirectories: true)
         return url
     }
 

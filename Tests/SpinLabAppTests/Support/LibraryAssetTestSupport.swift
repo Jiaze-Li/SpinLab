@@ -256,6 +256,12 @@ extension LibraryAssetDatabase {
 }
 
 extension LibraryStore {
+    /// A pre-existing unmarked Library for tests of the old paths.
+    func initializeLegacyFixture(at root: URL) throws {
+        try fileManager.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
+        try ensureRootDirectories(at: root)
+    }
+
     /// Explicitly initializes a Storage v2 library root (for isolated test libraries).
     /// Refuses if the root is already V1 or in an invalid/mixed state.
     func initializeV2Library(at rootURL: URL) throws {
@@ -269,13 +275,6 @@ extension LibraryStore {
             throw layoutError
         }
         try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(
-            at: LibraryLayoutRouter.markerURL(at: rootURL).deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try LibraryLayoutRouter.writeV2Marker(at: rootURL)
-        invalidateNodeCache(at: rootURL)
+        try ensureRootDirectories(at: rootURL)
     }
 }

@@ -45,7 +45,7 @@ struct PhoneSamplePickupTests {
             .appending(path: "spinlab-phone-pickup-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let store = LibraryStore()
-        store.ensureRoot(at: url)
+        try store.initializeLegacyFixture(at: url)
         return (url, store)
     }
 

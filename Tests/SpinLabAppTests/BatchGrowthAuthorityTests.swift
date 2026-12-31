@@ -211,7 +211,7 @@ struct BatchGrowthAuthorityTests {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
+        try store.initializeLegacyFixture(at: root)
         #expect(store.resolveLayout(at: root) == .v1)
 
         var f = NewSampleFields()

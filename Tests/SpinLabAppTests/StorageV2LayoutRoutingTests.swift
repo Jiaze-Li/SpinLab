@@ -40,6 +40,62 @@ struct StorageV2LayoutRoutingTests {
         }
     }
 
+    @Test("Opening an existing empty folder creates a usable V2 Library")
+    func openEmptyRoot() throws {
+        let root = try makeTempRoot()
+        let store = LibraryStore()
+        let outcome = LibraryOpenTasks(libraryStore: store).run(rootURL: root)
+        #expect(outcome.errorMessage == nil)
+        try #require(store.resolveLayout(at: root) == .v2)
+        let result = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
+            draft: CreateNativeSampleDraft(batchId: "PN102", substrateDescription: "MgO(001)"),
+            rootURL: root, libraryStore: store, settings: .default)
+        guard case .success = result else { Issue.record("Creation failed: \(result)"); return }
+        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.count == 1)
+        try assertV2Invariants(at: root)
+    }
+
+    @Test("Missing roots and unrelated contents are never initialized")
+    func refuseUnsafeInitialization() throws {
+        let root = try makeTempRoot()
+        let missing = root.appending(path: "offline")
+        let store = LibraryStore()
+        #expect(throws: (any Error).self) { try store.ensureRootDirectories(at: missing) }
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+        try Data([1]).write(to: root.appending(path: ".other"))
+        #expect(throws: (any Error).self) { try store.ensureRootDirectories(at: root) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == [".other"])
+    }
+
+    @Test("Interrupted setup resumes only with empty staging folders", arguments: [false, true])
+    func resumeInitialization(marked: Bool) throws {
+        let root = try makeTempRoot()
+        let fm = FileManager.default
+        let stage = root.appending(path: ".spinlab-new-records")
+        try fm.createDirectory(at: stage.appending(path: "batches"), withIntermediateDirectories: true)
+        if marked {
+            try fm.createDirectory(at: stage.appending(path: "samples"), withIntermediateDirectories: false)
+            try fm.createDirectory(at: root.appending(path: "_spinlab"), withIntermediateDirectories: false)
+            try LibraryLayoutRouter.writeV2Marker(at: root)
+        }
+        let store = LibraryStore()
+        let outcome = LibraryOpenTasks(libraryStore: store).run(rootURL: root)
+        #expect(outcome.errorMessage == nil)
+        #expect(store.resolveLayout(at: root) == .v2)
+        #expect(!fm.fileExists(atPath: stage.path))
+    }
+
+    @Test("A symlink cannot redirect resumed initialization")
+    func refuseRedirectedSetup() throws {
+        let root = try makeTempRoot()
+        let other = try makeTempRoot()
+        let fm = FileManager.default
+        try fm.createSymbolicLink(at: root.appending(path: ".spinlab-new-records"), withDestinationURL: other)
+        #expect(throws: (any Error).self) { try LibraryStore().ensureRootDirectories(at: root) }
+        #expect(try fm.contentsOfDirectory(atPath: other.path).isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: root.path) == [".spinlab-new-records"])
+    }
+
     // MARK: - 1. V1 Regression (both batch path forms)
 
     @Test("Unmarked V1 libraries (preferred, legacy, and mixed) resolve as V1 and work without regression")
@@ -48,6 +104,7 @@ struct StorageV2LayoutRoutingTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = LibraryStore()
+        try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: false)
         try store.ensureRootDirectories(at: root)
         #expect(store.resolveLayout(at: root) == .v1)
 

@@ -11,7 +11,7 @@ struct V5115LibraryStoreCharacterizationTests {
         store.ensureRoot(at: rootURL)
 
         #expect(FileManager.default.fileExists(atPath: rootURL.appending(path: "index").path))
-        #expect(FileManager.default.fileExists(atPath: rootURL.appending(path: "batches").path))
+        #expect(FileManager.default.fileExists(atPath: rootURL.appending(path: "records/batches").path))
     }
 
     @Test

@@ -36,7 +36,7 @@ struct BatchRecordFaultTests {
             .appending(path: "spinlab-batch-\(UUID().uuidString)", directoryHint: .isDirectory).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         LibraryWriteLease.shared.acquire(rootURL: root)
-        if v2 { try LibraryStore().initializeV2Library(at: root) } else { try LibraryStore().ensureRootDirectories(at: root) }
+        if v2 { try LibraryStore().initializeV2Library(at: root) } else { try LibraryStore().initializeLegacyFixture(at: root) }
         return root
     }
 

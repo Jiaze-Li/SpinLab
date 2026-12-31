@@ -40,6 +40,7 @@ struct LibraryWriteLeaseTests {
         let store = LibraryStore()
         let sample = makeSample(deletedAt: trashed ? Date() : nil)
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [sample.id], updatedAt: Date(), origin: "native")
+        try store.initializeLegacyFixture(at: lib)
         try store.createDrawer(for: sample, batch: batch, rootURL: lib)
     }
 

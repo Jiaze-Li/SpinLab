@@ -8,7 +8,7 @@ struct NativeSampleCreationTests {
     private func makeTempLibrary() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-native-sample-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url.appending(path: "batches"), withIntermediateDirectories: true)
         return url
     }
 
@@ -1315,7 +1315,7 @@ struct NativeSampleCreationTests {
         defer { try? FileManager.default.removeItem(at: sandbox) }
 
         let libraryRoot = sandbox.appending(path: "library")
-        try FileManager.default.createDirectory(at: libraryRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: libraryRoot.appending(path: "batches"), withIntermediateDirectories: true)
 
         let externalSentinelFile = sandbox.appending(path: "sentinel.txt")
         let sentinelContent = "CRITICAL_EXTERNAL_DATA_\(UUID().uuidString)"
@@ -1380,7 +1380,7 @@ struct NativeSampleCreationTests {
         defer { try? FileManager.default.removeItem(at: sandbox) }
 
         let libraryRoot = sandbox.appending(path: "library")
-        try FileManager.default.createDirectory(at: libraryRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: libraryRoot.appending(path: "batches"), withIntermediateDirectories: true)
 
         let externalTarget = sandbox.appending(path: "external_target")
         try FileManager.default.createDirectory(at: externalTarget, withIntermediateDirectories: true)

@@ -27,6 +27,7 @@ struct LibraryResultServiceTests {
         let store = LibraryStore()
         let samples = sampleIDs.map { makeSample(id: $0, sampleUID: uid ? UUID().uuidString : nil) }
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: sampleIDs, updatedAt: Date(), origin: "native")
+        try store.initializeLegacyFixture(at: root)
         for sample in samples { try store.createDrawer(for: sample, batch: batch, rootURL: root) }
         return (store, samples)
     }

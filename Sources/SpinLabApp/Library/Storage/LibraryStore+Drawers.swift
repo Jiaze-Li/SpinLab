@@ -35,6 +35,7 @@ extension LibraryStore {
     /// back if this call or a later step fails.
     func createDrawer(for sample: LibrarySample, batch: LibraryBatch, rootURL: URL,
                       batchChanged: (BatchRecordChange) -> Void = { _ in }) throws {
+        try ensureRootDirectories(at: rootURL)
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(layoutError) = layout {
             throw layoutError
@@ -63,7 +64,6 @@ extension LibraryStore {
         guard !sampleRecords.exists(in: sampleURL) else { throw SampleRecordError.alreadyExists(path: sampleURL.path) }
         var sampleToWrite = sample
 
-        try ensureRootDirectories(at: rootURL)
         try fileManager.createDirectory(at: batchURL, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: sampleURL, withIntermediateDirectories: true)
 

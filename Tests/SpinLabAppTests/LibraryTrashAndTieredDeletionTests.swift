@@ -9,7 +9,7 @@ struct LibraryTrashAndTieredDeletionTests {
     private func makeTempRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-trash-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
         return root
     }
 

@@ -232,6 +232,7 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
             numericTags: [:], numericDisplay: [:],
             sourceSheetName: nil, sourceRowNumber: nil, updatedAt: Date()
         )
+        try appState.library.libraryStore.initializeLegacyFixture(at: root)
         try appState.library.libraryStore.createDrawer(for: sampleB, batch: batch, rootURL: root)
 
         appState.library.librarySettings.rootPath = root.path

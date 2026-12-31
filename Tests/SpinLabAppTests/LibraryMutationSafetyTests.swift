@@ -8,7 +8,7 @@ struct LibraryMutationSafetyTests {
     private func makeTempLibrary() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-g1-01-safety-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url.appending(path: "batches"), withIntermediateDirectories: true)
         return url
     }
 

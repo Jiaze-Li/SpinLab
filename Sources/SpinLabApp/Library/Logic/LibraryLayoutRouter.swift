@@ -160,7 +160,57 @@ enum LibraryLayoutRouter {
         }
     }
 
-    /// The migration sentinel already prepared the folder. Never rebuild a lost target.
+    private static let stagingName = ".spinlab-new-records"
+
+    static func setupPending(at root: URL, fileManager: FileManager = .default) -> Bool {
+        fileManager.fileExists(atPath: root.appending(path: stagingName).path)
+    }
+
+    /// Prepare both record folders before publishing them together. Only our exact empty
+    /// staging tree can resume after a crash, never an arbitrary damaged Library.
+    static func initializeEmptyRoot(at root: URL, fileManager fm: FileManager) throws {
+        let refused = LibraryLayoutError.layoutMismatch("Choose an empty folder to create a Library.")
+        let stage = root.appending(path: stagingName)
+        let metadata = root.appending(path: "_spinlab")
+        func children(_ url: URL) throws -> Set<String> {
+            guard try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeDirectory else {
+                throw refused
+            }
+            return Set(try fm.contentsOfDirectory(atPath: url.path))
+        }
+        let entries = Set(try fm.contentsOfDirectory(atPath: root.path))
+        if entries.isEmpty {
+            try fm.createDirectory(at: stage, withIntermediateDirectories: false)
+        } else {
+            guard entries.contains(stagingName), entries.isSubset(of: [stagingName, "_spinlab"]) else { throw refused }
+        }
+        let folders = try children(stage)
+        guard folders.isSubset(of: ["batches", "samples"]) else { throw refused }
+        for name in folders {
+            guard try children(stage.appending(path: name)).isEmpty else { throw refused }
+        }
+        if entries.contains("_spinlab") {
+            guard folders.count == 2 else { throw refused }
+            let files = try children(metadata)
+            if !files.isEmpty {
+                let marker = markerURL(at: root)
+                guard files == ["layout_version.json"],
+                      try fm.attributesOfItem(atPath: marker.path)[.type] as? FileAttributeType == .typeRegular,
+                      try JSONDecoder().decode(LibraryLayoutMarker.self, from: Data(contentsOf: marker)).version == 2
+                else { throw refused }
+            }
+        } else {
+            for name in ["batches", "samples"] where !folders.contains(name) {
+                try fm.createDirectory(at: stage.appending(path: name), withIntermediateDirectories: false)
+            }
+            try fm.createDirectory(at: metadata, withIntermediateDirectories: false)
+        }
+        guard Set(try fm.contentsOfDirectory(atPath: root.path)) == [stagingName, "_spinlab"] else { throw refused }
+        if try children(metadata).isEmpty { try writeV2Marker(at: root) }
+        try fm.moveItem(at: stage, to: root.appending(path: "records"))
+    }
+
+    /// The caller already prepared the folder. Never rebuild a lost target.
     static func writeV2Marker(at rootURL: URL) throws {
         let url = markerURL(at: rootURL)
         let encoder = LibraryJSON.encoder(.manifest)
