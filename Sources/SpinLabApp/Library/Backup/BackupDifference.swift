@@ -31,12 +31,13 @@ struct BackupDifference: Encodable {
             for folder in manifest.directories { paths[folder + "/"] = "" }
             for file in manifest.files {
                 paths[file.path] = file.sha256
-                let parent = root.appending(path: file.path).deletingLastPathComponent()
+                let url = root.appending(path: file.path)
+                let parent = url.deletingLastPathComponent()
                 let key: String
-                if file.path.hasPrefix("records/samples/"), file.path.hasSuffix("/sample.json") {
+                if file.path.hasPrefix("records/samples/"), SampleRecordStore.isRecord(fileName: url.lastPathComponent) {
                     let sample = try SampleRecordStore(library: library).read(in: parent)
                     key = "sample/" + (sample.sampleUID ?? sample.id)
-                } else if file.path.hasPrefix("records/batches/"), file.path.hasSuffix("/batch.json") {
+                } else if file.path.hasPrefix("records/batches/"), BatchRecordStore.isRecord(fileName: url.lastPathComponent) {
                     key = "batch/" + (try BatchRecordStore(library: library).read(in: parent)).id
                 } else { continue }
                 guard identities.updateValue(file.sha256, forKey: key) == nil else {
