@@ -44,4 +44,27 @@ struct OneOffArchiveVolumeTests {
         #expect(try Self.sh("cd '\(archive.path)' && find . -type f | sort") == "./3w/x/new.csv\n./new.csv\n./old.csv\n")
         try Self.sh("ls -laeR '\(archive.path)'")
     }
+
+    @Test("instrument files of the repository, into a locked archive and onto another volume, byte for byte") func realFiles() throws {
+        let data = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "TestData")
+        let files = (FileManager.default.enumerator(at: data, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? [])
+            .filter { ["lvm", "dat"].contains($0.pathExtension) }
+        try #require(files.count == 6)
+        let work = try makeTestInputFolder("oneoff-real")
+        let input = work.appending(path: "in"), archive = work.appending(path: "archive"), mount = work.appending(path: "mnt")
+        try Self.sh("mkdir '\(input.path)' '\(archive.path)' '\(mount.path)' && sudo -n chown root:wheel '\(archive.path)' && sudo -n chmod 755 '\(archive.path)' && sudo -n chmod +a 'everyone deny delete,delete_child,file_inherit,directory_inherit' '\(archive.path)' && sudo -n chmod +a 'staff allow list,add_file,search,add_subdirectory,readattr,readextattr,readsecurity,directory_inherit' '\(archive.path)' && hdiutil create -size 20m -fs APFS -volname R '\(work.path)/r.dmg' && hdiutil attach -nobrowse -mountpoint '\(mount.path)' '\(work.path)/r.dmg'")
+        defer { _ = try? Self.sh("hdiutil detach -force '\(mount.path)'; sudo -n chmod -RN '\(archive.path)'; sudo -n rm -rf '\(archive.path)'") }
+        for file in files {
+            let original = try Data(contentsOf: file), copy = input.appending(path: file.lastPathComponent)
+            try original.write(to: copy)
+            for root in [archive, mount] {
+                let writer = InboxAgentArchiveWriter(archiveRoot: root)
+                #expect(writer.add(source: copy, expectedSHA256: AssetHashing.sha256Hex(original), at: "t/s/0deg/\(file.lastPathComponent)") == .added)
+                #expect(try Data(contentsOf: root.appending(path: "t/s/0deg/\(file.lastPathComponent)")) == original)
+            }
+            #expect(try Data(contentsOf: copy) == original)
+        }
+        #expect(try Self.sh("ls -A '\(archive.path)/t/s/0deg' | wc -l | tr -d ' '") == "6\n")
+        #expect(try Self.sh("ls -A '\(mount.path)/t/s/0deg' | wc -l | tr -d ' '") == "6\n")
+    }
 }
