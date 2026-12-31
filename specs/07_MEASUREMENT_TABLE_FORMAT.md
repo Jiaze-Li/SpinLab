@@ -69,13 +69,15 @@ codec 1 only uses `magneticField`, `temperature`, `current`, `raw`, `undeclared`
 
 | Field | Values | Notes |
 |---|---|---|
-| `quantity` | A `PhysicalQuantityID` value, such as `field`, `temperature`, `deviceAngle`, `current`, `voltage`, `rxx`, `rxy`, `frequency` | Physical quantity |
+| `quantity` | A `PhysicalQuantityID` value, such as `field`, `temperature`, `deviceAngle`, `rotatorAngle`, `current`, `voltage`, `rxx`, `rxy`, `frequency` | Physical quantity |
 | `role` | `sweepAxis`, `longitudinal`, `transverse`, `reference`, `excitation`, `frequency`, `auxiliary`, or omitted | Signal role; fixed-condition columns (such as set temperature) have no role |
 | `harmonic` | `{"kind":"dc"}`, `{"kind":"order","order":n}` (n ≥ 1), `{"kind":"unknown"}`, `{"kind":"unspecified"}` | DC, lock-in harmonic, fact not confirmed, and not applicable are four different things; `unknown` is never treated as DC |
 | `component` | `x`, `y`, `r`, `theta`, or omitted | Lock-in component; `theta` is the phase, with unit family angle |
 | `amplitudeBasis` | `rms`, `peak`, `dc`, or omitted | Amplitude basis; standardisation does no peak ↔ RMS conversion, analysis converts explicitly when needed |
 | `valueOrigin` | `measured`, `setpoint`, `instrumentComputed` | Measured, set value, or a quantity computed by the instrument program |
 | `channelSlot` | `file` or `chN` (N ≥ 1) | Owner slot: `file` = a shared axis or the signal of a single-device file; `chN` = PPMS bridge N |
+
+`deviceAngle` describes the orientation of a device on the Sample. `rotatorAngle` describes the position of the measurement stage, such as PPMS `Sample Position (deg)` or the Zurich XY rotation `Position` column. Only a `rotatorAngle` sweep is checked for a full turn. A calibration offset (`angleOffset`) is separate from both. All three use degrees as their canonical unit.
 
 Valid combinations (checked on read and write; invalid ones are rejected): `rxx` can only be `longitudinal`, `rxy` can only be `transverse`; `longitudinal`/`transverse` are used only for resistance, voltage and current; resistance, voltage and current must be `dc`, `order` or `unknown`, all other quantities must be `unspecified`; DC has no lock-in component; the amplitude basis of current and voltage agrees with the harmonic (a harmonic cannot use the `dc` basis, DC can only use the `dc` basis); resistance is never a set value; the historical identifiers `resistance1omega` / `resistance3omega`, reciprocal-space coordinates and `Hc` cannot be mapped columns. A mapped column's `unit` must be the canonical unit of its unit family.
 

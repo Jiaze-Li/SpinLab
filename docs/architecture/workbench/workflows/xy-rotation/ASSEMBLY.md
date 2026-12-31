@@ -13,7 +13,7 @@ Common search, selection, lifecycle, plot and save mechanics are not restated he
 
 `IngestXYRotationSelectionsUseCase` deduplicates hits by file path, sorts by path, dispatches by
 extension, and returns `XYRotationIngestionResult` (one `XYRotationAngleSweep` per file, sorted
-by temperature). Angles stay in degrees.
+by temperature). The sweep measures stage position (`rotatorAngle`) in degrees. The device orientation stays fixed during a sweep.
 
 | Format | Parser | Mapping |
 |---|---|---|
