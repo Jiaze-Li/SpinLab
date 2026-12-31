@@ -6,11 +6,11 @@ this script writes the questions (blind_test_cases.py), checks them, packs the t
 
     make   --round DIR --seed N [--pilot] [--private FILE] [--points N]   questions, Library, SpinLab's results, checks
     pack   --round DIR --sessions DIR [--repeats N]                       one folder per session, and the sealed hashes
-    trial  --base DIR --sessions DIR --client CLAUDE [--codex CODEX] --model ID --effort E      asks and grades the sealed rounds
+    trial  --round DIR --sessions DIR --client CLAUDE [--codex CODEX] --model ID --effort E     asks a sealed round, and grades a formal one
     reading --round DIR --sessions DIR                                    what every attempt opened and used, void ones too
     score  --round DIR                                                    results.json and tables
 
-A second model is asked the same sealed round in a copy of DIR under another `--base`. The grader is the same for both.
+A second model is asked the same sealed round in a copy of DIR under another parent folder. The grader is the same for both.
 
 The answers stay in DIR (never in the repository, never in a session's folder).
 """
@@ -806,6 +806,14 @@ def broken_off(log: dict) -> bool:
     return not log["ok"] and not log["requests"]
 
 
+def rest(log: Path, now: float) -> float:
+    """Seconds until the next five-hour window, once a session's log shows 80 % of the present one used. A session that hits the limit
+    half way is lost, so no new one starts before that. Codex reports a weekly limit only and never waits here."""
+    windows = [e["rate_limit_info"].get("unifiedWindows", {}).get("five_hour") for e in map(json.loads, log.read_text(encoding="utf-8").splitlines()) if e.get("type") == "rate_limit_event"]
+    last = next((w for w in reversed(windows) if w), None)
+    return max(0, last["resetsAt"] - now) if last and last["utilization"] >= 0.8 else 0
+
+
 def ask(args, folder: Path) -> None:
     """Every session of one round; one that does not count stays on record and is asked again, at most four times.
     An attempt that broke off before it began stays on record too, but does not use up one of the four."""
@@ -813,6 +821,7 @@ def ask(args, folder: Path) -> None:
         raise SystemExit("the sealed answers changed")
     logs = folder / "logs"
     logs.mkdir(exist_ok=True)
+    resume = [0.0]                    # shared by all sessions: none starts before this time
 
     def one(session: dict) -> None:
         place = args.sessions / folder.name / session["id"]
@@ -823,7 +832,12 @@ def ask(args, folder: Path) -> None:
         attempts, deadline = 0, time.monotonic() + args.hours * 3600
         while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
+                time.sleep(max(0, resume[0] - time.time()))
                 participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
+                pause = rest(done, time.time())
+                if pause:
+                    resume[0] = time.time() + pause + 60
+                    print(f"80 % of the five-hour limit is used: no new session for {pause / 60:.0f} minutes", flush=True)
             log = read_log(done)
             problems = audit(session, place, log) + ([] if log["models"] == [args.model] else [f"models: {log['models']}"])
             print(folder.name, session["id"], log["tokens"], problems or "ok", flush=True)
@@ -837,25 +851,16 @@ def ask(args, folder: Path) -> None:
 
 
 def trial(args) -> None:
-    """The one command that runs outside the development session. It holds this program in memory, takes over sealed rounds of
-    questions from `--base` one after the other, each once its file `released` exists (the hashes are public by then), and ends after the formal one. It runs nothing that it finds there."""
-    args.base, args.sessions = args.base.resolve(), args.sessions.resolve()
+    """Asks one sealed round, after the preflight, and grades it when it is a formal one. It holds this program in memory from the start and
+    runs nothing that it finds in the folders. Run again, it keeps every attempt that counts and asks only what is missing."""
+    folder, args.sessions = args.round.resolve(), args.sessions.resolve()
+    args.base = folder.parent
     preflight(args)
-    deadline = time.monotonic() + args.hours * 3600
-    while time.monotonic() < deadline:
-        for seal in sorted(args.base.glob("*/seal.json")):
-            folder = seal.parent
-            if not re.fullmatch(r"(pilot|formal)\d*", folder.name) or (folder / "finished.json").exists() or not (folder / "released").exists():
-                continue
-            ask(args, folder)
-            formal = folder.name.startswith("formal")
-            complete = all((folder / "logs" / f"{s['id']}.jsonl").exists() for s in load(folder / "sessions.json"))
-            if formal and complete: judge(args, folder)
-            save(folder / "finished.json", {"complete": complete})
-            print(f"{folder.name}: finished, complete: {complete}", flush=True)
-            if formal: return
-        time.sleep(15)
-    print("no formal round within the time limit")
+    ask(args, folder)
+    complete = all((folder / "logs" / f"{s['id']}.jsonl").exists() for s in load(folder / "sessions.json"))
+    if complete and folder.name.startswith("formal"): judge(args, folder)
+    print(f"{folder.name}: finished, complete: {complete}", flush=True)
+    raise SystemExit(0 if complete else 1)
 
 
 def reading_record(folder: Path, sessions: Path) -> dict:
@@ -1052,8 +1057,7 @@ def main(argv: list[str]) -> None:
     for name, run in (("make", make), ("pack", pack), ("trial", trial), ("reading", reading), ("score", score)):
         p = sub.add_parser(name)
         p.set_defaults(run=run)
-        if name != "trial":
-            p.add_argument("--round", type=Path, required=True, help="a folder named pilot, pilot2, … or formal")
+        p.add_argument("--round", type=Path, required=True, help="a folder named pilot, pilot2, … or formal")
         if name == "make":
             p.add_argument("--seed", type=int, required=True)
             p.add_argument("--pilot", action="store_true")
@@ -1065,13 +1069,12 @@ def main(argv: list[str]) -> None:
         if name == "pack":
             p.add_argument("--repeats", type=int, default=2)
         if name == "trial":
-            p.add_argument("--base", type=Path, required=True, help="the folder that holds the rounds")
             p.add_argument("--client", required=True, help="the Claude Code program; it always grades, and answers unless --codex is given")
             p.add_argument("--codex", help="the Codex program itself, not its launcher: then a GPT model answers")
             p.add_argument("--model", required=True)
             p.add_argument("--effort", required=True)
             p.add_argument("--timeout", type=int, default=2400, help="seconds for one session")
-            p.add_argument("--hours", type=float, default=12, help="how long to wait for the formal round, and for a usage limit to end")
+            p.add_argument("--hours", type=float, default=12, help="how long to keep asking, waits for a usage limit included")
             p.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args(argv)
     args.run(args)

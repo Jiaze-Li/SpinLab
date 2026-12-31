@@ -274,3 +274,11 @@ def test_an_attempt_without_any_answer_does_not_use_up_the_four(tmp_path, monkey
     monkeypatch.setattr(blind.time, "sleep", lambda s: None)
     blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "m", "jobs": 1, "hours": 1}), folder)
     assert len(asked) == 7 and (folder / "logs/session01.jsonl").exists() and len(list((folder / "logs").glob("*.void*.jsonl"))) == 6
+
+
+@pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 600)])
+def test_new_sessions_wait_for_the_next_window_before_the_limit_is_reached(tmp_path, used, expected):
+    """A session that hits the limit half way is lost, so none is started once 80 % of the five hours is used."""
+    event = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": used, "resetsAt": 1600}, "seven_day": {"utilization": 0.99, "resetsAt": 9999}}}}
+    (tmp_path / "log").write_text(json.dumps(event) + "\n" + json.dumps({"type": "result", "result": ""}))
+    assert blind.rest(tmp_path / "log", now=1000) == expected
