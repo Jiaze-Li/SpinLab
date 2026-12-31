@@ -116,9 +116,8 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
             input: SaveActiveChartInput(
                 png: png,
                 payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
+                sampleKeys: cachedSampleKeys,
+                libraryRootPath: lastLibraryRootPath
             ),
             onComplete: onComplete
         )
@@ -148,18 +147,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         tabs.clearAll()
     }
 
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
-    // MARK: - Re-render (style-only)
-
-    func rerenderForStyleChange() {
-        _rerenderActiveTab()
-    }
-
-    // MARK: - Private render helpers
+    // MARK: - Render helpers
 
     private func _plotInput() -> RTPlotComputation.PlotInput {
         RTPlotComputation.PlotInput(
@@ -170,7 +158,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=RT tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard !rtResults.isEmpty else { return }
@@ -228,9 +216,9 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-    // MARK: - Pack helpers (private)
+    // MARK: - Pack snapshots
 
-    private func _buildPackConfig() -> RTPackConfig {
+    func buildPackConfig() -> RTPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -251,16 +239,12 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _buildPackResult() -> RTPackResult {
+    func buildPackResult() -> RTPackResult {
         RTPackResult(rtResults: rtResults)
     }
 
-    private func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: rtResults.first?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: rtResults.first?.device)
     }
 }
 
@@ -274,15 +258,6 @@ extension RTWorkspaceStore: WorkbenchCartesianXYPlottingStore {
     }
 }
 
-// MARK: - ActiveChartProviding
-
-extension RTWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
@@ -292,10 +267,6 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold series, not Library identity).
     var packSupported: Bool { analysisCapture == nil }
     var hasAnalysisResult: Bool { !rtResults.isEmpty }
-
-    func buildPackConfig() -> RTPackConfig { _buildPackConfig() }
-    func buildPackResult() -> RTPackResult { _buildPackResult() }
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -358,10 +329,6 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
 extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
-    }
-
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }
         return WorkbenchRunTraceProjection(
@@ -378,16 +345,10 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-
-    // MARK: - Private helpers
-
-    private func _sortedSelectedHits(_ hits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        hits.sorted { ($0.measurementFilePath, $0.id) < ($1.measurementFilePath, $1.id) }
-    }
-
-    private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted {
+            ($0.measurementFilePath, $0.id) < ($1.measurementFilePath, $1.id)
+        }
         guard !selectedHits.isEmpty else {
             analysisMessage = "Select at least one RT measurement file."
             return

@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 
+/// Batch growth records, their provenance and per-layer values.
 struct GrowthProvenance: Codable, Hashable, Sendable {
     enum Kind: String, Codable, Hashable, Sendable {
         /// The value was typed/stored as the canonical value.
@@ -133,6 +134,21 @@ struct GrowthBatchRecord: Hashable, Sendable {
 
     /// A Batch that has adopted the Growth contract carries the schema marker.
     var usesGrowthContract: Bool { schemaVersion != nil }
+
+    /// One dictionary of numeric Tag values per layer, in record order.
+    func layerNumbers(forSampleUID uid: String) -> [[String: Double]] {
+        layers(forSampleUID: uid).map { layer in
+            var numbers: [String: Double] = [:]
+            for (tag, value) in layer.parameters {
+                switch value {
+                case .double(let d): numbers[tag] = d
+                case .integer(let i): numbers[tag] = Double(i)
+                default: break
+                }
+            }
+            return numbers
+        }
+    }
 
     /// The layers a Sample took part in, in real growth order, derived from the Batch's growths.
     func layers(forSampleUID uid: String) -> [LibraryGrowth] {

@@ -1,6 +1,7 @@
 import Foundation
 import SpinLabCore
 
+/// On-disk layout versions and the checks that select a safe storage layout.
 enum LibraryLayoutVersion: Int, Codable, Equatable, Sendable {
     case v1 = 1
     case v2 = 2

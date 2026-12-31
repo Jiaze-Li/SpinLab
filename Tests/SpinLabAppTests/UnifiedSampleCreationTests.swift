@@ -68,7 +68,7 @@ struct UnifiedSampleCreationTests {
         #expect(SampleIdentityRule.uid(forSubmissionId: "ABC-123", index: 2) == "smp_abc-123-3")
         #expect(PhoneSamplePickup.sampleUID(forSubmission: "ABC-123") == "smp_abc-123")
         #expect(NewSampleFields.sampleUID(base: "smp_abc-123", index: 1) == "smp_abc-123-2")
-        #expect(NativeSampleCreationService.makeSampleUID().hasPrefix("smp_"))
+        #expect(random.hasPrefix("smp_"))
     }
 
     @Test("Hand-made and phone-style creation both go through createSample and get a valid smp_ UID")

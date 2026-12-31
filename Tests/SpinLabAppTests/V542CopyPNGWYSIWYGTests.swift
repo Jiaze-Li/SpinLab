@@ -56,7 +56,7 @@ final class V542CopyPNGWYSIWYGTests: XCTestCase {
 
     private func makeFieldSweeps(count: Int) -> [ThreeOmegaFieldSweepResult] {
         (0..<count).map { i in
-            // Varying r1omega/r3omega so ThreeOmegaStackOffsetUseCase produces non-zero offsets
+            // Varying r1omega/r3omega so SeriesVisualPlanner produces non-zero offsets
             let base = Double(i) * 0.1
             return ThreeOmegaFieldSweepResult(
                 temperatureK: Double(200 + i * 50),

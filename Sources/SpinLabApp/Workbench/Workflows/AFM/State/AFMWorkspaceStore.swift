@@ -107,11 +107,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
             .loadDatasetForAnalysis(datasetID: datasetID, codec: AFMDatasetCodec(), rootURL: rootURL)
     }
 
-    // MARK: - WorkbenchSaveCoordinating
-
-    /// This workflow shows no related charts.
-    func refreshRelatedCharts() {}
-
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset. The typed title
     /// belongs to this Plot, so the input identity is pre-seeded and the title survives the analysis.
     func prepareToOpenFormalPlot(
@@ -174,30 +169,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         reprocessAndRerender()
     }
 
-    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
-        guard heatmapDisplayState.colorScaleMode != mode else { return }
-        heatmapDisplayState.colorScaleMode = mode
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode) {
-        guard heatmapDisplayState.interpolationMode != mode else { return }
-        heatmapDisplayState.interpolationMode = mode
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapShowColorbar(_ isShown: Bool) {
-        guard heatmapDisplayState.showColorbar != isShown else { return }
-        heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapZDomainState(_ state: HeatmapZDomainState) {
-        guard heatmapDisplayState.zDomainState != state else { return }
-        heatmapDisplayState.zDomainState = state
-        rerenderForStyleChange()
-    }
-
     func clearPlot() {
         analysisTask?.cancel()
         analysisTask = nil
@@ -222,11 +193,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         latestCandidate = nil
         openedFormalPlotTarget = nil
         pendingFormalPlotSave = nil
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
     }
 
     func persistToLibrary(onComplete: (() -> Void)? = nil) {
@@ -344,12 +310,9 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
 extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
-    }
-
     /// Reads every selected file, then draws the first one; the pager draws the others on demand.
-    private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let hits = selectedHitsSnapshot.selectedHits
         guard let first = hits.first else {
             analysisMessage = "No files selected."
             return
@@ -488,23 +451,12 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
             self.finishAnalysis()
         }
     }
-
-    var activeImageData: Data? { renderedImageData }
-    var activePdfData: Data? { renderedPdfData }
-    var activeLayout: WorkbenchPlotLayout? { nil }
-    var seriesLabelOverrides: [String: String] { [:] }
 }
 
 // MARK: - WorkbenchFigurePaging
 
 extension AFMWorkspaceStore: WorkbenchFigurePaging {
     var canChangeFigurePage: Bool { !isAnalyzing && !isSavingFormalPlot }
-}
-
-// MARK: - ActiveChartProviding
-
-extension AFMWorkspaceStore: ActiveChartProviding {
-    var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
 }
 
 // MARK: - AnalysisPackProviding
@@ -516,7 +468,6 @@ extension AFMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
     var packInputFiles: [String] { analysisCapture == nil ? cachedInputFiles : [] }
     var packSupported: Bool { analysisCapture == nil }
     var packUnsupportedMessage: String { "Analysis Pack is not supported for standard datasets yet." }
-    var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> AFMPackConfig {
         let searchContext = AnalysisPackSearchContext(

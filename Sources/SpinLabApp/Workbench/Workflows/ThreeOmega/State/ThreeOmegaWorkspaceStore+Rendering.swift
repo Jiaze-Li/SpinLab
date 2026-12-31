@@ -402,7 +402,7 @@ extension ThreeOmegaWorkspaceStore {
             rahe3omegaVsDeviceMethod = method
         default: return
         }
-        _rerenderActiveTab()
+        rerenderForStyleChange()
         _refreshManifestPayloads()
     }
 
@@ -410,7 +410,7 @@ extension ThreeOmegaWorkspaceStore {
     func updateComparisonView(_ view: ThreeOmegaSampleComparison.View) {
         guard view != comparisonView else { return }
         comparisonView = view
-        _rerenderActiveTab()
+        rerenderForStyleChange()
         _refreshManifestPayloads()
     }
 
@@ -419,15 +419,10 @@ extension ThreeOmegaWorkspaceStore {
     /// Re-renders the active tab for style-only changes (grid, etc.)
     /// without mutating legend position or anchor state.
     func rerenderForStyleChange() {
-        _rerenderActiveTab()
+        _rerender(tab: tabs.activeTab)
     }
 
     // MARK: - Private helpers
-
-    /// Re-renders only the active tab using cached ingestion/scaling result.
-    func _rerenderActiveTab() {
-        _rerender(tab: tabs.activeTab)
-    }
 
     /// Re-renders one tab using cached ingestion/scaling result.
     func _rerender(tab: ThreeOmegaWorkbenchTab) {
@@ -446,7 +441,7 @@ extension ThreeOmegaWorkspaceStore {
         let capturedAnchor = tabs.legendAnchor
         let capturedMinGap     = minGapFraction
         let capturedAxisRangeOverride = tabState.axisRangeOverride
-        AxisRangeDebug.log("ThreeOmegaWorkspaceStore._rerenderActiveTab | activeTab=\(tab) capturedAxisRangeOverride=\(String(describing: capturedAxisRangeOverride))")
+        AxisRangeDebug.log("ThreeOmegaWorkspaceStore.rerenderForStyleChange | activeTab=\(tab) capturedAxisRangeOverride=\(String(describing: capturedAxisRangeOverride))")
         let capturedSeriesOrder = (tab == .fieldSweep1omega || tab == .fieldSweep3omega) ? fieldSweepSeriesOrder : tabState.seriesOrder
         let capturedScaling = scalingResult
         let capturedTemplate = titleTemplate

@@ -1,8 +1,22 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Tier 2 Library domain entities
 // Codable/Hashable/Sendable pure value contracts shared across Library persistence,
 // data actor, and UseCase layers. Not for View-only consumption.
+
+/// One confirmed current value of a Sample for a Definition. Stored in that Sample's `sample.json`.
+struct SampleResultValue: Codable, Hashable, Sendable {
+    var value: Double
+    var updatedAt: Date
+    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
+    /// values written before this field existed.
+    var sources: [SampleResultSource]? = nil
+    /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
+    var confirmations: [String]? = nil
+    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
+    var method: SampleResultMethod? = nil
+}
 
 struct LibraryMetadataItem: Identifiable, Codable, Hashable, Sendable {
     var id: String { key }
@@ -449,18 +463,6 @@ extension LibraryBatch {
     static let legacyDateMetadataKey = "日期"
     static let legacyMaterialMetadataKey = "靶"
 
-    /// Canonical growth-metadata keys owned by `LibraryBatch` (derived from `NewSampleFormSchema`).
-    static let growthMetadataKeys: Set<String> = {
-        var keys: Set<String> = ["date", "lab", "material", "attenuator"]
-        for field in NewSampleFormSchema.shared.numberFields {
-            keys.insert(field.tag)
-        }
-        for field in NewSampleFormSchema.shared.rheedFields {
-            keys.insert(field.metadataKey)
-        }
-        return keys
-    }()
-
     private static let nonGrowthBatchKeys: Set<String> = [
         "编号", "batch", "batchid", "batch id", "substrate", "衬底"
     ]
@@ -468,7 +470,7 @@ extension LibraryBatch {
     /// True when `key` is a Batch-owned growth parameter (canonical form key or legacy Registry
     /// growth column such as `日期`, `生长温度`, `靶机距`, `氧压`, `能量`, `预打/生长次数`, `靶`, `生长`).
     static func isGrowthMetadataKey(_ key: String) -> Bool {
-        if growthMetadataKeys.contains(key) {
+        if LibraryFieldOwnershipRuleBook.growthMetadataKeys.contains(key) {
             return true
         }
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

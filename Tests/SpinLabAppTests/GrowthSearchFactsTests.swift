@@ -17,8 +17,8 @@ struct GrowthSearchFactsTests {
     @Test("Layers are matched one by one, never merged; a missing value never matches, not even zero")
     func perLayer() {
         let r = record()
-        let a = GrowthSearchFacts.layerNumbers(forSampleUID: "A", in: r)
-        let c = GrowthSearchFacts.layerNumbers(forSampleUID: "C", in: r)
+        let a = r.layerNumbers(forSampleUID: "A")
+        let c = r.layerNumbers(forSampleUID: "C")
         #expect(a.count == 2 && c.count == 1)
         let temp = GrowthSearchFacts.tagIDs(forField: "生长温度")
         func layer(_ tagIDs: [String], _ expected: Double, in layers: [[String: Double]]) -> Int? {
@@ -33,7 +33,7 @@ struct GrowthSearchFactsTests {
 
     @Test("Library filter and Workbench numeric terms use the layers")
     func consumers() {
-        let layers = GrowthSearchFacts.layerNumbers(forSampleUID: "A", in: record())
+        let layers = record().layerNumbers(forSampleUID: "A")
         #expect(SearchWorkflowMeasurementsUseCase.numericTermsSatisfied([(value: 700, field: "生长温度", fallbackToken: "700c")], sampleNumericTags: [:], tokens: [], growthLayers: layers))
         #expect(!SearchWorkflowMeasurementsUseCase.numericTermsSatisfied([(value: 900, field: "生长温度", fallbackToken: "900c")], sampleNumericTags: [:], tokens: [], growthLayers: layers))
         // No layer carries 氧压 for a Sputtering-only sample: falls back to the text rule (token absent → false).

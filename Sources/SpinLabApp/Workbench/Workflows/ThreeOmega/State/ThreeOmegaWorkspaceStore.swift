@@ -315,7 +315,6 @@ final class ThreeOmegaWorkspaceStore {
             return tabs.activeState.seriesOrder
         }
     }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
 
     // MARK: - Task lifetimes
 
