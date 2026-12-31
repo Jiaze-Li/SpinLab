@@ -137,6 +137,7 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         )
         var dataStore = WorkbenchMeasurementDataStore()
         dataStore.append(record)
+        let identityKey = record.recordID
 
         let dir = root.appending(path: "samples/B/_spinlab", directoryHint: .isDirectory)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -144,9 +145,6 @@ struct V570LibraryDetailMutationAndDirtyGuardTests {
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(dataStore).write(to: dir.appending(path: "measurement_data.json"))
 
-        let identityKey = WorkbenchMetricIdentity.makeIdentityKey(
-            sampleKey: "B", workflowID: "AHE", metric: "Hc", conditions: [:]
-        )
 
         let store = TestFixtures.makeStore()
         store.librarySettings.rootPath = root.path

@@ -1,14 +1,6 @@
 import Foundation
 import SpinLabDomain
 
-/// Persisted per-sample metric-identity keys for AHE (`WorkbenchMetricIdentity`, sample-library
-/// metric ledger). These are data keys, not display text — they must never be derived from or
-/// coupled to `WorkbenchPlotDisplayVocabulary` output. See AHE_LABEL_KEY_AUDIT (docs/HISTORY.md).
-enum AHEDataFieldKey: String {
-    case hc = "Hc"
-    case rAHE = "R_AHE"
-}
-
 struct AHEAxisDetector {
 
     /// Display-only axis text for the AHE plot (`WorkbenchAxisMapping.xField`/`.yField`).

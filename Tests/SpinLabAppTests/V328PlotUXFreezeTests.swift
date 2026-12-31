@@ -35,9 +35,9 @@ struct V328PlotUXFreezeTests {
         let topLeft = makePayload(legendAnchor: "top-left")
         let bottomRight = makePayload(legendAnchor: "bottom-right")
 
-        let keyBase = WorkbenchChartIdentity.makeIdentityKey(from: base)
-        let keyTopLeft = WorkbenchChartIdentity.makeIdentityKey(from: topLeft)
-        let keyBottomRight = WorkbenchChartIdentity.makeIdentityKey(from: bottomRight)
+        let keyBase = WorkbenchChartIdentity.makeSourceIdentityKey(from: base)
+        let keyTopLeft = WorkbenchChartIdentity.makeSourceIdentityKey(from: topLeft)
+        let keyBottomRight = WorkbenchChartIdentity.makeSourceIdentityKey(from: bottomRight)
 
         #expect(keyBase == keyTopLeft)
         #expect(keyBase == keyBottomRight)
@@ -57,8 +57,8 @@ struct V328PlotUXFreezeTests {
             axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
             series: [WorkbenchPlotSeries(label: "S", x: [1.0], y: [1.0], sourceRef: "a.dat")]
         )
-        #expect(WorkbenchChartIdentity.makeIdentityKey(from: p1) ==
-                WorkbenchChartIdentity.makeIdentityKey(from: p2))
+        #expect(WorkbenchChartIdentity.makeSourceIdentityKey(from: p1) ==
+                WorkbenchChartIdentity.makeSourceIdentityKey(from: p2))
     }
 
     @Test("title change produces different rendered PNG")

@@ -9,7 +9,7 @@ import SpinLabDomain
 /// plot comes from `XYRotationPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
+final class XYRotationWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -25,7 +25,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     /// Cleared on `clearPlot()` and at analysis start.
     /// Preferred over `analysisMessage` (analysis status) for save status display.
     var saveMessage: String?
@@ -60,7 +59,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
 
@@ -77,7 +76,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -178,33 +177,9 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        resetPersistenceOutcome()
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
-    }
-
-    // MARK: - Save to Library
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard let payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available for the active tab."
-            return
-        }
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Pack snapshots
@@ -366,7 +341,6 @@ extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
 
         // Re-render all tabs
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
@@ -534,7 +508,6 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             self.commitRunTrace()
 
             self.isAnalyzing = false
-            self.refreshRelatedCharts()
         }
     }
 }

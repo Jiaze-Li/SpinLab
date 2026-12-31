@@ -44,10 +44,6 @@ extension SpinLabAppState: RulesAppContext, PublishAppContext, WorkbenchAppConte
         workbenchFeatureStore.workflowDefinitions
     }
 
-    var aheResultPersistCount: Int {
-        workbenchFeatureStore.aheWorkspace.persistCount
-    }
-
     var autoPlotReports: [AutoPlotReport] {
         autoPlotRunner.reports
     }

@@ -445,7 +445,7 @@ struct V537PackRestoreModuleBoundaryTests {
     // MARK: - 5. Session-only fields not written by restore
 
     @MainActor
-    @Test("3ω restore does not set persistenceOutcome or saveMessage")
+    @Test("3ω restore does not set saveMessage")
     func threeOmegaRestoreDoesNotSetSessionOnlyFields() throws {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let hits = [makeHit(id: "3w-session", workflowID: "3w", workflowCanonicalID: "threeOmega")]
@@ -454,8 +454,6 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }
@@ -474,14 +472,12 @@ struct V537PackRestoreModuleBoundaryTests {
         #expect(provider.workflowID == WorkflowKey.xyRotation.rawValue)
         #expect(provider.packInputFiles == pack.filePaths)
         #expect(provider.cachedSampleKeys == pack.sampleKeys)
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }
 
     @MainActor
-    @Test("AHE restore (non-legacy) does not set persistenceOutcome or saveMessage")
+    @Test("AHE restore (non-legacy) does not set saveMessage")
     func aheRestoreNonLegacyDoesNotSetSessionOnlyFields() throws {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         let hits = [makeHit(id: "ahe-session", workflowID: "ahe", workflowCanonicalID: "ahe")]
@@ -498,8 +494,6 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }

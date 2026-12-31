@@ -414,40 +414,6 @@ struct StorageV2LayoutRoutingTests {
             return
         }
 
-        let resolver = LibraryPathResolver(libraryRootURL: root)
-        let writer = AtomicFileWriter()
-
-        // 1. PersistChartArtifactUseCase
-        let chartUseCase = PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-        let payload = WorkbenchPlotPayload(
-            workflowID: "ahe",
-            workflowDisplayName: "AHE",
-            title: "Test",
-            axisMapping: WorkbenchAxisMapping(xField: "H", yField: "R"),
-            series: [WorkbenchPlotSeries(label: "S1", x: [0, 1], y: [0, 1])]
-        )
-        #expect(throws: LibraryLayoutError.self) {
-            _ = try chartUseCase.execute(sampleKeys: [sample.id], payload: payload, imageData: Data([0x89, 0x50]))
-        }
-
-        // 2. PersistMeasurementDataUseCase
-        let metricUseCase = PersistMeasurementDataUseCase(writer: writer, pathResolver: resolver)
-        let record = WorkbenchMetricRecord(
-            recordID: "rec_1",
-            sampleKey: sample.id,
-            displayKey: sample.displayName,
-            workflowID: "ahe",
-            metric: "Hc",
-            value: 10,
-            canonicalUnit: "Oe",
-            conditions: ["temperature": "300 K"],
-            generatedAt: Date(),
-            runID: "run_1"
-        )
-        #expect(throws: LibraryLayoutError.self) {
-            try metricUseCase.execute(sampleKey: sample.id, record: record)
-        }
-
         // 3. MeasurementSets
         let dummyFile = root.appending(path: "tmp_source.dat")
         try Data("x,y\n0,1\n".utf8).write(to: dummyFile)

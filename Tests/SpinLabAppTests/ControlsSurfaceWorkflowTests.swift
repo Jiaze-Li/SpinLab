@@ -165,7 +165,7 @@ struct ControlsSurfaceWorkflowTests {
 
         let threeOmega = appState.workbench.threeOmegaWorkspace
         threeOmega.tabs.activeTab = .scaling
-        #expect(groups(.threeOmega) == ["transportGeometry", "fitRange", "resultTarget", "auxiliaryInput"])
+        #expect(groups(.threeOmega) == ["transportGeometry", "fitRange", "auxiliaryInput"])
         threeOmega.tabs.activeTab = .temperatureDependence
         #expect(groups(.threeOmega) == ["transportGeometry", "auxiliaryInput"])
         threeOmega.tabs.activeTab = .rahe1omegaVsDevice

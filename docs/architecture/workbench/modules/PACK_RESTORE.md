@@ -1,6 +1,6 @@
-# Workbench — Pack / Restore and Save to Library
+# Workbench — Pack / Restore and Formal Plot Save
 
-> Two persistence paths. **Pack / Restore** saves and restores the whole workspace through `AnalysisVault`; it never writes the Library. **Save to Library** writes Plots, charts and metrics into the Library; it never writes the vault. Both live in the workflow stores today, on shared protocols.
+**Save Analysis** stores workspace state in the vault. **New Plot** and **Replace Plot** write Library Plots. Assigning a Sample Result requires separate confirmation.
 
 ## Pack Envelope
 
@@ -12,10 +12,10 @@
 
 | Workflow | `PackResult` holds | Restore rebuilds output by |
 |---|---|---|
-| AHE | `ingestionResult` (optional) | `rerenderForStyleChange()`, `refreshRelatedCharts()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
-| IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
-| RT | `rtResults` | `_rerenderAllTabs()`, `refreshRelatedCharts()` |
-| 3ω | `ingestionResult`, optional `scalingResult` | `_rerenderAllTabsFromRestoredState()`, `_snapshotAndCacheManifestPayloads()`, `refreshRelatedCharts()` |
+| AHE | `ingestionResult` (optional) | `rerenderForStyleChange()`; nil result → one `runAnalysis` (legacy exception, which refreshes related charts itself) |
+| IV, XY Rotation | `ingestionResult` | `_rerenderAllTabs()` |
+| RT | `rtResults` | `_rerenderAllTabs()` |
+| 3ω | `ingestionResult`, optional `scalingResult` | `_rerenderAllTabsFromRestoredState()`, `_snapshotAndCacheManifestPayloads()` |
 | RSM | nothing (`RSMPackResult` is empty) | re-reads the source file and runs `RSMPlotComputation` |
 | AFM | `canonicalDataset` | reprocesses the stored dataset with `AFMPackState.processingConfiguration` |
 
@@ -37,7 +37,7 @@ Restore is the one documented exception to the sibling-mutation rule: it may wri
 
 Restore must not:
 
-- write or pack `persistenceOutcome`, `saveMessage`, `currentRunTrace`, `warningLog` (session-only) or any save state, and never trigger a save or a Library write;
+- write or pack `saveMessage`, `currentRunTrace`, `warningLog` (session-only) or any save state, and never trigger a save or a Library write;
 - call `runAnalysis()` or `commitRunTrace()` on the Cartesian XY workflows, except the AHE legacy path below — RSM and AFM restore re-run processing and commit a trace;
 - serialize or restore rendered PNG, PDF, manifest or layout — they are re-derived;
 - treat `cachedSearchResults` as canonical search state or as a selected-hit fallback;
@@ -51,27 +51,20 @@ Restore must not:
 
 **`cachedSearchResults`** is a workflow-local persistent mirror: pack field, select-all denominator, and title-token context. Selected-hit snapshots come from canonical results plus selected IDs only.
 
-## Save to Library
+## Formal Plot Save
 
-Workbench owns artifact generation; Library owns the storage namespace and cleanup. Every path goes through `LibraryPathResolver`. Save is user-triggered only, never on analysis completion. File names and indexes: [ARTIFACTS_AND_PREVIEWS.md](../../library/ARTIFACTS_AND_PREVIEWS.md).
-
-**Formal Plot save.** `WorkflowWorkspaceResultArea` shows `FormalPlotSaveBar` when the store conforms to `FormalPlotSaving` (`Shell/State/FormalPlotSaving.swift`; `FormalPlotSaveMode` and `FormalPlotReplaceTarget` in `Shell/Logic/FormalPlotSaveMode.swift`) and `usesFormalPlotSave(isV2Library:)` is true; `WorkbenchResultHeaderShell(usesFormalPlotSave:)` then hides the legacy "Save to Library". `FormalPlotCommitting.commitFormalPlot` publishes a new Plot or replaces an opened one through `LibraryAssetService.publishPlot` / `updatePlot`.
+`WorkflowWorkspaceResultArea` always shows `FormalPlotSaveBar` for a store conforming to `FormalPlotSaving`. The bar explains why saving is unavailable, including before analysis. `FormalPlotCommitting.commitFormalPlot` uses `LibraryAssetService.publishPlot` or `updatePlot`.
 
 | Conformance | Workflows | Formal save shown when |
 |---|---|---|
 | `SingleFigureFormalPlotSaving` | AFM, RSM | always |
-| `XYCurvesFormalPlotHost` | AHE, RT, 3ω | V2 Library and an `analysisCapture` exists |
-| none | IV, XY Rotation | never (legacy save only) |
+| `XYCurvesFormalPlotHost` | AHE, RT, 3ω | always |
+| none | IV, XY Rotation | never |
 
 `FormalPlotReopening` (RT, 3ω) lets `App/SpinLabAppState+FormalPlots.swift` reopen a saved Plot into its workspace.
 
-**Legacy save.** `persistToLibrary()` runs through `WorkbenchSaveCoordinating` (`Shell/State/WorkbenchSaveCoordinating.swift`): `executeSave` → `SaveActiveChartToLibraryUseCase` (`PersistChartArtifactUseCase` + `PersistMeasurementDataUseCase`) for AHE, IV, RT, XY, 3ω; `executeRSMSave` → `SaveRSMChartToLibraryUseCase` with an `RSMSaveProjection` built inline in `RSMWorkspaceStore`; `executeAFMSave` → `SaveAFMChartToLibraryUseCase`. The coordinator records `persistenceOutcome` on the workflow’s own `WorkbenchLibraryLink`, sets `currentRunTrace = outcome.trace` without calling `commitRunTrace()`, calls `didCompleteSave`, then sets `saveMessage`. Success and partial success also refresh related charts before the completion callback.
-
-- All seven stores conform to `ActiveChartProviding` (PNG, manifest, sample keys, `buildActiveChartMetrics()` → `PendingMetricEntry`). The save use cases persist this projection and never infer metric names, units, view identity or workflow semantics.
-- Save must not mutate search, selection, `TabRenderState`, `ingestionResult`, vault state, or trigger analysis or re-render.
-- Restore leaves enough state (`lastLibraryRootPath`, sample keys) that save works after restore without a new search; it never restores metric records or save outcome. Metric override candidates are save-time state, never pack state.
-- Workbench never reads Library preview artifacts; it re-ingests raw files. Stale artifacts are shown by Library (`RecomputeStaleBannerView`, `RecomputePreviewPanel`); recompute is a Workbench run.
+AHE offers Hc and R_AHE and 3ω offers α and β through `SampleResultAssignmentSheet`. Plot and pack saves do not write these values.
 
 ## Guard Tests
 
-`V4117AnalysisPackVaultTests`, `V5114PackRestoreNoTraceCommitTests`, `V537PackRestoreModuleBoundaryTests`, `V535TabRenderStatePackTests`, `V537SaveModuleBoundaryTests`, `V4111SaveActiveChartToLibraryUseCaseTests`, `V41217MeasurementPlotIndexTests`.
+`V4117AnalysisPackVaultTests`, `V5114PackRestoreNoTraceCommitTests`, `V537PackRestoreModuleBoundaryTests`, `V535TabRenderStatePackTests`, `WP4AHEStoreFlowTests`, `Task6WorkbenchPlotFlowTests`, `V41217MeasurementPlotIndexTests`.

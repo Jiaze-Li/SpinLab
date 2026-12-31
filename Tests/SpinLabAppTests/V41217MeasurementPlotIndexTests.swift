@@ -7,7 +7,6 @@ import Testing
 //
 // Coverage:
 //   - MeasurementPlotIndex.upsert: single file→single chart, single file→multi chart, multi file→same chart
-//   - PersistChartArtifactUseCase writes measurement_plot_index.json alongside results_index.json
 //   - LoadMeasurementPlotIndexUseCase: missing file → nil, valid decode → index, bad schema → nil, corrupt JSON → nil (no crash)
 //   - Dirty-key filtering: stale chartIdentityKeys absent from WorkbenchResultsIndex are removed in memory
 
@@ -48,60 +47,6 @@ struct MeasurementPlotIndexUpsertTests {
         idx.upsert(chartIdentityKey: "chart_aaa", sourceFile: "/some/deep/path/run1.dat")
         #expect(idx.entries["run1.dat"] != nil)
         #expect(idx.entries["/some/deep/path/run1.dat"] == nil)
-    }
-}
-
-// MARK: - PersistChartArtifactUseCase writes measurement_plot_index.json
-
-@Suite("PersistChartArtifactUseCase — MeasurementPlotIndex write path")
-struct PersistChartPlotIndexWriteTests {
-
-    @Test("persisting a chart writes measurement_plot_index.json with correct entry")
-    func persistWritesPlotIndex() throws {
-        let fixture = try FixturePlotIndex()
-        defer { fixture.cleanup() }
-
-        let payload = makePlotPayload(sourceRef: "runA.dat")
-        _ = try fixture.makePersistUseCase().execute(
-            sampleKey: "S1", payload: payload, imageData: Data([0xAB])
-        )
-
-        let loaded = fixture.loadPlotIndex(sampleKey: "S1")
-        #expect(loaded != nil)
-        let keys = loaded?.entries["runA.dat"]
-        #expect(keys?.contains(WorkbenchChartIdentity.makeIdentityKey(from: payload)) == true)
-    }
-
-    @Test("persisting same chart twice is idempotent in plot index")
-    func persistIdempotent() throws {
-        let fixture = try FixturePlotIndex()
-        defer { fixture.cleanup() }
-
-        let payload = makePlotPayload(sourceRef: "runA.dat")
-        let persist = fixture.makePersistUseCase()
-        _ = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
-        _ = try persist.execute(sampleKey: "S1", payload: payload, imageData: Data([0xAB]))
-
-        let loaded = fixture.loadPlotIndex(sampleKey: "S1")
-        let keys = loaded?.entries["runA.dat"] ?? []
-        // Must appear exactly once
-        #expect(keys.filter { $0 == WorkbenchChartIdentity.makeIdentityKey(from: payload) }.count == 1)
-    }
-
-    @Test("multi-source chart appears under each source file in plot index")
-    func multiSourceChart() throws {
-        let fixture = try FixturePlotIndex()
-        defer { fixture.cleanup() }
-
-        let payload = makePlotPayloadMultiSource(sourceRefs: ["fileA.dat", "fileB.dat"])
-        _ = try fixture.makePersistUseCase().execute(
-            sampleKeys: ["S1"], payload: payload, imageData: Data([0xCD])
-        )
-
-        let loaded = fixture.loadPlotIndex(sampleKey: "S1")
-        let identityKey = WorkbenchChartIdentity.makeIdentityKey(from: payload)
-        #expect(loaded?.entries["fileA.dat"]?.contains(identityKey) == true)
-        #expect(loaded?.entries["fileB.dat"]?.contains(identityKey) == true)
     }
 }
 
@@ -191,31 +136,6 @@ struct MeasurementPlotIndexFilteringTests {
     }
 }
 
-// MARK: - Helpers
-
-private func makePlotPayload(sourceRef: String) -> WorkbenchPlotPayload {
-    WorkbenchPlotPayload(
-        workflowID: "AHE",
-        workflowDisplayName: "AHE",
-        title: "Test Chart",
-        axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-        series: [WorkbenchPlotSeries(label: "S", x: [1.0], y: [2.0], sourceRef: sourceRef)]
-    )
-}
-
-private func makePlotPayloadMultiSource(sourceRefs: [String]) -> WorkbenchPlotPayload {
-    let series = sourceRefs.enumerated().map { i, ref in
-        WorkbenchPlotSeries(label: "S\(i)", x: [1.0], y: [Double(i)], sourceRef: ref)
-    }
-    return WorkbenchPlotPayload(
-        workflowID: "AHE",
-        workflowDisplayName: "AHE",
-        title: "Multi Source",
-        axisMapping: WorkbenchAxisMapping(xField: "X", yField: "Y"),
-        series: series
-    )
-}
-
 // MARK: - Fixture
 
 private struct FixturePlotIndex {
@@ -236,10 +156,6 @@ private struct FixturePlotIndex {
         )
         try fm.createDirectory(at: rootURL, withIntermediateDirectories: true)
         resolver = LibraryPathResolver(libraryRootURL: rootURL)
-    }
-
-    func makePersistUseCase() -> PersistChartArtifactUseCase {
-        PersistChartArtifactUseCase(writer: AtomicFileWriter(), pathResolver: resolver)
     }
 
     func loadPlotIndex(sampleKey: String) -> MeasurementPlotIndex? {

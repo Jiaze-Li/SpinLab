@@ -11,25 +11,8 @@ enum LibraryIndexReadStatus<T> {
     case corrupt
 }
 
-/// Storage-level result of upserting a chart reference into a `WorkbenchResultsIndex`.
-///
-/// Library owns HOW the mutation is applied (find-by-identity, replace-or-append,
-/// bump `updatedAt`) and reports back the previous reference as a plain storage
-/// fact. Library does **not** decide whether that previous reference makes this
-/// an "overwrite", or whether its files are now "stale" — those are Workbench
-/// save semantics and stay in the calling UseCase.
-struct ChartIndexMutationResult {
-    var index: WorkbenchResultsIndex
-    var previousReference: WorkbenchResultReference?
-}
-
 /// Sole owner of `results_index.json` / `measurement_plot_index.json` codec,
 /// canonical encoder/decoder configuration, and missing-vs-corrupt read policy.
-///
-/// Three distinct read semantics are preserved as three distinct method families,
-/// on purpose — collapsing them behind a single Bool or Optional is exactly the
-/// kind of policy-via-flag this type exists to avoid:
-/// - mutation/save: missing → empty index, unreadable → throw; corrupt → throw for the results index, rebuild empty + log for the plot index
 /// - destructive:    missing → nil,        corrupt → throw
 /// - audit:          `.ok` / `.missing` / `.corrupt`
 struct LibraryChartIndexStore {
@@ -47,58 +30,6 @@ struct LibraryChartIndexStore {
 
     func encodePlotIndex(_ index: MeasurementPlotIndex) throws -> Data {
         try Self.encoder.encode(index)
-    }
-
-    // MARK: - Mutation-style loads (missing → empty, corrupt/unreadable → throw)
-
-    /// Missing file → empty index (nothing to preserve). A non-missing read error
-    /// (permissions, transient filesystem fault, …) or JSON decode corruption must
-    /// NOT be treated as "nothing here" — doing so would let a save silently
-    /// replace an existing index with an empty one. Throws in both cases so the
-    /// caller aborts the save instead of overwriting data.
-    func loadResultsIndexForMutation(sampleKey: String, generatedAt: Date) throws -> WorkbenchResultsIndex {
-        let empty = WorkbenchResultsIndex(sampleKey: sampleKey, updatedAt: generatedAt, references: [])
-        let url = try layout.resultsIndexURL(sampleKey: sampleKey)
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch let nsErr as NSError where nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoSuchFileError {
-            return empty
-        } catch {
-            fputs("[SpinLab] LibraryChartIndexStore: results_index unreadable, aborting save (\(sampleKey)): \(error)\n", stderr)
-            throw AppError.io("results_index unreadable at \(url.path): \(error.localizedDescription)")
-        }
-        do {
-            return try Self.decoder.decode(WorkbenchResultsIndex.self, from: data)
-        } catch {
-            fputs("[SpinLab] LibraryChartIndexStore: results_index corrupt, aborting save (\(sampleKey)): \(error)\n", stderr)
-            throw AppError.io("results_index corrupt at \(url.path): \(error.localizedDescription)")
-        }
-    }
-
-    /// Missing file → empty index (nothing to preserve). JSON decode corruption →
-    /// rebuild empty + log, matching this family's established save policy. A
-    /// non-missing read error (permissions, transient filesystem fault, …) must
-    /// NOT be treated as "nothing here" — doing so would let a save silently
-    /// replace an existing, unreadable-right-now index with an empty one. Throws
-    /// in that case so the caller aborts the save instead of overwriting data.
-    func loadPlotIndexForMutation(sampleKey: String, generatedAt: Date) throws -> MeasurementPlotIndex {
-        let empty = MeasurementPlotIndex(sampleKey: sampleKey, updatedAt: generatedAt)
-        guard let url = try? layout.measurementPlotIndexURL(sampleKey: sampleKey) else { return empty }
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch let nsErr as NSError where nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoSuchFileError {
-            return empty
-        } catch {
-            fputs("[SpinLab] LibraryChartIndexStore: measurement_plot_index unreadable, aborting save (\(sampleKey)): \(error)\n", stderr)
-            throw AppError.io("measurement_plot_index unreadable at \(url.path): \(error.localizedDescription)")
-        }
-        guard let decoded = try? Self.decoder.decode(MeasurementPlotIndex.self, from: data) else {
-            fputs("[SpinLab] LibraryChartIndexStore: measurement_plot_index corrupt, rebuilding (\(sampleKey))\n", stderr)
-            return empty
-        }
-        return decoded
     }
 
     // MARK: - Fail-soft loads (Load*UseCase contract: missing/corrupt/unsupported-schema → nil)
@@ -200,26 +131,6 @@ struct LibraryChartIndexStore {
     }
 
     // MARK: - Storage-level mutation helpers
-
-    /// Upserts `reference` by chart identity. Returns storage facts only — the
-    /// previous reference, if any — so the caller (Workbench) can decide overwrite
-    /// and stale-file semantics itself.
-    func upsertChartReference(
-        into index: WorkbenchResultsIndex,
-        reference: WorkbenchResultReference,
-        updatedAt: Date
-    ) -> ChartIndexMutationResult {
-        var mutated = index
-        var previous: WorkbenchResultReference?
-        if let existingIdx = mutated.references.firstIndex(where: { $0.chartIdentityKey == reference.chartIdentityKey }) {
-            previous = mutated.references[existingIdx]
-            mutated.references[existingIdx] = reference
-        } else {
-            mutated.references.append(reference)
-        }
-        mutated.updatedAt = updatedAt
-        return ChartIndexMutationResult(index: mutated, previousReference: previous)
-    }
 
     func removingReference(_ target: WorkbenchResultReference, from index: WorkbenchResultsIndex, updatedAt: Date) -> WorkbenchResultsIndex {
         var mutated = index

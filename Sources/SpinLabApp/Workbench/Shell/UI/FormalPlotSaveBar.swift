@@ -12,7 +12,7 @@ struct FormalPlotSaveBar: View {
 
     var body: some View {
         let rootURL = appState.v2LibraryRootURL
-        let reason = store.formalPlotUnavailableReason(currentRootURL: rootURL, isV2Library: appState.isV2LibraryLayout)
+        let reason = store.formalPlotUnavailableReason(currentRootURL: rootURL)
         let subject = store.formalPlotSaveSubject
         let recommendation = subject.map { FormalPlotRanker.recommend(summaries, subject: $0) } ?? .new
         let ranked = subject.map { FormalPlotRanker.rank(summaries, subject: $0) } ?? []
@@ -83,7 +83,6 @@ struct FormalPlotSaveBar: View {
     }
 
     private func reload() {
-        guard appState.isV2LibraryLayout else { summaries = []; return }
         switch appState.loadFormalPlotSummaries(sampleUID: nil) {
         case let .success(list): summaries = list; loadError = nil
         case let .failure(error): summaries = []; loadError = error.localizedDescription

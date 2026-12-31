@@ -108,7 +108,7 @@ struct XYRotationSidecarShiftPhiOffsetTests {
         store.runAnalysis(selectedHitsSnapshot: snapshot)
 
         let analyzed = await waitUntil {
-            !store.isAnalyzing && store.ingestionResult != nil && store.activeChartPNG != nil
+            !store.isAnalyzing && store.ingestionResult != nil && store.activeImageData != nil
         }
         #expect(analyzed, "XY analysis and initial render should complete")
 

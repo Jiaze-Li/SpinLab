@@ -174,7 +174,7 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
     /// Active tab's plot layout (for canvas hit-testing).
     var activeLayout: WorkbenchPlotLayout? { activeOutput.layout }
 
-    /// Active tab's manifest payload (for Save to Library).
+    /// Active tab's manifest payload before display transformations.
     var activeManifestPayload: WorkbenchPlotPayload? { activeOutput.manifestPayload }
 
     /// Source identity token for the active tab's most recently analyzed input.

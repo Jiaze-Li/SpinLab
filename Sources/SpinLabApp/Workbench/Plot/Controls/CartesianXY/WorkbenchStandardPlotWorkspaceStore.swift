@@ -24,7 +24,6 @@ protocol WorkbenchTabRenderedPlotStore: WorkbenchCartesianXYPlottingStore {
 
 extension WorkbenchTabRenderedPlotStore {
     var activeImageData: Data? { tabs.activeImageData }
-    var activeChartPNG: Data? { activeImageData }
     var activePdfData: Data? { tabs.activePdfData }
     var activeLayout: WorkbenchPlotLayout? { tabs.activeLayout }
     var activeChartManifestPayload: WorkbenchPlotPayload? { tabs.activeManifestPayload }

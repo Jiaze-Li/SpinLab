@@ -12,7 +12,7 @@ import SpinLabDomain
 /// layout passed to WorkbenchPlotCanvas is always nil — heatmap V1 has no hit-testing.
 @MainActor
 @Observable
-final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
+final class RSMWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -174,46 +174,10 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        resetPersistenceOutcome()
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
         analyzedNumericDisplay = nil
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = renderedImageData else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard !cachedSampleKeys.isEmpty else {
-            saveMessage = "No sample keys. Run analysis first."
-            return
-        }
-        let view = activeView
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let title = displayState.titleOverride.isEmpty
-            ? (parsedDataset?.title ?? view.rawValue.uppercased())
-            : displayState.titleOverride
-        let xLabel = displayState.xLabelOverride.isEmpty ? view.xLabel : displayState.xLabelOverride
-        let yLabel = displayState.yLabelOverride.isEmpty ? view.yLabel : displayState.yLabelOverride
-        let projection = RSMSaveProjection(
-            workflowID: workflowID,
-            title: title,
-            xLabel: xLabel,
-            yLabel: yLabel,
-            sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: warningLog.recorded(in: ["view": view.rawValue])
-        )
-        executeRSMSave(
-            input: SaveRSMChartInput(
-                png: png,
-                projection: projection,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Private render

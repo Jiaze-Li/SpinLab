@@ -275,10 +275,4 @@ extension ThreeOmegaWorkspaceStore {
         let used = Set(sweeps.filter(contributes).compactMap(\.sourceFilePath))
         return inputFiles.filter(used.contains)
     }
-
-    /// Sample that owns a sweep (`sampleID` is "<sampleKey>#<temperature>").
-    nonisolated static func owningSampleKey(of sweep: ThreeOmegaFieldSweepResult) -> String? {
-        guard let id = sweep.sampleID, let separator = id.lastIndex(of: "#") else { return nil }
-        return String(id[..<separator])
-    }
 }

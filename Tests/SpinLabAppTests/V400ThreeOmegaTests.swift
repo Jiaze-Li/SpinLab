@@ -335,18 +335,6 @@ struct V400WorkspaceStoreTests {
     }
 
     @MainActor
-    @Test("clearPlot resets the saved state (#630)")
-    func clearPlotResetsPersistenceOutcome() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.applyPersistenceOutcome(.failure("earlier save"))
-        #expect(store.persistenceOutcome != nil)
-
-        store.clearPlot()
-
-        #expect(store.persistenceOutcome == nil)
-    }
-
-    @MainActor
     @Test("ThreeOmegaWorkspaceStore initial state is zeroed")
     func initialState() {
         let wfs = makeWFS()

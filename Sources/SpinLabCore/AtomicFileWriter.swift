@@ -15,7 +15,6 @@ package struct AtomicWriteEntry: Sendable {
 }
 
 package protocol AtomicFileWritingCapability {
-    func commit(_ entries: [AtomicWriteEntry]) throws
     func write(_ data: Data, to destinationURL: URL) throws
 }
 

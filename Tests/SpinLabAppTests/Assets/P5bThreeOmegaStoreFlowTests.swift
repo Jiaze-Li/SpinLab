@@ -518,7 +518,6 @@ struct P5bThreeOmegaStoreFlowTests {
         store.lastLibraryRootPath = f.e.root.path
         try await run(store, f.hits)
         try await settle(store)
-        #expect(store.pendingSaveQuestion == nil)
         #expect(store.cachedRTResult?.standardInput?.datasetID == made["ch2"]?.identity.datasetID, "\(store.standardRun.notice ?? "")")
         #expect(store.cachedRTResult?.standardInput?.channelID == "ch2")
         #expect(store.standardPlan?.isReady == true, "\(store.standardPlan?.blockers ?? [])")
@@ -534,7 +533,7 @@ struct P5bThreeOmegaStoreFlowTests {
         var old = f.rtHit
         old.channels = ["ch1", "ch2"]
         store.selectRTHit(old)
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil && store.pendingSaveQuestion == nil)
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
         #expect(store.rtAnalysisMessage?.contains("holds 2 channels") == true, "\(store.rtAnalysisMessage ?? "")")
     }
 

@@ -110,22 +110,10 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         return true
     }
 
-    private func verifyPersistedRunManifest(
-        _ manifest: WorkbenchRunManifest,
-        expectedInputFiles: [String],
-        forbiddenInputFile: String,
-        expectedTabKey: String
-    ) -> Bool {
-        Set(manifest.inputFiles) == Set(expectedInputFiles)
-            && !manifest.inputFiles.contains(forbiddenInputFile)
-            && manifest.workflowID == WorkflowKey.threeOmega.rawValue
-            && manifest.semanticParams["tabKey"] == expectedTabKey
-            && manifest.semanticParams["device"] == "0deg"
-    }
 
     @MainActor
-    @Test("3ω field-sweep 1ω and 3ω persist selected unstacked/unhidden manifest provenance after rerender")
-    func persistedManifestPreservesSelectedProvenanceAcrossRerender() async throws {
+    @Test("3ω field-sweep 1ω and 3ω preserve selected unstacked/unhidden manifest provenance after rerender")
+    func manifestPreservesSelectedProvenanceAcrossRerender() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appending(path: "SpinLab_3wManifestProv_\(UUID().uuidString)")
         let inputDir = tempRoot.appending(path: "inputs")
@@ -157,8 +145,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         let sweeps = try #require(store.ingestionResult?.fieldSweeps)
         #expect(sweeps.count == 2)
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+
 
         for (tab, yKeyPath, expectedTabKey) in [
             (ThreeOmegaWorkbenchTab.fieldSweep1omega, \ThreeOmegaFieldSweepResult.r1omega, ThreeOmegaWorkbenchTab.fieldSweep1omega.stableKey),
@@ -166,7 +153,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         ] {
             store.tabs.activeTab = tab
             store.rerenderForStyleChange()
-            let readyBeforeHide = await waitUntil { store.activeChartPNG != nil && store.activeChartManifestPayload != nil }
+            let readyBeforeHide = await waitUntil { store.activeImageData != nil && store.activeChartManifestPayload != nil }
             #expect(readyBeforeHide, "Tab \(tab) should render before hide")
 
             // Hide the first series on display; manifest must still retain both selected sweeps unhidden & unstacked.
@@ -177,7 +164,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
 
             let rerenderedAfterHide = await waitUntil {
                 store.tabs.output(for: tab).displayPayload?.series.count == 1
-                    && store.activeChartPNG != nil
+                    && store.activeImageData != nil
             }
             #expect(rerenderedAfterHide, "Tab \(tab) display payload should drop hidden series after rerender")
 
@@ -203,52 +190,14 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
                 "Negative check: display-filtered payload must fail provenance verification"
             )
 
-            var didSave = false
-            store.persistToLibrary {
-                Task { @MainActor in
-                    didSave = true
-                }
-            }
-            let saved = await waitUntil { didSave }
-            #expect(saved, "persistToLibrary should complete for \(tab)")
-
-            guard case .success(let trace) = store.persistenceOutcome else {
-                Issue.record("Expected .success persistenceOutcome for \(tab), got \(String(describing: store.persistenceOutcome))")
-                continue
-            }
-
-            let manifestURL = libraryDir.appending(path: trace.manifestPath)
-            let manifestData = try Data(contentsOf: manifestURL)
-            let persisted = try decoder.decode(WorkbenchRunManifest.self, from: manifestData)
-
-            #expect(
-                verifyPersistedRunManifest(
-                    persisted,
-                    expectedInputFiles: [fileA.path, fileB.path],
-                    forbiddenInputFile: fileUnselected.path,
-                    expectedTabKey: expectedTabKey
-                ),
-                "Persisted WorkbenchRunManifest for \(tab) did not preserve expected inputFiles or semanticParams[tabKey]"
-            )
-
-            // Negative check on persisted manifest: substituting unselected file must fail.
-            var wrongPersisted = persisted
-            wrongPersisted.inputFiles = [fileA.path, fileUnselected.path]
-            #expect(
-                !verifyPersistedRunManifest(
-                    wrongPersisted,
-                    expectedInputFiles: [fileA.path, fileB.path],
-                    forbiddenInputFile: fileUnselected.path,
-                    expectedTabKey: expectedTabKey
-                ),
-                "Negative check: wrong persisted inputFiles must fail"
-            )
+            #expect(manifestPayload.semanticParams["tabKey"] == expectedTabKey)
+            #expect(manifestPayload.semanticParams["device"] == "0deg")
         }
     }
 
     @MainActor
     @Test("3ω field-sweep 1ω and 3ω angleSweep mode preserves deviceMode and devices semanticParams after rerender")
-    func persistedManifestPreservesAngleSweepSemanticParamsAcrossRerender() async throws {
+    func manifestPreservesAngleSweepSemanticParamsAcrossRerender() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appending(path: "SpinLab_3wAngleSweepProv_\(UUID().uuidString)")
         let inputDir = tempRoot.appending(path: "inputs")
@@ -281,8 +230,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         #expect(ingestion.deviceMode == "angleSweep")
         #expect(ingestion.devices == ["0deg", "90deg"])
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+
 
         for (tab, yKeyPath, expectedTabKey) in [
             (ThreeOmegaWorkbenchTab.fieldSweep1omega, \ThreeOmegaFieldSweepResult.r1omega, ThreeOmegaWorkbenchTab.fieldSweep1omega.stableKey),
@@ -291,7 +239,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             store.tabs.activeTab = tab
             store.rerenderForStyleChange()
             let rendered = await waitUntil {
-                store.activeChartPNG != nil
+                store.activeImageData != nil
                     && store.activeChartManifestPayload?.semanticParams["deviceMode"] == "angleSweep"
             }
             #expect(rendered, "Tab \(tab) should rerender with angleSweep semanticParams")
@@ -299,29 +247,13 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             let manifestPayload = try #require(store.activeChartManifestPayload)
             #expect(verifyManifestPayloadMatchesSweeps(manifestPayload, sweeps: ingestion.fieldSweeps, yValues: yKeyPath))
 
-            var didSave = false
-            store.persistToLibrary {
-                Task { @MainActor in
-                    didSave = true
-                }
-            }
-            let saved = await waitUntil { didSave }
-            #expect(saved, "persistToLibrary should complete for \(tab) in angleSweep mode")
-
-            guard case .success(let trace) = store.persistenceOutcome else {
-                Issue.record("Expected .success persistenceOutcome for \(tab), got \(String(describing: store.persistenceOutcome))")
-                continue
-            }
-
-            let manifestURL = libraryDir.appending(path: trace.manifestPath)
-            let persisted = try decoder.decode(WorkbenchRunManifest.self, from: Data(contentsOf: manifestURL))
-
-            #expect(Set(persisted.inputFiles) == Set([file0.path, file90.path]))
-            #expect(!persisted.inputFiles.contains(fileUnselected.path))
-            #expect(persisted.semanticParams["tabKey"] == expectedTabKey)
-            #expect(persisted.semanticParams["deviceMode"] == "angleSweep")
-            #expect(persisted.semanticParams["devices"] == "0deg,90deg")
-            #expect(persisted.semanticParams["device"] == nil)
+            let sources = Set(manifestPayload.series.compactMap(\.sourceRef))
+            #expect(sources == [file0.path, file90.path])
+            #expect(!sources.contains(fileUnselected.path))
+            #expect(manifestPayload.semanticParams["tabKey"] == expectedTabKey)
+            #expect(manifestPayload.semanticParams["deviceMode"] == "angleSweep")
+            #expect(manifestPayload.semanticParams["devices"] == "0deg,90deg")
+            #expect(manifestPayload.semanticParams["device"] == nil)
         }
     }
 
@@ -350,36 +282,15 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
     }
 
     @MainActor
-    private func saveActive(_ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab, library: URL) async throws -> WorkbenchRunManifest {
+    private func activeInputs(_ store: ThreeOmegaWorkspaceStore, tab: ThreeOmegaWorkbenchTab) async throws -> (inputFiles: [String], semanticParams: [String: String]) {
         store.tabs.activeTab = tab
         store.tabs.setOutput(TabRenderOutput(), for: tab)
         store.rerenderForStyleChange()
-        let rerendered = await waitUntil { store.activeChartPNG != nil }
+        let rerendered = await waitUntil { store.activeImageData != nil }
         #expect(rerendered, "\(tab) should rerender")
-        var done = false
-        store.persistToLibrary { done = true }
-        if let question = store.pendingSaveQuestion {
-            store.pendingSaveQuestion = nil
-            question.choices.first?.action()
-        }
-        let saved = await waitUntil { done }
-        #expect(saved)
-        guard case .success(let trace) = store.persistenceOutcome else {
-            throw AppError.validation("save of \(tab) failed: \(store.saveMessage ?? "-")")
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(WorkbenchRunManifest.self, from: Data(contentsOf: library.appending(path: trace.manifestPath)))
-    }
-
-    private func records(_ library: URL, _ key: String) throws -> [WorkbenchMetricRecord] {
-        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: library))
-        return try LibraryMeasurementDataStore(layout: layout).loadForMutation(sampleKey: key).records
-    }
-
-    private func metricNames(_ library: URL, _ key: String) throws -> Set<String> {
-        let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: library))
-        return Set(try LibraryMeasurementDataStore(layout: layout).loadForMutation(sampleKey: key).records.map(\.metric))
+        let chart = try #require(store.activeChartManifestPayload)
+        let grouped = (chart.semanticParams["sourceFiles"] ?? "").split(separator: "\n").map(String.init)
+        return (chart.series.compactMap(\.sourceRef) + grouped, chart.semanticParams)
     }
 
     @MainActor
@@ -422,15 +333,12 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
             store, sweeps: [makeHit(sampleKey: "SK-BAD", temperature: "5 K", fileURL: bad)] + good,
             rt: makeHit(sampleKey: "SK-GOOD", temperature: "5 K", fileURL: rt1))
 
-        let hc = try await saveActive(store, tab: .hcVsT, library: library)
+        let hc = try await activeInputs(store, tab: .hcVsT)
         #expect(Set(hc.inputFiles) == Set(files))
-        #expect(store.activeChartSampleKeys == ["SK-GOOD"])
-        #expect(store.scalingTargetSampleKey == "SK-GOOD", "prefilled from the analyzed files")
-        let scaling = try await saveActive(store, tab: .scaling, library: library)
+        let scaling = try await activeInputs(store, tab: .scaling)
         #expect(Set(scaling.inputFiles) == Set(files + [rt1.path]))
         #expect(scaling.semanticParams["rtSourceFile"] == rt1.path)
-        #expect(try metricNames(library, "SK-GOOD").isSuperset(of: ["alpha", "beta"]))
-        #expect(try metricNames(library, "SK-BAD").isEmpty)
+
 
         let previous = store.scalingResult
         store.selectRTHit(makeHit(sampleKey: "SK-GOOD", temperature: "5 K", fileURL: rt2))
@@ -438,118 +346,22 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         #expect(recomputed)
         // The sample now has α/β, so Save asks first and writes nothing until confirmed.
         store.tabs.activeTab = .scaling
-        let shown = await waitUntil { store.activeChartPNG != nil }
+        let shown = await waitUntil { store.activeImageData != nil }
         #expect(shown)
-        store.persistToLibrary()
-        let question = try #require(store.pendingSaveQuestion)
-        #expect(question.message.contains("α:"))
-        #expect(try records(library, "SK-GOOD").count == 3)
-        store.pendingSaveQuestion = nil
-        let replaced = try await saveActive(store, tab: .scaling, library: library)
+
+        let replaced = try await activeInputs(store, tab: .scaling)
         #expect(Set(replaced.inputFiles) == Set(files + [rt2.path]))
         // The RT(T) image follows the replacement without any manual rerender.
         let rtShown = await waitUntil {
             store.tabs.output(for: .rtCurve).displayPayload?.series.first?.y == store.cachedRTResult?.rxx
         }
         #expect(rtShown)
-        let curve = try await saveActive(store, tab: .rtCurve, library: library)
+        let curve = try await activeInputs(store, tab: .rtCurve)
         #expect(curve.inputFiles == [rt2.path])
-        let hcAfter = try await saveActive(store, tab: .hcVsT, library: library)
+        let hcAfter = try await activeInputs(store, tab: .hcVsT)
         #expect(Set(hcAfter.inputFiles) == Set(files), "RT is not an input of Hc(T)")
     }
 
-    @MainActor
-    @Test("α/β go to the chosen sample and device, one current value each, whatever the inputs were")
-    func scalingFitFollowsChosenTarget() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_3wTarget_\(UUID().uuidString)")
-        let library = root.appending(path: "library")
-        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        var sweeps: [WorkflowMeasurementSearchHit] = []
-        for (key, t, scale) in [("SK-ONE", 10, 1.0), ("SK-TWO", 50, 2.0), ("SK-TWO", 100, 3.0)] {
-            let url = root.appending(path: "3w_0deg_T_\(t) K_Iac_0.001 A.lvm")
-            try writeSweep(url, scale: scale)
-            sweeps.append(makeHit(sampleKey: key, temperature: "\(t) K", fileURL: url))
-        }
-        let rt = try writeRT(root.appending(path: "rt.lvm"), rxxAt10K: 100)
-
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.lastLibraryRootPath = library.path
-        await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
-        #expect(store.scalingTargetSampleKey == "SK-TWO", "majority of the analyzed files")
-
-        store.chooseScalingTargetSample("")
-        // Analyzing the same files again keeps "Not set": the guess does not return.
-        await analyzeForScaling(store, sweeps: sweeps, rt: makeHit(sampleKey: "SK-ONE", temperature: "5 K", fileURL: rt))
-        #expect(store.scalingTargetSampleKey.isEmpty)
-        _ = try await saveActive(store, tab: .scaling, library: library)
-        #expect(try records(library, "SK-TWO").isEmpty)
-        #expect(store.saveMessage?.contains("not recorded") == true)
-
-        store.scalingTargetSampleKey = "SK-CHOSEN"
-        store.scalingTargetDevice = "15deg"
-        _ = try await saveActive(store, tab: .scaling, library: library)
-        #expect(try metricNames(library, "SK-CHOSEN") == ["alpha", "beta", "r_squared"])
-        #expect(try records(library, "SK-ONE").isEmpty)
-        #expect(try records(library, "SK-TWO").isEmpty)
-
-        // Two fit ranges: Save asks which one; α and β come from that range together.
-        store.fitRanges = [ThreeOmegaFitRange(tLo: 10, tHi: 50), ThreeOmegaFitRange(tLo: 50, tHi: 100)]
-        store.refreshTransportDerivedPlots(reason: "test")
-        let refit = await waitUntil {
-            store.scalingResult?.segments.count == 2 && store.transportDerivedStatus == .ready
-        }
-        #expect(refit)
-        func ask() throws -> ThreeOmegaSaveQuestion {
-            store.pendingSaveQuestion = nil
-            store.persistToLibrary()
-            return try #require(store.pendingSaveQuestion)
-        }
-
-        let cancelled = try ask()
-        #expect(cancelled.choices.count == 3, "two ranges and chart only")
-        store.pendingSaveQuestion = nil
-        #expect(try records(library, "SK-CHOSEN").count == 3, "cancel writes nothing")
-
-        let chartOnly = try ask()
-        chartOnly.choices[2].action()
-        let savedChart = await waitUntil { store.saveMessage?.contains("chart only") == true }
-        #expect(savedChart)
-        #expect(try records(library, "SK-CHOSEN").count == 3)
-
-        let pick = try ask()
-        store.pendingSaveQuestion = nil
-        pick.choices[1].action()
-        let confirm = try #require(store.pendingSaveQuestion, "the sample already has α/β")
-        confirm.choices[0].action()
-        let written = await waitUntil { (try? records(library, "SK-CHOSEN").count) == 6 }
-        #expect(written)
-        let second = try #require(store.scalingResult?.segments.last)
-        let new = try records(library, "SK-CHOSEN").suffix(3)
-        #expect(new.allSatisfy { $0.conditions["range"] == "50K–100K" })
-        #expect(new.first { $0.metric == "alpha" }?.value == ThreeOmegaResultMetric.alpha.value(of: second))
-        #expect(new.first { $0.metric == "beta" }?.value == ThreeOmegaResultMetric.beta.value(of: second))
-    }
-
-    @Test("a new 3ω α/β replaces the current one for the same sample and device only")
-    func latestScalingMetricPerSampleAndDevice() {
-        var data = WorkbenchMeasurementDataStore()
-        func record(_ id: String, device: String, range: String, method: String) -> WorkbenchMetricRecord {
-            WorkbenchMetricRecord(
-                recordID: id, sampleKey: "S", displayKey: "S", workflowID: "3w", metric: "alpha", value: 1,
-                canonicalUnit: "", conditions: ["device": device, "range": range, "v3method": method],
-                generatedAt: Date(), runID: id)
-        }
-        data.append(record("a", device: "0deg", range: "10K–100K", method: "HFE"))
-        data.append(record("b", device: "90deg", range: "10K–100K", method: "HFE"))
-        data.append(record("c", device: "0deg", range: "20K–80K", method: "WA"))
-        #expect(Set(data.latestIndex.values.map(\.recordID)) == ["b", "c"])
-        #expect(data.records.count == 3, "history is kept")
-        data.append(record("d", device: "0 °", range: "10K–100K", method: "HFE"))
-        data.append(record("e", device: "90.0 Deg", range: "10K–100K", method: "HFE"))
-        #expect(Set(data.latestIndex.values.map(\.recordID)) == ["d", "e"], "one device however it is spelled")
-    }
 
     @Test("two sweeps at one temperature are each evaluated with their own current")
     func sameTemperatureUsesOwnCurrent() {
@@ -645,9 +457,8 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         #expect(analyzed)
 
         for tab in [ThreeOmegaWorkbenchTab.rahe1omegaVsDevice, .rahe3omegaVsDevice] {
-            let manifest = try await saveActive(store, tab: tab, library: library)
+            let manifest = try await activeInputs(store, tab: tab)
             #expect(Set(manifest.inputFiles) == Set(good.map(\.measurementFilePath)))
-            #expect(store.activeChartSampleKeys == ["SK-GOOD"])
             // The cached manifest is the drawn payload: same series, labels and identities.
             let plot: ThreeOmegaPlotComputation.Plot = tab == .rahe1omegaVsDevice ? .rahe1omegaVsDevice : .rahe3omegaVsDevice
             let ingestion = try #require(store.ingestionResult)

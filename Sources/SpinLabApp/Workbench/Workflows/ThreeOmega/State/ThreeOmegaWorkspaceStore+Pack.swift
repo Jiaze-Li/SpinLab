@@ -14,7 +14,7 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             selectionReading: selectionReading,
             workflowID: workflowID
         )
-        var config = ThreeOmegaPackConfig(
+        return ThreeOmegaPackConfig(
             device: ingestionResult?.device ?? "",
             geometry: shownGeometry,   // a standard run saves the Sample device dimensions it used
             fitRanges: fitRanges,
@@ -43,9 +43,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             rtQuery: rtQuery,
             searchQueryText: ""   // filled by caller at WorkbenchFeatureStore level
         )
-        config.scalingTargetSampleKey = scalingTargetSampleKey
-        config.scalingTargetDevice = scalingTargetDevice
-        return config
     }
 
     func buildPackResult() -> ThreeOmegaPackResult {
@@ -142,10 +139,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
             }
         }
         transportDerivedStatus = scalingResult == nil ? .idle : .ready
-        scalingTargetSampleKey = config.scalingTargetSampleKey ?? ""
-        scalingTargetDevice = config.scalingTargetDevice ?? ""
-        _targetWasChosen = config.scalingTargetSampleKey != nil
-        _targetInputFiles = Set(pack.filePaths)
 
         // Build title tokens from restored search results
         if let hit = config.cachedSearchResults.first {
@@ -167,9 +160,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         cachedSampleKeys = pack.sampleKeys
 
         adoptLibraryRootIfUnset(from: vault)
-
-        refreshScalingTargetOptions()
-        prefillScalingTarget()
 
         // Bridge: restore search results into WorkbenchFeatureStore
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
@@ -209,7 +199,6 @@ extension ThreeOmegaWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
         // _rerenderAllTabsFromRestoredState() applies the per-tab overrides (titleOverride,
         // legendPoint, etc.) that the Pack load path needs.
         _rerenderAllTabsFromRestoredState()
-        refreshRelatedCharts()
     }
 
     private func _resolvedRestoredFieldSweepSeriesOrder(from fieldSweeps: [ThreeOmegaFieldSweepResult]) -> [String]? {

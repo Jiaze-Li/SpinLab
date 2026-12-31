@@ -74,7 +74,7 @@ a_n(Ψ) = V^{nω}/(I^ω)^n: one free-intercept PowerLawFit slope per sweep, one 
 
 ## Save and Pack
 
-Chart-only legacy save (no metric records, no Formal Plot). `IVPackConfig`: `activeTab`,
+IV supports Save Analysis. It has no formal Plot save or metric write. `IVPackConfig` stores `activeTab`,
 `titleTemplate`, `minGapFraction`, `showPlotGrid`, `legendAnchor`, `seriesRenderMode`,
 `chartStyleOverrides`, `ch1Component`, `ch2Component`, `xCurrentBasis`, `fitMode`,
 `zeroAtCurrentOrigin`, `angularPlotEnabled`, `angularFitMode`, `angularFitFold`, `tabStates`,

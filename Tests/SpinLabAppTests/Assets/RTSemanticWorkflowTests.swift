@@ -151,7 +151,7 @@ struct RTSemanticWorkflowTests {
         try await run(store, try two.map { try hit(e, $0) } + [try hit(e, lvm)])
         let capture = try #require(store.analysisCapture)
         #expect(capture.inputs.count == 3 && capture.bindings.count == 3 && !store.packSupported)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root) == nil)
 
         store.saveFormalPlot(mode: .new, currentRootURL: e.base.root, service: e.base.service)
         for _ in 0..<500 where store.isSavingFormalPlot { try await Task.sleep(for: .milliseconds(10)) }
@@ -233,13 +233,13 @@ struct RTSemanticWorkflowTests {
         // The result area shows `saveMessage ?? analysisMessage`: an earlier save must not hide the failure.
         #expect(store.isFigureOutOfDate && store.saveMessage == nil)
         #expect(store.analysisMessage?.contains("could not be redrawn") == true)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true)?
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root)?
             .contains("could not be redrawn") == true)
 
         store.displayRender = working
         try await redraw()
         #expect(!store.isFigureOutOfDate && store.analysisMessage == nil)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root, isV2Library: true) == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.base.root) == nil)
     }
 
     @Test("A standard run that reads nothing leaves no figure and nothing to save")
