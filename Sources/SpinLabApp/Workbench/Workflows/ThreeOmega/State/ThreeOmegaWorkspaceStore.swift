@@ -272,16 +272,6 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - Persistence
 
     let libraryLink: WorkbenchLibraryLink
-    private(set) var persistenceOutcome: PersistenceOutcome?
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    /// Called by `clearPlot()`: a cleared plot has no saved state.
-    func resetPersistenceOutcome() {
-        persistenceOutcome = nil
-    }
 
     var activeChartSampleKeys: [String] {
         let refs = Set(activeChartManifestPayload?.series.compactMap(\.sourceRef) ?? [])
@@ -310,9 +300,6 @@ final class ThreeOmegaWorkspaceStore {
     /// ID of the pack that was last saved or loaded. nil = fresh (unsaved) analysis.
     var activePackID: AnalysisPack.ID?
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var packRTFilePath: String? { cachedRTFilePath }
     var hasAnalysisResult: Bool { ingestionResult != nil }
 

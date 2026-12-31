@@ -226,7 +226,8 @@ struct Task6StandardDatasetAnalysisTests {
         #expect(direct.channelID == store.processingConfiguration.activeChannelID)
 
         // V1 Pack must not take a standard Dataset.
-        #expect(store.packSupported == false && store.packInputFiles.isEmpty && store.hasUnsavedAnalysis == false)
+        let provider: any AnalysisPackProviding = store
+        #expect(!provider.packSupported && provider.packInputFiles.isEmpty && !provider.hasUnsavedAnalysis)
         store.vault = AnalysisVault()
         store.saveAnalysis()
         #expect(store.analysisMessage == store.packUnsupportedMessage)

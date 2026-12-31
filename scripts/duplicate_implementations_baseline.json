@@ -1,6 +1,5 @@
 {
   "func _autoPackLabel()": 2,
-  "func applyPersistenceOutcome(_ outcome: PersistenceOutcome)": 6,
   "func autoPackLabel()": 3,
   "func buildActiveChartMetrics()": 2,
   "func buildPackConfig()": 3,
@@ -25,9 +24,6 @@
   "var canReorderSeries: Bool": 3,
   "var hasAnalysisResult: Bool": 3,
   "var id: String": 1,
-  "var packInputFiles: [String]": 5,
-  "var packSampleKeys: [String]": 5,
   "var packSupported: Bool": 2,
-  "var packWorkflowID: String": 6,
   "var seriesLabelOverrides: [String: String]": 1
 }
