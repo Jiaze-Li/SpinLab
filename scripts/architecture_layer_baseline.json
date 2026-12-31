@@ -24,22 +24,5 @@
   {"area": "Library", "from": "shared", "to": "Logic", "type": "NewSampleFormSchema"},
   {"area": "Library", "from": "shared", "to": "Logic", "type": "SampleIdentityRule"},
   {"area": "Library", "from": "shared", "to": "Logic", "type": "SampleResultValue"},
-  {"area": "Library", "from": "shared", "to": "Storage", "type": "WorkbenchResultReference"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "FormalPlotSaving"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "IVAngularFitAdapter"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "IVPowerLawFitAdapter"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "RTWorkbenchTab"},
-  {"area": "Workbench", "from": "Logic", "to": "State", "type": "WorkbenchHeatmapControlsStore"},
-  {"area": "Workbench", "from": "shared", "to": "Logic", "type": "BuildAHEPlotPayloadUseCase"},
-  {"area": "Workbench", "from": "shared", "to": "Logic", "type": "RTPlotRenderer"},
-  {"area": "Workbench", "from": "shared", "to": "Logic", "type": "ThreeOmegaStackOffsetUseCase"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "AHEWorkspaceStore"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "AnalysisVault"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "IVWorkspaceStore"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "RTWorkspaceStore"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "SelectionReading"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "ThreeOmegaWorkspaceStore"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "WorkbenchPerformanceDiagnostics"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "WorkbenchWorkspaceProviding"},
-  {"area": "Workbench", "from": "shared", "to": "State", "type": "XYRotationWorkspaceStore"}
+  {"area": "Library", "from": "shared", "to": "Storage", "type": "WorkbenchResultReference"}
 ]}

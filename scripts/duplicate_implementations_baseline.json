@@ -23,7 +23,6 @@
   "var activeSeriesOrder: [String]?": 2,
   "var canReorderSeries: Bool": 3,
   "var hasAnalysisResult: Bool": 3,
-  "var id: String": 1,
   "var packSupported: Bool": 2,
   "var seriesLabelOverrides: [String: String]": 1
 }

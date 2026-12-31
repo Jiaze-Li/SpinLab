@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import SpinLabApp
 
-/// Direct contract for the production offset use case, independent of SeriesVisualPlanner.
+/// Direct contract for the shared stacking calculation before display order is applied.
 @Suite("3ω uniform Gap — offset use case")
 struct ThreeOmegaUniformGapOffsetTests {
     private func offsets(_ curves: [[Double]], gap: Double) -> [Double] {
-        ThreeOmegaStackOffsetUseCase().execute(yValues: curves, minGapFraction: gap)
+        SeriesVisualPlanner.uniformGapOffsets(yValues: curves, gapFraction: gap)
     }
 
     @Test("Empty and single-curve inputs produce no stacking")

@@ -56,7 +56,7 @@ through; after implementing, report compliance briefly. If a change conflicts wi
 | Module ownership | `MODULE_BOUNDARIES.md` | `Workbench/Shell/UI/WorkflowWorkspaceRegistry.swift`; the workflow store |
 | Search measurements | `modules/MEASUREMENT_SEARCH.md` | `Workbench/Shell/Logic/SearchWorkflowMeasurementsUseCase.swift`; `SpinLabDomain/WorkflowSearchModels.swift`; `SpinLabDomain/Sidecar/SpinLabFileSidecar.swift` |
 | Save chart / metrics to Library | `MODULE_BOUNDARIES.md` | `Workbench/Shell/Logic/SaveActiveChartToLibraryUseCase.swift`; `Workbench/Shell/Logic/PersistChartArtifactUseCase.swift`; `Workbench/Plot/Contracts/WorkbenchResultContracts.swift` |
-| Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `SpinLabDomain/AnalysisPack.swift`; `Workbench/Plot/AnalysisPackProviding.swift` |
+| Pack save / restore | `modules/PACK_RESTORE.md` | `Workbench/Shell/State/AnalysisVault.swift`; `SpinLabDomain/AnalysisPack.swift`; `Workbench/Shell/State/AnalysisPackProviding.swift` |
 
 ## Boundary Rules
 

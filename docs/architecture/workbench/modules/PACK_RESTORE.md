@@ -5,7 +5,7 @@
 ## Pack Envelope
 
 - `AnalysisPack` (`SpinLabDomain/AnalysisPack.swift`) holds a workflow's `PackConfig` (UI and analysis settings) and `PackResult` (analysis output) plus provenance. `AnalysisVault` (`Shell/State/AnalysisVault.swift`) keeps the packs of a measurement.
-- `AnalysisPackProviding` (`Plot/AnalysisPackProviding.swift`) uses each store’s `workflowID` and `cachedSampleKeys` (AHE uses `lastRenderedSampleKeys`). For fingerprint lookup and saving, `packInputFiles` defaults to `cachedInputFiles`. AFM excludes standard Dataset identities from file paths.
+- `AnalysisPackProviding` (`Shell/State/AnalysisPackProviding.swift`) uses each store’s `workflowID` and `cachedSampleKeys` (AHE uses `lastRenderedSampleKeys`). For fingerprint lookup and saving, `packInputFiles` defaults to `cachedInputFiles`. AFM excludes standard Dataset identities from file paths.
 - A new workflow defines `PackConfig` / `PackResult` (`Codable`, plus `Hashable`, `Sendable` where possible), implements `AnalysisPackProviding`, and conforms `PackConfig` to `SearchQueryTextInjectable`.
 - New pack fields decode with `decodeIfPresent` and a safe default; old packs must load. Decode-time migrations are allowed only on an explicitly backward-compatible path (the 3ω `migrateStateIfNeeded` moves Int-string series keys to `sampleID` keys; AHE decode rejects packs from the retired axis-override module with a message to re-run AHE).
 - `cachedSearchResults` is the pack `CodingKey` in every config; renaming it needs a decode path for both names in every config.

@@ -22,7 +22,7 @@ import SpinLabDomain
 /// - Display label: `autoPackLabel()`
 @MainActor
 protocol AnalysisPackProviding: AnyObject {
-    associatedtype PackConfig: Codable
+    associatedtype PackConfig: Codable & SearchQueryTextInjectable
     associatedtype PackResult: Codable
 
     // MARK: - Storage (stored properties on conformer)
@@ -67,33 +67,16 @@ protocol AnalysisPackProviding: AnyObject {
                          restoreSearchState: @escaping ([WorkflowMeasurementSearchHit], String) -> Void,
                          seedSelection: @escaping (Set<String>, [WorkflowMeasurementSearchHit]) -> Void)
 
-    // MARK: - Warnings
-
     // MARK: - Pre-load teardown (workflow-specific)
 
     /// Cancel in-flight tasks before loading a pack. Default does nothing.
     func cancelInflightWork()
 }
 
-// MARK: - SearchQueryTextInjectable
-
-/// Opt-in protocol for pack config types that carry a `searchQueryText` field.
-/// Used by the default `saveAnalysis` to inject the search query from WorkbenchFeatureStore.
-protocol SearchQueryTextInjectable {
-    var searchQueryText: String { get set }
-}
-
 @MainActor
 protocol PackRestoreFailureReporting {
     var packRestoreErrorMessage: String? { get set }
 }
-
-// MARK: - Shared Pack Helpers
-//
-// Phase 6A: the six workflows persist an identical search/selection context and compute
-// their display label with one of two structurally identical algorithms. These helpers
-// give that duplicated logic a single implementation without touching any PackConfig
-// schema, Codable shape, or restore sequencing.
 
 /// Search/selection context persisted identically by every workflow's `buildPackConfig()`.
 /// Centralizes the selected-ID sort so exactly one implementation exists.
@@ -108,15 +91,6 @@ struct AnalysisPackSearchContext {
         self.cachedSearchResults = cachedSearchResults
         self.selectedSearchResultIDs = (selectionReading?.selectedIDs(for: workflowID) ?? []).sorted()
     }
-}
-
-/// Common `autoPackLabel()` algorithm: sample/substrate, optionally suffixed with a device name.
-/// Pass `device: nil` (or an empty string) for workflows whose result carries no device name
-/// (AHE, RSM) to reproduce their sample-only fallback behavior exactly.
-func analysisPackLabel(sampleBatchAndSubstrate: String?, device: String?, fallback: String) -> String {
-    let sample = sampleBatchAndSubstrate ?? fallback
-    guard let device, !device.isEmpty else { return sample }
-    return "\(sample) \(device)"
 }
 
 // MARK: - Default Implementations
@@ -164,11 +138,7 @@ extension AnalysisPackProviding {
         guard hasAnalysisResult else { analysisMessage = "No analysis to save."; return }
 
         var config = buildPackConfig()
-        if var injectable = config as? (any SearchQueryTextInjectable) {
-            injectable.searchQueryText = searchQueryText
-            // Safe: injectable was obtained from config (same concrete type).
-            config = injectable as! PackConfig  // swiftlint:disable:this force_cast
-        }
+        config.searchQueryText = searchQueryText
         let result = buildPackResult()
         let fp = sourceFingerprint
 

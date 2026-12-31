@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// The four stacked-curve workspaces share the controls adapter and series ordering.
+@MainActor
+protocol WorkbenchStandardPlotWorkspaceStore: WorkbenchWorkspaceProviding, WorkbenchTabRenderedPlotStore {
+    var minGapFraction: Double { get set }
+}
+
+extension WorkbenchStandardPlotWorkspaceStore {
+    /// The active tab's drag-reorder order; an empty order goes back to the default order.
+    func updateSeriesOrder(_ order: [String]) {
+        tabs.updateSeriesOrder(order)
+    }
+}
+
+extension AHEWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
+extension IVWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
+extension RTWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
+extension XYRotationWorkspaceStore: WorkbenchStandardPlotWorkspaceStore {}
+extension ThreeOmegaWorkspaceStore: WorkbenchTabRenderedPlotStore {}
+
 /// Builds the shared Controls Surface descriptor for the four stacked-curve workflows
 /// (AHE, IV, RT, XY Rotation). The workflow reads its store here and passes plain values and
 /// closures to the Surface; the shared UI never touches the store (CS-28, AC4).
