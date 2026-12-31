@@ -41,7 +41,7 @@ struct GrowthProjectionTests {
         let v1 = FileManager.default.temporaryDirectory.appending(path: "SpinLab_ProjV1_\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: v1, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: v1) }
-        let v1Store = LibraryStore(); v1Store.ensureRoot(at: v1)
+        let v1Store = LibraryStore(); try v1Store.initializeLegacyFixture(at: v1)
         #expect(try GrowthProjection.write(rootURL: v1, store: v1Store, rules: .builtin) == nil)
     }
 
@@ -53,7 +53,7 @@ struct GrowthProjectionTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore()
-        store.ensureRoot(at: root)
+        try store.initializeLegacyFixture(at: root)
         #expect(try GrowthProjection.write(rootURL: root, store: store, rules: broken()) == nil)
         let v2 = root.appending(path: "v2", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: v2, withIntermediateDirectories: true)
