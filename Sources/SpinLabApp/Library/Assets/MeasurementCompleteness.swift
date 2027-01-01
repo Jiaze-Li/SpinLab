@@ -48,6 +48,10 @@ enum MeasurementCompleteness {
         } catch let rejection as StandardizationRejected where ["incomplete_scan", "no_data_rows"].contains(rejection.code) {
             return rejection.detail
         } catch {
+            AppLogger.shared.warning(.library, "Inbox completeness undetermined, deferring to the regular reader", metadata: [
+                "adapter": adapter.adapterID,
+                "reason": (error as? StandardizationRejected)?.code ?? String(describing: type(of: error))
+            ])
             return nil
         }
         return nil
