@@ -70,17 +70,18 @@ Intended use: the researcher asks an AI agent started in this repository (Claude
 
 A study can start with a surprising **observation** or a **question**. Compare competing **hypotheses** against the strongest supporting and contrary **evidence**. Propose the **experiment** whose possible outcomes would most change the answer. State the narrowest defensible **conclusion**, including when the data cannot decide. A counterexample can reopen the question. These concepts can share existing records and need no fixed sequence of agents.
 
+**Initial scope.** Start with 3ω analysis and its required controls (1ω X, 2ω Y, 3ω X). Any quantity that SpinLab cannot compute and verify automatically must stay explicitly marked as entered by the agent and unverified. Without crystallographic axis mapping evidence, conclusions remain limited to device-direction differences rather than crystal anisotropy.
+
 | Reading order on the Topic page | What the researcher needs |
 |---|---|
 | Overview | Current answer, its scope, what changed and the main open question |
 | Findings | Decisive raw and processed plots, counterexamples, provenance and gaps in coverage |
 | Discussion | Alternative explanations, their predictions and what remains unresolved |
 | Experiments | The most useful next measurement, how each outcome matters and which proposals the researcher has approved |
-| Manuscript | A working figure outline from the start, with a question, evidence and gaps for each figure |
 
-Group meeting slides and the paper draw on the same evidence. Revise the outline when the data disagree. Keep planned figures distinct from measurements and exploratory trials separate from the standing synthesis.
+Group meeting slides and the paper remain long-term deliverables drawn from the same evidence. Maintain working figure outlines (`Manuscript` material) in existing Markdown or research records for now; a standalone Manuscript page, automatic PPT generation and paper generation wait until two rounds of real scientific analysis are evaluated. Keep planned figures distinct from measurements and exploratory trials separate from the standing synthesis.
 
-**Enforcement target.** The scientific guide can suggest methods. SpinLab must enforce scope, input accounting, evidence provenance, conflicting writes, adoption and publication at the entry points that perform those actions, even if a caller ignores the guide. Scripts may coordinate calls and verify outcomes. Distinguish data processed by software, evidence cited by the agent and findings adopted by the researcher. A successful save alone cannot establish that the page and its plots are readable. See [research commands](architecture/inbox/AGENT_CLI.md#research-topics-spinlabresearch-savev1) and [the website](WEB_LIBRARY.md#research-topic-pages) for current capabilities.
+**Enforcement target.** The scientific guide can suggest methods. SpinLab must enforce scope, input accounting, evidence provenance, optimistic baseline checks against concurrent overwrites, program-verifiable human approvals (an agent cannot produce a valid approval by text alone), carry-over or explicit closure of open experiments, adoption and publication at the entry points that perform those actions, even if a caller ignores the guide. Scripts may coordinate calls and verify outcomes. Distinguish data processed by software, evidence cited by the agent and findings adopted by the researcher. A successful save alone cannot establish that the page and its plots are readable. See [research commands](architecture/inbox/AGENT_CLI.md#research-topics-spinlabresearch-savev1) and [the website](WEB_LIBRARY.md#research-topic-pages) for current capabilities.
 
 ## 7. Document Map
 
