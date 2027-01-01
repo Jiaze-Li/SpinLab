@@ -66,8 +66,10 @@ try {
     const library = join(demo, name, 'library');
     publicDir = join(demo, name, 'public');
     const python = (script, ...args) => execFileSync('python3', [join(repo, 'scripts', script), ...args], { encoding: 'utf8' });
-    python('export_static_library.py', '--library-root', library, '--output-dir', publicDir,
-      '--rules-book-dir', join(repo, 'Sources/SpinLabApp/config'));
+    const swiftBin = join(repo, '.build/debug/SpinLabApp');
+    execFileSync(swiftBin, ['--export-web-library', '--library-root', library, '--output-dir', publicDir,
+      '--rules-book-dir', join(repo, 'Sources/SpinLabApp/config')], { encoding: 'utf8' });
+    python('export_static_library.py', '--output-dir', publicDir);
     python('validate_web_library.py', '--output-dir', publicDir);
     const preview = readFileSync(join(demo, name, 'preview.txt'), 'utf8');
     const fullPreview = readFileSync(join(demo, name, 'preview-full.txt'), 'utf8');

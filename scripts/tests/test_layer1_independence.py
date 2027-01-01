@@ -17,9 +17,17 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
 EXPORT_SCRIPT = ROOT / "scripts" / "export_static_library.py"
 sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_web_library_page as page_check  # noqa: E402
-from test_new_sample_form import _rules_book  # noqa: E402
+
+
+def _rules_book(directory: Path, treatments: list[dict]) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    _write_json(directory / "library_import_rules.json", {"registry": {"labOptions": ["LabA"], "growthMaterialOptions": ["SRO"]}})
+    _write_json(directory / "sample_identification.json", {
+        "sampleId": {"matches": [{"type": "starts-with", "value": "PN"}]},
+        "substrate": {"treatments": treatments, "materials": [{"displayName": "STO"}], "orientations": [{"displayName": "001"}]},
+    })
+    return directory
 
 
 def _write_json(path: Path, data: object) -> None:
@@ -140,8 +148,57 @@ def _make_rules_dir(tmp_path: Path) -> Path:
 
 
 def _run_export(lib: Path, out: Path, rules: Path) -> None:
+    index = json.loads((lib / "index" / "library_index.json").read_text(encoding="utf-8"))
+    uid = index["samples"][0]["sampleUID"]
+    _write_json(out / "data" / "library.json", {
+        "schemaVersion": 1, "layoutVersion": 2, "libraryId": "lib-test-1", "exportedAt": None,
+        "publishVersion": "pub_l1", "resultCatalog": {"version": 1, "definitions": []},
+        "sourceSummary": {"sourceRootName": lib.name, "libraryId": "lib-test-1", "exportedAt": None, "publishVersion": "pub_l1",
+                          "indexVersion": 2, "batchCount": len(index["batches"]), "sampleCount": len(index["samples"]),
+                          "chartCount": 0, "chartBytes": 0, "metadataColumnOrder": []},
+        "batches": index["batches"], "samples": [{**index["samples"][0], "rawPlotCount": 1}],
+        "filters": {"batchIds": ["PN1"], "sheetNames": [], "substrates": ["STO(001)"],
+                    "numericTagNames": [], "metadataKeys": [], "assetGroups": []},
+    })
+    _write_json(out / "data" / "news.json", {
+        "schema": "spinlab.news/v1", "generatedAt": "2026-12-26T12:00:00Z",
+        "items": [{"id": f"newdata/{uid}/2026-12-26", "category": "new-data", "createdAt": "2026-12-26T12:00:00Z",
+                   "message": "PN1-STO added 0° harmonic loops at 10 K.", "samples": [{"uid": uid, "id": "S1", "name": "PN1-STO"}]}],
+    })
+    _write_json(out / "data" / "export_report.json", {
+        "exportedAt": "2026-12-26T12:00:00Z", "forced": False,
+        "thresholds": {"chartBytesWarn": 209715200, "chartBytesFail": 524288000,
+                       "imageBytesWarn": 5242880, "imageBytesFail": 20971520,
+                       "imageCountWarn": 2000, "imageCountFail": 5000},
+        "assetStats": {"chartCount": 0, "chartBytes": 0, "largestChartKey": None, "largestChartBytes": 0, "sampleKeys": [], "assets": []},
+        "warnings": [], "errors": [],
+    })
+    _write_json(out / "raw-plots" / "overview.json", {"schema": "spinlab.raw-plot-overview/v1", "libraryId": "lib-test-1", "samples": [
+        {
+            "uid": uid, "id": "S1", "name": "PN1-STO", "batch": "PN1",
+            "loops": [{
+                "id": "src_1/1-1-x", "harmonic": 3, "component": "x", "device": "0deg",
+                "temperatureK": 10.0, "currentMA": 1.0, "frequencyHz": 13.7,
+                "deltaR": 1.25, "unit": "Ω", "ratio": 5.0, "centre": 0.0, "hcT": 0.1,
+                "measuredAt": "2026-12-26T12:00:00Z", "file": "3w_0deg_10K.lvm",
+                "review": [], "origins": {}, "test": "AHE",
+                "conditionGroupID": "g_0", "excitationGroupID": "ex_0",
+            }],
+            "series": [], "tests": {"AHE": 1}, "newest": "2026-12-26T12:00:00Z", "stamp": "abc123",
+            "conditionGroups": [{
+                "groupID": "g_0", "excitationGroupID": "ex_0",
+                "temperatureK": 10.0, "currentMA": 1.0, "frequencyHz": 13.7,
+                "harmonics": {"3": {"harmonic": 3, "unit": "Ω", "spread": None}},
+            }],
+        }
+    ]})
+    _write_json(out / "raw-plots" / "curves" / f"{uid}.json", {
+        "schema": "spinlab.raw-plot-curves/v1", "sampleUID": uid,
+        "curves": {"src_1/1-1-x": {"x": [-1.0, 1.0], "y": [-0.625, 0.625]}},
+    })
+    _write_json(out / "raw-plots" / "samples" / f"{uid}.json", {"schema": "spinlab.raw-plots-web/v1", "sampleUID": uid, "plots": []})
     res = subprocess.run(
-        [sys.executable, str(EXPORT_SCRIPT), "--library-root", str(lib), "--output-dir", str(out), "--rules-book-dir", str(rules)],
+        [sys.executable, str(EXPORT_SCRIPT), "--output-dir", str(out), "--template-dir", str(TEMPLATE_DIR)],
         cwd=ROOT,
         capture_output=True,
         text=True,

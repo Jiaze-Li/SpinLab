@@ -22,8 +22,53 @@ import check_web_library_page as page_check  # noqa: E402
 import export_static_library as exporter  # noqa: E402
 import validate_web_library as validator  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_new_sample_form import _rules_book  # noqa: E402
+def _rules_book(directory: Path, treatments: list[dict]) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    _write_json(directory / "library_import_rules.json", {"registry": {"labOptions": ["LabA"], "growthMaterialOptions": ["SRO"]}})
+    _write_json(directory / "sample_identification.json", {
+        "sampleId": {"matches": [{"type": "starts-with", "value": "PN"}]},
+        "substrate": {"treatments": treatments, "materials": [{"displayName": "STO"}], "orientations": [{"displayName": "001"}]},
+    })
+    return directory
+
+
+def _seed_exported_data(library: Path, out: Path) -> None:
+    index = json.loads((library / "index" / "library_index.json").read_text(encoding="utf-8"))
+    samples = index.get("samples", [])
+    batches = index.get("batches", [])
+    _write_json(out / "data" / "library.json", {
+        "schemaVersion": 1, "layoutVersion": 2, "libraryId": "lib-fixture", "exportedAt": None,
+        "publishVersion": "pub_fixture", "resultCatalog": {"version": 1, "definitions": []},
+        "sourceSummary": {
+            "sourceRootName": library.name, "libraryId": "lib-fixture", "exportedAt": None,
+            "publishVersion": "pub_fixture", "indexVersion": index.get("version", 2),
+            "indexCreatedAt": index.get("createdAt"), "indexUpdatedAt": index.get("updatedAt"),
+            "batchCount": len(batches), "sampleCount": len(samples), "chartCount": 0, "chartBytes": 0,
+            "metadataColumnOrder": index.get("metadataColumnOrder", []),
+        },
+        "batches": batches, "samples": samples,
+        "filters": {"batchIds": [b["id"] for b in batches], "sheetNames": [], "substrates": [],
+                    "numericTagNames": [], "metadataKeys": [], "assetGroups": []},
+    })
+    _write_json(out / "data" / "news.json", {"schema": "spinlab.news/v1", "generatedAt": "2026-01-01T00:00:00Z", "items": []})
+    schema = json.loads((ROOT / "Sources" / "SpinLabApp" / "config" / "new_sample_form_schema.json").read_text(encoding="utf-8"))
+    _write_json(out / "data" / "new_sample_form.json", {
+        "version": 1,
+        "required": schema["required"],
+        "numberFields": schema["numberFields"],
+        "rheedFields": schema["rheedFields"],
+        "batchPrefixes": ["PN"], "labs": ["LabA"], "growthMaterials": ["SRO"],
+        "substrate": {"treatments": ["o"], "defaultTreatment": "o", "materials": ["STO"], "orientations": ["001"]},
+        "libraryId": "lib-fixture", "publishVersion": "pub_fixture",
+    })
+    _write_json(out / "data" / "export_report.json", {
+        "exportedAt": "2026-01-01T00:00:00Z", "forced": False,
+        "thresholds": {"chartBytesWarn": 209715200, "chartBytesFail": 524288000,
+                       "imageBytesWarn": 5242880, "imageBytesFail": 20971520,
+                       "imageCountWarn": 2000, "imageCountFail": 5000},
+        "assetStats": {"chartCount": 0, "chartBytes": 0, "largestChartKey": None, "largestChartBytes": 0, "sampleKeys": [], "assets": []},
+        "warnings": [], "errors": [],
+    })
 
 
 @pytest.fixture(autouse=True)
@@ -56,9 +101,10 @@ def _make_library(root: Path) -> None:
 
 
 def _export(library: Path, out: Path) -> None:
+    _seed_exported_data(library, out)
     subprocess.run(
-        [sys.executable, str(SCRIPTS / "export_static_library.py"), "--library-root", str(library), "--output-dir", str(out),
-         "--rules-book-dir", os.environ["SPINLAB_RULES_BOOK_DIR"]],
+        [sys.executable, str(SCRIPTS / "export_static_library.py"), "--output-dir", str(out),
+         "--template-dir", str(TEMPLATE_DIR)],
         check=True, capture_output=True, text=True,
     )
 
@@ -301,7 +347,15 @@ def _publish_fixture(tmp_path: Path) -> tuple[dict[str, str], Path, Path]:
 
 
 def _run_publish(env: dict[str, str], *arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["/bin/bash", str(SCRIPTS / "publish_web_library.sh"), *arguments], env=env, capture_output=True, text=True)
+    if "SPINLAB_LIBRARY_ROOT" in env and "SPINLAB_WEB_LIBRARY_DIR" in env:
+        lib = Path(env["SPINLAB_LIBRARY_ROOT"])
+        web = Path(env["SPINLAB_WEB_LIBRARY_DIR"])
+        if (lib / "index" / "library_index.json").is_file() and (web / ".git").is_dir():
+            _seed_exported_data(lib, web / "public")
+    return subprocess.run(
+        ["/bin/bash", str(SCRIPTS / "publish_web_library.sh"), "--skip-data-export", *arguments],
+        env=env, capture_output=True, text=True,
+    )
 
 
 def test_publish_script_pushes_to_local_remote_then_reports_no_changes(tmp_path: Path) -> None:
@@ -335,7 +389,8 @@ def test_publish_script_runs_real_page_check_and_stops_before_git_when_it_fails(
     _make_library(new_library)
     _write_json(new_library / "extra.json", {"changed": True})
     env2 = {**env, "SPINLAB_LIBRARY_ROOT": str(new_library)}
-    failed = subprocess.run(["/bin/bash", str(broken / "scripts" / "publish_web_library.sh")], env=env2, capture_output=True, text=True)
+    _seed_exported_data(new_library, web / "public")
+    failed = subprocess.run(["/bin/bash", str(broken / "scripts" / "publish_web_library.sh"), "--skip-data-export"], env=env2, capture_output=True, text=True)
     assert failed.returncode == 1, failed.stdout + failed.stderr
     assert "Page check failed" in failed.stdout
     # The failure must come from the page assertions, not from a missing file or a crash.
@@ -465,13 +520,14 @@ def test_a_held_publish_goes_out_by_itself_when_the_content_is_back(tmp_path: Pa
 
 
 def test_a_whole_publish_adds_no_file_to_the_app_bundle(tmp_path: Path) -> None:
-    env, _, bare = _publish_fixture(tmp_path)
+    env, web, bare = _publish_fixture(tmp_path)
+    _seed_exported_data(Path(env["SPINLAB_LIBRARY_ROOT"]), web / "public")
     bundle = tmp_path / "bundle"
     for rel in ("scripts", "Resources/WebLibraryTemplate", "Sources/SpinLabApp/config"):
         shutil.copytree(ROOT / rel, bundle / rel, ignore=shutil.ignore_patterns("__pycache__"))
     before = sorted(bundle.rglob("*"))
     env = {k: v for k, v in env.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "PYTHONPATH")}
-    result = subprocess.run(["/bin/bash", str(bundle / "scripts" / "publish_web_library.sh")], capture_output=True, text=True,
+    result = subprocess.run(["/bin/bash", str(bundle / "scripts" / "publish_web_library.sh"), "--skip-data-export"], capture_output=True, text=True,
                             env={**env, "SPINLAB_CHROME": str(tmp_path / "no-such-chrome")})
     assert result.returncode == 0, result.stdout + result.stderr
     assert "public/data/library.json" in _git("ls-tree", "-r", "--name-only", "HEAD", cwd=bare)
@@ -542,7 +598,8 @@ def test_publish_script_stops_before_git_when_chrome_never_answers(tmp_path: Pat
     assert source.count("PAGE_LIMIT_SECONDS = 90\n") == 1
     check.write_text(source.replace("PAGE_LIMIT_SECONDS = 90\n", "PAGE_LIMIT_SECONDS = 1\n"), encoding="utf-8")
 
-    stopped = subprocess.run(["/bin/bash", str(root / "scripts" / "publish_web_library.sh")], capture_output=True, text=True,
+    _seed_exported_data(Path(env["SPINLAB_LIBRARY_ROOT"]), web / "public")
+    stopped = subprocess.run(["/bin/bash", str(root / "scripts" / "publish_web_library.sh"), "--skip-data-export"], capture_output=True, text=True,
                              env={**env, "SPINLAB_CHROME": str(chrome), "TMPDIR": str(scratch)})
     assert stopped.returncode == 4, stopped.stdout + stopped.stderr
     # The app shows the last line of stderr as the reason, and the last step named on stdout as the stage.
@@ -597,10 +654,12 @@ def test_publish_script_requires_explicit_web_repo_and_supports_switching_repos(
     # 4. Switching web repo publishes to the newly selected repo without touching the first
     head1_before = _git("rev-parse", "HEAD", cwd=bare1)
     head2_before = _git("rev-parse", "HEAD", cwd=bare2)
+    _seed_exported_data(Path(env["SPINLAB_LIBRARY_ROOT"]), web2 / "public")
     run2 = subprocess.run(
         [
             "/bin/bash",
             str(SCRIPTS / "publish_web_library.sh"),
+            "--skip-data-export",
             "--library-root",
             env["SPINLAB_LIBRARY_ROOT"],
             "--web-repo",
@@ -632,7 +691,7 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
         text=True,
     )
     assert exp_missing.returncode != 0
-    assert "--library-root" in exp_missing.stderr
+    assert "--output-dir" in exp_missing.stderr
 
     # 3. Simulated packaged Contents/Resources/Publish/ layout (no Sources/ or Resources/ parent tree)
     publish_bundle = tmp_path / "PublishBundle"
@@ -653,11 +712,13 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
     shutil.copy2(ROOT / "Sources" / "SpinLabApp" / "config" / "new_sample_form_schema.json", publish_bundle / "config" / "new_sample_form_schema.json")
 
     env, web, bare = _publish_fixture(tmp_path / "bundled-run")
+    _seed_exported_data(Path(env["SPINLAB_LIBRARY_ROOT"]), web / "public")
     env["SPINLAB_CHROME"] = str(tmp_path / "no-such-chrome")
     bundled_res = subprocess.run(
         [
             "/bin/bash",
             str(publish_bundle / "scripts" / "publish_web_library.sh"),
+            "--skip-data-export",
             "--library-root",
             env["SPINLAB_LIBRARY_ROOT"],
             "--web-repo",

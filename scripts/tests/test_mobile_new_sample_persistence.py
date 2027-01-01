@@ -72,14 +72,38 @@ def _export_library(lib_dir: Path, public_dir: Path, rules_dir: Path, *, with_gr
             }),
             encoding="utf-8",
         )
+    lib_id = "11111111-2222-4333-8444-555555555555" if not with_growth else "aaaa1111-2222-4333-8444-555555555555"
+    (public_dir / "data").mkdir(parents=True, exist_ok=True)
+    schema = json.loads((ROOT / "Sources" / "SpinLabApp" / "config" / "new_sample_form_schema.json").read_text(encoding="utf-8"))
+    form: dict = {
+        "version": 1,
+        "required": schema["required"],
+        "numberFields": schema["numberFields"],
+        "rheedFields": schema["rheedFields"],
+        "batchPrefixes": ["PN"], "labs": ["LabA"], "growthMaterials": ["SRO"],
+        "substrate": {"treatments": ["o"], "defaultTreatment": "o", "materials": ["STO", "LAO"], "orientations": ["001", "111"]},
+        "libraryId": lib_id, "publishVersion": "pub_fixture",
+    }
+    if with_growth:
+        form["growthContract"] = 2
+        form["growthForms"] = [{
+            "growthType": "PLD", "label": "PLD", "rulesVersion": "1",
+            "fields": [
+                {"tag": "temp", "label": "Temp", "unit": "C", "kind": "double", "required": False, "options": None, "default": None},
+                {"tag": "date", "label": "Date", "unit": "", "kind": "date", "required": False, "options": None, "default": None},
+            ],
+        }]
+    (public_dir / "data" / "new_sample_form.json").write_text(json.dumps(form), encoding="utf-8")
+    (public_dir / "data" / "library.json").write_text(json.dumps({
+        "schemaVersion": 1, "layoutVersion": 2, "libraryId": lib_id, "exportedAt": None, "publishVersion": "pub_fixture",
+        "resultCatalog": {"version": 1, "definitions": []},
+        "sourceSummary": {"sourceRootName": lib_dir.name, "libraryId": lib_id, "exportedAt": None, "publishVersion": "pub_fixture",
+                          "indexVersion": 2, "batchCount": 0, "sampleCount": 0, "chartCount": 0, "chartBytes": 0, "metadataColumnOrder": []},
+        "batches": [], "samples": [],
+        "filters": {"batchIds": [], "sheetNames": [], "substrates": [], "numericTagNames": [], "metadataKeys": [], "assetGroups": []},
+    }), encoding="utf-8")
     res = subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "scripts" / "export_static_library.py"),
-            "--library-root", str(lib_dir),
-            "--output-dir", str(public_dir),
-            "--rules-book-dir", str(rules_dir),
-        ],
+        [sys.executable, str(ROOT / "scripts" / "export_static_library.py"), "--output-dir", str(public_dir)],
         capture_output=True,
         text=True,
     )
