@@ -224,8 +224,11 @@ def test_the_read_tool_of_a_codex_session_stays_in_its_folder(tmp_path):
     for path in ("../answers.json", str(tmp_path / "answers.json"), "link.md", "/etc/hosts", ".", "", None):
         ok, items = blind.read_tool(own, path)
         assert not ok and "outside" in items[0]["text"] and "secret" not in items[0]["text"]
-    for path in ("missing.md", "x" * 5000, "a\0b"):      # a name that no file can have is an answer too, not a crash
-        assert blind.read_tool(own, path) == (False, [{"type": "inputText", "text": "File does not exist."}])
+    assert blind.read_tool(own, "missing.md") == (False, [{"type": "inputText", "text": "File does not exist."}])
+    (own / "odd.md").write_bytes(b"\xff\xfe\x00")
+    for path in ("x" * 5000, "a\0b", "odd.md"):          # the model gets an answer and the session goes on
+        ok, items = blind.read_tool(own, path)
+        assert not ok and items[0]["type"] == "inputText"
 
 
 FAKE = """import json, sys
@@ -282,14 +285,61 @@ def test_an_attempt_without_any_answer_does_not_use_up_the_four(tmp_path, monkey
                                                   {"type": "result", "is_error": not ended, "result": '{"answers": [{"sample": "PN1"}]}' if ended else "usage limit"}])))
     monkeypatch.setattr(blind, "participant", client)
     monkeypatch.setattr(blind.time, "sleep", lambda s: None)
-    blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "m", "jobs": 1, "hours": 1}), folder)
+    blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "m", "effort": "medium", "jobs": 1, "hours": 1}), folder)
     assert len(asked) == 7 and (folder / "logs/session01.jsonl").exists() and len(list((folder / "logs").glob("*.void*.jsonl"))) == 6
     for path in (folder / "logs").glob("session01*.jsonl"):   # one attempt, one file: nothing is appended to an earlier stream
         assert sum(json.loads(line)["type"] == "result" for line in path.read_text().splitlines()) == 1
-    before = (folder / "logs/session01.jsonl").read_bytes()    # another model on the same round stops before it asks or renames anything
-    with pytest.raises(SystemExit, match="holds answers of"):
-        blind.ask(type("A", (), {"sessions": tmp_path / "sessions", "model": "other", "jobs": 1, "hours": 1}), folder)
-    assert len(asked) == 7 and (folder / "logs/session01.jsonl").read_bytes() == before
+
+
+def one_round(tmp_path):
+    folder, place = tmp_path / "claude" / "formal", tmp_path / "sessions/formal/session01"
+    place.mkdir(parents=True)
+    (place / "task.md").write_text("q")
+    blind.save(folder / "sessions.json", [{"id": "session01", "form": "both", "samples": ["PN1"], "files": {"task.md": blind.digest(place / "task.md")}}])
+    blind.save(folder / blind.ANSWERS, {})
+    blind.save(folder / "seal.json", {n: blind.digest(folder / n) for n in (blind.ANSWERS, "sessions.json")})
+    return folder, lambda model: type("A", (), {"round": folder, "sessions": tmp_path / "sessions", "model": model, "effort": "medium", "jobs": 1, "hours": 1})
+
+
+def test_a_round_without_a_valid_answer_fails_and_keeps_its_model(tmp_path, monkeypatch):
+    """Four void attempts: trial names the session, fails and grades nothing. Another model may not go on with that round."""
+    folder, args = one_round(tmp_path)
+    asked = []
+
+    def client(args, place, prompt, log):
+        asked.append(args.model)
+        log.write_text("\n".join(map(json.dumps, [{"type": "assistant", "message": {"model": "m", "content": [{"type": "tool_use", "id": "1", "input": {"file_path": "task.md"}}]}},
+                                                  {"type": "result", "result": "no answer"}])))
+    monkeypatch.setattr(blind, "participant", client)
+    monkeypatch.setattr(blind, "preflight", lambda args: None)
+    monkeypatch.setattr(blind, "judge", lambda *a: pytest.fail("graded"))
+    with pytest.raises(SystemExit, match="NOT complete.*session01"):
+        blind.trial(args("m"))
+    assert len(asked) == 4 and sorted(p.name for p in (folder / "logs").iterdir()) == [f"session01.void{n}.jsonl" for n in (1, 2, 3, 4)]
+    with pytest.raises(SystemExit, match="another model"):
+        blind.trial(args("other"))
+    assert len(asked) == 4
+
+
+def test_every_trial_starts_with_the_preflight_of_its_own_round_and_model(tmp_path, monkeypatch):
+    folder, args = one_round(tmp_path)
+    steps = []
+    monkeypatch.setattr(blind, "preflight", lambda args: steps.append(("preflight", args.round, args.model)))
+    monkeypatch.setattr(blind, "ask", lambda args, folder: steps.append(("ask", folder, args.model)))
+    for model in ("claude", "gpt"):
+        with pytest.raises(SystemExit): blind.trial(args(model))
+    assert steps == [(step, folder.resolve(), model) for model in ("claude", "gpt") for step in ("preflight", "ask")]
+
+
+def test_a_sealed_round_is_not_packed_again(tmp_path):
+    folder, _ = one_round(tmp_path)
+    blind.save(folder / "check.json", {"problems": []})
+    blind.save(folder / "index.json", {})
+    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    with pytest.MonkeyPatch.context() as m, pytest.raises(SystemExit, match="sealed already"):
+        m.setattr(blind, "Results", lambda folder: None)
+        blind.pack(type("A", (), {"round": folder, "sessions": tmp_path / "elsewhere", "repeats": 2}))
+    assert before == {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} and not (tmp_path / "elsewhere").exists()
 
 
 @pytest.mark.parametrize("used, expected", [(0.5, 0), (0.85, 600)])

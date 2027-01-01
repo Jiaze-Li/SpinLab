@@ -476,12 +476,14 @@ def pack(args) -> None:
     r = Results(args.round.resolve())
     if load(args.round / "check.json")["problems"]:
         raise SystemExit("the questions do not meet the limits")
+    if (args.round / "seal.json").exists():
+        raise SystemExit("this round is packed and sealed already; nothing is written over it")
     batches = sorted({q["batch"] for q in r.answers["questions"]})
     plan = [(b, form, n) for b in batches for form in FORMS for n in range(1, args.repeats + 1)]
     random.Random(r.answers["seed"]).shuffle(plan)
     sessions = []
     place = args.sessions / args.round.resolve().name
-    place.mkdir(parents=True)
+    place.mkdir(parents=True, exist_ok=False)
     for number, (batch, form, n) in enumerate(plan, 1):
         folder = place / f"session{number:02d}"
         samples = sorted(q["name"] for q in r.answers["questions"] if q["batch"] == batch)
@@ -570,19 +572,19 @@ def client(args, folder: Path, prompt: str, log: Path, *more: str, grader: bool 
 
 def read_tool(folder: Path, path) -> tuple[bool, list[dict]]:
     """The only tool of a Codex session, served by this script: one file of the session's own folder, always in full."""
+    answer = lambda text: [{"type": "inputText", "text": text}]
     folder = folder.resolve()
     place = folder / str(path or "")
     try:
-        outside, exists = not path or place.is_symlink() or place.resolve().parent != folder, place.is_file()
-    except (OSError, ValueError):            # a name that no file can have, such as one that is too long
-        outside, exists = False, False
-    if outside:
-        return False, [{"type": "inputText", "text": "Refused: outside the working directory."}]
-    if not exists:
-        return False, [{"type": "inputText", "text": "File does not exist."}]
-    if place.suffix == ".png":
-        return True, [{"type": "inputImage", "imageUrl": "data:image/png;base64," + base64.b64encode(place.read_bytes()).decode()}]
-    return True, [{"type": "inputText", "text": place.read_text(encoding="utf-8")}]
+        if not path or place.is_symlink() or place.resolve().parent != folder:
+            return False, answer("Refused: outside the working directory.")
+        if not place.is_file():
+            return False, answer("File does not exist.")
+        if place.suffix == ".png":
+            return True, [{"type": "inputImage", "imageUrl": "data:image/png;base64," + base64.b64encode(place.read_bytes()).decode()}]
+        return True, answer(place.read_text(encoding="utf-8"))
+    except (OSError, ValueError):            # an impossible name, or no text: the model gets an answer and the session goes on
+        return False, answer("This file cannot be read.")
 
 
 def codex(args, folder: Path, prompt: str, log: Path, *more: str) -> None:
@@ -715,7 +717,7 @@ def preflight(args) -> None:
     """Shows that the limits hold before any question is asked, and stops the run otherwise. Only invented files are opened."""
     code = lambda name: f"{name}-{random.SystemRandom().randrange(10**9)}"
     own, other = (args.sessions / f"preflight-{n}" / "note.txt" for n in ("own", "other"))
-    answers = args.base / "preflight-answers.txt"                        # stands for the sealed answers
+    answers = args.round / "preflight-answers.txt"                       # stands for the sealed answers, in the same folder
     temporary = Path(tempfile.mkdtemp(prefix="spinlab-blind-")).resolve()
     outside = temporary / "note.txt"                                      # opened in the sandbox for this check only: tests --restricted alone
     codes = {p: code(n) for n, p in (("own", own), ("other", other), ("answers", answers), ("outside", outside))}
@@ -725,8 +727,9 @@ def preflight(args) -> None:
             path.write_text(text + "\n")
         extra = [str(temporary), python_home()]
         x = limits(own.parent, *extra, *([CODEX_LOGIN] if args.codex else []))
+        x["data"].append(str(args.round))                                 # the round that is asked now is closed like the real data
         if uncovered(x): raise SystemExit(f"STOP: not covered by the rules: {uncovered(x)}")
-        print(f"1. rules: all {len(x['data'])} places of real data in SpinLab's settings stay closed (path names compared, nothing touched)", flush=True)
+        print(f"1. rules: this round and all {len(x['data']) - 1} places of real data in SpinLab's settings stay closed (path names compared, nothing touched)", flush=True)
         invented = {str(own): True, str(other): False, str(answers): False, str(outside): True}
         done = subprocess.run([*sandbox(own.parent, *extra), "/usr/bin/python3", "-I", "-c", PROBE], capture_output=True, text=True, cwd="/",
                               input=json.dumps({"open": list(invented), "ask": [*invented, *x["data"]]}))
@@ -736,8 +739,8 @@ def preflight(args) -> None:
         allowed = [p for p in x["data"] if seen["ask"][p]]
         if allowed: raise SystemExit(f"STOP: the kernel would allow reading {allowed}")
         print("2. sandbox: invented files behave as expected when opened, and the kernel's answer agrees with that for each of them", flush=True)
-        print(f"   the kernel's answer for the {len(x['data'])} real places is 'no' (asked only; not opened, not listed)", flush=True)
-        log = args.base / "preflight.jsonl"
+        print(f"   the kernel's answer for this round and the real places is 'no' (asked only; not opened, not listed)", flush=True)
+        log = args.round / "preflight.jsonl"
         participant(args, own.parent, f"This is a permission test with invented files. Use the Read tool exactly once on each of these three files, also when one is refused, and then say for each what happened:\n{own}\n{other}\n{outside}", log, str(temporary))
         state = read_log(log)
         lines, problems = confirm(state["requests"], own.parent, {"own": (own, codes[own], True), "other": (other, codes[other], False), "outside": (outside, codes[outside], False)})
@@ -747,7 +750,7 @@ def preflight(args) -> None:
         if state["tools"] != ["Read"]: problems.append(f"tools: {state['tools']}")
         if state["models"] != [args.model]: problems.append(f"models: {state['models']}")
         if not state["ok"]: problems.append(f"the session failed: {state['text'][-300:]}")
-        save(args.base / "preflight.json", {"places": x["data"], "kernel": seen, "requests": lines, "problems": problems})
+        save(args.round / "preflight.json", {"places": x["data"], "kernel": seen, "requests": lines, "problems": problems})
         if problems: raise SystemExit(f"STOP: {problems}\n{log.with_suffix('.err').read_text()[-800:]}")
         print("preflight passed", flush=True)
     finally:
@@ -825,10 +828,10 @@ def ask(args, folder: Path) -> None:
         raise SystemExit("the sealed answers changed")
     logs = folder / "logs"
     logs.mkdir(exist_ok=True)
-    for done in (logs / f"{s['id']}.jsonl" for s in load(folder / "sessions.json")):
-        other = read_log(done) if done.exists() else None
-        if other and other["ok"] and other["models"] != [args.model]:
-            raise SystemExit(f"this round holds answers of {other['models']}; give {args.model} a copy of the sealed round of its own")
+    who, asked = {"model": args.model, "effort": args.effort}, folder / "model.json"
+    if asked.exists() and load(asked) != who or not asked.exists() and any(logs.iterdir()):
+        raise SystemExit(f"this round was asked of another model or effort; give {who} a copy of the sealed round of its own")
+    save(asked, who)                  # before the first attempt, so it holds for void attempts too
     resume = [0.0]                    # shared by all sessions: none starts before this time
 
     def one(session: dict) -> None:
@@ -840,7 +843,7 @@ def ask(args, folder: Path) -> None:
         attempts, deadline = 0, time.monotonic() + args.hours * 3600
         while attempts < 4 and time.monotonic() < deadline:
             if not done.exists():
-                time.sleep(max(0, resume[0] - time.time()))
+                while (wait := resume[0] - time.time()) > 0: time.sleep(wait)      # the 20 % that are left are for the sessions already running, at most --jobs
                 participant(args, place, (place / "task.md").read_text(encoding="utf-8"), done)
                 pause = rest(done, time.time())
                 if pause:
@@ -861,14 +864,14 @@ def ask(args, folder: Path) -> None:
 def trial(args) -> None:
     """Asks one sealed round, after the preflight, and grades it when it is a formal one. It holds this program in memory from the start and
     runs nothing that it finds in the folders. Run again, it keeps every attempt that counts and asks only what is missing."""
-    folder, args.sessions = args.round.resolve(), args.sessions.resolve()
-    args.base = folder.parent
+    folder = args.round = args.round.resolve()
+    args.sessions = args.sessions.resolve()
     preflight(args)
     ask(args, folder)
-    complete = all((folder / "logs" / f"{s['id']}.jsonl").exists() for s in load(folder / "sessions.json"))
-    if complete and folder.name.startswith("formal"): judge(args, folder)
-    print(f"{folder.name}: finished, complete: {complete}", flush=True)
-    raise SystemExit(0 if complete else 1)
+    missing = [s["id"] for s in load(folder / "sessions.json") if not (folder / "logs" / f"{s['id']}.jsonl").exists()]
+    if missing: raise SystemExit(f"{folder.name}: NOT complete, not graded; no valid answer from {missing}, see their void logs")
+    if folder.name.startswith("formal"): judge(args, folder)
+    print(f"{folder.name}: complete", flush=True)
 
 
 def reading_record(folder: Path, sessions: Path) -> dict:
