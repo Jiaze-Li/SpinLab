@@ -18,7 +18,7 @@ The static exporter checks the Library layout before touching the previous expor
 
 - To change Web Library UI, edit `Resources/WebLibraryTemplate/`
 - Do not manually edit `<web_repo>/public/app.js` or `styles.css` as the primary fix
-- Have Jack install the merged `main` (agents never install) so `SpinLab.app/Contents/Resources/Publish/` carries the updated templates and scripts, or pass explicit paths to `./scripts/publish_web_library.sh`:
+- On Jack’s Mac, the [automatic update](../AGENTS.md#change-closeout) delivers templates and scripts to `SpinLab.app/Contents/Resources/Publish/`. Installation alone does not verify site publication. Agents never install or publish from a checkout. For a manual publication, the owner can pass explicit paths to `./scripts/publish_web_library.sh`:
 
   ```bash
   ./scripts/publish_web_library.sh --library-root <library_path> --web-repo <web_repo_path>
