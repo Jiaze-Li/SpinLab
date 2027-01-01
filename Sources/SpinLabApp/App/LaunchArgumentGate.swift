@@ -13,12 +13,13 @@ enum LaunchArgumentGate {
 
     /// What this binary does without a window.
     enum Tool: Equatable {
-        case backup, agent, backgroundIntake
+        case backup, agent, backgroundIntake, webExport
 
         init?(flag: String) {
             switch flag {
             case InboxAgentCommandLine.flag: self = .agent
             case BackgroundPhoneIntake.flag: self = .backgroundIntake
+            case WebLibraryExportCommand.flag: self = .webExport
             case _ where LibraryBackupCommand.modes.contains(flag): self = .backup
             default: return nil
             }
@@ -30,6 +31,7 @@ enum LaunchArgumentGate {
             case .backup: LibraryBackupCommand.launch(arguments: arguments)
             case .agent: InboxAgentCommandLine.launch(arguments: arguments)
             case .backgroundIntake: BackgroundPhoneIntake.launch(arguments: arguments)
+            case .webExport: WebLibraryExportCommand.launch(arguments: arguments)
             }
         }
     }

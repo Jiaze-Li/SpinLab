@@ -39,4 +39,4 @@ def test_the_app_starts_scripts_only_through_the_place_that_protects_the_bundle(
 
 def test_every_bundled_script_that_imports_the_package_is_covered() -> None:
     importers = {p.name for p in SCRIPTS.glob("*.py") if "from web_library_export" in p.read_text(encoding="utf-8")}
-    assert importers == {"export_static_library.py", "publish_research_topics.py", "validate_web_library.py"}
+    assert importers == {"export_static_library.py", "publish_research_topics.py"}

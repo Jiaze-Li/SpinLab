@@ -116,19 +116,13 @@ def test_mobile_phase3_note_chrome_e2e(tmp_path: Path) -> None:
     )
 
     out_dir = tmp_path / "web-out"
+    swift_bin = ROOT / ".build" / "debug" / "SpinLabApp"
+    subprocess.run(
+        [str(swift_bin), "--export-web-library", "--library-root", str(lib), "--output-dir", str(out_dir), "--rules-book-dir", str(rules)],
+        check=True, capture_output=True, text=True,
+    )
     export_proc = subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "scripts" / "export_static_library.py"),
-            "--library-root",
-            str(lib),
-            "--output-dir",
-            str(out_dir),
-            "--rules-book-dir",
-            str(rules),
-            "--template-dir",
-            str(ROOT / "Resources" / "WebLibraryTemplate"),
-        ],
+        [sys.executable, str(ROOT / "scripts" / "export_static_library.py"), "--output-dir", str(out_dir), "--template-dir", str(ROOT / "Resources" / "WebLibraryTemplate")],
         capture_output=True,
         text=True,
         check=False,

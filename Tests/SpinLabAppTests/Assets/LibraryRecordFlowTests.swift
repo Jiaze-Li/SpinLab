@@ -93,8 +93,13 @@ struct LibraryRecordFlowTests {
             let rulesPaths = RulesConfigPaths(configDirectoryURL: rulesBook)
             RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: rulesPaths)
             try Data(#"{"registry":{"labOptions":["Lab A"],"growthMaterialOptions":["SRO"]}}"#.utf8).write(to: rulesPaths.libraryImportRulesURL)
-            let (status, output) = try Self.runExport(libraryRoot: root, outputDirectory: exportDirectory, rulesBook: rulesBook)
-            #expect(status == 0, "\(output)")
+            let exportResult = try WebLibrarySnapshotExporter.export(
+                libraryRoot: root,
+                outputDir: exportDirectory,
+                rulesBookDir: rulesBook,
+                log: { _ in }
+            )
+            #expect(exportResult.fatal == false)
             let exported = FileManager.default.enumerator(at: exportDirectory, includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL } ?? []
             #expect(exported.contains { $0.pathExtension == "json" && ((try? String(contentsOf: $0, encoding: .utf8))?.contains("PN501") ?? false) },
                     "the export lists the existing Batch")
@@ -121,26 +126,6 @@ struct LibraryRecordFlowTests {
     }
 
     // MARK: Helpers
-
-    /// Runs the repository's `scripts/export_static_library.py`, the export behind Publish.
-    /// Always given a temporary seeded Rules Book: the script's default would read the user's configured one.
-    static func runExport(libraryRoot: URL, outputDirectory: URL, rulesBook: URL) throws -> (Int32, String) {
-        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = [
-            "python3", repository.appending(path: "scripts/export_static_library.py").path,
-            "--library-root", libraryRoot.path, "--output-dir", outputDirectory.path, "--rules-book-dir", rulesBook.path,
-        ]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        try process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
-    }
 
     static let phoneNewSample = #"{"kind":"newSample","growthContract":2,"batch":"PN901","growthType":"pld","growth":{"material":"SRO","growthTemperature":"700","oxygenPressure":"100 mT","growthPulseCount":"2000"},"rulesVersion":"growth-tags-1+e8170b968f98","substrateTreatment":"","substrateMaterial":"STO","substrateOrientation":"001","purpose":"","note":"","growthMaterial":"SRO"}"#
 

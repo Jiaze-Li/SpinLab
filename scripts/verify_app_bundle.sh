@@ -42,9 +42,7 @@ for required_script in \
   "scripts/export_static_library.py" \
   "scripts/web_library_export/__init__.py" \
   "scripts/web_library_export/common.py" \
-  "scripts/web_library_export/chart_assets.py" \
   "scripts/web_library_export/templates.py" \
-  "scripts/web_library_export/builders.py" \
   "scripts/validate_web_library.py" \
   "scripts/check_web_library_page.py" \
   "scripts/check_web_library_changes.py" \

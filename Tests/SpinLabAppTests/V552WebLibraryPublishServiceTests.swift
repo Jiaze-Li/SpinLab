@@ -18,7 +18,7 @@ struct V552WebLibraryPublishServiceTests {
             """
         )
 
-        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ])
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ], exportSnapshot: false)
         let lines = PublishOutputCollector()
 
         let exitCode = try await service.publishWebLibrary(
@@ -47,7 +47,7 @@ struct V552WebLibraryPublishServiceTests {
             printf 'args=%s\\n' "$*"
             """
         )
-        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ])
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ], exportSnapshot: false)
         let lines = PublishOutputCollector()
         _ = try await service.publishWebLibrary(
             publishRootURL: repoRoot,
@@ -72,7 +72,7 @@ struct V552WebLibraryPublishServiceTests {
         let scripts = bundle.appending(path: "scripts")
         try "import neighbour\n".write(to: scripts.appending(path: "main.py"), atomically: true, encoding: .utf8)
         try "print('imported')\n".write(to: scripts.appending(path: "neighbour.py"), atomically: true, encoding: .utf8)
-        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: bundle).path ])
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: bundle).path ], exportSnapshot: false)
         let before = try FileManager.default.subpathsOfDirectory(atPath: bundle.path).sorted()
         let lines = PublishOutputCollector()
         _ = try await service.publishWebLibrary(
@@ -101,7 +101,8 @@ struct V552WebLibraryPublishServiceTests {
         }
         let service = WebLibraryPublishService(
             toolSearchPaths: [try makeFakeToolsDirectory(in: repoRoot).path],
-            isolation: .init(configDirectory: config, libraryRoot: repoRoot.appending(path: "iso-library"))
+            isolation: .init(configDirectory: config, libraryRoot: repoRoot.appending(path: "iso-library")),
+            exportSnapshot: false
         )
         let lines = PublishOutputCollector()
         _ = try await service.publishWebLibrary(
@@ -151,7 +152,8 @@ struct V552WebLibraryPublishServiceTests {
         let toolsDir = try makeFakeToolsDirectory(in: repoRoot)
         let service = WebLibraryPublishService(
             shellURL: URL(fileURLWithPath: "/no/such/shell"),
-            toolSearchPaths: [toolsDir.path]
+            toolSearchPaths: [toolsDir.path],
+            exportSnapshot: false
         )
 
         let outcome: String = await withTaskGroup(of: String.self) { group in
@@ -191,7 +193,7 @@ struct V552WebLibraryPublishServiceTests {
             """
         )
 
-        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ])
+        let service = WebLibraryPublishService(toolSearchPaths: [ try makeFakeToolsDirectory(in: repoRoot).path ], exportSnapshot: false)
         let lines = PublishOutputCollector()
 
         let exitCode = try await service.publishWebLibrary(

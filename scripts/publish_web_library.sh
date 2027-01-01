@@ -18,6 +18,8 @@ harness_path="${SPINLAB_PAGE_CHECK_HARNESS_PATH:-}"
 rules_book_dir="${SPINLAB_RULES_BOOK_DIR:-}"
 # Fingerprint of a held set of removals that a person agreed to publish (printed in the HELD line).
 allow_removals=""
+skip_data_export=0
+spinlab_bin="${SPINLAB_APP_BIN:-}"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -47,6 +49,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --allow-removals)
             allow_removals="${2:-}"
+            shift 2
+            ;;
+        --skip-data-export)
+            skip_data_export=1
+            shift
+            ;;
+        --spinlab-bin)
+            spinlab_bin="${2:-}"
             shift 2
             ;;
         *)
@@ -112,18 +122,37 @@ fi
 
 export_output_dir="$web_repo/public"
 
-export_args=(
-    --library-root "$library_root"
-    --output-dir "$export_output_dir"
-    --template-dir "$template_dir"
-    --schema-path "$schema_path"
-)
-if [[ -n "$rules_book_dir" ]]; then
-    export_args+=(--rules-book-dir "$rules_book_dir")
+if [[ $skip_data_export -eq 0 ]]; then
+    if [[ -z "$spinlab_bin" ]]; then
+        if [[ -x "$publish_root/../../MacOS/SpinLab" ]]; then
+            spinlab_bin="$publish_root/../../MacOS/SpinLab"
+        elif [[ -x "$publish_root/.build/debug/SpinLabApp" ]]; then
+            spinlab_bin="$publish_root/.build/debug/SpinLabApp"
+        elif [[ -x "$publish_root/.build/release/SpinLabApp" ]]; then
+            spinlab_bin="$publish_root/.build/release/SpinLabApp"
+        fi
+    fi
+    if [[ -z "$spinlab_bin" || ! -x "$spinlab_bin" ]]; then
+        log "Cannot find SpinLab executable for data export; pass --spinlab-bin or set SPINLAB_APP_BIN."
+        exit 1
+    fi
+    swift_export_args=(
+        --export-web-library
+        --library-root "$library_root"
+        --output-dir "$export_output_dir"
+        --schema-path "$schema_path"
+    )
+    if [[ -n "$rules_book_dir" ]]; then
+        swift_export_args+=(--rules-book-dir "$rules_book_dir")
+    fi
+    log "Exporting static library data with SpinLab..."
+    "$spinlab_bin" "${swift_export_args[@]}"
 fi
 
-log "Exporting static library snapshot..."
-python3 "$publish_root/scripts/export_static_library.py" "${export_args[@]}"
+log "Copying Web Library templates..."
+python3 "$publish_root/scripts/export_static_library.py" \
+    --output-dir "$export_output_dir" \
+    --template-dir "$template_dir"
 
 log "Validating web library snapshot..."
 python3 "$publish_root/scripts/validate_web_library.py" \
