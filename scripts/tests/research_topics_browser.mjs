@@ -24,6 +24,7 @@ const requested = [];
 // Halfway, because Chrome itself repeats a request that got no answer at all, but only on a reused connection.
 const cut = new Map();
 let lateScript = null; // a script path answered late, as on a slow connection
+let planSaved = false; // SpinLab has saved the edit of the Research Plan
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   let path = decodeURIComponent(url.pathname);
@@ -36,9 +37,11 @@ const server = http.createServer((req, res) => {
     if (path === '/data/library.json') return reply({ layoutVersion: 2, libraryId: 'test-plan', samples: [] });
     if (path === '/api/research-plan') return reply(req.method === 'POST'
       ? { markdown: '# Suggested <img src=x>' }
+      : planSaved ? { revision: 2, markdown: '# Suggested <img src=x>', canDraft: true }
       : { revision: 1, markdown: '# Original', canDraft: true });
     if (path === '/api/ops') return reply({ status: 'accepted' });
-    if (path === '/api/ops/status') return reply({ operations: [] });
+    if (path === '/api/ops/status') return reply({ operations: planSaved
+      ? url.searchParams.get('ids').split(',').map((id) => ({ operation_id: id, status: 'applied', receipt: null })) : [] });
   }
   // Exercise the deployed routes as well as an ordinary static server.
   if (path.startsWith('/pages/')) {
@@ -219,6 +222,11 @@ try {
     assert.deepEqual(await run(`SpinLabMobileStore.listOutbox().then(items => items.map(i =>
       [i.kind, i.target_library_id, i.baseline.revision, i.payload.markdown, i.status]))`),
       [['researchPlanSet', 'test-plan', '1', '# Suggested <img src=x>', 'accepted']]);
+    // Nobody presses Check status: the open window finds the saved edit itself.
+    planSaved = true;
+    await until(() => run(`document.querySelector('.rs-plan [role=status]').textContent === 'Saved in SpinLab · v2'`), 'saved plan without a press');
+    assert.equal(await run(`document.querySelector('[data-editor]').readOnly`), false);
+    planSaved = false;
     await run(`SpinLabMobileStore.listOutbox().then(([item]) => SpinLabMobileStore.removeOutboxRecord(item.operation_id))`);
     await run(`document.querySelector('[data-close]').click()`);
 

@@ -88,7 +88,7 @@ The export gives every plot and loop a `test` (`Sources/SpinLabApp/Publish/Logic
 
 ## Research topic pages
 
-Research Plan opens the single Library-wide Markdown editor on the Research list and topic pages for a V2 export with a Library ID. Import and optional AI suggestions are previews. Confirm and save queues an edit for SpinLab. Pending edits are labelled separately from the last acknowledged version. Check status to see confirmation or compare a rejected edit. Only the report's optional revision number is part of the published update.
+Research Plan opens the single Library-wide Markdown editor on the Research list and topic pages for a V2 export with a Library ID. Import and optional AI suggestions are previews. Confirm and save queues an edit for SpinLab. Pending edits are labelled separately from the last acknowledged version. While an edit waits for SpinLab, the open window checks every few seconds and shows the saved version or the rejected edit to compare. Check status asks at once. Only the report's optional revision number is part of the published update.
 
 The site needs the matching plan endpoint behind its existing email access policy. People with site access can see and change the plan. An explicit drafting request sends the editor text and the instruction to the configured model. No binding is needed to write Markdown.
 
