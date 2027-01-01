@@ -148,7 +148,7 @@ final class InboxFeatureStore {
     }
 
     func startImportFiles(
-        from urls: [URL],
+        from urls: [URL], archiveCompanions: [String: [String]] = [:],
         inboxImportFilter: InboxImportFilterService,
         importPipeline: SpinLabImportPipeline,
         excludedOriginalFilePaths: Set<String>,
@@ -214,7 +214,8 @@ final class InboxFeatureStore {
                     originalFileURL: url
                 )
 
-                let parsed = importPipeline.importFiles([file])
+                var parsed = importPipeline.importFiles([file])
+                if !parsed.isEmpty { parsed[0].archiveCompanions = archiveCompanions[url.resolvingSymlinksInPath().path] }
                 if parsed.isEmpty {
                     self.importProgressState.failedCount += 1
                 } else {

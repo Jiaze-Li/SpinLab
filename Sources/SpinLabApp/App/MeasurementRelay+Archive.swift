@@ -96,28 +96,24 @@ extension MeasurementRelay {
                     companions = Set(grouped.measurements.flatMap(\.files).map(\.relativePath))
                     groupedFolder = folder
                 }
-                guard candidates.contains(relative) else {
-                    var other = pending
-                    other.triedAt = now
-                    if companions.contains(relative) {
-                        other.state = "done"
-                        other.checked = "companion"
-                        other.problems = []
-                    } else {
-                        other.state = "stopped"
-                        other.problems = ["No measurement claims this archive file. Check its name or the import rules."]
-                    }
-                    if other.state != pending.state || other.problems != pending.problems { lines.append(other.line(path)) }
-                    entries[path]?.pending = other
-                    continue
+                // Keep every outcome in the inventory. The next scan uses the same isDue retry
+                // policy as Downloads, including failures and files that have no owner yet.
+                var attempt = Batch(signature: signature, seenAt: pending.seenAt, state: "stopped",
+                                    answers: pending.answers, triedAt: now)
+                if candidates.contains(relative) {
+                    let request = InboxAgentPreviewService.Request(inputRoot: folder, libraryRoot: libraryRoot, archiveRoot: folder,
+                        answers: pending.answers, rulesBook: rules, archiveInput: relative)
+                    do { try steps(request, libraryRoot: libraryRoot, batch: &attempt) }
+                    catch { attempt.problems.append(error.localizedDescription) }
+                } else if companions.contains(relative) {
+                    attempt.state = "done"
+                    attempt.checked = "companion"
+                } else {
+                    attempt.problems = ["No measurement claims this archive file. Check its name or the import rules."]
                 }
-                let request = InboxAgentPreviewService.Request(inputRoot: folder, libraryRoot: libraryRoot, archiveRoot: folder,
-                    answers: pending.answers, rulesBook: rules, archiveInput: relative)
-                var batch = Batch(signature: signature, seenAt: pending.seenAt, state: "stopped", answers: pending.answers, triedAt: now)
-                do { try steps(request, libraryRoot: libraryRoot, batch: &batch) }
-                catch { batch.problems.append(error.localizedDescription) }
-                if batch.state != pending.state || batch.problems != pending.problems { lines.append(batch.line(path)) }
-                entries[path]?.pending = batch
+                entry.pending = attempt
+                entries[path] = entry
+                if attempt.state != pending.state || attempt.problems != pending.problems { lines.append(attempt.line(path)) }
             }
             for path in Set(entries.keys).subtracting(seen) where entries[path]?.warning == nil {
                 entries[path]?.warning = "missing"

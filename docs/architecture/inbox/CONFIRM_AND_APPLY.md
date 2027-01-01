@@ -24,6 +24,10 @@ Apply Selected takes the selected item if eligible. Apply All takes every eligib
 
 ## Apply (`InboxArchiveApplyService.apply`)
 
+Folder drops retain the scanner's relative companion paths on the pending item. Manual Apply verifies every
+selected file together. A single file drop, an older pending item without that list, or a file added after the
+drop cannot bring new neighbours into the archive.
+
 Manual Apply passes the confirmed target, workflow and device to the same archive placement, append-only writer and
 readback used by [the relay](AGENT_CLI.md#measurement-relay-relay). A missing route, question or failed readback
 keeps the item pending. The original path supplies provenance and the confirmed draft stays authoritative. Only the

@@ -269,6 +269,15 @@ struct InboxAgentOtherFilesTests {
             let service = Self.makeService()
 
             let plan = service.preview(f.request)
+            var selected = f.request
+            selected.inputRoot = f.input.appending(path: "BATCH")
+            selected.archiveRoot = selected.inputRoot
+            try Self.write("t,v\n1,2\n", Self.csv, in: selected.inputRoot)
+            selected.archiveInput = Self.csv
+            let one = service.preview(selected)
+            #expect(one.unreadable.isEmpty)
+            #expect(one.measurements.count == 1)
+            try FileManager.default.removeItem(at: selected.inputRoot.appending(path: Self.csv))
             #expect(plan.unreadable == ["BATCH/locked"])
             #expect(plan.counts.unreadable >= 1)
             #expect(plan.inputCleanup.first { $0.path == "BATCH/locked" }?.action == "keep")

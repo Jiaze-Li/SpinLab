@@ -282,22 +282,35 @@ struct InboxAgentApplyService {
     func archiveConfirmed(_ pending: SpinLabDomain.PendingImport, draft: PendingImportConfirmationDraft,
                           libraryRoot: URL, roots: [String: URL]) throws -> SpinLabDomain.PendingImport {
         let url = URL(fileURLWithPath: pending.sourceFilePath)
-        let folder = url.deletingLastPathComponent()
+        let folder = InboxAgentMeasurementScanner.runFolder(of: url)
         let library = previewService.loadLibrary(libraryRoot)
         guard let uid = draft.v2Targets.first?.sampleUID, let sample = library.sample(uid: uid) else {
             throw AppError.validation("The confirmed sample is unavailable.")
         }
         let router = InboxAgentArchiveRouter(inputRoot: folder, explicit: nil, libraryRoot: libraryRoot,
-                                             byPrefix: roots, allowed: { _ in true }, probe: previewService.scanner.probe)
+                                             byPrefix: roots, allowed: { IsolatedLaunch.active?.authorizes($0) ?? true }, probe: previewService.scanner.probe)
         let route = router.route(batch: sample.batchId)
         guard let root = route.planner.archiveRoot else {
             throw AppError.validation(route.detail ?? "Choose a personal archive before importing.")
         }
         var item = InboxAgentPreview.Measurement.placeholder
-        item.analysisInput = url.lastPathComponent
+        item.analysisInput = InboxAgentMeasurementScanner.relativePath(of: url, root: folder)
         item.folder = "."
         item.files = [InboxAgentMeasurementScanner.ScannedFile(url: url, relativePath: item.analysisInput, role: "analysisInput",
             bytes: nil, state: previewService.scanner.probe.state(url)).plannedEntry]
+        if let companions = pending.archiveCompanions, !companions.isEmpty {
+            // Use only paths captured by the drop scan. Later arrivals cannot join or split this group.
+            let input = InboxAgentArchiveWriter(archiveRoot: folder)
+            for path in companions {
+                guard let file = input.destination(for: path), InboxAgentArchivePlanner.isInside(file, of: folder),
+                      try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+                      previewService.scanner.probe.state(file) == .local else {
+                    throw AppError.validation("A companion file is unavailable. Check the run and retry.")
+                }
+                item.files.append(InboxAgentMeasurementScanner.ScannedFile(url: file, relativePath: path,
+                    role: "companion", bytes: nil, state: .local).plannedEntry)
+            }
+        }
         item.sample.sampleUID = uid
         item.workflow = .init(value: draft.workflowID, source: "answer", rule: nil)
         item.conditions = draft.conditionValues.mapValues { .init(value: $0, source: "answer", rule: nil) }

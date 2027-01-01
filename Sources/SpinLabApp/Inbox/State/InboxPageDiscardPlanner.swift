@@ -23,7 +23,8 @@ struct InboxPageDiscardPlanner {
         folders: [URL],  // dropped folders and files
         supportedExtensions: Set<String>,
         ignoredExtensions: Set<String>,
-        archiveRoots: [String: URL]
+        archiveRoots: [String: URL],
+        onGroup: (String, [String]) -> Void = { _, _ in }
     ) -> [InboxPageDiscardGroup] {
         var groups: [InboxPageDiscardGroup] = []
         func add(_ group: InboxPageDiscardGroup?) {
@@ -38,8 +39,8 @@ struct InboxPageDiscardPlanner {
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { continue }
             add(isDirectory.boolValue
-                ? planned(root: url, only: nil, supportedExtensions, ignoredExtensions, archiveRoots)
-                : planned(root: InboxAgentMeasurementScanner.runFolder(of: url), only: url, supportedExtensions, ignoredExtensions, archiveRoots))
+                ? planned(root: url, only: nil, supportedExtensions, ignoredExtensions, archiveRoots, onGroup)
+                : planned(root: InboxAgentMeasurementScanner.runFolder(of: url), only: url, supportedExtensions, ignoredExtensions, archiveRoots, onGroup))
         }
         return groups
     }
@@ -47,7 +48,8 @@ struct InboxPageDiscardPlanner {
     /// The discards under `root`; for a file dropped on its own (`only`), just that file, decided per measurement from
     /// its run folder.
     private func planned(
-        root: URL, only: URL?, _ supportedExtensions: Set<String>, _ ignoredExtensions: Set<String>, _ archiveRoots: [String: URL]
+        root: URL, only: URL?, _ supportedExtensions: Set<String>, _ ignoredExtensions: Set<String>, _ archiveRoots: [String: URL],
+        _ onGroup: (String, [String]) -> Void
     ) -> InboxPageDiscardGroup? {
         let router = InboxAgentArchiveRouter(
             inputRoot: root, explicit: nil, libraryRoot: nil, byPrefix: archiveRoots, probe: scanner.probe
@@ -56,6 +58,17 @@ struct InboxPageDiscardPlanner {
             inputRoot: root, supportedExtensions: supportedExtensions, ignoredExtensions: ignoredExtensions,
             discardsEmpty: !router.inputIsInsideArchive, shallow: only != nil
         )
+        // A single file drop never authorizes copying its neighbours.
+        if only == nil {
+            for measurement in scan.measurements where measurement.analysisInput.discard == nil && measurement.files.count > 1 {
+                let input = measurement.analysisInput.url
+                let folder = InboxAgentMeasurementScanner.runFolder(of: input)
+                let companions = measurement.files.filter { $0.role != "analysisInput" }.map {
+                    InboxAgentMeasurementScanner.relativePath(of: $0.url, root: folder)
+                }
+                onGroup(input.resolvingSymlinksInPath().path, companions)
+            }
+        }
         var discarded = scan.discardedFiles
         if let only {
             let target = only.standardizedFileURL.resolvingSymlinksInPath().path

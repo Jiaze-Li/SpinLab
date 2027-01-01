@@ -628,6 +628,8 @@ extension SpinLabDomain {
     }
 
     package struct PendingImport: Identifiable, Codable, Hashable {
+        /// Companion paths relative to the instrument run, only for files selected together.
+        package var archiveCompanions: [String]?
         package var id: UUID = UUID()
         package var workflow: WorkflowKind = .amrPhe
         package var fileName: String

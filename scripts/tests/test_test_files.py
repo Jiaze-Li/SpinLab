@@ -66,6 +66,28 @@ class AlwaysDeleted(unittest.TestCase):
         process.stdout.close()
         self.assertTrue(gone(folder) and gone(twin(folder)), folder)
 
+    def test_collision_retries_without_touching_existing_folder(self):
+        code = """
+import test_files
+from unittest.mock import patch
+original = test_files.Path.mkdir
+attempts = []
+def collide(path, *args, **kwargs):
+    attempts.append(path)
+    if len(attempts) == 1:
+        raise FileExistsError()
+    return original(path, *args, **kwargs)
+with patch.object(test_files.Path, 'mkdir', collide):
+    folder = test_files.enter()
+    assert folder != attempts[0]
+print(folder)
+"""
+        result = subprocess.run([sys.executable, "-c", code], cwd=RUNNER.parent, env=FRESH,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        folder = Path(result.stdout.strip())
+        self.assertTrue(gone(folder) and gone(twin(folder)))
+
     def test_private_suffix_cannot_name_a_measurement_batch(self):
         process, folder = start("exit 0")
         process.communicate(timeout=30)

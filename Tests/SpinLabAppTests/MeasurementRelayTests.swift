@@ -176,6 +176,13 @@ struct MeasurementRelayTests {
             #expect(inventory["3w/second/instrument.log"]?.pending?.checked == "companion")
             #expect(inventory["unassigned/instrument.unknown"]?.pending?.state == "stopped")
             #expect(status.contains { $0.contains("instrument.unknown") })
+            // A stopped entry must still be due after a restart, even when its bytes never changed.
+            try FileManager.default.copyItem(at: added, to: loose.deletingLastPathComponent().appending(path: Self.file))
+            _ = await world.run(at: Self.noon.addingTimeInterval(2500))
+            _ = await world.run(at: Self.noon.addingTimeInterval(3000))
+            let retried = try #require(try world.relay.store.load().archives?.values.first)
+            #expect(retried["unassigned/instrument.unknown"]?.pending?.checked == "companion")
+            #expect(retried["unassigned/" + Self.file]?.pending?.state == "done")
             #expect(try world.storedCount() == 1)
         }
     }

@@ -75,16 +75,17 @@ final class InboxFacade {
         let persist = persistInteractionSnapshotIfReady
         let select = selectFirstImportedPendingAndFocusInbox
         // Empty measurements and stray logs are planned for discarding with the agent CLI's scan and never imported.
+        var companions: [String: [String]] = [:]
         let discards = discardPlanner.plan(
             folders: urls,
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions,
             archiveRoots: archiveRootsByPrefix()
-        )
+        ) { companions[$0] = $1 }
         inboxStore.addPendingDiscards(discards)
         let discardedPaths = discards.reduce(into: Set<String>()) { $0.formUnion($1.importPaths) }
         inboxStore.startImportFiles(
-            from: urls,
+            from: urls, archiveCompanions: companions,
             inboxImportFilter: inboxImportFilter,
             importPipeline: importPipeline,
             excludedOriginalFilePaths: existingImportedOriginalPaths().union(discardedPaths),

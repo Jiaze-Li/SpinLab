@@ -41,16 +41,23 @@ def enter() -> Path:
     else:
         bases = [tempfile.gettempdir()]
     # Match the Swift harness. Digits in a random ancestor can look like a batch or a temperature.
-    name = PREFIX + "".join(secrets.choice(string.ascii_lowercase) for _ in range(16))
-    folders = [Path(base) / name for base in bases]
-    folder = folders[0]
-    folder.mkdir(mode=0o700)
-    if len(folders) == 2:
+    for _ in range(tempfile.TMP_MAX):
+        name = PREFIX + "".join(secrets.choice(string.ascii_lowercase) for _ in range(16))
+        folders = [Path(base) / name for base in bases]
+        folder = folders[0]
         try:
-            folders[1].mkdir(mode=0o700)
-        except OSError:
-            folder.rmdir()  # only the empty folder we just created
-            raise
+            folder.mkdir(mode=0o700)
+            if len(folders) == 2:
+                try:
+                    folders[1].mkdir(mode=0o700)
+                except OSError:
+                    folder.rmdir()  # only the empty folder we just created
+                    raise
+        except FileExistsError:
+            continue
+        break
+    else:
+        raise FileExistsError("Cannot allocate a private test folder")
     reader, writer = os.pipe()
     subprocess.run([str(REAPER), *map(str, folders)], stdin=reader, stdout=subprocess.DEVNULL,
                    start_new_session=True, check=True)
