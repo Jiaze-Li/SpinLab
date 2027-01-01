@@ -81,6 +81,18 @@ matches HFE for both +H→−H→+H and −H→+H→−H scans. WA reads the rem
 from HFE when the loop is not square or the background estimate is off; the scaling step
 warns when the two differ by more than 20 %.
 
+**Quality of one loop** (`ThreeOmegaLoopExtraction.quality`, on the corrected loop). It tells how far the values can be
+trusted and changes none of them; `analyze run` reports it and the screening condition `higheronly` uses it.
+
+- Noise of a point: RMS of the second differences `V(i−1) − 2V(i) + V(i+1)` of neighbours beyond `0.7·Hmax` on one side,
+  divided by √6.
+- Error of HFE: half the quadrature sum of the errors of `b⁺` and `b⁻`, from the larger of that noise and the scatter about
+  the two lines. It is the error of one sweep; repeats can scatter more.
+- HFE within noise: the value of the two lines also where the 10 % limit above fails, as long as the two branches are apart
+  by less than 3 times the error of that distance. HFE itself stays absent there.
+- Even part: `|(V(+H) + V(−H))/2 − V(0)|`, averaged over 0.9 to 1.02 of the largest field that both sides reach. It does not
+  reverse with the field, as magnetoresistance does.
+
 **Hc.** On the corrected R1ω / R3ω loop, find where each sweep direction crosses the
 mid-level `(max + min)/2` (linear interpolation between adjacent samples in scan order).
 Crossings within `0.05·Hmax` of each other are one transition and are averaged; farther apart

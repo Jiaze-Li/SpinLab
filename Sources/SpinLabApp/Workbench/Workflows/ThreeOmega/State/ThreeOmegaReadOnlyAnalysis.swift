@@ -196,6 +196,9 @@ enum ThreeOmegaReadOnlyAnalysis {
         /// The component that carries no signal against the signal, for the analysed harmonic and the 1ω control (nil without 1ω).
         var phase: ThreeOmegaPhaseCheck
         var controlPhase: ThreeOmegaPhaseCheck?
+        /// Noise, HFE error and even part of the analysed harmonic and of the 1ω control, in ohm.
+        var quality: ThreeOmegaLoopExtraction.Quality?
+        var controlQuality: ThreeOmegaLoopExtraction.Quality?
         /// Doubts and diagnostics of the reader (loops, phase, left-out rows, HFE/WA apart).
         var warnings: [String]
     }
@@ -525,6 +528,14 @@ enum ThreeOmegaReadOnlyAnalysis {
             ("\(n)ω Hc", finite(r.hc3omega), { hcReason(r.r3omega) }),
         ]
         let missing = absences.filter { $0.1 == nil }.map { Absence(quantity: $0.0, reason: $0.2() ?? "the value is not finite") }
+        // The loops the extractions read, in ohm.
+        let fitter = ThreeOmegaFitUseCase(), signals = reading.signals
+        func quality(_ values: [Double]) -> ThreeOmegaLoopExtraction.Quality? {
+            guard values.contains(where: \.isFinite) else { return nil }
+            return ThreeOmegaLoopExtraction.quality(
+                field: signals.field, loop: fitter.correctedLoop(field: signals.field, values: values), settings: fitter.extractionSettings
+            )
+        }
         return Sweep(
             datasetID: read.datasetID, datasetRevision: read.revision, sourceID: read.sourceID, sampleUID: read.sampleUID, harmonic: n,
             device: r.device, deviceAngleDeg: ThreeOmegaDeviceAngleParser.parseDegrees(r.device),
@@ -535,7 +546,8 @@ enum ThreeOmegaReadOnlyAnalysis {
             vAHEHFEVolt: finite(r.v3omegaFit), vAHEWAVolt: finite(r.v3omegaWindow),
             raheHFEOhm: finite(r.rahe(harmonic: 3, method: .highField)), raheWAOhm: finite(r.rahe(harmonic: 3, method: .window)),
             hcT: finite(r.hc3omega), hfeMinusWA: difference(harmonic: 3), controlHFEMinusWA: difference(harmonic: 1),
-            unavailable: missing.map(\.quantity), absences: missing, phase: reading.phase, controlPhase: reading.controlPhase, warnings: warnings
+            unavailable: missing.map(\.quantity), absences: missing, phase: reading.phase, controlPhase: reading.controlPhase,
+            quality: quality(signals.vN.map { $0 / signals.iRms }), controlQuality: quality(signals.rHall), warnings: warnings
         )
     }
 }

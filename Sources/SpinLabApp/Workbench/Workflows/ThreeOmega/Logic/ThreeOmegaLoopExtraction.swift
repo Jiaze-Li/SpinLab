@@ -72,9 +72,29 @@ enum ThreeOmegaLoopExtraction {
         try? highFieldFit(field: field, loop: loop, settings: settings).get()
     }
 
-    private struct Absence: Error { let reason: String }
+    struct Absence: Error { let reason: String }
+
+    /// The lines with the points behind them, before it is asked whether the loop is saturated.
+    struct HighFieldBranches {
+        var lines: HighFieldLines
+        /// The fitted points of each side.
+        var fitted: (positive: [Int], negative: [Int])
+        /// How far the two branches still are apart near the largest field, averaged over the sides.
+        var gap: Double
+        /// The points on the way out behind `gap`, for each side that has any.
+        var compared: [Int]
+    }
 
     private static func highFieldFit(field H: [Double], loop V: [Double], settings: Settings) -> Result<HighFieldLines, Absence> {
+        highFieldBranches(field: H, loop: V, settings: settings).flatMap { branches in
+            guard branches.gap <= settings.maxOpenFraction * 2 * abs(branches.lines.height) else {
+                return .failure(Absence(reason: "the loop is still open near the largest field, or lost in noise: at \(percent(settings.closureFieldFraction)) of it the two branches differ by more than \(percent(settings.maxOpenFraction)) of the loop height"))
+            }
+            return .success(branches.lines)
+        }
+    }
+
+    static func highFieldBranches(field H: [Double], loop V: [Double], settings: Settings) -> Result<HighFieldBranches, Absence> {
         let tooFew = Absence(reason: "too few high-field points: HFE needs at least \(settings.minHighFieldPoints) points with |H| above \(percent(settings.highFrac)) of the largest field on each side, on the way back from it")
         guard H.count == V.count, let hMax = H.map({ abs($0) }).max() else { return .failure(tooFew) }
         let cut = settings.highFrac * hMax
@@ -91,17 +111,16 @@ enum ThreeOmegaLoopExtraction {
         let lines = HighFieldLines(positiveSlope: plus.slope, positiveIntercept: plus.intercept, negativeSlope: minus.slope, negativeIntercept: minus.intercept)
 
         // Saturated? The way out must have met the fitted line by `closureFieldFraction` of the largest field.
-        let gaps = [(positive.out, plus, 1.0), (negative.out, minus, -1.0)].compactMap { out, fit, sign -> Double? in
+        let gaps = [(positive.out, plus, 1.0), (negative.out, minus, -1.0)].compactMap { out, fit, sign -> (mean: Double, points: Int)? in
             let distance = { (i: Int) in abs(abs(H[i]) / hMax - settings.closureFieldFraction) }
             guard let nearest = out.map(distance).min() else { return nil }
             let near = out.filter { distance($0) <= max(nearest, settings.closureFieldWindow) }
-            return sign * near.reduce(0) { $0 + fit.slope * H[$1] + fit.intercept - V[$1] } / Double(near.count)
+            return (sign * near.reduce(0) { $0 + fit.slope * H[$1] + fit.intercept - V[$1] } / Double(near.count), near.count)
         }
-        let gap = gaps.isEmpty ? 0 : abs(gaps.reduce(0, +) / Double(gaps.count)), full = 2 * abs(lines.height)
-        guard gap <= settings.maxOpenFraction * full else {
-            return .failure(Absence(reason: "the loop is still open near the largest field, or lost in noise: at \(percent(settings.closureFieldFraction)) of it the two branches differ by more than \(percent(settings.maxOpenFraction)) of the loop height"))
-        }
-        return .success(lines)
+        return .success(HighFieldBranches(
+            lines: lines, fitted: (positive.back, negative.back),
+            gap: gaps.isEmpty ? 0 : abs(gaps.map(\.mean).reduce(0, +) / Double(gaps.count)), compared: gaps.map(\.points)
+        ))
     }
 
     /// The points beyond the cut on one side: `back` from the largest field inwards (the saturated branch), `out` on the way to
