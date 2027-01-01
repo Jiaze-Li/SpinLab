@@ -462,6 +462,21 @@ struct MeasurementRelayTests {
         }
     }
 
+    @Test("Relay reports incomplete inputs and keeps the batch in place while storing valid runs")
+    func incompleteAndValid() async throws {
+        try await Self.withWorld { world in
+            try world.write(Self.sweep, "\(Self.name)/\(Self.file)")
+            let short = "short/PN501_001_0deg_3w_FT_5K.csv"
+            try world.write("loop,points_per_loop\n1,49\n", "\(Self.name)/\(short)")
+            _ = await world.run(at: Self.noon)
+            let lines = await world.run(at: Self.noon.addingTimeInterval(180))
+            let batch = try #require(try world.batch(Self.name))
+            #expect(batch.stored == 1 && batch.leftOut.contains(short))
+            #expect(world.trashed.all.isEmpty)
+            #expect(lines.contains { $0.contains(short) && $0.contains("1 of 49") })
+        }
+    }
+
     @Test("A folder that settled is archived, stored, drawn and moved to the Trash; undated folders stay; a second look does nothing")
     func movesOn() async throws {
         try await Self.withWorld { world in

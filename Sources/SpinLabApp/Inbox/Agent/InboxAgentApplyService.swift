@@ -61,7 +61,7 @@ struct InboxAgentApplyService {
         for measurement in fresh.measurements {
             let decision = measurement.decisionForRun
             var archive = InboxAgentApplyResult.ArchiveStep(state: "notRun", files: [])
-            if !["skip", "discard"].contains(decision) {
+            if decision != "skip" {
                 let writer = writers.measurement[measurement.id]
                 if request.preview.answers != nil,
                    let libraryRoot = request.preview.libraryRoot,
@@ -88,7 +88,7 @@ struct InboxAgentApplyService {
                 }
             }
             var library = InboxAgentApplyResult.LibraryStep(source: "notRun", sourceIDs: [], sampleUID: measurement.sample.sampleUID, dataset: "notReached")
-            if decision == "archiveOnly" {
+            if decision == "archiveOnly" || measurement.status == "incomplete" {
                 // Why it is not stored: the same bytes come from another file of this batch, or the file is empty.
                 library.detail = measurement.library.detail
             }
@@ -126,7 +126,7 @@ struct InboxAgentApplyService {
             }
         }
         if let libraryRoot = request.preview.libraryRoot {
-            for measurement in fresh.measurements where measurement.decisionForRun == "archiveOnly" {
+            for measurement in fresh.measurements where measurement.decisionForRun == "archiveOnly" || measurement.status == "incomplete" {
                 if let claimed = claimedDestinations[measurement.id] {
                     try? claimStore.release(libraryRoot: libraryRoot, analysisInput: claimed)
                 }
@@ -229,7 +229,7 @@ struct InboxAgentApplyService {
     func filesMissingFromArchive(_ plan: InboxAgentPreview, request: InboxAgentPreviewService.Request) -> [String] {
         let writers = Self.writers(of: plan, router: previewService.archiveRouter(for: request)).byPath
         let unplaced = Set(plan.unplacedFiles)
-        let files = plan.measurements.filter { !["skip", "discard"].contains($0.decisionForRun) }.flatMap(\.files)
+        let files = plan.measurements.filter { $0.decisionForRun != "skip" }.flatMap(\.files)
             + plan.otherFiles.filter { $0.discard == nil && !unplaced.contains($0.path) }
         return files.filter { file in
             guard let sha = file.sha256, let writer = writers[file.path] else { return true }
@@ -337,6 +337,9 @@ struct InboxAgentApplyService {
     func archiveConfirmed(_ pending: SpinLabDomain.PendingImport, draft: PendingImportConfirmationDraft,
                           libraryRoot: URL, roots: [String: URL]) throws -> SpinLabDomain.PendingImport {
         let url = URL(fileURLWithPath: pending.sourceFilePath)
+        if let reason = MeasurementCompleteness.importIssue(at: url, workflowID: draft.workflowID) {
+            throw AppError.validation("\(pending.fileName) — \(reason). Original left in place.")
+        }
         let folder = InboxAgentMeasurementScanner.runFolder(of: url)
         let library = previewService.loadLibrary(libraryRoot)
         guard let uid = draft.v2Targets.first?.sampleUID, let sample = library.sample(uid: uid) else {
@@ -571,7 +574,7 @@ struct InboxAgentApplyService {
             "Measurements that still wait for an answer were not stored in SpinLab. Answer them, preview again, and run the new plan.",
         ]
         if result.discard != nil {
-            result.notes.append("Discarded files (empty measurements, stray logs) were only moved to the Trash if they still had the planned bytes; the personal archive and the Library are never changed by it.")
+            result.notes.append("Discarded files (stray logs) were only moved to the Trash if they still had the planned bytes; the personal archive and the Library are never changed by it.")
         }
         if result.state == "partial", (result.discard?.movedToTrash ?? 0) > 0 {
             // Input files are gone now, so this plan's digest no longer matches the input folder (#587).

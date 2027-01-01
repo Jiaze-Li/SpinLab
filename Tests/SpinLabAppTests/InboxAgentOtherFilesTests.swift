@@ -91,7 +91,7 @@ struct InboxAgentOtherFilesTests {
     /// log, and the instrument run folder.
     private static func writeLayered(in input: URL) throws {
         try write("t,v\n1,2\n", "BATCH/PN999_run/\(ts)/\(csv)", in: input)
-        try write("full\n", "BATCH/PN999_run/\(ts)/details/\(csv.replacingOccurrences(of: ".csv", with: "_full.csv"))", in: input)
+        try write("full\n1\n", "BATCH/PN999_run/\(ts)/details/\(csv.replacingOccurrences(of: ".csv", with: "_full.csv"))", in: input)
         try write("log", "BATCH/PN999_run/\(ts)/details/run.log", in: input)
         try write("png", "BATCH/PN999_run/\(ts)/run_plots_snapshot.png", in: input)
         try write("batch log", "BATCH/batch.notes", in: input)

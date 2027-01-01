@@ -1,11 +1,60 @@
 import Foundation
 import SpinLabDomain
+import SpinLabCore
 
 /// Deterministic completeness checks for Layer-1 conversion (#936): rejects only scans that did not finish, never judging data quality.
 enum MeasurementCompleteness {
     enum CheckResult: Equatable, Sendable {
         case complete
         case incomplete(String)
+    }
+
+    /// Inbox only. Reject positive evidence of an unfinished measurement. Mapping and
+    /// parsing problems still have their own resolution paths. Never infer quality from a repeat.
+    static func importIssue(at url: URL, workflowID: String?) -> String? {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+        if size == 0 { return "Empty measurement (no data)" }
+        let name = url.lastPathComponent
+        guard let adapter = StandardizationAdapterRegistry.adapter(
+            fileName: name, confirmedWorkflowID: workflowID
+        ) as? any MeasurementTableLoadingAdapter else { return nil }
+        do {
+            let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+            let table = try adapter.load(sourceBytes: bytes, originalFileName: name)
+            try MeasurementMappingSelector.requireDataRows(table)
+            let config = MeasurementMappingConfiguration.resolve(isolation: IsolatedLaunch.active)
+            var context = MeasurementMappingContext(record: nil, effectiveChannels: nil)
+            context.workflowID = workflowID
+            if config.isEnabled(workflowID: workflowID), case let .loaded(book) = config.loadBook(),
+               let profile = try? MeasurementMappingSelector.select(
+                   book: book, measurement: table, originalFileName: name,
+                   filenameRules: config.filenameRules(), context: context, requestedProfileID: nil
+               ) {
+                // Apply per-run checks before considering whole-file counts. A mixed file
+                // retains its valid runs through the normal slicing path.
+                do {
+                    _ = try MeasurementStandardizer.standardizeAll(
+                        measurement: table, profile: profile, context: context, appliedAt: LibraryAssetService.timestamp()
+                    )
+                    return nil
+                } catch let rejection as StandardizationRejected where rejection.code != "incomplete_scan" {
+                    // A mapping may require channels or conditions still awaiting confirmation.
+                    // Independent evidence in the instrument file remains usable.
+                }
+            }
+            if case let .incomplete(reason) = checkUnmapped(table) {
+                return reason
+            }
+        } catch let rejection as StandardizationRejected where ["incomplete_scan", "no_data_rows"].contains(rejection.code) {
+            return rejection.detail
+        } catch {
+            AppLogger.shared.warning(.library, "Inbox completeness undetermined, deferring to the regular reader", metadata: [
+                "adapter": adapter.adapterID,
+                "reason": (error as? StandardizationRejected)?.code ?? String(describing: type(of: error))
+            ])
+            return nil
+        }
+        return nil
     }
 
     static let minimumFieldSweepRows = 5

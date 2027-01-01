@@ -670,10 +670,12 @@ def verify_archive_failure(run_dir, label, failures):
         if steps != want:
             failures.append(f"{label}/{phase}: flow steps {steps!r} do not match {want!r}")
 
-# inbox_discard (#655): after the confirm step the four discarded files are gone from the drop and in the Trash, the valid
-# runs and the valid run's log are untouched, and nothing was stored for the empty run.
-INBOX_DISCARDED = ["PN999_SRO110_0deg_123w.csv", "PN999_SRO110_0deg_123w_full.csv", "run.log", "stray.log"]
-INBOX_KEPT = ["good/PN999_SRO110_60deg_123w.csv", "good/good.log"]
+# Only the stray log moves to Trash. The empty run stays available for manual handling.
+INBOX_DISCARDED = ["stray.log"]
+EMPTY_RUN = "BATCH/PN999_run/PPMS_20260102_0304"
+INBOX_KEPT = ["good/PN999_SRO110_60deg_123w.csv", "good/good.log",
+              f"{EMPTY_RUN}/PN999_SRO110_0deg_123w.csv", f"{EMPTY_RUN}/details/PN999_SRO110_0deg_123w_full.csv",
+              f"{EMPTY_RUN}/run.log"]
 
 
 TYPED_RESULT = 0.25  # typed over α by three_omega_sample_result_flow.js
@@ -731,7 +733,7 @@ def verify_inbox_discard(run_dir, label, failures):
             failures.append(f"{label}: discarded file {name} is still in the input folder")
     for rel in INBOX_KEPT:
         if rel not in left:
-            failures.append(f"{label}: valid file {rel} is missing after the confirm step")
+            failures.append(f"{label}: retained file {rel} is missing after the confirm step")
     if not any(p.endswith("PN999_SRO110_90deg_123w.csv") for p in left):
         failures.append(f"{label}: the valid run nested in the empty run's folder is missing")
     if (post.get("valid_csv_bytes") or {}).get("good/PN999_SRO110_60deg_123w.csv", 0) <= 0:

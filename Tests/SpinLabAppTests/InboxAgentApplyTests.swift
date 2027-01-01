@@ -282,8 +282,8 @@ struct InboxAgentApplyTests {
         }
     }
 
-    @Test("an empty file is discarded, not archived: it raises no question, is never stored, and the run still finishes")
-    func emptyFileIsDiscarded() throws {
+    @Test("an empty file stays in place: it raises no question, is never stored, and the run still finishes")
+    func emptyFileIsKept() throws {
         try withSeededRulesBook { _, _ in
             let input = try Self.tempFolder("input")
             let archive = try Self.tempFolder("archive")
@@ -297,8 +297,8 @@ struct InboxAgentApplyTests {
             let request = InboxAgentPreviewService.Request(inputRoot: input, libraryRoot: scenario.root, archiveRoot: archive, answers: nil, rulesBook: "seeded")
             let plan = service.preview(request)
             let empties = plan.measurements.filter { $0.folder == "empty" }
-            #expect(empties.count == 2 && empties.allSatisfy { $0.status == "discard" && $0.files.allSatisfy { $0.discard == "emptyMeasurement" } })
-            #expect(plan.counts.discarded == 2)
+            #expect(empties.count == 2 && empties.allSatisfy { $0.status == "incomplete" && $0.files.allSatisfy { $0.discard == nil } })
+            #expect(plan.counts.discarded == 0)
             #expect(!plan.questions.contains { $0.subject.contains("PN501_001_30deg") || $0.subject.contains("empty") })
 
             var applier = Self.makeApplier(service)
@@ -307,10 +307,10 @@ struct InboxAgentApplyTests {
             let result = applier.apply(.init(preview: request, confirmedPlan: plan))
 
             #expect(result.state == "done")
-            #expect(trashed.sorted() == ["PN501_001_30deg_3w_FT_5K.csv", "PN999_001_30deg_3w_FT_5K.csv"])
+            #expect(trashed.isEmpty)
             #expect(Self.read("3w/PN501 001/30deg/empty/PN501_001_30deg_3w_FT_5K.csv", in: archive) == nil)
             #expect(Self.read("empty/PN999_001_30deg_3w_FT_5K.csv", in: archive) == nil)
-            #expect(result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }.allSatisfy { $0.decision == "discard" })
+            #expect(result.measurements.filter { $0.analysisInput.hasPrefix("empty/") }.allSatisfy { $0.decision == "skip" })
             #expect(result.library.failed == 0)
         }
     }

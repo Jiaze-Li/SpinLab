@@ -24,9 +24,10 @@ final class InboxFeatureStore {
     private(set) var routingSnapshotRevision: Int = 0
     var importProgressState: ImportProgressState = .init()
     var lastApplySummary: String? = nil
-    /// Files of dropped folders the page discards (empty measurements, stray logs; #655), waiting for the user to
+    /// Files of dropped folders the page discards (stray logs; #655), waiting for the user to
     /// confirm moving them to the Trash.
     private(set) var pendingDiscards: [InboxPageDiscardGroup] = []
+    private(set) var incompleteInputs: [String] = []
     var lastDiscardSummary: String? = nil
 
     @ObservationIgnored
@@ -99,6 +100,7 @@ final class InboxFeatureStore {
     }
 
     func clearPendingImports() {
+        incompleteInputs.removeAll()
         cancelPendingDiscards()
         selectedPendingImportID = nil
         clearPendingState()
@@ -153,19 +155,17 @@ final class InboxFeatureStore {
         importPipeline: SpinLabImportPipeline,
         excludedOriginalFilePaths: Set<String>,
         excludedContentFingerprints: Set<String>,
-        excludedFileNames: Set<String>,
         onCompleted: @escaping @MainActor ([SpinLabDomain.PendingImport]) -> Void
     ) {
         importTask?.cancel()
 
-        // Phase 1 (sync): fast scan (path/file-name dedupe only) and initialize progress immediately.
+        incompleteInputs.removeAll()
         print("[PERF][inbox] importFiles enumerate/start")
         let scannedURLs = inboxImportFilter.scanMeasurementSourceFiles(
             from: urls,
             allowedFileExtensions: importPipeline.supportedFileExtensions,
             ignoredFileExtensions: importPipeline.ignoredFileExtensions,
-            excludedOriginalFilePaths: excludedOriginalFilePaths,
-            excludedFileNames: excludedFileNames
+            excludedOriginalFilePaths: excludedOriginalFilePaths
         )
         print("[PERF][inbox] importFiles enumerate/end count=\(scannedURLs.count)")
         guard !scannedURLs.isEmpty else {
@@ -194,20 +194,6 @@ final class InboxFeatureStore {
                 guard !Task.isCancelled else { return }
                 self.importProgressState.currentFileName = url.lastPathComponent
 
-                let fingerprint = await Task.detached(priority: .utility) {
-                    inboxImportFilter.contentFingerprint(for: url)
-                }.value
-                guard !Task.isCancelled else { return }
-
-                if let fingerprint {
-                    let normalizedFingerprint = fingerprint.lowercased()
-                    let inserted = seenContentFingerprints.insert(normalizedFingerprint).inserted
-                    if !inserted {
-                        self.importProgressState.processedCount += 1
-                        continue
-                    }
-                }
-
                 let file = ImportedMeasurementFile(
                     fileName: url.lastPathComponent,
                     sourceFileURL: url,
@@ -216,9 +202,22 @@ final class InboxFeatureStore {
 
                 var parsed = importPipeline.importFiles([file])
                 if !parsed.isEmpty { parsed[0].archiveCompanions = archiveCompanions[url.resolvingSymlinksInPath().path] }
-                if parsed.isEmpty {
+                if let pending = parsed.first, let reason = await Task.detached(priority: .utility, operation: {
+                    MeasurementCompleteness.importIssue(at: url, workflowID: pending.parsedHints.workflowID)
+                }).value {
+                    guard !Task.isCancelled else { return }
+                    self.incompleteInputs.append("\(url.path) — \(reason)")
+                } else if parsed.isEmpty {
                     self.importProgressState.failedCount += 1
                 } else {
+                    let fingerprint = await Task.detached(priority: .utility) {
+                        inboxImportFilter.contentFingerprint(for: url)
+                    }.value
+                    guard !Task.isCancelled else { return }
+                    if let fingerprint, !seenContentFingerprints.insert(fingerprint.lowercased()).inserted {
+                        self.importProgressState.processedCount += 1
+                        continue
+                    }
                     accumulated.append(contentsOf: parsed)
                 }
                 self.importProgressState.processedCount += 1

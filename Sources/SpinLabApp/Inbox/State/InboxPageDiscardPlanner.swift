@@ -14,7 +14,7 @@ struct InboxPageDiscardGroup: Equatable, Identifiable {
 }
 
 /// Plans the discards of dropped folders and files with the agent CLI's own scan (`InboxAgentMeasurementScanner`), so the page
-/// and the CLI decide the same for the same folder: empty measurements and stray logs (specs/01), nothing at all for a
+/// and the CLI decide the same for the same folder: stray logs (specs/01), nothing at all for a
 /// folder inside the personal archive.
 struct InboxPageDiscardPlanner {
     var scanner = InboxAgentMeasurementScanner()
@@ -56,7 +56,7 @@ struct InboxPageDiscardPlanner {
         )
         let scan = scanner.scan(
             inputRoot: root, supportedExtensions: supportedExtensions, ignoredExtensions: ignoredExtensions,
-            discardsEmpty: !router.inputIsInsideArchive, shallow: only != nil
+            discardsStrayLogs: !router.inputIsInsideArchive, shallow: only != nil
         )
         // A single file drop never authorizes copying its neighbours.
         if only == nil {
@@ -102,7 +102,6 @@ struct InboxPageDiscardPlanner {
 
     static func reasonText(_ reason: String?) -> String {
         switch reason {
-        case "emptyMeasurement": return "Empty measurement (no data)"
         case "strayLog": return "Stray log (no measurement in its folder)"
         default: return "Not kept"
         }

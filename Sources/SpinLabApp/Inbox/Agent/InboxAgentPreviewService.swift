@@ -48,7 +48,7 @@ struct InboxAgentPreviewService {
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions,
-            discardsEmpty: !router.inputIsInsideArchive, shallow: request.archiveInput != nil
+            discardsStrayLogs: !router.inputIsInsideArchive, shallow: request.archiveInput != nil
         )
         if let path = request.archiveInput, router.inputIsInsideArchive {
             scan.measurements = scan.measurements.filter { $0.analysisInput.relativePath == path }
@@ -64,17 +64,13 @@ struct InboxAgentPreviewService {
             let files = scanned.files.map(\.plannedEntry)
             let input = files.first { $0.role == "analysisInput" } ?? scanned.analysisInput.plannedEntry
             let id = Self.measurementID(for: scanned.analysisInput.relativePath)
-            if let reason = scanned.analysisInput.discard {
-                // No data: nothing is read, asked, archived or stored; the files are marked and a confirmed run trashes them.
-                var empty = InboxAgentPreview.Measurement.placeholder
-                (empty.id, empty.folder, empty.analysisInput, empty.files, empty.status) = (id, scanned.folder, scanned.analysisInput.relativePath, files, "discard")
-                let detail = "The measurement has no data (\(reason)): it and all its files are discarded, not archived and not stored."
-                empty.library = .init(plan: "discard", detail: detail)
-                empty.personalArchive = .init(plan: "discard", destination: nil, detail: detail)
-                measurements.append(empty)
+            guard var pending = pendingImport(for: scanned.analysisInput.url) else { continue }
+            if input.state == "local", let reason = MeasurementCompleteness.importIssue(
+                at: scanned.analysisInput.url, workflowID: pending.parsedHints.workflowID
+            ) {
+                measurements.append(.incomplete(id: id, scanned: scanned, files: files, reason: reason))
                 continue
             }
-            guard var pending = pendingImport(for: scanned.analysisInput.url) else { continue }
             let draft = draftBuilder.draft(for: pending, suggestedProjectName: nil)
             let snapshot = routing.pendingRoutingSnapshot(for: pending)
             let presentation = presentationBuilder.build(pending: pending, routingSnapshot: snapshot)
@@ -167,7 +163,7 @@ struct InboxAgentPreviewService {
     /// "given" when any measurement has one.
     static func summaryState(measurements: [InboxAgentPreview.Measurement], explicit: Bool, other: InboxAgentArchivePlanner) -> String {
         if explicit { return other.state }
-        let placed = measurements.filter { !["noArchiveRoot", "discard"].contains($0.personalArchive.plan) }
+        let placed = measurements.filter { !["noArchiveRoot", "skipped"].contains($0.personalArchive.plan) }
         if placed.isEmpty { return "notGiven" }
         if placed.contains(where: { !["blocked", "inputIsArchive"].contains($0.personalArchive.plan) }) { return "given" }
         return placed.allSatisfy { $0.personalArchive.plan == "inputIsArchive" } ? "inputIsArchive" : "given"
@@ -314,17 +310,5 @@ struct InboxAgentPreviewService {
 
     static func measurementID(for relativePath: String) -> String {
         "m-" + String(AssetHashing.sha256Hex(Data(relativePath.utf8)).prefix(12))
-    }
-}
-
-extension InboxAgentPreview.Measurement {
-    /// A throwaway target for questions that belong to no measurement.
-    static var placeholder: Self {
-        .init(
-            id: "", folder: "", analysisInput: "", files: [], workflow: .init(value: nil, source: "none", rule: nil),
-            sample: .init(name: nil, batch: nil, source: "none", rule: nil, match: "unknown", sampleUID: nil, libraryDisplayName: nil),
-            measurementName: "", conditions: [:], routeStatus: "", warnings: [], library: .init(plan: "notChecked", detail: nil),
-            personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil), questionIDs: [], status: ""
-        )
     }
 }

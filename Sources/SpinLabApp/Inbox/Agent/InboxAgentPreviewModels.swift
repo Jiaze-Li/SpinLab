@@ -58,7 +58,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var needsAnswer = 0
         var alreadyInLibrary = 0
         var duplicateInBatch = 0
-        /// Files SpinLab does not keep: every file of the measurements with status `discard`, and stray logs.
+        /// Stray logs eligible for confirmed removal.
         var discarded = 0
         var notDownloaded = 0
         var unreadable = 0
@@ -81,7 +81,7 @@ struct InboxAgentPreview: Codable, Equatable {
         var library: LibraryPlan
         var personalArchive: ArchivePlan
         var questionIDs: [String]
-        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable", "skipped" or "discard" (no data: the measurement and all its files).
+        /// "ready", "needsAnswer", "alreadyInLibrary", "duplicateInBatch", "notDownloaded", "unreadable", "skipped" or "incomplete" (files left in place).
         var status: String
         /// Answered with the measurement type: only the original file is stored, no Dataset is made of it.
         var originalOnly: Bool? = nil
@@ -99,7 +99,7 @@ struct InboxAgentPreview: Codable, Equatable {
         /// Where the file goes under the archive root when that is not its input path (input is placed by rule:
         /// `<type>/<batch face>/<device>/…`). nil: the input path, or, for an unplaced other file, nowhere.
         var archivePath: String? = nil
-        /// "emptyMeasurement" (a file of a measurement with no data) or "strayLog" (a `.log` of no measurement): the
+        /// "strayLog" (a `.log` of no measurement): the
         /// file is not archived or stored, and a confirmed run moves it to the Trash. nil: it is kept as usual.
         var discard: String? = nil
 
@@ -152,7 +152,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct LibraryPlan: Codable, Equatable {
-        /// "newSource", "reuseExistingSource", "duplicateInBatch", "discard", "skipped", "notChecked" or "unknown".
+        /// "newSource", "reuseExistingSource", "duplicateInBatch", "skipped", "notChecked" or "unknown".
         var plan: String
         var detail: String?
         /// With "reuseExistingSource": the stored Sources of this sample that hold the same bytes.
@@ -162,7 +162,7 @@ struct InboxAgentPreview: Codable, Equatable {
     }
 
     struct ArchivePlan: Codable, Equatable {
-        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", "discard" (not archived), or "pending" (flat input whose
+        /// "copy", "alreadyArchived", "conflict", "inputIsArchive", "noArchiveRoot", "skipped" (left in place), or "pending" (flat input whose
         /// type, sample or device is not settled yet, so there is no destination).
         var plan: String
         /// Folder relative to the archive root that would receive the measurement's files.
@@ -247,5 +247,32 @@ struct InboxAgentSampleList: Codable, Equatable {
         var name: String
         var batch: String
         var substrate: String
+    }
+}
+
+extension InboxAgentPreview.Measurement {
+    static func incomplete(
+        id: String, scanned: InboxAgentMeasurementScanner.ScannedMeasurement,
+        files: [InboxAgentPreview.FileEntry], reason: String
+    ) -> Self {
+        var item = placeholder
+        item.id = id
+        item.folder = scanned.folder
+        item.analysisInput = scanned.analysisInput.relativePath
+        item.files = files
+        item.status = "incomplete"
+        item.library = .init(plan: "skipped", detail: reason)
+        item.personalArchive = .init(plan: "skipped", destination: nil, detail: reason)
+        return item
+    }
+
+    /// Empty routing information for a skipped file or a question without a target.
+    static var placeholder: Self {
+        .init(
+            id: "", folder: "", analysisInput: "", files: [], workflow: .init(value: nil, source: "none", rule: nil),
+            sample: .init(name: nil, batch: nil, source: "none", rule: nil, match: "unknown", sampleUID: nil, libraryDisplayName: nil),
+            measurementName: "", conditions: [:], routeStatus: "", warnings: [], library: .init(plan: "notChecked", detail: nil),
+            personalArchive: .init(plan: "noArchiveRoot", destination: nil, detail: nil), questionIDs: [], status: ""
+        )
     }
 }

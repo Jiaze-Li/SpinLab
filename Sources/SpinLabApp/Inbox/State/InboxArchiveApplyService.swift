@@ -119,6 +119,10 @@ struct InboxArchiveApplyService {
         let workflow = workflowDefinition(for: draft.workflowID, workflowDefinitions: workflowDefinitions)?.id
             ?? draft.workflowID.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         let sourceURL = URL(fileURLWithPath: pending.sourceFilePath)
+        if draft.v2Targets.contains(where: { $0.ingestedSourceID == nil }),
+           let reason = MeasurementCompleteness.importIssue(at: sourceURL, workflowID: workflow) {
+            throw AppError.state("\(pending.fileName) — \(reason). Original left in place.")
+        }
         let assetService = makeAssetService(libraryStore)
         let context = ingestContext(pending: pending, sourceURL: sourceURL, draft: draft, workflow: workflow)
         let coordinator = V2SourceStandardizationCoordinator(service: assetService, rootURL: libraryRootURL)

@@ -40,7 +40,7 @@ extension MeasurementRelay {
             }
             // Enumerate metadata only. The regular scanner pairs slim/full exports when a new file settles.
             let scan = InboxAgentMeasurementScanner().scan(inputRoot: root, supportedExtensions: [],
-                                                            ignoredExtensions: [], discardsEmpty: false)
+                                                            ignoredExtensions: [], discardsStrayLogs: false)
             guard scan.unreadable.isEmpty else {
                 lines.append("Archive scan incomplete: " + scan.unreadable.joined(separator: ", "))
                 continue
@@ -164,7 +164,7 @@ extension MeasurementRelay {
                     if groupedFolder == nil { rules = configureRules() }
                     let service = makeService()
                     let grouped = service.scanner.scan(inputRoot: folder, supportedExtensions: service.importPipeline.supportedFileExtensions,
-                        ignoredExtensions: service.importPipeline.ignoredFileExtensions, discardsEmpty: false, shallow: true)
+                        ignoredExtensions: service.importPipeline.ignoredFileExtensions, discardsStrayLogs: false, shallow: true)
                     guard grouped.unreadable.isEmpty else { throw AppError.state("Could not group all archive files.") }
                     candidates = Set(grouped.measurements.map { $0.analysisInput.relativePath })
                     companions = Set(grouped.measurements.flatMap(\.files).map(\.relativePath))

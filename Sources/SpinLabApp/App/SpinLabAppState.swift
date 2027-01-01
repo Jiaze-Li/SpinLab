@@ -62,9 +62,6 @@ final class SpinLabAppState {
         existingImportedContentFingerprints: { [weak self] in
             self?.existingImportedContentFingerprints() ?? []
         },
-        existingImportedFileNames: { [weak self] in
-            self?.existingImportedFileNames() ?? []
-        },
         syncInboxWorkspaceToPendingImports: { [weak self] in
             self?.syncInboxWorkspaceToPendingImports()
         },

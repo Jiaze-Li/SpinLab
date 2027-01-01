@@ -14,12 +14,12 @@ struct V271DuplicateGuardTests {
         #expect(accepted == [true, false, false])
     }
 
-    @Test("a file name is accepted once, ignoring case, and never when excluded")
+    @Test("a name alone never proves two measurements are duplicates")
     func fileNameRules() {
-        var guarder = DuplicateGuard(excludedFileNames: ["Done.dat"])
+        var guarder = DuplicateGuard()
         let accepted = ["/tmp/a/PN20_RT.dat", "/tmp/b/pn20_rt.dat", "/tmp/b/DONE.dat", "/tmp/b/PN21_RT.dat"]
             .map { guarder.accepts(originalPath: $0) }
-        #expect(accepted == [true, false, false, true])
+        #expect(accepted == [true, true, true, true])
     }
 
     /// The import itself compares content: a renamed copy, and a file already in the Library, stay out.
@@ -39,6 +39,10 @@ struct V271DuplicateGuardTests {
         _ = try write("PN20_RT_copy.dat", "same content")
         let archived = try write("PN30_RT.dat", "already in the Library")
         _ = try write("PN40_RT.dat", "unique content")
+        _ = try write("blank.dat", "")
+        _ = try write("empty.dat", "")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("repeat"), withIntermediateDirectories: true)
+        _ = try write("repeat/PN40_RT.dat", "independent reading")
         let filter = InboxImportFilterService()
         let archivedFingerprint = try #require(filter.contentFingerprint(for: archived))
 
@@ -58,10 +62,11 @@ struct V271DuplicateGuardTests {
         store.startImportFiles(
             from: [root], inboxImportFilter: filter, importPipeline: pipeline,
             excludedOriginalFilePaths: [], excludedContentFingerprints: [archivedFingerprint.uppercased()],
-            excludedFileNames: [], onCompleted: { imported = $0 }
+            onCompleted: { imported = $0 }
         )
-        #expect(store.importProgressState.totalCount == 4)
+        #expect(store.importProgressState.totalCount == 7)
         #expect(await MainActorPolling.wait(polls: 1_500, interval: .milliseconds(20)) { !store.importProgressState.isRunning })
-        #expect(imported.map(\.fileName) == ["PN20_RT.dat", "PN40_RT.dat"])
+        #expect(store.incompleteInputs.count == 2)
+        #expect(imported.map(\.fileName) == ["PN20_RT.dat", "PN40_RT.dat", "PN40_RT.dat"])
     }
 }

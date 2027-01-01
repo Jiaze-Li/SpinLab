@@ -29,7 +29,8 @@ enum InboxAgentAutoGate {
         func add(_ kind: String, _ subject: String, _ detail: String) { problems.append(.init(kind: kind, subject: subject, detail: detail)) }
 
         // Discarded files (#638) never stop a batch by themselves.
-        let measurements = preview.measurements.filter { $0.status != "discard" }
+        let incomplete = Set(preview.measurements.filter { $0.status == "incomplete" }.flatMap { $0.files.map(\.path) })
+        let measurements = preview.measurements.filter { $0.status != "incomplete" }
         if measurements.isEmpty {
             add("empty", "batch", "The input folder holds no measurement to import.")
         }
@@ -82,7 +83,7 @@ enum InboxAgentAutoGate {
         for path in preview.unreadable {
             add("unreadable", path, "It cannot be read, so what it holds is not known.")
         }
-        for entry in preview.inputCleanup where !keepsInput && !["clean", "discard"].contains(entry.action) {
+        for entry in preview.inputCleanup where !keepsInput && !incomplete.contains(entry.path) && !["clean", "discard"].contains(entry.action) {
             add("inputCleanup", entry.path, "It would stay in the input folder: \(entry.reason ?? "no reason given").")
         }
         return Judgment(decision: problems.isEmpty ? "autoApply" : "stop", problems: problems)
