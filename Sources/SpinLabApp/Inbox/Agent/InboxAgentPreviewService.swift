@@ -48,7 +48,7 @@ struct InboxAgentPreviewService {
             inputRoot: request.inputRoot,
             supportedExtensions: importPipeline.supportedFileExtensions,
             ignoredExtensions: importPipeline.ignoredFileExtensions,
-            discardsEmpty: !router.inputIsInsideArchive
+            discardsEmpty: !router.inputIsInsideArchive, shallow: request.archiveInput != nil
         )
         if let path = request.archiveInput, router.inputIsInsideArchive {
             scan.measurements = scan.measurements.filter { $0.analysisInput.relativePath == path }

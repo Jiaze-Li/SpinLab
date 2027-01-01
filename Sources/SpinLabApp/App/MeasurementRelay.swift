@@ -311,13 +311,31 @@ struct MeasurementRelay {
         applier.leaseHolder = leaseHolder
         applier.trashInputFile = trashInputFile
         let plan = applier.previewService.preview(request)
-        if request.archiveInput != nil, let measurement = plan.measurements.first,
-           let hash = measurement.files.first(where: { $0.role == "analysisInput" })?.sha256,
-           try StoredSourceTableReader(service: LibraryAssetService(libraryStore: applier.previewService.libraryStore))
-               .containsSource(sha256: hash, rootURL: libraryRoot) {
-            batch.state = "done"
-            batch.alreadyStored = 1
-            return
+        if let path = request.archiveInput {
+            guard plan.archive.state == "inputIsArchive", plan.measurements.count == 1,
+                  let measurement = plan.measurements.first, measurement.analysisInput == path else {
+                batch.problems = ["The archive measurement is no longer available."]
+                return
+            }
+            if measurement.files.contains(where: { $0.state == "notDownloaded" }) {
+                batch.state = "waiting"
+                batch.problems = ["Waiting for the archive files to download."]
+                return
+            }
+            let missing = applier.filesMissingFromArchive(plan, request: request)
+            guard missing.isEmpty, let hash = measurement.files.first(where: { $0.role == "analysisInput" })?.sha256 else {
+                batch.problems = ["Archive readback failed: " + missing.joined(separator: ", ")]
+                return
+            }
+            let reader = StoredSourceTableReader(service: LibraryAssetService(libraryStore: applier.previewService.libraryStore))
+            let known = try reader.verifiedSourceIDs(sha256: hash, rootURL: libraryRoot)
+            if !known.isEmpty {
+                batch.measurements = 1
+                batch.alreadyStored = known.count
+                batch.checked = "library"
+                try verifyPlots(known, libraryRoot: libraryRoot, batch: &batch)
+                return
+            }
         }
         let judgment = InboxAgentAutoGate.judge(plan, keepsInput: true, acceptsAnswers: batch.answers != nil)
         batch.measurements = plan.measurements.filter { $0.status != "discard" }.count
@@ -367,6 +385,28 @@ struct MeasurementRelay {
         guard batch.problems.isEmpty else { return }
         batch.checked = "library"
 
+        try verifyPlots(sourceIDs, libraryRoot: libraryRoot, batch: &batch)
+        guard batch.state == "done" else { return }
+
+        // 5. Safe cleanup: move the input files to the Trash only when all 4 steps passed with no skipped, left-out or unreadable file.
+        guard plan.archive.state == "given", batch.leftOut.isEmpty,
+              batch.withoutPlot.isEmpty,
+              plan.unreadable.isEmpty,
+              plan.measurements.allSatisfy({ ["apply", "archiveOnly"].contains($0.decisionForRun) }),
+              !plan.inputCleanup.isEmpty,
+              plan.inputCleanup.allSatisfy({ $0.action == "clean" })
+        else { return }
+        let cleaned = applier.trashVerifiedInput(plan, request: request, result: stored)
+        batch.movedToTrash = cleaned.movedToTrash
+        if cleaned.failed > 0 {
+            batch.checked = "cleanupFailed"
+            batch.problems = cleaned.files.filter { $0.outcome == "failed" }.map { "\($0.path): could not move to Trash. " + ($0.reason ?? "") }
+        } else if cleaned.kept == 0, cleaned.movedToTrash > 0 {
+            batch.checked = "cleaned"
+        }
+    }
+
+    private func verifyPlots(_ sourceIDs: Set<String>, libraryRoot: URL, batch: inout Batch) throws {
         // 4. Plots, then every record and picture looked up.
         let drawn = try RawPlotCommand.draw(.init(sampleUIDs: nil, sourceIDs: sourceIDs), libraryRoot: libraryRoot, lease: lease, holder: leaseHolder)
         if drawn.state == "readOnly" {
@@ -389,23 +429,6 @@ struct MeasurementRelay {
         batch.withoutPlot = drawn.withoutPlot.map { "\($0.fileName): " + $0.reasons.joined(separator: " ") }
         batch.checked = "plots"
         batch.state = "done"
-
-        // 5. Safe cleanup: move the input files to the Trash only when all 4 steps passed with no skipped, left-out or unreadable file.
-        guard plan.archive.state == "given", batch.leftOut.isEmpty,
-              batch.withoutPlot.isEmpty,
-              plan.unreadable.isEmpty,
-              plan.measurements.allSatisfy({ ["apply", "archiveOnly"].contains($0.decisionForRun) }),
-              !plan.inputCleanup.isEmpty,
-              plan.inputCleanup.allSatisfy({ $0.action == "clean" })
-        else { return }
-        let cleaned = applier.trashVerifiedInput(plan, request: request, result: stored)
-        batch.movedToTrash = cleaned.movedToTrash
-        if cleaned.failed > 0 {
-            batch.checked = "cleanupFailed"
-            batch.problems = cleaned.files.filter { $0.outcome == "failed" }.map { "\($0.path): could not move to Trash. " + ($0.reason ?? "") }
-        } else if cleaned.kept == 0, cleaned.movedToTrash > 0 {
-            batch.checked = "cleaned"
-        }
     }
 
     private static func problems(of result: InboxAgentApplyResult, archive: Bool) -> [String] {

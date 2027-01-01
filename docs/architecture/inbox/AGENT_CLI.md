@@ -282,6 +282,9 @@ plots (`ThreeOmegaAutoPlotWorkflow`): the same computation, drawing and formal P
 - **New files in the archive.** The first complete inventory for each Library and archive pair marks existing paths
   as historical. They are never imported by a scheduled scan. Later additions wait for two quiet minutes. The same
   file selection, review rules, verified ingest and plotting run in place. The scan never trashes archive inputs.
+  A second name for known content requires archive and Source readback and plot verification before completion.
+  The persisted inventory keeps outcomes, distinguishes companion files from unclaimed files, and retries the latter
+  with the usual stopped-batch interval. An unavailable cloud companion leaves the measurement waiting.
   Known Source content is not assigned again by a second name. Changed or missing files are reported in the relay
   record and leave stored Sources untouched. Metadata scans use size and modification time, without rereading
   unchanged file contents. Files that need an answer can be reviewed with `preview` and `apply` in place.
