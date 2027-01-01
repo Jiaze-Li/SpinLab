@@ -45,7 +45,7 @@
     const save = find("[data-save]");
     const refresh = find("[data-refresh]");
     const retry = find("[data-retry]");
-    let current, pending, busy = false, rejected, reviewingRejected = false;
+    let current, pending, busy = false, rejected, reviewingRejected = false, timer;
     const dirty = () => current && !pending && editor.value !== current.markdown;
     function controls() {
       const locked = busy || !current || !!pending;
@@ -76,7 +76,17 @@
         status.textContent = pending?.status === "local_confirmed"
           ? "Delivery unconfirmed. Retry the same edit."
           : error.message || "Could not reach SpinLab. Try again.";
-      } finally { busy = false; controls(); }
+      } finally { busy = false; controls(); watch(); }
+    }
+    // While an edit waits for SpinLab, the window asks again by itself, like the other sections.
+    function watch() {
+      clearTimeout(timer);
+      if (!dialog.isConnected || !["accepted", "held"].includes(pending?.status)) return;
+      timer = setTimeout(async () => {
+        const now = busy ? null : (await store.pollStatuses().catch(() => [])).find((x) => x.operation_id === pending.operation_id);
+        if (now && now.status !== pending.status && dialog.isConnected) await work(load);
+        else watch();
+      }, 5000);
     }
     async function load() {
       await store.pollStatuses();
@@ -156,7 +166,7 @@
     const canClose = () => !dirty() || window.confirm("Discard unsaved changes?");
     find("[data-close]").onclick = () => { if (canClose()) dialog.close(); };
     dialog.oncancel = (event) => { if (!canClose()) event.preventDefault(); };
-    dialog.onclose = () => dialog.remove();
+    dialog.onclose = () => { clearTimeout(timer); dialog.remove(); };
     dialog.showModal();
     work(load);
   }
