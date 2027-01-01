@@ -249,11 +249,11 @@ struct MeasurementRelayTests {
             let file = world.archive.appending(path: "3w/\(Self.file)")
             _ = await world.run(at: Self.noon)
             let full = Data(Self.sweep.utf8)
-            try full.prefix(full.count / 2).write(to: file)
+            try full.write(to: file)
             _ = await world.run(at: Self.noon.addingTimeInterval(200))
             _ = await world.run(at: Self.noon.addingTimeInterval(400))
-            #expect(try world.storedCount() == 1, "the partial copy was stored")
-            try full.write(to: file)
+            #expect(try world.storedCount() == 1, "the initial file was stored")
+            try Data((Self.sweep + "\n").utf8).write(to: file)
             _ = await world.run(at: Self.noon.addingTimeInterval(600))
             var lines: [String] = []
             for step in 1...4 { lines += await world.run(at: Self.noon.addingTimeInterval(600 + Double(step) * 700)) }
@@ -268,17 +268,17 @@ struct MeasurementRelayTests {
         }
     }
 
-    @Test("A stopped archive file whose content changes settles and reprocesses")
+    @Test("An incomplete archive file whose content changes settles and reprocesses")
     func stoppedArchiveFileChangedReprocesses() async throws {
         try await Self.withWorld { world in
             let validFile = world.archive.appending(path: "3w/\(Self.file)")
             _ = await world.run(at: Self.noon)
-            // Start with an empty file, which the archive scanner stops with no data.
+            // Start with an empty file, which #1106 reports as incomplete without storing.
             try Data().write(to: validFile)
             _ = await world.run(at: Self.noon.addingTimeInterval(200))
             _ = await world.run(at: Self.noon.addingTimeInterval(400))
-            let stoppedEntry = try #require(try world.relay.store.load().archives?.values.first?["3w/\(Self.file)"])
-            #expect(stoppedEntry.pending?.state == "stopped")
+            let incompleteEntry = try #require(try world.relay.store.load().archives?.values.first?["3w/\(Self.file)"])
+            #expect(incompleteEntry.pending?.checked == "incomplete")
             #expect(try world.storedCount() == 0)
             // Replace with valid content; must wait to settle before reprocessing and importing.
             try Data(Self.sweep.utf8).write(to: validFile)
