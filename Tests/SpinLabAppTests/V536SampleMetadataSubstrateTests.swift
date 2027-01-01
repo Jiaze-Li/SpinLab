@@ -16,7 +16,7 @@ struct V536SampleMetadataSubstrateTests {
 
     private func makeHit(sampleKey: String, temperature: String? = nil) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/fake/\(sampleKey).sidecar",
+            fileHitID: "/fake/\(sampleKey).hit",
             measurementFilePath: "/fake/\(sampleKey).lvm",
             sourceFilePath: "/fake/\(sampleKey).lvm",
             workflowID: "xy",

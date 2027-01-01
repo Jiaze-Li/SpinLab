@@ -4,10 +4,7 @@ import Foundation
 /// physical-quantity identities (see `PhysicalQuantityID`) but both measure in this unit
 /// dimension, so the conversion logic is centralized here rather than duplicated per quantity.
 ///
-/// Moved from Workbench/Modules/PlotSystem/Display/ to Domain/PhysicalQuantity/ (2026-08-08
-/// registry migration, Phase 3a) so Sidecar, MeasurementData, and Workflow can share it without
-/// depending on the Workbench display layer. Behavior is unchanged; only the location and the
-/// `Codable` conformance (via `String` rawValue, needed for future persistence) are new.
+/// Shared by measurement and workflow code independently of the display layer.
 package enum MagneticFieldUnit: String, Codable, Hashable, Sendable, CaseIterable {
     case oersted
     case tesla

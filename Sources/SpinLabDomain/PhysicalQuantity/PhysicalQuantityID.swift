@@ -6,8 +6,8 @@ import Foundation
 /// analysis/fit outputs, not promoted here; see the 2026-08-08 registry audit §1).
 ///
 /// `rawValue` is the persisted wire format and must not change once a quantity ships in
-/// Sidecar/MeasurementData data. Values were chosen to match today's dominant free-text spelling
-/// where one already exists (`"field"`, `"temperature"`, `"current"` match the built-in Sidecar
+/// measurement data. Values were chosen to match today's dominant free-text spelling
+/// where one already exists (`"field"`, `"temperature"`, `"current"` match the built-in measurement
 /// condition IDs in `config/measuring_condition.json`; `"Hc"` matches the existing
 /// `WorkbenchMetricRecord.metric` string) so introducing this type is non-breaking against
 /// existing persisted free-text data.

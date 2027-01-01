@@ -108,7 +108,7 @@ package enum TypedConditionAccessor {
         return (raw?.isEmpty == false) ? raw : nil
     }
 
-    /// Converts a condition string map (from a sidecar or V2 dataset) into typed values (#407).
+    /// Converts a condition string map (from a file selection or Dataset) into typed values (#407).
     package static func typedConditions(from conditions: [String: String]) -> [String: TypedConditionValue] {
         var result: [String: TypedConditionValue] = [:]
         if let tempK = temperatureK(conditions: conditions) {

@@ -260,7 +260,7 @@ struct IngestAHESelectionsUseCase {
     /// metadata; the remaining fields are populated from selection data but unused by the builder.
     private func _searchHit(for selection: AHEPlotSelectionItem, conditions: [String: String]) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: selection.sourceFilePath,
+            fileHitID: selection.sourceFilePath,
             measurementFilePath: selection.sourceFilePath,
             sourceFilePath: selection.sourceFilePath,
             workflowID: selection.workflowID,

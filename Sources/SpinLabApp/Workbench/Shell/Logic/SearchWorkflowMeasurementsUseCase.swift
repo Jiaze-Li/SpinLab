@@ -58,7 +58,7 @@ struct SearchWorkflowMeasurementsUseCase {
 
     static func standardHit(summary: AnalysisDatasetSummary, displayName: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
+            fileHitID: "", measurementFilePath: "", sourceFilePath: "",
             workflowID: WorkflowKey.afm.rawValue, workflowDisplayName: displayName, workflowCanonicalID: WorkflowKey.afm.rawValue,
             batchID: summary.batchID, sampleKey: summary.sampleKey.isEmpty ? summary.sampleDisplayName : summary.sampleKey, sampleSubstrate: summary.substrate,
             conditions: [:], channels: summary.channelIDs, appliedAt: .distantPast,
@@ -77,7 +77,7 @@ struct SearchWorkflowMeasurementsUseCase {
         let channels = registration.channels(of: entry)
         let confirmedConditions = entry.conditionValues.filter { entry.conditions[$0.key]?.origin.isConfirmed == true }
         return WorkflowMeasurementSearchHit(
-            sidecarPath: "", measurementFilePath: "", sourceFilePath: "",
+            fileHitID: "", measurementFilePath: "", sourceFilePath: "",
             workflowID: registration.workflowID, workflowDisplayName: displayName,
             workflowCanonicalID: registration.workflowID,
             batchID: entry.batchID, sampleKey: entry.sampleKey.isEmpty ? entry.sampleDisplayName : entry.sampleKey, sampleSubstrate: entry.substrate,

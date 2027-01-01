@@ -101,7 +101,7 @@ struct Task6StandardDatasetAnalysisTests {
             rootURL: s.root, textTokens: ["afm"], numericTerms: [], displayNameByID: [:]
         )
         #expect(Set(all.map(\.id)) == Set(r.a1.datasetIDs + r.a2.datasetIDs + r.b.datasetIDs))
-        #expect(all.allSatisfy { $0.sidecarPath.isEmpty && $0.measurementFilePath.isEmpty && $0.inputRef != nil })
+        #expect(all.allSatisfy { $0.fileHitID.isEmpty && $0.measurementFilePath.isEmpty && $0.inputRef != nil })
         let byFile = try useCase.standardDatasetHits(
             rootURL: s.root, textTokens: ["other"], numericTerms: [], displayNameByID: [:]
         )

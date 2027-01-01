@@ -14,7 +14,7 @@ struct AFMRunTraceDetailsTests {
         let url = folder.appendingPathComponent("Scan.ibw")
         try scan.write(to: url)
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast

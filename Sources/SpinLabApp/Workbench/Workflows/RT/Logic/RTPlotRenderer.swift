@@ -57,7 +57,7 @@ struct RTPlotRenderer {
                         seriesRole: "series",
                         stableSemanticID: stableSemanticID
                     ),
-                    sourceHitID: result.sidecarPath
+                    sourceHitID: result.sourceHitID
                 )
             )
         }

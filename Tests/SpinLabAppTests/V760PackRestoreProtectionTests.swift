@@ -43,9 +43,9 @@ struct V760RTRoundTripTests {
     private func makeRTHit(
         measurementFilePath: String = "/tmp/rt-measurement.lvm"
     ) -> WorkflowMeasurementSearchHit {
-        let sidecarPath = measurementFilePath + ".spinlab.json"
+        let fileHitID = measurementFilePath + ".spinlab.json"
         return WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
+            fileHitID: fileHitID,
             measurementFilePath: measurementFilePath,
             sourceFilePath: measurementFilePath,
             workflowID: "3w",
@@ -65,7 +65,7 @@ struct V760RTRoundTripTests {
         measurementFilePath: String = "/tmp/3w-measurement.dat"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: measurementFilePath + ".spinlab.json",
+            fileHitID: measurementFilePath + ".spinlab.json",
             measurementFilePath: measurementFilePath,
             sourceFilePath: measurementFilePath,
             workflowID: "3w",

@@ -7,8 +7,8 @@ import SpinLabDomain
 // Separates field-sweep files from RT files, processes each, sorts by temperature,
 // and produces a ThreeOmegaIngestionResult ready for display and scaling analysis.
 //
-// All display-facing parameters (device, temperature) are read from sidecar conditions
-// confirmed at import time. The LVM parser provides fallback values only when sidecar
+// All display-facing parameters (device, temperature) are read from selection conditions
+// confirmed at import time. The LVM parser provides fallback values only when selection
 // conditions are absent (e.g. in unit tests with synthetic files).
 
 struct IngestThreeOmegaSelectionsUseCase {
@@ -95,7 +95,7 @@ struct IngestThreeOmegaSelectionsUseCase {
                     })
                 }
 
-                // Device priority: sidecar condition > parser fallback
+                // Device priority: selection condition > parser fallback
                 let resolvedDevice = hitDevice.isEmpty ? file.device : hitDevice
 
                 switch file.fileKind {
@@ -149,7 +149,7 @@ struct IngestThreeOmegaSelectionsUseCase {
             )
         }()
 
-        // Detect mixed device values from sidecar conditions (field-sweep files only).
+        // Detect mixed device values from selection conditions (field-sweep files only).
         let uniqueDevices = Set(deviceValues)
         let sortedDevices = uniqueDevices.sorted()
         let isMixedDeviceAngleSelection = sortedDevices.count > 1

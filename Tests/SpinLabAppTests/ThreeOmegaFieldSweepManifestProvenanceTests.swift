@@ -54,7 +54,7 @@ struct ThreeOmegaFieldSweepManifestProvenanceTests {
         fileURL: URL
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: fileURL.appendingPathExtension("spinlab.json").path,
+            fileHitID: fileURL.appendingPathExtension("spinlab.json").path,
             measurementFilePath: fileURL.path,
             sourceFilePath: fileURL.path,
             workflowID: "3w",

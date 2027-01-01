@@ -287,7 +287,7 @@ struct P5bThreeOmegaStandardReadTests {
         )
         func hit(_ ref: WorkbenchInputRef?, path: String) -> WorkflowMeasurementSearchHit {
             WorkflowMeasurementSearchHit(
-                sidecarPath: "", measurementFilePath: path, sourceFilePath: path, workflowID: "3w", workflowDisplayName: "3ω",
+                fileHitID: "", measurementFilePath: path, sourceFilePath: path, workflowID: "3w", workflowDisplayName: "3ω",
                 workflowCanonicalID: "3w", batchID: "B", sampleKey: "SL1", sampleSubstrate: "", conditions: resolved.conditions,
                 channels: ["file"], appliedAt: .distantPast, inputRef: ref
             )

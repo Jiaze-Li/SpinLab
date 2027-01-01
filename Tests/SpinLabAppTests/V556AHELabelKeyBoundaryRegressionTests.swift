@@ -105,7 +105,7 @@ struct V556AHELabelKeyBoundaryRegressionTests {
 
     private func makeHit(sourceFilePath: String, sampleKey: String = "PN31|o|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(sampleKey).spinlab.json",
+            fileHitID: "/tmp/\(sampleKey).spinlab.json",
             measurementFilePath: sourceFilePath,
             sourceFilePath: sourceFilePath,
             workflowID: "ahe",

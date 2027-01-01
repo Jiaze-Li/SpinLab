@@ -24,7 +24,7 @@ struct AFMWorkflowWiringTests {
     func afmSearchResultsProject() {
         let wfs = makeWFS()
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/a.spinlab.json", measurementFilePath: "/tmp/a.ibw", sourceFilePath: "/tmp/a.ibw",
+            fileHitID: "/tmp/a.spinlab.json", measurementFilePath: "/tmp/a.ibw", sourceFilePath: "/tmp/a.ibw",
             workflowID: wfs.afmWorkspace.workflowID, workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "PN1", sampleKey: "PN1|b|STO|111", sampleSubstrate: "STO111",
             conditions: [:], channels: [], appliedAt: .distantPast

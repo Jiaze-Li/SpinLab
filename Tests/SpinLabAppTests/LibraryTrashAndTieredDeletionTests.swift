@@ -100,7 +100,7 @@ struct LibraryTrashAndTieredDeletionTests {
         try store.createDrawer(for: numericSample, batch: makeBatch(sampleKeys: ["PN101-NUM"]), rootURL: root)
         #expect(checker.evaluate(sample: numericSample, rootURL: root, libraryStore: store).requiresConfirmation == true)
 
-        // 4. Drawer file present (e.g., measurement sidecar)
+        // 4. Drawer file present
         let fileSample = makeSample(id: "PN101-FILE")
         try store.createDrawer(for: fileSample, batch: makeBatch(sampleKeys: ["PN101-FILE"]), rootURL: root)
         let sampleDir = store.drawerRootURL(for: fileSample, rootURL: root)

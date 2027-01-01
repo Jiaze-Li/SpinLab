@@ -23,7 +23,7 @@ final class BuildSampleWorkSummariesUseCaseTests: XCTestCase {
         id: String? = nil
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "",
+            fileHitID: "",
             measurementFilePath: measurementFilePath,
             sourceFilePath: sourceFilePath,
             workflowID: workflowID,

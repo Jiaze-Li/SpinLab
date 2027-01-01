@@ -9,7 +9,7 @@ import SpinLabDomain
 // file reading of its own. What remains here is RT-specific interpretation only:
 //
 //   - resolving "Temperature (K)" and "Bridge N Resistance (Ohms)" columns by exact header-name
-//     match (N = bridgeIndex, derived from sidecar channel metadata via `bridgeIndex(forChannel:)`)
+//     match (N = bridgeIndex, derived from selected channel metadata via `bridgeIndex(forChannel:)`)
 //   - Resistance-only (Phase 4a): Resistance and Resistivity are distinct physical quantities, so
 //     RT does not fall back to "Bridge N Resistivity (...)" — SpinLab must not assume a PPMS file's
 //     geometry setting makes them numerically equal. Column resolution is a pure existence-in-header
@@ -53,7 +53,7 @@ struct RTPPMSDatParser {
         var warnings: [String]
     }
 
-    /// Maps sidecar channel string to PPMS bridge index.
+    /// Maps selected channel string to PPMS bridge index.
     /// ch1 → 1, ch2 → 2, ch3 → 3. Returns nil for unrecognized values.
     /// Delegates to the shared mapping (Phase 4a; was a byte-for-byte duplicate of `AHEChannel.bridgeIndex`).
     static func bridgeIndex(forChannel channel: String) -> Int? {

@@ -51,7 +51,7 @@ struct AHEFaultIsolationTests {
 
     private func hit(file: URL, key: String = "PN31|o|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
+            fileHitID: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
             measurementFilePath: file.path, sourceFilePath: file.path,
             workflowID: "ahe", workflowDisplayName: "AHE", workflowCanonicalID: "ahe",
             batchID: "PN31", sampleKey: key, sampleSubstrate: "STO111",
