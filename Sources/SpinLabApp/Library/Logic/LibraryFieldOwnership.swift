@@ -19,6 +19,18 @@ enum LibraryFieldOwnershipScope: Equatable, Sendable {
 /// (`LibrarySampleEditService`): only a field confirmed `.sample` may be written from a Sample edit.
 /// Both `.batch` and `.unknown` are rejected (`nonSampleOwnedKeys`).
 struct LibraryFieldOwnershipRuleBook: Sendable {
+    /// Canonical growth-metadata keys owned by `LibraryBatch` (derived from `NewSampleFormSchema`).
+    static let growthMetadataKeys: Set<String> = {
+        var keys: Set<String> = ["date", "lab", "material", "attenuator"]
+        for field in NewSampleFormSchema.shared.numberFields {
+            keys.insert(field.tag)
+        }
+        for field in NewSampleFormSchema.shared.rheedFields {
+            keys.insert(field.metadataKey)
+        }
+        return keys
+    }()
+
     /// Batch-owned aliases: canonical growth-parameter keys derived from
     /// `NewSampleFormSchema` plus the confirmed columns of
     /// the old spreadsheet (`编号`, `日期`, `生长温度`, `靶机距`, `氧压`, `能量`,
@@ -26,27 +38,11 @@ struct LibraryFieldOwnershipRuleBook: Sendable {
     ///
     /// Bare `"温度"` / `"temperature"` and `"remark"`/`"备注"` have no
     /// confirmed Batch-ownership evidence and remain unclassified (`.unknown`).
-    static let defaultBatchOwnedAliases: Set<String> = {
-        var aliases: Set<String> = [
-            "编号", "batch", "batchid", "batch id",
-            "日期", "date", "lab", "material", "attenuator",
-            "生长温度",
-            "氧压", "pressure",
-            "能量", "energy",
-            "靶机距",
-            "预打", "生长次数",
-            "靶",
-            "生长",
-            "substrate", "衬底"
-        ]
-        for field in NewSampleFormSchema.shared.numberFields {
-            aliases.insert(field.tag)
-        }
-        for field in NewSampleFormSchema.shared.rheedFields {
-            aliases.insert(field.metadataKey)
-        }
-        return aliases
-    }()
+    static let defaultBatchOwnedAliases = growthMetadataKeys.union([
+        "编号", "batch", "batchid", "batch id",
+        "日期", "生长温度", "氧压", "pressure", "能量", "energy",
+        "靶机距", "预打", "生长次数", "靶", "生长", "substrate", "衬底"
+    ])
 
     /// Sample-owned aliases: no metadata column has confirmed evidence of being Sample-specific, so this is left empty
     /// rather than guessed. The parsed per-Sample substrate fields are edited outside this path.

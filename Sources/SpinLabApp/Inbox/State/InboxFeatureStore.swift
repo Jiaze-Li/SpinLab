@@ -320,10 +320,6 @@ final class InboxFeatureStore {
         )
     }
 
-    func pendingRouteStatus(for pending: SpinLabDomain.PendingImport) -> SpinLabDomain.RouteStatus {
-        inboxRoutingState.pendingRouteStatus(for: pending)
-    }
-
     func hasSavedRoutingDraft(for pending: SpinLabDomain.PendingImport) -> Bool {
         inboxRoutingState.hasSavedRoutingDraft(for: pending)
     }

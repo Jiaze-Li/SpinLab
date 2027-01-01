@@ -3,25 +3,16 @@ import SpinLabDomain
 
 enum InboxApplyOutcome: Equatable {
     case nothingToApply
-    case success(appliedIDs: [UUID], skippedIDs: [UUID], addedDevices: [String] = [])
-    case partialSuccess(appliedIDs: [UUID], skippedIDs: [UUID], failedIDs: [UUID], addedDevices: [String] = [])
+    case success(appliedIDs: [UUID], addedDevices: [String] = [])
+    case partialSuccess(appliedIDs: [UUID], failedIDs: [UUID], addedDevices: [String] = [])
     case failure(message: String)
 
     var appliedIDs: [UUID] {
         switch self {
         case .nothingToApply, .failure:
             return []
-        case let .success(appliedIDs, _, _), let .partialSuccess(appliedIDs, _, _, _):
+        case let .success(appliedIDs, _), let .partialSuccess(appliedIDs, _, _):
             return appliedIDs
-        }
-    }
-
-    var skippedIDs: [UUID] {
-        switch self {
-        case .nothingToApply, .failure:
-            return []
-        case let .success(_, skippedIDs, _), let .partialSuccess(_, skippedIDs, _, _):
-            return skippedIDs
         }
     }
 
@@ -29,13 +20,9 @@ enum InboxApplyOutcome: Equatable {
         switch self {
         case .nothingToApply, .failure:
             return []
-        case let .success(_, _, addedDevices), let .partialSuccess(_, _, _, addedDevices):
+        case let .success(_, addedDevices), let .partialSuccess(_, _, addedDevices):
             return addedDevices
         }
-    }
-
-    var processedIDs: [UUID] {
-        appliedIDs + skippedIDs
     }
 }
 
@@ -56,7 +43,6 @@ struct ApplyCoordinator {
         let totalCount: Int
         let processedCount: Int
         let appliedCount: Int
-        let skippedCount: Int
         let failedCount: Int
         let currentFileName: String
     }
@@ -93,18 +79,21 @@ struct ApplyCoordinator {
         onAutoPlotTriggers: (([AutoPlotTrigger]) -> Void)? = nil,
         onV2TargetResults: ((UUID, [V2TargetApplyResult]) -> Void)? = nil
     ) async -> InboxApplyOutcome {
+        do {
+            try InboxArchiveApplyService.requireApplyRoot(context.libraryRootURL)
+        } catch {
+            return .failure(message: error.localizedDescription)
+        }
         let matched = matchedPending(scope: scope, context: context, draftFor: draftFor)
         guard !matched.isEmpty else {
             return .nothingToApply
         }
 
         var appliedIDs: [UUID] = []
-        var skippedIDs: [UUID] = []
         var failedIDs: [UUID] = []
         var addedDevices: [String] = []
         var lastErrorMessage: String?
         appliedIDs.reserveCapacity(matched.count)
-        skippedIDs.reserveCapacity(matched.count)
         failedIDs.reserveCapacity(matched.count)
 
         for pending in matched {
@@ -120,8 +109,6 @@ struct ApplyCoordinator {
             do {
                 let applyResult = try applyService.apply(
                     pending: pending,
-                    targets: targets,
-                    libraryIndex: context.libraryIndex,
                     libraryStore: libraryStore,
                     libraryRootURL: context.libraryRootURL,
                     draft: draft,
@@ -136,8 +123,6 @@ struct ApplyCoordinator {
                     // Not dequeued: only the unfinished stages of the unfinished targets will run again.
                     failedIDs.append(pending.id)
                     lastErrorMessage = applyResult.incompleteSummary
-                } else if applyResult.allTargetsSkipped {
-                    skippedIDs.append(pending.id)
                 } else {
                     appliedIDs.append(pending.id)
                 }
@@ -149,9 +134,8 @@ struct ApplyCoordinator {
             onProgress?(
                 .init(
                     totalCount: matched.count,
-                    processedCount: appliedIDs.count + skippedIDs.count + failedIDs.count,
+                    processedCount: appliedIDs.count + failedIDs.count,
                     appliedCount: appliedIDs.count,
-                    skippedCount: skippedIDs.count,
                     failedCount: failedIDs.count,
                     currentFileName: pending.fileName
                 )
@@ -159,11 +143,11 @@ struct ApplyCoordinator {
             await Task.yield()
         }
 
-        if (!appliedIDs.isEmpty || !skippedIDs.isEmpty) && failedIDs.isEmpty {
-            return .success(appliedIDs: appliedIDs, skippedIDs: skippedIDs, addedDevices: addedDevices)
+        if !appliedIDs.isEmpty && failedIDs.isEmpty {
+            return .success(appliedIDs: appliedIDs, addedDevices: addedDevices)
         }
-        if (!appliedIDs.isEmpty || !skippedIDs.isEmpty) && !failedIDs.isEmpty {
-            return .partialSuccess(appliedIDs: appliedIDs, skippedIDs: skippedIDs, failedIDs: failedIDs, addedDevices: addedDevices)
+        if !appliedIDs.isEmpty && !failedIDs.isEmpty {
+            return .partialSuccess(appliedIDs: appliedIDs, failedIDs: failedIDs, addedDevices: addedDevices)
         }
         return .failure(message: lastErrorMessage ?? "No matched pending imports could be applied.")
     }
@@ -173,25 +157,12 @@ struct ApplyCoordinator {
         context: ApplyContext,
         draftFor: (UUID) -> PendingImportConfirmationDraft?
     ) -> [SpinLabDomain.PendingImport] {
-        let isV2: Bool = {
-            if case .v2 = LibraryLayoutRouter.resolve(rootURL: context.libraryRootURL) {
-                return true
-            }
-            return false
-        }()
-
         func isEligible(_ pending: SpinLabDomain.PendingImport) -> Bool {
-            if isV2 {
-                return InboxArchiveApplyService.canApplyV2(draft: draftFor(pending.id)) { uid in
-                    context.libraryIndex.samples.contains { sample in
-                        !sample.isTrashed && (sample.sampleUID ?? sample.id) == uid
-                    }
+            return InboxArchiveApplyService.canApplyV2(draft: draftFor(pending.id)) { uid in
+                context.libraryIndex.samples.contains { sample in
+                    !sample.isTrashed && (sample.sampleUID ?? sample.id) == uid
                 }
             }
-            guard let snapshot = context.routingSnapshots[pending.id] else {
-                return false
-            }
-            return snapshot.verdict == .libraryMatched && !snapshot.routePlan.targets.isEmpty
         }
 
         switch scope {

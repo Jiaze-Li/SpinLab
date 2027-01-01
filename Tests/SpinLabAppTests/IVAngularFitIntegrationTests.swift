@@ -256,7 +256,7 @@ struct IVAngularFitIntegrationTests {
         )
         let result = IVPackResult(ingestionResult: IVIngestionResult())
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/iv.csv.spinlab.json",
+            fileHitID: "/tmp/iv.csv.spinlab.json",
             measurementFilePath: "/tmp/iv.csv",
             sourceFilePath: "/tmp/iv.csv",
             workflowID: "iv",

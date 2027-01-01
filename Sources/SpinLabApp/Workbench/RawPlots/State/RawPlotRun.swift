@@ -155,18 +155,40 @@ enum RawPlotRun {
                 report.failed.append(item(failures))
             }
         }
+        var scan: RawPlotStore.IndexScan
+        do {
+            scan = try store.scanIndex()
+        } catch {
+            report.state = "partial"
+            report.detail = "Cannot list the raw plot index. No groups were refreshed. \(error.localizedDescription)"
+            return report
+        }
+        let jobsBySample = Dictionary(grouping: jobs, by: \.sampleUID)
+        var samples = Set(jobsBySample.keys)
         if selection.sampleUIDs == nil, selection.sourceIDs == nil {
-            report.removed = try store.removeRecords(notIn: Set(jobs.map { [$0.sampleUID, $0.sourceID] }))
-            _ = try store.removeGroups(notIn: Set(jobs.map(\.sampleUID)))
+            samples.formUnion(scan.failures.keys)
+            report.removed = try store.removeRecords(notIn: Set(jobs.map { [$0.sampleUID, $0.sourceID] }), from: &scan)
+            _ = try store.removeGroups(notIn: samples)
         }
-        let allStored = (try? store.records()) ?? []
-        let recordsBySample = Dictionary(grouping: allStored, by: \.sampleUID)
-        for uid in Set(jobs.map(\.sampleUID)).sorted() {
-            let sampleRecords = recordsBySample[uid] ?? []
-            let grouped = RawPlotConditionGrouping.build(sampleUID: uid, records: sampleRecords)
-            try store.saveGroups(grouped)
+        let recordsBySample = Dictionary(grouping: scan.records, by: \.sampleUID)
+        var problems: [String] = []
+        for uid in samples.sorted() {
+            if let failures = scan.failures[uid] {
+                problems.append("\(uid): \(failures.sorted().joined(separator: " "))")
+                continue
+            }
+            let records = recordsBySample[uid] ?? []
+            let missing = Set((jobsBySample[uid] ?? []).map(\.sourceID)).subtracting(records.map(\.sourceID))
+            guard missing.isEmpty else {
+                problems.append("\(uid): missing index for \(missing.sorted().joined(separator: ", ")).")
+                continue
+            }
+            try store.saveGroups(RawPlotConditionGrouping.build(sampleUID: uid, records: records))
         }
-        report.state = report.failed.isEmpty && report.notFound.isEmpty ? "done" : "partial"
+        if !problems.isEmpty {
+            report.detail = "Incomplete raw plot index. Groups were not refreshed for " + problems.joined(separator: " ")
+        }
+        report.state = report.failed.isEmpty && report.notFound.isEmpty && problems.isEmpty ? "done" : "partial"
         return report
     }
 

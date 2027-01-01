@@ -17,14 +17,12 @@ import Observation
 @Observable
 final class LibraryWorkspaceState {
     let viewModel = LibraryViewModel()
-    let galleryState = WorkflowGalleryState()
     // Measurement corrections and deletions in Detail can invalidate the primary plot grid.
     var measurementRevision = 0
 
     // MARK: - Dialogs/sheets set in Detail, presented from Primary
 
     var isShowingSampleChangeLog = false
-    var conditionDetailMeasurement: AppliedMeasurement?
 
     // MARK: - Detail-rendered, Primary-persisted interaction state
 

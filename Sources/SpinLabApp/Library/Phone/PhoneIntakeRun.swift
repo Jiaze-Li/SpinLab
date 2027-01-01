@@ -33,7 +33,7 @@ struct PhoneIntakeRun {
         rootPath: String?, store: LibraryStore, settings: LibrarySettings, choices: NativeSampleSubstrateChoices,
         rules: Result<GrowthRules, Error>
     ) -> PhoneGrowthApplier? {
-        guard LibraryLayoutRouter.isV2(rootPath: rootPath), let rootPath, !rootPath.isEmpty, case let .success(rules) = rules else {
+        guard LibraryLayoutRouter.isSupported(rootPath: rootPath), let rootPath, !rootPath.isEmpty, case let .success(rules) = rules else {
             return nil
         }
         return PhoneGrowthApplier(rootURL: URL(fileURLWithPath: rootPath, isDirectory: true), store: store,

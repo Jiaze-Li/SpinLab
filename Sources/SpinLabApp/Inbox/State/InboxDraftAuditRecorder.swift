@@ -29,8 +29,8 @@ struct InboxDraftAuditRecorder {
 
     let auditLogger: any AuditLogging
 
-    /// `targets` are the Samples the draft points at (V2 target UIDs, or the V1 route's sample IDs).
-    /// Without an open Library the event goes to the App Support log only.
+    /// `targets` are the Samples the draft points at.
+    /// Without an initialized, unblocked Library the event goes to the App Support log only.
     func record(
         _ action: Action,
         pending: SpinLabDomain.PendingImport,
@@ -49,10 +49,15 @@ struct InboxDraftAuditRecorder {
             result: action.result,
             metadata: Self.metadata(pendingID: pending.id, draft: draft, routingDraft: routingDraft)
         )
-        auditLogger.logImportEvent(event, libraryRootURL: libraryRootURL)
+        let mirror = libraryRootURL.flatMap { root -> URL? in
+            guard LibraryLayoutRouter.resolve(rootURL: root) == .v2,
+                  LibraryOpenGuard.blockReason(rootURL: root) == nil else { return nil }
+            return root
+        }
+        auditLogger.logImportEvent(event, libraryRootURL: mirror)
     }
 
-    /// The Samples a draft points at: its V2 targets when it has any, else the V1 route's samples.
+    /// The Samples a draft points at: its explicit targets or the routing suggestions before selection.
     static func targets(draft: PendingImportConfirmationDraft?, routeTargets: [SpinLabDomain.RouteTarget]) -> [String] {
         let v2TargetUIDs = draft?.v2Targets.map(\.sampleUID) ?? []
         return v2TargetUIDs.isEmpty ? routeTargets.map(\.sampleId) : v2TargetUIDs

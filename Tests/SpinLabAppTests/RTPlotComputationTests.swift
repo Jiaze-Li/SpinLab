@@ -10,7 +10,7 @@ struct RTPlotComputationTests {
 
     private func hit(path: String, conditions: [String: String] = [:]) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: path + ".spinlab.json",
+            fileHitID: path + ".spinlab.json",
             measurementFilePath: path,
             sourceFilePath: path,
             workflowID: "rt",
@@ -35,9 +35,24 @@ struct RTPlotComputationTests {
 
     private func result(device: String, path: String, rxx: [Double]) -> RTAnalysisResult {
         RTAnalysisResult(
-            workflowID: "rt", sourceFilePath: path, sidecarPath: path + ".spinlab.json", sampleKey: "PN120|a|STO|001",
+            workflowID: "rt", sourceFilePath: path, sourceHitID: path + ".spinlab.json", sampleKey: "PN120|a|STO|001",
             format: .lvm, device: device, temperatureK: [10, 150, 300], rxx: rxx
         )
+    }
+
+    @Test("saved selections and RT results retain their original identity keys")
+    func savedIdentityKeys() throws {
+        let selection = hit(path: "/data/D1.lvm")
+        let curve = result(device: "D1", path: selection.measurementFilePath, rxx: [1, 2, 3])
+        func check<T: Codable & Equatable>(_ value: T) throws {
+            let data = try JSONEncoder().encode(value)
+            let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(fields["sidecarPath"] as? String == "/data/D1.lvm.spinlab.json")
+            #expect(try JSONDecoder().decode(T.self, from: data) == value)
+        }
+        try check(selection)
+        try check(curve)
+        #expect(curve.sourceHitID == selection.id)
     }
 
     @Test("reading files gives the same results as the use case")

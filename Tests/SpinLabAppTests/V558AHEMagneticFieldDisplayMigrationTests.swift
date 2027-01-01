@@ -5,7 +5,7 @@ import Testing
 
 /// v5.5.6 — AHE magnetic-field visible-label migration.
 ///
-/// AHE's data/display decoupling (AHEDataFieldKey, AHEAxisDetector.displayXField/YField) is
+/// AHE's data/display decoupling (AHEResultMetric, AHEAxisDetector.displayXField/YField) is
 /// already in place (see AHE_LABEL_KEY_AUDIT (docs/HISTORY.md)). This suite locks the follow-on migration:
 /// AHE's rendered field-sweep axis now routes through `WorkbenchMagneticFieldDisplayPolicy` /
 /// `WorkbenchPlotDisplayVocabulary.label(for:context:displayUnit:)`, same as 3ω.
@@ -82,7 +82,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
     // MARK: - Persisted keys / extraction pipeline unaffected by the display-only re-scaling
 
     @MainActor
-    @Test("persisted 'Hc'/'R_AHE' keys and canonicalUnit 'T' are unaffected even when the chart displays mT")
+    @Test("Hc and R_AHE result units are unaffected even when the chart displays mT")
     func persistedKeysUnaffectedByDisplayUnit() async throws {
         let fixture = try AHEMigrationFixture()
         defer { fixture.cleanup() }
@@ -91,6 +91,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
         let url = try fixture.write(name: "f.dat", content: AHEMigrationFixtureContent.smallFieldRange)
 
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
+        store.librarySessionProvider = { "display-unit-test" }
         let hit = makeHit(sourceFilePath: url.path)
         store.cachedSearchResults = [hit]
         store.runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot(
@@ -105,13 +106,10 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
 
         #expect(store.fieldDisplayUnit == .millitesla, "small raw-Oe range should select mT for display")
 
-        let entries = store.buildActiveChartMetrics()
-        #expect(!entries.isEmpty)
-        let metricNames = Set(entries.map(\.metric))
-        #expect(metricNames == ["Hc", "R_AHE"])
-        for entry in entries where entry.metric == "Hc" {
-            #expect(entry.canonicalUnit == "T", "persisted Hc must stay Tesla-scale regardless of the chart's display unit")
-        }
+        let key = try #require(store.lastRenderedSampleKeys.first)
+        let hc = try #require(store.resultOffer(sampleKey: key, metric: .hc).candidates.first)
+        #expect(hc.unit == "T")
+        #expect(!store.resultOffer(sampleKey: key, metric: .rAHE).candidates.isEmpty)
     }
 
     // MARK: - Pack restore: old/default packs render the current label; explicit overrides still win
@@ -179,7 +177,7 @@ struct V558AHEMagneticFieldDisplayMigrationTests {
 
     private func makeHit(sourceFilePath: String, sampleKey: String = "PN31|o|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(sampleKey).spinlab.json",
+            fileHitID: "/tmp/\(sampleKey).spinlab.json",
             measurementFilePath: sourceFilePath,
             sourceFilePath: sourceFilePath,
             workflowID: "ahe",

@@ -17,7 +17,7 @@ struct V85APackPersistenceGapTests {
                          batchID: String = "PN31", sampleKey: String = "PN31|b|STO|111",
                          substrate: String = "STO111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: workflowID,

@@ -9,7 +9,7 @@ import SpinLabDomain
 /// plot comes from `XYRotationPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
+final class XYRotationWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -25,7 +25,6 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     /// Cleared on `clearPlot()` and at analysis start.
     /// Preferred over `analysisMessage` (analysis status) for save status display.
     var saveMessage: String?
@@ -60,13 +59,9 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
-
-    // MARK: - Persistence (Save to Library)
-
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // cachedManifestPayloads now managed by tabs (TabRenderManager)
 
@@ -81,7 +76,7 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -119,16 +114,12 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Rerender (style-only, no re-parse)
 
-    func rerenderForStyleChange() {
-        _rerenderActiveTab()
-    }
-
     func updatePhiOffset(sweepID: String, offset: Double) {
         phiOffsetOverrides[sweepID] = offset
-        _rerenderActiveTab()
+        rerenderForStyleChange()
     }
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=XYRotation tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
@@ -186,48 +177,14 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
     }
 
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
+    // MARK: - Pack snapshots
 
-    // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard let payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available for the active tab."
-            return
-        }
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
-            ),
-            onComplete: onComplete
-        )
-    }
-
-    // MARK: - Pack helpers (private)
-
-    private func _buildPackConfig() -> XYRotationPackConfig {
+    func buildPackConfig() -> XYRotationPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -253,18 +210,14 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _buildPackResult() -> XYRotationPackResult {
+    func buildPackResult() -> XYRotationPackResult {
         XYRotationPackResult(
             ingestionResult: ingestionResult!
         )
     }
 
-    private func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: ingestionResult?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
     /// Re-renders both tabs after loadPack.
@@ -321,32 +274,13 @@ final class XYRotationWorkspaceStore: WorkbenchSaveCoordinating {
 extension XYRotationWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 }
 
-// MARK: - ActiveChartProviding conformance
-
-extension XYRotationWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] {
-        // Deferred to 4.2.5 — Fourier fit will provide AMR/PHE metrics
-        []
-    }
-}
-
 // MARK: - AnalysisPackProviding conformance
 
 extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = XYRotationPackConfig
     typealias PackResult = XYRotationPackResult
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { ingestionResult != nil }
-
-    func buildPackConfig() -> XYRotationPackConfig { _buildPackConfig() }
-    func buildPackResult() -> XYRotationPackResult { _buildPackResult() }
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -407,17 +341,12 @@ extension XYRotationWorkspaceStore: AnalysisPackProviding, PackRestoreFailureRep
 
         // Re-render all tabs
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
 // MARK: - WorkbenchWorkspaceProviding conformance
 
 extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
-
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
-    }
 
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }
@@ -441,14 +370,8 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-
-    private func _sortedSelectedHits(_ selectedHits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        selectedHits.sorted(by: { $0.measurementFilePath < $1.measurementFilePath })
-    }
-
-    private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.sweepKey < $1.sweepKey }
         guard !selectedHits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -481,6 +404,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
 
         let capturedNumericDisplay = cachedSampleNumericDisplay
 
+        let rootPath = lastLibraryRootPath
         analysisTask = Task { [weak self] in
             guard let self else { return }
 
@@ -488,7 +412,7 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             // Display/control overrides are not yet applied.
             let (result, rxxData, rxyData) = await Task.detached(priority: .userInitiated) {
                 () -> (XYRotationIngestionResult, XYRotationPlotComputation.PlotData?, XYRotationPlotComputation.PlotData?) in
-                let result = XYRotationPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: capturedNumericDisplay)
+                let result = XYRotationPlotComputation.ingest(hits: selectedHits, rootPath: rootPath, numericDisplayBySample: capturedNumericDisplay)
                 let rxxData = XYRotationPlotComputation.freshPlotData(
                     .rxxVsPhi, ingestion: result, settings: settings,
                     seriesOrder: capturedOrderRxx, hiddenSeriesKeys: capturedHiddenRxx
@@ -578,13 +502,12 @@ extension XYRotationWorkspaceStore: WorkbenchWorkspaceProviding {
             }
 
             // Snapshot for persistence
-            self.cachedInputFiles = selectedHits.map(\.measurementFilePath)
+            self.cachedInputFiles = selectedHits.map(\.sweepKey)
             self.cachedSampleKeys = Array(Set(selectedHits.map(\.sampleKey))).sorted()
 
             self.commitRunTrace()
 
             self.isAnalyzing = false
-            self.refreshRelatedCharts()
         }
     }
 }

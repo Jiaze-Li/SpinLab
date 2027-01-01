@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+from library_fixture import initialize_library
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from test_export_static_library_chart_assets import _run_export, _write_json  # noqa: E402
@@ -23,6 +25,7 @@ def _add_curves(library: Path, source: str, curves: list[dict], *, uid: str = UI
 
 def _make_library(tmp_path: Path) -> Path:
     root = tmp_path / "library"
+    initialize_library(root)
     _write_json(root / "index" / "library_index.json", {
         "version": 1, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z", "metadataColumnOrder": [],
         "batches": [{"id": "PN900", "displayName": "PN900", "sampleKeys": ["S1"]}],
@@ -184,7 +187,7 @@ def test_exports_hct_mr_percent_iv_fit_flags_and_excludes_trashed_from_overview(
     (library / "records" / "samples" / UID).mkdir(parents=True)
     (library / "records" / "samples" / "smp_flagged").mkdir(parents=True)
     (library / "records" / "samples" / "smp_trashed").mkdir(parents=True)
-    _write_json(library / "_spinlab" / "layout_version.json", {"version": 2})
+    initialize_library(library)
     _write_json(library / "records" / "samples" / UID / "sample.json", {"id": "S1", "sampleUID": UID, "batchId": "PN900", "displayName": "PN900 - STO(001)"})
     _write_json(library / "records" / "samples" / "smp_flagged" / "sample.json", {
         "id": "S2", "sampleUID": "smp_flagged", "batchId": "PN900", "displayName": "PN900 - STO(110)",

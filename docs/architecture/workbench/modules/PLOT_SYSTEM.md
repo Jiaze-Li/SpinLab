@@ -65,7 +65,7 @@ Forbidden:
 produced it.
 
 - It may display `pngData`, copy PNG/PDF, route legend drag and point-label toggles where the
-  path supports them, and show hover previews when a real layout contract exists.
+  path supports them. The canvas has no Library chart lookup or thumbnail popover.
 - It must not render, compute axes/ticks/colour scales/layout, host text or style editors,
   own persistent overrides, reorder series by curve hit-test, or mutate search/library state.
 - Copy PNG / Copy PDF write the current artifacts through `WorkbenchPasteboardWriter`
@@ -146,7 +146,7 @@ never touch `TabRenderState` / `TabRenderManager` internals.
 - `LegendDimensionResolver` resolves legend labels when the payload leaves
   `legendDimension` nil. It reads only `WorkbenchPlotSeries.metadata` (`temperature`,
   `field`, `device`, `harmonic`, `substrate`, `energy`, `pressure`, `thickness`, …) — never
-  file names, sidecars, search hits or workflow state. Workflow renderers must fill that
+  file names, search hits or workflow state. Workflow renderers must fill that
   metadata; workflow-local legend guessing is forbidden.
 - `WorkbenchRenderPipeline` is the shared post-processing path (legend resolution,
   series-order mismatch detection); renderers route through it.

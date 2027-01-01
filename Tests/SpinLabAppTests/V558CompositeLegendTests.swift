@@ -60,7 +60,7 @@ struct V558CompositeLegendTests {
         ]
         let series: [LegendResolutionInput.SeriesEntry] = samples.map { s in
             let hit = WorkflowMeasurementSearchHit(
-                sidecarPath: "/tmp/\(s.sampleKey).json",
+                fileHitID: "/tmp/\(s.sampleKey).json",
                 measurementFilePath: "/tmp/\(s.sampleKey).dat",
                 sourceFilePath: "/tmp/\(s.sampleKey).dat",
                 workflowID: "RT",

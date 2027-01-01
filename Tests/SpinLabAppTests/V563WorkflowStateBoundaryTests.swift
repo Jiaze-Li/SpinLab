@@ -13,7 +13,7 @@ struct V563WorkflowStateBoundaryTests {
         workflowCanonicalID: String = "ahe"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: workflowID,
@@ -1273,7 +1273,7 @@ struct V563WorkflowStateBoundaryTests {
         store.tabs.tabStates[.rahe1omegaVsT] = TabRenderState(titleOverride: "legacy-1ω")
         store.tabs.tabStates[.rahe3omegaVsT] = TabRenderState(titleOverride: "legacy-3ω")
 
-        let config = store._buildPackConfig()
+        let config = store.buildPackConfig()
 
         #expect(config.activeTab == "rahe")
         #expect(config.tabStates.isEmpty)

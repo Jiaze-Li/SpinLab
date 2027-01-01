@@ -1,6 +1,12 @@
 import Foundation
 import SpinLabDomain
 
+/// Field names recorded by the rendering and run trace contracts.
+struct WorkbenchAxisMapping: Codable, Hashable, Sendable {
+    var xField: String
+    var yField: String
+}
+
 /// How a series is rendered on the chart.
 enum SeriesRenderMode: String, Codable, Hashable, Sendable {
     case line
@@ -198,8 +204,6 @@ struct WorkbenchPlotPayload: Codable, Hashable, Sendable {
     }
 }
 
-/// Identifies how a metric value override was produced (Adj-7).
-/// Stored in `WorkbenchMetricOverrideInfo.source` for audit and future UI drill-down.
 /// AHE metric extraction result of one series. Hc and R_AHE fail independently with explicit reasons.
 struct AHEExtractedMetric: Equatable, Sendable {
     var hc: Double?

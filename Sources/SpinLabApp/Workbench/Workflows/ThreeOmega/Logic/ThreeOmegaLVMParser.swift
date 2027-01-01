@@ -8,7 +8,7 @@ import SpinLabDomain
 // extraction all live in `ZurichLVMLoader` — this type owns only 3ω-specific interpretation the
 // shared, format-agnostic loader cannot know on its own (see the 2026-08-08 MeasurementData/
 // Signal architecture audit §4/§9):
-//   - fileKind classification (fieldSweep vs rtSweep) from filename/sidecar override
+//   - fileKind classification (fieldSweep vs rtSweep) from filename/selection override
 //   - col0 physical meaning: magnetic field (Oe) for fieldSweep, temperature (K) for rtSweep
 //   - col1/col5/col9 positional-to-named mapping (1ω/3ω voltage, pre-calculated R_H)
 //   - I_rms derivation from data (Col[1]/Col[9])
@@ -69,7 +69,7 @@ struct ThreeOmegaLVMParser {
     ) throws -> (file: ThreeOmegaLVMFile, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
 
-        // Classify file kind: sidecar override takes priority over filename heuristic.
+        // Classify file kind: selection override takes priority over filename heuristic.
         // This is the one filename-derived fact that is 3ω-workflow-owned per the Phase 3d
         // audit (§7) — it stays here, not in the shared loader.
         let kind: ThreeOmegaFileKind
@@ -84,7 +84,7 @@ struct ThreeOmegaLVMParser {
         // Parse device label from parent folder name (fallback only)
         let device = _device(from: fileURL)
 
-        // Resolve temperature: prefer override (from sidecar conditions), fall back to filename.
+        // Resolve temperature: prefer override (from selection conditions), fall back to filename.
         let temperatureK: Double
         if kind == .fieldSweep {
             if let t = temperatureOverride {
@@ -230,7 +230,7 @@ struct ThreeOmegaLVMParser {
     /// Derive device label from the file's parent folder name.
     /// E.g. path ".../0deg/file.lvm" → "0deg"
     /// NOTE: After library import, parent folder is "3w" not the original angle.
-    /// Prefer sidecar conditions["device"] over this fallback.
+    /// Prefer selection conditions["device"] over this fallback.
     private func _device(from url: URL) -> String {
         url.deletingLastPathComponent().lastPathComponent
     }

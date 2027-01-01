@@ -102,7 +102,7 @@ struct XYRotationPlotComputationTests {
     @Test("Title tokens carry sample, numeric values and test temperature")
     func titleTokens() {
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/data/a.dat.spinlab.json",
+            fileHitID: "/data/a.dat.spinlab.json",
             measurementFilePath: "/data/a.dat",
             sourceFilePath: "/data/a.dat",
             workflowID: "xy-rotation",

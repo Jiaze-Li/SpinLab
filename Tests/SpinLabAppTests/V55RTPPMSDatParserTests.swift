@@ -38,7 +38,7 @@ private func writeTempDat(_ content: String, name: String = "test.dat") -> URL {
 
 private func makeDatHit(filePath: String, channels: [String]) -> WorkflowMeasurementSearchHit {
     WorkflowMeasurementSearchHit(
-        sidecarPath: filePath + ".spinlab.json",
+        fileHitID: filePath + ".spinlab.json",
         measurementFilePath: filePath,
         sourceFilePath: filePath,
         workflowID: "RT",
@@ -300,7 +300,7 @@ struct V55AnalyzeRTUseCaseDispatchTests {
         }
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: url.path + ".spinlab.json",
+            fileHitID: url.path + ".spinlab.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "RT",

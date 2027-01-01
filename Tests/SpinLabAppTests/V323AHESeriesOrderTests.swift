@@ -139,7 +139,7 @@ struct V323AHESeriesOrderTests {
         let result = try makePayloads()
         let hiddenKey = try #require(result.requestedOrder.first)
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/ahe-pack.spinlab.json",
+            fileHitID: "/tmp/ahe-pack.spinlab.json",
             measurementFilePath: "/tmp/ahe-pack.dat",
             sourceFilePath: "/tmp/ahe-pack.dat",
             workflowID: "ahe",

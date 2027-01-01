@@ -43,7 +43,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         workflowDisplayName: String = "3ω"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/lib/\(sourceFilePath.hashValue).spinlab.json",
+            fileHitID: "/lib/\(sourceFilePath.hashValue).spinlab.json",
             measurementFilePath: "/lib/run1_m.dat",
             sourceFilePath: sourceFilePath,
             workflowID: workflowID,
@@ -54,7 +54,8 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
             sampleSubstrate: "STO111",
             conditions: [:],
             channels: [],
-            appliedAt: Date(timeIntervalSince1970: 1_700_000_000)
+            appliedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            inputRef: .datasetV2(datasetID: sourceFilePath, sourceID: "src", sampleUID: sampleKey, originalFileName: "run.dat", channelIDs: [])
         )
     }
 
@@ -65,7 +66,6 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
     private func makeRuntime(
         hits: [WorkflowMeasurementSearchHit] = [],
         columns: [BuildSampleWorkSummariesUseCase.WorkflowColumn] = [],
-        chartLinkedBySample: [String: Set<String>] = [:],
         hitsError: Error? = nil
     ) -> WorkbenchSampleWorkTrackerRuntime {
         WorkbenchSampleWorkTrackerRuntime(
@@ -74,9 +74,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
                 return hits
             },
             workflowColumnsProvider: { columns },
-            chartLinkedBasenamesForSample: { sampleKey in
-                chartLinkedBySample[sampleKey] ?? []
-            }
+            linkedDatasetIDs: { [] }
         )
     }
 
@@ -105,7 +103,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
             excitationCurrentRmsMA: nil, excitationFrequencyHz: nil, measuredAt: nil, geometry: nil
         )
         let runtime = WorkbenchSampleWorkTrackerRuntime(
-            hitsProvider: { [] }, workflowColumnsProvider: { [] }, chartLinkedBasenamesForSample: { _ in [] },
+            hitsProvider: { [] }, workflowColumnsProvider: { [] }, linkedDatasetIDs: { [] },
             coverageProvider: { ThreeOmegaCoverage.facts(for: [measurement]) }
         )
         runtime.refresh()
@@ -122,7 +120,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         }
         let counter = CallCounter()
         let runtime = WorkbenchSampleWorkTrackerRuntime(
-            hitsProvider: { [] }, workflowColumnsProvider: { [] }, chartLinkedBasenamesForSample: { _ in [] },
+            hitsProvider: { [] }, workflowColumnsProvider: { [] }, linkedDatasetIDs: { [] },
             coverageProvider: {
                 if await counter.increment() == 1 {
                     try? await Task.sleep(nanoseconds: 400_000_000)
@@ -153,7 +151,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
                 throw AppError.validation("simulated failure")
             },
             workflowColumnsProvider: { [BuildSampleWorkSummariesUseCase.WorkflowColumn(id: "3w", displayName: "3ω")] },
-            chartLinkedBasenamesForSample: { _ in [] }
+            linkedDatasetIDs: { [] }
         )
 
         runtime.refresh()
@@ -178,7 +176,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
                 return []
             },
             workflowColumnsProvider: { [] },
-            chartLinkedBasenamesForSample: { _ in [] }
+            linkedDatasetIDs: { [] }
         )
 
         runtime.refresh()
@@ -205,7 +203,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
                 capturedColumns.set(expectedColumns)
                 return expectedColumns
             },
-            chartLinkedBasenamesForSample: { _ in [] }
+            linkedDatasetIDs: { [] }
         )
 
         runtime.refresh()
@@ -226,7 +224,7 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         let runtime = WorkbenchSampleWorkTrackerRuntime(
             hitsProvider: { hits.get() },
             workflowColumnsProvider: { columns.get() },
-            chartLinkedBasenamesForSample: { _ in [] }
+            linkedDatasetIDs: { [] }
         )
 
         runtime.refresh()
@@ -244,31 +242,22 @@ final class WorkbenchSampleWorkTrackerRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.summaries.first?.workflowRows.count, 2)
     }
 
-    // MARK: - Chart-linked basename loader usage
-
-    func test_refresh_chartLinkedBasenameLoader_isCalledPerSampleKey() async throws {
-        let hit1 = makeHit(sampleKey: "S1|A|X|1", sourceFilePath: "/lib/s1.dat")
-        let hit2 = makeHit(sampleKey: "S2|B|Y|2", sourceFilePath: "/lib/s2.dat")
-        let queriedSampleKeys = LockedBox<Set<String>>([])
-
+    func test_refresh_loadsLinkedDatasetIDsOnceForAllSamples() async throws {
+        let hit1 = makeHit(sampleKey: "S1|A|X|1", sourceFilePath: "dataset-a")
+        let hit2 = makeHit(sampleKey: "S2|B|Y|2", sourceFilePath: "dataset-b")
+        let calls = CallCounter()
         let runtime = WorkbenchSampleWorkTrackerRuntime(
             hitsProvider: { [hit1, hit2] },
             workflowColumnsProvider: { [BuildSampleWorkSummariesUseCase.WorkflowColumn(id: "3w", displayName: "3ω")] },
-            chartLinkedBasenamesForSample: { sampleKey in
-                var values = queriedSampleKeys.get()
-                values.insert(sampleKey)
-                queriedSampleKeys.set(values)
-                if sampleKey == "S1|A|X|1" { return ["s1.dat"] }
-                return []
+            linkedDatasetIDs: {
+                await calls.increment()
+                return ["dataset-a"]
             }
         )
-
         runtime.refresh()
         await runtime.refreshTask?.value
-
-        XCTAssertEqual(queriedSampleKeys.get(), ["S1|A|X|1", "S2|B|Y|2"],
-                       "chart-linked basename loader must be invoked for every distinct sampleKey")
-
+        let count = await calls.count
+        XCTAssertEqual(count, 1)
         let s1 = runtime.summaries.first { $0.sampleKey == "S1|A|X|1" }
         let s2 = runtime.summaries.first { $0.sampleKey == "S2|B|Y|2" }
         XCTAssertEqual(s1?.workflowRows.first?.status, .hasChart)

@@ -19,11 +19,11 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
 
     // MARK: - Fixtures
 
-    private func makeHit(sidecarPath: String, sampleKey: String = "PN31|b|STO|111") -> WorkflowMeasurementSearchHit {
+    private func makeHit(fileHitID: String, sampleKey: String = "PN31|b|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
-            measurementFilePath: "/tmp/\(sidecarPath).lvm",
-            sourceFilePath: "/tmp/\(sidecarPath).lvm",
+            fileHitID: fileHitID,
+            measurementFilePath: "/tmp/\(fileHitID).lvm",
+            sourceFilePath: "/tmp/\(fileHitID).lvm",
             workflowID: "3w",
             workflowDisplayName: "3ω",
             workflowCanonicalID: "3w",
@@ -58,9 +58,9 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
     func selectedSnapshotResultsUsedWhenProvided() async {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
 
-        let hitA = makeHit(sidecarPath: "sidecar-A", sampleKey: "PN31|b|STO|111")
-        let hitB = makeHit(sidecarPath: "sidecar-B", sampleKey: "PN32|b|STO|111")
-        let stale = makeHit(sidecarPath: "sidecar-stale", sampleKey: "PN33|b|STO|111")
+        let hitA = makeHit(fileHitID: "hit-A", sampleKey: "PN31|b|STO|111")
+        let hitB = makeHit(fileHitID: "hit-B", sampleKey: "PN32|b|STO|111")
+        let stale = makeHit(fileHitID: "hit-stale", sampleKey: "PN33|b|STO|111")
 
         // Cache contains stale data only; selected snapshot must win.
         store.cachedSearchResults = [stale]
@@ -101,7 +101,7 @@ struct V537ThreeOmegaSearchSnapshotConsumptionTests {
     func emptySelectedSnapshotNeverFallsBackToCache() {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
 
-        let hitB = makeHit(sidecarPath: "sidecar-B", sampleKey: "PN32|b|STO|111")
+        let hitB = makeHit(fileHitID: "hit-B", sampleKey: "PN32|b|STO|111")
 
         // Cache contains hitB, but the snapshot handed to runAnalysis carries no hits.
         store.cachedSearchResults = [hitB]

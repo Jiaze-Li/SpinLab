@@ -57,7 +57,6 @@ struct Task5BIntegrationTests {
             originalFilePath: ibwURL.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints(workflowID: "afm")
         )
-        let index = try s.store.syncIndexFromFilesystem(rootURL: s.root)
         let applyService = InboxArchiveApplyService()
 
         // 1. Ingest for a single sample with explicit operationID
@@ -75,19 +74,15 @@ struct Task5BIntegrationTests {
 
         let res1 = try applyService.apply(
             pending: pending,
-            targets: [],
-            libraryIndex: index,
             libraryStore: s.store,
             libraryRootURL: s.root,
             draft: draft
         )
-        #expect(res1.copiedTargetCount == 1)
+        #expect(res1.v2TargetResults.count == 1 && res1.v2TargetResults.first?.sourceID != nil)
 
         // 2. Idempotent retry with same operationID produces no duplicate assets
         let res2 = try applyService.apply(
             pending: pending,
-            targets: [],
-            libraryIndex: index,
             libraryStore: s.store,
             libraryRootURL: s.root,
             draft: draft
@@ -122,7 +117,7 @@ struct Task5BIntegrationTests {
             v2Targets: [V2IngestTarget(sampleUID: s.uidA, ingestOperationID: "op-ahe")]
         )
         let oddResult = try applyService.apply(
-            pending: oddPending, targets: [], libraryIndex: index, libraryStore: s.store, libraryRootURL: s.root, draft: aheDraft
+            pending: oddPending, libraryStore: s.store, libraryRootURL: s.root, draft: aheDraft
         )
         #expect(!oddResult.isIncompleteV2)
         #expect(oddResult.v2TargetResults.first?.standardize == .notStandardized(code: "unsupported_layout"))
@@ -144,7 +139,7 @@ struct Task5BIntegrationTests {
             v2Targets: [V2IngestTarget(sampleUID: s.uidB, ingestOperationID: "op-cross-reuse", reuseSourceID: sourceRecord.id)]
         )
         let crossResult = try applyService.apply(
-            pending: pending, targets: [], libraryIndex: index, libraryStore: s.store, libraryRootURL: s.root, draft: crossReuseDraft
+            pending: pending, libraryStore: s.store, libraryRootURL: s.root, draft: crossReuseDraft
         )
         #expect(crossResult.isIncompleteV2)
         guard case .failed? = crossResult.v2TargetResults.first?.ingest else { Issue.record("cross-sample reuse must fail at ingest"); return }
@@ -162,7 +157,7 @@ struct Task5BIntegrationTests {
             v2Targets: [V2IngestTarget(sampleUID: s.uidB, ingestOperationID: "op-trashed", reuseSourceID: nil)]
         )
         let trashedResult = try applyService.apply(
-            pending: pending, targets: [], libraryIndex: index, libraryStore: s.store, libraryRootURL: s.root, draft: trashedDraft
+            pending: pending, libraryStore: s.store, libraryRootURL: s.root, draft: trashedDraft
         )
         #expect(trashedResult.isIncompleteV2)
         guard case .failed? = trashedResult.v2TargetResults.first?.ingest else { Issue.record("a trashed target must fail at ingest"); return }
@@ -315,8 +310,6 @@ struct Task5BIntegrationTests {
         #expect(throws: LibraryAssetError.self) {
             _ = try InboxArchiveApplyService().apply(
                 pending: pending,
-                targets: autoMatchedSnapshot.routePlan.targets,
-                libraryIndex: index,
                 libraryStore: s.store,
                 libraryRootURL: s.root,
                 draft: nil

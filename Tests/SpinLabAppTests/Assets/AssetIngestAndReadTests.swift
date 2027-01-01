@@ -283,10 +283,9 @@ struct AssetIngestAndReadTests {
 
         let v1 = FileManager.default.temporaryDirectory.appending(path: "SpinLab_Task5A_v1_\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: v1) }
-        let store = LibraryStore()
         try FileManager.default.createDirectory(at: v1, withIntermediateDirectories: true)
-        try store.ensureRootDirectories(at: v1)
-        #expect(throws: LibraryAssetError.v2Required) {
+        try FileManager.default.createDirectory(at: v1.appending(path: "batches"), withIntermediateDirectories: true)
+        #expect(throws: LibraryLayoutError.legacyLibrary) {
             _ = try s.service.listAssets(forSampleUID: s.uidA, rootURL: v1)
         }
     }

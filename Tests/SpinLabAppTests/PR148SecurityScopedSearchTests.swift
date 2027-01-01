@@ -4,14 +4,10 @@ import Foundation
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
-// PR #148 corrective pass: SearchWorkflowMeasurementsUseCase must keep security-scoped Library
-// access active for the entire bulk sidecar enumeration + decode, not just the initial root
-// resolution. These tests use an injectable fake LibraryRootAccessCapability to prove the bulk
-// read happens inside the scoped-access callback.
-
+// The Library bookmark callback must contain the actual catalog read.
 private final class FakeRootAccess: LibraryRootAccessCapability {
     private(set) var withAccessCallCount = 0
-    private(set) var currentDepth = 0
+    var scopedRoot: URL?
     var stubbedStatus: LibraryRootAccessStatus?
 
     func resolveRootURL(settings: LibrarySettings, sandboxed: Bool) -> LibraryRootAccessStatus {
@@ -20,23 +16,8 @@ private final class FakeRootAccess: LibraryRootAccessCapability {
 
     func withAccess<T>(settings: LibrarySettings, sandboxed: Bool, _ body: (URL) throws -> T) rethrows -> T {
         withAccessCallCount += 1
-        currentDepth += 1
-        defer { currentDepth -= 1 }
         let rootURL = URL(fileURLWithPath: settings.rootPath ?? "", isDirectory: true)
-        return try body(rootURL)
-    }
-}
-
-private final class FakeSidecarBulkReader: LibrarySidecarBulkReaderCapability {
-    private let onEnumerate: () -> Void
-
-    init(onEnumerate: @escaping () -> Void) {
-        self.onEnumerate = onEnumerate
-    }
-
-    func enumerateSidecars(rootURL: URL, fileManager: FileManager) -> SidecarBulkReadResult {
-        onEnumerate()
-        return SidecarBulkReadResult(records: [], diagnostics: SidecarBulkReadDiagnostics())
+        return try body(scopedRoot ?? rootURL)
     }
 }
 
@@ -49,37 +30,41 @@ struct PR148SecurityScopedSearchTests {
         return tmp
     }
 
-    @Test("bulk sidecar reading occurs inside the scoped-access callback")
-    func bulkReadOccursWithinScopedAccess() throws {
+    @Test("Search reads the Dataset catalog through the scoped URL")
+    func catalogReadOccursWithinScopedAccess() throws {
         let tmp = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: tmp) }
+        let e = try WP3CatalogTests.makeEnv()
+        defer { try? FileManager.default.removeItem(at: e.s.root) }
+        let first = try WP3CatalogTests.store(e, uid: e.s.uidA)
+        _ = try WP3CatalogTests.store(e, uid: e.s.uidB, name: "other.dat", conditions: ["temperature": "90K"])
 
-        let fakeRoot = FakeRootAccess()
-        var depthDuringRead: Int?
-        let fakeReader = FakeSidecarBulkReader {
-            depthDuringRead = fakeRoot.currentDepth
+        let access = FakeRootAccess()
+        // Only the scoped URL contains a Library. A catalog read before or after it would miss both.
+        access.scopedRoot = e.s.root
+        func search(_ text: String) throws -> [String] {
+            try SearchWorkflowMeasurementsUseCase().execute(
+                query: WorkflowSearchQuery(rawText: text), libraryRootURL: tmp, rootAccess: access
+            ).map(\.id)
         }
+        #expect(try search("AHE PN50 10K") == first.datasetIDs)
+        #expect(access.withAccessCallCount == 1)
+        #expect(try search("P").isEmpty)
+        #expect(try search("PN50").count == 2)
+        _ = try e.s.store.moveSampleToTrash(sample: e.s.sampleA, rootURL: e.s.root)
+        #expect(try search("AHE 10K").isEmpty)
+    }
 
-        let settings = LibrarySettings(
-            rootPath: tmp.path,
-            rootBookmarkData: nil,
-            backupPath: nil,
-            backupLastSyncedAt: nil,
-            allowedBatchPrefixes: [],
-            lastRefreshAt: nil
-        )
-
-        let useCase = SearchWorkflowMeasurementsUseCase()
-        _ = try useCase.execute(
-            query: WorkflowSearchQuery(rawText: ""),
-            settings: settings,
-            libraryRootURL: tmp,
-            sidecarBulkReader: fakeReader,
-            rootAccess: fakeRoot
-        )
-
-        #expect(fakeRoot.withAccessCallCount == 1, "bulk read must happen inside exactly one withAccess scope")
-        #expect(depthDuringRead == 1, "enumerateSidecars must run while security-scoped access is active")
+    @Test("A retired Library cannot silently look like a successful empty search")
+    func rejectsLegacyLibrary() throws {
+        let tmp = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try FileManager.default.createDirectory(at: tmp.appending(path: "batches"), withIntermediateDirectories: false)
+        #expect(throws: LibraryLayoutError.self) {
+            try SearchWorkflowMeasurementsUseCase().execute(
+                query: WorkflowSearchQuery(rawText: ""), libraryRootURL: tmp, rootAccess: FakeRootAccess()
+            )
+        }
     }
 
     @Test("missing bookmark still throws before any scoped access is attempted")
@@ -89,7 +74,6 @@ struct PR148SecurityScopedSearchTests {
 
         let fakeRoot = FakeRootAccess()
         fakeRoot.stubbedStatus = .missingBookmark
-        let fakeReader = FakeSidecarBulkReader {}
 
         let settings = LibrarySettings(
             rootPath: tmp.path,
@@ -106,7 +90,6 @@ struct PR148SecurityScopedSearchTests {
                 query: WorkflowSearchQuery(rawText: ""),
                 settings: settings,
                 libraryRootURL: tmp,
-                sidecarBulkReader: fakeReader,
                 rootAccess: fakeRoot
             )
         }
@@ -120,7 +103,6 @@ struct PR148SecurityScopedSearchTests {
 
         let fakeRoot = FakeRootAccess()
         fakeRoot.stubbedStatus = .staleBookmark(rootURL: tmp)
-        let fakeReader = FakeSidecarBulkReader {}
 
         let settings = LibrarySettings(
             rootPath: tmp.path,
@@ -137,7 +119,6 @@ struct PR148SecurityScopedSearchTests {
                 query: WorkflowSearchQuery(rawText: ""),
                 settings: settings,
                 libraryRootURL: tmp,
-                sidecarBulkReader: fakeReader,
                 rootAccess: fakeRoot
             )
         }

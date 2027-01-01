@@ -9,7 +9,7 @@
 |---|---|---|
 | `INDEX.md` | — | Dispatch entry (this file) |
 | `ROUTING_PIPELINE.md` | Consume | Intake and duplicates, Parse → Route → Match → Evaluate; layer boundaries |
-| `CONFIRM_AND_APPLY.md` | Workflow | Draft, Apply eligibility, V1 and V2 apply, Clear Imports, audit log |
+| `CONFIRM_AND_APPLY.md` | Workflow | Draft, Apply eligibility, per-target progress, Clear Imports, audit log |
 | `AGENT_CLI.md` | Workflow | Headless commands for the local Agent: read-only preview, questions and answers, sample lookup |
 
 ## Reading Order
@@ -18,7 +18,7 @@
 2. **CONFIRM_AND_APPLY.md** — how the user commits or discards pending items, and what apply writes
 3. **AGENT_CLI.md** — how the local Agent previews a folder without the GUI
 
-The Rules Book that drives parsing and routing is edited in the Rules region: [RULES_AUTHORING.md](../rules/RULES_AUTHORING.md). The sidecar file contract is in the Library region: [ARCHIVE_STORAGE.md](../library/ARCHIVE_STORAGE.md#sidecar-v1).
+The Rules Book that drives parsing and routing is edited in the Rules region: [RULES_AUTHORING.md](../rules/RULES_AUTHORING.md). Source and Dataset storage are described in [Library storage](../library/ARCHIVE_STORAGE.md).
 
 ## Cross-Domain Boundaries
 

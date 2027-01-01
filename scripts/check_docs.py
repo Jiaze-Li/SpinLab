@@ -76,9 +76,9 @@ BASELINE_OWNERS: dict[str, int | None] = {
     "scripts/rules_failures_reported_baseline.json": None,
     "scripts/sample_edit_entry_baseline.json": None,
     "scripts/ui_rules_baseline.json": 372,
-    "scripts/unused_code_baseline.json": 363,
+    "scripts/unused_code_baseline.json": None,
     # Only shrinks too (scripts/check_unused_code.py --base-allowlist); not matched by BASELINE_FILE.
-    "scripts/unused_code_allowlist.json": 363,
+    "scripts/unused_code_allowlist.json": None,
     GRANDFATHERED_KEY: None,
 }
 BASELINE_FILE = re.compile(r"scripts/[^/]*baseline[^/]*\.json\Z")

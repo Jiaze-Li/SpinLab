@@ -117,7 +117,7 @@ struct V3hXYRotationDATMigrationTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: url.path + ".spinlab.json",
+            fileHitID: url.path + ".spinlab.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: "XY Rotation",

@@ -94,16 +94,4 @@ import SpinLabCore
             return nil
         }
     }
-
-    func backfillSidecarsForCurrentRoot() -> LibraryStore.BackfillSidecarsResult? {
-        guard let rootPath = librarySettings.rootPath else {
-            libraryRootVerificationMessage = "No Library Root selected."
-            return nil
-        }
-        let rootURL = URL(fileURLWithPath: rootPath)
-        let result = librarySidecarService.recomputeAllMeasurementSidecars(rootURL: rootURL)
-        appliedMeasurementsCacheBySampleID.removeAll()
-        refreshSelectedDrawerAppliedMeasurementsIfNeeded()
-        return result
-    }
 }

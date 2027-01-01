@@ -14,31 +14,17 @@ enum LibraryRoute: Equatable {
     /// Cross-Batch parameter search.
     case search
     case trash
-    case workflowGallery(workflowID: String)
-
-    var isWorkflowGallery: Bool {
-        if case .workflowGallery = self { return true }
-        return false
-    }
 }
 
 @MainActor
 @Observable
 final class LibraryFeatureStore {
     var currentRoute: LibraryRoute = .management
-    var selectedWorkflowGalleryID: String?
-    /// Set when a pending navigation could not proceed (e.g. Save failed).
-    var libraryNavigationFailureMessage: String?
     /// Bumped when the Result Definition Catalog may have changed, so open Sample Results sections reload it.
     var resultCatalogRevision = 0
 
     // Route commit primitives. Only the navigation transaction in
     // `SpinLabAppState` calls these, after the dirty-draft guard has cleared.
-    func selectWorkflowGallery(_ id: String) {
-        currentRoute = .workflowGallery(workflowID: id)
-        selectedWorkflowGalleryID = id
-    }
-
     func selectManagement() {
         currentRoute = .management
     }
@@ -53,11 +39,6 @@ final class LibraryFeatureStore {
 
     func selectSampleWorkspace(prefix: String, batchId: String) {
         currentRoute = .sampleWorkspace(prefix: prefix, batchId: batchId)
-    }
-
-    struct AppliedMeasurementsCacheEntry {
-        var sidecarFingerprint: String
-        var measurements: [AppliedMeasurement]
     }
 
     var librarySampleEditIsDirty: Bool {
@@ -95,8 +76,7 @@ final class LibraryFeatureStore {
     }
     var libraryRootVerificationPath: String?
     var libraryRootVerificationMessage: String?
-    var libraryBackupMessage: String?
-    var libraryBackupError: String?
+    let libraryBackup = LibraryBackupRun()
     var libraryExistingGroups: [String: [LibraryPreviewBatchGroup]] = [:]
     var libraryExistingBatchesByID: [String: LibraryBatch] = [:]
     var libraryTrashedSamples: [LibrarySample] = []
@@ -111,58 +91,12 @@ final class LibraryFeatureStore {
     var growthRevision: Int = 0
     var libraryDrawerMessage: String?
     var libraryDrawerError: String?
-    let conditionConversionGate = ConditionConversionGateState()
     var librarySampleEditDraft: LibrarySampleEditDraft?
     var librarySampleEditError: String?
     var librarySampleEditMessage: String?
     var librarySampleEditIsSaving: Bool = false
-    /// Overview items for the currently displayed sample in LibraryDetailView.
-    var plotsOverviewItems: [WorkflowGalleryItem] = []
     var libraryPendingSelectionChangePrompt: String?
     var libraryState = LibraryState()
-
-    // MARK: - Workbench Results projection (V3.4.2)
-
-    /// Most recent `WorkbenchResultsIndex` for the currently selected Library sample.
-    /// Nil when no sample is selected, the library root is not set, or no results file exists.
-    /// Updated each time the Library sample selection changes.
-    var workbenchResults: WorkbenchResultsIndex? = nil
-
-    // MARK: - Measurement Plot Index (v4.1.2.17)
-
-    /// Reverse index mapping source measurement filename → chart identity keys.
-    /// Stale keys (not present in `workbenchResults.references`) are filtered out in memory.
-    /// Nil when no sample is selected, the root is not set, or no index file exists.
-    var measurementPlotIndex: MeasurementPlotIndex? = nil
-
-    // MARK: - Measurement Data projection (V3.4.3)
-
-    /// Latest `WorkbenchMeasurementDataStore` for the currently selected Library sample.
-    /// Nil when no sample is selected, root is not set, or no measurement data file exists.
-    var measurementData: WorkbenchMeasurementDataStore? = nil
-
-    // MARK: - Recompute stale banner (§3.1)
-
-    var recomputeStaleCount: Int = 0
-
-    // MARK: - Chart Asset Audit (v5.3.8)
-
-    var chartAuditReport: ChartAssetAuditReport? = nil
-    var isChartAuditRunning: Bool = false
-    var chartAuditMessage: String? = nil
-    var isShowingChartAudit: Bool = false
-
-    // MARK: - Recompute preview panel (§3.2 / §3.3)
-
-    var isShowingRecomputePreview: Bool = false
-    var recomputeDiffItems: [RecomputeDiffItem] = []
-    var isComputingRecomputePreview: Bool = false
-    var recomputeApplyMessage: String? = nil
-    var recomputeApplyError: String? = nil
-    var isApplyingRecompute: Bool = false
-
-    @ObservationIgnored
-    var recomputeDismissedFingerprintByRoot: [String: String] = [:]
 
     @ObservationIgnored
     let librarySettingsStore: LibrarySettingsStore
@@ -170,12 +104,6 @@ final class LibraryFeatureStore {
     let libraryStore: LibraryStore
     @ObservationIgnored
     let librarySampleEditService: LibrarySampleEditService
-    @ObservationIgnored
-    let librarySidecarService: any LibrarySidecarCapability
-    @ObservationIgnored
-    var appliedMeasurementsCacheBySampleID: [String: AppliedMeasurementsCacheEntry] = [:]
-    @ObservationIgnored
-    var measurementSetsPersistTask: Task<Void, Never>?
 
     // MARK: - Facade dependencies (injected via configureFacade)
     @ObservationIgnored
@@ -196,13 +124,11 @@ final class LibraryFeatureStore {
     init(
         librarySettingsStore: LibrarySettingsStore = LibrarySettingsStore(),
         libraryStore: LibraryStore = LibraryStore(),
-        librarySampleEditService: LibrarySampleEditService = LibrarySampleEditService(),
-        librarySidecarService: (any LibrarySidecarCapability)? = nil
+        librarySampleEditService: LibrarySampleEditService = LibrarySampleEditService()
     ) {
         self.librarySettingsStore = librarySettingsStore
         self.libraryStore = libraryStore
         self.librarySampleEditService = librarySampleEditService
-        self.librarySidecarService = librarySidecarService ?? LibrarySidecarService(libraryStore: libraryStore)
         self.librarySettings = librarySettingsStore.load(); refreshLibraryWriteLease()
     }
 
@@ -210,10 +136,10 @@ final class LibraryFeatureStore {
     /// previous one. Must run before any Library write on open and whenever the root changes.
     func refreshLibraryWriteLease() {
         let rootURL = librarySettings.rootPath.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-        libraryWriteState = LibraryMigrationGuard.acquire(LibraryWriteLease.shared, rootURL: rootURL)
-        guard libraryWriteState == .writable, let rootURL else { conditionConversionGate.pendingPlan = nil; return }
-        conditionConversionGate.apply(openOutcome: LibraryOpenTasks(libraryStore: libraryStore).run(rootURL: rootURL), onError: { libraryDrawerError = $0 })
-        if case .v2 = LibraryLayoutRouter.resolve(rootURL: rootURL) { onWritableV2LibraryOpened?(rootURL) }
+        libraryWriteState = LibraryOpenGuard.acquire(LibraryWriteLease.shared, rootURL: rootURL)
+        let outcome = LibraryOpenTasks(libraryStore: libraryStore).open(rootURL: rootURL, state: libraryWriteState)
+        libraryDrawerError = outcome.errorMessage
+        if let root = outcome.openedRoot { onWritableV2LibraryOpened?(root) }
     }
 
     func configureFacade(

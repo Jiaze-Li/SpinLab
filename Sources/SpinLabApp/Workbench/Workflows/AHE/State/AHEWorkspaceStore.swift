@@ -12,7 +12,7 @@ import SpinLabDomain
 /// data) comes from `AHEPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
+final class AHEWorkspaceStore {
 
     // MARK: - Selection bridge (pack serialization only)
 
@@ -26,26 +26,8 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
     var currentRunTrace: WorkbenchRunTraceProjection?
 
-    // MARK: - Persistence outcome
-
-    /// Set after each `persistToLibrary()` call.
-    /// Nil when no persist has occurred or after `clearPlot()`.
-    private(set) var persistenceOutcome: PersistenceOutcome? = nil
-
-    /// Incremented every time a persist completes (success or partial).
-    /// Use this for `onChange` observation — avoids requiring `PersistenceOutcome: Equatable`.
-    private(set) var persistCount: Int = 0
-
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
-    /// Cleared on `clearPlot()` and at analysis start.
-    /// Preferred over `plotMessage` (analysis status) for save status display.
     var saveMessage: String?
 
-    // MARK: - Pre-persist metric override (V3.4.1)
-
-    /// A pending manual correction the user has entered before clicking "Save to Library".
-    /// When non-nil, `persistToLibrary` wraps the extracted metric value in `WorkbenchMetricOverrideInfo`
-    /// and writes `newValue` as the stored value. Cleared after a successful persist.
     var pendingMetricOverride: WorkbenchMetricOverrideCandidate? = nil {
         didSet { noteOverrideChanged(\.hcOverrideRunToken, isSet: pendingMetricOverride != nil) }
     }
@@ -127,7 +109,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
     private(set) var ingestionResult: AHEIngestionResult?
     @ObservationIgnored private(set) var cachedCorrectedSeries: [WorkbenchPlotSeries]?
 
-    // MARK: - Library root and related charts (hover popover)
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
 
@@ -184,7 +166,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -199,7 +181,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 
     // MARK: - Rerender (style-only, from cached ingestion)
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=AHE tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
@@ -288,7 +270,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         cachedCorrectedSeries = nil
         analysisCapture = nil
         openedFormalPlotTarget = nil
-        persistenceOutcome = nil
         pendingMetricOverride = nil
         pendingRAHEOverride = nil
         lastExtractedMetrics = [:]
@@ -296,12 +277,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         cachedInputFiles = []
         activePackID = nil
-        libraryLink.clearRelatedCharts()
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
     }
 
     func updateHcCandidate(rawValue: String, rawReason: String) {
@@ -311,8 +286,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         let reason = rawReason.trimmingCharacters(in: .whitespacesAndNewlines)
         let next = WorkbenchMetricOverrideCandidate(
             proposedValue: parsed,
-            reason: reason.isEmpty ? "visual check" : reason,
-            source: .manual
+            reason: reason.isEmpty ? "visual check" : reason
         )
         // An unchanged value is not a new confirmation for the current analysis.
         if next != pendingMetricOverride { pendingMetricOverride = next }
@@ -325,8 +299,7 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         let reason = rawReason.trimmingCharacters(in: .whitespacesAndNewlines)
         let next = WorkbenchMetricOverrideCandidate(
             proposedValue: parsed,
-            reason: reason.isEmpty ? "visual check" : reason,
-            source: .manual
+            reason: reason.isEmpty ? "visual check" : reason
         )
         if next != pendingRAHEOverride { pendingRAHEOverride = next }
     }
@@ -352,38 +325,6 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
         switch metric {
         case .hc: if let override = pendingMetricOverride { pendingMetricOverride = override }
         case .rAHE: if let override = pendingRAHEOverride { pendingRAHEOverride = override }
-        }
-    }
-
-    // MARK: - Save to Library
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else { saveMessage = "No chart to save. Render first."; return }
-        guard let payload = activeChartManifestPayload else { saveMessage = "No manifest payload available."; return }
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png, payload: payload, sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath, metrics: buildActiveChartMetrics()
-            ),
-            onComplete: onComplete
-        )
-    }
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    func didCompleteSave(outcome: PersistenceOutcome) {
-        switch outcome {
-        case .success:
-            // Only an override that was part of the save is consumed; a retained one stays.
-            if applicableOverride(.hc) != nil { pendingMetricOverride = nil }
-            if applicableOverride(.rAHE) != nil { pendingRAHEOverride = nil }
-            self.persistCount += 1
-        case .partial:
-            self.persistCount += 1
-        case .failure:
-            break
         }
     }
 
@@ -453,58 +394,15 @@ final class AHEWorkspaceStore: WorkbenchSaveCoordinating {
 extension AHEWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 }
 
-// MARK: - ActiveChartProviding conformance
-
-extension AHEWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { lastRenderedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] {
-        let sampleKeys = lastRenderedSampleKeys
-        let isSingleSample = sampleKeys.count == 1
-        let generatedAt = Date()
-        let conditionsBySampleKey = lastRenderedConditionsBySampleKey
-
-        var entries: [PendingMetricEntry] = []
-        for key in sampleKeys {
-            guard let metric = lastExtractedMetrics[key] else { continue }
-            let conditions = conditionsBySampleKey[key] ?? [:]
-
-            if let entry = activeChartMetricEntry(key: key, metric: .hc, rawValue: metric.hc, unit: "T", isSingleSample: isSingleSample, conditions: conditions, at: generatedAt) {
-                entries.append(entry)
-            }
-            if let entry = activeChartMetricEntry(key: key, metric: .rAHE, rawValue: metric.rAHE, unit: "Ω", isSingleSample: isSingleSample, conditions: conditions, at: generatedAt) {
-                entries.append(entry)
-            }
-        }
-        return entries
-    }
-
-    private func activeChartMetricEntry(
-        key: String, metric: AHEResultMetric, rawValue: Double?, unit: String,
-        isSingleSample: Bool, conditions: [String: String], at generatedAt: Date
-    ) -> PendingMetricEntry? {
-        guard let rawValue, rawValue.isFinite else { return nil }
-        let override = isSingleSample ? applicableOverride(metric) : nil
-        let fieldKey: AHEDataFieldKey = metric == .hc ? .hc : .rAHE
-        return PendingMetricEntry(
-            sampleKey: key, metric: fieldKey.rawValue, value: override?.proposedValue ?? rawValue, canonicalUnit: unit, conditions: conditions,
-            overrideInfo: override.map { WorkbenchMetricOverrideInfo(oldValue: rawValue, newValue: $0.proposedValue, reason: $0.reason, source: $0.source, at: generatedAt) }
-        )
-    }
-}
-
 // MARK: - AnalysisPackProviding conformance
 
 extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = AHEPackConfig
     typealias PackResult = AHEPackResult
 
-    var packWorkflowID: String { workflowID }
     /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold paths/series, not Library identity).
     var packSupported: Bool { analysisCapture == nil }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { lastRenderedSampleKeys }
+    var cachedSampleKeys: [String] { lastRenderedSampleKeys }
     var hasAnalysisResult: Bool { tabs.activeImageData != nil }
 
     var analysisMessage: String? {
@@ -596,10 +494,9 @@ extension AHEWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting 
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
 
-        // Re-render (and refresh related charts) from cached ingestion, or re-analyse a legacy pack
+        // Re-render from cached ingestion, or re-analyse a legacy pack
         if ingestionResult != nil {
-            _rerenderActiveTab()
-            refreshRelatedCharts()
+            rerenderForStyleChange()
         } else {
             // Legacy pack with no cached ingestion result: build a snapshot from the
             // just-restored (and already reconciled) selection/search state and run once,
@@ -670,7 +567,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
         // and clear axisRangeOverride via the centralized path below.
         tabs.clearOutputPreservingSourceIdentity(for: .ahe)
         currentRunTrace = nil
-        persistenceOutcome = nil
 
         let seriesCount = selections.count
         let capturedDisplayUnits = displayUnitSettings.units
@@ -762,7 +658,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
                 self.plotMessage = analysis.metricFailureReason.map {
                     "Rendered \(seriesCount) series (metric warning: \($0))"
                 } ?? "Rendered \(seriesCount) series."
-                self.refreshRelatedCharts()
             } catch is CancellationError {
                 guard self._renderRevision == revision else { return }
                 self.invalidateResultCandidates()
@@ -776,8 +671,6 @@ extension AHEWorkspaceStore: WorkbenchWorkspaceProviding {
             }
         }
     }
-
-    func rerenderForStyleChange() { _rerenderActiveTab() }
 
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }

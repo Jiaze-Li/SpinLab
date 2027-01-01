@@ -12,15 +12,11 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
     let isAnalyzing: Bool
     let hasAnalysisResult: Bool
     let hasActiveImageData: Bool
-    let hasActiveManifestPayload: Bool
-    /// True when the workflow saves formal Plots through `FormalPlotSaveBar`; its legacy Save is then not shown.
-    var usesFormalPlotSave: Bool = false
     /// Controls descriptor powering the right-side Plot Style popover button next to the figure.
     var plotStyleDescriptor: WorkbenchControlsDescriptor? = nil
 
     let onClearPlot: () -> Void
     let onSaveAnalysis: () -> Void
-    let onSaveToLibrary: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -55,15 +51,6 @@ struct WorkbenchResultHeaderShell<Store: WorkbenchWorkspaceProviding>: View {
                     .disabled(!hasAnalysisResult)
                     .disabled(!store.packSupported)
                     .accessibilityIdentifier("workbench.saveAnalysis")
-                }
-
-                if !usesFormalPlotSave {
-                    Button("Save to Library") {
-                        onSaveToLibrary()
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(!hasAnalysisResult || !hasActiveManifestPayload)
-                    .accessibilityIdentifier("workbench.saveToLibrary")
                 }
             }
 

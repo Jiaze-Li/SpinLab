@@ -277,7 +277,7 @@ struct V564ThreeOmegaMagneticFieldStorageUnitTests {
 
     @Test("Load old pack then save is a no-op (restore already normalized to Tesla)")
     func loadOldPackThenSaveWritesTeslaUnit() throws {
-        // Simulates restoreFromPack() consuming a legacy pack, then _buildPackResult() saving it.
+        // Simulates restoreFromPack() consuming a legacy pack, then buildPackResult() saving it.
         let legacyPack = try makeIngestionResult(
             hField: [70000], hc1omega: 100, hc3omega: 50, magneticFieldStorageUnit: nil
         )
@@ -288,7 +288,7 @@ struct V564ThreeOmegaMagneticFieldStorageUnitTests {
         #expect(restored.fieldSweeps.first?.hc3omega == 0.005)
 
         // Save-time guard is a no-op here: restore already left the result canonical Tesla,
-        // so _buildPackResult() does not reconvert it.
+        // so buildPackResult() does not reconvert it.
         let resaved = restored.normalizedForPackSave()
         #expect(resaved.magneticFieldStorageUnit == "T")
         #expect(resaved.fieldSweeps.first?.hField == [7.0])

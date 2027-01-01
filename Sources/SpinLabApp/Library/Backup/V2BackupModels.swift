@@ -1,10 +1,10 @@
 import Foundation
 
-// MARK: - WP0 — consistent Storage v2 backup: vocabulary
+// MARK: - Storage v2 backup: vocabulary
 //
-// A backup is one complete snapshot directory (`spinlab-backup-<UTC>/`), never an incremental
-// mirror. Its `backup_manifest.json` is written last and lists every file with size and SHA-256,
-// so a snapshot can be checked on its own at any later time (design-11 §6.6.1).
+// A backup is one complete snapshot directory (`spinlab-backup-<UTC>/`) with the whole Library. Its
+// `backup_manifest.json` is written last and lists every file with size and SHA-256, so a snapshot can be
+// checked on its own at any later time.
 
 struct V2BackupFileEntry: Codable, Equatable, Sendable {
     var path: String
@@ -12,23 +12,8 @@ struct V2BackupFileEntry: Codable, Equatable, Sendable {
     var sha256: String
 }
 
-struct V2BackupAssetCounts: Codable, Equatable, Sendable {
-    var assets: Int
-    var datasets: Int
-    var plots: Int
-    /// Operations that were `pending` in the snapshot (the state of a crash scene); recovered on open.
-    var pendingOperations: Int
-}
-
-/// A thing the Library depends on that lives outside its folder (Web Library, Rules Book,
-/// settings, import queue). Recorded, not copied.
-struct V2BackupExternalItem: Codable, Equatable, Sendable {
-    var name: String
-    var path: String
-    var exists: Bool
-}
-
 struct V2BackupManifest: Codable, Equatable, Sendable {
+    /// Version 2, of v7.67 alone, left out measurement data and cannot be restored on its own.
     static let currentFormatVersion = 1
     static let fileName = "backup_manifest.json"
 
@@ -39,8 +24,13 @@ struct V2BackupManifest: Codable, Equatable, Sendable {
     var libraryId: String?
     var directories: [String]
     var files: [V2BackupFileEntry]
-    var assetCounts: V2BackupAssetCounts
-    var externalItems: [V2BackupExternalItem]
+
+    /// The capture time and producer version do not change the Library.
+    func sameContents(as other: Self) -> Bool {
+        libraryId == other.libraryId && layoutVersion == other.layoutVersion
+            && directories.sorted() == other.directories.sorted()
+            && files.sorted { $0.path < $1.path } == other.files.sorted { $0.path < $1.path }
+    }
 }
 
 enum V2BackupError: LocalizedError, Equatable {
@@ -65,39 +55,17 @@ enum V2BackupError: LocalizedError, Equatable {
         case .unstableLibrary:
             return "The Library kept changing while it was being copied. No backup was made; try again when nothing is writing."
         case let .incomplete(reason):
-            return "The backup could not be completed: \(reason). The previous backups are unchanged."
+            return "The backup could not be completed: \(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). The previous backups are unchanged."
         case let .verificationFailed(problems):
             return "The backup failed verification: \(problems.prefix(3).joined(separator: "; "))"
+        case .unknownFormat(2):
+            return "This backup leaves out the measurement files, so it is not a whole Library. Only SpinLab 7.67 can restore it, with the archive folders."
         case let .unknownFormat(version):
             return "This backup has an unknown format version (\(version)); it will not be restored."
         case let .restoreTargetNotEmpty(path):
             return "Restore only goes into an empty folder, and '\(path)' is not empty. Nothing was written."
         case let .noSuchBackup(path):
             return "'\(path)' is not a complete backup."
-        }
-    }
-}
-
-/// Test-only crash points of a backup run (same style as `AssetFaultPoint`).
-enum V2BackupFaultPoint: Equatable, Sendable {
-    case afterDatabaseSnapshot
-    case duringFileCopy
-    case afterFileCopy
-    case beforeManifest
-    case afterManifest
-    case beforePromote
-    case afterPromote
-}
-
-extension V2BackupExternalItem {
-    /// The places outside the Library folder that the Library still depends on (design-11 P12).
-    static func items(from settings: LibrarySettings, fileManager: FileManager = .default) -> [V2BackupExternalItem] {
-        let candidates: [(String, String?)] = [
-            ("Web Library repository", settings.webLibraryRepoPath)
-        ]
-        return candidates.compactMap { name, path in
-            guard let path, !path.isEmpty else { return nil }
-            return V2BackupExternalItem(name: name, path: path, exists: fileManager.fileExists(atPath: path))
         }
     }
 }

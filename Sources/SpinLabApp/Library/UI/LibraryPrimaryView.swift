@@ -10,7 +10,6 @@ import SpinLabCore
 @MainActor
 struct LibraryPrimaryView: View {
     @AppContext var appState: any LibraryAppContext
-    @Environment(\.openWindow) private var openWindow
     @Bindable var state: LibraryWorkspaceState
 
     @State var isShowingCreateSampleSheet = false
@@ -51,11 +50,6 @@ struct LibraryPrimaryView: View {
         appState.library
     }
 
-    func openRecomputeWindow() {
-        appState.library.openRecomputePreview()
-        openWindow(id: "recompute-preview")
-    }
-
     // Drawer selection (Existing Drawer / search list).
     var selectedBatchId: String? {
         get { appState.library.librarySelectedBatchId }
@@ -84,12 +78,6 @@ struct LibraryPrimaryView: View {
             }
             .font(.callout)
             .buttonStyle(.bordered)
-            Button("Chart Audit") {
-                appState.library.isShowingChartAudit = true
-                appState.library.runChartAssetAudit()
-            }
-            .font(.callout)
-            .buttonStyle(.bordered)
             Spacer()
             Text(AppVersion.current)
                 .font(.caption.monospaced())
@@ -110,9 +98,6 @@ struct LibraryPrimaryView: View {
             },
             onSyncFiles: {
                 appState.library.syncLibraryFromFiles(offerRecovery: true)
-            },
-            onBackfillSidecars: {
-                openRecomputeWindow()
             },
             onChooseBackupPath: {
                 presentBackupPathPanel()

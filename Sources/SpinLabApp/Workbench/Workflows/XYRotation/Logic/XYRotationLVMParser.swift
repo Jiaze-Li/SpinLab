@@ -66,7 +66,7 @@ struct XYRotationLVMParser {
     ) throws -> (sweep: XYRotationAngleSweep, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
 
-        // Resolve temperature: prefer override (from sidecar), fall back to filename.
+        // Resolve temperature: prefer override (from selection), fall back to filename.
         let temperatureK: Double
         if let t = temperatureOverride {
             temperatureK = t
@@ -112,7 +112,7 @@ struct XYRotationLVMParser {
     private static func _applyXYRotationUnitInterpretation(to loaded: LoadedMeasurement) -> LoadedMeasurement {
         var loaded = loaded
         guard loaded.signals.indices.contains(0) else { return loaded }
-        loaded.signals[0].physicalQuantityID = .deviceAngle
+        loaded.signals[0].physicalQuantityID = .rotatorAngle
         loaded.signals[0].sourceUnit = .raw("deg")
         return loaded
     }
@@ -120,7 +120,7 @@ struct XYRotationLVMParser {
     /// col0/col1/col5/col9 → angle/V1w_X/V2w_X/R_H, plus I_rms and Rxy derivation. This
     /// positional-to-named mapping and the physics derivation are XY Rotation workflow
     /// interpretation (audit §9), not something `ZurichLVMLoader` performs.
-    private static func _buildAngleSweep(
+    static func _buildAngleSweep(
         from loaded: LoadedMeasurement,
         stem: String,
         temperatureK: Double,

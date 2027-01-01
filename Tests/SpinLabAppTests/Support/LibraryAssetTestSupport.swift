@@ -263,19 +263,61 @@ extension LibraryStore {
         switch resolveLayout(at: rootURL) {
         case .uninitialized, .v2:
             break
-        case .v1:
-            throw LibraryLayoutError.mixedLayouts("Cannot initialize Storage v2 in an existing V1 library.")
         case let .invalid(layoutError):
             throw layoutError
         }
         try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: indexDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2BatchesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: v2SamplesDirectoryURL(rootURL), withIntermediateDirectories: true)
-        try fileManager.createDirectory(
-            at: LibraryLayoutRouter.markerURL(at: rootURL).deletingLastPathComponent(), withIntermediateDirectories: true
+        try ensureRootDirectories(at: rootURL)
+    }
+}
+
+extension LibraryAssetService {
+    /// Sequential ingest then standardize. Standardization problems never undo the stored Source:
+    /// a refusal is reported through an empty `datasetIDs`; a technical error is thrown after the
+    /// Source is already safe, and a retry only repeats the standardize step.
+    func ingestAsset(
+        sourceFileURL: URL,
+        adapter: (any AssetStandardizationAdapter)?,
+        targetSampleUID: String,
+        operationID: String,
+        reuseSourceID: String? = nil,
+        context: SourceContextInput? = nil,
+        effectiveChannels: [EffectiveChannel]? = nil,
+        autoPlotIntent: AutoPlotIntent? = nil,
+        rootURL: URL
+    ) throws -> AssetIngestResult {
+        let receipt = try ingestSource(
+            SourceIngestRequest(
+                sourceFileURL: sourceFileURL, targetSampleUID: targetSampleUID, operationID: operationID,
+                context: context ?? SourceContextInput(legacyPath: sourceFileURL.path),
+                effectiveChannels: effectiveChannels, reuseSourceID: reuseSourceID
+            ),
+            rootURL: rootURL
         )
-        try LibraryLayoutRouter.writeV2Marker(at: rootURL)
-        invalidateNodeCache(at: rootURL)
+        let standardizeOp = Self.standardizeOperationID(forIngest: operationID)
+        // A replay keeps the intent persisted by the first attempt and ignores a newly supplied one.
+        if let autoPlotIntent, try !operationExists(standardizeOp, rootURL: rootURL) {
+            try recordFollowup(
+                standardizeOperationID: standardizeOp, sourceID: receipt.sourceID,
+                kind: Self.autoPlotFollowupKind, requestJSON: encodeJSON(autoPlotIntent), rootURL: rootURL
+            )
+        }
+        let storedIntent = try followupIntent(standardizeOperationID: standardizeOp, rootURL: rootURL)
+        let result = try standardizeSource(
+            sourceID: receipt.sourceID, adapter: adapter, operationID: standardizeOp, rootURL: rootURL
+        )
+        switch result {
+        case let .standardized(datasetIDs, revision):
+            return AssetIngestResult(
+                sourceID: receipt.sourceID, datasetIDs: datasetIDs, sampleUID: receipt.sampleUID,
+                datasetRevision: revision, reusedSource: receipt.reusedSource, autoPlotIntent: storedIntent,
+                supersededByRevision: try supersedingRevision(standardizeOperationID: standardizeOp, rootURL: rootURL)
+            )
+        case .notStandardized:
+            return AssetIngestResult(
+                sourceID: receipt.sourceID, datasetIDs: [], sampleUID: receipt.sampleUID,
+                datasetRevision: 1, reusedSource: receipt.reusedSource, autoPlotIntent: nil
+            )
+        }
     }
 }

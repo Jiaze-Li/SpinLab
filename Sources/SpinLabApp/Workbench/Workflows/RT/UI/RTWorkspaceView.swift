@@ -1,22 +1,17 @@
 import SwiftUI
 
-/// RT workflow workspace — left column (search/action bar/controls/results).
+/// RT workflow workspace — left column (search, actions and data selection).
 /// RT has no Specific controls, so the Surface renders only Common and Plot.
 struct RTWorkspaceView: View {
     @AppContext private var appState: any WorkbenchAppContext
 
     var body: some View {
         let store = appState.workbench.rtWorkspace
-        @Bindable var workbench = appState.workbench
 
         WorkflowWorkspaceLeftColumn(
             workflowID: store.workflowID,
             store: store,
             workbench: appState.workbench,
-            controls: store.controlsDescriptor(
-                appState: appState,
-                globalPlotDefaults: $workbench.globalPlotDefaults
-            ),
             searchExtra: { EmptyView() },
             leftExtra: { EmptyView() },
             actionBarTrailing: { EmptyView() }

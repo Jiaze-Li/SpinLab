@@ -8,7 +8,7 @@ restated here.
 
 - Workflow ID `ahe` (`WorkflowKey.ahe`); display name and match token `AHE` from the Rule
   Book (`Sources/SpinLabApp/config/workflow.json`). No secondary input slots.
-- Receives both legacy sidecar hits and standard Dataset hits (`WorkbenchV2InputRegistry`).
+- Search receives Dataset hits through `WorkbenchV2InputRegistry`. Only Library-backed candidates can be assigned to a Sample. File-only analyses can still display values.
 
 ## Input Adapter
 
@@ -39,7 +39,7 @@ restore):
    and |most negative| mid-level crossings (mean |crossing| if only one side; nearest point to
    mid-level if none); R_AHE = half the difference of the median plateaus beyond 80 % of |H|max,
    else half the y range. A curve with fewer than two paired points remains available
-   for plotting. It produces a warning and contributes no metrics to either save path.
+   for plotting. It produces a warning and offers no Sample Results.
    A computed zero remains valid.
 4. `BuildAHEResultCandidatesUseCase` offers a sample's Hc / R_AHE for Sample Result assignment
    only when that sample has exactly one curve.
@@ -57,13 +57,10 @@ Default title template `#tab #device #sample`; Gap default `minGapFraction` 0.
 
 ## Results and Save
 
-- Hc (T) and R_AHE (Ω) are AHE-owned. `buildActiveChartMetrics()` maps the extracted values to
-  `PendingMetricEntry` and applies `pendingMetricOverride` / `pendingRAHEOverride` only when the
-  active chart is single-sample; overrides are save-time only and cleared after a successful save.
+- AHE offers Hc (T) and R_AHE (Ω). A manual correction applies only to the confirmed single-sample run.
 - Results area (`AHEResultAssignmentSection`) opens the shared `SampleResultAssignmentSheet`;
   writing a Sample Result changes no analysis, pack or plot state.
-- Formal Plot save through `XYCurvesFormalPlotHost` on a standard Library; legacy save
-  otherwise ([PACK_RESTORE.md](../../modules/PACK_RESTORE.md)).
+- Formal Plot save uses `XYCurvesFormalPlotHost` ([PACK_RESTORE.md](../../modules/PACK_RESTORE.md)).
 
 ## Pack
 
@@ -79,4 +76,4 @@ never packed.
 `V321AHEIngestionAxisDetectionTests`, `V5111ExtractAHEMetricsUseCaseTests`,
 `V5114AHEMetricSourceTests`, `V341ManualOverrideCaptureTests`,
 `V537AHESearchSnapshotConsumptionTests`, `V537WorkflowShellPhase4Tests`,
-`V537PackRestoreModuleBoundaryTests`, `V537SaveModuleBoundaryTests`.
+`V537PackRestoreModuleBoundaryTests`, `WP4AHEStoreFlowTests`.

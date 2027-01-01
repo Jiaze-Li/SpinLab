@@ -29,7 +29,6 @@ enum AppRoutePath: Equatable {
     case libraryTrash
     /// Library Sample Workspace for the given Batch / Sample.
     case libraryDrawer(prefix: String, batchId: String, sampleId: String?)
-    case libraryWorkflowGallery(id: String)
     /// Publish area: web library publishing status and trigger.
     case publish
 }

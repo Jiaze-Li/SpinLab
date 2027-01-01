@@ -38,7 +38,7 @@ struct IVLVMParser {
             case .noDataRows(let url):
                 return "No data rows found in \(url.lastPathComponent)"
             case .temperatureNotFound(let url):
-                return "Cannot determine temperature for \(url.lastPathComponent) — no sidecar temperature and no T_<n>K in filename"
+                return "Cannot determine temperature for \(url.lastPathComponent) — no temperature override and no T_<n>K in filename"
             case let .unsupportedLayout(url, detected, supported):
                 return "LVM file '\(url.lastPathComponent)' has \(detected) columns or mixed-width rows (supported: \(supported)); this layout is not yet supported for analysis."
             }
@@ -56,7 +56,7 @@ struct IVLVMParser {
                               temperatureOverride: Double? = nil,
                               fieldOverride: Double? = nil) throws -> (sweep: IVSweep, diagnostics: [MeasurementDiagnostic]) {
         let stem = fileURL.deletingPathExtension().lastPathComponent
-        // Phase 4a: never fabricate a 0 K sweep. If neither the sidecar override nor the filename
+        // Phase 4a: never fabricate a 0 K sweep. If neither the temperature override nor the filename
         // fallback can resolve a temperature, reject the file rather than silently defaulting.
         guard let temperatureK = temperatureOverride ?? ZurichLVMParserSupport.parseTemperatureToken(stem: stem) else {
             throw ParseError.temperatureNotFound(fileURL)
@@ -101,7 +101,7 @@ struct IVLVMParser {
     /// col0 → current, col1/col2 → ch1X/ch1Y, col5/col6 → ch2X/ch2Y, col3/col4/col7/col8/col9/
     /// col10 → raw audit/reference arrays. This positional-to-named mapping is IV workflow
     /// interpretation (audit §9), not something `ZurichLVMLoader` performs.
-    private static func _buildIVSweep(from loaded: LoadedMeasurement,
+    static func _buildIVSweep(from loaded: LoadedMeasurement,
                                        stem: String,
                                        temperatureK: Double,
                                        fieldT: Double,

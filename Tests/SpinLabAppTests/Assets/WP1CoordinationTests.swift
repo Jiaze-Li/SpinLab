@@ -49,10 +49,9 @@ struct WP1CoordinationTests {
     }
 
     private func apply(_ e: Env, _ pending: SpinLabDomain.PendingImport, _ draft: PendingImportConfirmationDraft, service: LibraryAssetService? = nil) throws -> InboxArchiveApplyResult {
-        let index = try e.s.store.syncIndexFromFilesystem(rootURL: e.s.root)
         let used = service ?? e.s.service
         return try InboxArchiveApplyService(makeAssetService: { _ in used }).apply(
-            pending: pending, targets: [], libraryIndex: index, libraryStore: e.s.store, libraryRootURL: e.s.root, draft: draft
+            pending: pending, libraryStore: e.s.store, libraryRootURL: e.s.root, draft: draft
         )
     }
 

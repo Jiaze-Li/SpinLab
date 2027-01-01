@@ -55,8 +55,6 @@ ALSO_ON_MAC = {
 ELSEWHERE = {
     "test_check_unused_code.py::FixtureScanTests::test_only_unused_and_test_only_code_is_reported":
         "Controls Contract, on every pull request that changes code",
-    "test_migrate_d1_sample_notes.py::test_freeze_first_lossless_d1_migration":
-        "daily, and scripts/delivery_checks asks for it when its script changes",
     "test_swift_test_watchdog.py::SwiftTestWatchdogTests::"
     "test_stuck_child_and_descendant_captures_live_mac_sample_and_cleans_up":
         "daily, and scripts/delivery_checks asks for it when its script changes",
@@ -65,7 +63,7 @@ ELSEWHERE = {
 }
 # These run `swift build` or `swift test` in this checkout. SwiftPM lets one of them at a time use .build,
 # until its tests end, and the others would use up their own time limits waiting. So they run in turn.
-SWIFTPM = {"test_migrate_d1_sample_notes.py", "test_mobile_browser_e2e.py", "test_mobile_note_e2e.py",
+SWIFTPM = {"test_mobile_browser_e2e.py", "test_mobile_note_e2e.py",
            "test_mobile_result_e2e.py"}
 
 

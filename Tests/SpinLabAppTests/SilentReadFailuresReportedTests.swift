@@ -55,9 +55,9 @@ struct SilentReadFailuresReportedTests {
             try Data("{ broken".utf8).write(to: paths.libraryImportRulesURL)
             try Data("{ broken".utf8).write(to: internalPaths.ruleSetStateURL)
 
-            let result = RuleLoader().load(from: paths, internalPaths: internalPaths)
+            let result = RuleLoader().load(from: paths)
             #expect(result.ruleSet.loadWarnings.contains { $0.contains("library_import_rules.json") && $0.contains("registry settings are not used") })
-            #expect(result.ruleSetVersion == 1)
+            #expect(try Data(contentsOf: internalPaths.ruleSetStateURL) == Data("{ broken".utf8))
         }
     }
 

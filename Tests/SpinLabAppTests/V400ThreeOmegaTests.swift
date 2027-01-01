@@ -171,7 +171,7 @@ struct V400ScalingUseCaseTests {
 struct V400IngestionUseCaseTests {
     private func makeMixedHit(path: String, device: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: path + ".sidecar",
+            fileHitID: path + ".hit",
             measurementFilePath: path,
             sourceFilePath: path,
             workflowID: "3w",
@@ -332,18 +332,6 @@ struct V400WorkspaceStoreTests {
     private func makeWFS() -> WorkbenchFeatureStore {
         let persistence = LocalPersistenceStub(archivedRecords: [], projects: [])
         return WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: persistence))
-    }
-
-    @MainActor
-    @Test("clearPlot resets the saved state (#630)")
-    func clearPlotResetsPersistenceOutcome() {
-        let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
-        store.applyPersistenceOutcome(.failure("earlier save"))
-        #expect(store.persistenceOutcome != nil)
-
-        store.clearPlot()
-
-        #expect(store.persistenceOutcome == nil)
     }
 
     @MainActor
@@ -557,11 +545,11 @@ struct V400LVMParserFixtureTests {
         #expect(abs(file.col9[idx] - 677.0) < 1.0)
     }
 
-    // MARK: Sidecar kind override (#630)
+    // MARK: Selection kind override (#630)
 
     private func fixtureHit(url: URL, canonicalID: String, conditions: [String: String] = [:]) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: url.path + ".spinlab.json",
+            fileHitID: url.path + ".spinlab.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             workflowID: canonicalID,
@@ -592,16 +580,16 @@ struct V400LVMParserFixtureTests {
         #expect(file.temperatureK.isNaN)
     }
 
-    @Test("Ingestion: a sweep-named file whose sidecar says RT is not analysed as a sweep")
-    func ingestionSidecarRTKindSkipsSweepNamedFile() throws {
+    @Test("Ingestion: a sweep-named file whose selection says RT is not analysed as a sweep")
+    func ingestionSelectionRTKindSkipsSweepNamedFile() throws {
         let url = try fixtureURL("3w_0deg_T_4.999 K_Iac_0.001000 A.lvm")
         let result = IngestThreeOmegaSelectionsUseCase().execute(hits: [fixtureHit(url: url, canonicalID: "RT")])
         #expect(result.fieldSweeps.isEmpty)
         #expect(result.warnings.contains { $0.contains("RT file in the selection is not used") })
     }
 
-    @Test("Ingestion: an RT-named file whose sidecar says 3w is analysed as a field sweep")
-    func ingestionSidecar3wKindAnalysesRTNamedFile() throws {
+    @Test("Ingestion: an RT-named file whose selection says 3w is analysed as a field sweep")
+    func ingestionSelection3wKindAnalysesRTNamedFile() throws {
         let url = try fixtureURL("RT_0deg_H_-0.029814 Oe_Iac_0.000200 A.lvm")
         let hit = fixtureHit(url: url, canonicalID: "3w", conditions: ["temperature": "10K"])
         let result = IngestThreeOmegaSelectionsUseCase().execute(hits: [hit])
@@ -615,7 +603,7 @@ struct V400LVMParserFixtureTests {
 
 private func makeFakeHit(path: String) -> WorkflowMeasurementSearchHit {
     WorkflowMeasurementSearchHit(
-        sidecarPath: path + ".sidecar",
+        fileHitID: path + ".hit",
         measurementFilePath: path,
         sourceFilePath: path,
         workflowID: "3w",

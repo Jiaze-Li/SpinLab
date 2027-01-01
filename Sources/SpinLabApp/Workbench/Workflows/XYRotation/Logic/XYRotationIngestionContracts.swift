@@ -11,6 +11,7 @@ enum XYRotationFileKind: String, Codable, Hashable, Sendable {
 /// One angle-sweep at a given temperature.
 struct XYRotationAngleSweep: Codable, Hashable, Sendable, Identifiable {
     var id: String {
+        if measurementFilePath == nil, let sourceHitID { return sourceHitID }
         let path = measurementFilePath ?? ""
         let pathHash = path.isEmpty ? stem : String(path.hashValue)
         return "\(pathHash)_\(String(format: "%.1f", temperatureK))K"
@@ -29,7 +30,7 @@ struct XYRotationAngleSweep: Codable, Hashable, Sendable, Identifiable {
     /// Optional so legacy packs without this field decode safely.
     var sampleMetadata: [String: String]?
 
-    /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), carried through so the
+    /// The originating `WorkflowMeasurementSearchHit.id`, carried through so the
     /// rendered series can be looked up directly from Selected-hits state without fuzzy matching.
     /// Optional so legacy packs without this field decode safely.
     var sourceHitID: String? = nil

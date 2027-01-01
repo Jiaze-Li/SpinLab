@@ -4,7 +4,7 @@ import SwiftUI
 //
 // Everything below used to run from `LibraryPrimaryView` (onAppear/onChange/
 // onDisappear), which meant it only ran while the legacy Library page was the
-// mounted Primary view — and re-ran on every remount (e.g. Gallery → Samples).
+// mounted Primary view — and re-ran on every remount (e.g. Trash → Samples).
 // `LibraryWorkspaceState` is owned by `RootSplitView`, which never unmounts, so
 // the lifecycle is hosted here and driven by `LibraryWorkspaceHost`.
 
@@ -28,11 +28,6 @@ extension LibraryWorkspaceState {
     /// to entering the Library *area* (not any one route's view).
     func didEnterLibraryArea(appState: any LibraryAppContext) {
         viewModel.validateLibraryCacheOnAppear()
-        // onChange(of: selectedSampleId) does not fire for a value that was
-        // already set (restored/initial selection), so load explicitly.
-        appState.library.loadWorkbenchResultsForCurrentSelection()
-        appState.library.loadMeasurementDataForCurrentSelection()
-        appState.library.refreshRecomputeStaleCount()
     }
 
     // MARK: Selection reconciliation
@@ -157,17 +152,6 @@ struct LibraryWorkspaceHost: ViewModifier {
                 selectedSample: state.selectedExistingSample(appState),
                 changeLog: state.selectedExistingSample(appState).map { appState.library.sampleChangeLog(for: $0) } ?? ([], nil)
             ))
-            .alert(
-                "Unable to Switch Sample",
-                isPresented: Binding(
-                    get: { appState.library.libraryNavigationFailureMessage != nil },
-                    set: { if !$0 { appState.library.libraryNavigationFailureMessage = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(appState.library.libraryNavigationFailureMessage ?? "The sample switch was not completed. Your pending changes are preserved.")
-            }
             .confirmationDialog(
                 "Rebuild the damaged Library index?",
                 isPresented: Binding(
@@ -180,41 +164,6 @@ struct LibraryWorkspaceHost: ViewModifier {
                 Button("Cancel", role: .cancel) { appState.library.cancelLibraryIndexRecovery() }
             } message: {
                 Text("The saved index cannot be read. It will be rebuilt from the batch and sample files. Your damaged index is first copied, unchanged, to a new backup file next to it and is never deleted. Metadata that existed only in the damaged index cannot be guaranteed to come back.")
-            }
-            .sheet(item: $state.conditionDetailMeasurement) { measurement in
-                MeasurementConditionDetailView(
-                    measurement: measurement,
-                    onLoadSidecar: { appState.library.loadSidecar(for: measurement) },
-                    onSaveOverride: { id, value in
-                        appState.library.saveConditionOverride(measurement: measurement, conditionId: id, value: value)
-                    },
-                    onRemoveOverride: { id in
-                        appState.library.removeConditionOverride(measurement: measurement, conditionId: id)
-                    },
-                    onDismiss: { state.conditionDetailMeasurement = nil }
-                )
-            }
-            .sheet(isPresented: Binding(
-                get: { appState.library.isShowingChartAudit },
-                set: { appState.library.isShowingChartAudit = $0 }
-            )) {
-                ChartAssetAuditView(
-                    report: appState.library.chartAuditReport,
-                    isRunning: appState.library.isChartAuditRunning,
-                    message: appState.library.chartAuditMessage,
-                    onRefresh: { appState.library.runChartAssetAudit() },
-                    onDeleteSelected: { paths in
-                        appState.library.deleteOrphanCharts(relativePaths: paths)
-                    },
-                    onDeleteAll: {
-                        let report = appState.library.chartAuditReport
-                        let allPaths = (report?.orphanImages ?? []).map(\.relativePath)
-                            + (report?.orphanManifests ?? []).map(\.relativePath)
-                        appState.library.deleteOrphanCharts(relativePaths: allPaths)
-                    },
-                    onCleanMissingRefs: { appState.library.cleanMissingReferences() },
-                    onDismiss: { appState.library.isShowingChartAudit = false }
-                )
             }
     }
 }
@@ -233,7 +182,6 @@ private struct LibraryWorkspaceObservers: ViewModifier {
             .onChange(of: lib.librarySelectedPrefix) { _, _ in persist() }
             .onChange(of: lib.librarySelectedBatchId) { _, _ in persist() }
             .onChange(of: lib.librarySelectedSampleId) { _, _ in
-                reloadProjection()
                 persist()
             }
             .onChange(of: state.interactionSnapshot(appState: appState)) { _, _ in persist() }
@@ -251,11 +199,6 @@ private struct LibraryWorkspaceObservers: ViewModifier {
         appState.library.reconcileRouteWithLoadedData()
         state.syncDrawerSelection(appState: appState)
         persist()
-    }
-
-    private func reloadProjection() {
-        appState.library.loadWorkbenchResultsForCurrentSelection()
-        appState.library.loadMeasurementDataForCurrentSelection()
     }
 
     private func persist() {

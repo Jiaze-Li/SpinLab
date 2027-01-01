@@ -7,7 +7,8 @@ optional angle-dependence view. IV plots voltage against current; it never divid
 
 - Workflow ID `IV` (`WorkflowKey.iv`), display name `IV`, condition fields `device`,
   `temperature`, `field` (Rule Book). No secondary input slots, no optional panels.
-- Legacy sidecar hits only; IV is not in `WorkbenchV2InputRegistry`.
+- `WorkbenchV2InputRegistry` uses the archive name for search. Workbench and `analyze options` use the same column checks.
+- Read by Dataset ID with the owning Sample, confirmed file channel and temperature. The faithful Zurich table must declare Current followed by both lock-in groups, 1st R_H and Frequency_after in the order below. Mapped tables require peak 1ω current as the sweep axis (canonical mA converted to A) and RMS voltage X/Y for both orders. Never reopen the Source.
 
 ## Input Adapter
 
@@ -16,7 +17,7 @@ optional angle-dependence view. IV plots voltage against current; it never divid
 | Format | Zurich Instruments `.lvm` (same container as XY Rotation and 3ω), loaded by `ZurichLVMLoader`; IV needs at least 11 columns (it reads column 10) |
 | Parser | `IVLVMParser.parse(fileURL:temperatureOverride:fieldOverride:)` / `parseWithDiagnostics` |
 | Columns | 0 current (A, peak); 1/2 1st X/Y (V); 5/6 2nd X/Y (V); 3/4/7/8/9/10 kept as audit arrays (`firstR`, `firstTheta`, `secondR`, `secondTheta`, `firstRH`, `frequencyAfter`) |
-| Conditions | sidecar `temperature` → `IVSweep.temperatureK`, `field` → `fieldT`, `device` → `IVIngestionResult.device`; a file with no resolvable temperature is rejected, never read as 0 K |
+| Conditions | confirmed `temperature` → `IVSweep.temperatureK`, `field` → `fieldT`, `device` → `IVIngestionResult.device`; a file with no resolvable temperature is rejected, never read as 0 K |
 | Output | `IVIngestionResult { sweeps, device, warnings, ch1State, ch2State }` from `IngestIVSelectionsUseCase` |
 
 Warnings: no files ("No files selected."); parse failure per file (file skipped); unsupported
@@ -73,7 +74,7 @@ a_n(Ψ) = V^{nω}/(I^ω)^n: one free-intercept PowerLawFit slope per sweep, one 
 
 ## Save and Pack
 
-Chart-only legacy save (no metric records, no Formal Plot). `IVPackConfig`: `activeTab`,
+IV supports Save Analysis. It has no formal Plot save or metric write. `IVPackConfig` stores `activeTab`,
 `titleTemplate`, `minGapFraction`, `showPlotGrid`, `legendAnchor`, `seriesRenderMode`,
 `chartStyleOverrides`, `ch1Component`, `ch2Component`, `xCurrentBasis`, `fitMode`,
 `zeroAtCurrentOrigin`, `angularPlotEnabled`, `angularFitMode`, `angularFitFold`, `tabStates`,

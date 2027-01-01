@@ -19,20 +19,21 @@ struct LibraryResultServiceTests {
             id: id, displayName: id, batchId: "PN101",
             substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO"],
             substrateTags: ["STO"], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
-            updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: sampleUID,
+            updatedAt: Date(), sampleUID: sampleUID,
             legacySampleKey: nil, origin: "native", deletedAt: nil)
     }
 
     private func seed(_ root: URL, sampleIDs: [String] = ["PN101-STO-001"], uid: Bool = true) throws -> (LibraryStore, [LibrarySample]) {
         let store = LibraryStore()
-        let samples = sampleIDs.map { makeSample(id: $0, sampleUID: uid ? UUID().uuidString : nil) }
+        let samples = sampleIDs.map { makeSample(id: $0, sampleUID: uid ? SampleIdentityRule.makeRandomUID() : nil) }
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: sampleIDs, updatedAt: Date(), origin: "native")
+        try store.initializeV2Library(at: root)
         for sample in samples { try store.createDrawer(for: sample, batch: batch, rootURL: root) }
         return (store, samples)
     }
 
     private func sampleJSON(_ store: LibraryStore, _ root: URL, _ sample: LibrarySample) throws -> String {
-        let url = store.sampleDirectoryURL(root, batchID: sample.batchId, sampleKey: sample.id).appending(path: "sample.json")
+        let url = store.drawerRootURL(for: sample, rootURL: root).appending(path: "sample.json")
         return try String(contentsOf: url, encoding: .utf8)
     }
 
@@ -56,8 +57,8 @@ struct LibraryResultServiceTests {
         try service.setValue(sample: samples[1], definitionID: rxx.definitionID, newValue: 505, expectedCurrent: nil, rootURL: root)
         try service.setValue(sample: samples[0], definitionID: alpha.definitionID, newValue: 0, expectedCurrent: nil, rootURL: root)
 
-        let diskA = store.decodeSample(from: store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: "PN101-A").appending(path: "sample.json"))
-        let diskB = store.decodeSample(from: store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: "PN101-B").appending(path: "sample.json"))
+        let diskA = store.decodeSample(from: store.drawerRootURL(for: samples[0], rootURL: root).appending(path: "sample.json"))
+        let diskB = store.decodeSample(from: store.drawerRootURL(for: samples[1], rootURL: root).appending(path: "sample.json"))
         #expect(diskA?.results?[rxx.definitionID]?.value == 520)
         #expect(diskA?.results?[alpha.definitionID]?.value == 0)   // 0 is a real value
         #expect(diskB?.results?[rxx.definitionID]?.value == 505)
@@ -70,7 +71,7 @@ struct LibraryResultServiceTests {
         try service.setValue(sample: samples[0], definitionID: rxx.definitionID, newValue: 500, expectedCurrent: 520, rootURL: root)
         // Clearing A leaves B and the catalog alone.
         try service.setValue(sample: samples[0], definitionID: rxx.definitionID, newValue: nil, expectedCurrent: 500, rootURL: root)
-        let afterClear = store.decodeSample(from: store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: "PN101-B").appending(path: "sample.json"))
+        let afterClear = store.decodeSample(from: store.drawerRootURL(for: samples[1], rootURL: root).appending(path: "sample.json"))
         #expect(afterClear?.results?[rxx.definitionID]?.value == 505)
         guard case let .ok(after) = service.loadCatalog(rootURL: root) else { Issue.record("catalog"); return }
         #expect(after.definitions.count == 2)
@@ -125,7 +126,7 @@ struct LibraryResultServiceTests {
         // Renaming only is fine; confirmed meaning change is allowed and does not touch the value.
         try service.updateDefinition(definitionID: used.definitionID, name: "Rxx2", unit: "Ω", qualifier: "300 K", rootURL: root)
         try service.updateDefinition(definitionID: used.definitionID, name: "Rxx2", unit: "kΩ", qualifier: "300 K", confirmedMeaningChange: true, rootURL: root)
-        let disk = store.decodeSample(from: store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: samples[0].id).appending(path: "sample.json"))
+        let disk = store.decodeSample(from: store.drawerRootURL(for: samples[0], rootURL: root).appending(path: "sample.json"))
         #expect(disk?.results?[used.definitionID]?.value == 520)
 
         #expect(throws: LibraryResultError.definitionInUse(count: 1)) {
@@ -174,7 +175,7 @@ struct LibraryResultServiceTests {
             _ = try store.createDrawer(for: recreated, batch: batch, rootURL: root)
         }
 
-        let disk = store.decodeSample(from: store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: samples[0].id).appending(path: "sample.json"))
+        let disk = store.decodeSample(from: store.drawerRootURL(for: samples[0], rootURL: root).appending(path: "sample.json"))
         #expect(disk?.results?[def.definitionID]?.value == 520)
         #expect(disk?.sampleUID == nil)
 

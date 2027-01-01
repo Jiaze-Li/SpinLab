@@ -56,7 +56,6 @@ extension SpinLabAppState {
     /// resolved the prompt.
     func selectExistingDrawerUnguarded(prefix: String, batchId: String, sampleId: String?) {
         libraryFeatureStore.selectDrawer(prefix: prefix, batchId: batchId, sampleId: sampleId)
-        libraryFeatureStore.refreshSelectedDrawerAppliedMeasurementsIfNeeded()
         appLogger.info(.ui, "Existing drawer selected", metadata: [
             "prefix": prefix,
             "batchId": batchId,
@@ -81,18 +80,7 @@ extension SpinLabAppState {
             // Saved (possibly with a warning). It stays visible: the "Saved with a Warning" alert was
             // raised by the save itself and librarySampleEditMessage/Error keep the explicit text.
             break
-        case let .failure(error):
-            // The legacy Detail editor already presents the save error itself;
-            // raise the host alert only where no editor is on screen (Gallery),
-            // so a single failure never produces two popups.
-            if libraryFeatureStore.currentRoute.isWorkflowGallery {
-                libraryFeatureStore.libraryNavigationFailureMessage = error.localizedDescription
-            }
-            return
-        case nil:
-            if libraryFeatureStore.currentRoute.isWorkflowGallery {
-                libraryFeatureStore.libraryNavigationFailureMessage = "Save could not start."
-            }
+        case .failure, nil:
             return
         }
         continuePendingNavigation()
@@ -125,7 +113,7 @@ extension SpinLabAppState {
         loadExistingDrawers()
     }
 
-    func syncLibraryBackup() {
+    @discardableResult func syncLibraryBackup() -> Task<Void, Never>? {
         libraryFeatureStore.syncLibraryBackup(formatSyncDate: { Self.syncStatusTimeFormatter.string(from: $0) })
     }
 
@@ -160,32 +148,8 @@ extension SpinLabAppState {
         inboxFeatureStore.rebuildDrawerMatchCandidates(from: activeSamples)
         libraryFeatureStore.libraryExistingMessage = "Loaded existing drawers: \(activeSamples.count) samples"
         libraryFeatureStore.normalizeLibrarySelection()
-        libraryFeatureStore.refreshSelectedDrawerAppliedMeasurementsIfNeeded()
         libraryFeatureStore.reconcileLibrarySampleEditingSelection()
         refreshPendingDrawerMatches()
-    }
-
-    @discardableResult
-    func createNativeSample(draft: CreateNativeSampleDraft) -> CreateNativeSampleOutcome {
-        libraryFeatureStore.libraryDrawerError = nil
-        libraryFeatureStore.libraryDrawerMessage = nil
-        let outcome = libraryMutationService.createNativeSample(
-            draft: draft,
-            rootPath: libraryFeatureStore.librarySettings.rootPath,
-            libraryStore: libraryFeatureStore.libraryStore,
-            settings: libraryFeatureStore.librarySettings
-        )
-        switch outcome {
-        case let .success(sample, batch, syncedIndex):
-            applyExistingIndex(syncedIndex)
-            let prefix = LibrarySort.batchSortKey(batch.id).prefix
-            navigate(to: .libraryDrawer(prefix: prefix, batchId: batch.id, sampleId: sample.id))
-            libraryFeatureStore.libraryDrawerMessage = "Created sample \(sample.displayName)."
-            return .success(sample: sample, batch: batch, syncedIndex: syncedIndex)
-        case let .failure(error):
-            libraryFeatureStore.libraryDrawerError = error.localizedDescription
-            return .failure(error: error)
-        }
     }
 
     @discardableResult
@@ -208,26 +172,6 @@ extension SpinLabAppState {
             )
             loadExistingDrawers()
             libraryFeatureStore.libraryDrawerMessage = "Saved notes for \(sample.displayName)."
-            return true
-        } catch {
-            libraryFeatureStore.libraryDrawerError = error.localizedDescription
-            return false
-        }
-    }
-
-    @discardableResult
-    func saveBatchGrowthEdits(_ updatedBatch: LibraryBatch) -> Bool {
-        libraryFeatureStore.libraryDrawerError = nil
-        libraryFeatureStore.libraryDrawerMessage = nil
-        guard let rootPath = libraryFeatureStore.librarySettings.rootPath, !rootPath.isEmpty else {
-            libraryFeatureStore.libraryDrawerError = "Select a Library Root first."
-            return false
-        }
-        let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true)
-        do {
-            try libraryFeatureStore.libraryStore.updateBatch(updatedBatch, rootURL: rootURL)
-            loadExistingDrawers()
-            libraryFeatureStore.libraryDrawerMessage = "Updated batch \(updatedBatch.id)."
             return true
         } catch {
             libraryFeatureStore.libraryDrawerError = error.localizedDescription
@@ -286,48 +230,6 @@ extension SpinLabAppState {
             libraryFeatureStore.libraryDrawerError = error.localizedDescription
             return false
         }
-    }
-
-    @discardableResult
-    func permanentlyDeleteTrashedSample(_ sample: LibrarySample) -> Bool {
-        libraryFeatureStore.libraryDrawerError = nil
-        libraryFeatureStore.libraryDrawerMessage = nil
-        let result = libraryMutationService.permanentlyDeleteTrashedSample(
-            sample: sample,
-            rootPath: libraryFeatureStore.librarySettings.rootPath,
-            libraryStore: libraryFeatureStore.libraryStore
-        )
-        switch result {
-        case let .success(syncedIndex):
-            applyExistingIndex(syncedIndex)
-            libraryFeatureStore.libraryDrawerMessage = "Permanently deleted \(sample.displayName)."
-            return true
-        case let .failure(error):
-            libraryFeatureStore.libraryDrawerError = error.localizedDescription
-            return false
-        }
-    }
-
-    @discardableResult
-    func emptyTrash() -> Bool {
-        libraryFeatureStore.libraryDrawerError = nil
-        libraryFeatureStore.libraryDrawerMessage = nil
-        let trashed = libraryFeatureStore.libraryTrashedSamples
-        guard !trashed.isEmpty else { return true }
-        let outcome = libraryMutationService.emptyTrash(
-            samples: trashed,
-            rootPath: libraryFeatureStore.librarySettings.rootPath,
-            libraryStore: libraryFeatureStore.libraryStore
-        )
-        if let lastIndex = outcome.lastIndex {
-            applyExistingIndex(lastIndex)
-        }
-        if let failure = outcome.failureMessage {
-            libraryFeatureStore.libraryDrawerError = failure
-            return false
-        }
-        libraryFeatureStore.libraryDrawerMessage = "Emptied Trash (\(outcome.deletedCount) sample(s))."
-        return true
     }
 
     /// Collects samples submitted from the phone page. Runs at launch (silent when the pickup token

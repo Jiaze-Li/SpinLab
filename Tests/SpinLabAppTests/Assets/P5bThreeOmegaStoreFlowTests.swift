@@ -36,7 +36,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let rtSource = try P2a.ingest(e, name: "smp_RT.lvm", bytes: RTFixtures.lvm(), channels: nil)
         let rtID = try #require(try P2a.standardize(e, rtSource, name: "smp_RT.lvm").datasetIDs.first)
         let all = try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: e.root, libraryAccess: e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         )
         return Fixture(
             e: e, lease: lease, lockDir: lockDir, hits: all.filter { ids.contains($0.id) }, rtHit: try #require(all.first { $0.id == rtID })
@@ -371,7 +371,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
         let mixed = f.hits + (try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: f.e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         ).filter { $0.id == other.identity.datasetID })
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
@@ -455,7 +455,7 @@ struct P5bThreeOmegaStoreFlowTests {
         let f = try makeFixture(temperatures: ["10", "150"]); defer { cleanup(f) }
         let other = try R.dataset(f.e, lvm: R.lvm(R.fieldsOe(steps: 30)), conditions: R.conditions(device: "60deg", temperature: "10"))
         let otherHit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: f.e.root, libraryAccess: f.e.s.store, textTokens: [], numericTerms: [], displayNameByID: [:]
+            rootURL: f.e.root, textTokens: [], numericTerms: [], displayNameByID: [:]
         ).first { $0.id == other.identity.datasetID })
         try setGeometry(f, lxx: 26)
         let store = ThreeOmegaWorkspaceStore(workflowID: "3w")
@@ -518,7 +518,6 @@ struct P5bThreeOmegaStoreFlowTests {
         store.lastLibraryRootPath = f.e.root.path
         try await run(store, f.hits)
         try await settle(store)
-        #expect(store.pendingSaveQuestion == nil)
         #expect(store.cachedRTResult?.standardInput?.datasetID == made["ch2"]?.identity.datasetID, "\(store.standardRun.notice ?? "")")
         #expect(store.cachedRTResult?.standardInput?.channelID == "ch2")
         #expect(store.standardPlan?.isReady == true, "\(store.standardPlan?.blockers ?? [])")
@@ -534,7 +533,7 @@ struct P5bThreeOmegaStoreFlowTests {
         var old = f.rtHit
         old.channels = ["ch1", "ch2"]
         store.selectRTHit(old)
-        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil && store.pendingSaveQuestion == nil)
+        #expect(store.selectedRTHit == nil && store.cachedRTResult == nil)
         #expect(store.rtAnalysisMessage?.contains("holds 2 channels") == true, "\(store.rtAnalysisMessage ?? "")")
     }
 

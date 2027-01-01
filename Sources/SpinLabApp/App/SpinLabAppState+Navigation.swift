@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Navigation transaction: Request → Evaluate Guard → Defer or Commit
 //
-// Every entry point (Sidebar, Drawer/Search/Gallery sample jumps, Deep Links,
+// Every entry point (Sidebar, Drawer/Search sample jumps, Deep Links,
 // cross-area switches) calls `navigate(to:)`. Nothing mutates Route, Drawer
 // Selection or Detail Focus until the guard clears.
 
@@ -87,7 +87,7 @@ extension SpinLabAppState {
         case let .libraryDrawer(prefix, batchId, sampleId):
             // Same Drawer identity re-opens the sample being edited: allowed.
             return !store.isCurrentDrawerIdentity(prefix: prefix, batchId: batchId, sampleId: sampleId)
-        case .library, .librarySearch, .libraryTrash, .libraryWorkflowGallery:
+        case .library, .librarySearch, .libraryTrash:
             guard selectedArea == .library else {
                 return false // entering Library: nothing is being unmounted
             }
@@ -102,7 +102,6 @@ extension SpinLabAppState {
         case (.library, .management): return true
         case (.librarySearch, .search): return true
         case (.libraryTrash, .trash): return true
-        case let (.libraryWorkflowGallery(id), .workflowGallery(current)): return id == current
         default: return false
         }
     }
@@ -147,9 +146,6 @@ extension SpinLabAppState {
             selectExistingDrawerUnguarded(prefix: prefix, batchId: batchId, sampleId: sampleId)
             libraryFeatureStore.selectSampleWorkspace(prefix: prefix, batchId: batchId)
             selectedArea = .library
-        case let .libraryWorkflowGallery(id):
-            selectedArea = .library
-            libraryFeatureStore.selectWorkflowGallery(id)
         }
     }
 }

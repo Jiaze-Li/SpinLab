@@ -452,13 +452,55 @@ sys.stdout.buffer.write(open({json.dumps(plist_file)}, "rb").read())
             assert needle in combined, f"expected {needle!r} in {combined!r}"
 
 
+def test_prepare_fixture_v2_roots():
+    with tempfile.TemporaryDirectory() as td:
+        home = os.path.realpath(td)
+        def prepare(name, *args):
+            return subprocess.run(
+                [PREPARE_FIXTURE_SH, *args, os.path.join(home, name)], env=dict(os.environ, HOME=home),
+                capture_output=True, text=True, timeout=15,
+            )
+
+        for preset in ("empty", "library"):
+            result = prepare(preset, "--preset", preset)
+            assert result.returncode == 0, result.stderr
+            lib = os.path.join(home, preset, "library")
+            assert json.load(open(os.path.join(lib, "_spinlab", "layout_version.json"))) == {"version": 2}
+            assert not os.path.exists(os.path.join(lib, "batches"))
+            samples = os.path.join(lib, "records", "samples")
+            batches = os.path.join(lib, "records", "batches")
+            if preset == "empty":
+                assert not os.listdir(samples) and not os.listdir(batches)
+            else:
+                uid, = os.listdir(samples)
+                record = json.load(open(os.path.join(samples, uid, "sample.json")))
+                assert uid == record["id"] == record["sampleUID"]
+                assert record["batchId"] == "PN99"
+                assert os.listdir(batches) == ["PN99"]
+
+        # A supplied export replaces all synthetic records. A legacy or symlinked export is refused.
+        export = os.path.join(home, "empty", "library")
+        result = prepare("copied", "--preset", "library", "--export-dir", export)
+        assert result.returncode == 0, result.stderr
+        for folder in ("samples", "batches"):
+            assert not os.listdir(os.path.join(home, "copied", "library", "records", folder))
+        os.mkdir(os.path.join(export, "batches"))
+        assert prepare("mixed", "--preset", "library", "--export-dir", export).returncode != 0
+        os.rmdir(os.path.join(export, "batches"))
+        os.symlink(home, os.path.join(export, "external"))
+        assert prepare("unsafe", "--preset", "library", "--export-dir", export).returncode != 0
+
+
 def test_prepare_fixture_3w_batch_recipe():
     # #540: verify --preset 3w-batch --export-dir builds isolated fixture and rewrites pending_imports.json paths.
     with tempfile.TemporaryDirectory() as td:
         real_td = os.path.realpath(td)
         exp = os.path.join(real_td, "export")
-        os.makedirs(os.path.join(exp, "library", "batches", "PN", "PN901"))
-        open(os.path.join(exp, "library", "batches", "PN", "PN901", "batch.json"), "w").write("{}")
+        os.makedirs(os.path.join(exp, "library", "_spinlab"))
+        open(os.path.join(exp, "library", "_spinlab", "layout_version.json"), "w").write('{"version": 2}')
+        os.makedirs(os.path.join(exp, "library", "records", "samples"))
+        os.makedirs(os.path.join(exp, "library", "records", "batches", "PN901"))
+        open(os.path.join(exp, "library", "records", "batches", "PN901", "batch.json"), "w").write("{}")
         inc_file = os.path.join(exp, "incoming_batch", "PN901_SUB", "run1.csv")
         os.makedirs(os.path.dirname(inc_file))
         open(inc_file, "w").write("a,b\n1,2\n")
@@ -467,7 +509,7 @@ def test_prepare_fixture_3w_batch_recipe():
 
         fx = os.path.join(real_td, "fx_3w_batch")
         p = subprocess.run(
-            [PREPARE_FIXTURE_SH, "--preset", "3w-batch", "--export-dir", exp, fx],
+            [PREPARE_FIXTURE_SH, "--preset", "3w-batch", "--export-dir", exp, fx], env=dict(os.environ, HOME=real_td),
             capture_output=True,
             text=True,
             timeout=15,
@@ -475,6 +517,8 @@ def test_prepare_fixture_3w_batch_recipe():
         assert p.returncode == 0, f"prepare_fixture failed: {p.stdout} {p.stderr}"
         assert os.path.isfile(os.path.join(fx, "config", "rules_book", "measurement_mappings.json"))
         assert os.path.isfile(os.path.join(fx, "library", ".spinlab-isolated-test-root"))
+        assert os.listdir(os.path.join(fx, "library", "records", "batches")) == ["PN901"]
+        assert not os.listdir(os.path.join(fx, "library", "records", "samples"))
         rewritten = json.load(open(os.path.join(fx, "config", "pending_imports.json")))
         new_src = rewritten[0]["sourceFilePath"]
         assert new_src == os.path.join(fx, "incoming_batch", "PN901_SUB", "run1.csv"), new_src
@@ -1432,6 +1476,7 @@ def main():
         test_real_task_vd_creator_cleanup_and_shared_reuse,
         test_real_task_vd_remove_failure_exits_nonzero,
         test_preflight_lock_screen_detection,
+        test_prepare_fixture_v2_roots,
         test_prepare_fixture_3w_batch_recipe,
         test_failure_injection_matrix,
         test_replay_rejects_empty_or_none_flows_and_enforces_area_smoke_shots,

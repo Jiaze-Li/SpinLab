@@ -32,7 +32,7 @@ struct LibraryWriteLeaseTests {
             id: "PN101-STO-001", displayName: "PN101-STO-001", batchId: "PN101",
             substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO", "001"],
             substrateTags: ["STO"], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
-            updatedAt: Date(), appliedMeasurements: [], measurementSets: [], sampleUID: UUID().uuidString,
+            updatedAt: Date(), sampleUID: "smp_101",
             legacySampleKey: nil, origin: "native", deletedAt: deletedAt)
     }
 
@@ -40,6 +40,7 @@ struct LibraryWriteLeaseTests {
         let store = LibraryStore()
         let sample = makeSample(deletedAt: trashed ? Date() : nil)
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [sample.id], updatedAt: Date(), origin: "native")
+        try store.initializeV2Library(at: lib)
         try store.createDrawer(for: sample, batch: batch, rootURL: lib)
     }
 
@@ -94,7 +95,7 @@ struct LibraryWriteLeaseTests {
         #expect(snapshot(root).isEmpty)
     }
 
-    @Test("A read-only V1 Library keeps its existing growth projection")
+    @Test("A read-only Library keeps its existing growth projection")
     func readOnlyGrowthProjectionPreserved() throws {
         let store = LibraryStore()
         try withReadOnlyLibrary(seed: { root in
@@ -240,27 +241,19 @@ struct LibraryWriteLeaseTests {
         }
     }
 
-    @Test("atomic writer, write transaction, JSON writers, sync backup and disk cleanup refuse")
+    @Test("atomic and JSON writers refuse")
     func lowLevelWritersRefuse() throws {
         try withReadOnlyLibrary { lib in
             let target = lib.appending(path: "samples/S1/measurements/data.json")
             #expect(throws: AppError.self) { try AtomicFileWriter().write(Data("x".utf8), to: target) }
 
-            let src = try makeTemp("src").appending(path: "a.txt")
-            try Data("a".utf8).write(to: src)
-            var tx = LibraryWriteTransaction()
-            #expect(throws: AppError.self) { try tx.prepare(sourceURL: src, destinationURL: lib.appending(path: "inbox/a.txt")) }
-
             let store = LibraryStore()
             #expect(throws: AppError.self) { try store.writeJSONChecked(["k": "v"], to: lib.appending(path: "y.json")) }
-            let backup = try makeTemp("backup")
-            #expect(store.syncBackup(from: lib, to: backup) == false)
-            #expect(LibraryDiskCleanupService.deleteMetricRecordOnDisk(identityKey: "k", sampleKey: "S1", rootURL: lib) == false)
             #expect(snapshot(lib).isEmpty)
         }
     }
 
-    @Test("sample edit, trash, restore, permanent delete and measurement-set save are rejected")
+    @Test("sample edit, trash, restore and permanent delete are rejected")
     func sampleMutationsRejected() throws {
         try withReadOnlyLibrary(seed: { try seedLibrary($0, trashed: true) }) { lib in
             let before = snapshot(lib)
@@ -269,8 +262,9 @@ struct LibraryWriteLeaseTests {
             #expect(throws: AppError.self) { try store.updateSample(sample, rootURL: lib) }
             #expect(throws: AppError.self) { _ = try store.moveSampleToTrash(sample: sample, rootURL: lib) }
             #expect(throws: AppError.self) { _ = try store.restoreSampleFromTrash(sample: sample, rootURL: lib) }
-            #expect(throws: AppError.self) { try store.permanentlyDeleteTrashedSample(sample: sample, rootURL: lib) }
-            #expect(throws: AppError.self) { try store.saveMeasurementSets([], for: sample, rootURL: lib) }
+            let assets = LibraryAssetService(libraryStore: store)
+            let plan = try assets.planPermanentSampleDeletion(sampleUIDs: [try #require(sample.sampleUID)], rootURL: lib)
+            #expect(throws: AppError.self) { _ = try assets.commitPermanentSampleDeletion(plan: plan, operationID: "delete", rootURL: lib) }
             #expect(snapshot(lib) == before)
         }
     }

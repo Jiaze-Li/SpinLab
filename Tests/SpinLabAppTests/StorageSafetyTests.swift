@@ -4,8 +4,7 @@ import Testing
 @testable import SpinLabDomain
 @testable import SpinLabCore
 
-/// Stage 5 storage safety tests covering write-lease enforcement (#923), corrupt sidecar
-/// reporting (#925), corrupt-vs-missing-vs-trashed sample records, and MeasurementCatalog
+/// Stage 5 storage safety tests covering write-lease enforcement (#923), corrupt-vs-missing-vs-trashed sample records, and MeasurementCatalog
 /// JSON decode issue reporting.
 @Suite("Stage 5: storage safety", .serialized, .isolatedWriteLease)
 struct StorageSafetyTests {
@@ -55,37 +54,6 @@ struct StorageSafetyTests {
             try store.batchRecords.removeEmptyFolder(batchDir)
         }
         #expect(FileManager.default.fileExists(atPath: batchDir.path))
-    }
-
-    // MARK: - #925 Corrupt sidecar reporting
-
-    @Test("#925: corrupt sidecar increments failedSidecarCount and surfaces .readFailed in recompute diff")
-    func corruptSidecarIsReportedNotSwallowed() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "spinlab-sidecar-safety-\(UUID().uuidString)", directoryHint: .isDirectory)
-            .resolvingSymlinksInPath()
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let sampleDir = root.appending(path: "batches/PN1/S1", directoryHint: .isDirectory)
-        let measDir = sampleDir.appending(path: "measurements/RT", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: measDir, withIntermediateDirectories: true)
-
-        let measURL = measDir.appending(path: "scan_300K.dat")
-        try Data("T,R\n300,10\n".utf8).write(to: measURL)
-        let sidecarURL = measDir.appending(path: "scan_300K.dat.spinlab.json")
-        try Data("{not valid json".utf8).write(to: sidecarURL)
-
-        let service = LibrarySidecarService(libraryStore: LibraryStore(), ruleProvider: FixedRules.bundled)
-        let loadResult = FixedRules.bundled.loadResult()
-
-        let stats = service.recomputeSidecars(in: sampleDir, sampleKey: "S1", loadResult: loadResult)
-        #expect(stats.failedSidecarCount == 1)
-
-        let diff = service.computeRecomputeDiff(rootURL: root)
-        #expect(diff.contains { $0.status == .readFailed && $0.sourceFileName == "scan_300K.dat" })
-
-        #expect(service.computeStaleCount(rootURL: root, currentFingerprint: loadResult.ruleSetFingerprint) == 0)
-        #expect(service.loadSidecar(atPath: sidecarURL.path) == nil)
     }
 
     // MARK: - Corrupt vs missing vs trashed sample.json

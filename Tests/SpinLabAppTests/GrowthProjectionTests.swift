@@ -36,25 +36,22 @@ struct GrowthProjectionTests {
         #expect(GrowthSearchFacts.tagIDs(forField: "能量") == ["frontEnergy"])
         let pld = try #require(projection.forms.first { $0.growthType == "pld" })
         #expect(pld.fields.first { $0.tag == "material" }?.options == ["SRO"] && pld.fields.first { $0.tag == "lab" }?.options == ["Lab A"])
-
-        // A V1 Library gets no projection and a stale file is removed.
-        let v1 = FileManager.default.temporaryDirectory.appending(path: "SpinLab_ProjV1_\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: v1, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: v1) }
-        let v1Store = LibraryStore(); v1Store.ensureRoot(at: v1)
-        #expect(try GrowthProjection.write(rootURL: v1, store: v1Store, rules: .builtin) == nil)
     }
 
-    @Test("A V1 Library never reads the Growth rules, so a broken configuration cannot block its publish")
-    func v1IgnoresBrokenRules() throws {
+    @Test("A rejected root leaves its projection untouched and a supported root needs valid rules")
+    func projectionRequiresSupportedRoot() throws {
         struct Broken: Error {}
         func broken() throws -> GrowthRules { throw Broken() }
         let root = FileManager.default.temporaryDirectory.appending(path: "SpinLab_ProjV1_\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore()
-        store.ensureRoot(at: root)
-        #expect(try GrowthProjection.write(rootURL: root, store: store, rules: broken()) == nil)
+        try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
+        let file = store.indexDirectoryURL(root).appending(path: GrowthProjection.fileName)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: file)
+        #expect(throws: LibraryLayoutError.legacyLibrary) { try GrowthProjection.write(rootURL: root, store: store, rules: broken()) }
+        #expect(try Data(contentsOf: file) == Data("keep".utf8))
         let v2 = root.appending(path: "v2", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: v2, withIntermediateDirectories: true)
         try store.initializeV2Library(at: v2)

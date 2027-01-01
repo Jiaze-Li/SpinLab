@@ -1,7 +1,7 @@
 import Foundation
 import SpinLabDomain
 
-/// Chooses the RT curve 3ω uses: RT search, selection, and rebuilding the hit on restore.
+/// Chooses the RT curve 3ω uses: RT search, selection and analysis.
 @MainActor
 extension ThreeOmegaWorkspaceStore {
     func updateRTQuery(_ newValue: String) {
@@ -58,53 +58,5 @@ extension ThreeOmegaWorkspaceStore {
         rtAnalysisMessage = nil
         refreshTransportDerivedPlots(reason: "RT selection cleared")
         _rerenderRTCurveTab()
-    }
-
-    /// Applies a pre-built hit from background restoration. Called by WorkbenchFeatureStore.
-    func applyRestoredRTHit(_ hit: WorkflowMeasurementSearchHit) {
-        selectRTHit(hit)
-        pendingRTSidecarPath = nil
-    }
-
-    /// Clears pending restore (called when restore fails).
-    func clearPendingRTRestore() {
-        pendingRTSidecarPath = nil
-    }
-
-    /// Parses a sidecar file and rebuilds a lightweight hit. Runs off MainActor.
-    nonisolated static func rebuildRTHit(
-        fromSidecarPath sidecarPath: String,
-        workflowID: String,
-        relatedRTWorkflowID: String?,
-        fileManager: FileManager = .default,
-        sidecarReader: any LibrarySidecarReaderCapability = LibrarySidecarReader()
-    ) -> WorkflowMeasurementSearchHit? {
-        let fm = fileManager
-        guard fm.fileExists(atPath: sidecarPath) else { return nil }
-
-        let suffix = ".spinlab.json"
-        guard sidecarPath.hasSuffix(suffix) else { return nil }
-        let baseName = String(sidecarPath.dropLast(suffix.count))
-        guard fm.fileExists(atPath: baseName) else { return nil }
-
-        guard case .success(let sidecar) = sidecarReader.loadSidecar(atPath: sidecarPath) else { return nil }
-
-        let wfID = sidecar.resolvedWorkflow
-        guard wfID == workflowID || wfID == relatedRTWorkflowID else { return nil }
-
-        return WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
-            measurementFilePath: baseName,
-            sourceFilePath: sidecar.sourceFilePath,
-            workflowID: sidecar.resolvedWorkflow,
-            workflowDisplayName: sidecar.workflowDisplayName,
-            workflowCanonicalID: wfID,
-            batchID: "",
-            sampleKey: "",
-            sampleSubstrate: "",
-            conditions: sidecar.effectiveConditions,
-            channels: sidecar.channels,
-            appliedAt: sidecar.appliedAt
-        )
     }
 }

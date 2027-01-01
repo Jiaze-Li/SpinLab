@@ -8,12 +8,12 @@ extension LibraryStore {
     static let growthsKey = "growths"
     private static let legacyGrowthKeys = ["numericTags", "numericDisplay"]
 
-    /// Reads the Growth section of a Batch. A V1 Library or a Batch that has not adopted the contract
+    /// Reads the Growth section of a Batch. A Batch that has not adopted the contract
     /// reads as empty.
     func loadGrowthRecord(batchID: String, rootURL: URL) throws -> GrowthBatchRecord {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
-        guard layout.isV2 else { return GrowthBatchRecord(schemaVersion: nil, growths: []) }
+        guard layout == .v2 else { return GrowthBatchRecord(schemaVersion: nil, growths: []) }
         return try readingBatch(batchID) {
             try parseGrowthRecord(from: try batchRecords.fields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)), batchID: batchID)
         }
@@ -162,7 +162,7 @@ extension LibraryStore {
     private func changeGrowths<T>(batchID: String, rootURL: URL, _ change: (inout GrowthBatchRecord) throws -> T) throws -> (result: T, change: BatchRecordChange) {
         let layout = resolveLayout(at: rootURL)
         if case let .invalid(error) = layout { throw error }
-        guard layout.isV2 else { throw GrowthCommitError.requiresV2Library }
+        guard layout == .v2 else { throw GrowthCommitError.requiresV2Library }
         return try readingBatch(batchID) {
             try batchRecords.changeFields(in: v2BatchDirectoryURL(rootURL, batchID: batchID)) { fields in
                 var record = try parseGrowthRecord(from: fields, batchID: batchID)

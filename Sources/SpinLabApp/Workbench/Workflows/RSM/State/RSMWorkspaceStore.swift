@@ -12,7 +12,7 @@ import SpinLabDomain
 /// layout passed to WorkbenchPlotCanvas is always nil — heatmap V1 has no hit-testing.
 @MainActor
 @Observable
-final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
+final class RSMWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -68,7 +68,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     @ObservationIgnored var vault: AnalysisVault?
     var activePackID: AnalysisPack.ID?
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // MARK: - Context
 
@@ -99,15 +98,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit { analysisTask?.cancel() }
 
-    // MARK: - WorkbenchSaveCoordinating
-
-    /// This workflow shows no related charts.
-    func refreshRelatedCharts() {}
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset.
     func prepareToOpenFormalPlot(
         manifest: RSMPlotCodec.Manifest, target: FormalPlotReplaceTarget, libraryRootPath: String
@@ -133,21 +123,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         _rerenderHeatmap(dataset: dataset)
     }
 
-    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
-        guard heatmapDisplayState.colorScaleMode != mode else { return }
-        heatmapDisplayState.colorScaleMode = mode
-        rerenderForStyleChange()
-    }
-
-    /// Display-only. Nearest stays the scientifically safer default; Bilinear 2x is an
-    /// opt-in for smoother publication/export renders. Never touches CanonicalRSMDataset,
-    /// the parser, or the stored raw grid.
-    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode) {
-        guard heatmapDisplayState.interpolationMode != mode else { return }
-        heatmapDisplayState.interpolationMode = mode
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapXAxisLabel(_ label: String) {
         guard heatmapDisplayState.xLabelOverride != label else { return }
         heatmapDisplayState.xLabelOverride = label
@@ -166,12 +141,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         rerenderForStyleChange()
     }
 
-    func updateHeatmapShowColorbar(_ isShown: Bool) {
-        guard heatmapDisplayState.showColorbar != isShown else { return }
-        heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
     func updateHeatmapXTickCount(_ count: Int) {
         let clamped = PlotTickConfiguration.clamp(count)
         guard heatmapDisplayState.xTickCount != clamped else { return }
@@ -183,12 +152,6 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         let clamped = PlotTickConfiguration.clamp(count)
         guard heatmapDisplayState.yTickCount != clamped else { return }
         heatmapDisplayState.yTickCount = clamped
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapZDomainState(_ state: HeatmapZDomainState) {
-        guard heatmapDisplayState.zDomainState != state else { return }
-        heatmapDisplayState.zDomainState = state
         rerenderForStyleChange()
     }
 
@@ -211,51 +174,10 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
         analyzedNumericDisplay = nil
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = renderedImageData else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard !cachedSampleKeys.isEmpty else {
-            saveMessage = "No sample keys. Run analysis first."
-            return
-        }
-        let view = activeView
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let title = displayState.titleOverride.isEmpty
-            ? (parsedDataset?.title ?? view.rawValue.uppercased())
-            : displayState.titleOverride
-        let xLabel = displayState.xLabelOverride.isEmpty ? view.xLabel : displayState.xLabelOverride
-        let yLabel = displayState.yLabelOverride.isEmpty ? view.yLabel : displayState.yLabelOverride
-        let projection = RSMSaveProjection(
-            workflowID: workflowID,
-            title: title,
-            xLabel: xLabel,
-            yLabel: yLabel,
-            sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: warningLog.recorded(in: ["view": view.rawValue])
-        )
-        executeRSMSave(
-            input: SaveRSMChartInput(
-                png: png,
-                projection: projection,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Private render
@@ -304,12 +226,9 @@ final class RSMWorkspaceStore: WorkbenchSaveCoordinating {
 
 extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
-    }
-
     /// Reads every selected file, then draws the first one; the pager draws the others on demand.
-    private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let hits = selectedHitsSnapshot.selectedHits
         guard !hits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -449,33 +368,18 @@ extension RSMWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeImageData: Data? { renderedImageData }
-    var activePdfData: Data? { renderedPdfData }
-    var activeLayout: WorkbenchPlotLayout? { nil }
     var activeAxisHitGeometry: PlotAxisHitGeometry? { renderedLayout?.axisHitGeometry }
-    var seriesLabelOverrides: [String: String] { [:] }
 }
 
 // MARK: - WorkbenchFigurePaging
 
 extension RSMWorkspaceStore: WorkbenchFigurePaging {}
 
-// MARK: - ActiveChartProviding
-
-extension RSMWorkspaceStore: ActiveChartProviding {
-    var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension RSMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = RSMPackConfig
     typealias PackResult = RSMPackResult
-
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
-    var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> RSMPackConfig {
         let searchContext = AnalysisPackSearchContext(

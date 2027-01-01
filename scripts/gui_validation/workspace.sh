@@ -6,8 +6,8 @@
 # so concurrent or sequential runs never mutate the shared template fixture.
 #
 # Usage:
-#   workspace.sh init <task-id> [--preset <empty|library|rt|3w>]
-#   workspace.sh reset-fixture <task-id> --preset <empty|library|rt|3w>
+#   workspace.sh init <task-id> [--preset <empty|library|3w-batch>]
+#   workspace.sh reset-fixture <task-id> --preset <empty|library|3w-batch>
 #   workspace.sh new-run <task-id>
 #   workspace.sh clean <task-id>
 set -euo pipefail
@@ -66,7 +66,7 @@ case "$CMD" in
     if [[ $# -eq 2 && "$1" == "--preset" ]]; then
       PRESET="$2"
     elif [[ $# -ne 0 ]]; then
-      echo "usage: $0 init <task-id> [--preset <empty|library|rt|3w>]" >&2
+      echo "usage: $0 init <task-id> [--preset <empty|library|3w-batch>]" >&2
       exit 2
     fi
     SAFE_DIR=$(gui_val_assert_safe_dir "$WORK_DIR" "$REPO_ROOT")
@@ -84,10 +84,13 @@ case "$CMD" in
 
   reset-fixture)
     [[ $# -eq 2 && "$1" == "--preset" ]] || {
-      echo "usage: $0 reset-fixture <task-id> --preset <empty|library|rt|3w>" >&2
+      echo "usage: $0 reset-fixture <task-id> --preset <empty|library|3w-batch>" >&2
       exit 2
     }
-    PRESET="$2"
+    case "$2" in
+      empty|library|3w-batch) PRESET="$2" ;;
+      *) echo "unknown preset: $2" >&2; exit 2 ;;
+    esac
     SAFE_DIR=$(gui_val_assert_owned_dir "$WORK_DIR" "$WORK_MARKER" "$REPO_ROOT")
     _do_reset_fixture() {
       if [[ -e "$SAFE_DIR/fixture" ]]; then
@@ -107,7 +110,7 @@ case "$CMD" in
     mkdir -p "$RUN_DIR"
     if [[ -d "$SAFE_DIR/fixture" && ! -L "$SAFE_DIR/fixture" ]]; then
       cp -R "$SAFE_DIR/fixture" "$RUN_DIR/fixture"
-      # Rewrite absolute paths inside cloned fixture config/sidecars from template fixture to run fixture
+      # Rewrite absolute paths inside cloned fixture configuration from template fixture to run fixture
       SRC_FX="$SAFE_DIR/fixture" DST_FX="$RUN_DIR/fixture" python3 -I - <<'PY'
 import json, os
 
@@ -123,16 +126,20 @@ if os.path.isfile(rules_cfg):
     with open(rules_cfg, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=2)
 
-for root, _, files in os.walk(os.path.join(dst, "library"), followlinks=False):
-    for fn in files:
-        if fn.endswith(".spinlab.json"):
-            p = os.path.join(root, fn)
-            with open(p, "r", encoding="utf-8") as f:
-                sd = json.load(f)
-            if isinstance(sd.get("sourceFilePath"), str) and sd["sourceFilePath"].startswith(src):
-                sd["sourceFilePath"] = dst + sd["sourceFilePath"][len(src):]
-            with open(p, "w", encoding="utf-8") as f:
-                json.dump(sd, f, indent=2)
+pending = os.path.join(dst, "config", "pending_imports.json")
+if os.path.isfile(pending):
+    def relocate(value):
+        if isinstance(value, str) and value.startswith(src + "/incoming_batch/"):
+            return dst + value[len(src):]
+        if isinstance(value, list):
+            return [relocate(v) for v in value]
+        if isinstance(value, dict):
+            return {k: relocate(v) for k, v in value.items()}
+        return value
+    with open(pending, encoding="utf-8") as f:
+        items = relocate(json.load(f))
+    with open(pending, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
 PY
     fi
     echo "$RUN_DIR"

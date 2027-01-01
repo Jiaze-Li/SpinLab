@@ -147,9 +147,9 @@ assert_case "rule schema and panel store change triggers guard" 0 "MOCK_TEST_RAN
 
 # 6c. Rule-critical file outside Rules/ (moved by the domain reorganisation) -> triggers
 git checkout -q -b feat/rule-ref-change "$BASE_SHA"
-mkdir -p Sources/SpinLabDomain/Sidecar
-echo "// rule ref grammar" > Sources/SpinLabDomain/Sidecar/RuleRef.swift
-git add Sources/SpinLabDomain/Sidecar/RuleRef.swift && git commit -q -m "update rule ref grammar"
+mkdir -p Sources/SpinLabDomain/Measurement
+echo "// rule ref grammar" > Sources/SpinLabDomain/Measurement/RuleRef.swift
+git add Sources/SpinLabDomain/Measurement/RuleRef.swift && git commit -q -m "update rule ref grammar"
 assert_case "rule-critical file outside Rules/ triggers guard" 0 "MOCK_TEST_RAN.*\[rule-guard\] PASS" "Skipping guard suites" \
   env RULE_GUARD_BASE_REF="$BASE_SHA" RULE_GUARD_EVENT="pull_request" RULE_GUARD_LIST_CMD="$TMP/mock_list_ok.sh" RULE_GUARD_TEST_CMD="$TMP/mock_test_ok.sh" bash "$REPO/scripts/test_rule_drift_guard.sh"
 

@@ -49,7 +49,7 @@ enum RawPlotCommand {
         guard case .v2 = LibraryLayoutRouter.resolve(rootURL: libraryRoot) else {
             return .init(state: "refused", detail: "Only a SpinLab V2 Library can keep raw plots.")
         }
-        let state = LibraryMigrationGuard.acquire(lease, rootURL: libraryRoot, as: holder)
+        let state = LibraryOpenGuard.acquire(lease, rootURL: libraryRoot, as: holder)
         defer { lease.release() }
         guard case .writable = state else {
             guard case let .readOnly(reason) = state else { return .init(state: "readOnly", detail: "The Library could not be opened for writing.") }

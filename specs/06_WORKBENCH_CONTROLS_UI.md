@@ -301,7 +301,7 @@ Specific content is grouped by function into **Specific groups**, each containin
 | IV | cartesianXY | Input (current basis) · Channel Assignment · Fitting · Angular Analysis |
 | RT | cartesianXY | none (no Specific section) |
 | XY Rotation | cartesianXY | Data Correction (Center, Detrend) · Plot Annotation (x=180) · Per-file Calibration (φ offset per file) |
-| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry (Scaling and Temperature Dependence tabs) · Fit Range (Scaling tab) · Standard Datasets (when standard Datasets are loaded: harmonic n, status, and on the Scaling tab the α/β write) · Save α/β To (Scaling tab without standard Datasets: result sample and device) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
+| 3ω | dualAxis (Temperature Dependence) / cartesianXY (others) | Transport Geometry (Scaling and Temperature Dependence tabs) · Fit Range (Scaling tab) · Standard Datasets (when standard Datasets are loaded: harmonic n, status, and on the Scaling tab the α/β write) · RAHE Method and Compare view, by temperature or by device (RAHE-vs-device tabs) · Auxiliary Input (RT selection search) |
 | RSM | heatmap | View Selection · Z Label |
 | AFM | heatmap | Data Channel · Processing · Plot Decoration (Scale Bar) |
 
@@ -368,8 +368,8 @@ SwiftUI `Layout` containers — never on workflow ids or window width.
   *measure or react to the container's width to drive outer layout*, i.e. use
   `GeometryReader`, `ViewThatFits`, `onGeometryChange`,
   `containerRelativeFrame`, width-tracking `@State`, or define its own
-  `Layout`/`AnyLayout` for placing groups. The deny-set is data in
-  `ControlsSurface/WorkbenchLayoutPolicyIdentifiers.swift`. Scope is **by
+  `Layout`/`AnyLayout` for placing groups. The deny-set is `WIDTH_MEASURING` in
+  `scripts/controls_contract_ast.py`. Scope is **by
   declaration, not by filename**: every Swift file that declares a
   `WorkbenchLeafInput` conformance or references `WorkbenchSpecificBuilder` /
   `WorkbenchSpecificGroup` is scanned (AST identifier scan, comments/strings
@@ -449,8 +449,8 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
 
 1. Declare its Plot Mode(s) — the Plot adapter case its `controlsDescriptor(…)` returns
    (compile-time exhaustive).
-2. Provide the adapter (`controlsDescriptor(…)`: values + callbacks) and pass it from its
-   `…WorkspaceView` to `WorkflowWorkspaceLeftColumn(controls:)`.
+2. Provide the adapter (`controlsDescriptor(…)`: values + callbacks) and register it in
+   `WorkbenchControlsRegistry.swift`.
 3. Provide Specific controls (optional) with shared primitives.
 4. Common and Plot are assembled automatically by `WorkbenchControlsSurface`.
 5. Pass the Controls Contract tests (`ControlsContract*Tests`) and
@@ -460,8 +460,9 @@ Adding a workflow (see `ADDING_WORKFLOW.md`):
   must return a `controlsDescriptor`, whose Plot adapter case is its Plot Mode; the switch is
   exhaustive, and the contract test reads the Plot Modes of every case in `allCases`, so a new case
   cannot be missed.
-- **CS-32** A workflow's `…WorkspaceView` (registered in `WorkflowWorkspaceRegistry`) hands its
-  descriptor to `WorkflowWorkspaceLeftColumn(controls:)`; only the Workbench shell mounts
+- **CS-32** A workflow's `…WorkspaceView` (registered in `WorkflowWorkspaceRegistry`) uses
+  `WorkflowWorkspaceLeftColumn` for navigation. `WorkflowWorkspaceResultArea` obtains the
+  descriptor from the registry. Only the Workbench shell mounts
   `WorkbenchControlsSurface` and `WorkbenchPlotStylePopoverButton`. Direct use of a mode component
   (`CartesianXYPlotControls`, `DualAxisPlotControls`, `HeatmapPlotControls`) or
   `WorkbenchCommonControls` outside `ControlsSurface/` and the Surface itself is a violation.
@@ -479,7 +480,7 @@ same AST guard (`scripts/check_controls_contract.sh`) and its self-test. That ch
 | I1 | Every `WorkbenchWorkflowKind` case declares ≥1 Plot Mode and mounts via the Surface | `ControlsContractRegistryTests` |
 | I2 | Workflow adapter files reference only the Surface/adapter types, never a Common/Plot component type (AST identifier scan of the compiler parse tree, `swiftc -dump-parse`: comments and string literals are excluded by construction) | `check_controls_contract.sh` + `ControlsContractGuardTests` (same real-tree scan) |
 | I3 | Shared controls files reference no concrete workflow store/tab/kind identifier (same AST identifier scan; identifiers come from `WorkbenchWorkflowKind.allCases`' registry, not a hand list) | `check_controls_contract.sh` + `ControlsContractGuardTests` (same real-tree scan) |
-| I4 | Specific cannot take over outer layout: (a) typing — arbitrary `View`, or placing groups/rows outside the Surface, does not compile (negative typecheck fixtures); (b) AST scan of files that declare `WorkbenchLeafInput` conformances or use `WorkbenchSpecificBuilder`/`WorkbenchSpecificGroup` finds none of the width-measuring identifiers in `WorkbenchLayoutPolicyIdentifiers` (internal HStack/VStack are permitted); (c) Specific content stays in bounds at all representative widths (covered by I6) | (a) `scripts/test_controls_contract.sh` (negative typecheck fixtures); (b) `check_controls_contract.sh` + `ControlsContractGuardTests` (same real-tree scan), negative samples in `scripts/test_controls_contract.sh`; (c) `ControlsSurfaceLayoutTests` |
+| I4 | Specific cannot take over outer layout: (a) typing — arbitrary `View`, or placing groups/rows outside the Surface, does not compile (negative typecheck fixtures); (b) AST scan of files that declare `WorkbenchLeafInput` conformances or use `WorkbenchSpecificBuilder`/`WorkbenchSpecificGroup` finds none of the width-measuring identifiers in `WIDTH_MEASURING` (internal HStack/VStack are permitted); (c) Specific content stays in bounds at all representative widths (covered by I6) | (a) `scripts/test_controls_contract.sh` (negative typecheck fixtures); (b) `check_controls_contract.sh` + `ControlsContractGuardTests` (same real-tree scan), negative samples in `scripts/test_controls_contract.sh`; (c) `ControlsSurfaceLayoutTests` |
 | I5 | Same Plot Mode **and capability configuration** ⇒ identical control inventory & order for different adapters | `ControlsSurfaceLayoutTests` (real SwiftUI host) |
 | I6 | At 300/364/420/520/720 pt: no overlap, no clipping, in-bounds | `ControlsSurfaceLayoutTests` |
 | I7 | Negative samples (violations) are rejected by the check | `scripts/test_controls_contract.sh` |
@@ -550,7 +551,7 @@ Every control below has exactly one owner.
 | XY φ offset per file | XY Specific · Per-file Calibration |
 | 3ω geometry, fit ranges | 3ω Specific · Transport Geometry / Fit Range |
 | 3ω standard-Dataset harmonic, status, α/β write | 3ω Specific · Standard Datasets |
-| 3ω α/β result sample and device | 3ω Specific · Save α/β To |
+| 3ω α/β result sample and device | 3ω Specific · Standard Datasets · Sample Result assignment |
 | 3ω RAHE method, Compare view | 3ω Specific · RAHE Method |
 | 3ω RT selection field | 3ω Specific · Auxiliary Input |
 | RSM view selector | RSM Specific · View Selection |

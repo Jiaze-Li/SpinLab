@@ -4,6 +4,13 @@ import Testing
 @testable import SpinLabCore
 @testable import SpinLabDomain
 
+private extension LibraryLayoutResolution {
+    var isInvalid: Bool {
+        if case .invalid = self { return true }
+        return false
+    }
+}
+
 @Suite("Storage v2 Layout Routing & Write Protection (Task 10A)")
 struct StorageV2LayoutRoutingTests {
     private func makeTempRoot() throws -> URL {
@@ -33,64 +40,131 @@ struct StorageV2LayoutRoutingTests {
         }
     }
 
-    // MARK: - 1. V1 Regression (both batch path forms)
-
-    @Test("Unmarked V1 libraries (preferred, legacy, and mixed) resolve as V1 and work without regression")
-    func v1BothBatchFormsWork() throws {
+    @Test("Opening a legacy Library refuses writes and leaves all bytes alone", arguments: [true, false])
+    func rejectLegacyRoot(marked: Bool) throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
-
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        #expect(store.resolveLayout(at: root) == .v1)
-
-        // Create a legacy-layout batch directly under batches/<batchID>/
-        let legacyBatchURL = store.legacyBatchDirectoryURL(root, batchID: "PN101")
-        let legacySampleURL = legacyBatchURL.appending(path: "samples/PN101-STO", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: legacySampleURL, withIntermediateDirectories: true)
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
-        let legacyBatch = LibraryBatch(
-            id: "PN101", displayName: "PN101", sheetName: "", metadata: [:],
-            numericTags: [:], numericDisplay: [:], sampleKeys: ["PN101-STO"], updatedAt: now
-        )
-        let legacySample = LibrarySample(
-            id: "PN101-STO", displayName: "PN101 - STO", batchId: "PN101",
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)", substrateTokens: ["STO", "001"],
-            substrateTags: ["STO"], metadata: [:], numericTags: [:], numericDisplay: [:],
-            updatedAt: now, sampleUID: SampleIdentityRule.makeRandomUID()
-        )
-        try store.writeBatchChecked(legacyBatch, to: legacyBatchURL)
-        try store.writeSampleChecked(legacySample, to: legacySampleURL)
-
-        // Create a preferred-layout batch via NativeSampleCreationService
-        let creation = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
-        let outcome = creation.createSample(
-            draft: CreateNativeSampleDraft(batchId: "PN102", substrateDescription: "MgO(001)"),
-            rootURL: root,
-            libraryStore: store,
-            settings: .default
-        )
-        guard case .success(let createdSample, _, let synced) = outcome else {
-            Issue.record("Expected V1 preferred batch creation to succeed, got \(outcome)")
+        let fm = FileManager.default
+        let folder = root.appending(path: "batches/old")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: folder.appending(path: "sample.json"))
+        if marked {
+            try fm.createDirectory(at: root.appending(path: "_spinlab"), withIntermediateDirectories: true)
+            try Data(#"{"version":1}"#.utf8).write(to: LibraryLayoutRouter.markerURL(at: root))
+        }
+        let before = try V2BackupFixture.contents(root)
+        let paths = try fm.subpathsOfDirectory(atPath: root.path).sorted()
+        #expect(LibraryStore().verifyRoot(at: root) == nil)
+        #expect(throws: LibraryLayoutError.self) { try LibraryStore().ensureRootDirectories(at: root) }
+        let lease = LibraryWriteLease()
+        defer { lease.release() }
+        guard case let .readOnly(reason) = LibraryOpenGuard.acquire(lease, rootURL: root) else {
+            Issue.record("The old Library was writable")
             return
         }
-        #expect(synced.batches.contains(where: { $0.id == "PN101" }))
-        #expect(synced.batches.contains(where: { $0.id == "PN102" }))
-        #expect(synced.samples.contains(where: { $0.id == "PN101-STO" }))
-        #expect(synced.samples.contains(where: { $0.id == createdSample.id }))
-
-        // Trash, restore, permanent delete on V1
-        let trashed = try store.moveSampleToTrash(sample: createdSample, rootURL: root)
-        #expect(trashed.isTrashed)
-        let restored = try store.restoreSampleFromTrash(sample: trashed, rootURL: root)
-        #expect(!restored.isTrashed)
-        let trashedAgain = try store.moveSampleToTrash(sample: restored, rootURL: root)
-        try store.permanentlyDeleteTrashedSample(sample: trashedAgain, rootURL: root)
-        let afterDelete = try store.readOnlyCompleteIndex(rootURL: root)
-        #expect(!afterDelete.samples.contains(where: { $0.id == createdSample.id }))
+        #expect(reason.contains("older version of SpinLab"))
+        #expect(LibraryOpenTasks(libraryStore: LibraryStore()).run(rootURL: root).errorMessage == reason)
+        #expect(try fm.subpathsOfDirectory(atPath: root.path).sorted() == paths)
+        #expect(try V2BackupFixture.contents(root) == before)
     }
 
-    // MARK: - 2. Version detection & fail-closed matrix
+    @Test("Unreadable metadata does not falsely report an interrupted migration")
+    func metadataInspectionFailure() throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data().write(to: root.appending(path: "_spinlab"))
+        let reason = try #require(LibraryOpenGuard.blockReason(rootURL: root))
+        #expect(!reason.contains("migration"))
+    }
+
+    @Test("Named pipes at marker paths cannot block or authorize writes",
+          arguments: ["layout_version.json", "migration_in_progress.json", "migrated_to.json"])
+    func rejectPipeMarker(name: String) throws {
+        let root = try makeTempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "_spinlab")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try #require(mkfifo(folder.appending(path: name).path, 0o600) == 0)
+        #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+    }
+
+    @Test("Opening an existing empty folder creates a usable V2 Library")
+    func openEmptyRoot() throws {
+        let root = try makeTempRoot()
+        let store = LibraryStore()
+        let outcome = LibraryOpenTasks(libraryStore: store).run(rootURL: root)
+        #expect(outcome.errorMessage == nil)
+        try #require(store.resolveLayout(at: root) == .v2)
+        let result = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
+            draft: CreateNativeSampleDraft(batchId: "PN102", substrateDescription: "MgO(001)"),
+            rootURL: root, libraryStore: store, settings: .default)
+        guard case .success = result else { Issue.record("Creation failed: \(result)"); return }
+        #expect(try store.readOnlyCompleteIndex(rootURL: root).samples.count == 1)
+        try assertV2Invariants(at: root)
+    }
+
+    @Test("Missing roots and unrelated contents are never initialized")
+    func refuseUnsafeInitialization() throws {
+        let root = try makeTempRoot()
+        let missing = root.appending(path: "offline")
+        let store = LibraryStore()
+        #expect(throws: (any Error).self) { try store.ensureRootDirectories(at: missing) }
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+        try Data([1]).write(to: root.appending(path: ".other"))
+        #expect(throws: (any Error).self) { try store.ensureRootDirectories(at: root) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == [".other"])
+    }
+
+    @Test("Interrupted setup resumes only with empty staging folders", arguments: [false, true])
+    func resumeInitialization(marked: Bool) throws {
+        let root = try makeTempRoot()
+        let fm = FileManager.default
+        let stage = root.appending(path: ".spinlab-new-records")
+        try fm.createDirectory(at: stage.appending(path: "batches"), withIntermediateDirectories: true)
+        if marked {
+            try fm.createDirectory(at: stage.appending(path: "samples"), withIntermediateDirectories: false)
+            try fm.createDirectory(at: root.appending(path: "_spinlab"), withIntermediateDirectories: false)
+            try LibraryLayoutRouter.writeV2Marker(at: root)
+        }
+        let store = LibraryStore()
+        let outcome = LibraryOpenTasks(libraryStore: store).run(rootURL: root)
+        #expect(outcome.errorMessage == nil)
+        #expect(store.resolveLayout(at: root) == .v2)
+        #expect(!fm.fileExists(atPath: stage.path))
+    }
+
+    @Test("A symlink cannot redirect resumed initialization")
+    func refuseRedirectedSetup() throws {
+        let root = try makeTempRoot()
+        let other = try makeTempRoot()
+        let fm = FileManager.default
+        try fm.createSymbolicLink(at: root.appending(path: ".spinlab-new-records"), withDestinationURL: other)
+        #expect(throws: (any Error).self) { try LibraryStore().ensureRootDirectories(at: root) }
+        #expect(try fm.contentsOfDirectory(atPath: other.path).isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: root.path) == [".spinlab-new-records"])
+    }
+
+    @Test("Layout paths below a selected root cannot redirect writes",
+          arguments: ["batches", "index", "records", "records/batches", "records/samples", "_spinlab", "_spinlab/layout_version.json"])
+    func refuseRedirectedLayout(path: String) throws {
+        let fm = FileManager.default
+        let root = try makeTempRoot()
+        let other = try makeTempRoot()
+        let store = LibraryStore()
+        let entry = root.appending(path: path)
+        if path != "batches" {
+            try store.initializeV2Library(at: root)
+            try fm.moveItem(at: entry, to: other.appending(path: "target"))
+        }
+        let destination = path == "batches" ? other : other.appending(path: "target")
+        try fm.createSymbolicLink(at: entry, withDestinationURL: destination)
+        #expect(store.resolveLayout(at: root).isInvalid)
+        #expect(throws: LibraryLayoutError.self) { try store.ensureRootDirectories(at: root) }
+        #expect(!store.syncIndexFromFilesystemChecked(rootURL: root).persisted)
+        #expect(!fm.fileExists(atPath: destination.appending(path: "library_index.json").path))
+    }
+
+    // MARK: - 1. V1 Regression (both batch path forms)
 
     @Test("Layout router fail-closed matrix rejects unmarked records, unknown versions, corrupt markers, and mixed layouts")
     func failClosedLayoutMatrix() throws {
@@ -119,6 +193,10 @@ struct StorageV2LayoutRoutingTests {
         try Data("{not valid json".utf8).write(to: corruptMarker.appending(path: "_spinlab/layout_version.json"))
         #expect(store.resolveLayout(at: corruptMarker).isInvalid)
         #expect(throws: LibraryLayoutError.self) { try store.ensureRootDirectories(at: corruptMarker) }
+
+        for root in [unknownVersion, corruptMarker, unmarkedRecords] {
+            #expect(LibraryOpenGuard.blockReason(rootURL: root) != nil)
+        }
 
         // 2d. Mixed batches/ + records/
         let mixed = try makeTempRoot()
@@ -219,7 +297,9 @@ struct StorageV2LayoutRoutingTests {
         // Trash -> restore -> permanent delete on V2
         let trashed = try store.moveSampleToTrash(sample: sample1, rootURL: root)
         #expect(trashed.isTrashed)
-        try store.permanentlyDeleteTrashedSample(sample: trashed, rootURL: root)
+        let assets = LibraryAssetService(libraryStore: store)
+        let plan = try assets.planPermanentSampleDeletion(sampleUIDs: [uid1], rootURL: root)
+        _ = try assets.commitPermanentSampleDeletion(plan: plan, operationID: "remove", rootURL: root)
         #expect(!FileManager.default.fileExists(atPath: expectedSampleJSON.path))
         try assertV2Invariants(at: root)
     }
@@ -262,15 +342,15 @@ struct StorageV2LayoutRoutingTests {
 
     // MARK: - 5. Unmigrated consumer V2 write protection
 
-    @Test("Unmigrated V1 artifact/sidecar/measurement/chart writers refuse on V2 without creating V1 paths")
-    func unmigratedConsumersRefuseOnV2() throws {
+    @Test("A missing target and backup without a lease leave the Library unchanged")
+    func missingTargetAndBackupRequireAuthorization() throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
 
         let store = LibraryStore()
         try store.initializeV2Library(at: root)
         let uid = SampleIdentityRule.makeRandomUID()
-        guard case .success(let sample, _, let index) = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
+        guard case .success = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(
             draft: CreateNativeSampleDraft(batchId: "PN400", substrateDescription: "STO(001)", sampleUID: uid),
             rootURL: root,
             libraryStore: store,
@@ -280,76 +360,27 @@ struct StorageV2LayoutRoutingTests {
             return
         }
 
-        let resolver = LibraryPathResolver(libraryRootURL: root)
-        let writer = AtomicFileWriter()
-
-        // 1. PersistChartArtifactUseCase
-        let chartUseCase = PersistChartArtifactUseCase(writer: writer, pathResolver: resolver)
-        let payload = WorkbenchPlotPayload(
-            workflowID: "ahe",
-            workflowDisplayName: "AHE",
-            title: "Test",
-            axisMapping: WorkbenchAxisMapping(xField: "H", yField: "R"),
-            series: [WorkbenchPlotSeries(label: "S1", x: [0, 1], y: [0, 1])]
-        )
-        #expect(throws: LibraryLayoutError.self) {
-            _ = try chartUseCase.execute(sampleKeys: [sample.id], payload: payload, imageData: Data([0x89, 0x50]))
-        }
-
-        // 2. PersistMeasurementDataUseCase
-        let metricUseCase = PersistMeasurementDataUseCase(writer: writer, pathResolver: resolver)
-        let record = WorkbenchMetricRecord(
-            recordID: "rec_1",
-            sampleKey: sample.id,
-            displayKey: sample.displayName,
-            workflowID: "ahe",
-            metric: "Hc",
-            value: 10,
-            canonicalUnit: "Oe",
-            conditions: ["temperature": "300 K"],
-            generatedAt: Date(),
-            runID: "run_1"
-        )
-        #expect(throws: LibraryLayoutError.self) {
-            try metricUseCase.execute(sampleKey: sample.id, record: record)
-        }
-
-        // 3. MeasurementSets
         let dummyFile = root.appending(path: "tmp_source.dat")
         try Data("x,y\n0,1\n".utf8).write(to: dummyFile)
         defer { try? FileManager.default.removeItem(at: dummyFile) }
-        #expect(throws: LibraryLayoutError.self) {
-            try store.saveMeasurementSets([MeasurementSet(id: "s1", name: "Set 1", workflow: "ahe", memberFileNames: [], createdAt: Date())], for: sample, rootURL: root)
-        }
-
-        // 4. InboxArchiveApplyService
         let pending = SpinLabDomain.PendingImport(
             fileName: "tmp_source.dat",
             sourceFilePath: dummyFile.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints()
         )
-        let target = SpinLabDomain.RouteTarget(sampleId: sample.id)
-        #expect(throws: LibraryLayoutError.self) {
+        #expect(throws: LibraryAssetError.self) {
             _ = try InboxArchiveApplyService().apply(
                 pending: pending,
-                targets: [target],
-                libraryIndex: index,
                 libraryStore: store,
                 libraryRootURL: root
             )
         }
 
-        // 5. LegacySampleBackfillService
-        #expect(throws: LegacySampleBackfillService.BackfillError.self) {
-            _ = try LegacySampleBackfillService().run(libraryStore: store, rootURL: root, dryRun: false)
-        }
-
         // 6. Backup of a V2 Library by an instance that holds no write lease is refused and writes nothing
         let backupRoot = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: backupRoot) }
-        #expect(store.syncBackup(from: root, to: backupRoot) == false)
-        #expect(!FileManager.default.fileExists(atPath: backupRoot.appending(path: "_spinlab/layout_version.json").path))
-        #expect(!FileManager.default.fileExists(atPath: backupRoot.appending(path: "records/samples/\(uid)/sample.json").path))
+        #expect(throws: V2BackupError.notWritableInstance) { try LibraryV2BackupService().createBackup(rootURL: root, backupDirectory: backupRoot) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backupRoot.path).isEmpty)
 
         try assertV2Invariants(at: root)
     }

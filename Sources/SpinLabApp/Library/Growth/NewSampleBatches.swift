@@ -82,7 +82,7 @@ struct NewSampleBatches {
     func run(_ plan: NewSamplePlan, write: Bool) throws -> NewSampleReport {
         guard plan.schema == NewSamplePlan.schemaName else { throw AppError.validation("The plan is not a \(NewSamplePlan.schemaName) file") }
         guard !plan.batches.isEmpty else { throw AppError.validation("The plan names no Batch") }
-        guard store.resolveLayout(at: rootURL).isV2 else { throw AppError.validation("new-samples needs a V2 Library") }
+        guard store.resolveLayout(at: rootURL) == .v2 else { throw AppError.validation("new-samples needs a V2 Library") }
         guard !choices.materials.isEmpty, !labOptions.isEmpty, !materialOptions.isEmpty else {
             throw AppError.validation("new-samples needs a Rules Book with substrate materials, Labs and growth materials to check the plan against")
         }

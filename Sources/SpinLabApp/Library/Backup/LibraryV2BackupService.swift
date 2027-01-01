@@ -1,28 +1,28 @@
 import Foundation
 import SpinLabCore
 
-/// WP0 — consistent backup of a Storage v2 Library (design-11 §6.6.1).
+/// Backup of a Storage v2 Library: a plain copy of all of it, measurement data included.
 ///
 /// One backup is one complete snapshot directory. It is built as `.partial-<UTC>/` and renamed to
-/// `spinlab-backup-<UTC>/` only after every check passed, so an interrupted run can leave nothing
-/// that looks like a backup. SQLite is copied with the online backup API, the other stores are
-/// copied between two fingerprints (a changed fingerprint means something wrote meanwhile: retry,
-/// then give up). Restore only ever goes into an empty folder.
+/// `spinlab-backup-<UTC>/` only after every check passed, so an interrupted run can leave nothing that looks
+/// like a backup. SQLite is copied with the online backup API. The other files are copied between two
+/// fingerprints: a change means that something wrote meanwhile, and no backup is made. Restore only ever goes
+/// into an empty folder.
 ///
-/// Meant to run off the main thread: it waits for `LibraryAssetService.commitLock`, so asset
-/// commits pause while the snapshot is taken.
+/// Meant to run off the main thread: asset commits pause while the files are copied.
 final class LibraryV2BackupService: @unchecked Sendable {
+    /// The `spinlab-catalogue-…` snapshots of v7.67 left measurement data out: they are never listed, deleted or restored here.
     static let snapshotPrefix = "spinlab-backup-"
     static let partialPrefix = ".partial-"
-    static let retention = 3
-    static let maxCopyAttempts = 3
+    /// One run at a time in this process. Taken before `LibraryAssetService.commitLock`.
+    private static let runLock = NSLock()
     static let restoredMarkerPath = "_spinlab/restored_from.json"
 
     let fileManager: FileManager
     let lease: LibraryWriteLease
-    /// Test hook: a thrown error behaves like a crash at that point (nothing is cleaned up).
-    /// `afterFileCopy` may also be used to write into the Library and simulate a concurrent writer.
-    var faultHook: ((V2BackupFaultPoint) throws -> Void)?
+    var freeze: BackupFreeze?
+    /// Test hook: runs after the files were copied, to write into the Library or to fail there.
+    var afterFileCopy: () throws -> Void = {}
     var importantUsageCapacity: (URL) -> Int64? = LibraryV2BackupService.volumeAvailableCapacity
     var now: () -> Date = { Date() }
 
@@ -31,86 +31,69 @@ final class LibraryV2BackupService: @unchecked Sendable {
         self.fileManager = fileManager
     }
 
-    /// Bool-returning entry for `LibraryStore.syncBackup`; the failure reason is logged, never dropped.
-    static func backUp(rootURL: URL, to backupURL: URL, lease: LibraryWriteLease, logger: AppLogger) -> Bool {
-        do {
-            _ = try LibraryV2BackupService(lease: lease).createBackup(rootURL: rootURL, backupDirectory: backupURL)
-            return true
-        } catch {
-            logger.error(.library, "Storage v2 backup failed", metadata: ["reason": error.localizedDescription])
-            return false
-        }
-    }
-
     // MARK: - Create
 
+    enum Outcome: Sendable, Equatable {
+        case created, unchanged, frozen(URL), unchangedFrozen(URL)
+    }
+
+    private static let syncLock = NSLock()
+
+    func sync(rootURL: URL, backupDirectory: URL) throws -> Outcome {
+        Self.syncLock.lock()
+        defer { Self.syncLock.unlock() }
+        if let freeze = try freeze ?? BackupFreeze.installed(in: backupDirectory) {
+            return try syncFrozen(root: rootURL, directory: backupDirectory, client: freeze)
+        }
+        let previous = listBackups(in: backupDirectory).first
+        let saved = try createBackup(rootURL: rootURL, backupDirectory: backupDirectory, comparing: previous)
+        return saved == previous ? .unchanged : .created
+    }
+
     @discardableResult
-    func createBackup(
-        rootURL: URL, backupDirectory: URL, externalItems: [V2BackupExternalItem] = []
-    ) throws -> URL {
+    func createBackup(rootURL: URL, backupDirectory: URL, comparing previous: URL? = nil) throws -> URL {
         guard lease.holdsWritableLease(for: rootURL) else { throw V2BackupError.notWritableInstance }
-        try requireV2Layout(rootURL)
+        let layout = LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager)
+        if case let .invalid(problem) = layout { throw V2BackupError.notV2Library(problem.localizedDescription) }
+        guard layout == .v2 else { throw V2BackupError.notV2Library("it has no Storage v2 layout marker") }
         let rootPath = LibraryWriteLease.canonicalPath(of: rootURL)
         let backupPath = LibraryWriteLease.canonicalPath(of: backupDirectory)
         guard backupPath != rootPath, !backupPath.hasPrefix(rootPath + "/"), !rootPath.hasPrefix(backupPath + "/") else {
             throw V2BackupError.incomplete("the backup folder overlaps the Library")
         }
-        // The space check comes first: a refused backup must not create the destination folder.
-        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
         try LibraryWriteLease.shared.ensureWritable(backupDirectory)
-        try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
+
+        // From here to the end: the partial folder of another run that has not finished is not stale.
+        Self.runLock.lock()
+        defer { Self.runLock.unlock() }
+        // Before the space check, or what an interrupted run left behind could block every later one.
         removeStalePartials(in: backupDirectory)
-
-        LibraryAssetService.commitLock.lock()
-        defer { LibraryAssetService.commitLock.unlock() }
-
+        // Before the folder is made: a refused backup must not create it.
+        try requireSpace(rootURL: rootURL, backupDirectory: backupDirectory)
+        try fileManager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let stamp = uniqueStamp(in: backupDirectory)
         let partialURL = backupDirectory.appending(path: Self.partialPrefix + stamp, directoryHint: .isDirectory)
-        try copyConsistently(rootURL: rootURL, into: partialURL)
-
-        let manifest = try buildManifest(rootURL: rootURL, snapshotURL: partialURL, externalItems: externalItems)
-        try fault(.beforeManifest)
-        try writeManifest(manifest, in: partialURL)
-        try fault(.afterManifest)
-        try V2BackupTree.flushAll(root: partialURL, fileManager: fileManager)
         do {
+            // Imports and saves wait only for the copy, not for the checks after it.
+            try LibraryAssetService.commitLock.withLock { try copyFiles(rootURL: rootURL, into: partialURL) }
+            let manifest = try buildManifest(rootURL: rootURL, snapshotURL: partialURL)
+            try AtomicFileWriter.writeInExistingDirectory(
+                LibraryJSON.encoder(.manifest).encode(manifest), to: partialURL.appending(path: V2BackupManifest.fileName)
+            )
+            try V2BackupTree.flushAll(root: partialURL, fileManager: fileManager)
             try verifyTree(root: partialURL, manifest: manifest, allowedExtra: [V2BackupManifest.fileName])
+            if let previous, let verified = try? verifyBackup(at: previous), manifest.sameContents(as: verified) {
+                try fileManager.removeItem(at: partialURL)
+                return previous
+            }
         } catch {
             removeLeftover(partialURL)
             throw error
         }
-        try fault(.beforePromote)
         let finalURL = backupDirectory.appending(path: Self.snapshotPrefix + stamp, directoryHint: .isDirectory)
         try fileManager.moveItem(at: partialURL, to: finalURL)
         try V2BackupTree.fsync(path: backupDirectory.path)
-        try fault(.afterPromote)
-        pruneOldBackups(in: backupDirectory)
         return finalURL
-    }
-
-    private func fault(_ point: V2BackupFaultPoint) throws { try faultHook?(point) }
-
-    private func requireV2Layout(_ rootURL: URL) throws {
-        let markerURL = rootURL.appending(path: "_spinlab/layout_version.json")
-        do {
-            let object = try JSONSerialization.jsonObject(with: Data(contentsOf: markerURL)) as? [String: Any]
-            guard object?["version"] as? Int == 2 else {
-                throw V2BackupError.notV2Library("'_spinlab/layout_version.json' does not say version 2")
-            }
-        } catch let error as V2BackupError {
-            throw error
-        } catch {
-            throw V2BackupError.notV2Library("'_spinlab/layout_version.json' cannot be read: \(error.localizedDescription)")
-        }
-        var isDirectory: ObjCBool = false
-        for required in ["records/batches", "records/samples"] {
-            guard fileManager.fileExists(atPath: rootURL.appending(path: required).path, isDirectory: &isDirectory), isDirectory.boolValue else {
-                throw V2BackupError.notV2Library("'\(required)/' is missing")
-            }
-        }
-        guard !fileManager.fileExists(atPath: rootURL.appending(path: "batches").path) else {
-            throw V2BackupError.notV2Library("a V1 'batches/' folder exists next to the V2 records")
-        }
     }
 
     private func requireSpace(rootURL: URL, backupDirectory: URL) throws {
@@ -136,82 +119,51 @@ final class LibraryV2BackupService: @unchecked Sendable {
         return values?.volumeAvailableCapacityForImportantUsage
     }
 
-    // MARK: Consistent copy
-
-    private func copyConsistently(rootURL: URL, into partialURL: URL) throws {
-        for _ in 0..<Self.maxCopyAttempts {
-            try removeIfPresent(partialURL)
-            try fileManager.createDirectory(at: partialURL, withIntermediateDirectories: true)
-            let before = try V2BackupTree.list(root: rootURL, fileManager: fileManager, includeDatabaseFiles: false)
-            let beforePrint = V2BackupTree.fingerprint(of: before)
-
-            let database = rootURL.appending(path: "_spinlab/\(V2BackupTree.databaseName)")
-            if fileManager.fileExists(atPath: database.path) {
-                let target = partialURL.appending(path: "_spinlab/\(V2BackupTree.databaseName)")
-                try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                do { try V2BackupSQLite.onlineBackup(from: database, to: target) } catch {
-                    throw V2BackupError.incomplete(error.localizedDescription)
-                }
-            }
-            try fault(.afterDatabaseSnapshot)
-
-            for directory in before.directories.sorted() {
-                try fileManager.createDirectory(at: partialURL.appending(path: directory), withIntermediateDirectories: true)
-            }
-            var copied = 0
-            var vanished = false
-            for path in before.files.keys.sorted() {
-                let destination = partialURL.appending(path: path)
-                try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                do { try fileManager.copyItem(at: rootURL.appending(path: path), to: destination) } catch {
-                    // A file that disappeared mid-copy is a writer at work; anything else is a real failure.
-                    guard !fileManager.fileExists(atPath: rootURL.appending(path: path).path) else {
-                        throw V2BackupError.incomplete("cannot copy '\(path)': \(error.localizedDescription)")
-                    }
-                    vanished = true
-                    break
-                }
-                copied += 1
-                if copied == 1 { try fault(.duringFileCopy) }
-            }
-            try fault(.afterFileCopy)
-            let afterPrint = try V2BackupTree.fingerprint(root: rootURL, fileManager: fileManager)
-            if !vanished, beforePrint == afterPrint { return }
+    private func copyFiles(rootURL: URL, into partialURL: URL) throws {
+        let before = try V2BackupTree.list(root: rootURL, fileManager: fileManager, includeDatabaseFiles: false)
+        for directory in before.directories.sorted() {
+            try fileManager.createDirectory(at: partialURL.appending(path: directory), withIntermediateDirectories: true)
         }
-        removeLeftover(partialURL)
-        throw V2BackupError.unstableLibrary
+        let database = LibraryAssetDatabase.databaseURL(rootURL: rootURL)
+        if fileManager.fileExists(atPath: database.path) {
+            try V2BackupSQLite.onlineBackup(from: database, to: LibraryAssetDatabase.databaseURL(rootURL: partialURL))
+        }
+        for path in before.files.keys.sorted() {
+            do { try fileManager.copyItem(at: rootURL.appending(path: path), to: partialURL.appending(path: path)) } catch {
+                // A file that disappeared mid-copy is a writer at work; anything else is a real failure.
+                guard fileManager.fileExists(atPath: rootURL.appending(path: path).path) else { throw V2BackupError.unstableLibrary }
+                let folderIsThere = fileManager.fileExists(atPath: partialURL.appending(path: path).deletingLastPathComponent().path)
+                let reason = folderIsThere ? error.localizedDescription : "something else removed the unfinished backup from the backup folder"
+                throw V2BackupError.incomplete("cannot copy '\(path)': \(reason)")
+            }
+        }
+        try afterFileCopy()
+        guard V2BackupTree.fingerprint(of: before) == (try V2BackupTree.fingerprint(root: rootURL, fileManager: fileManager)) else {
+            throw V2BackupError.unstableLibrary
+        }
     }
 
     // MARK: Manifest
 
-    private func buildManifest(
-        rootURL: URL, snapshotURL: URL, externalItems: [V2BackupExternalItem]
-    ) throws -> V2BackupManifest {
+    private func buildManifest(rootURL: URL, snapshotURL: URL) throws -> V2BackupManifest {
         let listing = try V2BackupTree.list(root: snapshotURL, fileManager: fileManager, includeDatabaseFiles: true)
-        var entries: [V2BackupFileEntry] = []
-        for path in listing.files.keys.sorted() {
-            let url = snapshotURL.appending(path: path)
-            entries.append(V2BackupFileEntry(path: path, size: listing.files[path]!.size, sha256: try V2BackupTree.sha256Hex(of: url)))
+        let entries = try listing.files.sorted { $0.key < $1.key }.map { path, file in
+            V2BackupFileEntry(path: path, size: file.size, sha256: try V2BackupTree.sha256Hex(of: snapshotURL.appending(path: path)))
         }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return V2BackupManifest(
             formatVersion: V2BackupManifest.currentFormatVersion,
-            createdAtUTC: Self.isoFormatter.string(from: now()),
+            createdAtUTC: formatter.string(from: now()),
             appVersion: AppVersion.current,
             layoutVersion: 2,
             libraryId: try Self.libraryID(rootURL: rootURL),
             directories: listing.directories.sorted(),
-            files: entries,
-            assetCounts: try Self.assetCounts(snapshotURL: snapshotURL, fileManager: fileManager),
-            externalItems: externalItems
+            files: entries
         )
     }
 
-    private func writeManifest(_ manifest: V2BackupManifest, in snapshotURL: URL) throws {
-        let encoder = LibraryJSON.encoder(.manifest)
-        try AtomicFileWriter.writeInExistingDirectory(encoder.encode(manifest), to: snapshotURL.appending(path: V2BackupManifest.fileName))
-    }
-
-    private static func libraryID(rootURL: URL) throws -> String? {
+    static func libraryID(rootURL: URL) throws -> String? {
         let url = rootURL.appending(path: "_spinlab/library_identity.json")
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
@@ -221,48 +173,34 @@ final class LibraryV2BackupService: @unchecked Sendable {
         }
     }
 
-    private static func assetCounts(snapshotURL: URL, fileManager: FileManager) throws -> V2BackupAssetCounts {
-        let database = snapshotURL.appending(path: "_spinlab/\(V2BackupTree.databaseName)")
-        guard fileManager.fileExists(atPath: database.path) else {
-            return V2BackupAssetCounts(assets: 0, datasets: 0, plots: 0, pendingOperations: 0)
-        }
-        func count(_ sql: String) throws -> Int {
-            Int(try V2BackupSQLite.query(at: database, sql: sql).first?.first.flatMap { $0 } ?? "0") ?? 0
-        }
-        return V2BackupAssetCounts(
-            assets: try count("SELECT COUNT(*) FROM assets;"),
-            datasets: try count("SELECT COUNT(*) FROM assets WHERE kind = 'dataset';"),
-            plots: try count("SELECT COUNT(*) FROM assets WHERE kind = 'plot';"),
-            pendingOperations: try count("SELECT COUNT(*) FROM asset_operations WHERE state = 'pending';")
-        )
-    }
-
-    private static let isoFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private func uniqueStamp(in directory: URL) -> String {
+    private static func stampFormatter() -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMdd'T'HHmmssSSS'Z'"
+        return formatter
+    }
+
+    /// When a snapshot was made, by its name.
+    static func date(of snapshot: URL) -> Date? {
+        let name = snapshot.lastPathComponent
+        return stampFormatter().date(from: FrozenSnapshot.stamp(of: name) ?? String(name.dropFirst(snapshotPrefix.count)))
+    }
+
+    private func uniqueStamp(in directory: URL) -> String {
+        let formatter = Self.stampFormatter()
         var date = now()
-        while true {
-            let stamp = formatter.string(from: date)
-            let taken = [Self.snapshotPrefix, Self.partialPrefix].contains {
-                fileManager.fileExists(atPath: directory.appending(path: $0 + stamp).path)
-            }
-            if !taken { return stamp }
+        // An unfinished folder that could not be removed keeps its name to itself.
+        while [Self.snapshotPrefix, Self.partialPrefix].contains(where: { fileManager.fileExists(atPath: directory.appending(path: $0 + formatter.string(from: date)).path) }) {
             date = date.addingTimeInterval(0.001)
         }
+        return formatter.string(from: date)
     }
 
     // MARK: - Verify
 
-    /// Checks a finished snapshot on its own: the manifest, every file, the database and the files the
-    /// database says are ready. Throws `verificationFailed` with the offending paths.
+    /// Checks a finished snapshot on its own: the manifest, every file, the database, and that every file the
+    /// database says is ready is in the snapshot. Throws `verificationFailed` with the offending paths.
     @discardableResult
     func verifyBackup(at snapshotURL: URL) throws -> V2BackupManifest {
         let manifest = try readManifest(at: snapshotURL)
@@ -288,9 +226,8 @@ final class LibraryV2BackupService: @unchecked Sendable {
     func verifyTree(root: URL, manifest: V2BackupManifest, allowedExtra: Set<String>) throws {
         var failures: [String] = []
         let listing = try V2BackupTree.list(root: root, fileManager: fileManager, includeDatabaseFiles: true)
-        let listed = Set(listing.files.keys)
         let expected = Set(manifest.files.map(\.path))
-        for path in listed.subtracting(expected).subtracting(allowedExtra).sorted() { failures.append("unexpected file \(path)") }
+        for path in Set(listing.files.keys).subtracting(expected).subtracting(allowedExtra).sorted() { failures.append("unexpected file \(path)") }
         for directory in manifest.directories where !listing.directories.contains(directory) { failures.append("missing folder \(directory)") }
         for entry in manifest.files {
             guard let found = listing.files[entry.path] else { failures.append("missing \(entry.path)"); continue }
@@ -303,7 +240,7 @@ final class LibraryV2BackupService: @unchecked Sendable {
                 failures.append("unreadable \(entry.path)")
             }
         }
-        guard manifest.layoutVersion == 2, manifest.files.contains(where: { $0.path == "_spinlab/layout_version.json" }) else {
+        guard manifest.layoutVersion == 2, expected.contains("_spinlab/layout_version.json") else {
             throw V2BackupError.verificationFailed(failures + ["not a layout 2 Library"])
         }
         if failures.isEmpty { failures += databaseProblems(root: root, manifest: manifest) }
@@ -311,46 +248,33 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     private func databaseProblems(root: URL, manifest: V2BackupManifest) -> [String] {
-        let relative = "_spinlab/\(V2BackupTree.databaseName)"
-        guard manifest.files.contains(where: { $0.path == relative }) else { return [] }
-        let database = root.appending(path: relative)
-        var failures: [String] = []
+        let database = LibraryAssetDatabase.databaseURL(rootURL: root)
+        guard fileManager.fileExists(atPath: database.path) else { return [] }
         do {
             let check = try V2BackupSQLite.query(at: database, sql: "PRAGMA integrity_check;")
             if check.count != 1 || check.first?.first ?? nil != "ok" { return ["database integrity_check is not ok"] }
-            let hashes = Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0) })
-            let rows = try V2BackupSQLite.query(at: database, sql: "SELECT storage_rel_path, files_json FROM assets WHERE status = 'ready';")
-            for row in rows {
-                guard let base = row.first ?? nil, let json = row.last ?? nil else {
-                    failures.append("an asset row is unreadable")
-                    continue
-                }
-                let files: [AssetFileEntry]
-                do { files = try JSONDecoder().decode([AssetFileEntry].self, from: Data(json.utf8)) } catch {
-                    failures.append("the file list of \(base) is unreadable")
-                    continue
-                }
-                for file in files {
-                    let path = base + "/" + file.name
-                    guard let entry = hashes[path], entry.sha256 == file.sha256, entry.size == file.size else {
-                        failures.append("registered file \(path) is missing or differs")
-                        continue
+            let listed = Dictionary(manifest.files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+            return try V2BackupSQLite.query(at: database, sql: "SELECT storage_rel_path, files_json FROM assets WHERE status = 'ready';")
+                .flatMap { row in
+                    guard let folder = row[0] else { throw LibraryAssetError.databaseCorrupt("an asset row is unreadable") }
+                    return try AssetFileEntry.decodeList(row[1]).map {
+                        V2BackupFileEntry(path: "\(folder)/\($0.name)", size: $0.size, sha256: $0.sha256)
                     }
                 }
-            }
+                .filter { listed[$0.path] != $0 }.map { "registered file \($0.path) is missing or differs" }
         } catch {
-            failures.append("database cannot be checked: \(error.localizedDescription)")
+            return ["database cannot be checked: \(error.localizedDescription)"]
         }
-        return failures
     }
 
-    // MARK: - List and retention
+    // MARK: - List and clean up
 
     /// Complete snapshots, newest first. `.partial-*` folders and anything without a manifest are never listed.
     func listBackups(in backupDirectory: URL) -> [URL] {
-        let names: [String]
-        do { names = try fileManager.contentsOfDirectory(atPath: backupDirectory.path) } catch {
-            return [] // failure-handled: a folder that cannot be read has no backups to offer; restore needs an explicit, verified snapshot
+        let names = names(in: backupDirectory)
+        let frozen = names.filter { $0.hasPrefix(FrozenSnapshot.prefix) && FrozenSnapshot.stamp(of: $0) != nil }
+        if !frozen.isEmpty {
+            return frozen.sorted(by: >).map { backupDirectory.appending(path: $0, directoryHint: .notDirectory) }
         }
         return names.filter { $0.hasPrefix(Self.snapshotPrefix) }
             .sorted(by: >)
@@ -359,26 +283,20 @@ final class LibraryV2BackupService: @unchecked Sendable {
     }
 
     private func removeStalePartials(in directory: URL) {
-        let names: [String]
-        do { names = try fileManager.contentsOfDirectory(atPath: directory.path) } catch {
-            return // failure-handled: the backup that follows writes into this folder and reports the real problem
-        }
-        for name in names where name.hasPrefix(Self.partialPrefix) { removeLeftover(directory.appending(path: name)) }
+        for name in names(in: directory) where name.hasPrefix(Self.partialPrefix) { removeLeftover(directory.appending(path: name)) }
     }
 
-    private func removeIfPresent(_ url: URL) throws {
-        if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
+    private func names(in directory: URL) -> [String] {
+        do { return try fileManager.contentsOfDirectory(atPath: directory.path) } catch {
+            return [] // failure-handled: a folder that cannot be read has no backups to offer, and writing into it reports the real problem
+        }
     }
 
     /// A leftover that cannot be removed is never listed as a backup and is retried by the next run.
     private func removeLeftover(_ url: URL) {
-        do { try removeIfPresent(url) } catch {
-            return // failure-handled: a .partial folder or an expired snapshot is ignored by every reader and removed next time
+        guard fileManager.fileExists(atPath: url.path) else { return }
+        do { try fileManager.removeItem(at: url) } catch {
+            return // failure-handled: a .partial folder is ignored by every reader and removed next time
         }
-    }
-
-    /// Runs only after a new snapshot passed verification, so the newest verified one is never deleted.
-    private func pruneOldBackups(in directory: URL) {
-        for stale in listBackups(in: directory).dropFirst(Self.retention) { removeLeftover(stale) }
     }
 }

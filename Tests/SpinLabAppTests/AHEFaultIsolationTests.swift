@@ -51,7 +51,7 @@ struct AHEFaultIsolationTests {
 
     private func hit(file: URL, key: String = "PN31|o|STO|111") -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
+            fileHitID: "/tmp/\(key)-\(file.lastPathComponent).spinlab.json",
             measurementFilePath: file.path, sourceFilePath: file.path,
             workflowID: "ahe", workflowDisplayName: "AHE", workflowCanonicalID: "ahe",
             batchID: "PN31", sampleKey: key, sampleSubstrate: "STO111",
@@ -87,7 +87,7 @@ struct AHEFaultIsolationTests {
 
         #expect(!store.isPlotRendering)
         #expect(!store.isDisplayRendering)
-        #expect(store.activeChartPNG != nil, "plottable curve must still render when metrics fail")
+        #expect(store.activeImageData != nil, "plottable curve must still render when metrics fail")
         #expect(store.lastExtractedMetrics.isEmpty, "failed metrics must never become 0")
         let offer = store.resultOffer(sampleKey: h.sampleKey, metric: .hc)
         #expect(offer.candidates.isEmpty)
@@ -132,7 +132,7 @@ struct AHEFaultIsolationTests {
 
         #expect(!store.isPlotRendering)
         #expect(!store.isDisplayRendering)
-        #expect(store.activeChartPNG == nil)
+        #expect(store.activeImageData == nil)
         #expect(store.plotMessage?.contains("injected-render-failure") == true)
         let failedRunMetric = try #require(store.lastExtractedMetrics[h.sampleKey])
         let offerAfterRenderFailure = store.resultOffer(sampleKey: h.sampleKey, metric: .hc)
@@ -143,43 +143,11 @@ struct AHEFaultIsolationTests {
         try await settle(store)
         #expect(!store.isPlotRendering)
         #expect(!store.isDisplayRendering)
-        #expect(store.activeChartPNG != nil)
+        #expect(store.activeImageData != nil)
         #expect(store.lastExtractedMetrics[h.sampleKey] == failedRunMetric)
         #expect(renderAttempts.value == 2)
     }
 
-    @Test("Save failure never reports success or consumes pending overrides")
-    func saveFailureNeverReportsSuccess() async throws {
-        let dir = try makeDir(); defer { try? FileManager.default.removeItem(at: dir) }
-        let file = dir.appending(path: "a.dat"); try loop().write(to: file, atomically: true, encoding: .utf8)
-        // Point library root at a regular file so directory writes must fail closed.
-        let blockingFile = dir.appending(path: "not-a-directory")
-        try "blocker".write(to: blockingFile, atomically: true, encoding: .utf8)
-
-        let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
-        store.librarySessionProvider = { "session-1" }
-        store.lastLibraryRootPath = blockingFile.path
-        let h = hit(file: file)
-        store.cachedSearchResults = [h]
-        store.runAnalysis(selectedHitsSnapshot: snapshot([h]))
-        try await settle(store)
-        #expect(store.activeChartPNG != nil)
-
-        store.updateHcCandidate(rawValue: "0.015", rawReason: "manual")
-        let beforePersistCount = store.persistCount
-        var done = false
-        store.persistToLibrary { done = true }
-        let completed = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { done }
-        #expect(completed)
-
-        guard case .failure = store.persistenceOutcome else {
-            Issue.record("Expected .failure persistenceOutcome, got \(String(describing: store.persistenceOutcome))")
-            return
-        }
-        #expect(store.saveMessage?.hasPrefix("Save failed:") == true)
-        #expect(store.persistCount == beforePersistCount)
-        #expect(store.pendingMetricOverride?.proposedValue == 0.015)
-    }
 
     @Test("Background correction runs once per analysis and zero times on color-only rerender")
     func singlePassCorrectionAndNoColorRecompute() async throws {
@@ -199,7 +167,7 @@ struct AHEFaultIsolationTests {
         try await settle(store)
 
         #expect(correctionCalls.value == 1, "correction must run exactly once per analysis")
-        #expect(store.activeChartPNG != nil)
+        #expect(store.activeImageData != nil)
         let metricsBefore = store.lastExtractedMetrics
 
         // Color-only rerender must reuse cachedCorrectedSeries without calling background correction.
@@ -265,28 +233,12 @@ struct AHEFaultIsolationTests {
         await store.plotTask?.value
         #expect(store.lastExtractedMetrics[a.sampleKey] == nil)
         #expect(store.resultOffer(sampleKey: a.sampleKey, metric: .hc).candidates.isEmpty)
-        #expect(store.activeChartPNG != nil)
+        #expect(store.activeImageData != nil)
         #expect(store.plotMessage?.contains("two") == true)
         if mode == 2 { #expect(store.lastExtractedMetrics[b.sampleKey] != nil) }
         #expect(store.resultOffer(sampleKey: a.sampleKey, metric: .rAHE).candidates.isEmpty)
-        if store.activeChartPNG != nil {
-            var done = false
-            store.persistToLibrary { done = true }
-            _ = await MainActorPolling.wait(polls: 200, interval: .milliseconds(25)) { done }
-            try #require(done)
-            guard case .success = store.persistenceOutcome else {
-                Issue.record("Expected temporary library save to succeed")
-                return
-            }
-            let layout = LibraryArtifactLayout(pathResolver: LibraryPathResolver(libraryRootURL: dir))
-            let dataStore = LibraryMeasurementDataStore(layout: layout)
-            let records = try dataStore.loadForMutation(sampleKey: a.sampleKey).records
-            #expect(records.isEmpty)
-            if mode == 2 {
-                let valid = try dataStore.loadForMutation(sampleKey: b.sampleKey).records
-                #expect(valid.count == 2)
-                #expect(!store.resultOffer(sampleKey: b.sampleKey, metric: .hc).candidates.isEmpty)
-            }
+        if mode == 2 {
+            #expect(!store.resultOffer(sampleKey: b.sampleKey, metric: .hc).candidates.isEmpty)
         }
     }
 
@@ -327,7 +279,7 @@ struct AHEFaultIsolationTests {
         #expect(store.plotMessage?.contains("late") != true)
         store.runAnalysis(selectedHitsSnapshot: input)
         await store.plotTask?.value
-        #expect(store.activeChartPNG != nil)
+        #expect(store.activeImageData != nil)
         try FileManager.default.removeItem(at: file)
         store.cachedSearchResults = [hit(file: file, key: "B|o|STO|111")]
         store.runAnalysis(selectedHitsSnapshot: snapshot(store.cachedSearchResults))
@@ -338,6 +290,6 @@ struct AHEFaultIsolationTests {
         #expect(store.lastRenderedSampleKeys.isEmpty)
         #expect(store.lastExtractedMetrics.isEmpty)
         #expect(store.resultOffer(sampleKey: hit(file: file).sampleKey, metric: .hc).candidates.isEmpty)
-        #expect(store.buildActiveChartMetrics().isEmpty)
+
     }
 }

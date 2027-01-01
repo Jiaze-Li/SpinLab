@@ -1,4 +1,5 @@
 import Foundation
+import SpinLabCore
 import SpinLabDomain
 
 /// Workbench side of `AFMPlotCodec`: encoding a computed AFM candidate and redrawing a stored plot.
@@ -34,9 +35,7 @@ extension AFMPlotCodec {
             presetVersionID: automatic?.presetVersionID,
             globalPlotDefaults: automatic == nil ? nil : candidate.display.globalPlotDefaults
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = LibraryJSON.encoder()
         return StandardizedDatasetContent(format: format, files: [
             StandardizedFile(name: pngName, data: candidate.imageData),
             StandardizedFile(name: matrixName, data: blob),

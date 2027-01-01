@@ -53,14 +53,13 @@ extension LibraryWorkspaceState {
         let batchesByID = appState.library.libraryExistingBatchesByID
         var recordCache: [String: GrowthBatchRecord?] = [:]
         func layers(for sample: LibrarySample) -> [[String: Double]]? {
-            guard appState.isV2LibraryLayout else { return nil }
             let record: GrowthBatchRecord?
             if let cached = recordCache[sample.batchId] { record = cached } else {
                 record = appState.loadGrowthRecord(batchID: sample.batchId)
                 recordCache[sample.batchId] = record
             }
             guard let record, !record.growths.isEmpty else { return nil }
-            return GrowthSearchFacts.layerNumbers(forSampleUID: sample.sampleUID ?? sample.id, in: record)
+            return record.layerNumbers(forSampleUID: sample.sampleUID ?? sample.id)
         }
         let conditions = service.growthConditions(filters)
         searchMatchedResults = allExistingDrawerSamples(appState).compactMap { item in

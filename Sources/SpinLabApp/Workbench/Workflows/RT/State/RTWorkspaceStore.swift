@@ -9,7 +9,7 @@ import SpinLabDomain
 /// numbers go on the plot come from `RTPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class RTWorkspaceStore: WorkbenchSaveCoordinating {
+final class RTWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -25,7 +25,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     var saveMessage: String?
 
     // MARK: - Tab render state
@@ -66,13 +65,12 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored var standardResolverFactory: ((String) -> AnalyzeRTWorkflowUseCase.StandardResolver)?
     var formalPlotSampleNames: [String] { cachedSampleKeys }
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
 
     // MARK: - Persistence
 
-    private(set) var persistenceOutcome: PersistenceOutcome?
     var currentRunTrace: WorkbenchRunTraceProjection?
 
     // MARK: - Warning log
@@ -90,7 +88,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -100,33 +98,6 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
 
     deinit {
         analysisTask?.cancel()
-    }
-
-    // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard let payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available."
-            return
-        }
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Clear
@@ -142,29 +113,16 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
         analysisCapture = nil
         openedFormalPlotTarget = nil
         isDisplayRendering = false
         didDisplayRenderFail = false
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
     }
 
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
-    // MARK: - Re-render (style-only)
-
-    func rerenderForStyleChange() {
-        _rerenderActiveTab()
-    }
-
-    // MARK: - Private render helpers
+    // MARK: - Render helpers
 
     private func _plotInput() -> RTPlotComputation.PlotInput {
         RTPlotComputation.PlotInput(
@@ -175,7 +133,7 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=RT tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard !rtResults.isEmpty else { return }
@@ -233,9 +191,9 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-    // MARK: - Pack helpers (private)
+    // MARK: - Pack snapshots
 
-    private func _buildPackConfig() -> RTPackConfig {
+    func buildPackConfig() -> RTPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -256,16 +214,12 @@ final class RTWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _buildPackResult() -> RTPackResult {
+    func buildPackResult() -> RTPackResult {
         RTPackResult(rtResults: rtResults)
     }
 
-    private func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: rtResults.first?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: rtResults.first?.device)
     }
 }
 
@@ -279,31 +233,15 @@ extension RTWorkspaceStore: WorkbenchCartesianXYPlottingStore {
     }
 }
 
-// MARK: - ActiveChartProviding
-
-extension RTWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = RTPackConfig
     typealias PackResult = RTPackResult
 
-    var packWorkflowID: String { workflowID }
     /// A run on standard (V2) data is not stored as an Analysis Pack (a Pack would hold series, not Library identity).
     var packSupported: Bool { analysisCapture == nil }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { !rtResults.isEmpty }
-
-    func buildPackConfig() -> RTPackConfig { _buildPackConfig() }
-    func buildPackResult() -> RTPackResult { _buildPackResult() }
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -358,17 +296,12 @@ extension RTWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
 // MARK: - WorkbenchWorkspaceProviding
 
 extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
-
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
-    }
 
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }
@@ -386,16 +319,10 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-
-    // MARK: - Private helpers
-
-    private func _sortedSelectedHits(_ hits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        hits.sorted { ($0.measurementFilePath, $0.id) < ($1.measurementFilePath, $1.id) }
-    }
-
-    private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted {
+            ($0.measurementFilePath, $0.id) < ($1.measurementFilePath, $1.id)
+        }
         guard !selectedHits.isEmpty else {
             analysisMessage = "Select at least one RT measurement file."
             return
@@ -519,7 +446,6 @@ extension RTWorkspaceStore: WorkbenchWorkspaceProviding {
 
             self.commitRunTrace()
             self.isAnalyzing = false
-            self.refreshRelatedCharts()
         }
     }
 }

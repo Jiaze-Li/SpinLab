@@ -71,9 +71,9 @@ enum SeriesVisualPlanner {
         case let .uniformGapVertical(gapFraction):
             let visibleTopToBottom = hiddenVisibility.ignoredAllHidden ? orderedVisualSeries : hiddenVisibility.series
             let placementBottomToTop = Array(visibleTopToBottom.reversed())
-            let offsets = ThreeOmegaStackOffsetUseCase().execute(
+            let offsets = uniformGapOffsets(
                 yValues: placementBottomToTop.map(\.y),
-                minGapFraction: gapFraction
+                gapFraction: gapFraction
             )
             let stackedBottomToTop = zip(placementBottomToTop, offsets).map { series, offset in
                 guard offset != 0 else { return series }
@@ -106,5 +106,50 @@ enum SeriesVisualPlanner {
             (identity.identityKey, series)
         })
         return orderedKeys.compactMap { lookup[$0] }
+    }
+
+    private static func bounds(_ ys: [Double]) -> (min: Double, max: Double, pp: Double) {
+        guard let mn = ys.min(), let mx = ys.max() else { return (0.0, 0.0, 0.0) }
+        return (min: mn, max: mx, pp: max(mx - mn, 0.0))
+    }
+
+    /// Bottom to top, leave a uniform gap of max peak-to-peak × gapFraction between envelopes.
+    /// Offsets can have either sign. Invalid gaps leave every curve in place.
+    static func uniformGapOffsets(yValues: [[Double]], gapFraction: Double) -> [Double] {
+        let zeros = [Double](repeating: 0.0, count: yValues.count)
+        guard yValues.count > 1, gapFraction.isFinite, gapFraction > 0 else { return zeros }
+        let bounds = yValues.map(Self.bounds)
+        let gap = (bounds.map(\.pp).max() ?? 0.0) * gapFraction
+        guard gap > 0, gap.isFinite else { return zeros }
+
+        var offsets = zeros
+        for i in 0 ..< bounds.count - 1 {
+            offsets[i + 1] = offsets[i] + bounds[i].max - bounds[i + 1].min + gap
+        }
+        return offsets
+    }
+
+    /// Filters hidden series from a stacked render set using stable identity keys.
+    ///
+    /// The caller is responsible for applying any offsets after filtering. If every
+    /// series would be hidden, the original series set is returned and the caller
+    /// should surface the standard visibility warning.
+    private static func filterHiddenStackSeries(
+        _ series: [WorkbenchPlotSeries],
+        hiddenSeriesKeys: [String]
+    ) -> (series: [WorkbenchPlotSeries], ignoredAllHidden: Bool) {
+        guard !hiddenSeriesKeys.isEmpty, !series.isEmpty else {
+            return (series, false)
+        }
+
+        let identities = WorkbenchSeriesOrderKeyResolver.resolveIdentities(for: series)
+        let hidden = Set(hiddenSeriesKeys)
+        let visible = zip(identities, series).compactMap { identity, series in
+            hidden.contains(identity.identityKey) ? nil : series
+        }
+        if visible.isEmpty {
+            return (series, true)
+        }
+        return (visible, false)
     }
 }

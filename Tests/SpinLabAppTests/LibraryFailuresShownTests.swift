@@ -80,36 +80,4 @@ struct LibraryFailuresShownTests {
         let history = world.store.sampleChangeLog(for: try world.sample)
         #expect(history.entries.count == 1 && history.error == nil)
     }
-
-    @Test("A measurement override that cannot be saved is shown", arguments: ["missing", "damaged", "locked folder"])
-    func overrideFailureIsShown(fault: String) throws {
-        let (world, alerts) = try makeWorld(); defer { try? FileManager.default.removeItem(at: world.root) }
-        let folder = world.root.appending(path: "measurement"), file = folder.appending(path: "a.dat.spinlab.json")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var sidecar = SpinLabFileSidecar(
-            workflow: "ahe", workflowDisplayName: "AHE", channels: [], sourceFilePath: "/a.dat", appliedAt: Date(timeIntervalSince1970: 0),
-            ruleSnapshot: SidecarRuleSnapshot(ruleSetVersion: 1, ruleSetFingerprint: "x", appliedAt: Date(timeIntervalSince1970: 0),
-                                              fields: SidecarRuleFields(sampleID: nil, conditions: [:], substrateTags: [])))
-        sidecar.userOverrides.conditions["temperature"] = ManualValueOverride(value: "300K", reason: "manual", at: Date(timeIntervalSince1970: 0))
-        switch fault {
-        case "damaged": try Data("{".utf8).write(to: file)
-        case "locked folder":
-            try LibrarySidecarWriter().saveSidecar(sidecar, at: file)
-            try setPermissions(0o555, folder)
-        default: break
-        }
-        defer { try? setPermissions(0o755, folder) }
-        let before = try? Data(contentsOf: file)
-        let measurement = AppliedMeasurement(id: file.path, workflow: "ahe", workflowDisplayName: "AHE", conditions: [:], appliedAt: Date(), sourceFileName: "a.dat")
-
-        world.store.librarySelectedSampleId = try world.sample.id // Detail changes need a selected Sample
-        world.store.saveConditionOverride(measurement: measurement, conditionId: "temperature", value: "10K")
-        world.store.removeConditionOverride(measurement: measurement, conditionId: "temperature")
-        world.store.saveWorkflowOverride(measurement: measurement, workflowOverride: "iv")
-        world.store.clearWorkflowOverride(measurement: measurement)
-
-        #expect(alerts.shown.map(\.title) == Array(repeating: "Save Failed", count: 4))
-        #expect(alerts.shown.allSatisfy { !$0.message.isEmpty })
-        #expect((try? Data(contentsOf: file)) == before)
-    }
 }

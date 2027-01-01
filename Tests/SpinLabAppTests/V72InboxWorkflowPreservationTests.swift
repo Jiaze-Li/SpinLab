@@ -19,84 +19,27 @@ struct V72InboxWorkflowPreservationTests {
         #expect(draft.workflowID == "RT")
     }
 
-    // MARK: - Apply sidecar test (InboxArchiveApplyService)
-
-    @Test("unknown workflow ID is written to sidecar by InboxArchiveApplyService")
-    func unknownWorkflowPreservedInApplySidecar() throws {
-        let root = try makeTmpDir("wf-apply")
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let sourceDir = root.appendingPathComponent("inbox", isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-
-        let fileName = "RT_1mA_ch1_PN42_wafer.dat"
-        let sourceURL = sourceDir.appendingPathComponent(fileName)
-        try Data("spinlab-test".utf8).write(to: sourceURL)
-
-        let sample = LibrarySample(
-            id: "PN42||STO|001",
-            displayName: "PN42 - STO(001)",
-            batchId: "PN42",
-            substrateRaw: "STO(001)",
-            substrateDisplay: "STO(001)",
-            substrateTokens: ["STO", "001"],
-            substrateTags: [],
-            metadata: [:],
-            numericTags: [:],
-            numericDisplay: [:],
-            updatedAt: .now
-        )
-
-        let libraryRoot = root.appendingPathComponent("library", isDirectory: true)
-        let store = LibraryStore()
-        let drawerRoot = store.drawerRootURL(for: sample, rootURL: libraryRoot)
-        try FileManager.default.createDirectory(at: drawerRoot, withIntermediateDirectories: true)
-
-        let index = LibraryIndex(
-            createdAt: .now,
-            updatedAt: .now,
-            registryInternalPath: nil,
-            registrySourcePath: nil,
-            batches: [],
-            samples: [sample]
-        )
-
+    @Test("an unknown workflow ID survives Apply in the stored Source context")
+    func unknownWorkflowPreservedInApply() throws {
+        let s = try AssetTestSupport.makeScenario()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let url = try makeTestInputFolder("workflow-id").appending(path: "input.csv")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        try Data("test".utf8).write(to: url)
         let pending = SpinLabDomain.PendingImport(
-            workflow: .amrPhe,
-            fileName: fileName,
-            sourceFilePath: sourceURL.path,
-            originalFilePath: sourceURL.path,
-            importedAt: .now,
-            status: .needsConfirmation,
+            fileName: url.lastPathComponent, sourceFilePath: url.path,
             parsedHints: SpinLabDomain.ParsedFilenameHints(workflowID: "RT")
         )
-        let target = SpinLabDomain.RouteTarget(sampleId: sample.id, channels: ["file"])
-        let service = InboxArchiveApplyService()
-
-        let result = try service.apply(
-            pending: pending,
-            targets: [target],
-            libraryIndex: index,
-            libraryStore: store,
-            libraryRootURL: libraryRoot,
-            draft: nil,
-            workflowDefinitions: []
+        let draft = PendingImportConfirmationDraft(
+            batchName: "", sampleName: "", measurementName: "", workflowID: "RT", conditionValues: [:],
+            selectedExistingProjectName: PendingImportConfirmationDraft.noProjectOption, newProjectName: "",
+            v2Targets: [V2IngestTarget(sampleUID: s.uidA)]
         )
-
-        #expect(result.copiedTargetCount == 1)
-
-        let measurementsDir = drawerRoot.appendingPathComponent("measurements/RT", isDirectory: true)
-        let sidecarURL = measurementsDir.appendingPathComponent(fileName + ".spinlab.json")
-
-        guard let sidecarData = try? Data(contentsOf: sidecarURL) else {
-            Issue.record("Sidecar file not found at \(sidecarURL.path)")
-            return
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let sidecar = try decoder.decode(SpinLabFileSidecar.self, from: sidecarData)
-
-        #expect(sidecar.workflow == "RT")
+        let result = try InboxArchiveApplyService().apply(
+            pending: pending, libraryStore: s.store, libraryRootURL: s.root, draft: draft, workflowDefinitions: []
+        )
+        let sourceID = try #require(result.v2TargetResults.first?.sourceID)
+        #expect(try s.service.sourceContext(sourceID: sourceID, rootURL: s.root)?.workflowID == "RT")
     }
 
     // MARK: - Helpers
@@ -124,12 +67,6 @@ struct V72InboxWorkflowPreservationTests {
         )
     }
 
-    private func makeTmpDir(_ tag: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("spinlab-v72-\(tag)-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
 }
 
 private final class MockPersistenceForV72: SpinLabPersistence {

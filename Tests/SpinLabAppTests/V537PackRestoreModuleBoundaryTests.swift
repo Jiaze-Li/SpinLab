@@ -26,7 +26,7 @@ struct V537PackRestoreModuleBoundaryTests {
         sampleKey: String = "PN31|b|STO|111"
     ) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/\(id).spinlab.json",
+            fileHitID: "/tmp/\(id).spinlab.json",
             measurementFilePath: "/tmp/\(id).dat",
             sourceFilePath: "/tmp/\(id).dat",
             workflowID: workflowID,
@@ -445,7 +445,7 @@ struct V537PackRestoreModuleBoundaryTests {
     // MARK: - 5. Session-only fields not written by restore
 
     @MainActor
-    @Test("3ω restore does not set persistenceOutcome or saveMessage")
+    @Test("3ω restore does not set saveMessage")
     func threeOmegaRestoreDoesNotSetSessionOnlyFields() throws {
         let store = ThreeOmegaWorkspaceStore(workflowID: WorkflowKey.threeOmega.rawValue)
         let hits = [makeHit(id: "3w-session", workflowID: "3w", workflowCanonicalID: "threeOmega")]
@@ -454,14 +454,12 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }
 
     @MainActor
-    @Test("XY restore does not set persistenceOutcome or saveMessage")
+    @Test("XY restore preserves pack identity without restoring save status")
     func xyRestoreDoesNotSetSessionOnlyFields() throws {
         let store = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
         let hits = [makeHit(id: "xy-session", workflowID: "xy", workflowCanonicalID: "xyRotation")]
@@ -470,14 +468,16 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
+        let provider: any AnalysisPackProviding = store
+        #expect(provider.workflowID == WorkflowKey.xyRotation.rawValue)
+        #expect(provider.packInputFiles == pack.filePaths)
+        #expect(provider.cachedSampleKeys == pack.sampleKeys)
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }
 
     @MainActor
-    @Test("AHE restore (non-legacy) does not set persistenceOutcome or saveMessage")
+    @Test("AHE restore (non-legacy) does not set saveMessage")
     func aheRestoreNonLegacyDoesNotSetSessionOnlyFields() throws {
         let store = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         let hits = [makeHit(id: "ahe-session", workflowID: "ahe", workflowCanonicalID: "ahe")]
@@ -494,8 +494,6 @@ struct V537PackRestoreModuleBoundaryTests {
         store.restoreFromPack(config: config, result: result, pack: pack,
             restoreSearchState: { _, _ in }, seedSelection: { _, _ in })
 
-        #expect(store.persistenceOutcome == nil,
-                "restore must not write persistenceOutcome — it is session-only, owned by Save Module")
         #expect(store.saveMessage == nil,
                 "restore must not write saveMessage — it is session-only, owned by Save Module")
     }

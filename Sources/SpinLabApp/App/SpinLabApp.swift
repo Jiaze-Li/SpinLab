@@ -50,6 +50,24 @@ struct SpinLabApp: App {
         }
         let seededDrop = InboxSeededDrop.folders()
         if !seededDrop.isEmpty { state.importFiles(from: seededDrop) }
+        // Only here, so no test, preview or isolated launch ever backs up by itself.
+        if IsolatedLaunch.active == nil {
+            Task {
+                await state.library.libraryBackup.keepDaily(
+                    lastBackup: {
+                        LibraryBackupEntry.lastBackup(settings: state.library.librarySettings, confirmed: state.library.libraryBackup.confirmation)
+                    },
+                    backUp: {
+                        // Asked anew at every look, so a Library or Backup Path chosen later is backed up within the hour. Without a
+                        // Backup Path, or a V2 Library that is open for writing, there is nothing to try and nothing to warn about.
+                        guard state.library.librarySettings.backupPath != nil, state.v2LibraryRootURL != nil, !state.library.isLibraryReadOnly
+                        else { return nil }
+                        return state.syncLibraryBackup()
+                    },
+                    onOverdue: { state.presentAlert(title: "The Library has no recent backup", message: $0) }
+                )
+            }
+        }
     }
 
     var body: some Scene {
@@ -59,6 +77,7 @@ struct SpinLabApp: App {
                 .environment(\.appContext, appState)
                 .frame(minWidth: WorkspaceLayoutDefaults.standard.minimumTotalWindowWidth, minHeight: 520)
                 .onAppear {
+                    appDelegate.updates.attach(appState)
                     let open = openWindow
                     MainWindowReopener.shared.install { open(id: MainWindowReopenPolicy.mainWindowID) }
                 }
@@ -79,11 +98,6 @@ struct SpinLabApp: App {
                 .environment(appState)
                 .environment(\.appContext, appState)
         }
-
-        Window("Recompute Preview", id: "recompute-preview") {
-            RecomputePreviewPanel(library: appState.library)
-        }
-        .defaultSize(width: 900, height: 600)
     }
 
 }

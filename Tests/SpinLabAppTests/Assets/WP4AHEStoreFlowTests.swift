@@ -43,16 +43,14 @@ struct WP4AHEStoreFlowTests {
         let store = AHEWorkspaceStore(workflowID: "ahe")
         store.lastLibraryRootPath = e.s.root.path
         store.librarySessionProvider = { "session-1" }
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil)
-        #expect(!store.usesFormalPlotSave(isV2Library: true), "nothing analyzed: the legacy controls stay")
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) != nil)
 
         await analyze(store, [hit])
         let capture = try #require(store.analysisCapture)
         #expect(Set(capture.inputs.map(\.channelID)) == ["ch1", "ch2"] && capture.inputs.allSatisfy { $0.datasetID == stored.datasetIDs[0] && $0.revision == 1 })
-        #expect(store.usesFormalPlotSave(isV2Library: true) && !store.usesFormalPlotSave(isV2Library: false))
         #expect(!store.packSupported)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) == nil)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: false) != nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: nil) != nil)
 
         // Result offer: bound to the Sample UID, Dataset and revision, never to a path.
         let offer = store.resultOffer(sampleKey: hit.sampleKey, metric: .hc)
@@ -71,7 +69,7 @@ struct WP4AHEStoreFlowTests {
 
         // A display-only edit redraws without re-reading; saving is refused only while the redraw is in flight.
         store.setSavedPlotTitle("Edited title")
-        #expect(store.isDisplayRendering && store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil)
+        #expect(store.isDisplayRendering && store.formalPlotUnavailableReason(currentRootURL: e.s.root) != nil)
         await settle(store)
         #expect(!store.isDisplayRendering)
         await save(store, e, .replace(.init(plotID: first.plotID, expectedRevision: 1, expectedInputs: first.inputs)))
@@ -112,6 +110,7 @@ struct WP4AHEStoreFlowTests {
         store.librarySessionProvider = { "session-1" }
         await analyze(store, [hitA])
         let offer = store.resultOffer(sampleKey: hitA.sampleKey, metric: .hc)
+        #expect(SampleResultAssignmentSheet.targetUID(for: offer.candidates) == e.s.uidA)
         let candidate = try #require(offer.candidates.first)
         #expect(candidate.sources == [SampleResultSource(sampleUID: e.s.uidA, datasetID: a.datasetIDs[0], revision: 1)])
         #expect(candidate.conditions == ["temperature": "10K"] && candidate.inputSummary.hasSuffix("ch1"))
@@ -194,6 +193,8 @@ struct WP4AHEStoreFlowTests {
 
         await analyze(store, [hitA, hitB])
         #expect(store.lastRenderedSampleKeys == [hitB.sampleKey])
+        let provider: any AnalysisPackProviding = store
+        #expect(provider.cachedSampleKeys == [hitB.sampleKey])
         #expect(store.lastRenderedConditionsBySampleKey[hitA.sampleKey] == nil)
         #expect(store.lastRenderedConditionsBySampleKey[hitB.sampleKey]?["temperature"] == "77K")
         #expect(store.titleDataTokens["测试温度"] == "77K")
@@ -262,6 +263,6 @@ struct WP4AHEStoreFlowTests {
         store.lastLibraryRootPath = e.s.root.path
         await analyze(store, [hit])
         #expect(store.analysisCapture == nil && store.plotMessage?.contains("no channel is confirmed") == true)
-        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root, isV2Library: true) != nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: e.s.root) != nil)
     }
 }

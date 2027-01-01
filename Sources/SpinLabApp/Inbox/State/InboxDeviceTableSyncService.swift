@@ -38,16 +38,15 @@ struct InboxDeviceTableSyncService {
 
 /// Formats the user-visible Inbox apply summary including newly added devices (#407).
 enum InboxApplySummaryFormatter {
-    static func summary(appliedCount: Int, skippedCount: Int, failedCount: Int = 0, addedDevices: [String]) -> String {
+    static func summary(appliedCount: Int, failedCount: Int = 0, addedDevices: [String]) -> String {
         var parts = ["Applied \(appliedCount)"]
-        if skippedCount > 0 { parts.append("skipped \(skippedCount)") }
         if failedCount > 0 { parts.append("failed \(failedCount)") }
         parts.append(contentsOf: addedDevices.map { "new device \($0)" })
         return parts.joined(separator: " · ")
     }
 
-    static func partialErrorDetail(appliedCount: Int, skippedCount: Int, failedCount: Int, addedDevices: [String]) -> String {
+    static func partialErrorDetail(appliedCount: Int, failedCount: Int, addedDevices: [String]) -> String {
         let notes = addedDevices.map { "new device \($0)" }.joined(separator: " ")
-        return "Applied \(appliedCount), skipped \(skippedCount) existing, failed \(failedCount).\(notes.isEmpty ? "" : " " + notes)"
+        return "Applied \(appliedCount), failed \(failedCount).\(notes.isEmpty ? "" : " " + notes)"
     }
 }

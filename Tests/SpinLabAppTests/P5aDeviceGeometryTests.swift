@@ -17,15 +17,16 @@ struct P5aDeviceGeometryTests {
         let sample = LibrarySample(
             id: "PN101-STO-001", displayName: "PN101-STO-001", batchId: "PN101", substrateRaw: "STO(001)", substrateDisplay: "STO(001)",
             substrateTokens: ["STO"], substrateTags: ["STO"], metadata: [:], orderedMetadata: [], numericTags: [:], numericDisplay: [:],
-            updatedAt: Date(), sampleUID: UUID().uuidString, origin: "native"
+            updatedAt: Date(), sampleUID: SampleIdentityRule.makeRandomUID(), origin: "native"
         )
         let batch = LibraryBatch(id: "PN101", displayName: "PN101", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:], sampleKeys: [sample.id], updatedAt: Date(), origin: "native")
+        try store.initializeV2Library(at: root)
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
         return (store, sample)
     }
 
     private func disk(_ store: LibraryStore, _ root: URL, _ sample: LibrarySample) -> LibrarySample? {
-        store.decodeSample(from: store.sampleDirectoryURL(root, batchID: sample.batchId, sampleKey: sample.id).appending(path: "sample.json"))
+        store.decodeSample(from: store.drawerRootURL(for: sample, rootURL: root).appending(path: "sample.json"))
     }
 
     @Test("The service writes only the table, checks what the user saw, refuses bad tables, and other writers keep it")

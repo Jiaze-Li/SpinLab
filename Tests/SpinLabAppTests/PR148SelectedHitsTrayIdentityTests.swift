@@ -17,7 +17,7 @@ struct PR148SelectedHitsTrayIdentityTests {
         let wfs = WorkbenchFeatureStore(libraryRepository: LibraryRepository(persistence: persistence))
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "/tmp/dup.spinlab.json",
+            fileHitID: "/tmp/dup.spinlab.json",
             measurementFilePath: "/data/dup.dat",
             sourceFilePath: "/data/dup.dat",
             workflowID: "ahe",

@@ -8,7 +8,6 @@ protocol InboxAppContext: AnyObject {
     var library: LibraryFeatureStore { get }
     var applyProgressState: ApplyProgressState { get }
     var workflowDefinitions: [WorkflowDefinition] { get }
-    var isV2LibraryLayout: Bool { get }
     var v2ActiveSamplesByBatch: [(batchId: String, samples: [LibrarySample])] { get }
     var selectedPendingImport: SpinLabDomain.PendingImport? { get }
 
@@ -27,7 +26,6 @@ protocol InboxAppContext: AnyObject {
     func refreshPendingDrawerMatches(for pendingIDs: [UUID]?)
     func applySelectedPendingImport()
     func applyAllPendingImports()
-    func hasAnyAllGoodPendingImports() -> Bool
     func hasAnyV2ReadyPendingImports() -> Bool
     func canMoveOutOfQueue(pendingID: UUID) -> Bool
     func moveOutOfQueue(pendingID: UUID)

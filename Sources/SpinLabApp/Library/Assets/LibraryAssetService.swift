@@ -39,7 +39,7 @@ final class LibraryAssetService: @unchecked Sendable {
         switch LibraryLayoutRouter.resolve(rootURL: rootURL, fileManager: fileManager) {
         case .v2: return
         case let .invalid(error): throw error
-        case .v1, .uninitialized: throw LibraryAssetError.v2Required
+        case .uninitialized: throw LibraryAssetError.v2Required
         }
     }
 
@@ -458,13 +458,5 @@ final class LibraryAssetService: @unchecked Sendable {
         return Int(try db.query(
             "SELECT COUNT(*) AS n FROM sample_asset_links WHERE sample_uid = ? AND ownership_status = 'active';", [.text(sampleUID)]
         ).first?.int("n") ?? 0)
-    }
-
-    /// Guard for the pre-asset permanent-delete entry point: refuses whenever deleting the sample
-    /// record could bypass the reference-closure plan.
-    static func requireNoAssetReferences(sampleUID: String, rootURL: URL) throws {
-        if try linkedAssetCount(sampleUID: sampleUID, rootURL: rootURL) > 0 {
-            throw LibraryAssetError.deletionPlanRequired(sampleUID)
-        }
     }
 }

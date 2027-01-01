@@ -163,24 +163,34 @@ def load_growth_projection(library_root: Path) -> dict[str, Any] | None:
 
 
 RESULT_DEFINITIONS_NAME = "result_definitions.json"
+LIBRARY_LAYOUT_VERSION = 2
 
 
-def load_layout_version(library_root: Path) -> int:
-    """Reads `_spinlab/layout_version.json` (defaulting to 1 if absent and no `records/` exists)."""
+def validate_library_layout(library_root: Path) -> None:
+    """Refuse legacy, mixed or incomplete Libraries before changing the previous export."""
+    old_layout = "Old Library layout. Open it with an older version of SpinLab."
+    for name in ("batches", "samples"):
+        path = library_root / name
+        if path.is_symlink() or path.exists():
+            raise RuntimeError(f"Unexpected '{name}/'. {old_layout}")
+
     marker_path = library_root / "_spinlab" / "layout_version.json"
-    if marker_path.exists():
-        try:
-            data = read_json(marker_path)
-        except (OSError, ValueError) as error:
-            raise RuntimeError(f"Corrupt layout_version.json in {marker_path}: {error}") from error
-        if not isinstance(data, dict) or data.get("version") not in (1, 2):
-            raise RuntimeError(f"Unsupported layout version in {marker_path}")
-        return int(data["version"])
-    if (library_root / "records").exists():
-        raise RuntimeError(
-            f"Library contains 'records/' without '_spinlab/layout_version.json' at {library_root}"
-        )
-    return 1
+    if marker_path.parent.is_symlink() or marker_path.is_symlink() or not marker_path.is_file():
+        if not marker_path.exists() and not (library_root / "records").exists():
+            raise RuntimeError(f"Missing layout_version.json. {old_layout}")
+        raise RuntimeError("Expected a regular file at '_spinlab/layout_version.json'.")
+    try:
+        marker = read_json(marker_path)
+    except (OSError, ValueError) as error:
+        raise RuntimeError(f"Corrupt layout_version.json: {error}") from error
+    version = marker.get("version") if isinstance(marker, dict) else None
+    if type(version) is not int or version != LIBRARY_LAYOUT_VERSION:
+        reason = old_layout if type(version) is int and version == 1 else "Unsupported Library layout."
+        raise RuntimeError(f"Invalid layout_version.json. {reason}")
+    for name in ("records", "records/batches", "records/samples"):
+        path = library_root / name
+        if path.is_symlink() or not path.is_dir():
+            raise RuntimeError(f"Expected a directory at '{name}'.")
 
 
 def load_result_catalog(library_root: Path) -> dict[str, Any]:
@@ -265,14 +275,10 @@ def _load_live_dataset_revisions(library_root: Path) -> dict[str, tuple[int, str
         conn.close()
 
 
-def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[str, dict[str, Any]]:
+def load_disk_sample_results(library_root: Path) -> dict[str, dict[str, Any]]:
     """Reads authoritative `sampleUID` and `results` directly from disk `sample.json` files."""
-    if layout_version == 2:
-        sample_files = sorted((library_root / "records" / "samples").glob("*/sample.json"))
-    else:
-        sample_files = sorted((library_root / "batches").glob("*/samples/*/sample.json"))
-
-    live_revisions = _load_live_dataset_revisions(library_root) if layout_version == 2 else None
+    sample_files = sorted((library_root / "records" / "samples").glob("*/sample.json"))
+    live_revisions = _load_live_dataset_revisions(library_root)
     by_key: dict[str, dict[str, Any]] = {}
     for sample_path in sample_files:
         try:
@@ -372,12 +378,11 @@ def load_disk_sample_results(library_root: Path, layout_version: int) -> dict[st
 
 
 def result_projection_digest(
-    layout_version: int,
     result_catalog: dict[str, Any],
     disk_samples_by_id: dict[str, dict[str, Any]],
 ) -> str:
     payload = {
-        "layoutVersion": layout_version,
+        "layoutVersion": LIBRARY_LAYOUT_VERSION,
         "resultCatalog": result_catalog,
         "samples": {k: disk_samples_by_id[k] for k in sorted(disk_samples_by_id)},
     }
@@ -392,7 +397,6 @@ def build_library_export(
     library_id: str | None = None,
     exported_at: str | None = None,
     publish_version: str | None = None,
-    layout_version: int = 1,
     result_catalog: dict[str, Any] | None = None,
     disk_samples_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -455,7 +459,7 @@ def build_library_export(
 
     export = {
         "schemaVersion": 1,
-        "layoutVersion": layout_version,
+        "layoutVersion": LIBRARY_LAYOUT_VERSION,
         "libraryId": library_id,
         "exportedAt": exported_at,
         "publishVersion": publish_version,

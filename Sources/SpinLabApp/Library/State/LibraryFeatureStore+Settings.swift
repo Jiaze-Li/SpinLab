@@ -22,12 +22,12 @@ import SpinLabCore
 
     func updateLibraryBackupPath(to url: URL) {
         if let isolation = IsolatedLaunch.active, !isolation.authorizes(url) {
-            libraryBackupError = "Isolated test mode: the backup path must stay inside the isolated test folders."
+            libraryBackup.error = "Isolated test mode: the backup path must stay inside the isolated test folders."
             return
         }
         librarySettings.backupPath = url.path
         librarySettingsStore.saveLoggingFailure(librarySettings)
-        libraryBackupError = nil
+        libraryBackup.error = nil
     }
 
     func updateWebLibraryRepoPath(to url: URL) {
@@ -61,22 +61,12 @@ import SpinLabCore
         libraryRootVerificationMessage = "Library Root verified."
     }
 
-    func syncLibraryBackup(formatSyncDate: @escaping (Date) -> String) {
-        let settings = librarySettings
-        libraryBackupError = nil
-        if case let .failure(refusal) = LibraryBackupEntry.locations(settings: settings) { libraryBackupError = refusal.text; return }
-        libraryBackupMessage = "Backup in progress."
-        Task { [weak self, libraryStore] in
-            let outcome = await LibraryBackupEntry.backup(settings: settings, store: libraryStore)
+    @discardableResult
+    func syncLibraryBackup(formatSyncDate: @escaping (Date) -> String) -> Task<Void, Never>? {
+        libraryBackup.start(settings: librarySettings, formatSyncDate: formatSyncDate) { [weak self] syncedAt in
             guard let self else { return }
-            switch outcome {
-            case .success:
-                let syncedAt = Date()
-                librarySettings.backupLastSyncedAt = syncedAt
-                librarySettingsStore.saveLoggingFailure(librarySettings)
-                libraryBackupMessage = "Backup sync successful at \(formatSyncDate(syncedAt))."
-            case let .failure(refusal): (libraryBackupMessage, libraryBackupError) = (nil, refusal.text)
-            }
+            librarySettings.backupLastSyncedAt = syncedAt
+            librarySettingsStore.saveLoggingFailure(librarySettings)
         }
     }
 
@@ -84,6 +74,6 @@ import SpinLabCore
         guard let lastSyncedAt = librarySettings.backupLastSyncedAt else {
             return
         }
-        libraryBackupMessage = "Backup sync successful at \(formatSyncDate(lastSyncedAt))."
+        libraryBackup.message = "Backup sync successful at \(formatSyncDate(lastSyncedAt))."
     }
 }

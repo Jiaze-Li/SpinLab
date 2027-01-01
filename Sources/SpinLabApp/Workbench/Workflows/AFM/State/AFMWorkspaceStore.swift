@@ -20,7 +20,7 @@ private struct AnalysisOutcome: Sendable {
 /// is always nil — heatmap V1 has no hit-testing.
 @MainActor
 @Observable
-final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
+final class AFMWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -73,7 +73,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
     @ObservationIgnored var vault: AnalysisVault?
     var activePackID: AnalysisPack.ID?
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // MARK: - Context
 
@@ -106,15 +105,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
     static let defaultStandardDatasetLoader: StandardDatasetLoader = { datasetID, rootURL in
         try LibraryAssetService(libraryStore: LibraryStore())
             .loadDatasetForAnalysis(datasetID: datasetID, codec: AFMDatasetCodec(), rootURL: rootURL)
-    }
-
-    // MARK: - WorkbenchSaveCoordinating
-
-    /// This workflow shows no related charts.
-    func refreshRelatedCharts() {}
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
     }
 
     /// Loads a stored Plot's effective settings before re-running Analyze on its Dataset. The typed title
@@ -179,30 +169,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         reprocessAndRerender()
     }
 
-    func updateHeatmapColorScaleMode(_ mode: HeatmapColorScaleMode) {
-        guard heatmapDisplayState.colorScaleMode != mode else { return }
-        heatmapDisplayState.colorScaleMode = mode
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapInterpolationMode(_ mode: HeatmapInterpolationMode) {
-        guard heatmapDisplayState.interpolationMode != mode else { return }
-        heatmapDisplayState.interpolationMode = mode
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapShowColorbar(_ isShown: Bool) {
-        guard heatmapDisplayState.showColorbar != isShown else { return }
-        heatmapDisplayState.showColorbar = isShown
-        rerenderForStyleChange()
-    }
-
-    func updateHeatmapZDomainState(_ state: HeatmapZDomainState) {
-        guard heatmapDisplayState.zDomainState != state else { return }
-        heatmapDisplayState.zDomainState = state
-        rerenderForStyleChange()
-    }
-
     func clearPlot() {
         analysisTask?.cancel()
         analysisTask = nil
@@ -218,7 +184,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         saveMessage = nil
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
         cachedInputFiles = []
         cachedSampleKeys = []
         analyzedHit = nil
@@ -227,54 +192,6 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
         latestCandidate = nil
         openedFormalPlotTarget = nil
         pendingFormalPlotSave = nil
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = renderedImageData else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard !cachedSampleKeys.isEmpty else {
-            saveMessage = "No sample keys. Run analysis first."
-            return
-        }
-        let displayState = heatmapRenderState(heatmapDisplayState, hit: analyzedHit, numeric: titleNumericDisplay)
-        let channel = activeChannel
-        let title = displayState.titleOverride.isEmpty
-            ? (parsedDataset?.title ?? "AFM")
-            : displayState.titleOverride
-        // Metadata only: AFM figures draw no axis or Z titles.
-        let xLabel = "X (\(CanonicalAFMDataset.xUnit))"
-        let yLabel = "Y (\(CanonicalAFMDataset.yUnit))"
-        let projection = AFMSaveProjection(
-            workflowID: workflowID,
-            title: title,
-            activeChannelID: processingConfiguration.activeChannelID,
-            channelSemanticType: channel?.semanticTypeRaw,
-            xLabel: xLabel,
-            yLabel: yLabel,
-            sourceFileIdentity: cachedInputFiles.first,
-            semanticParams: warningLog.recorded(in: [
-                "surfaceLevel": processingConfiguration.surfaceLevel.rawValue,
-                "lineFlatten": processingConfiguration.lineFlattenOrder.rawValue,
-                "zeroReference": processingConfiguration.zeroReference.rawValue,
-                "scaleBar": scaleBar.mode.rawValue,
-            ])
-        )
-        executeAFMSave(
-            input: SaveAFMChartInput(
-                png: png,
-                projection: projection,
-                sampleKeys: cachedSampleKeys,
-                libraryRootPath: lastLibraryRootPath
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Private render
@@ -349,12 +266,9 @@ final class AFMWorkspaceStore: WorkbenchSaveCoordinating {
 
 extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
 
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(hits: selectedHitsSnapshot.selectedHits)
-    }
-
     /// Reads every selected file, then draws the first one; the pager draws the others on demand.
-    private func _runAnalysis(hits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let hits = selectedHitsSnapshot.selectedHits
         guard let first = hits.first else {
             analysisMessage = "No files selected."
             return
@@ -493,11 +407,6 @@ extension AFMWorkspaceStore: WorkbenchWorkspaceProviding {
             self.finishAnalysis()
         }
     }
-
-    var activeImageData: Data? { renderedImageData }
-    var activePdfData: Data? { renderedPdfData }
-    var activeLayout: WorkbenchPlotLayout? { nil }
-    var seriesLabelOverrides: [String: String] { [:] }
 }
 
 // MARK: - WorkbenchFigurePaging
@@ -506,24 +415,15 @@ extension AFMWorkspaceStore: WorkbenchFigurePaging {
     var canChangeFigurePage: Bool { !isAnalyzing && !isSavingFormalPlot }
 }
 
-// MARK: - ActiveChartProviding
-
-extension AFMWorkspaceStore: ActiveChartProviding {
-    var activeChartManifestPayload: WorkbenchPlotPayload? { nil }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension AFMWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = AFMPackConfig
     typealias PackResult = AFMPackResult
 
-    var packWorkflowID: String { workflowID }
     var packInputFiles: [String] { analysisCapture == nil ? cachedInputFiles : [] }
     var packSupported: Bool { analysisCapture == nil }
     var packUnsupportedMessage: String { "Analysis Pack is not supported for standard datasets yet." }
-    var packSampleKeys: [String] { cachedSampleKeys }
-    var hasAnalysisResult: Bool { renderedImageData != nil }
 
     func buildPackConfig() -> AFMPackConfig {
         let searchContext = AnalysisPackSearchContext(

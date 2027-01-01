@@ -78,6 +78,7 @@ struct IVChannelState: Codable, Hashable, Sendable {
 /// All channel data preserved; component selection is deferred to the store.
 struct IVSweep: Codable, Hashable, Sendable, Identifiable {
     var id: String {
+        if measurementFilePath == nil, let sourceHitID { return sourceHitID }
         let path = measurementFilePath ?? ""
         return path.isEmpty ? stem : path
     }
@@ -110,7 +111,7 @@ struct IVSweep: Codable, Hashable, Sendable, Identifiable {
     /// Metadata carried from search hit for legend resolution.
     var sampleMetadata: [String: String]?
 
-    /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), carried through so the
+    /// The originating `WorkflowMeasurementSearchHit.id`, carried through so the
     /// rendered series can be looked up directly from Selected-hits state without fuzzy matching.
     /// Optional so legacy packs without this field decode safely.
     var sourceHitID: String? = nil

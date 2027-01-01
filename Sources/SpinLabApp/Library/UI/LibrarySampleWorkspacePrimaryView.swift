@@ -14,7 +14,6 @@ struct LibrarySampleWorkspacePrimaryView: View {
     @State private var menuQuery = ""
     @State private var isMenuPresented = false
     @State private var isShowingCreateSampleSheet = false
-    @State private var isShowingEditBatchSheet = false
     @State private var isShowingBatchGrowthSheet = false
     private var lib: LibraryFeatureStore { appState.library }
 
@@ -53,10 +52,6 @@ struct LibrarySampleWorkspacePrimaryView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("SampleWorkspace.Primary")
         .animation(nil, value: lib.librarySelectedSampleId)
-        .onChange(of: state.selectedExistingSample(appState)?.id) { _, newId in
-            if newId == nil { lib.plotsOverviewItems = [] }
-        }
-        .onDisappear { lib.plotsOverviewItems = [] }
         .sheet(isPresented: $isShowingCreateSampleSheet) {
             CreateNativeSampleSheetView(
                 isPresented: $isShowingCreateSampleSheet,
@@ -66,12 +61,6 @@ struct LibrarySampleWorkspacePrimaryView: View {
         .sheet(isPresented: $isShowingBatchGrowthSheet) {
             if let batchId = batchIdentity?.batchId {
                 BatchGrowthSheetView(isPresented: $isShowingBatchGrowthSheet, batchID: batchId, samples: batchSamples)
-            }
-        }
-        .sheet(isPresented: $isShowingEditBatchSheet) {
-            if let batchId = batchIdentity?.batchId,
-               let batch = lib.libraryExistingBatchesByID[batchId] {
-                EditBatchGrowthSheetView(isPresented: $isShowingEditBatchSheet, batch: batch)
             }
         }
     }
@@ -93,25 +82,14 @@ struct LibrarySampleWorkspacePrimaryView: View {
                 if let batchId = batchIdentity?.batchId,
                    lib.libraryExistingBatchesByID[batchId] != nil,
                    !lib.isLibraryReadOnly {
-                    if appState.isV2LibraryLayout {
-                        Button {
-                            isShowingBatchGrowthSheet = true
-                        } label: {
-                            Label("Growth", systemImage: "slider.horizontal.3")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .accessibilityIdentifier("SampleWorkspace.GrowthButton")
-                    } else {
                     Button {
-                        isShowingEditBatchSheet = true
+                        isShowingBatchGrowthSheet = true
                     } label: {
-                        Label("Edit Batch", systemImage: "slider.horizontal.3")
+                        Label("Growth", systemImage: "slider.horizontal.3")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .accessibilityIdentifier("SampleWorkspace.EditBatchButton")
-                    }
+                    .accessibilityIdentifier("SampleWorkspace.GrowthButton")
                 }
                 PhoneHeldSubmissionsButton()
                 Button {
@@ -312,15 +290,7 @@ struct SamplePlotPane: View {
             sampleKey: sample.id,
             sampleUIDText: sample.displaySampleUID,
             sampleDisplayName: sample.displayName,
-            libraryRootURL: lib.librarySettings.rootPath.map { URL(fileURLWithPath: $0) },
-            workbenchResults: lib.workbenchResults,
-            measurementPlotIndex: lib.measurementPlotIndex,
-            workflowDefinitions: appState.workflowDefinitions,
             canDeleteChart: canDelete,
-            onDeleteChart: canDelete ? { ref in lib.deleteWorkbenchResult(ref) } : nil,
-            deleteErrorMessage: lib.librarySampleEditError,
-            onDismissDeleteError: { lib.librarySampleEditError = nil },
-            onItemsLoaded: readOnly ? nil : { items in lib.plotsOverviewItems = items },
             formalPlots: formalPlots,
             formalPlotsLoadError: formalPlotsLoadError,
             onFormalPlotDeleted: { reloadFormalPlots(for: sample) }

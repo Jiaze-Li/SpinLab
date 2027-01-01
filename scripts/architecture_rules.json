@@ -22,7 +22,6 @@
         "PhysicalQuantity",
         "Routing",
         "SampleWorkTracker",
-        "Sidecar",
         "Workflow"
       ],
       "unlayered_reason": "Domain vocabulary module (value types and pure rules) used by every area; its folders are topics, not layers."
@@ -48,7 +47,6 @@
         "Domain",
         "Growth",
         "Logic",
-        "Migration",
         "Phone",
         "Research",
         "State",
@@ -63,7 +61,6 @@
         "Assets/Plot": "Storage",
         "Growth": "Logic",
         "Logic": "Logic",
-        "Migration": "Logic",
         "Phone": "Logic",
         "Research": "Storage",
         "State": "State",

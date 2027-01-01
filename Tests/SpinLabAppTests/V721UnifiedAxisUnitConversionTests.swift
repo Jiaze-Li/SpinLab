@@ -108,7 +108,7 @@ struct V721UnifiedAxisUnitConversionTests {
         let result = RTAnalysisResult(
             workflowID: WorkflowKey.rt.rawValue,
             sourceFilePath: "f",
-            sidecarPath: "sc",
+            sourceHitID: "sc",
             sampleKey: "S1",
             sampleID: "S1",
             format: .ppmsDat,

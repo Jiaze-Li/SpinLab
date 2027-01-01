@@ -2,11 +2,7 @@ import Foundation
 import SpinLabCore
 
 enum LibraryDrawerError: LocalizedError, Equatable {
-    case batchUpdateFailedAfterSampleDeletion(sampleId: String, batchId: String, underlyingError: String)
     case sampleNotFound(sampleId: String, path: String)
-    case sampleUnreadable(sampleId: String, path: String)
-    case permanentDeleteRequiresTrash(sampleId: String)
-    case unsafePath(path: String)
     case growthContractBatchRejectsLegacyWrite(batchId: String)
 
     /// Shown whenever a batch delete is refused. Batch deletion remains closed.
@@ -16,16 +12,8 @@ enum LibraryDrawerError: LocalizedError, Equatable {
         switch self {
         case let .growthContractBatchRejectsLegacyWrite(batchId):
             return "Batch '\(batchId)' keeps its growth parameters in Growth records; the old Batch-level growth fields can no longer be written."
-        case let .batchUpdateFailedAfterSampleDeletion(sampleId, batchId, underlyingError):
-            return "Sample '\(sampleId)' directory was deleted, but updating batch.json for batch '\(batchId)' failed: \(underlyingError)"
         case let .sampleNotFound(sampleId, path):
             return "Sample '\(sampleId)' was not found on disk at '\(path)'."
-        case let .sampleUnreadable(sampleId, path):
-            return "Sample '\(sampleId)' could not be read at '\(path)'."
-        case let .permanentDeleteRequiresTrash(sampleId):
-            return "Sample '\(sampleId)' must be moved to Trash before permanent deletion."
-        case let .unsafePath(path):
-            return "Refused operation on unsafe path outside Library root: '\(path)'."
         }
     }
 }
@@ -35,90 +23,38 @@ extension LibraryStore {
     /// back if this call or a later step fails.
     func createDrawer(for sample: LibrarySample, batch: LibraryBatch, rootURL: URL,
                       batchChanged: (BatchRecordChange) -> Void = { _ in }) throws {
-        let layout = resolveLayout(at: rootURL)
-        if case let .invalid(layoutError) = layout {
-            throw layoutError
-        }
-        let isV2 = layout.isV2
-        let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: batch.id)
-        let sampleURL = isV2
-            ? drawerRootURL(for: sample, rootURL: rootURL)
-            : sampleDirectoryURL(rootURL, batchID: batch.id, sampleKey: sample.id)
-
-        // Fail-closed against orphan artifact collision (AC4 & S3) on V1:
-        if !isV2 && !fileManager.fileExists(atPath: sampleURL.path) {
-            let (isOrphan, orphanPath) = LibraryMutationSafetyGuard.detectOrphanArtifact(
-                sampleKey: sample.id,
-                rootURL: rootURL,
-                fileManager: fileManager
-            )
-            if isOrphan {
-                throw LibraryMutationSafetyError.orphanArtifactCollision(
-                    sampleKey: sample.id,
-                    path: orphanPath ?? "samples/\(sample.id)/_spinlab"
-                )
-            }
-        }
-
-        guard !sampleRecords.exists(in: sampleURL) else { throw SampleRecordError.alreadyExists(path: sampleURL.path) }
-        var sampleToWrite = sample
-
         try ensureRootDirectories(at: rootURL)
+        let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: batch.id)
+        let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
+        guard !sampleRecords.exists(in: sampleURL) else { throw SampleRecordError.alreadyExists(path: sampleURL.path) }
         try fileManager.createDirectory(at: batchURL, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: sampleURL, withIntermediateDirectories: true)
 
-        if !isV2 {
-            let testsURL = sampleURL.appending(path: "tests", directoryHint: .isDirectory)
-            let plotsURL = sampleURL.appending(path: "plots", directoryHint: .isDirectory)
-            let analysisURL = sampleURL.appending(path: "analysis", directoryHint: .isDirectory)
-            let measurementsURL = sampleURL.appending(path: "measurements", directoryHint: .isDirectory)
-            let testSlots = ["XRD", "M-H", "R-H", "EDS", "AFM"]
-            try fileManager.createDirectory(at: testsURL, withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: plotsURL, withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: analysisURL, withIntermediateDirectories: true)
-            try fileManager.createDirectory(at: measurementsURL, withIntermediateDirectories: true)
-            for slot in testSlots {
-                try fileManager.createDirectory(at: testsURL.appending(path: slot, directoryHint: .isDirectory), withIntermediateDirectories: true)
-            }
-        }
-
-        let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
-        if isV2 {
-            sampleToWrite = sampleToWrite.strippingBatchGrowthParameters()
-        }
+        let sampleToWrite = sample.strippingBatchGrowthParameters()
 
         batchChanged(try batchRecords.save(in: batchURL) { existing in
             // Adding a Sample changes nothing else about a Batch that is already there.
             var saved = existing ?? batch
             saved.updatedAt = batch.updatedAt
-            if !isV2 {
-                let others = Set(batch.sampleKeys).union(existing?.sampleKeys ?? []).filter { key in
-                    fileManager.fileExists(atPath: samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory).path)
-                }
-                saved.sampleKeys = others.union([sample.id]).sorted()
-            }
             return saved
         }.change)
         try sampleRecords.create(sampleToWrite, in: sampleURL)
         invalidateNodeCache(at: sampleURL)
         invalidateNodeCache(at: batchURL)
         invalidateNodeCache(at: batchURL.deletingLastPathComponent())
-        invalidateNodeCache(at: isV2 ? recordsDirectoryURL(rootURL) : batchesDirectoryURL(rootURL))
+        invalidateNodeCache(at: recordsDirectoryURL(rootURL))
     }
 
     /// Returns what the user should know although the Sample is saved: its history could not be written (also logged).
     @discardableResult
     func updateSample(_ sample: LibrarySample, rootURL: URL, changeSource: String = "system_update") throws -> String? {
-        let layout = resolveLayout(at: rootURL)
-        if case let .invalid(layoutError) = layout {
-            throw layoutError
-        }
+        try LibraryLayoutRouter.requireSupportedRoot(rootURL)
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
         try LibraryWriteLease.shared.ensureWritable(sampleURL)
         var previous: LibrarySample?
         let sampleToWrite = try sampleRecords.change(in: sampleURL) { disk in
             previous = disk
-            disk.takeMetadata(from: layout.isV2 ? sample.strippingBatchGrowthParameters() : sample)
+            disk.takeMetadata(from: sample.strippingBatchGrowthParameters())
         }
         let warning = previous.flatMap {
             recordSampleChange(from: $0, to: sampleToWrite, source: changeSource, sampleURL: sampleURL, rootURL: rootURL)
@@ -128,55 +64,13 @@ extension LibraryStore {
         return warning
     }
 
-    func updateBatch(_ batch: LibraryBatch, rootURL: URL) throws {
-        let layout = resolveLayout(at: rootURL)
-        if case let .invalid(layoutError) = layout {
-            throw layoutError
-        }
-        let isV2 = layout.isV2
-        let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: batch.id)
-        try LibraryWriteLease.shared.ensureWritable(batchURL)
-        try fileManager.createDirectory(at: batchURL, withIntermediateDirectories: true)
-        let samplesDir = batchURL.appending(path: "samples", directoryHint: .isDirectory)
-        func folder(_ key: String) -> URL { samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory) }
-        let batchToWrite = try batchRecords.save(in: batchURL) { existing in
-            var saved = batch.keepingOrigin(of: existing)
-            if isV2 {
-                saved.sampleKeys = []
-            } else if let existing {
-                // Native Samples on disk that the caller did not list stay listed; keys without a folder go.
-                let native = existing.sampleKeys.filter { sampleRecords.listed(in: folder($0))?.isNativeOrManual == true }
-                saved.sampleKeys = Set(batch.sampleKeys).union(native).filter { fileManager.fileExists(atPath: folder($0).path) }.sorted()
-            }
-            return saved
-        }.batch
-        invalidateNodeCache(at: batchURL)
-        invalidateNodeCache(at: batchURL.deletingLastPathComponent())
-        invalidateNodeCache(at: isV2 ? recordsDirectoryURL(rootURL) : batchesDirectoryURL(rootURL))
-        if var existingIndex = loadIndex(from: rootURL),
-           let idx = existingIndex.batches.firstIndex(where: { $0.id == batchToWrite.id }) {
-            var indexedBatch = batchToWrite
-            if isV2 {
-                indexedBatch.sampleKeys = existingIndex.samples
-                    .filter { $0.batchId == batchToWrite.id }
-                    .map(\.id)
-                    .sorted()
-            }
-            existingIndex.batches[idx] = indexedBatch
-            existingIndex.updatedAt = batchToWrite.updatedAt
-            _ = saveIndex(existingIndex, to: rootURL)
-        }
-    }
-
     @discardableResult
     func moveSampleToTrash(sample: LibrarySample, rootURL: URL, now: Date = Date()) throws -> LibrarySample {
         // Same critical section as formal asset commits, so a Plot publish and a Trash move/restore
         // cannot interleave between the publish's ownership check and its commit (Task 6 design D).
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
-        if case let .invalid(layoutError) = resolveLayout(at: rootURL) {
-            throw layoutError
-        }
+        try LibraryLayoutRouter.requireSupportedRoot(rootURL)
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
         guard sampleRecords.exists(in: sampleURL) else {
             throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
@@ -195,9 +89,7 @@ extension LibraryStore {
         // cannot interleave between the publish's ownership check and its commit (Task 6 design D).
         LibraryAssetService.commitLock.lock()
         defer { LibraryAssetService.commitLock.unlock() }
-        if case let .invalid(layoutError) = resolveLayout(at: rootURL) {
-            throw layoutError
-        }
+        try LibraryLayoutRouter.requireSupportedRoot(rootURL)
         let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
         guard sampleRecords.exists(in: sampleURL) else {
             throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
@@ -210,153 +102,9 @@ extension LibraryStore {
         return diskSample
     }
 
-    func permanentlyDeleteTrashedSample(sample: LibrarySample, rootURL: URL) throws {
-        let layout = resolveLayout(at: rootURL)
-        if case let .invalid(layoutError) = layout {
-            throw layoutError
-        }
-        let isV2 = layout.isV2
-        guard sample.isTrashed else {
-            throw LibraryDrawerError.permanentDeleteRequiresTrash(sampleId: sample.id)
-        }
-
-        let batchURL = resolvedBatchDirectoryURL(rootURL, batchID: sample.batchId)
-        let sampleURL = drawerRootURL(for: sample, rootURL: rootURL)
-        try LibraryWriteLease.shared.ensureWritable(sampleURL)
-
-        let expectedParent = isV2 ? v2SamplesDirectoryURL(rootURL) : rootURL
-        guard isStrictChildPath(sampleURL, of: expectedParent) else {
-            throw LibraryDrawerError.unsafePath(path: sampleURL.path)
-        }
-        guard sampleRecords.exists(in: sampleURL) else {
-            throw LibraryDrawerError.sampleNotFound(sampleId: sample.id, path: sampleURL.path)
-        }
-        guard let diskSample = try? sampleRecords.read(in: sampleURL) else {
-            throw LibraryDrawerError.sampleUnreadable(sampleId: sample.id, path: sampleURL.path)
-        }
-        guard diskSample.isTrashed else {
-            throw LibraryDrawerError.permanentDeleteRequiresTrash(sampleId: sample.id)
-        }
-
-        // V2: registered assets may be shared or depended on. This entry point has no deletion plan,
-        // so it must not remove a sample that has assets (or whose asset database cannot be trusted).
-        // Such samples go through LibraryAssetService.planPermanentSampleDeletion / commit.
-        if isV2 {
-            try LibraryAssetService.requireNoAssetReferences(
-                sampleUID: diskSample.sampleUID ?? sample.id, rootURL: rootURL
-            )
-        }
-
-        // 1. Delete physical sample directory
-        try sampleRecords.remove(at: sampleURL)
-
-        if !isV2 {
-            // 2. Update batch.json sampleKeys (V1 only; V2 does not maintain sampleKeys on disk)
-            if batchRecords.exists(in: batchURL) {
-                do {
-                    try batchRecords.change(in: batchURL) { batch in
-                        batch.sampleKeys.removeAll { $0 == sample.id }
-                        batch.updatedAt = Date()
-                    }
-                } catch {
-                    throw LibraryDrawerError.batchUpdateFailedAfterSampleDeletion(
-                        sampleId: sample.id,
-                        batchId: sample.batchId,
-                        underlyingError: error.localizedDescription
-                    )
-                }
-            }
-
-            // 3. Delete sample's own artifact directory: samples/<sampleKey>/
-            // Never touches _spinlab/multi-sample/charts/.
-            let samplesRoot = rootURL.appending(path: "samples", directoryHint: .isDirectory)
-            let candidateKeys = Array(Set([sample.id, sanitizedPathComponent(sample.id)]))
-            for key in candidateKeys where !key.isEmpty && key != "." && key != ".." {
-                let artifactSampleURL = samplesRoot.appending(path: key, directoryHint: .isDirectory)
-                if isStrictChildPath(artifactSampleURL, of: samplesRoot),
-                   fileManager.fileExists(atPath: artifactSampleURL.path) {
-                    try fileManager.removeItem(at: artifactSampleURL)
-                }
-            }
-        }
-
-        invalidateNodeCache(at: sampleURL)
-        invalidateNodeCache(at: batchURL)
-        invalidateNodeCache(at: batchURL.deletingLastPathComponent())
-        invalidateNodeCache(at: isV2 ? recordsDirectoryURL(rootURL) : batchesDirectoryURL(rootURL))
-
-        // 4. Rebuild library_index.json
-        _ = try syncIndexFromFilesystem(rootURL: rootURL)
-    }
-
-    private func isStrictChildPath(_ childURL: URL, of parentURL: URL) -> Bool {
-        let parentPath = parentURL.resolvingSymlinksInPath().standardizedFileURL.path
-        let childPath = childURL.resolvingSymlinksInPath().standardizedFileURL.path
-        guard childPath != parentPath else { return false }
-        let prefix = parentPath.hasSuffix("/") ? parentPath : parentPath + "/"
-        return childPath.hasPrefix(prefix)
-    }
-
-    /// Reconciles batch.json sampleKeys against physical sample directories.
-    /// Removes any sample keys from batch.json whose sample directory does not exist on disk.
-    func reconcileBatchSampleKeys(rootURL: URL) throws {
-        switch resolveLayout(at: rootURL) {
-        case let .invalid(layoutError):
-            throw layoutError
-        case .v2:
-            return
-        case .v1, .uninitialized:
-            break
-        }
-        var issues: [String] = []
-        let batchDirs = discoverBatchDirectories(rootURL: rootURL, issues: &issues)
-        guard issues.isEmpty else {
-            throw LibraryIndexSyncError.incomplete(issues)
-        }
-
-        // Validate batch IDs across physical directories for collisions before modifying any file
-        var batchDirectoriesByID: [String: URL] = [:]
-        for batchDir in batchDirs {
-            guard batchRecords.exists(in: batchDir) else { continue }
-            guard let batch = batchRecords.listed(in: batchDir) else {
-                throw LibraryIndexSyncError.incomplete(["Unreadable batch.json: \(batchDir.lastPathComponent)"])
-            }
-            let normalizedKey = batch.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if let existingDir = batchDirectoriesByID[normalizedKey] {
-                throw LibraryIndexSyncError.incomplete(["Batch ID collision: duplicate batch ID '\(batch.id)' found in multiple physical directories: '\(existingDir.path)' and '\(batchDir.path)'"])
-            }
-            batchDirectoriesByID[normalizedKey] = batchDir
-        }
-
-        var reconciled = false
-
-        for batchDir in batchDirs {
-            guard batchRecords.exists(in: batchDir) else { continue }
-            guard let batch = batchRecords.listed(in: batchDir) else {
-                throw LibraryIndexSyncError.incomplete(["Unreadable batch.json: \(batchDir.lastPathComponent)"])
-            }
-            let samplesDir = batchDir.appending(path: "samples", directoryHint: .isDirectory)
-            func isStale(_ key: String) -> Bool {
-                !fileManager.fileExists(atPath: samplesDir.appending(path: sanitizedPathComponent(key), directoryHint: .isDirectory).path)
-            }
-            if batch.sampleKeys.contains(where: isStale) {
-                try batchRecords.change(in: batchDir) { batch in
-                    batch.sampleKeys = batch.sampleKeys.filter { !isStale($0) }.sorted()
-                }
-                reconciled = true
-            }
-        }
-        if reconciled {
-            invalidateNodeCache(at: batchesDirectoryURL(rootURL))
-        }
-    }
-
     func drawerRootURL(for sample: LibrarySample, rootURL: URL) -> URL {
-        if resolveLayout(at: rootURL).isV2 {
-            let uid = (sample.sampleUID?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? sample.id
-            return v2SampleDirectoryURL(rootURL, sampleUID: uid)
-        }
-        return sampleDirectoryURL(rootURL, batchID: sample.batchId, sampleKey: sample.id)
+        let uid = (sample.sampleUID?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? sample.id
+        return v2SampleDirectoryURL(rootURL, sampleUID: uid)
     }
 
     func writeJSONChecked<T: Encodable>(_ value: T, to url: URL) throws {

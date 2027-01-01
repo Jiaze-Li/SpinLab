@@ -8,8 +8,6 @@ struct LibrarySettingsSectionView: View {
     let onChooseLibraryRoot: () -> Void
     let onVerifyRoot: () -> Void
     let onSyncFiles: () -> Void
-    let onBackfillSidecars: () -> Void
-    @State private var uidBackfillPendingCount: Int?
     let onChooseBackupPath: () -> Void
     let onSyncBackup: () -> Void
 
@@ -37,14 +35,6 @@ struct LibrarySettingsSectionView: View {
                             }
                             Button("Sync Files") {
                                 onSyncFiles()
-                            }
-                            .disabled(library.librarySettings.rootPath == nil)
-                            Button("Recompute from Rules") {
-                                onBackfillSidecars()
-                            }
-                            .disabled(library.librarySettings.rootPath == nil)
-                            Button("Issue Sample IDs…") {
-                                uidBackfillPendingCount = library.previewSampleUIDBackfill()
                             }
                             .disabled(library.librarySettings.rootPath == nil)
                         }
@@ -75,6 +65,11 @@ struct LibrarySettingsSectionView: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .fixedSize(horizontal: false, vertical: true)
 
+                        Text("Copies the whole Library, measurement files included. SpinLab does this by itself once a day while it is open.")
+                            .font(AppFontScale.minimumReadable)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
                         HStack {
                             Button("Choose Backup Path") {
                                 onChooseBackupPath()
@@ -82,14 +77,14 @@ struct LibrarySettingsSectionView: View {
                             Button("Sync Backup") {
                                 onSyncBackup()
                             }
-                            .disabled(library.librarySettings.rootPath == nil || library.librarySettings.backupPath == nil)
+                            .disabled(library.librarySettings.rootPath == nil || library.librarySettings.backupPath == nil || library.libraryBackup.isRunning)
                         }
 
-                        if let error = library.libraryBackupError {
+                        if let error = library.libraryBackup.error {
                             Text(error)
                                 .font(.caption)
                                 .foregroundStyle(.red)
-                        } else if let message = library.libraryBackupMessage {
+                        } else if let message = library.libraryBackup.message {
                             Text(message)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -103,19 +98,6 @@ struct LibrarySettingsSectionView: View {
 
                 ArchiveFoldersSettingsGroup(library: library)
             }
-        }
-        .confirmationDialog(
-            "Issue permanent IDs to \(uidBackfillPendingCount ?? 0) existing samples?",
-            isPresented: Binding(get: { (uidBackfillPendingCount ?? 0) > 0 }, set: { if !$0 { uidBackfillPendingCount = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Back up and issue IDs") {
-                uidBackfillPendingCount = nil
-                library.runSampleUIDBackfill()
-            }
-            Button("Cancel", role: .cancel) { uidBackfillPendingCount = nil }
-        } message: {
-            Text("A backup is saved first. Sample folders, measurements and plots are not moved.")
         }
     }
 }

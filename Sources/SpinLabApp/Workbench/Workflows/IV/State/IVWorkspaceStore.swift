@@ -9,7 +9,7 @@ import SpinLabDomain
 /// plot comes from `IVPlotComputation`; this store keeps display state and results.
 @MainActor
 @Observable
-final class IVWorkspaceStore: WorkbenchSaveCoordinating {
+final class IVWorkspaceStore {
 
     // MARK: - Search / Selection bridge
 
@@ -24,7 +24,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     var saveMessage: String?
 
     // MARK: - Tab render state
@@ -103,13 +102,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     @ObservationIgnored private(set) var cachedSampleKeys: [String] = []
     @ObservationIgnored private var _titleTokens: [String: String] = [:]
 
-    // MARK: - Library root and related charts
+    // MARK: - Library root
 
     let libraryLink: WorkbenchLibraryLink
-
-    // MARK: - Persistence (Save to Library)
-
-    private(set) var persistenceOutcome: PersistenceOutcome?
 
     // MARK: - Analysis Pack (vault integration)
 
@@ -122,7 +117,7 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 
     init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
     }
 
     // MARK: - Private
@@ -135,10 +130,6 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
     }
 
     // MARK: - Re-render (style-only, no re-parse)
-
-    func rerenderForStyleChange() {
-        _rerenderActiveTab()
-    }
 
     func updateXCurrentBasis(_ basis: IVCurrentBasis, previousBasis: IVCurrentBasis? = nil) {
         guard xCurrentBasis != basis else { return }
@@ -172,44 +163,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         _titleTokens = [:]
         warningLog.clear()
         activePackID = nil
-        persistenceOutcome = nil
-        libraryLink.clearRelatedCharts()
         cachedSampleKeys = []
         cachedInputFiles = []
         tabs.clearAll()
-    }
-
-    func clearResults() {
-        cachedSearchResults = []
-        cachedSampleNumericDisplay = [:]
-    }
-
-    // MARK: - Save to Library
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    func persistToLibrary(onComplete: (() -> Void)? = nil) {
-        guard let png = activeChartPNG else {
-            saveMessage = "No chart to save. Run analysis first."
-            return
-        }
-        guard var payload = activeChartManifestPayload else {
-            saveMessage = "No manifest payload available."
-            return
-        }
-        payload.semanticParams = warningLog.recorded(in: payload.semanticParams)
-        executeSave(
-            input: SaveActiveChartInput(
-                png: png,
-                payload: payload,
-                sampleKeys: activeChartSampleKeys,
-                libraryRootPath: lastLibraryRootPath,
-                metrics: buildActiveChartMetrics()
-            ),
-            onComplete: onComplete
-        )
     }
 
     // MARK: - Computation settings
@@ -232,9 +188,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    // MARK: - Private render
+    // MARK: - Render
 
-    private func _rerenderActiveTab() {
+    func rerenderForStyleChange() {
         PerfCounters.renderCalls += 1
         print("[PERF][count] render workspace=IV tab=\(tabs.activeTab) count=\(PerfCounters.renderCalls)")
         guard let ingestion = ingestionResult else { return }
@@ -347,9 +303,9 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         }
     }
 
-    // MARK: - Pack helpers (private)
+    // MARK: - Pack snapshots
 
-    private func _buildPackConfig() -> IVPackConfig {
+    func buildPackConfig() -> IVPackConfig {
         let splitOverrides = WorkbenchChartStyle.splitGlobalPlotDefaults(from: tabs.chartStyleOverrides)
         let searchContext = AnalysisPackSearchContext(
             cachedSearchResults: cachedSearchResults,
@@ -379,16 +335,12 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
         )
     }
 
-    private func _buildPackResult() -> IVPackResult {
+    func buildPackResult() -> IVPackResult {
         IVPackResult(ingestionResult: ingestionResult!)
     }
 
-    private func _autoPackLabel() -> String {
-        analysisPackLabel(
-            sampleBatchAndSubstrate: cachedSearchResults.first?.sampleBatchAndSubstrate,
-            device: ingestionResult?.device,
-            fallback: "Unknown"
-        )
+    func autoPackLabel() -> String {
+        cachedSearchPackLabel(device: ingestionResult?.device)
     }
 
     private func _migrateXAxisLabelOverrides(from sourceBasis: IVCurrentBasis, to targetBasis: IVCurrentBasis) {
@@ -424,29 +376,13 @@ final class IVWorkspaceStore: WorkbenchSaveCoordinating {
 extension IVWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 }
 
-// MARK: - ActiveChartProviding
-
-extension IVWorkspaceStore: ActiveChartProviding {
-
-    var activeChartSampleKeys: [String] { cachedSampleKeys }
-
-    func buildActiveChartMetrics() -> [PendingMetricEntry] { [] }
-}
-
 // MARK: - AnalysisPackProviding
 
 extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
     typealias PackConfig = IVPackConfig
     typealias PackResult = IVPackResult
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var hasAnalysisResult: Bool { ingestionResult != nil }
-
-    func buildPackConfig() -> IVPackConfig { _buildPackConfig() }
-    func buildPackResult() -> IVPackResult { _buildPackResult() }
-    func autoPackLabel() -> String { _autoPackLabel() }
 
     func cancelInflightWork() {
         analysisTask?.cancel(); analysisTask = nil
@@ -503,17 +439,12 @@ extension IVWorkspaceStore: AnalysisPackProviding, PackRestoreFailureReporting {
 
         restoreSearchState(config.cachedSearchResults, config.searchQueryText)
         _rerenderAllTabs()
-        refreshRelatedCharts()
     }
 }
 
 // MARK: - WorkbenchWorkspaceProviding
 
 extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
-
-    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
-        _runAnalysis(selectedHits: _sortedSelectedHits(selectedHitsSnapshot.selectedHits))
-    }
 
     func buildRunTrace() -> WorkbenchRunTraceProjection? {
         guard !cachedInputFiles.isEmpty else { return nil }
@@ -534,16 +465,8 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
         )
     }
 
-    var activeSeriesOrder: [String]? { tabs.activeState.seriesOrder }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
-
-    // MARK: - Private helpers
-
-    private func _sortedSelectedHits(_ hits: [WorkflowMeasurementSearchHit]) -> [WorkflowMeasurementSearchHit] {
-        hits.sorted(by: { $0.measurementFilePath < $1.measurementFilePath })
-    }
-
-    private func _runAnalysis(selectedHits: [WorkflowMeasurementSearchHit]) {
+    func runAnalysis(selectedHitsSnapshot: WorkbenchSelectedHitsSnapshot) {
+        let selectedHits = selectedHitsSnapshot.selectedHits.sorted { $0.sweepKey < $1.sweepKey }
         guard !selectedHits.isEmpty else {
             analysisMessage = "No files selected."
             return
@@ -563,17 +486,18 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
 
         let snapshot = cachedSampleNumericDisplay
         analysisTask?.cancel()
+        let rootPath = lastLibraryRootPath
         analysisTask = Task { [weak self] in
             guard let self else { return }
 
             let result = await Task.detached(priority: .userInitiated) {
-                IVPlotComputation.ingest(hits: selectedHits, numericDisplayBySample: snapshot)
+                IVPlotComputation.ingest(hits: selectedHits, rootPath: rootPath, numericDisplayBySample: snapshot)
             }.value
 
             guard !Task.isCancelled else { return }
 
             self.ingestionResult = result
-            self.cachedInputFiles = result.sweeps.compactMap { $0.measurementFilePath }
+            self.cachedInputFiles = result.sweeps.map(\.id)
             self.cachedSampleKeys = selectedHits.map { $0.sampleKey }
 
             // Auto-fill channel mapping from ingestion result.
@@ -601,7 +525,6 @@ extension IVWorkspaceStore: WorkbenchWorkspaceProviding {
 
             self.commitRunTrace()
             self._rerenderAllTabs(policy: .clearDisplayOverridesIfSourceChanged)
-            self.refreshRelatedCharts()
         }
     }
 }

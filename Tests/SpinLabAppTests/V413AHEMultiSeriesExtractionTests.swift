@@ -125,37 +125,4 @@ struct V413AHEMultiSeriesExtractionTests {
         #expect(result.metrics.isEmpty)
         #expect(result.failedLabels == ["<empty>", "<empty>"])
     }
-
-    // MARK: - Persist consistency guards (migrated to SaveActiveChartToLibraryUseCase)
-
-    @Test("persist fails when metric sampleKey not in sampleKeys")
-    func metricSampleKeyMismatchFails() throws {
-        let payload = WorkbenchPlotPayload(
-            workflowID: "AHE",
-            workflowDisplayName: "AHE",
-            title: "Test",
-            axisMapping: WorkbenchAxisMapping(xField: "H", yField: "R"),
-            series: [WorkbenchPlotSeries(label: "f1", x: [], y: [], sourceRef: "/fake/f1.csv")]
-        )
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "v413-mismatch-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let input = SaveActiveChartInput(
-            png: Data([0xFF]),
-            payload: payload,
-            sampleKeys: ["SK-A"],
-            libraryRootPath: root.path,
-            metrics: [
-                PendingMetricEntry(sampleKey: "SK-B", metric: "Hc", value: 0.05, canonicalUnit: "T", conditions: [:])
-            ]
-        )
-        let outcome = SaveActiveChartToLibraryUseCase().execute(input: input)
-        if case .failure(let msg) = outcome {
-            #expect(msg.contains("not in sampleKeys"))
-        } else {
-            Issue.record("Expected .failure with sampleKey mismatch, got \(outcome)")
-        }
-    }
 }

@@ -4,6 +4,8 @@ How the static Web Library is built, published and edited as a whole. How resear
 
 ## Source Of Truth
 
+The static exporter checks the Library layout before touching the previous export. It requires a layout 2 marker and the `records/batches/` and `records/samples/` directories. It refuses older or mixed layouts. The website receives `layoutVersion: 2` in `data/library.json`. Sample Results come from the Sample records. Formal Plots come from the asset database and are linked to each Sample through their input Datasets and active Source ownership.
+
 - Web Library UI source lives in `Resources/WebLibraryTemplate/` (and is packaged into `SpinLab.app/Contents/Resources/Publish/WebLibraryTemplate/` when building the desktop app).
 - Generated output lives in `<web_repo>/public/` (inside the local `SpinLab-Web-Library` repository configured in SpinLab). It is disposable: it may be replaced on every publish, manual edits there are lost, and it is never the source of truth.
 
@@ -201,4 +203,3 @@ and one label/value component system.
 - Notes are sample-scoped plain text, edited from the detail panel and rendered with escaping.
 - A note edited on the web is a `noteSet` operation in the phone write-back queue (`POST /api/ops`); the desktop applies it to the Sample's `notes` in `sample.json`, and the exporter publishes `notes` and `notesHash` in `library.json`. Contract: [PHONE_WRITEBACK_CONTRACT.md](PHONE_WRITEBACK_CONTRACT.md).
 - The queue lives in the same Pages app as the site (same origin) and relies on the site's Cloudflare Access protection.
-- Notes kept in the old Cloudflare D1 `sample_notes` table are moved into `sample.json` by `scripts/migrate_d1_sample_notes.py`, which never changes the D1 rows.

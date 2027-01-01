@@ -1,0 +1,37 @@
+import Foundation
+
+/// Where a `MeasurementTimestamp.value` came from, ranked from most to
+/// least trustworthy: instrumentHeader > filename > filesystemFallback > unknown.
+package enum MeasurementTimestampProvenance: String, Codable, Hashable, Sendable {
+    case instrumentHeader
+    case filename
+    case filesystemFallback
+    case unknown
+}
+
+/// Measurement clock time must never be inferred from import time.
+///
+/// PPMS FILEOPENTIME (instrumentHeader provenance) carries no UTC offset — it is a
+/// local wall-clock reading from whatever machine ran the instrument software, with
+/// no way to recover the true offset after the fact. `value` is parsed as wall-clock
+/// time in the reading machine's current time zone (TimeZone.current), which is the
+/// best-effort interpretation available; it must not be treated as an authoritative
+/// absolute instant across time zones. `rawText` preserves the original source text
+/// verbatim so the ambiguity is always recoverable from the saved timestamp.
+package struct MeasurementTimestamp: Codable, Hashable, Sendable {
+    package var value: Date?
+    package var provenance: MeasurementTimestampProvenance
+    package var rawText: String?
+
+    package static let unknown = MeasurementTimestamp(value: nil, provenance: .unknown, rawText: nil)
+
+    package init(
+        value: Date? = nil,
+        provenance: MeasurementTimestampProvenance,
+        rawText: String? = nil
+    ) {
+        self.value = value
+        self.provenance = provenance
+        self.rawText = rawText
+    }
+}

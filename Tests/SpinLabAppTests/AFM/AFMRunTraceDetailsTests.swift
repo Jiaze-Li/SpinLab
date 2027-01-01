@@ -14,7 +14,7 @@ struct AFMRunTraceDetailsTests {
         let url = folder.appendingPathComponent("Scan.ibw")
         try scan.write(to: url)
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
@@ -94,28 +94,6 @@ struct AFMRunTraceDetailsTests {
             )
             let store = try await analyzed(scan, in: folder)
             #expect(rows(store).last == "Instrument: Leveling in the source file: None")
-        }
-    }
-
-    @Test("Saving keeps the rows, and the saved record does not gain the instrument's note")
-    func rowsSurviveSaving() async throws {
-        try await withFolder { folder in
-            let library = folder.appendingPathComponent("Library")
-            try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
-            let store = try await analyzed(
-                IBWFixtureBuilder.asylumScan(low: -2, high: 6), libraryRootPath: library.path, in: folder)
-            store.updateSurfaceLevel(.plane)
-            await wait { store.latestCandidate != nil }
-            let before = rows(store)
-
-            store.persistToLibrary()
-            await wait { store.persistenceOutcome != nil }
-            let trace = try #require(store.currentRunTrace)
-            #expect(!trace.outputImagePath.isEmpty)
-            #expect(rows(store) == before)
-            #expect(before.contains("Leveling: Plane Leveling"))
-            #expect(Set(trace.semanticParams.keys)
-                == ["channelID", "channelSemanticType", "surfaceLevel", "lineFlatten", "zeroReference", "scaleBar"])
         }
     }
 

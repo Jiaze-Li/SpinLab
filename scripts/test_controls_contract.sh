@@ -29,7 +29,7 @@ expect ok     ok_new_workflow
 expect ok     ok_leaf_internal_stack
 expect ok     ok_comments_and_strings_ignored
 expect reject bypass_legacy_initializer   uses-legacy-path
-expect reject rebuilds_plot_controls      bypasses-surface
+expect reject missing_surface             bypasses-surface
 expect reject rebuilds_plot_controls      rebuilds-common-or-plot
 expect reject shared_depends_on_workflow  shared-depends-on-workflow
 expect reject specific_sets_layout_policy specific-sets-layout-policy
@@ -52,13 +52,15 @@ else
   echo "[FAIL]   empty swiftc output must report tool error (rc=$rc)"; echo "$out"; fail=1
 fi
 
-# The real-tree scan must fail closed when its I4b deny list is missing (fixture trees have none).
-out="$(python3 -I "$ROOT_DIR/scripts/controls_contract_ast.py" --root "$FIX/ast/ok_new_workflow" --require-deny-list 2>&1)"; rc=$?
-if [[ $rc -eq 2 && "$out" == *"widthMeasuring not found"* ]]; then
-  echo "[ok]     tool error missing-deny-list"
-else
-  echo "[FAIL]   a missing deny list must report tool error (rc=$rc)"; echo "$out"; fail=1
-fi
+# Exercise every forbidden identifier, including the shared layout helpers.
+for identifier in GeometryReader ViewThatFits onGeometryChange containerRelativeFrame Layout AnyLayout \
+    WeightedRowLayout FlowLayout WorkbenchControlFlow WorkbenchControlRow WorkbenchControlGroup; do
+  printf 'struct Input: WorkbenchLeafInput { var body: some View { %s() } }\n' "$identifier" > "$FAKE_SWIFTC_DIR/Input.swift"
+  out="$(python3 -I "$ROOT_DIR/scripts/controls_contract_ast.py" --root "$FAKE_SWIFTC_DIR" 2>&1)"; rc=$?
+  if [[ $rc -ne 1 || "$out" != *"VIOLATION specific-sets-layout-policy Input.swift: $identifier"* ]]; then
+    echo "[FAIL]   must reject $identifier (rc=$rc)"; echo "$out"; fail=1
+  fi
+done
 
 # I4a: typing of the Specific API, checked by the real Swift compiler on the self-contained
 # API files (Specific content + shared layout + style tokens).

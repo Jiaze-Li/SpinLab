@@ -131,7 +131,7 @@ struct DatasetAnalysisOptionsTests {
         let report = try JSONDecoder().decode(Run.Report.self, from: Data(try #require(answer.output).utf8))
         let item = try #require(report.datasets.first)
         #expect(report.state == "done" && report.datasets.count == 1 && item.datasetID == a.dataset && item.workflowName == "ahe")
-        #expect(item.analyses.first?.state == .available && item.analyses.map(\.analysis) == ["3ω field sweep", "AHE", "RT"])
+        #expect(item.analyses.first?.state == .available && item.analyses.map(\.analysis) == ["3ω field sweep", "AHE", "RT", "IV", "XY Rotation"])
 
         let unknown = try t.cli(["options", "--dataset", "\(a.dataset),no-such-dataset"], library: e.root)
         #expect(unknown.exitCode == 1 && unknown.output?.contains("no-such-dataset") == true)

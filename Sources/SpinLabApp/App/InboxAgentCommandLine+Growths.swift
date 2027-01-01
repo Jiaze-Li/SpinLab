@@ -45,7 +45,7 @@ extension InboxAgentCommandLine {
             throw AppError.validation("--plan cannot be read as a plan of \(command): \(error.localizedDescription)")
         }
         let rules = try GrowthRulesSource.current().get()
-        if write, LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot) != .writable {
+        if write, LibraryOpenGuard.acquire(environment.lease, rootURL: libraryRoot) != .writable {
             environment.lease.release()
             throw AppError.validation("The Library cannot be written now: close SpinLab and try again. Nothing was written.")
         }

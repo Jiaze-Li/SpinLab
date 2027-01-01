@@ -1,8 +1,22 @@
 import Foundation
+import SpinLabDomain
 
 // MARK: - Tier 2 Library domain entities
 // Codable/Hashable/Sendable pure value contracts shared across Library persistence,
 // data actor, and UseCase layers. Not for View-only consumption.
+
+/// One confirmed current value of a Sample for a Definition. Stored in that Sample's `sample.json`.
+struct SampleResultValue: Codable, Hashable, Sendable {
+    var value: Double
+    var updatedAt: Date
+    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values and
+    /// values written before this field existed.
+    var sources: [SampleResultSource]? = nil
+    /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
+    var confirmations: [String]? = nil
+    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
+    var method: SampleResultMethod? = nil
+}
 
 struct LibraryMetadataItem: Identifiable, Codable, Hashable, Sendable {
     var id: String { key }
@@ -100,8 +114,7 @@ struct LibraryIndex: Codable, Hashable, Sendable {
 extension LibraryIndex {
     /// Looks up a sample by its key, tolerating the disk-side path sanitization
     /// that replaces `/` and `\` in batch IDs with `-` (mirrors
-    /// `LibraryStore.sanitizedPathComponent`). Search hits derived from sidecar
-    /// paths carry the sanitized key, while the index stores the original.
+    /// `LibraryStore.sanitizedPathComponent`). The index stores the original key.
     func sample(matchingDiskKey diskKey: String) -> LibrarySample? {
         if let exact = samples.first(where: { $0.id == diskKey }) {
             return exact
@@ -187,37 +200,6 @@ struct LibraryBatch: Identifiable, Codable, Hashable, Sendable {
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
     }
-
-    /// Where a Batch came from is set once; saving one without an origin keeps the stored one.
-    func keepingOrigin(of existing: LibraryBatch?) -> LibraryBatch {
-        guard origin?.isEmpty != false, let existing else { return self }
-        var copy = self
-        copy.origin = existing.origin
-        return copy
-    }
-}
-
-struct AppliedMeasurement: Codable, Hashable, Identifiable, Sendable {
-    var id: String
-    /// Workflow identifier (matches WorkflowDefinition.id).
-    var workflow: String
-    /// Human-readable name captured from registry at apply time.
-    var workflowDisplayName: String
-    var conditions: [String: String]
-    var appliedAt: Date
-    var sourceFileName: String
-}
-
-/// User-created grouping of measurements within a single workflow.
-/// Pure UI organisation — does not affect search, analysis, or plotting.
-struct MeasurementSet: Codable, Hashable, Identifiable, Sendable {
-    var id: String
-    var name: String
-    /// Workflow ID this set belongs to (e.g. "ahe", "3w"). Matches AppliedMeasurement.workflow.
-    var workflow: String
-    /// Ordered list of sourceFileName values belonging to this set.
-    var memberFileNames: [String]
-    var createdAt: Date
 }
 
 /// Compact permanent receipt for a phone operation applied atomically to a Sample's `sample.json`.
@@ -244,10 +226,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     var sourceSheetName: String?
     var sourceRowNumber: Int?
     var updatedAt: Date
-    // Runtime-only V2.6 projection from sidecar scans.
-    var appliedMeasurements: [AppliedMeasurement] = []
-    // Runtime-only: user-created measurement sets loaded from measurement_sets.json.
-    var measurementSets: [MeasurementSet] = []
 
     // Stable machine identity & provenance fields
     var sampleUID: String? = nil
@@ -341,8 +319,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         sourceSheetName: String? = nil,
         sourceRowNumber: Int? = nil,
         updatedAt: Date,
-        appliedMeasurements: [AppliedMeasurement] = [],
-        measurementSets: [MeasurementSet] = [],
         sampleUID: String? = nil,
         legacySampleKey: String? = nil,
         origin: String? = nil,
@@ -364,8 +340,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         self.sourceSheetName = sourceSheetName
         self.sourceRowNumber = sourceRowNumber
         self.updatedAt = updatedAt
-        self.appliedMeasurements = appliedMeasurements
-        self.measurementSets = measurementSets
         self.sampleUID = sampleUID
         self.legacySampleKey = legacySampleKey
         self.origin = origin
@@ -418,8 +392,6 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
         sourceSheetName = try container.decodeIfPresent(String.self, forKey: .sourceSheetName)
         sourceRowNumber = try container.decodeIfPresent(Int.self, forKey: .sourceRowNumber)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-        appliedMeasurements = []
-        measurementSets = []
         sampleUID = try container.decodeIfPresent(String.self, forKey: .sampleUID)
         legacySampleKey = try container.decodeIfPresent(String.self, forKey: .legacySampleKey)
         origin = try container.decodeIfPresent(String.self, forKey: .origin)
@@ -437,30 +409,7 @@ struct LibrarySample: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
-struct LibraryGrowthValueConflict: Equatable, Sendable {
-    var batchId: String
-    var sampleId: String
-    var key: String
-    var batchValue: Double
-    var sampleValue: Double
-}
-
 extension LibraryBatch {
-    static let legacyDateMetadataKey = "日期"
-    static let legacyMaterialMetadataKey = "靶"
-
-    /// Canonical growth-metadata keys owned by `LibraryBatch` (derived from `NewSampleFormSchema`).
-    static let growthMetadataKeys: Set<String> = {
-        var keys: Set<String> = ["date", "lab", "material", "attenuator"]
-        for field in NewSampleFormSchema.shared.numberFields {
-            keys.insert(field.tag)
-        }
-        for field in NewSampleFormSchema.shared.rheedFields {
-            keys.insert(field.metadataKey)
-        }
-        return keys
-    }()
-
     private static let nonGrowthBatchKeys: Set<String> = [
         "编号", "batch", "batchid", "batch id", "substrate", "衬底"
     ]
@@ -468,7 +417,7 @@ extension LibraryBatch {
     /// True when `key` is a Batch-owned growth parameter (canonical form key or legacy Registry
     /// growth column such as `日期`, `生长温度`, `靶机距`, `氧压`, `能量`, `预打/生长次数`, `靶`, `生长`).
     static func isGrowthMetadataKey(_ key: String) -> Bool {
-        if growthMetadataKeys.contains(key) {
+        if LibraryFieldOwnershipRuleBook.growthMetadataKeys.contains(key) {
             return true
         }
         let normalized = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -479,24 +428,6 @@ extension LibraryBatch {
             return true
         }
         return LibraryFieldOwnershipRuleBook.shared.scope(for: key) == .batch
-    }
-
-    /// Reports any growth numeric tag conflicts between this Batch and a legacy V1 Sample
-    /// without auto-selecting a side. Used to block V2 merge/migration while keeping V1 readable.
-    func growthConflicts(with sample: LibrarySample) -> [LibraryGrowthValueConflict] {
-        var conflicts: [LibraryGrowthValueConflict] = []
-        for (key, batchVal) in numericTags.sorted(by: { $0.key < $1.key }) {
-            if let sampleVal = sample.numericTags[key], sampleVal != batchVal {
-                conflicts.append(LibraryGrowthValueConflict(
-                    batchId: id,
-                    sampleId: sample.id,
-                    key: key,
-                    batchValue: batchVal,
-                    sampleValue: sampleVal
-                ))
-            }
-        }
-        return conflicts
     }
 }
 

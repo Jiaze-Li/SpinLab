@@ -12,7 +12,8 @@ struct InboxDraftAuditTests {
     func saveRecordsEditedValues() throws {
         let audit = RecordingAuditLogger()
         let pending = makePending(sourcePath: "/data/PN120_001_0deg_3w/PN120_001_0deg_3w.csv")
-        let libraryRoot = FileManager.default.temporaryDirectory.appendingPathComponent("library-\(UUID().uuidString)")
+        let libraryRoot = try AssetTestSupport.makeScenario().root
+        defer { try? FileManager.default.removeItem(at: libraryRoot) }
         let draft = makeDraft(conditions: ["temperature": "300 K", "device": "0deg"])
         let routingDraft = PendingRoutingDraft(fileSampleKey: "PN120_001", channelSampleKeyOverrides: ["ch2": "PN120_002"])
 
@@ -38,7 +39,7 @@ struct InboxDraftAuditTests {
             "channelSampleOverrides": "ch2=PN120_002"
         ])
         // Nothing was written next to the Library: the recorder only hands the event to the logger.
-        #expect(!FileManager.default.fileExists(atPath: libraryRoot.path))
+        #expect(!FileManager.default.fileExists(atPath: libraryRoot.appending(path: "Logs/import_audit.log").path))
     }
 
     @Test("a revert is recorded as its own edit")
@@ -73,7 +74,8 @@ struct InboxDraftAuditTests {
         )
         var draft = makeDraft(conditions: ["temperature": "300 K"])
         draft.v2Targets = [V2IngestTarget(sampleUID: "uid-pn120-001")]
-        let libraryRoot = FileManager.default.temporaryDirectory.appendingPathComponent("library-\(UUID().uuidString)")
+        let libraryRoot = try AssetTestSupport.makeScenario().root
+        defer { try? FileManager.default.removeItem(at: libraryRoot) }
 
         store.recordDraftEdit(
             .save, pending: pending, draft: draft,
@@ -102,29 +104,25 @@ struct InboxDraftAuditTests {
     @Test("Apply records the confirmed draft before any apply event of that file")
     func applyRecordsConfirmationFirst() async throws {
         let audit = RecordingAuditLogger()
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("spinlab-draft-audit-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let libraryRoot = root.appendingPathComponent("library", isDirectory: true)
-        // The source file is missing, so the apply fails after the confirmation and writes nothing.
-        let pending = makePending(sourcePath: root.appendingPathComponent("PN120_001_0deg_3w.csv").path)
+        let scenario = try AssetTestSupport.makeScenario()
+        let libraryRoot = scenario.root
+        defer { try? FileManager.default.removeItem(at: libraryRoot) }
+        let pending = makePending(sourcePath: libraryRoot.appendingPathComponent("missing.csv").path)
         let target = SpinLabDomain.RouteTarget(sampleId: "PN120||STO|001", channels: ["file"])
-        let draft = makeDraft(conditions: ["temperature": "300 K"])
+        var draft = makeDraft(conditions: ["temperature": "300 K"])
+        draft.v2Targets = [V2IngestTarget(sampleUID: scenario.uidA)]
         let routingDraft = PendingRoutingDraft(fileSampleKey: "PN120_001", channelSampleKeyOverrides: [:])
         let context = ApplyCoordinator.ApplyContext(
             pendingImports: [pending],
             routingSnapshots: [pending.id: matchedSnapshot(targets: [target])],
-            libraryIndex: LibraryIndex(
-                createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0),
-                registryInternalPath: nil, registrySourcePath: nil, batches: [], samples: []
-            ),
+            libraryIndex: try scenario.store.syncIndexFromFilesystem(rootURL: libraryRoot),
             libraryRootURL: libraryRoot
         )
 
         let outcome = await ApplyCoordinator().apply(
             scope: .selected(pending.id),
             context: context,
-            libraryStore: LibraryStore(),
+            libraryStore: scenario.store,
             applyService: InboxArchiveApplyService(auditLogger: audit),
             draftFor: { $0 == pending.id ? draft : nil },
             routingDrafts: [pending.id: routingDraft]
@@ -138,14 +136,77 @@ struct InboxDraftAuditTests {
         let confirmed = try #require(audit.importEvents.first)
         #expect(confirmed.libraryRootURL == libraryRoot)
         #expect(confirmed.event.result == "confirmed")
-        #expect(confirmed.event.targetDrawers == ["PN120||STO|001"])
+        #expect(confirmed.event.targetDrawers == [scenario.uidA])
         #expect(confirmed.event.metadata["conditions"] == "temperature=300 K")
         #expect(confirmed.event.metadata["fileSampleKey"] == "PN120_001")
         #expect(audit.importEvents.last?.event.result == "failed")
     }
 
+    @Test("Apply refuses an old Library before confirming or writing any files")
+    func rejectUnsupportedLibrary() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let batches = root.appending(path: "batches")
+        try FileManager.default.createDirectory(at: batches, withIntermediateDirectories: true)
+        let audit = RecordingAuditLogger()
+        let pending = makePending(sourcePath: root.appending(path: "missing.csv").path)
+        let target = SpinLabDomain.RouteTarget(sampleId: "PN120||STO|001", channels: ["file"])
+        let context = ApplyCoordinator.ApplyContext(
+            pendingImports: [pending],
+            routingSnapshots: [pending.id: matchedSnapshot(targets: [target])],
+            libraryIndex: LibraryIndex(
+                createdAt: Date(), updatedAt: Date(), registryInternalPath: nil,
+                registrySourcePath: nil, batches: [], samples: []
+            ),
+            libraryRootURL: root
+        )
+        let service = InboxArchiveApplyService(auditLogger: audit)
+        let outcome = await ApplyCoordinator().apply(
+            scope: .all, context: context, libraryStore: LibraryStore(), applyService: service
+        )
+        guard case .failure = outcome else {
+            Issue.record("An old Library must not accept Apply")
+            return
+        }
+        #expect(throws: LibraryLayoutError.self) {
+            _ = try service.apply(pending: pending, libraryStore: LibraryStore(), libraryRootURL: root)
+        }
+        #expect(audit.importEvents.isEmpty)
+        service.draftAudit.record(.save, pending: pending, draft: nil, routingDraft: nil, targets: [], libraryRootURL: root)
+        let saved = try #require(audit.importEvents.first)
+        #expect(saved.libraryRootURL == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["batches"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: batches.path).isEmpty)
+    }
+
+    @Test("migration markers disable Apply and Library audit mirroring", arguments: ["migrated_to.json", "migration_in_progress.json"])
+    func blockedRootGetsNoAuditMirror(marker: String) throws {
+        let scenario = try AssetTestSupport.makeScenario()
+        defer { try? FileManager.default.removeItem(at: scenario.root) }
+        let sentinel = scenario.root.appending(path: "_spinlab").appending(path: marker)
+        try Data("blocked".utf8).write(to: sentinel)
+        let audit = RecordingAuditLogger()
+        let service = InboxArchiveApplyService(auditLogger: audit)
+        let pending = makePending(sourcePath: scenario.root.appending(path: "missing.csv").path)
+        var draft = makeDraft(conditions: [:])
+        draft.v2Targets = [V2IngestTarget(sampleUID: scenario.uidA)]
+        #expect(throws: AppError.self) {
+            _ = try service.apply(pending: pending, libraryStore: scenario.store, libraryRootURL: scenario.root, draft: draft)
+        }
+        #expect(audit.importEvents.isEmpty)
+        service.draftAudit.record(
+            .revert, pending: pending, draft: draft, routingDraft: nil, targets: [scenario.uidA],
+            libraryRootURL: scenario.root
+        )
+        let logged = try #require(audit.importEvents.first)
+        #expect(logged.libraryRootURL == nil)
+        #expect(try Data(contentsOf: sentinel) == Data("blocked".utf8))
+    }
+
     @Test("an item Apply does not take is not recorded as confirmed")
-    func ineligibleItemIsNotConfirmed() async {
+    func ineligibleItemIsNotConfirmed() async throws {
+        let scenario = try AssetTestSupport.makeScenario()
+        defer { try? FileManager.default.removeItem(at: scenario.root) }
         let audit = RecordingAuditLogger()
         let pending = makePending(sourcePath: "/data/PN120_001_0deg_3w.csv")
         let context = ApplyCoordinator.ApplyContext(
@@ -155,7 +216,7 @@ struct InboxDraftAuditTests {
                 createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0),
                 registryInternalPath: nil, registrySourcePath: nil, batches: [], samples: []
             ),
-            libraryRootURL: FileManager.default.temporaryDirectory.appendingPathComponent("library-\(UUID().uuidString)")
+            libraryRootURL: scenario.root
         )
 
         let outcome = await ApplyCoordinator().apply(

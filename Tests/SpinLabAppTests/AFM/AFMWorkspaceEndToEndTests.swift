@@ -4,7 +4,7 @@ import Testing
 @testable import SpinLabDomain
 
 /// The AFM workspace from the file to the saved Plot, through `AFMWorkspaceStore`: Analyze, default channel,
-/// Plane Level / Line Flatten / Zero toggles without reading the file again, restore and Save to Library.
+/// Plane Level / Line Flatten / Zero toggles without reading the file again, and pack restore.
 /// The input is a synthetic `.ibw` file, so it runs on every Mac. `AFMRealDataAcceptanceTests` reads real files.
 @Suite("AFM workspace end-to-end")
 struct AFMWorkspaceEndToEndTests {
@@ -37,7 +37,7 @@ struct AFMWorkspaceEndToEndTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = AFMWorkspaceStore(workflowID: "afm")
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
@@ -85,7 +85,7 @@ struct AFMWorkspaceEndToEndTests {
         store.lastLibraryRootPath = "/tmp/afm-pack-test-library"
 
         let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
+            fileHitID: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
             workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
             batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
             conditions: [:], channels: [], appliedAt: .distantPast
@@ -125,49 +125,6 @@ struct AFMWorkspaceEndToEndTests {
         #expect(restoredStore.processingConfiguration.activeChannelID == config.packState.processingConfiguration.activeChannelID)
         #expect(restoredStore.parsedDataset?.channels.count == 3)
         #expect(restoredStore.packRestoreErrorMessage == nil)
-    }
-
-    @MainActor
-    @Test(
-        "AFM Save to Library succeeds after analysis and writes a real chart artifact"
-    )
-    func saveToLibrarySucceeds() async throws {
-        let url = try writeScan()
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let libDir = FileManager.default.temporaryDirectory.appendingPathComponent("afm-save-test-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: libDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: libDir) }
-
-        let store = AFMWorkspaceStore(workflowID: "afm")
-        store.lastLibraryRootPath = libDir.path
-
-        let hit = WorkflowMeasurementSearchHit(
-            sidecarPath: "\(url.path).spinlab.json", measurementFilePath: url.path, sourceFilePath: url.path,
-            workflowID: "afm", workflowDisplayName: "AFM", workflowCanonicalID: "afm",
-            batchID: "B1", sampleKey: "B1|b|STO|001", sampleSubstrate: "STO",
-            conditions: [:], channels: [], appliedAt: .distantPast
-        )
-        let snapshot = WorkbenchSelectedHitsSnapshot( selectedHits: [hit]
-        )
-        store.runAnalysis(selectedHitsSnapshot: snapshot)
-        await waitUntil { !store.isAnalyzing && store.renderedImageData != nil }
-
-        guard store.renderedImageData != nil else {
-            Issue.record("AFM analysis produced no image — cannot test save")
-            return
-        }
-
-        store.persistToLibrary()
-        await waitUntil(polls: 3_000) { store.persistenceOutcome != nil }
-
-        guard case .success = store.persistenceOutcome else {
-            Issue.record("Expected .success; got \(String(describing: store.persistenceOutcome))")
-            return
-        }
-        #expect(store.saveMessage == "Saved to Library.")
-
-        let writtenFiles = (try? FileManager.default.subpathsOfDirectory(atPath: libDir.path)) ?? []
-        #expect(writtenFiles.contains { $0.hasSuffix(".png") }, "Save must write a real chart PNG artifact to the library root")
     }
 
     @Test("legacy/missing AFM pack fields decode to V1 defaults")

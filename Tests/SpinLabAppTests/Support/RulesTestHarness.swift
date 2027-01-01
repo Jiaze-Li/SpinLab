@@ -63,8 +63,7 @@ func loadSeededRulesForTest(prefix: String = "SL-seeded-rules") -> RuleLoader.Lo
     try! withTempRulesDirectory(prefix: prefix) { directoryURL, paths in
         RulesBookSeeding.seedMissingRuleFilesIfNeeded(paths: paths)
         RulesBootstrapper.seedLibraryImportRulesIfNeeded(paths: paths)
-        let internalPaths = AppInternalPaths(appSupportDirectoryURL: directoryURL)
-        return RuleLoader().load(from: paths, internalPaths: internalPaths)
+        return RuleLoader().load(from: paths)
     }
 }
 
@@ -140,4 +139,17 @@ func writeMinimalRulesBook(
     try """
     {"version":1,"workflows":[],"measurementTagRules":[]}
     """.data(using: .utf8)!.write(to: paths.workflowURL)
+}
+
+extension RuleLoader {
+    static var currentInternalPaths: AppInternalPaths { snapshot().internalPaths }
+
+    func load(from bookPaths: RulesConfigPaths?) -> LoadResult {
+        load(bookPaths: bookPaths)
+    }
+
+    func load() -> LoadResult {
+        let snapshot = Self.snapshot()
+        return load(from: snapshot.bookPaths)
+    }
 }

@@ -96,6 +96,9 @@ struct NativeSampleCreationService {
         let completeIndex: LibraryIndex
         do {
             completeIndex = try libraryStore.readOnlyCompleteIndex(rootURL: rootURL)
+            if libraryStore.resolveLayout(at: rootURL) == .uninitialized {
+                try libraryStore.ensureRootDirectories(at: rootURL)
+            }
         } catch {
             return .failure(error: .unreadableLibrary(error.localizedDescription))
         }
@@ -201,21 +204,14 @@ struct NativeSampleCreationService {
             finalDisplayName = "\(canonicalBatchId) - Sample"
         }
 
-        let isV2 = libraryStore.resolveLayout(at: rootURL).isV2
         let sampleMetadata: [String: String]
         let sampleNumericTags: [String: Double]
         let sampleNumericDisplay: [String: String]
-        if isV2 {
-            // In V2, growth parameters belong exclusively to Batch; Sample only keeps
-            // non-growth metadata (e.g. legacy phone purpose/note) and its own identity/results.
-            sampleMetadata = draft.metadata.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
-            sampleNumericTags = [:]
-            sampleNumericDisplay = [:]
-        } else {
-            sampleMetadata = draft.metadata
-            sampleNumericTags = draft.numericTags
-            sampleNumericDisplay = draft.numericDisplay
-        }
+        // In V2, growth parameters belong exclusively to Batch; Sample only keeps
+        // non-growth metadata (e.g. legacy phone purpose/note) and its own identity/results.
+        sampleMetadata = draft.metadata.filter { !LibraryBatch.isGrowthMetadataKey($0.key) }
+        sampleNumericTags = [:]
+        sampleNumericDisplay = [:]
 
         let sample = LibrarySample(
             id: sampleId,
@@ -230,22 +226,14 @@ struct NativeSampleCreationService {
             numericTags: sampleNumericTags,
             numericDisplay: sampleNumericDisplay,
             updatedAt: now,
-            appliedMeasurements: [],
-            measurementSets: [],
             sampleUID: sampleUID,
             origin: "native",
             notes: draft.notes
         )
         // 7. Batch preparation:
-        // Both V1 and V2 persist growth parameters on a newly created Batch so the Batch record
-        // is always populated consistently across layouts.
         var batch: LibraryBatch
         if var existingBatch = existingBatchMatch {
-            if !isV2 && !existingBatch.sampleKeys.contains(sampleId) {
-                existingBatch.sampleKeys.append(sampleId)
-            } else if isV2 {
-                existingBatch.sampleKeys = []
-            }
+            existingBatch.sampleKeys = []
             existingBatch.updatedAt = now
             batch = existingBatch
         } else {
@@ -257,39 +245,15 @@ struct NativeSampleCreationService {
                 metadata: batchMetadata,
                 numericTags: draft.numericTags,
                 numericDisplay: draft.numericDisplay,
-                sampleKeys: isV2 ? [] : [sampleId],
+                sampleKeys: [],
                 updatedAt: now,
                 origin: "native"
             )
         }
 
         // 8. Atomic creation with full batch, sample, and index rollback protection:
-        let preferredBatchURL = libraryStore.preferredBatchDirectoryURL(rootURL, batchID: canonicalBatchId)
-        let legacyBatchURL = libraryStore.legacyBatchDirectoryURL(rootURL, batchID: canonicalBatchId)
-        let batchExistedBefore: Bool
-        let isLegacyLayout: Bool
-        if isV2 {
-            batchExistedBefore = fileManager.fileExists(atPath: batchURL.path)
-            isLegacyLayout = false
-        } else {
-            let preferredExistedBefore = fileManager.fileExists(atPath: preferredBatchURL.path)
-            let legacyExistedBefore = fileManager.fileExists(atPath: legacyBatchURL.path)
-            if preferredExistedBefore && legacyExistedBefore && preferredBatchURL.path != legacyBatchURL.path {
-                return .failure(error: .directoryCollision(
-                    "Batch '\(canonicalBatchId)' exists in multiple physical layouts ('\(preferredBatchURL.path)' and '\(legacyBatchURL.path)'). Refusing mutation to avoid ambiguous data modification."
-                ))
-            }
-            batchExistedBefore = preferredExistedBefore || legacyExistedBefore
-            isLegacyLayout = legacyExistedBefore && !preferredExistedBefore
-        }
-
-        let prefixURL = batchURL.deletingLastPathComponent()
-        let prefixExistedBefore = fileManager.fileExists(atPath: prefixURL.path)
-
-        let samplesDir = isV2
-            ? libraryStore.v2SamplesDirectoryURL(rootURL)
-            : batchURL.appending(path: "samples", directoryHint: .isDirectory)
-        let samplesDirExistedBefore = fileManager.fileExists(atPath: samplesDir.path)
+        let batchExistedBefore = fileManager.fileExists(atPath: batchURL.path)
+        let samplesDir = libraryStore.v2SamplesDirectoryURL(rootURL)
 
         let sampleURL = libraryStore.sampleDirectoryURL(rootURL, batchID: canonicalBatchId, sampleKey: sampleId)
         let sampleExistedBefore = fileManager.fileExists(atPath: sampleURL.path)
@@ -311,20 +275,6 @@ struct NativeSampleCreationService {
             }
         }
 
-        // Orphan Artifact Preflight (AC4 & S3, V1 only):
-        if !isV2 {
-            let (isOrphan, orphanPath) = LibraryMutationSafetyGuard.detectOrphanArtifact(
-                sampleKey: sampleId,
-                rootURL: rootURL,
-                fileManager: fileManager
-            )
-            if isOrphan {
-                return .failure(error: .orphanArtifactCollision(
-                    "Orphan artifact detected at '\(orphanPath ?? "samples/\(sampleId)/_spinlab")'. Re-creation of locator '\(sampleId)' is blocked to prevent inheriting unverified legacy artifacts."
-                ))
-            }
-        }
-
         // Snapshot index state before any mutation:
         let indexURL = libraryStore.indexFileURL(rootURL)
         let indexExistedBefore = fileManager.fileExists(atPath: indexURL.path)
@@ -332,9 +282,8 @@ struct NativeSampleCreationService {
 
         // Path Containment Preflight:
         // Validate that all generated paths are strictly contained within library root
-        // and expected parent directories, distinguishing V2, preferred V1, and legacy V1 batch layouts,
         // and ensuring no symbolic links exist that could bypass boundary checks.
-        let batchesURL = isV2 ? libraryStore.v2BatchesDirectoryURL(rootURL) : libraryStore.batchesDirectoryURL(rootURL)
+        let batchesURL = libraryStore.v2BatchesDirectoryURL(rootURL)
         guard libraryStore.isPathContained(batchesURL, within: rootURL) else {
             return .failure(error: .pathContainmentViolation("Batches directory '\(batchesURL.path)' escapes library root '\(rootURL.path)'."))
         }
@@ -350,28 +299,11 @@ struct NativeSampleCreationService {
         }
 
         // 2. Layout Structure & Containment Verification:
-        if isV2 {
-            guard libraryStore.isPathContained(samplesDir, within: rootURL) else {
-                return .failure(error: .pathContainmentViolation("V2 samples directory '\(samplesDir.path)' escapes library root '\(rootURL.path)'."))
-            }
-            guard batchURL.deletingLastPathComponent().standardizedFileURL.path == batchesURL.standardizedFileURL.path else {
-                return .failure(error: .pathContainmentViolation("V2 batch directory '\(batchURL.path)' is not directly inside records/batches."))
-            }
-        } else if isLegacyLayout {
-            // Legacy batch layout: <root>/batches/<batchID>
-            // batchURL is located directly inside batchesURL without a separate prefix directory (prefixURL == batchesURL).
-            guard batchURL.deletingLastPathComponent().standardizedFileURL.path == batchesURL.standardizedFileURL.path else {
-                return .failure(error: .pathContainmentViolation("Legacy batch directory '\(batchURL.path)' is not directly inside batches directory '\(batchesURL.path)'."))
-            }
-        } else {
-            // Preferred batch layout: <root>/batches/<prefix>/<batchID>
-            // prefixURL must be strictly inside batchesURL, and batchURL must be strictly inside prefixURL.
-            guard libraryStore.isPathContained(prefixURL, within: batchesURL) else {
-                return .failure(error: .pathContainmentViolation("Batch prefix directory '\(prefixURL.path)' escapes batches directory '\(batchesURL.path)'."))
-            }
-            guard libraryStore.isPathContained(batchURL, within: prefixURL) else {
-                return .failure(error: .pathContainmentViolation("Batch directory '\(batchURL.path)' escapes prefix directory '\(prefixURL.path)'."))
-            }
+        guard libraryStore.isPathContained(samplesDir, within: rootURL) else {
+            return .failure(error: .pathContainmentViolation("V2 samples directory '\(samplesDir.path)' escapes library root '\(rootURL.path)'."))
+        }
+        guard batchURL.deletingLastPathComponent().standardizedFileURL.path == batchesURL.standardizedFileURL.path else {
+            return .failure(error: .pathContainmentViolation("V2 batch directory '\(batchURL.path)' is not directly inside records/batches."))
         }
 
         guard libraryStore.isPathContained(batchURL, within: batchesURL) else {
@@ -416,20 +348,6 @@ struct NativeSampleCreationService {
                     rollbackFailures.append("Rollback refused to remove sample drawer outside library root: \(sampleURL.path)")
                 }
             }
-            if !isV2 && !samplesDirExistedBefore && fileManager.fileExists(atPath: samplesDir.path) {
-                if libraryStore.isPathContained(samplesDir, within: rootURL) {
-                    let remaining = (try? fileManager.contentsOfDirectory(atPath: samplesDir.path)) ?? []
-                    if remaining.isEmpty {
-                        do {
-                            try fileManager.removeItem(at: samplesDir)
-                        } catch {
-                            rollbackFailures.append("Failed to clean up empty samples directory: \(error.localizedDescription)")
-                        }
-                    }
-                } else {
-                    rollbackFailures.append("Rollback refused to remove samples directory outside library root: \(samplesDir.path)")
-                }
-            }
 
             // 2. Roll back batch state: never the folder of a Batch that has a record or anything else in it.
             do {
@@ -437,20 +355,6 @@ struct NativeSampleCreationService {
                 if !batchExistedBefore { try libraryStore.batchRecords.removeEmptyFolder(batchURL) }
             } catch {
                 rollbackFailures.append("Failed to restore batch '\(canonicalBatchId)': \(error.localizedDescription)")
-            }
-            if !batchExistedBefore && !isV2 && !prefixExistedBefore && !isLegacyLayout {
-                if libraryStore.isPathContained(prefixURL, within: batchesURL) {
-                    let remaining = (try? fileManager.contentsOfDirectory(atPath: prefixURL.path)) ?? []
-                    if remaining.isEmpty {
-                        do {
-                            try fileManager.removeItem(at: prefixURL)
-                        } catch {
-                            rollbackFailures.append("Failed to clean up empty prefix directory: \(error.localizedDescription)")
-                        }
-                    }
-                } else {
-                    rollbackFailures.append("Rollback refused to remove prefix directory outside library root: \(prefixURL.path)")
-                }
             }
 
             // 3. Roll back LibraryIndex
@@ -535,8 +439,6 @@ struct NativeSampleCreationService {
         if let batchChange { batchChanged(batchChange) }
         return .success(sample: sample, batch: batch, syncedIndex: syncedIndex)
     }
-
-    static func makeSampleUID() -> String { SampleIdentityRule.makeRandomUID() }
 
     static func isValidSampleUID(_ value: String) -> Bool { SampleIdentityRule.isValidUID(value) }
 

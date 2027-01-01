@@ -66,16 +66,13 @@ final class WorkbenchFeatureStore {
                     } ?? []
                 }
             },
-            chartLinkedBasenamesForSample: { [weak self] sampleKey in
+            linkedDatasetIDs: { [weak self] in
                 guard let self else { return [] }
                 let settings = await MainActor.run { self.liveLibrarySettingsProvider?() ?? self.trackerLibrarySettings }
                 guard let rootPath = settings.rootPath, !rootPath.isEmpty else { return [] }
-                return LibraryRootAccess().withAccess(settings: settings) { rootURL in
-                    let resolver = LibraryPathResolver(libraryRootURL: rootURL)
-                    guard let index = LoadMeasurementPlotIndexUseCase(pathResolver: resolver).execute(sampleKey: sampleKey) else {
-                        return []
-                    }
-                    return Set(index.entries.keys)
+                return try LibraryRootAccess().withAccess(settings: settings) { rootURL in
+                    let plots = try LibraryAssetService(libraryStore: LibraryStore()).listPlots(rootURL: rootURL)
+                    return Set(plots.flatMap { $0.inputs.map(\.datasetID) })
                 }
             },
             coverageProvider: { [weak self] in
@@ -175,8 +172,7 @@ final class WorkbenchFeatureStore {
 
         self.aheWorkspace        = AHEWorkspaceStore(workflowID: WorkflowKey.ahe.rawValue)
         self.threeOmegaWorkspace = ThreeOmegaWorkspaceStore(
-            workflowID: WorkflowKey.threeOmega.rawValue,
-            relatedRTWorkflowID: WorkflowKey.rt.rawValue
+            workflowID: WorkflowKey.threeOmega.rawValue
         )
         self.xyRotationWorkspace = XYRotationWorkspaceStore(workflowID: WorkflowKey.xyRotation.rawValue)
         self.ivWorkspace         = IVWorkspaceStore(workflowID: WorkflowKey.iv.rawValue)
@@ -260,7 +256,6 @@ final class WorkbenchFeatureStore {
         threeOmegaV3Method: String? = nil,
         threeOmegaTitleTemplate: String? = nil,
         threeOmegaMinGapFraction: Double? = nil,
-        threeOmegaRTSidecarPath: String? = nil,
         threeOmegaFitRanges: [ThreeOmegaFitRange]? = nil,
         threeOmegaPlotLegendPoints: [String: [Double]]? = nil,
         aheTitleTemplate: String? = nil,
@@ -312,7 +307,6 @@ final class WorkbenchFeatureStore {
         }
         if let t = threeOmegaTitleTemplate { threeOmegaWorkspace.titleTemplate = t }
         if let v = threeOmegaMinGapFraction { threeOmegaWorkspace.minGapFraction = v }
-        if let p = threeOmegaRTSidecarPath { threeOmegaWorkspace.pendingRTSidecarPath = p }
         if let ranges = threeOmegaFitRanges, !ranges.isEmpty { threeOmegaWorkspace.fitRanges = ranges }
         if let t = aheTitleTemplate { aheWorkspace.titleTemplate = t }
         if let v = aheMinGapFraction { aheWorkspace.minGapFraction = v }

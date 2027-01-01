@@ -41,7 +41,14 @@ final class MainWindowReopener {
     }
 }
 
+@MainActor
 final class SpinLabAppDelegate: NSObject, NSApplicationDelegate {
+    let updates = UpdateRestart()
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        updates.shouldTerminate(sender)
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // All windows, not only visible ones: a minimized main window must be restored by
         // AppKit's default (return true), not duplicated.

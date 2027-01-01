@@ -78,9 +78,11 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Rules/UI/Components/RuleExpandableRow.swift` — expandable row shared by the sections
 - `Sources/SpinLabApp/Rules/UI/Components/RulesPanelErrorMatching.swift` — maps save errors to rows
 - `Sources/SpinLabApp/Rules/UI/Components/SaveErrorsBadge.swift` — save error count badge
-- `Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift` — chosen book folder, startup preparation
+- `Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift` — chosen book folder and settings persistence
+- `Sources/SpinLabApp/Rules/Logic/RulesBookSettings+Startup.swift` — startup preparation and cache reload
+- `Sources/SpinLabApp/Rules/Logic/RulesFileDrafts.swift` — shared workflow and registry file models
 - `Sources/SpinLabApp/Rules/Storage/RulesBookSeeding.swift` — seeds missing required files; migration target versions
-- `Sources/SpinLabApp/Rules/Logic/RulesConfigPaths.swift` — file names in the book
+- `Sources/SpinLabApp/Rules/Storage/RulesConfigPaths.swift` — file names in the book
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper.swift` — migration and seed namespace
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+MigrationOrchestration.swift` — reads, migrates, verifies and atomically writes the book
 - `Sources/SpinLabApp/Rules/Logic/RulesBootstrapper+SampleIdentificationMigration.swift` — `sample_identification.json` v1 → v5
@@ -97,6 +99,5 @@ Runs at launch and whenever a book is chosen, before anything derives state from
 - `Sources/SpinLabApp/Library/Assets/MeasurementMappingBook.swift` — Mapping Book schema, loader and checks
 - `Sources/SpinLabApp/Library/Assets/MeasurementMappingConfiguration.swift` — enabled workflows and where the book is read
 - `Sources/SpinLabCore/AppInternalPaths.swift` — Application Support paths for rules state files
-- `Sources/SpinLabDomain/Sidecar/RuleRef.swift` — rule reference recorded in sidecars
+- `Sources/SpinLabDomain/Measurement/RuleRef.swift` — references to filename rules
 - `Sources/SpinLabDomain/Capabilities/AuditLogging.swift` — audit logging capability (Rules Book save events)
-- `Sources/SpinLabDomain/Capabilities/AppLogging.swift` — injectable general logging capability

@@ -161,7 +161,7 @@ struct ResearchTopicStoreTests {
         try Data(#"{"version":1}"#.utf8).write(to: v1.appending(path: "_spinlab/layout_version.json"))
         let v1Result = try ResearchTopicService(rootURL: v1, assets: f.scenario.service, lease: LibraryWriteLease(lockDirectory: f.leaseDirectory))
             .save(draft: f.week1(), figuresFolder: nil, filling: ResearchEvidenceStandIn())
-        #expect(v1Result.state == "refused" && v1Result.problems.first?.contains("V1") == true)
+        #expect(v1Result.state == "refused" && v1Result.problems.first == LibraryLayoutError.legacyLibrary.localizedDescription)
         #expect(!FileManager.default.fileExists(atPath: v1.appending(path: "records").path))
     }
 

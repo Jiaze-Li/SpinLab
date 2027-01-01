@@ -11,6 +11,6 @@ struct AnalysisDatasetSummary: Equatable, Sendable {
     let sampleDisplayName: String
     let batchID: String
     let substrate: String
-    /// The owner Sample's key (`sample.id`), as a V1 sidecar hit carries it; never identity.
+    /// The owner Sample's key (`sample.id`); never identity.
     var sampleKey: String = ""
 }

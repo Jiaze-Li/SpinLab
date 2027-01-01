@@ -51,7 +51,7 @@ struct WebPublishHoldTests {
 
         func write(_ site: Site) throws {
             let data = try JSONEncoder().encode(site)
-            try data.write(to: library.appending(path: "index/library_index.json"), options: .atomic)
+            try data.write(to: library.appending(path: "index/fixture-site.json"), options: .atomic)
         }
 
         @discardableResult
@@ -82,7 +82,7 @@ struct WebPublishHoldTests {
         }
         LibraryWriteLease.shared.acquire(rootURL: fixture.library)
         let store = LibraryStore()
-        store.ensureRoot(at: fixture.library)
+        try store.initializeV2Library(at: fixture.library)
         _ = try LibraryIdentityService.ensureLibraryId(rootURL: fixture.library, libraryStore: store)
         LibraryWriteLease.shared.release()
         try fixture.write(Site())
@@ -97,7 +97,7 @@ struct WebPublishHoldTests {
         value = lambda flag: pathlib.Path(sys.argv[sys.argv.index(flag) + 1])
         data = value("--output-dir") / "data"
         data.mkdir(parents=True, exist_ok=True)
-        shutil.copy(value("--library-root") / "index/library_index.json", data / "library.json")
+        shutil.copy(value("--library-root") / "index/fixture-site.json", data / "library.json")
         """.write(to: fixture.publishRoot.appending(path: "scripts/export_static_library.py"), atomically: true, encoding: .utf8)
         // Fails while a file named invalid lies in the Library.
         try """

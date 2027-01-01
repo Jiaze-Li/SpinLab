@@ -9,7 +9,7 @@ struct LibraryTrashAndTieredDeletionTests {
     private func makeTempRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-trash-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try LibraryStore().initializeV2Library(at: root)
         return root
     }
 
@@ -20,7 +20,6 @@ struct LibraryTrashAndTieredDeletionTests {
         metadata: [String: String] = [:],
         numericTags: [String: Double] = [:],
         numericDisplay: [String: String] = [:],
-        appliedMeasurements: [AppliedMeasurement] = [],
         origin: String? = "native",
         deletedAt: Date? = nil
     ) -> LibrarySample {
@@ -37,9 +36,7 @@ struct LibraryTrashAndTieredDeletionTests {
             numericTags: numericTags,
             numericDisplay: numericDisplay,
             updatedAt: Date(),
-            appliedMeasurements: appliedMeasurements,
-            measurementSets: [],
-            sampleUID: UUID().uuidString,
+            sampleUID: SampleIdentityRule.makeRandomUID(),
             legacySampleKey: nil,
             origin: origin,
             deletedAt: deletedAt
@@ -103,45 +100,14 @@ struct LibraryTrashAndTieredDeletionTests {
         try store.createDrawer(for: numericSample, batch: makeBatch(sampleKeys: ["PN101-NUM"]), rootURL: root)
         #expect(checker.evaluate(sample: numericSample, rootURL: root, libraryStore: store).requiresConfirmation == true)
 
-        // 4. Drawer file present (e.g., measurement sidecar)
+        // 4. Drawer file present
         let fileSample = makeSample(id: "PN101-FILE")
         try store.createDrawer(for: fileSample, batch: makeBatch(sampleKeys: ["PN101-FILE"]), rootURL: root)
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "PN101", sampleKey: "PN101-FILE")
-        let measurementFile = sampleDir.appending(path: "measurements/ahe.dat")
+        let sampleDir = store.drawerRootURL(for: fileSample, rootURL: root)
+        let measurementFile = sampleDir.appending(path: "ahe.dat")
         try Data("x,y\n1,2\n".utf8).write(to: measurementFile)
         #expect(checker.evaluate(sample: fileSample, rootURL: root, libraryStore: store).requiresConfirmation == true)
 
-        // 5. Results index present
-        let chartSample = makeSample(id: "PN101-CHART")
-        try store.createDrawer(for: chartSample, batch: makeBatch(sampleKeys: ["PN101-CHART"]), rootURL: root)
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let chartIndexStore = LibraryChartIndexStore(layout: layout)
-        let ref = WorkbenchResultReference(
-            chartIdentityKey: "chart-1",
-            chartImagePath: "samples/PN101-CHART/charts/chart-1.png",
-            manifestPath: "samples/PN101-CHART/charts/chart-1.manifest.json",
-            workflowID: "AHE",
-            generatedAt: Date()
-        )
-        let resultsIndex = WorkbenchResultsIndex(sampleKey: "PN101-CHART", updatedAt: Date(), references: [ref])
-        let resultsURL = try layout.resultsIndexURL(sampleKey: "PN101-CHART")
-        try FileManager.default.createDirectory(at: resultsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try chartIndexStore.encodeResultsIndex(resultsIndex).write(to: resultsURL)
-        #expect(checker.evaluate(sample: chartSample, rootURL: root, libraryStore: store).requiresConfirmation == true)
-
-        // 6. Corrupt measurement_data.json -> fail-closed (.unreadable, requiresConfirmation == true)
-        let corruptSample = makeSample(id: "PN101-CORRUPT")
-        try store.createDrawer(for: corruptSample, batch: makeBatch(sampleKeys: ["PN101-CORRUPT"]), rootURL: root)
-        let measURL = try layout.measurementDataURL(sampleKey: "PN101-CORRUPT")
-        try FileManager.default.createDirectory(at: measURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("{not valid json".utf8).write(to: measURL)
-        let corruptResult = checker.evaluate(sample: corruptSample, rootURL: root, libraryStore: store)
-        #expect(corruptResult.requiresConfirmation == true)
-        if case .unreadable = corruptResult {
-            // expected
-        } else {
-            Issue.record("Expected .unreadable for corrupt measurement_data.json, got \(corruptResult)")
-        }
     }
 
     @Test("soft delete preserves disk files and identity, and restore brings sample back intact")
@@ -154,8 +120,8 @@ struct LibraryTrashAndTieredDeletionTests {
         let batch = makeBatch(id: "PN102", sampleKeys: ["PN102-S1"])
         try store.createDrawer(for: sample, batch: batch, rootURL: root)
 
-        let sampleDir = store.sampleDirectoryURL(root, batchID: "PN102", sampleKey: "PN102-S1")
-        let dataFile = sampleDir.appending(path: "measurements/run1.csv")
+        let sampleDir = store.drawerRootURL(for: sample, rootURL: root)
+        let dataFile = sampleDir.appending(path: "run1.csv")
         let payload = Data("H,R\n0.1,10.2\n".utf8)
         try payload.write(to: dataFile)
 
@@ -184,84 +150,7 @@ struct LibraryTrashAndTieredDeletionTests {
         #expect(restoredBatch.samples.map(\.id) == ["PN102-S1"])
     }
 
-    @Test("trashed samples are hidden from Workbench sidecar search and single-sample Gallery, while shared multi-sample charts stay visible")
-    func searchAndGalleryIsolation() throws {
-        let root = try makeTempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let store = LibraryStore()
-        let sampleA = makeSample(id: "PN103-A", displayName: "PN103-A", batchId: "PN103")
-        let sampleB = makeSample(id: "PN103-B", displayName: "PN103-B", batchId: "PN103")
-        let batch = makeBatch(id: "PN103", sampleKeys: ["PN103-A", "PN103-B"])
-        try store.createDrawer(for: sampleA, batch: batch, rootURL: root)
-        try store.createDrawer(for: sampleB, batch: batch, rootURL: root)
-
-        // Add sidecars for A and B
-        for sk in ["PN103-A", "PN103-B"] {
-            let dir = store.sampleDirectoryURL(root, batchID: "PN103", sampleKey: sk)
-            let measDir = dir.appending(path: "measurements", directoryHint: .isDirectory)
-            let sidecarURL = measDir.appending(path: "\(sk).spinlab.json")
-            let sidecar = SpinLabFileSidecar(
-                workflow: "AHE",
-                workflowDisplayName: "AHE",
-                channels: [],
-                sourceFilePath: measDir.appending(path: "\(sk).dat").path,
-                appliedAt: Date(),
-                ruleSnapshot: SidecarRuleSnapshot(
-                    ruleSetVersion: 1,
-                    ruleSetFingerprint: "test",
-                    appliedAt: Date(),
-                    fields: SidecarRuleFields(sampleID: nil, conditions: [:], substrateTags: [])
-                ),
-                sampleKey: sk
-            )
-            let enc = JSONEncoder()
-            enc.dateEncodingStrategy = .iso8601
-            try enc.encode(sidecar).write(to: sidecarURL)
-            try Data("x,y\n".utf8).write(to: measDir.appending(path: "\(sk).dat"))
-        }
-
-        // Add single-sample chart for A and shared chart for A+B
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let indexStore = LibraryChartIndexStore(layout: layout)
-        let singleRefA = WorkbenchResultReference(
-            chartIdentityKey: "single-A",
-            chartImagePath: "samples/PN103-A/charts/single-A.png",
-            manifestPath: "samples/PN103-A/charts/single-A.manifest.json",
-            workflowID: "AHE",
-            generatedAt: Date()
-        )
-        let sharedRef = WorkbenchResultReference(
-            chartIdentityKey: "shared-AB",
-            chartImagePath: "_spinlab/multi-sample/charts/shared.png",
-            manifestPath: "_spinlab/multi-sample/charts/shared.manifest.json",
-            workflowID: "AHE",
-            generatedAt: Date()
-        )
-        let urlA = try layout.resultsIndexURL(sampleKey: "PN103-A")
-        try FileManager.default.createDirectory(at: urlA.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try indexStore.encodeResultsIndex(WorkbenchResultsIndex(sampleKey: "PN103-A", updatedAt: Date(), references: [singleRefA, sharedRef])).write(to: urlA)
-
-        let urlB = try layout.resultsIndexURL(sampleKey: "PN103-B")
-        try FileManager.default.createDirectory(at: urlB.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try indexStore.encodeResultsIndex(WorkbenchResultsIndex(sampleKey: "PN103-B", updatedAt: Date(), references: [sharedRef])).write(to: urlB)
-
-        // Trash sample A
-        _ = try store.moveSampleToTrash(sample: sampleA, rootURL: root)
-
-        // Workbench sidecar search should return only B
-        let hits = try SearchWorkflowMeasurementsUseCase().execute(
-            query: WorkflowSearchQuery(rawText: "AHE"),
-            libraryRootURL: root
-        )
-        #expect(hits.map(\.sampleKey) == ["PN103-B"])
-
-        // Workflow Gallery should hide single-A and keep shared-AB
-        let gallery = WorkflowGalleryQueryService(libraryRootURL: root, workflowDefinitions: []).execute()
-        #expect(gallery.items.map(\.chartIdentityKey) == ["shared-AB"])
-    }
-
-    @Test("permanent delete requires trash, deletes only sample own folders and preserves shared multi-sample charts")
+    @Test("Permanent deletion requires Trash and preserves the other Sample")
     func permanentDeleteSafetyAndSharedChartPreservation() throws {
         let root = try makeTempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -274,42 +163,25 @@ struct LibraryTrashAndTieredDeletionTests {
         try store.createDrawer(for: sampleB, batch: batch, rootURL: root)
 
         // Non-trashed sample cannot be permanently deleted
-        #expect(throws: LibraryDrawerError.permanentDeleteRequiresTrash(sampleId: "PN105-A")) {
-            try store.permanentlyDeleteTrashedSample(sample: sampleA, rootURL: root)
+        let assets = LibraryAssetService(libraryStore: store)
+        let uid = try #require(sampleA.sampleUID)
+        #expect(throws: LibraryAssetError.sampleNotTrashed(uid)) {
+            _ = try assets.planPermanentSampleDeletion(sampleUIDs: [uid], rootURL: root)
         }
-
-        // Create shared chart and per-sample artifacts
-        let layout = LibraryArtifactLayout(libraryRootURL: root)
-        let sharedDir = root.appending(path: "_spinlab/multi-sample/charts", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: sharedDir, withIntermediateDirectories: true)
-        let sharedPNG = sharedDir.appending(path: "shared.png")
-        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: sharedPNG)
-
-        let singleDirA = root.appending(path: "samples/PN105-A/charts", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: singleDirA, withIntermediateDirectories: true)
-        try Data([0x01]).write(to: singleDirA.appending(path: "a.png"))
-
-        let resultsBURL = try layout.resultsIndexURL(sampleKey: "PN105-B")
-        try FileManager.default.createDirectory(at: resultsBURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let resultsBData = Data("{\"schemaVersion\":1}".utf8)
-        try resultsBData.write(to: resultsBURL)
 
         // Trash A then permanently delete A
         let trashedA = try store.moveSampleToTrash(sample: sampleA, rootURL: root)
-        try store.permanentlyDeleteTrashedSample(sample: trashedA, rootURL: root)
+        #expect(trashedA.isTrashed)
+        let plan = try assets.planPermanentSampleDeletion(sampleUIDs: [uid], rootURL: root)
+        _ = try assets.commitPermanentSampleDeletion(plan: plan, operationID: "delete", rootURL: root)
+        _ = try store.syncIndexFromFilesystem(rootURL: root)
 
-        let drawerA = store.sampleDirectoryURL(root, batchID: "PN105", sampleKey: "PN105-A")
+        let drawerA = store.drawerRootURL(for: sampleA, rootURL: root)
         #expect(!FileManager.default.fileExists(atPath: drawerA.path))
-        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "samples/PN105-A").path))
-
-        // Shared chart and sample B's index remain untouched
-        #expect(FileManager.default.fileExists(atPath: sharedPNG.path))
-        #expect(try Data(contentsOf: resultsBURL) == resultsBData)
-
         // batch.json and library_index.json updated
         let batchJSON = store.resolvedBatchDirectoryURL(root, batchID: "PN105").appending(path: "batch.json")
         let updatedBatch = try #require(store.decodeBatch(from: batchJSON))
-        #expect(updatedBatch.sampleKeys == ["PN105-B"])
+        #expect(updatedBatch.sampleKeys.isEmpty)
         let updatedIndex = try #require(store.loadIndex(from: root))
         #expect(updatedIndex.samples.map(\.id) == ["PN105-B"])
     }

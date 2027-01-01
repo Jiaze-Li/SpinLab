@@ -60,15 +60,6 @@ struct SampleRecordStore {
     /// Whether a file found while walking a Sample's folder is its record.
     static func isRecord(fileName: String) -> Bool { fileName == "sample.json" }
 
-    /// Copies the record byte for byte into `folder` and checks the copy.
-    func backUp(in sampleURL: URL, to folder: URL) throws {
-        let (source, copy) = (url(in: sampleURL), url(in: folder))
-        try library.fileManager.copyItem(at: source, to: copy)
-        guard library.fileManager.contentsEqual(atPath: source.path, andPath: copy.path) else {
-            throw SampleRecordError.unreadable(path: copy.path, reason: "the backup copy does not match")
-        }
-    }
-
     /// The only way to change a stored Sample. `change` checks and edits the current record; if it throws, or
     /// changes nothing, nothing is written. Returns the record as it is on disk afterwards.
     /// `change` must not take other locks.

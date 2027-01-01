@@ -18,35 +18,11 @@ enum ThreeOmegaTransportDerivedStatus: Hashable, Sendable {
     case unavailable(String)
 }
 
-/// Isolated state and actions for the 3ω AHE workflow workspace.
-///
-/// Owned by `WorkbenchFeatureStore`. Views bind directly to this store.
-/// Geometry parameters are session-only (not persisted).
-struct ThreeOmegaSaveQuestion: Identifiable {
-    let id = UUID()
-    struct Choice: Identifiable {
-        let id = UUID()
-        let title: String
-        var isDestructive = false
-        let action: @MainActor () -> Void
-    }
-
-    let title: String
-    let message: String
-    let choices: [Choice]
-}
-
-struct ThreeOmegaTargetOption: Hashable, Sendable {
-    let key: String
-    let title: String
-}
-
 /// The 3ω workspace: its state, analysis lifecycle and caches.
 @MainActor
 @Observable
 final class ThreeOmegaWorkspaceStore {
     let workflowID: String
-    let relatedRTWorkflowID: String?
     @ObservationIgnored let env: WorkbenchEnvironment
 
     // MARK: - Search / Selection bridge
@@ -121,9 +97,6 @@ final class ThreeOmegaWorkspaceStore {
         }
     }
 
-    /// Set during restore; consumed on first 3w search to rebuild selectedRTHit.
-    var pendingRTSidecarPath: String?
-
     // MARK: - RT analysis state (set by selectRTHit, cleared by clearRTSelection)
 
     var cachedRTResult: RTAnalysisResult?
@@ -131,11 +104,10 @@ final class ThreeOmegaWorkspaceStore {
     var isAnalyzingRT: Bool = false
     var rtAnalysisMessage: String?
 
-    init(workflowID: String, relatedRTWorkflowID: String? = nil, env: WorkbenchEnvironment = .live) {
+    init(workflowID: String, env: WorkbenchEnvironment = .live) {
         self.workflowID = workflowID
-        self.relatedRTWorkflowID = relatedRTWorkflowID
         self.env = env
-        self.libraryLink = WorkbenchLibraryLink(fileManager: env.fileManager)
+        self.libraryLink = WorkbenchLibraryLink()
         self._rtQuery = UserDefaults.standard.string(forKey: Self.rtQueryDefaultsKey) ?? ""
     }
 
@@ -162,67 +134,6 @@ final class ThreeOmegaWorkspaceStore {
         }
     }
 
-    // MARK: - Result target (where α/β are recorded; chosen by the user, never inferred)
-
-    /// Library sample key; empty = not chosen, so Save keeps the chart only.
-    var scalingTargetSampleKey: String = ""
-    var scalingTargetDevice: String = ""
-    var scalingTargetOptions: [ThreeOmegaTargetOption] = []
-    /// Inputs of the latest analysis: a target does not carry over to different files.
-    @ObservationIgnored var _targetInputFiles: Set<String> = []
-
-    /// Set when Save needs an answer (which fit range, or replacing α/β); nothing is written until then.
-    var pendingSaveQuestion: ThreeOmegaSaveQuestion?
-
-    /// A convenience guess the user can change: the sample and device most analyzed sweeps came from.
-    /// A tie guesses nothing.
-    func prefillScalingTarget() {
-        guard !_targetWasChosen, scalingTargetSampleKey.isEmpty, let sweeps = ingestionResult?.fieldSweeps else { return }
-        func majority(_ values: [String]) -> String {
-            let counts = Dictionary(values.filter { !$0.isEmpty }.map { ($0, 1) }, uniquingKeysWith: +)
-            guard let top = counts.values.max() else { return "" }
-            let leaders = counts.filter { $0.value == top }
-            return leaders.count == 1 ? leaders.keys.first ?? "" : ""
-        }
-        scalingTargetSampleKey = majority(sweeps.compactMap(Self.owningSampleKey))
-        if !scalingTargetSampleKey.isEmpty, scalingTargetDevice.isEmpty {
-            scalingTargetDevice = majority(sweeps.map(\.device))
-        }
-    }
-
-    /// True once the user has set either field, "Not set" included; the guess then stays out.
-    @ObservationIgnored var _targetWasChosen = false
-
-    func chooseScalingTargetSample(_ key: String) {
-        guard key != scalingTargetSampleKey else { return }
-        scalingTargetSampleKey = key
-        _targetWasChosen = true
-    }
-
-    func chooseScalingTargetDevice(_ device: String) {
-        guard device != scalingTargetDevice else { return }
-        scalingTargetDevice = device
-        _targetWasChosen = true
-    }
-
-    func clearScalingTarget() {
-        scalingTargetSampleKey = ""
-        scalingTargetDevice = ""
-        _targetWasChosen = false
-    }
-
-    func refreshScalingTargetOptions() {
-        guard !lastLibraryRootPath.isEmpty else { return }
-        let rootURL = URL(fileURLWithPath: lastLibraryRootPath, isDirectory: true)
-        scalingTargetOptions = (env.libraryAccess.loadIndex(from: rootURL)?.samples ?? [])
-            .map { sample in
-                // Disk-side key, as search hits carry it.
-                let key = sample.id.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
-                return ThreeOmegaTargetOption(key: key, title: sample.displayName)
-            }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-    }
-
     // MARK: - Fit ranges (session-only, not persisted)
 
     var fitRanges: [ThreeOmegaFitRange] = [ThreeOmegaFitRange()]
@@ -238,7 +149,6 @@ final class ThreeOmegaWorkspaceStore {
     var analysisMessage: String?
     @ObservationIgnored var packRestoreErrorMessage: String? = nil
 
-    /// Save-to-library status message. Written only by `persistToLibrary()`.
     /// Cleared on `clearPlot()` and at analysis start.
     /// Preferred over `analysisMessage` (analysis status) for save status display.
     var saveMessage: String?
@@ -272,25 +182,6 @@ final class ThreeOmegaWorkspaceStore {
     // MARK: - Persistence
 
     let libraryLink: WorkbenchLibraryLink
-    private(set) var persistenceOutcome: PersistenceOutcome?
-
-    func applyPersistenceOutcome(_ outcome: PersistenceOutcome) {
-        persistenceOutcome = outcome
-    }
-
-    /// Called by `clearPlot()`: a cleared plot has no saved state.
-    func resetPersistenceOutcome() {
-        persistenceOutcome = nil
-    }
-
-    var activeChartSampleKeys: [String] {
-        let refs = Set(activeChartManifestPayload?.series.compactMap(\.sourceRef) ?? [])
-        let owners = Set((ingestionResult?.fieldSweeps ?? [])
-            .filter { $0.sourceFilePath.map(refs.contains) == true }
-            .compactMap(Self.owningSampleKey))
-        let contributing = cachedSampleKeys.filter(owners.contains)
-        return contributing.isEmpty ? cachedSampleKeys : contributing
-    }
 
     // cachedManifestPayloads now managed by tabs (TabRenderManager)
     /// Sample keys snapshot from the analysis run that produced current plots.
@@ -310,9 +201,6 @@ final class ThreeOmegaWorkspaceStore {
     /// ID of the pack that was last saved or loaded. nil = fresh (unsaved) analysis.
     var activePackID: AnalysisPack.ID?
 
-    var packWorkflowID: String { workflowID }
-    var packInputFiles: [String] { cachedInputFiles }
-    var packSampleKeys: [String] { cachedSampleKeys }
     var packRTFilePath: String? { cachedRTFilePath }
     var hasAnalysisResult: Bool { ingestionResult != nil }
 
@@ -328,7 +216,6 @@ final class ThreeOmegaWorkspaceStore {
             return tabs.activeState.seriesOrder
         }
     }
-    var canReorderSeries: Bool { tabs.activeOutput.manifestPayload?.seriesReorderable ?? false }
 
     // MARK: - Task lifetimes
 

@@ -2,7 +2,7 @@ import Foundation
 @testable import SpinLabApp
 
 /// Test-only mirror of the runtime IV render route
-/// (`IVWorkspaceStore._rerenderActiveTab`):
+/// (`IVWorkspaceStore.rerenderForStyleChange`):
 /// `makeFirstHarmonicPayloads`/`makeSecondHarmonicPayloads` →
 /// `TabRenderManager.buildPipelineInput` → `WorkbenchRenderPipeline.render`.
 ///

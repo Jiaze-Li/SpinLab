@@ -145,12 +145,12 @@ final class WorkbenchSecondaryInputSearchRuntime {
                     allowedBatchPrefixes: [],
                     lastRefreshAt: nil
                 )
-                // Of the standard Datasets only RT ones can serve as this input; files found by path are all offered.
+                // Only RT Datasets are eligible for this slot.
                 let result = try await dataActor.searchWorkflowMeasurements(
                     settings: settings,
                     query: WorkflowSearchQuery(rawText: query),
                     workflowDefinitions: workflowDefinitions
-                ).filter { $0.inputRef == nil || WorkflowKey.rt.matches($0.workflowID) }
+                ).filter { $0.inputRef != nil && WorkflowKey.rt.matches($0.workflowID) }
                 guard searchGenerations[id] == generation else { return }
                 setResults(result, forSlot: id)
                 setMessage(

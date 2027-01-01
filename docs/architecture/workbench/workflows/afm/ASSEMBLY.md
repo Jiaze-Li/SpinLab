@@ -54,9 +54,6 @@ Line Flatten warning across rows is one entry.
 
 - Formal Plot save (`SingleFigureFormalPlotSaving`) writes format `afm_plot_v1` (`AFMPlotCodec`:
   PNG, lossless Float64 matrix, manifest; PDF is redrawn from the matrix, never stored).
-  Legacy save: `SaveAFMChartToLibraryUseCase` with `AFMSaveProjection` (channel identity,
-  semantic type, processing configuration in `semanticParams`); the common Cartesian save path
-  learns nothing about AFM.
 - `AFMPackConfig { packState: AFMPackState, displayState: HeatmapTabRenderState, search and
   selection state, analyzedHit, analyzedNumericDisplay }`; `AFMPackState { schemaVersion,
   sourceFileIdentity, processingConfiguration, scaleBar }`. `AFMPackResult.canonicalDataset`

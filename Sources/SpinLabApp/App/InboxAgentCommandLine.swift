@@ -53,7 +53,7 @@ enum InboxAgentCommandLine {
     }
 
     struct Environment {
-        var configureRules: () -> String = LibraryMigrationRunner.configureRulesLikeTheApp
+        var configureRules: () -> String = RuleLoader.configureRulesLikeTheApp
         var isolation: IsolatedLaunch.Configuration? = IsolatedLaunch.active
         var settingsStore = LibrarySettingsStore()
         var makeService: () -> InboxAgentPreviewService = InboxAgentCommandLine.serviceLikeTheApp
@@ -412,7 +412,7 @@ enum InboxAgentCommandLine {
         guard Thread.isMainThread else {
             return .init(state: "refused", detail: "Plotting runs on the main thread only.")
         }
-        switch LibraryMigrationGuard.acquire(lease, rootURL: libraryRoot) {
+        switch LibraryOpenGuard.acquire(lease, rootURL: libraryRoot) {
         case .writable:
             break
         case let .readOnly(reason):

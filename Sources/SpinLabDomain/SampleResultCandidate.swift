@@ -31,8 +31,6 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     /// Canonical unit of the metric ("T" / "Ω").
     package let unit: String
     package let sourceSampleKey: String
-    /// Batch of the originating hit; used on confirmation to re-resolve the target Sample from disk.
-    package let sourceBatchID: String
     /// Source file name and channel; display only.
     package let inputSummary: String
     /// Verbatim conditions of the selection that produced the surviving curve; empty means unknown.
@@ -40,7 +38,7 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
     package let origin: Origin
     /// The analysis run that produced it.
     package let runToken: UInt64
-    /// Every standard (V2) Dataset the value was computed from; empty for V1 inputs, which have no Dataset identity.
+    /// Every standard (V2) Dataset the value was computed from; empty for file inputs without Dataset identity.
     /// The target Sample is resolved from their Sample UID, never from names; any changed revision makes it stale.
     package var sources: [SampleResultSource] = []
     /// Scientific doubts about the inputs that the user confirmed before the value was computed; stored with it.
@@ -62,7 +60,6 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         value: Double,
         unit: String,
         sourceSampleKey: String,
-        sourceBatchID: String,
         inputSummary: String,
         conditions: [String: String],
         origin: Origin,
@@ -75,7 +72,6 @@ package struct SampleResultCandidate: Equatable, Sendable, Identifiable {
         self.value = value
         self.unit = unit
         self.sourceSampleKey = sourceSampleKey
-        self.sourceBatchID = sourceBatchID
         self.inputSummary = inputSummary
         self.conditions = conditions
         self.origin = origin
@@ -95,7 +91,6 @@ package enum AHECandidateAvailability: Equatable, Sendable {
 /// Run-independent facts about the one surviving curve of a Sample. Hc and R_AHE fail independently.
 package struct AHECandidateBase: Equatable, Sendable {
     package let sourceSampleKey: String
-    package let sourceBatchID: String
     package let inputSummary: String
     package let conditions: [String: String]
     package let hc: Double?
@@ -106,7 +101,6 @@ package struct AHECandidateBase: Equatable, Sendable {
 
     package init(
         sourceSampleKey: String,
-        sourceBatchID: String,
         inputSummary: String,
         conditions: [String: String],
         hc: Double?,
@@ -116,7 +110,6 @@ package struct AHECandidateBase: Equatable, Sendable {
         sources: [SampleResultSource] = []
     ) {
         self.sourceSampleKey = sourceSampleKey
-        self.sourceBatchID = sourceBatchID
         self.inputSummary = inputSummary
         self.conditions = conditions
         self.hc = hc

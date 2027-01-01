@@ -62,9 +62,9 @@ struct V568AHEIdentityRoutingAdversarialTests {
     ,2,4449,20.0,-5000.0,0,,,,,,,,,,,,,25,,-5.0,,
     """
 
-    private func makeHit(sidecarPath: String, measurementFilePath: String, sourceFilePath: String, sampleKey: String, batchID: String, channel: String) -> WorkflowMeasurementSearchHit {
+    private func makeHit(fileHitID: String, measurementFilePath: String, sourceFilePath: String, sampleKey: String, batchID: String, channel: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: sidecarPath,
+            fileHitID: fileHitID,
             measurementFilePath: measurementFilePath,
             sourceFilePath: sourceFilePath,
             workflowID: "ahe",
@@ -89,7 +89,7 @@ struct V568AHEIdentityRoutingAdversarialTests {
         let urlB = try fixture.write(name: "sampleB.dat", content: Self.sampleBContent)
 
         let hitA = makeHit(
-            sidecarPath: "/tmp/sampleA.spinlab.json",
+            fileHitID: "/tmp/sampleA.spinlab.json",
             measurementFilePath: urlA.path,
             sourceFilePath: urlA.path,
             sampleKey: "PN10|o|STO|111",
@@ -97,7 +97,7 @@ struct V568AHEIdentityRoutingAdversarialTests {
             channel: "ch1"
         )
         let hitB = makeHit(
-            sidecarPath: "/tmp/sampleB.spinlab.json",
+            fileHitID: "/tmp/sampleB.spinlab.json",
             measurementFilePath: urlB.path,
             sourceFilePath: urlB.path,
             sampleKey: "PN20|b|STO|999",
@@ -178,7 +178,7 @@ struct V568AHEIdentityRoutingAdversarialTests {
         let url = try fixture.write(name: "dual.dat", content: content)
 
         let hit = makeHit(
-            sidecarPath: "/tmp/dual.spinlab.json",
+            fileHitID: "/tmp/dual.spinlab.json",
             measurementFilePath: url.path,
             sourceFilePath: url.path,
             sampleKey: "PN30|o|STO|111",

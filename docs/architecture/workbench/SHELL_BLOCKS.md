@@ -41,7 +41,7 @@ Layout is spatial placement only and is not an architecture layer.
 
 - The app workspace is one stable three-pane `AppWorkspaceShell` (Navigation / Primary / Detail; `Shared/UI/AppWorkspaceShell.swift`). Workflow and area switches replace pane content and keep the same SwiftUI environment and shell identity; no workflow builds its own split container or standalone two-column view.
 - `WorkspaceLayoutState` alone persists the left/right preferred widths, and only on completed divider drags. Window resize, layout observation and workflow switches use its pure `layout(for:)` projection and never overwrite those preferences. The center width is derived, never persisted. Guards: `AppWorkspaceShellContractTests`, `WorkspaceLayoutStateContractTests`. Retired `AppColumnShell` / `NSSplitView` designs are not requirements ([incident record](https://github.com/Jiaze-Li/SpinLab/blob/255d2bf11652363a4d9d7d24dee8b17c2f02fb44/docs/architecture/workbench/WORKBENCH_LAYOUT_OWNERSHIP_AUDIT.md)).
-- A workflow view composes `WorkflowWorkspaceLeftColumn(workflowID:store:workbench:controls:searchExtra:leftExtra:actionBarTrailing:)` and `WorkflowWorkspaceRightColumn(workflowID:store:workbench:rightExtra:)`. Its only injection points:
+- A workflow view composes `WorkflowWorkspaceLeftColumn(workflowID:store:workbench:searchExtra:leftExtra:actionBarTrailing:)` and `WorkflowWorkspaceRightColumn(workflowID:store:workbench:rightExtra:)`. Its only injection points:
 
 | Injection point | Placement |
 |---|---|
@@ -61,7 +61,7 @@ One row per block. What a single file does is stated in the comment at its top, 
 |---|---|---|
 | `Workbench/Shell/UI/` | The page every workflow shares: search, hit list, result area, trace and warnings, Measurements overview | `WorkbenchView.swift`, `WorkflowWorkspaceLeftColumn.swift`, `WorkflowWorkspaceRightColumn.swift` |
 | `Workbench/Shell/State/` | Search, selection, workflow dispatch, readiness, saved analyses | `WorkbenchFeatureStore.swift`, `WorkflowWorkspaceProvider.swift` |
-| `Workbench/Shell/Logic/` | Work any workflow can use: measurement search, saving to the Library, run trace, automatic plots | `SearchWorkflowMeasurementsUseCase.swift`, `SaveActiveChartToLibraryUseCase.swift` |
+| `Workbench/Shell/Logic/` | Shared measurement search, plot save modes, run trace and automatic plots | `SearchWorkflowMeasurementsUseCase.swift`, `FormalPlotSaveMode.swift` |
 | `Workbench/Workflows/<Name>/` | One workflow: `Logic/` calculates, `State/` holds the workspace, `UI/` composes the page | `Logic/<Name>PlotComputation.swift`, `State/<Name>WorkspaceStore.swift`, `UI/<Name>WorkspaceView.swift` |
 | `Workbench/Plot/` | Drawing: payload to image, controls, legend, export | [PLOT_SYSTEM.md](modules/PLOT_SYSTEM.md), `Pipeline/WorkbenchRenderPipeline.swift` |
 | `Workbench/Modules/` | Fits and projections that know no workflow | [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md), the module's `…UseCase.swift` |

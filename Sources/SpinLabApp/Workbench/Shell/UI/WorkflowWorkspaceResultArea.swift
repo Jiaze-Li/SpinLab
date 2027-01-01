@@ -24,22 +24,14 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                 isAnalyzing: store.isAnalyzing,
                 hasAnalysisResult: store.hasAnalysisResult,
                 hasActiveImageData: store.activeImageData != nil,
-                hasActiveManifestPayload: store.activeChartManifestPayload != nil,
-                usesFormalPlotSave: (store as? any FormalPlotSaving)?.usesFormalPlotSave(isV2Library: appState.isV2LibraryLayout) ?? false,
                 plotStyleDescriptor: plotStyleDescriptor,
                 onClearPlot: { store.clearPlot() },
                 onSaveAnalysis: {
                     store.saveAnalysis(searchQueryText: queryText)
-                },
-                onSaveToLibrary: {
-                    store.persistToLibrary {
-                        appState.library.loadWorkbenchResultsForCurrentSelection()
-                        appState.library.loadMeasurementDataForCurrentSelection()
-                    }
                 }
             )
 
-            if let formal = store as? any FormalPlotSaving, formal.usesFormalPlotSave(isV2Library: appState.isV2LibraryLayout) {
+            if let formal = store as? any FormalPlotSaving {
                 FormalPlotSaveBar(store: formal)
             }
 
@@ -74,9 +66,7 @@ struct WorkflowWorkspaceResultArea<Store: WorkbenchWorkspaceProviding>: View {
                     )
                     return descriptor.plot.axisEditSession(for: target)
                 },
-                seriesPayload: store.activeChartManifestPayload,
-                relatedCharts: store.relatedCharts,
-                libraryRootURL: store.libraryRootURL
+                seriesPayload: store.activeChartManifestPayload
             )
         }
     }

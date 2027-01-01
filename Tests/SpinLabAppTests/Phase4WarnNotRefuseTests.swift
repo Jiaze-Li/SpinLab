@@ -57,7 +57,7 @@ struct Phase4WarnNotRefuseTests {
 
     private func hit(_ path: String, sample: String) -> WorkflowMeasurementSearchHit {
         WorkflowMeasurementSearchHit(
-            sidecarPath: path + ".spinlab.json", measurementFilePath: path, sourceFilePath: path,
+            fileHitID: path + ".spinlab.json", measurementFilePath: path, sourceFilePath: path,
             workflowID: "rsm", workflowDisplayName: "RSM", workflowCanonicalID: "rsm", batchID: "PN31",
             sampleKey: sample, sampleSubstrate: "STO111", conditions: [:], channels: [], appliedAt: .distantPast
         )

@@ -30,45 +30,12 @@ extension LibraryStore {
         v2SamplesDirectoryURL(rootURL).appending(path: sanitizedPathComponent(sampleUID), directoryHint: .isDirectory)
     }
 
-    func batchesDirectoryURL(_ rootURL: URL) -> URL {
-        rootURL.appending(path: "batches", directoryHint: .isDirectory)
-    }
-
-    func preferredBatchDirectoryURL(_ rootURL: URL, batchID: String) -> URL {
-        if resolveLayout(at: rootURL).isV2 {
-            return v2BatchDirectoryURL(rootURL, batchID: batchID)
-        }
-        let prefix = batchPrefix(for: batchID)
-        return prefixDirectoryURL(rootURL, prefix: prefix)
-            .appending(path: sanitizedPathComponent(batchID), directoryHint: .isDirectory)
-    }
-
-    func legacyBatchDirectoryURL(_ rootURL: URL, batchID: String) -> URL {
-        batchesDirectoryURL(rootURL).appending(path: sanitizedPathComponent(batchID), directoryHint: .isDirectory)
-    }
-
     func resolvedBatchDirectoryURL(_ rootURL: URL, batchID: String) -> URL {
-        if resolveLayout(at: rootURL).isV2 {
-            return v2BatchDirectoryURL(rootURL, batchID: batchID)
-        }
-        let preferred = preferredBatchDirectoryURL(rootURL, batchID: batchID)
-        if fileManager.fileExists(atPath: preferred.path) {
-            return preferred
-        }
-        let legacy = legacyBatchDirectoryURL(rootURL, batchID: batchID)
-        if fileManager.fileExists(atPath: legacy.path) {
-            return legacy
-        }
-        return preferred
+        return v2BatchDirectoryURL(rootURL, batchID: batchID)
     }
 
     func sampleDirectoryURL(_ rootURL: URL, batchID: String, sampleKey: String) -> URL {
-        if resolveLayout(at: rootURL).isV2 {
-            return v2SampleDirectoryURL(rootURL, sampleUID: sampleKey)
-        }
-        return resolvedBatchDirectoryURL(rootURL, batchID: batchID)
-            .appending(path: "samples", directoryHint: .isDirectory)
-            .appending(path: sanitizedPathComponent(sampleKey), directoryHint: .isDirectory)
+        return v2SampleDirectoryURL(rootURL, sampleUID: sampleKey)
     }
 
     func indexFileURL(_ rootURL: URL) -> URL {
@@ -83,22 +50,6 @@ extension LibraryStore {
             return "_dots_"
         }
         return replaced
-    }
-
-    func prefixDirectoryURL(_ rootURL: URL, prefix: String) -> URL {
-        batchesDirectoryURL(rootURL).appending(path: sanitizedPathComponent(prefix), directoryHint: .isDirectory)
-    }
-
-    func batchPrefix(for batchID: String) -> String {
-        let rawPrefix = LibrarySort.batchSortKey(batchID).prefix.trimmingCharacters(in: .whitespacesAndNewlines)
-        if rawPrefix.isEmpty || rawPrefix.allSatisfy({ $0 == "." }) || rawPrefix.contains("/") || rawPrefix.contains("\\") {
-            return "UNKNOWN"
-        }
-        let sanitized = sanitizedPathComponent(rawPrefix)
-        if sanitized.isEmpty || sanitized == "_dots_" || sanitized.allSatisfy({ $0 == "." }) {
-            return "UNKNOWN"
-        }
-        return rawPrefix
     }
 
     /// Resolves symbolic links for the deepest ancestor that exists and appends the missing tail,
@@ -168,67 +119,11 @@ extension LibraryStore {
         return false
     }
 
-    func migrateLegacyBatchLayoutIfNeeded(at rootURL: URL) {
-        let batchesURL = batchesDirectoryURL(rootURL)
-        guard let entries = try? fileManager.contentsOfDirectory(
-            at: batchesURL,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            return
-        }
-
-        for entry in entries {
-            guard isDirectory(entry) else {
-                continue
-            }
-
-            guard batchRecords.exists(in: entry) else {
-                continue
-            }
-
-            let legacyBatchFolderName = entry.lastPathComponent
-            let sourceBatchID = (try? batchRecords.read(in: entry))?.id ?? legacyBatchFolderName
-            let prefix = batchPrefix(for: sourceBatchID)
-            let targetPrefixURL = prefixDirectoryURL(rootURL, prefix: prefix)
-            let targetBatchURL = targetPrefixURL.appending(path: legacyBatchFolderName, directoryHint: .isDirectory)
-
-            if fileManager.fileExists(atPath: targetBatchURL.path) {
-                continue
-            }
-
-            do {
-                try fileManager.createDirectory(at: targetPrefixURL, withIntermediateDirectories: true)
-                try fileManager.moveItem(at: entry, to: targetBatchURL)
-            } catch {
-                logger.error(.library, "Failed to migrate legacy batch layout", metadata: [
-                    "source": entry.path,
-                    "target": targetBatchURL.path,
-                    "reason": error.localizedDescription
-                ])
-            }
-        }
-    }
-
     func isDirectory(_ url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey]) else {
             return false
         }
         return values.isDirectory == true
-    }
-
-    func decodeSamples(from batchDirectory: URL) -> [LibrarySample] {
-        let samplesRoot = batchDirectory.appending(path: "samples", directoryHint: .isDirectory)
-        guard let sampleDirectories = directoryEntries(at: samplesRoot) else {
-            return []
-        }
-
-        return sampleDirectories.filter { isDirectory($0) }.compactMap { sampleRecords.listed(in: $0) }
-    }
-
-    func discoverBatchDirectories(rootURL: URL) -> [URL] {
-        var ignored: [String] = []
-        return discoverBatchDirectories(rootURL: rootURL, issues: &ignored)
     }
 
     /// Same discovery, but a directory that exists yet cannot be listed is
@@ -253,37 +148,8 @@ extension LibraryStore {
                 }
             }
             return batchDirectories.sorted { $0.path < $1.path }
-        case .v1, .uninitialized:
-            break
+        case .uninitialized: return []
         }
-
-        let batchesRoot = batchesDirectoryURL(rootURL)
-        guard let entries = directoryEntries(at: batchesRoot) else {
-            if fileManager.fileExists(atPath: batchesRoot.path) {
-                issues.append("Unreadable folder: batches")
-            }
-            return []
-        }
-
-        var batchDirectories: [URL] = []
-        for entry in entries where isDirectory(entry) {
-            if batchRecords.exists(in: entry) {
-                batchDirectories.append(entry)
-                continue
-            }
-
-            guard let nested = directoryEntries(at: entry) else {
-                issues.append("Unreadable folder: \(entry.lastPathComponent)")
-                continue
-            }
-            for nestedEntry in nested where isDirectory(nestedEntry) {
-                if batchRecords.exists(in: nestedEntry) {
-                    batchDirectories.append(nestedEntry)
-                }
-            }
-        }
-
-        return batchDirectories.sorted { $0.path < $1.path }
     }
 
     func directoryEntries(at url: URL) -> [URL]? {

@@ -113,9 +113,10 @@ struct BatchGrowthAuthorityTests {
         var updatedBatch = batch2
         updatedBatch.numericTags["生长温度"] = 720
         updatedBatch.numericDisplay["生长温度"] = "720 °C"
-        try store.updateBatch(updatedBatch, rootURL: root)
+        let batchURL = store.resolvedBatchDirectoryURL(root, batchID: updatedBatch.id)
+        try store.batchRecords.save(in: batchURL) { _ in updatedBatch }
 
-        let reloadedIndex = try store.readOnlyCompleteIndex(rootURL: root)
+        let reloadedIndex = try store.syncIndexFromFilesystem(rootURL: root)
         let reloadedBatch = try #require(reloadedIndex.batches.first(where: { $0.id == "PN301" }))
         #expect(!computation.matchesSearch(sample: sample1, batch: reloadedBatch, filters: match680))
         let match720 = LibrarySearchFilters(
@@ -185,57 +186,4 @@ struct BatchGrowthAuthorityTests {
         #expect(found.metadata["note"] == nil)
     }
 
-    @Test("Legacy V1 batch-vs-sample numeric conflict is reported without auto-picking a side")
-    func v1ConflictDetection() {
-        let batch = LibraryBatch(
-            id: "PN100", displayName: "PN100", sheetName: "",
-            metadata: [:], numericTags: ["生长温度": 650], numericDisplay: ["生长温度": "650 °C"],
-            sampleKeys: ["s1"], updatedAt: Date()
-        )
-        let sample = LibrarySample(
-            id: "s1", displayName: "s1", batchId: "PN100",
-            substrateRaw: "STO(001)", substrateDisplay: "STO(001)",
-            substrateTokens: [], substrateTags: [],
-            metadata: [:], numericTags: ["生长温度": 700], numericDisplay: ["生长温度": "700 °C"],
-            updatedAt: Date()
-        )
-        let conflicts = batch.growthConflicts(with: sample)
-        #expect(conflicts.count == 1)
-        #expect(conflicts[0].key == "生长温度")
-        #expect(conflicts[0].batchValue == 650)
-        #expect(conflicts[0].sampleValue == 700)
-    }
-
-    @Test("V1 new Batch creation writes growth parameters to Batch as well as Sample")
-    func v1NewBatchWritesGrowthToBatchAsWellAsSample() throws {
-        let root = try makeTempRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = LibraryStore()
-        try store.ensureRootDirectories(at: root)
-        #expect(store.resolveLayout(at: root) == .v1)
-
-        var f = NewSampleFields()
-        f.date = "2026-11-24"
-        f.lab = "E3-L4"
-        f.growthMaterial = "SRO"
-        f.batch = "PN401"
-        f.substrateMaterial = "STO"
-        f.substrateOrientation = "001"
-        f.temperature = 690
-        f.pressure = 110
-
-        let draft = try f.makeDraft(sampleUID: "smp_c001", choices: testChoices()).get()
-        let settings = LibrarySettings(rootPath: root.path, allowedBatchPrefixes: [])
-        let outcome = NativeSampleCreationService(ruleProvider: FixedRules.bundled).createSample(draft: draft, rootURL: root, libraryStore: store, settings: settings)
-        guard case let .success(sample, batch, _) = outcome else {
-            Issue.record("Expected V1 creation to succeed: \(String(describing: outcome))")
-            return
-        }
-
-        #expect(batch.metadata["material"] == "SRO")
-        #expect(batch.metadata["date"] == "2026-11-24")
-        #expect(batch.numericTags["生长温度"] == 690)
-        #expect(batch.numericDisplay["生长温度"] == "690 °C")
-        #expect(sample.numericTags["生长温度"] == 690)
-    }
 }

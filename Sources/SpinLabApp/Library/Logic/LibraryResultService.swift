@@ -21,19 +21,6 @@ struct ResultDefinition: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// One confirmed current value of a Sample for a Definition. Stored in that Sample's `sample.json`.
-struct SampleResultValue: Codable, Hashable, Sendable {
-    var value: Double
-    var updatedAt: Date
-    /// Every Dataset a Workbench computed this value from (K8). Absent for hand-typed values, V1 inputs and
-    /// values written before this field existed.
-    var sources: [SampleResultSource]? = nil
-    /// Scientific doubts the user confirmed before this value was computed (K9). Absent when there were none.
-    var confirmations: [String]? = nil
-    /// How the value came about. Absent in values written before this was recorded: unknown, never filled in later.
-    var method: SampleResultMethod? = nil
-}
-
 struct ResultDefinitionCatalog: Codable, Equatable, Sendable {
     var version: Int = 1
     var definitions: [ResultDefinition] = []
@@ -119,7 +106,7 @@ struct ResultWriteGuard: Equatable {
     /// Standard (V2) inputs only: the target Sample UID and every Dataset revision the value was computed from.
     /// When set, the live Library must still be V2 and still hold each of them, owned by that Sample, unchanged;
     /// they are stored with the value.
-    var v2Binding: V2Binding? = nil
+    var v2Binding: V2Binding
     /// How the Workbench computed the value; nil when it does not record that.
     var method: SampleResultMethod? = nil
 
@@ -323,7 +310,7 @@ struct LibraryResultService {
                     guard disk.batchId == writeGuard.targetBatchID, !writeGuard.targetBatchID.isEmpty else {
                         throw LibraryResultError.libraryChanged("target Sample identity")
                     }
-                    if let binding = writeGuard.v2Binding, (disk.sampleUID ?? disk.id) != binding.sampleUID {
+                    if (disk.sampleUID ?? disk.id) != writeGuard.v2Binding.sampleUID {
                         throw LibraryResultError.libraryChanged("target Sample identity")
                     }
                 }
@@ -387,64 +374,12 @@ struct LibraryResultService {
         }
     }
 
-    /// Resolves the Sample a Workbench input belongs to by reading its formal V1 `sample.json` from disk
-    /// (never the index cache): by `(batchID, sampleKey)` when the batch is known, otherwise by a unique `id`.
-    /// Trash, missing, ambiguous or non-V1 layouts are refused; nothing is guessed from names or substrates.
-    func resolveV1AssignmentTarget(batchID: String, sampleKey: String, rootURL: URL) throws -> LibrarySample {
-        switch libraryStore.resolveLayout(at: rootURL) {
-        case .v1: break
-        case .v2:
-            throw LibraryResultError.targetUnavailable("This Library's AHE inputs have not been migrated to standard data yet. Enter the value by hand in the Library.")
-        case .uninitialized:
-            throw LibraryResultError.targetUnavailable("The Library is not initialised.")
-        case let .invalid(error):
-            throw LibraryResultError.libraryChanged(error.localizedDescription)
-        }
-        let sample: LibrarySample
-        if !batchID.isEmpty {
-            let url = libraryStore.sampleDirectoryURL(rootURL, batchID: batchID, sampleKey: sampleKey)
-            guard libraryStore.sampleRecords.exists(in: url) else {
-                throw LibraryResultError.targetUnavailable("No Sample for this measurement was found in the Library (\(batchID) / \(sampleKey)).")
-            }
-            do {
-                sample = try libraryStore.sampleRecords.read(in: url)
-            } catch {
-                throw LibraryResultError.sampleUnreadable(error.localizedDescription)
-            }
-            guard sample.id == sampleKey, sample.batchId == batchID else {
-                throw LibraryResultError.targetUnavailable("The Library Sample does not match the measurement source.")
-            }
-        } else {
-            let scan = libraryStore.scanIndexFromFilesystem(rootURL: rootURL)
-            guard scan.issues.isEmpty else { throw LibraryResultError.usageUnknown(scan.issues.joined(separator: "; ")) }
-            let matches = scan.index.samples.filter { $0.id == sampleKey }
-            guard matches.count == 1, let match = matches.first else {
-                throw LibraryResultError.targetUnavailable(matches.isEmpty
-                    ? "No Sample for this measurement was found in the Library."
-                    : "Several Library Samples share this name, so the target cannot be determined.")
-            }
-            let url = libraryStore.drawerRootURL(for: match, rootURL: rootURL)
-            do {
-                sample = try libraryStore.sampleRecords.read(in: url)
-            } catch {
-                throw LibraryResultError.sampleUnreadable(error.localizedDescription)
-            }
-            guard sample.id == sampleKey else {
-                throw LibraryResultError.targetUnavailable("The Library Sample does not match the measurement source.")
-            }
-        }
-        guard sample.deletedAt == nil else { throw LibraryResultError.sampleInTrash }
-        return sample
-    }
-
     /// Resolves the Sample behind a standard (V2) AHE input by its **Sample UID** (never by a name or batch),
     /// from the Sample's own `sample.json`. The Sample must exist, not be in the Trash, and still own every one of the
     /// Dataset revisions the value was computed from; anything else is refused and nothing is guessed.
     func resolveV2AssignmentTarget(sampleUID: String, sources: [SampleResultSource], rootURL: URL) throws -> LibrarySample {
         switch libraryStore.resolveLayout(at: rootURL) {
         case .v2: break
-        case .v1:
-            throw LibraryResultError.targetUnavailable("This measurement comes from a standard Library, but the open Library is a V1 Library.")
         case .uninitialized:
             throw LibraryResultError.targetUnavailable("The Library is not initialised.")
         case let .invalid(error):
@@ -482,7 +417,7 @@ struct LibraryResultService {
     }
 
     /// Re-checks, against the live process and disk, that the Library the user confirmed is still the one open:
-    /// same root, an explicit V1 layout, this process really holds the write lease, and it is the same open session.
+    /// same root, a supported layout, the current write lease and the same open session.
     private func verifyContext(_ writeGuard: ResultWriteGuard, rootURL: URL) throws {
         guard LibraryWriteLease.canonicalPath(of: rootURL) == LibraryWriteLease.canonicalPath(of: writeGuard.rootURL) else {
             throw LibraryResultError.libraryChanged("different Library")
@@ -493,16 +428,10 @@ struct LibraryResultService {
         guard let session = LibraryWriteLease.shared.sessionID, session == writeGuard.leaseSessionID else {
             throw LibraryResultError.libraryChanged("the Library was reopened")
         }
-        if let binding = writeGuard.v2Binding {
-            guard libraryStore.resolveLayout(at: rootURL) == .v2 else {
-                throw LibraryResultError.libraryChanged("Library layout is not a standard (V2) layout")
-            }
-            try verifyV2Binding(binding, rootURL: rootURL)
-        } else {
-            guard libraryStore.resolveLayout(at: rootURL) == .v1 else {
-                throw LibraryResultError.libraryChanged("Library layout is not a supported V1 layout")
-            }
+        guard libraryStore.resolveLayout(at: rootURL) == .v2 else {
+            throw LibraryResultError.libraryChanged("Library layout is not a standard (V2) layout")
         }
+        try verifyV2Binding(writeGuard.v2Binding, rootURL: rootURL)
     }
 
     // MARK: - Helpers

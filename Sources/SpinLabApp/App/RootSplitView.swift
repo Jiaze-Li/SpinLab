@@ -16,7 +16,6 @@ struct RootSplitView: View {
 
     var body: some View {
         @Bindable var bindableAppState = appState
-        @Bindable var bindableGate = appState.libraryFeatureStore.conditionConversionGate
 
         AppWorkspaceShell {
             VStack(spacing: 0) {
@@ -128,19 +127,6 @@ struct RootSplitView: View {
                 }
             )
         }
-        .sheet(item: $bindableGate.pendingPlan) { plan in
-            SidecarConditionConversionSheet(
-                plan: plan,
-                isRunning: appState.libraryFeatureStore.conditionConversionGate.isRunning,
-                onConfirm: {
-                    appState.libraryFeatureStore.conditionConversionGate.confirm(
-                        onError: { appState.libraryFeatureStore.libraryDrawerError = $0 },
-                        onComplete: { appState.loadExistingDrawers() }
-                    )
-                },
-                onDecline: { appState.libraryFeatureStore.conditionConversionGate.pendingPlan = nil }
-            )
-        }
     }
 
     private var selectedSidebarNodeIDs: Set<String> {
@@ -212,10 +198,6 @@ struct RootSplitView: View {
 
     private func handleSidebarNodeTap(_ node: SidebarMenuNode) {
         if case .libraryPrefix = node.kind {
-            toggleSidebarNodeExpansion(node.id)
-            return
-        }
-        if case .libraryWorkflowsGroup = node.kind {
             toggleSidebarNodeExpansion(node.id)
             return
         }

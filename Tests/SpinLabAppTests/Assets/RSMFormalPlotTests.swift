@@ -123,18 +123,17 @@ struct RSMFormalPlotTests {
             bytes: Data(Self.sampleRSM.utf8), workflow: "rsm", channels: nil, conditions: [:]
         )
         let hit = try #require(try SearchWorkflowMeasurementsUseCase().standardDatasetHits(
-            rootURL: env.s.root, libraryAccess: LibraryStore(), textTokens: ["rsm"], numericTerms: [], displayNameByID: [:]
+            rootURL: env.s.root, textTokens: ["rsm"], numericTerms: [], displayNameByID: [:]
         ).first)
 
         let store = RSMWorkspaceStore(workflowID: WorkflowKey.rsm.rawValue)
         store.lastLibraryRootPath = env.s.root.path
-        #expect(store.usesFormalPlotSave(isV2Library: true))
-        #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) != nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root) != nil)
 
         store.runAnalysis(selectedHitsSnapshot: .init(selectedHits: [hit]))
         try await waitUntil { !store.isAnalyzing && store.latestCandidate != nil }
 
-        #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)
+        #expect(store.formalPlotUnavailableReason(currentRootURL: env.s.root) == nil)
         #expect(store.formalPlotSaveSubject?.workflowLabel == "RSM")
         #expect(store.formalPlotSaveSubject?.inputs == [PlotInputKey(datasetID: stored.datasetIDs[0], channelID: measurementFileChannelID)])
 
@@ -192,7 +191,7 @@ struct RSMFormalPlotTests {
         #expect(opened.analysisCapture?.datasetID == stored.datasetIDs[0])
         #expect(opened.openedFormalPlot == secondTarget)
         #expect(opened.heatmapDisplayState.zLabelOverride == "Intensity (cps)")
-        #expect(opened.formalPlotUnavailableReason(currentRootURL: env.s.root, isV2Library: true) == nil)
+        #expect(opened.formalPlotUnavailableReason(currentRootURL: env.s.root) == nil)
 
         reopened.clearPlot()
         #expect(reopened.openedFormalPlot == nil)

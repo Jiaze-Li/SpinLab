@@ -14,13 +14,13 @@ LibraryDetailView
 - Sample metadata is written only through `LibrarySampleEditService`; views never write to the store or domain models. The creation entry (`NativeSampleCreationService`) is the named exception. Enforced by rule 1c (`scripts/check_sample_edit_entry.py`, see [../INDEX.md](../INDEX.md)).
 - `SaveLibrarySampleEditsUseCase` refuses the save when the sample's `updatedAt` differs from the draft's base, checked before and after applying the draft.
 - `LibrarySampleEditService.apply` rejects fields the Sample does not own (`LibraryFieldOwnershipRuleBook`).
-- `makeDraft` marks each Metadata value with the same rule; the editor gives a field only to a value marked editable and shows the others as text, saying where they are changed. In a V2 Library the numeric growth conditions get no field either, because the Batch owns them.
+- `makeDraft` marks each Metadata value with the same rule; the editor gives a field only to a value marked editable and shows the others as text, saying where they are changed. The numeric growth conditions get no field either, because the Batch owns them.
 - `LibraryMutationService` is not in this chain; it handles drawers and the trash.
 - `LibraryStore.updateSample` adds the change to the Sample's and the Batch's history after the Sample is stored. A history that cannot be written does not undo the save: it is logged and shown as a warning. A history that cannot be read is left as it is and shown as unreadable, never as empty.
 
 ## The stored Sample record
 
-`sample.json` is owned by `SampleRecordStore` (`LibraryStore.sampleRecords`). No other code knows where the file is, decodes it or writes it; Migration, which reads one Library and builds another, is the exception. Rule 1c checks this.
+`sample.json` is owned by `SampleRecordStore` (`LibraryStore.sampleRecords`). No other code knows where the file is, decodes it or writes it. Rule 1c checks this.
 
 - `change(in:)` is the only way to change a stored Sample. The caller describes the change; it is applied to the record as it is on disk at that moment, so a field the caller does not touch cannot be lost. Checks that decide whether to write go inside the closure. A closure that changes nothing writes nothing.
 - `create` never replaces an existing file, readable or not. A record that cannot be read is reported and left alone.
@@ -32,7 +32,7 @@ LibraryDetailView
 
 `batch.json` is owned by `BatchRecordStore` (`LibraryStore.batchRecords`) in the same way, under the same lock and the same check.
 
-- `save` and `change` write the `LibraryBatch` fields; `changeFields` is for stored fields that type does not know, which are the Growths (`LibraryStore+Growth`). Each keeps what it does not write. A record that cannot be read is reported and left alone, in V1 and V2.
+- `save` writes the `LibraryBatch` fields and removes obsolete `sampleKeys`; `changeFields` is for stored fields that type does not know, which are the Growths (`LibraryStore+Growth`). Each keeps what it does not write. A record that cannot be read is reported and left alone.
 - A failed creation takes its own change back with `undo`, which works only while nobody else has saved the Batch since. Otherwise their record stays and only the failed creation's own Growth is removed. A Batch folder is removed only when it is empty.
 
 ## Display names
@@ -41,7 +41,7 @@ User-defined display names must never be renamed by AI or automated processes (`
 
 ## The old sample spreadsheet
 
-SpinLab does not read or write the laboratory spreadsheet (the "Registry" XLSX): the Library and New Sample replaced it (#580). A sample that came from it keeps its ID, values, `origin: "registry"` and `legacySampleKey`; `SampleLegacyKeyMapping` still finds a stored sample by that old key. The index fields `registryInternalPath`, `registrySourcePath` and `metadataColumnOrder` stay in the file format and are only carried along.
+SpinLab does not read or write the laboratory spreadsheet (the "Registry" XLSX): the Library and New Sample replaced it (#580). A sample that came from it keeps its ID, values, `origin: "registry"` and `legacySampleKey`. The index fields `registryInternalPath`, `registrySourcePath` and `metadataColumnOrder` stay in the file format and are only carried along.
 
 ## Results
 

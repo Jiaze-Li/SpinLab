@@ -31,12 +31,12 @@ struct BatchRecordFaultTests {
     ]
     private let service = NativeSampleCreationService(ruleProvider: FixedRules.bundled)
 
-    private func makeRoot(v2: Bool = true) throws -> URL {
+    private func makeRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "spinlab-batch-\(UUID().uuidString)", directoryHint: .isDirectory).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         LibraryWriteLease.shared.acquire(rootURL: root)
-        if v2 { try LibraryStore().initializeV2Library(at: root) } else { try LibraryStore().ensureRootDirectories(at: root) }
+        try LibraryStore().initializeV2Library(at: root)
         return root
     }
 
@@ -158,16 +158,20 @@ struct BatchRecordFaultTests {
         try create("PN6", uid: first, in: root)
         let batchURL = root.appending(path: "records/batches/PN6")
         let old = try store.batchRecords.read(in: batchURL)
-        try store.batchRecords.change(in: batchURL) { $0.metadata["note"] = "newer" }
+        try store.batchRecords.save(in: batchURL) { existing in
+            var batch = try #require(existing)
+            batch.metadata["note"] = "newer"
+            return batch
+        }
         var second = try store.sampleRecords.read(in: root.appending(path: "records/samples/\(first)"))
         second.id = SampleIdentityRule.makeRandomUID(); second.sampleUID = second.id
         try store.createDrawer(for: second, batch: old, rootURL: root)
         #expect(try store.batchRecords.read(in: batchURL).metadata["note"] == "newer")
     }
 
-    @Test("A Batch file that cannot be read is never overwritten", arguments: [true, false], ["truncated", "empty", "no permission"])
-    func damagedBatchIsKept(v2: Bool, fault: String) throws {
-        let root = try makeRoot(v2: v2); defer { try? FileManager.default.removeItem(at: root) }
+    @Test("A Batch file that cannot be read is never overwritten", arguments: ["truncated", "empty", "no permission"])
+    func damagedBatchIsKept(fault: String) throws {
+        let root = try makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let store = LibraryStore()
         let batch = LibraryBatch(id: "PN5", displayName: "PN5", sheetName: "", metadata: [:], numericTags: [:], numericDisplay: [:],
                                  sampleKeys: [], updatedAt: Date(timeIntervalSince1970: 1_700_000_000), origin: "registry")
@@ -185,7 +189,9 @@ struct BatchRecordFaultTests {
         }
         func inode() throws -> Int? { try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int }
         let before = try inode()
-        #expect(throws: (any Error).self) { try LibraryStore().updateBatch(batch, rootURL: root) }
+        #expect(throws: (any Error).self) {
+            _ = try LibraryStore().batchRecords.save(in: url.deletingLastPathComponent()) { _ in batch }
+        }
         #expect(throws: (any Error).self) {
             try LibraryStore().createDrawer(for: sample(SampleIdentityRule.makeRandomUID()), batch: batch, rootURL: root)
         }

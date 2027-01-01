@@ -32,9 +32,9 @@ enum IVPlotComputation {
 
     /// Parses the selected IV files and detects which channel component carries the signal.
     static func ingest(
-        hits: [WorkflowMeasurementSearchHit], numericDisplayBySample: [String: [String: String]] = [:]
+        hits: [WorkflowMeasurementSearchHit], rootPath: String = "", numericDisplayBySample: [String: [String: String]] = [:]
     ) -> IVIngestionResult {
-        IngestIVSelectionsUseCase().execute(hits: hits, numericDisplayBySample: numericDisplayBySample)
+        IngestIVSelectionsUseCase().execute(hits: hits, rootPath: rootPath, numericDisplayBySample: numericDisplayBySample)
     }
 
     /// Title tokens for a hit: its sample, its numeric template values and its test temperature.

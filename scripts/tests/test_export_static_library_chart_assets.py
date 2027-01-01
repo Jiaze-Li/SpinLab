@@ -7,6 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from library_fixture import initialize_library
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_new_sample_form import _rules_book  # noqa: E402
 
@@ -67,116 +71,38 @@ def _read_report(output_dir: Path) -> dict:
     return json.loads((output_dir / "data" / "export_report.json").read_text(encoding="utf-8"))
 
 
-def test_active_indexed_png_is_exported(tmp_path: Path) -> None:
-    library_root = tmp_path / "library"
-    output_dir = tmp_path / "out"
-    _setup_library_index(library_root)
+@pytest.mark.parametrize(("version", "old_path"), [
+    (None, "batches/B1/samples/S1"),
+    (1, None),
+    (2, "batches/B1/samples/S1"),
+    (2, "samples/S1"),
+])
+def test_old_or_mixed_library_refused_before_writing(tmp_path: Path, version: int | None, old_path: str | None) -> None:
+    root = tmp_path / "library"
+    _setup_library_index(root)
+    if old_path:
+        _write_json(root / old_path / "sample.json", {"id": "S1"})
+    if version == 2:
+        initialize_library(root)
+    elif version is not None:
+        _write_json(root / "_spinlab" / "layout_version.json", {"version": version})
+    output = tmp_path / "out"
+    _write_json(output / "data" / "library.json", {"previous": True})
 
-    active_rel = "samples/S1/charts/active.png"
-    chart_ref = {
-        "chartIdentityKey": "chart-active",
-        "chartImagePath": active_rel,
-        "manifestPath": "samples/S1/charts/active.manifest.json",
-        "workflowID": "threeOmega",
-        "generatedAt": "2026-01-01T00:00:00Z",
-    }
-    _write_json(library_root / "samples" / "S1" / "_spinlab" / "results_index.json", {"references": [chart_ref]})
-    _write_json(
-        library_root / "samples" / "S1" / "_spinlab" / "measurement_plot_index.json",
-        {"entries": {"run1.dat": ["chart-active"]}},
-    )
-    _write_png(library_root / active_rel)
+    def snapshot() -> dict:
+        return {p: p.read_bytes() if p.is_file() else None for tree in (root, output) for p in tree.rglob("*")}
 
-    result = _run_export(library_root, output_dir)
-    assert result.returncode == 0, result.stderr + "\n" + result.stdout
-
-    report = _read_report(output_dir)
-    assets = report["assetStats"]["assets"]
-    assert len(assets) == 1
-    asset_url = assets[0]["url"]
-
-    exported_asset_path = output_dir / asset_url
-    assert exported_asset_path.exists()
-
-    library_json = json.loads((output_dir / "data" / "library.json").read_text(encoding="utf-8"))
-    assert library_json["sourceSummary"]["chartCount"] == 1
-
-
-def test_orphan_png_is_not_exported(tmp_path: Path) -> None:
-    library_root = tmp_path / "library"
-    output_dir = tmp_path / "out"
-    _setup_library_index(library_root)
-
-    active_rel = "samples/S1/charts/active.png"
-    orphan_rel = "samples/S1/charts/orphan.png"
-    chart_ref = {
-        "chartIdentityKey": "chart-active",
-        "chartImagePath": active_rel,
-        "manifestPath": "samples/S1/charts/active.manifest.json",
-        "workflowID": "threeOmega",
-        "generatedAt": "2026-01-01T00:00:00Z",
-    }
-    _write_json(library_root / "samples" / "S1" / "_spinlab" / "results_index.json", {"references": [chart_ref]})
-    _write_json(
-        library_root / "samples" / "S1" / "_spinlab" / "measurement_plot_index.json",
-        {"entries": {"run1.dat": ["chart-active"]}},
-    )
-    _write_png(library_root / active_rel)
-    _write_png(library_root / orphan_rel)
-
-    result = _run_export(library_root, output_dir)
-    assert result.returncode == 0, result.stderr + "\n" + result.stdout
-
-    report = _read_report(output_dir)
-    assets = report["assetStats"]["assets"]
-    assert len(assets) == 1
-    exported_source_files = {asset["source_file"] for asset in assets}
-    assert "orphan.png" not in exported_source_files
-
-    exported_assets_dir = output_dir / "assets"
-    assert exported_assets_dir.exists()
-    exported_names = {path.name for path in exported_assets_dir.iterdir() if path.is_file()}
-    assert all("orphan" not in name for name in exported_names)
-
-
-def test_missing_indexed_png_emits_warning_and_is_not_copied(tmp_path: Path) -> None:
-    library_root = tmp_path / "library"
-    output_dir = tmp_path / "out"
-    _setup_library_index(library_root)
-
-    missing_rel = "samples/S1/charts/missing.png"
-    chart_ref = {
-        "chartIdentityKey": "chart-missing",
-        "chartImagePath": missing_rel,
-        "manifestPath": "samples/S1/charts/missing.manifest.json",
-        "workflowID": "threeOmega",
-        "generatedAt": "2026-01-01T00:00:00Z",
-    }
-    _write_json(library_root / "samples" / "S1" / "_spinlab" / "results_index.json", {"references": [chart_ref]})
-    _write_json(
-        library_root / "samples" / "S1" / "_spinlab" / "measurement_plot_index.json",
-        {"entries": {"run1.dat": ["chart-missing"]}},
-    )
-
-    result = _run_export(library_root, output_dir)
-    assert result.returncode == 0, result.stderr + "\n" + result.stdout
-
-    report = _read_report(output_dir)
-    warning_codes = [w.get("code") for w in report.get("warnings", [])]
-    assert "missing_active_chart_png" in warning_codes
-
-    assets = report["assetStats"]["assets"]
-    assert assets == []
-    assert report["assetStats"]["chartCount"] == 0
-
-    exported_assets_dir = output_dir / "assets"
-    if exported_assets_dir.exists():
-        assert list(exported_assets_dir.iterdir()) == []
+    before = snapshot()
+    result = _run_export(root, output)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "older version of SpinLab" in result.stderr
+    assert before == snapshot()
 
 
 def test_missing_rules_book_leaves_the_previous_export_untouched(tmp_path: Path) -> None:
     library_root = tmp_path / "library"
     output_dir = tmp_path / "out"
+    initialize_library(library_root)
     _setup_library_index(library_root)
     previous = output_dir / "data" / "library.json"
     previous.parent.mkdir(parents=True)
@@ -213,6 +139,7 @@ def test_every_template_file_is_exported_and_validated() -> None:
 def test_compare_files_are_exported_unchanged(tmp_path: Path) -> None:
     library_root = tmp_path / "library"
     output_dir = tmp_path / "out"
+    initialize_library(library_root)
     _setup_library_index(library_root)
     result = _run_export(library_root, output_dir)
     assert result.returncode == 0, result.stderr + "\n" + result.stdout
@@ -232,7 +159,7 @@ def test_compare_files_are_exported_unchanged(tmp_path: Path) -> None:
 
 def _v2_library(tmp_path: Path, samples: list[tuple[str, str]]) -> tuple[Path, sqlite3.Connection]:
     root = tmp_path / "library"
-    _write_json(root / "_spinlab" / "layout_version.json", {"version": 2})
+    initialize_library(root)
     _write_json(
         root / "index" / "library_index.json",
         {
@@ -301,6 +228,7 @@ def test_v2_plots_are_exported_under_the_sample_their_inputs_belong_to(tmp_path:
     _dataset(db, "ds_a_derived", inputs=["ds_a"])  # a derived Dataset reaches its Sample through its inputs
     _plot(db, root, "plt_one", ["ds_a_derived"], title="AHE 300 K")
     _plot(db, root, "plt_both", ["ds_a", "ds_b"])
+    _write_png(root / "storage" / "plt_both" / "rev_1" / "orphan.png")
     db.commit()
     db.close()
 
@@ -316,7 +244,9 @@ def test_v2_plots_are_exported_under_the_sample_their_inputs_belong_to(tmp_path:
     assert sorted(by_sample["PN1||STO|001"]) == ["AHE 300 K.png", "plt_both.png"]
     assert by_sample["PN2||STO|001"] == ["plt_both.png"]
     library = json.loads((output_dir / "data" / "library.json").read_text(encoding="utf-8"))
+    assert library["layoutVersion"] == 2
     assert library["sourceSummary"]["chartCount"] == 3
+    assert len(list((output_dir / "assets").iterdir())) == 3
 
 
 def test_v2_plot_image_that_is_not_the_registered_one_is_named_and_not_exported(tmp_path: Path) -> None:
@@ -373,3 +303,22 @@ def test_v2_library_without_asset_database_warns_instead_of_exporting_nothing_si
     assert result.returncode == 0, result.stderr + "\n" + result.stdout
     codes = [warning["code"] for warning in _read_report(output_dir)["warnings"]]
     assert codes == ["v2_asset_database_missing"]
+
+
+@pytest.mark.parametrize("relative", ["index", "index/library_index.json"])
+def test_linked_index_refused_before_writing(tmp_path: Path, relative: str) -> None:
+    root = tmp_path / "library"
+    initialize_library(root)
+    _setup_library_index(root)
+    path = root / relative
+    external = path.rename(tmp_path / "external")
+    path.symlink_to(external)
+    output = tmp_path / "out"
+    previous = output / "data" / "library.json"
+    _write_json(previous, {"previous": True})
+    before = previous.read_bytes()
+
+    result = _run_export(root, output)
+    assert result.returncode == 2, result.stderr + result.stdout
+    assert "library index" in result.stderr
+    assert previous.read_bytes() == before

@@ -91,10 +91,6 @@ RSMFigureInput → RSMPlotComputation.run → RSMDataParser.interpret → Canoni
 - Formal Plot: `SingleFigureFormalPlotSaving` (`RSMWorkspaceStore+FormalPlot.swift`), only
   for a standard Dataset analysis (`RSMAnalysisCapture`) whose candidate matches the active
   view; encoded by `RSMPlotCodec` (`rsm_plot_v1`).
-- Chart save: `RSMSaveProjection` (workflow ID, title, X/Y labels, source identity, semantic
-  params, which carry the view) → `SaveRSMChartToLibraryUseCase` via `executeRSMSave`.
-  RSM never uses the Cartesian `SaveActiveChartToLibraryUseCase`; `activeChartManifestPayload`
-  is nil. The save module never infers RSM identity, metrics or units.
 
 ## Pack and Restore
 
@@ -116,5 +112,5 @@ RSMFigureInput → RSMPlotComputation.run → RSMDataParser.interpret → Canoni
 
 `RSMPlotComputationTests`, `V3iRSMTextLoaderMigrationTests`, `V559RSMVocabularyLabelMigrationTests`,
 `V820RSMHeatmapPayloadBuilderTests`, `V820RSMWorkflowWiringTests`, `V820HeatmapRenderPathTests`,
-`V821RSMPackStateTests`, `V823RSMPackRestoreRuntimeTests`, `V824RSMSaveToLibraryTests`,
+`V821RSMPackStateTests`, `V823RSMPackRestoreRuntimeTests`, `RSMFormalPlotTests`,
 `V825HeatmapTabRenderStatePersistenceTests`.

@@ -84,7 +84,7 @@ is_guard_target() {
     Sources/SpinLabApp/config/*|\
     Sources/SpinLabApp/Inbox/Logic/*|\
     Sources/SpinLabDomain/Routing/FilenameRuleSetSchema.swift|\
-    Sources/SpinLabDomain/Sidecar/RuleRef.swift|\
+    Sources/SpinLabDomain/Measurement/RuleRef.swift|\
     Sources/SpinLabDomain/BuiltInConditionID.swift|\
     Sources/SpinLabApp/Rules/*|\
     Sources/SpinLabApp/Rules/Storage/RulesBookSettings.swift|\

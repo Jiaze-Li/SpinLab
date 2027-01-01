@@ -23,7 +23,7 @@ struct AHEPlotSelectionItem: Codable, Hashable, Sendable {
     var workflowID: String
     var sampleSubstrate: String
     var batchID: String
-    /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), carried through so the
+    /// The originating `WorkflowMeasurementSearchHit.id`, carried through so the
     /// rendered series can be looked up directly from Selected-hits state without fuzzy matching.
     /// One hit fans out into one `AHEPlotSelectionItem` per channel; all of a hit's channel
     /// selections share this same hitID — the explicit 1-hit-to-many representation.

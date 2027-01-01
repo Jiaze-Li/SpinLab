@@ -589,7 +589,7 @@ private func waitForDualAxisLegendLayout(
         TabRenderOutput(renderKind: .dualAxis, manifestPayload: nil, displayPayload: nil),
         for: .temperatureDependence
     )
-    store._rerenderActiveTab()
+    store.rerenderForStyleChange()
     await waitForTDPayload(store)
 
     let payload = store.tabs.output(for: .temperatureDependence).dualAxisPayload

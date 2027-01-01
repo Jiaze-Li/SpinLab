@@ -129,17 +129,13 @@ struct GrowthProjection: Codable, Equatable, Sendable {
 
     static let fileName = "growth_projection.json"
 
-    /// Writes the derived projection beside the Library index (V2 only; a V1 Library gets none and any stale file is removed).
+    /// Write the derived projection beside the index only in a supported Library.
     @discardableResult
-    /// `rules` is only read for a V2 Library: a broken Growth configuration never blocks a V1 publish.
     static func write(rootURL: URL, store: LibraryStore, rules: @autoclosure () throws -> GrowthRules,
                       labOptions: [String] = [], materialOptions: [String] = []) throws -> URL? {
         let url = store.indexDirectoryURL(rootURL).appending(path: fileName)
         try LibraryWriteLease.shared.ensureWritable(url)
-        guard store.resolveLayout(at: rootURL).isV2 else {
-            try? FileManager.default.removeItem(at: url)
-            return nil
-        }
+        try LibraryLayoutRouter.requireSupportedRoot(rootURL)
         let projection = try build(rootURL: rootURL, store: store, rules: rules(), labOptions: labOptions, materialOptions: materialOptions)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]

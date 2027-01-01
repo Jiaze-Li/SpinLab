@@ -32,8 +32,12 @@ struct BatchRecordChange {
 struct BatchRecordStore {
     let library: LibraryStore
 
+    private static let recordName = "batch.json"
+
+    static func isRecord(fileName: String) -> Bool { fileName == recordName }
+
     /// Private on purpose: code that cannot locate the file cannot write it.
-    private func url(in batchURL: URL) -> URL { batchURL.appending(path: "batch.json") }
+    private func url(in batchURL: URL) -> URL { batchURL.appending(path: Self.recordName) }
 
     func exists(in batchURL: URL) -> Bool { library.fileManager.fileExists(atPath: url(in: batchURL).path) }
 
@@ -73,26 +77,17 @@ struct BatchRecordStore {
             let typed = try encoder.encode(batch)
             var payload = try fields(typed, in: batchURL)
             // V2 finds a Batch's Samples by their `batchId`; the list is not stored twice.
-            let isV2 = Self.isV2(batchURL)
-            if isV2 { payload["sampleKeys"] = nil }
-            guard let bytes else { return isV2 ? try Self.encode(payload) : typed }
+            payload["sampleKeys"] = nil
+            guard let bytes else { return try Self.encode(payload) }
             let current = try fields(bytes, in: batchURL)
             try LibraryStore.refuseBatchLevelGrowth(payload, over: current, batchID: batch.id)
-            let merged = current.merging(payload) { _, new in new }
+            var merged = current.merging(payload) { _, new in new }
+            merged["sampleKeys"] = nil
             if NSDictionary(dictionary: merged).isEqual(to: current) { return nil }
-            return !isV2 && merged.count == payload.count ? typed : try Self.encode(merged)
+            return try Self.encode(merged)
         }
         guard let saved else { throw BatchRecordError.missing(path: url(in: batchURL).path) }
         return (saved, change)
-    }
-
-    /// Changes the `LibraryBatch` fields of a record that must exist.
-    func change(in batchURL: URL, _ change: (inout LibraryBatch) throws -> Void) throws {
-        try save(in: batchURL) { existing in
-            guard var batch = existing else { throw BatchRecordError.missing(path: url(in: batchURL).path) }
-            try change(&batch)
-            return batch
-        }
     }
 
     /// Changes stored fields that `LibraryBatch` does not know. If `change` throws, or changes nothing, nothing is
@@ -185,11 +180,6 @@ struct BatchRecordStore {
 
     private static func encode(_ fields: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: fields, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-    }
-
-    private static func isV2(_ batchURL: URL) -> Bool {
-        let parent = batchURL.deletingLastPathComponent()
-        return parent.lastPathComponent == "batches" && parent.deletingLastPathComponent().lastPathComponent == "records"
     }
 }
 

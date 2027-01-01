@@ -96,7 +96,7 @@ struct V413ThreeOmegaFitUseCaseTests {
         var conditions: [String: String] = [:]
         if let t = temperature { conditions["temperature"] = t }
         return WorkflowMeasurementSearchHit(
-            sidecarPath: path + ".sidecar",
+            fileHitID: path + ".hit",
             measurementFilePath: path,
             sourceFilePath: path,
             workflowID: "3w",

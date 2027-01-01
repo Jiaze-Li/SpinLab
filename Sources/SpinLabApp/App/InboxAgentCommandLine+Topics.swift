@@ -95,7 +95,7 @@ extension InboxAgentCommandLine {
     static func saveResearch(
         draft: ResearchDraft, figures: URL?, libraryRoot: URL, service: ResearchTopicService, environment: Environment
     ) throws -> ResearchSaveResult {
-        let leaseState = LibraryMigrationGuard.acquire(environment.lease, rootURL: libraryRoot)
+        let leaseState = LibraryOpenGuard.acquire(environment.lease, rootURL: libraryRoot)
         defer { environment.lease.release() }
         if leaseState == .writable {
             let keepLocal = (draft.localOnly == true) || ResearchTopicSyncCoordinator.authorizationIssue(
@@ -119,7 +119,7 @@ extension InboxAgentCommandLine {
             )
             return result
         }
-        if let blockReason = LibraryMigrationGuard.blockReason(rootURL: libraryRoot) {
+        if let blockReason = LibraryOpenGuard.blockReason(rootURL: libraryRoot) {
             return ResearchSaveResult(state: "readOnly", topicID: draft.topic.id, problems: ["\(blockReason). Nothing was written."])
         }
         let requestsDir = environment.topicSaveRequestsDirectory

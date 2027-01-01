@@ -46,7 +46,7 @@ enum WorkbenchTabRenderKind: Codable, Hashable, Sendable {
 /// `WorkflowMeasurementSearchHit` back to its rendered legend label without re-deriving it.
 struct ResolvedSeriesPresentation: Sendable, Hashable {
     let identityKey: String
-    /// The originating `WorkflowMeasurementSearchHit.id` (sidecarPath), read from
+    /// The originating `WorkflowMeasurementSearchHit.id`, read from
     /// `series.metadata[WorkbenchSeriesOrderKeyResolver.sourceHitIDMetadataKey]`. This is the
     /// ONLY field Selected-hits UI may join against — a direct dictionary lookup, never
     /// sourceRef/sampleID fallback matching. nil for series that don't correspond to a single
@@ -174,7 +174,7 @@ final class TabRenderManager<Tab: Hashable & Sendable> {
     /// Active tab's plot layout (for canvas hit-testing).
     var activeLayout: WorkbenchPlotLayout? { activeOutput.layout }
 
-    /// Active tab's manifest payload (for Save to Library).
+    /// Active tab's manifest payload before display transformations.
     var activeManifestPayload: WorkbenchPlotPayload? { activeOutput.manifestPayload }
 
     /// Source identity token for the active tab's most recently analyzed input.

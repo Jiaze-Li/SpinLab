@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -77,7 +79,7 @@ def _add_record(
 
 def _make_v2_library(tmp_path: Path) -> Path:
     lib = tmp_path / "lib"
-    _write_json(lib / "_spinlab" / "layout_version.json", {"version": 2})
+    initialize_library(lib)
     samples = [
         {"id": "PN150-STO110", "sampleUID": "smp_active", "batchId": "PN150", "displayName": "PN150-STO110"},
         {"id": "PN118-STO001", "sampleUID": "smp_paused", "batchId": "PN118", "displayName": "PN118-STO001", "paused": True},

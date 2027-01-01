@@ -34,6 +34,16 @@ struct ThreeOmegaBatchOverviewLoaderTests {
         #expect(empty.rows.isEmpty && !empty.isShown)
     }
 
+    @Test("A retired Library reports a failure instead of an empty batch")
+    func retiredLayoutFailure() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root.appending(path: "batches"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let snapshot = await load(root.path)
+        #expect(snapshot.loadFailure?.isEmpty == false)
+        #expect(snapshot.isShown && snapshot.rows.isEmpty)
+    }
+
     @Test("A missing or unreadable Library folder is a load failure, not an empty list")
     func folderFailures() async throws {
         let missing = FileManager.default.temporaryDirectory.appending(path: "t586missing_\(UUID().uuidString)")
@@ -85,7 +95,7 @@ struct ThreeOmegaBatchOverviewLoaderTests {
                 return []
             },
             workflowColumnsProvider: { [] },
-            chartLinkedBasenamesForSample: { _ in [] },
+            linkedDatasetIDs: { [] },
             overviewProvider: { _, _ in
                 failing.value ? failure : ThreeOmegaBatchOverview.Snapshot(activeScope: .merged, scopeChoices: [], rows: [])
             }

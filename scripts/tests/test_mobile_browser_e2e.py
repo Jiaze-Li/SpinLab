@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_web_library_page as page_check
 from web_library_repo import web_library_repo
@@ -20,7 +22,7 @@ WEB_REPO = web_library_repo(ROOT)
 def test_mobile_phase1_chrome_e2e_and_fault_injection(tmp_path: Path) -> None:
     lib = tmp_path / "synth-v2-lib"
     (lib / "index").mkdir(parents=True)
-    (lib / "_spinlab").mkdir(parents=True)
+    initialize_library(lib)
     (lib / "_spinlab" / "library_identity.json").write_text(
         json.dumps({"schemaVersion": 1, "libraryId": "11111111-2222-4333-8444-555555555555", "createdAt": "2026-12-03T00:00:00Z"}),
         encoding="utf-8",

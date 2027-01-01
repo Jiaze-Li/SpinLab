@@ -127,7 +127,7 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
     func updateLegendPoint(_ point: CGPoint) {
         tabs.updateLegendPoint(point)
         tabs.legendAnchor = ""
-        _rerenderActiveTab()
+        rerenderForStyleChange()
     }
 
     func togglePointLabelVisibility(sampleID: String, pointIndex: Int) {
@@ -138,39 +138,6 @@ extension ThreeOmegaWorkspaceStore: WorkbenchCartesianXYPlottingStore {
 
 @MainActor
 extension ThreeOmegaWorkspaceStore: ActiveChartProviding {
-    /// Why saving the active Scaling plot cannot record α/β; nil when it can (or there is no fit result).
-    var unrecordedScalingFitReason: String? {
-        guard tabs.activeTab == .scaling, let scalingResult else { return nil }
-        if scalingResult.segments.isEmpty { return "there is no valid fit" }
-        if scalingTargetSampleKey.isEmpty { return "no result sample is chosen" }
-        return nil
-    }
-
-    /// Metrics Save can record without asking. Several fit ranges give none: the user picks one.
-    func buildActiveChartMetrics() -> [PendingMetricEntry] {
-        guard tabs.activeTab == .scaling, unrecordedScalingFitReason == nil,
-              let segments = scalingResult?.segments, segments.count == 1 else {
-            return []
-        }
-        return scalingMetrics(for: segments[0])
-    }
-
-    /// One sample and device keeps one α/β, so both always come from the same fit range.
-    func scalingMetrics(for segment: ThreeOmegaScalingSegment) -> [PendingMetricEntry] {
-        let sampleKey = scalingTargetSampleKey
-        var conditions = ["range": Self.rangeText(segment), "v3method": v3Method == .highField ? "HFE" : "WA"]
-        conditions["signal"] = scalingResult?.method?.signal
-        conditions["algorithm"] = scalingResult?.method?.algorithm.map { String($0) }
-        let device = scalingTargetDevice.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !device.isEmpty { conditions["device"] = device }
-
-        return [
-            PendingMetricEntry(sampleKey: sampleKey, metric: "alpha", value: ThreeOmegaResultMetric.alpha.value(of: segment), canonicalUnit: ThreeOmegaResultMetric.alpha.unit, conditions: conditions),
-            PendingMetricEntry(sampleKey: sampleKey, metric: "beta", value: ThreeOmegaResultMetric.beta.value(of: segment), canonicalUnit: ThreeOmegaResultMetric.beta.unit, conditions: conditions),
-            PendingMetricEntry(sampleKey: sampleKey, metric: "r_squared", value: segment.rSquared, canonicalUnit: "", conditions: conditions)
-        ]
-    }
-
     static func rangeText(_ segment: ThreeOmegaScalingSegment) -> String {
         "\(Int(segment.tLo.rounded()))K–\(Int(segment.tHi.rounded()))K"
     }

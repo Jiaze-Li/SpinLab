@@ -85,7 +85,7 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
    | Rule Book entry (canonical id, display name, condition fields) | `SpinLabApp/config/workflow.json`, read by `WorkflowDefinitionStore` |
    | Workbench kind + exhaustive switches | `WorkbenchWorkflowKind` and its mapping from `WorkflowKey` (`Shell/State/WorkbenchWorkflowKind.swift`); the compiler then points at each switch |
    | Store property | `WorkbenchFeatureStore` (`workspace(for:)`) |
-   | Library root and related charts | The store holds one `WorkbenchLibraryLink` (`Shell/State/WorkbenchLibraryLink.swift`) and keeps no root or loading code of its own |
+   | Library root | Each store keeps its own analysis root in `WorkbenchLibraryLink`. |
    | View dispatch | `WorkflowWorkspaceRegistry` `leftContent` / `rightContent` (unknown IDs show `NotImplementedWorkflowView`) |
    | Search mirror projection / clear | `WorkbenchMainSearchRuntime` `projectSearchResults` / `clearSearchMirrors` |
    | Standard Dataset input | `WorkbenchV2InputRegistry` — without it the workflow gets no V2 hits |
@@ -127,13 +127,9 @@ existing render path skips most of step 2). Steps 6–9 often overlap; step 4 ma
      without re-ingesting where possible (`ingestionResult` for AHE/IV/XY/3ω, `rtResults` for
      RT, a canonical dataset for AFM; RSM re-reads its source). Never persist rendered
      pixels, layouts or other re-derivable state. Rules: [PACK_RESTORE.md](modules/PACK_RESTORE.md).
-   - Save: the Assembly supplies the save metadata projection (title, semantic params,
-     source identity, axis labels, metrics); the save use case infers nothing. Cartesian XY
-     uses `SaveActiveChartToLibraryUseCase`; a non-Cartesian path gets its own use case
-     (RSM, AFM) and is never merged into the Cartesian one. Every store still conforms to
-     `ActiveChartProviding`.
-   - New controls: decide scope first (global default, workflow, tab, source, sidecar,
-     measurement set) and persist in that owner. New pack fields use `decodeIfPresent` with
+   - Implement `FormalPlotSaving` for workflows that can store Plots. Supply the Dataset inputs and figure through the workflow. Offer Sample Results separately.
+   - New controls: decide scope first (global default, workflow, tab, Source,
+     Dataset) and persist in that owner. New pack fields use `decodeIfPresent` with
      safe defaults; migrate a legacy label only when it equals a known old auto label, never
      over a manual override; never change raw data for display units.
 

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from library_fixture import initialize_library
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "scripts"
 TEMPLATE_DIR = ROOT / "Resources" / "WebLibraryTemplate"
@@ -38,6 +40,7 @@ def _write_json(path: Path, payload: object) -> None:
 
 
 def _make_library(root: Path) -> None:
+    initialize_library(root)
     ids = [f"PN{n}-a" for n in range(1, 5)] + [f"LNO{n}-a" for n in range(1, 3)]
     _write_json(
         root / "index" / "library_index.json",
@@ -672,7 +675,7 @@ def test_standalone_scripts_require_explicit_paths_and_bundled_layout_runs_isola
 
 def test_validator_checks_live_sample_alignment_against_v2_library(tmp_path: Path) -> None:
     lib = tmp_path / "lib_v2"
-    _write_json(lib / "_spinlab" / "layout_version.json", {"version": 2})
+    initialize_library(lib)
     _write_json(lib / "records" / "samples" / "smp_live" / "sample.json", {"id": "PN1-a", "sampleUID": "smp_live", "batchId": "PN1"})
     _write_json(lib / "records" / "samples" / "smp_trash" / "sample.json", {
         "id": "PN2-a", "sampleUID": "smp_trash", "batchId": "PN2", "deletedAt": "2026-12-20T00:00:00Z",
