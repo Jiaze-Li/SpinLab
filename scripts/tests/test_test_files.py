@@ -66,6 +66,13 @@ class AlwaysDeleted(unittest.TestCase):
         process.stdout.close()
         self.assertTrue(gone(folder) and gone(twin(folder)), folder)
 
+    def test_private_suffix_cannot_name_a_measurement_batch(self):
+        process, folder = start("exit 0")
+        process.communicate(timeout=30)
+        self.assertEqual(process.returncode, 0)
+        self.assertTrue(gone(folder) and gone(twin(folder)), folder)
+        self.assertRegex(folder.name, r"^spinlab-tests\.[A-Za-z]+$")
+
     def test_after_success_and_failure(self):
         self.ends("exit 0")
         self.ends("exit 3")

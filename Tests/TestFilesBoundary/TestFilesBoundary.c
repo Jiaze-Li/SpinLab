@@ -67,11 +67,20 @@ __attribute__((constructor)) static void enter(void) {
     unsetenv("DIRHELPER_USER_DIR_SUFFIX");
     if (!confstr(_CS_DARWIN_USER_TEMP_DIR, folder, sizeof folder) || !confstr(_CS_DARWIN_USER_CACHE_DIR, cache, sizeof cache))
         stop("cannot find the temporary folder");
-    strlcat(folder, "spinlab-tests.XXXXXXXX", sizeof folder);
-    if (!mkdtemp(folder)) stop("cannot create the private folder");
-    const char *name = strrchr(folder, '/') + 1;
-    strlcat(cache, name, sizeof cache);
-    if (mkdir(cache, 0700)) stop("cannot create the private cache folder");
+    // An ancestor with digits can look like a batch or a temperature to filename rules.
+    char name[] = "spinlab-tests.XXXXXXXXXXXXXXXX";
+    for (char *p = strchr(name, '.') + 1; *p; p++) *p = 'a' + arc4random_uniform(26);
+    if (strlcat(folder, name, sizeof folder) >= sizeof folder || strlcat(cache, name, sizeof cache) >= sizeof cache) {
+        errno = ENAMETOOLONG;
+        stop("private folder path too long");
+    }
+    if (mkdir(folder, 0700)) stop("cannot create the private folder");
+    if (mkdir(cache, 0700)) {
+        int error = errno;
+        rmdir(folder);  // only the empty folder we just created
+        errno = error;
+        stop("cannot create the private cache folder");
+    }
     start_reaper(folder, cache);
 
     char slash[PATH_MAX];

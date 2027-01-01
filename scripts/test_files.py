@@ -14,7 +14,9 @@ A child of a test process shares its parent's folder.
 from __future__ import annotations
 
 import os
+import secrets
 import signal
+import string
 import subprocess
 import sys
 import tempfile
@@ -38,11 +40,17 @@ def enter() -> Path:
         bases = [os.confstr(65537), os.confstr(65538)]  # _CS_DARWIN_USER_TEMP_DIR, _CS_DARWIN_USER_CACHE_DIR
     else:
         bases = [tempfile.gettempdir()]
-    folder = Path(tempfile.mkdtemp(prefix=PREFIX, dir=bases[0]))
-    folders = [folder]
-    for base in bases[1:]:
-        folders.append(Path(base) / folder.name)
-        folders[-1].mkdir(mode=0o700)
+    # Match the Swift harness. Digits in a random ancestor can look like a batch or a temperature.
+    name = PREFIX + "".join(secrets.choice(string.ascii_lowercase) for _ in range(16))
+    folders = [Path(base) / name for base in bases]
+    folder = folders[0]
+    folder.mkdir(mode=0o700)
+    if len(folders) == 2:
+        try:
+            folders[1].mkdir(mode=0o700)
+        except OSError:
+            folder.rmdir()  # only the empty folder we just created
+            raise
     reader, writer = os.pipe()
     subprocess.run([str(REAPER), *map(str, folders)], stdin=reader, stdout=subprocess.DEVNULL,
                    start_new_session=True, check=True)
