@@ -64,6 +64,24 @@ Automation is not a second plotting pipeline but another caller of the compute e
 
 Intended use: the researcher asks an AI agent started in this repository (Claude, Codex or another) a research question, for example "analyse the latest 3ω batch and tell me what to measure next", and first gets a local judgment with the evidence that could change it. How an agent does this is in [Scientific Operations](SCIENCE_OPERATIONS.md); extending it beyond 3ω is a target. SpinLab supplies identity, reading, units, formulas and deterministic plots, so numbers do not drift and can be rechecked; the agent chooses what to look at and explains; the researcher decides scientific meaning and what is adopted. What each agent command writes, and what may leave this Mac, is listed once in [Scientific Operations](SCIENCE_OPERATIONS.md#boundaries). In short: an AI research draft syncs to the private site without asking each time only inside the site, audience and data scope the researcher authorized beforehand, and stays on this Mac otherwise; every other write keeps its own confirmation, and adopting a finding is the researcher's. The judgment is delivered locally either way. The automatic plots above and the Web Library keeping the phone in step with the desktop ([Web Library](WEB_LIBRARY.md)) still run on their own. Manual analysis in the Workbench stays possible: the desktop app keeps its current screens as a fallback, and new analysis features are added to the agent command line instead ([specs/02](../specs/02_STRUCTURE.md) §6).
 
+### Research Topics as a working record
+
+**Product target.** Start a study from the terminal and return to one Research Topic on the private Web Library for the same physical question across batches. One lead agent interprets the evidence and coordinates any other analysis. The researcher should never have to relay messages or move reports. The Research Plan gives the question and intended scope. The Topic gives the current answer. Each substantive update preserves the evidence and reasoning available at the time. A new session should be able to explain what changed without chat history.
+
+A study can start with a surprising **observation** or a **question**. Compare competing **hypotheses** against the strongest supporting and contrary **evidence**. Propose the **experiment** whose possible outcomes would most change the answer. State the narrowest defensible **conclusion**, including when the data cannot decide. A counterexample can reopen the question. These concepts can share existing records and need no fixed sequence of agents.
+
+| Reading order on the Topic page | What the researcher needs |
+|---|---|
+| Overview | Current answer, its scope, what changed and the main open question |
+| Findings | Decisive raw and processed plots, counterexamples, provenance and gaps in coverage |
+| Discussion | Alternative explanations, their predictions and what remains unresolved |
+| Experiments | The most useful next measurement, how each outcome matters and which proposals the researcher has approved |
+| Manuscript | A working figure outline from the start, with a question, evidence and gaps for each figure |
+
+Group meeting slides and the paper draw on the same evidence. Revise the outline when the data disagree. Keep planned figures distinct from measurements and exploratory trials separate from the standing synthesis.
+
+**Enforcement target.** The scientific guide can suggest methods. SpinLab must enforce scope, input accounting, evidence provenance, conflicting writes, adoption and publication at the entry points that perform those actions, even if a caller ignores the guide. Scripts may coordinate calls and verify outcomes. Distinguish data processed by software, evidence cited by the agent and findings adopted by the researcher. A successful save alone cannot establish that the page and its plots are readable. See [research commands](architecture/inbox/AGENT_CLI.md#research-topics-spinlabresearch-savev1) and [the website](WEB_LIBRARY.md#research-topic-pages) for current capabilities.
+
 ## 7. Document Map
 
 | Topic | Authoritative document | Notes |
